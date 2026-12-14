@@ -28,7 +28,7 @@ const DEVICE_PORT = 8100;
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
 const DEVICE_MJPEG_PORT = 9100;
 const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 70, mjpegServerFramerate: 30, mjpegScalingFactor: 100 };
-const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered/i;
+const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
 const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
 /** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */
 const LOOPBACK = '127.0.0.1';
@@ -62,7 +62,9 @@ export function runLogged(/** @type {string} */ file, /** @type {string[]} */ ar
 
 /** The first line that says what went wrong, without the path of the machine it happened on. @param {string[]} lines */
 export function reasonOf(lines) {
-  const line = [...lines].reverse().find(item => /error:|fatal|failed|unable|no such|not found/i.test(item)) ?? lines.filter(Boolean).at(-1) ?? '';
+  // xcodebuild closes with a banner (`** TEST EXECUTE FAILED **`) that names the step, never the cause: the cause is the line before it.
+  const explained = lines.filter(item => item.trim() && !/^\s*\*\*.*\*\*\s*$/.test(item));
+  const line = [...explained].reverse().find(item => /error:|fatal|failed|unable|no such|not found|certificate/i.test(item)) ?? explained.at(-1) ?? '';
   return line.replace(/\/[^\s:]+\//g, '').trim().slice(0, 200);
 }
 

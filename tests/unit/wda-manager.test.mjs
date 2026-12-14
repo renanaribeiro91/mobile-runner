@@ -224,6 +224,9 @@ test('Simulador que o xcodebuild não acha vira aparelho não encontrado, e um q
 test('a linha do erro sai sem o caminho da máquina', () => {
   assert.equal(reasonOf(['ok', '/Users/a/b/File.m:1:2: error: bad thing', 'depois']), 'File.m:1:2: error: bad thing');
   assert.equal(reasonOf([]), '');
+  assert.equal(reasonOf(['Testing started', 'xcodebuild: error: The certificate used to sign "WebDriverAgentRunner-Runner" has been revoked.', '', '** TEST EXECUTE FAILED **']),
+    'xcodebuild: error: The certificate used to sign "WebDriverAgentRunner-Runner" has been revoked.');
+  assert.equal(deviceFailure(['Developer certificate is not valid for this device', '** TEST EXECUTE FAILED **'], 'WDA_UNAVAILABLE').code, 'WDA_SIGNING_FAILED');
 });
 
 const phone = (closed = []) => ({ hardwareUdid: '00008101-001650DC0E00801E', arch: 'arm64e', team: 'TEAM123456', bundleId: 'dev.mobilerunner.wda.team123456',
