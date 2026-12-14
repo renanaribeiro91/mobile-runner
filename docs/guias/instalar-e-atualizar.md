@@ -24,15 +24,15 @@ O instalador (`scripts/install.sh`) é só para macOS, o único sistema validado
 <!--mac-->
 - As Ferramentas de Linha de Comando do Xcode, que o Mac instala com `xcode-select --install`. O Git vem com elas.
 <!--/mac-->
-- VPN ligada. O registro npm da empresa, de onde o instalador baixa as dependências, só responde nela.
-- O endereço do repositório do Mobile Runner, que o seu time informa.
+- Internet. O código vem do GitHub e as dependências, do registro npm público; não é preciso conta no GitHub.
+- Se a sua rede ou os pacotes exigem VPN ou login num registro npm privado, conecte-se e faça o login (`npm login`) antes de instalar.
 - Para atualizar depois: a pasta `mobile-runner` usada na instalação. As atualizações saem dela, então não a apague nem a mova.
 
 ## Passos
 
 ### Instalar
 
-1. Abra o Terminal e execute `git clone URL_DO_REPOSITORIO mobile-runner`, trocando `URL_DO_REPOSITORIO` pelo endereço do repositório do Mobile Runner (se ele fica numa rede privada, conecte-se a ela antes). Resultado esperado: a pasta `mobile-runner` é criada.
+1. Abra o Terminal e execute `git clone https://github.com/renanaribeiro91/mobile-runner.git mobile-runner`. Resultado esperado: a pasta `mobile-runner` é criada.
 2. Entre na pasta com `cd mobile-runner` e execute `scripts/install.sh`. Resultado esperado: o script confere as ferramentas, instala as dependências, compila o app e o instala em `~/Applications`. No fim, mostra uma linha como "Pronto: Mobile Runner 0.1.31 instalado em /Users/voce/Applications/Mobile Runner.app (240s)." com a versão, o caminho e o tempo.
 3. Abra o Mobile Runner pelo Launchpad e entre em **Ajustes**. Resultado esperado: a tela mostra as ferramentas encontradas e o contador de itens prontos.
 4. Siga [Primeiros passos](primeiros-passos.md). Resultado esperado: você cadastra um projeto e roda a primeira sessão.
@@ -40,7 +40,7 @@ O instalador (`scripts/install.sh`) é só para macOS, o único sistema validado
 Os comandos de um terminal, do começo ao fim:
 
 ```
-git clone URL_DO_REPOSITORIO mobile-runner
+git clone https://github.com/renanaribeiro91/mobile-runner.git mobile-runner
 cd mobile-runner
 scripts/install.sh
 ```
@@ -53,12 +53,13 @@ Rodar o instalador de novo:
 - não toca nos projetos, nas variáveis e nas sessões, que ficam na pasta de dados `~/.mobile-runner`;
 - aceita variáveis opcionais, listadas no cabeçalho de `scripts/install.sh`.
 
-As variáveis opcionais do instalador são estas. O cabeçalho de `scripts/install.sh` lista também uma terceira, que aponta outro endereço para baixar as dependências, para quem está sem acesso ao da empresa.
+As variáveis opcionais do instalador são estas:
 
 | Variável | Para que serve | Exemplo |
 | --- | --- | --- |
 | `MR_DATA_DIR` | Muda a pasta de dados do app. O padrão é `~/.mobile-runner`. | `MR_DATA_DIR=~/dados-runner scripts/install.sh` |
 | `MR_APPS_DIR` | Muda a pasta onde o app é instalado. O padrão é `~/Applications`. | `MR_APPS_DIR=~/Apps scripts/install.sh` |
+| `MR_NPM_REGISTRY` | Baixa as dependências de outro registro npm, para redes que só permitem um espelho próprio. | `MR_NPM_REGISTRY=https://seu-espelho/npm/ scripts/install.sh` |
 
 ### Atualizar
 
@@ -77,7 +78,7 @@ Uma sessão em andamento é uma execução ainda ativa. Pare cada uma com **Para
 | --- | --- | --- |
 | **Versão** 0.1.31 · **mais recente** | Você está na última versão. | Nada. |
 | **Versão** 0.1.31 · **nova versão** 0.1.32 | Há versão nova. | Clique em **Atualizar** no aviso do topo. |
-| **não foi possível verificar** | A consulta ao repositório falhou. Passe o mouse no texto para ver o motivo. | Confira a VPN e clique em **Verificar**. |
+| **não foi possível verificar** | A consulta ao repositório falhou. Passe o mouse no texto para ver o motivo. | Confira a internet e clique em **Verificar**. |
 | **sem atualização automática** | A cópia não veio do instalador. | Reinstale com `scripts/install.sh`. |
 
 ## Se der errado
@@ -88,15 +89,15 @@ A atualização automática só funciona em cópias instaladas por `scripts/inst
 
 ### “Não foi possível preparar a atualização.”
 
-A versão atual continua funcionando. Clique em **Tentar de novo** no aviso. Se repetir, confira a VPN e o acesso ao registro npm ([Rede e VPN](rede-e-vpn.md)).
+A versão atual continua funcionando. Clique em **Tentar de novo** no aviso. Se repetir, confira a internet e o acesso ao registro npm.
 
 ### “Não foi possível baixar a atualização. Confira a conexão e tente de novo.”
 
-O download da versão falhou. Confira a internet e a VPN e clique em **Tentar de novo**.
+O download da versão falhou. Confira a internet e clique em **Tentar de novo**.
 
 ### “O repositório do Runner pediu credenciais. Confira seu acesso.”
 
-O Git não tem acesso ao repositório do Runner. Confira a sua conta e a VPN e tente de novo.
+O Git não conseguiu ler o repositório do Runner. Confira se a pasta `mobile-runner` ainda aponta para o GitHub (`git -C mobile-runner remote -v`) e tente de novo.
 
 ### “A instalação do Runner está incompleta. Execute o instalador novamente.”
 

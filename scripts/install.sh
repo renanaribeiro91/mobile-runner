@@ -5,7 +5,7 @@
 # Variáveis opcionais:
 #   MR_DATA_DIR      pasta de dados do app (padrão: ~/.mobile-runner)
 #   MR_APPS_DIR      pasta onde o app é instalado (padrão: ~/Applications)
-#   MR_NPM_REGISTRY  servidor de pacotes alternativo (ex.: https://registry.npmjs.org/ quando o da empresa está fora do alcance)
+#   MR_NPM_REGISTRY  outro registro npm para baixar as dependências (padrão: o do package-lock.json)
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,7 +42,7 @@ printf 'Node %s, Git %s, Xcode CLT ok. Versão a instalar: %s\n' "$(node -v)" "$
 step "Instalando dependências (npm ci)"
 REGISTRY=()
 if [ -n "${MR_NPM_REGISTRY:-}" ]; then
-  # O lockfile aponta para o servidor de pacotes da empresa; usa uma cópia reapontada e devolve o original no fim.
+  # O lockfile guarda o endereço de cada pacote; usa uma cópia reapontada e devolve o original no fim.
   LOCK_BACKUP="$(mktemp)"
   cp package-lock.json "$LOCK_BACKUP"
   trap 'cp "$LOCK_BACKUP" package-lock.json; rm -f "$LOCK_BACKUP"' EXIT
@@ -52,7 +52,7 @@ if [ -n "${MR_NPM_REGISTRY:-}" ]; then
   printf 'Usando o servidor de pacotes %s\n' "$MR_NPM_REGISTRY"
 fi
 npm ci --no-audit --no-fund ${REGISTRY[@]+"${REGISTRY[@]}"} || fail "Não foi possível instalar as dependências." \
-  "confira a VPN (o servidor de pacotes da empresa só responde nela) e rode de novo. Sem VPN: MR_NPM_REGISTRY=https://registry.npmjs.org/ $0"
+  "confira a internet (e a VPN ou o login no registro npm, se a sua rede exige) e rode de novo. Se a sua rede exige um espelho npm próprio: MR_NPM_REGISTRY=<endereço do espelho> $0"
 
 step "Compilando o app"
 # `uname -m` responde x86_64 quando o terminal roda sob Rosetta; este sysctl responde pela máquina real.

@@ -2,7 +2,9 @@
 
 Aplicativo para rodar projetos Angular, Ionic e Capacitor no navegador, no emulador ou aparelho Android e no iPhone ou Simulator. Cada execução roda isolada, em uma sessão, a partir de uma branch ou com Live Reload da sua pasta.
 
-Para quem desenvolve os apps da empresa e precisa testar uma branch sem configurar o ambiente à mão.
+Para quem desenvolve apps Angular, Ionic e Capacitor e precisa testar uma branch sem configurar o ambiente à mão.
+
+![As partes do Runner: a janela e o Claude falam com o núcleo, que roda o navegador e os aparelhos](docs/guias/img/runner-partes.svg)
 
 ## O que ele faz
 
@@ -14,11 +16,21 @@ Para quem desenvolve os apps da empresa e precisa testar uma branch sem configur
 - Corrige sozinho as falhas conhecidas e registra o que fez no log da sessão.
 - Permite que o Claude inicie sessões, leia logs, abra requisições e valide uma história. Veja [Usar com o Claude](docs/guias/claude.md).
 
+Uma sessão, do código à primeira tela:
+
+![O caminho de uma sessão: código, passos do projeto, build, aparelho e primeira tela](docs/guias/img/runner-caminho-da-sessao.svg)
+
+Na tela da sessão:
+
+![Onde fica cada coisa: cabeçalho, aparelho, Ambiente, Inspetor e Logs](docs/guias/img/runner-onde-fica-cada-coisa.svg)
+
 ## Requisitos
 
 - Instalador (`scripts/install.sh`): macOS, em Apple Silicon ou Intel, com as Ferramentas de Linha de Comando do Xcode.
-- Node.js LTS.
-- VPN da empresa, para acessar o registro npm.
+- Node.js 22 ou mais novo, com npm.
+- Git.
+- Internet. O código vem do GitHub e as dependências, do registro npm público.
+- Se a sua rede ou os pacotes exigem VPN ou login num registro npm privado, conecte-se e faça o login (`npm login`) antes de instalar.
 
 O que roda em cada sistema:
 
@@ -32,7 +44,7 @@ Veja [Ferramentas deste computador](docs/guias/pre-requisitos.md).
 ## Instalar
 
 ```bash
-git clone URL_DO_REPOSITORIO mobile-runner   # troque URL_DO_REPOSITORIO pelo endereço do repositório do Mobile Runner
+git clone https://github.com/renanaribeiro91/mobile-runner.git mobile-runner
 cd mobile-runner
 scripts/install.sh
 ```
@@ -49,11 +61,27 @@ Mantenha a pasta do clone. As atualizações vêm dela.
 
 Para instalar de novo, rode `scripts/install.sh` outra vez, de dentro da pasta.
 
-Sem VPN, rode com o servidor público: `MR_NPM_REGISTRY=https://registry.npmjs.org/ scripts/install.sh`.
+Se a sua rede só deixa baixar pacotes por um espelho npm próprio, aponte para ele: `MR_NPM_REGISTRY=https://seu-espelho/npm/ scripts/install.sh`.
+
+Opções do instalador:
+
+| Variável | Para que serve | Padrão |
+| --- | --- | --- |
+| `MR_DATA_DIR` | Pasta de dados do app (projetos, variáveis, sessões). | `~/.mobile-runner` |
+| `MR_APPS_DIR` | Pasta onde o app é instalado. | `~/Applications` |
+| `MR_NPM_REGISTRY` | Outro registro npm para baixar as dependências. | registro público |
+
+### Compartilhar com o time
+
+O repositório é público: basta enviar o endereço `https://github.com/renanaribeiro91/mobile-runner` e os três comandos acima. Ninguém precisa de convite nem de conta no GitHub.
 
 ## Atualizar
 
-Quando uma nova versão é publicada, o app mostra **Atualizar**. Ao clicar, ele compila a versão em segundo plano e reinicia.
+As versões são as tags `vX.Y.Z` do repositório de onde você clonou. O app procura versão nova ao abrir e uma vez por dia; também dá para clicar em **Verificar** no rodapé do menu.
+
+Quando há versão nova, o app mostra o aviso com **O que mudou** e o botão **Atualizar**. Ao clicar, ele compila a versão em segundo plano, enquanto você continua usando a atual, e reinicia. Não é preciso rodar nada no Terminal.
+
+Com sessões em andamento, o botão espera até você pará-las.
 
 A versão anterior é apagada ao concluir a atualização; para ter outra versão, instale-a pelo instalador.
 
@@ -139,7 +167,7 @@ Use `-- --minor` ou `-- --major` para subir outra parte da versão. Use `-- --dr
 
 Antes, escreva `release-notes.md` na raiz com o que muda para quem usa: só os títulos `### Novidades` e `### Correções` e itens `- ` curtos (até 160 caracteres), em linguagem de produto. São essas notas que aparecem em "O que mudou" no aviso de atualização e no `CHANGELOG.md`; o assunto dos commits nunca vira nota. A release se recusa a publicar sem o arquivo ou fora do formato, e o remove no commit da versão.
 
-Antes de publicar, o script confere se a árvore está limpa e se a branch está igual ao remoto. Roda `typecheck`, `test` e `build`. Depois cria o commit `release: vX.Y.Z`, a tag anotada `vX.Y.Z` e envia o commit e a tag ao remoto, em um único push.
+Antes de publicar, o script confere se a árvore está limpa e se a branch está igual ao remoto. Roda `typecheck`, `test` e `build`. Depois cria o commit `release: vX.Y.Z`, a tag anotada `vX.Y.Z` e envia o commit e a tag ao remoto, em um único push. É preciso ter permissão de push no repositório. Assim que a tag chega ao GitHub, quem instalou vê o aviso de atualização.
 
 Guias de desenvolvimento: [Desenvolvimento](docs/desenvolvimento.md). Regras para agentes: [AGENTS.md](AGENTS.md).
 
@@ -155,7 +183,8 @@ Guias de desenvolvimento: [Desenvolvimento](docs/desenvolvimento.md). Regras par
 
 - **"Falta uma ferramenta necessária."** Veja **Ajustes** e as [ferramentas deste computador](docs/guias/pre-requisitos.md). Verifique de novo depois de corrigir.
 - **"O Node que o projeto usa não está instalado."** Clique em **Instalar Node** em **Ajustes**.
-- **"Não foi possível acessar o registro npm."** Confira a rede ou a VPN e tente de novo.
+- **"Não foi possível acessar o registro npm."** Confira a internet e tente de novo. Se o registro do projeto fica numa rede privada, conecte-se a ela.
+- **"não foi possível verificar"** no rodapé do menu: o app não alcançou o GitHub. Confira a internet e clique em **Verificar**.
 - **"O registro npm pede acesso."** Informe o token em **Ajustes**, em **Download das dependências (npm)**.
 - **"O projeto mudou depois da verificação."** Volte a **Nova sessão** e clique em **Iniciar** de novo.
 

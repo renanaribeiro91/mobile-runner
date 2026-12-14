@@ -113,7 +113,7 @@ export async function buildApp({ sourceDir, install, signal, onProgress, logFile
     catch { throw new RunnerError('UPDATE_TOOLCHAIN_MISSING', { tool: 'xcode-clt' }); }
   }
   const npm = await tool('npm', install), node = await tool('node', install);
-  // MR_NPM_REGISTRY: install from another registry (e.g. the public one when the corporate mirror is unreachable).
+  // MR_NPM_REGISTRY: install from another registry (e.g. a mirror when the default one is unreachable).
   const registry = env.MR_NPM_REGISTRY ? ['--registry', env.MR_NPM_REGISTRY] : [];
   if (env.MR_NPM_REGISTRY) await retargetLockfile(path.join(sourceDir, 'package-lock.json'), env.MR_NPM_REGISTRY);
   const run = async (file, args, timeout, failure) => {
