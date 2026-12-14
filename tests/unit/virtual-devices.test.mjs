@@ -10,13 +10,13 @@ test('modelos do Android: só celular, tablet e dobrável, por família e do mai
   const names = models.map(model => model.name);
   assert.equal(models.length, 70);
   assert.ok(!names.some(name => /Wear|Automotive|TV|Desktop|XR|Glasses/i.test(name)), 'relógio, carro, TV e óculos ficam de fora');
-  assert.deepEqual([...new Set(models.map(model => model.family))], ['Pixel', 'Tablets', 'Dobráveis', 'Nexus', 'Genéricos']);
+  assert.deepEqual([...new Set(models.map(model => model.family))], ['Pixel', 'Tablets', 'Dobráveis', 'Genéricos']);
   assert.deepEqual(names.slice(0, 7), ['Pixel 10', 'Pixel 10 Pro', 'Pixel 10 Pro XL', 'Pixel 9', 'Pixel 9 Pro', 'Pixel 9 Pro XL', 'Pixel 9a']);
   assert.equal(models.find(model => model.name === 'Pixel').id, 'pixel');
   assert.equal(models.find(model => model.name === 'Pixel Tablet').family, 'Tablets');
-  assert.equal(models.find(model => model.name === 'Nexus 9').family, 'Tablets');
+  assert.equal(models.find(model => model.name === 'Pixel Tablet').family, 'Tablets');
   assert.equal(models.find(model => model.name === 'Pixel 10 Pro Fold').family, 'Dobráveis');
-  assert.equal(models.find(model => model.id === 'Nexus 5X').family, 'Nexus', 'o id com espaço segue inteiro');
+  assert.equal(models.find(model => model.id === 'Classic 5X').family, 'Genéricos', 'o id com espaço segue inteiro');
   assert.equal(models.find(model => model.name === 'Medium Phone').family, 'Genéricos');
   assert.equal(parseAvdModels('').length, 0);
 });
@@ -37,9 +37,9 @@ test('nome do aparelho Android: único, do modelo e do sistema, e reconhecido co
   assert.equal(androidDeviceName(choice, []), 'mobile-runner-pixel_8-api35');
   assert.equal(androidDeviceName(choice, ['mobile-runner-pixel_8-api35']), 'mobile-runner-pixel_8-api35-2');
   assert.equal(androidDeviceName(choice, new Set(['mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2'])), 'mobile-runner-pixel_8-api35-3');
-  assert.equal(androidDeviceName({ model: 'Nexus 5X', api: '36.1', tag: 'google_apis_playstore' }, []), 'mobile-runner-nexus_5x-api36_1-play');
+  assert.equal(androidDeviceName({ model: 'Classic 5X', api: '36.1', tag: 'google_apis_playstore' }, []), 'mobile-runner-classic_5x-api36_1-play');
   assert.equal(androidDeviceName({ model: '2.7in QVGA', api: '34', tag: 'google_apis' }, []), 'mobile-runner-2_7in_qvga-api34');
-  for (const name of ['mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2', 'mobile-runner-nexus_5x-api36_1-play', 'mobile-runner-pixel_8-api35-play-3']) assert.equal(isCreatedAvd(name), true, name);
+  for (const name of ['mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2', 'mobile-runner-classic_5x-api36_1-play', 'mobile-runner-pixel_8-api35-play-3']) assert.equal(isCreatedAvd(name), true, name);
   for (const name of ['mobile-runner-36', 'Pixel_8_API_35', 'mobile-runner-pixel_8', 'mobile-runner-pixel 8-api35', '', undefined]) assert.equal(isCreatedAvd(name), false, String(name));
 });
 

@@ -28,7 +28,7 @@ const options = {
 };
 const devices = {
   android: [{ id: 'emulator-5554', name: 'Pixel 8', state: 'ATTACHED', view: ok }, { id: 'R58M123', name: 'Galaxy S23', state: 'ATTACHED', physical: true, view: { available: false, reason: 'Ligue o aparelho para ver a tela.' } }],
-  ios: [{ id: 'A1B2', name: 'iPhone 16 (iOS 18)', state: 'ATTACHED', view: ok }, { id: 'iphone:0000', name: 'iPhone de Bia (USB)', state: 'ATTACHED', physical: true, view: { available: false, reason: 'O iPhone só mostra a tela numa sessão, quando o controle dele está pronto.' } }],
+  ios: [{ id: 'A1B2', name: 'iPhone 16 (iOS 18)', state: 'ATTACHED', view: ok }, { id: 'iphone:0000', name: 'iPhone de Bia (USB)', state: 'ATTACHED', physical: true, view: { available: false, reason: 'Para ver a tela do iPhone, inicie uma sessão nele: a imagem aparece assim que o Runner terminar de preparar o controle do aparelho.' } }],
 };
 const usage = {
   sessions: { bytes: 2.1 * GB, freed: 2.1 * GB }, artifacts: { bytes: 2.4 * GB, freed: 0.6 * GB }, oldVersions: { bytes: 4.3 * GB, freed: 4.3 * GB },

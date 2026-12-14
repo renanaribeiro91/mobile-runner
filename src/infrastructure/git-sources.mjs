@@ -15,8 +15,12 @@ export const isSecretPath = relative => /(^|\/)(\.env(\..*)?|secrets\..*|\.npmrc
 
 const exec = promisify(execFile);
 const gitEnv = { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', ...(process.env.SSH_AUTH_SOCK ? { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } : {}) };
+// The server cannot be reached from this network (company allow list, VPN off, no DNS, timeout): connecting fixes it, a login does not.
+const NETWORK_DOWN = /IP allow list|Could not resolve host|Temporary failure in name resolution|Failed to connect|Connection (?:refused|timed out|reset)|Network is unreachable|Operation timed out|Proxy CONNECT|SSL_ERROR_SYSCALL|Connection closed by/i;
 // The server answered but refused this machine's Git credentials: a login or permission problem, not the network.
 const ACCESS_DENIED = /Authentication failed|Repository not found|could not read Username|Permission denied|terminal prompts disabled|returned error: 40[13]/i;
+/** Why Git could not use the remote, from its own words: 'network' (connecting fixes it) or 'denied' (the login or permission does); undefined when it says neither. The network wins: an IP allow list answers 403 too. */
+export const accessProblemOf = (stderr, killed = false) => NETWORK_DOWN.test(stderr) || (killed && !stderr) ? 'network' : ACCESS_DENIED.test(stderr) ? 'denied' : undefined;
 async function git(cwd, args, timeout = 20000, extraEnv = {}) {
   try {
     // Git status honors the developer's global excludes (otherwise harmless ignored files are reported as dirty), and a fetch
@@ -27,7 +31,8 @@ async function git(cwd, args, timeout = 20000, extraEnv = {}) {
     return stdout.trim();
   } catch (error) {
     if (error.code === 'BINARY_NOT_FOUND') throw error;
-    throw new RunnerError('GIT_REFERENCE_UNAVAILABLE', ACCESS_DENIED.test(String(error.stderr ?? '')) ? { access: 'denied' } : undefined);
+    const access = accessProblemOf(String(error.stderr ?? ''), error.killed);
+    throw new RunnerError('GIT_REFERENCE_UNAVAILABLE', access ? { access } : undefined);
   }
 }
 const safeRef = value => typeof value === 'string' && value.length <= 180 &&
@@ -99,11 +104,11 @@ function safeUrl(raw) {
     return ['https:', 'ssh:', 'file:'].includes(parsed.protocol) && !parsed.search && !parsed.hash && (!!parsed.hostname || parsed.protocol === 'file:');
   } catch { return /^git@[a-zA-Z0-9_.-]+:[A-Za-z0-9_./-]+\.git$/.test(raw); }
 }
-/** Brings the remote branch into the Runner's own Git cache (never into the checkout); false when the remote cannot be reached, 'denied' when it refuses this machine's credentials. */
+/** Brings the remote branch into the Runner's own Git cache (never into the checkout); 'network' when the remote cannot be reached, 'denied' when it refuses this machine's credentials. */
 async function refreshCache(id, root, branch) {
   const remote = await git(root, ['remote', 'get-url', 'origin']).catch(() => null);
   if (!remote) return true;
-  if (!safeUrl(remote)) return false;
+  if (!safeUrl(remote)) return 'network';
   const cache = await cacheFor(id);
   await mkdir(cache, { recursive: true, mode: 0o700 });
   await git(cache, ['init', '--bare']);
@@ -112,7 +117,7 @@ async function refreshCache(id, root, branch) {
   try { await git(cache, ['-c', 'core.hooksPath=/dev/null', 'fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${slot(branch, 'remote')}`], 15000, remoteEnv); }
   catch {
     // A branch that only exists on this machine is not a lost connection: if the remote answers, the Runner just reads the local one.
-    return git(cache, ['ls-remote', '--exit-code', 'origin', 'HEAD'], 15000, remoteEnv).then(() => true, error => error.details?.access === 'denied' ? 'denied' : false);
+    return git(cache, ['ls-remote', '--exit-code', 'origin', 'HEAD'], 15000, remoteEnv).then(() => true, error => error.details?.access === 'denied' ? 'denied' : 'network');
   }
   return true;
 }
@@ -130,7 +135,10 @@ export async function resolveBranchSource(id, root, ref, { fetch = false, prefer
   const remoteRoot = cached ? cache : root;
   const base = { offline: reachable !== true, ...(reachable === 'denied' ? { accessDenied: true } : {}), unpushed: false };
   if (!local && !remote) {
-    const exact = await git(root, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']);
+    // A version nowhere on this machine and no way to fetch it: say why the server could not be reached instead of a generic Git failure.
+    const exact = await git(root, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']).catch(error => {
+      throw reachable === true ? error : new RunnerError(reachable === 'denied' ? 'BRANCH_REMOTE_ACCESS_DENIED' : 'BRANCH_REMOTE_UNREACHABLE');
+    });
     requireCondition(shaValue(exact), 'GIT_REF_INVALID');
     return { ...base, sha: exact, root, resolution: 'exact', lastCommit: await lastCommit(root, exact) };
   }

@@ -392,6 +392,24 @@ test('a limpeza automática apaga cópias sem alterações de projetos que não 
   for (const kept of [copy('cadastrado'), path.join(root, 'working-copies/recente'), path.join(root, 'working-copies/sujo'), path.join(root, 'working-copies/removido'), path.join(root, 'tmp/push-recente')]) assert.equal(await exists(kept), true, kept);
 });
 
+test('a limpeza automática apaga sozinha o espelho Git de projeto que não está mais cadastrado, só o velho; o de projeto cadastrado, o recente e o de uma sessão em andamento ficam', async t => {
+  const root = await fixture(t);
+  const { catalog } = await copiesFixture(root, ['cadastrado']);
+  await writeFile(path.join(root, 'catalog.json'), JSON.stringify({ schemaVersion: 1, repositories: catalog }));
+  for (const folder of ['git-cache/cadastrado', 'git-cache/removido', 'git-cache/removido-recente', 'git-cache/removido-em-uso']) await folderOf(root, folder, 1000);
+  await agedAt(root, 'git-cache/cadastrado', 'git-cache/removido', 'git-cache/removido-em-uso');
+  const live = await session(root, '66666666-6666-4666-8666-666666666666', 'RUNNING', { repositoryId: 'removido-em-uso' });
+  await holdFolder(t, live);
+  await autoClean({ root, onFailure: () => {} });
+  assert.equal(await exists(path.join(root, 'git-cache/removido')), false, 'o espelho órfão sai mesmo com outra sessão em andamento');
+  for (const kept of ['git-cache/cadastrado', 'git-cache/removido-recente', 'git-cache/removido-em-uso']) assert.equal(await exists(path.join(root, kept)), true, kept);
+  await rm(path.join(root, 'catalog.json'));
+  await agedAt(root, 'git-cache/cadastrado');
+  await rm(path.join(root, 'sessions'), { recursive: true, force: true });
+  await autoClean({ root, onFailure: () => {} });
+  assert.equal(await exists(path.join(root, 'git-cache/cadastrado')), true, 'sem catálogo legível nada é julgado sobra');
+});
+
 test('instalação de app ou de ferramenta em andamento segura os grupos de toolchain, como uma sessão em andamento', async t => {
   const root = await fixture(t);
   for (const folder of ['toolchains/android-sdk', 'toolchains/jdk-21', 'toolchains/cocoapods', 'toolchains/wda']) await folderOf(root, folder, 4000);

@@ -8,6 +8,8 @@ const cases = [
   ['Branch nativa instalada: indisponível, o app é completo no aparelho', 'android', { ...running, sourceMode: 'ref', live: undefined }, { state: 'UNAVAILABLE', code: 'LIVE_RELOAD_BRANCH_APP' }],
   ['Branch no iPhone: o mesmo estado', 'ios', { ...running, sourceMode: 'ref' }, { state: 'UNAVAILABLE', code: 'LIVE_RELOAD_BRANCH_APP' }],
   ['Branch na web: o mesmo estado', 'web', { ...running, sourceMode: 'ref' }, { state: 'UNAVAILABLE', code: 'LIVE_RELOAD_BRANCH_APP' }],
+  ['Testar uma branch no celular com a rota no ar: ativo, como a pasta', 'ios', { ...running, sourceMode: 'ref', live: 'ACTIVE' }, { state: 'ACTIVE' }],
+  ['Testar uma branch no celular ainda subindo: configurado', 'android', { state: 'STARTING', sourceMode: 'ref' }, { state: 'CONFIGURED' }],
   ['pasta local ainda subindo: configurado', 'android', { state: 'STARTING', sourceMode: 'local' }, { state: 'CONFIGURED' }],
   ['pasta local ainda subindo na web: configurado', 'web', { state: 'STARTING', sourceMode: 'local' }, { state: 'CONFIGURED' }],
   ['pasta local com a rota no ar: ativo', 'ios', { ...running, sourceMode: 'local', live: 'ACTIVE' }, { state: 'ACTIVE' }],

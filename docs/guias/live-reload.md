@@ -2,35 +2,37 @@
 
 ## Para que serve
 
-**Live Reload** quer dizer recarregar ao vivo. Você salva um arquivo na sua pasta e o app da sessão mostra a mudança, sem iniciar nada de novo. Serve para ajustar uma tela e ver o resultado na hora. O Runner leva cada arquivo salvo para uma cópia de trabalho da sessão; a sua pasta nunca é alterada.
+**Live Reload** (modo **Desenvolver**) quer dizer recarregar ao vivo. Você salva um arquivo na sua pasta e o app da sessão mostra a mudança, sem iniciar nada de novo. Serve para ajustar uma tela e ver o resultado na hora. O Runner leva cada arquivo salvo para uma cópia de trabalho da sessão; a sua pasta nunca é alterada.
 
-**Branch** roda um ponto fixo do histórico do Git: um commit da branch ou tag escolhida. O app é compilado por inteiro a partir dele e, no aparelho, funciona sozinho, sem o Runner.
+**Testar uma branch** roda um ponto fixo do histórico do Git: um commit da branch ou tag escolhida. No aparelho segue o mesmo caminho do Live Reload, a partir de uma cópia separada daquele commit, mas sem acompanhar a pasta: nada recarrega. O app busca as telas no Runner, que precisa estar aberto e acompanha console, rede e tela.
+
+**Instalar o app** deixa o app completo no aparelho, sem sessão. Ele funciona sozinho, com o Runner fechado.
 
 Dois termos: uma **branch** é uma linha de trabalho do Git, como `main`; um **commit** é um ponto salvo nessa linha, identificado por um código curto, como `3f9a1c2`.
 
-Em **Nova sessão**, **O que você quer fazer** escolhe o modo. **Desenvolver** (Live Reload) já vem marcado; **Testar uma branch** roda um commit fixo.
+Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção diz ali mesmo o que roda, se precisa do Runner aberto, se a sessão é acompanhada e quais projetos ligados valem. **Desenvolver** já vem marcado.
 
-| | Live Reload | Branch |
-| --- | --- | --- |
-| Código que roda | A branch da sua pasta, com as alterações ainda sem commit | O último commit da **Branch ou tag** escolhida |
-| Onde roda | Numa cópia de trabalho que acompanha a sua pasta | Numa cópia separada, parada naquele commit |
-| Você salva um arquivo | O app atualiza sozinho | Nada muda; inicie uma nova sessão |
-| Para que serve | Desenvolver e ajustar a tela | Testar uma branch, uma tag (nome fixo dado a um commit) ou um commit específico |
-
-![Live Reload e Branch: de onde vem o app no aparelho e de quem ele depende](img/runner-live-reload-ou-branch.svg)
+| | Desenvolver | Testar uma branch | Instalar o app |
+| --- | --- | --- | --- |
+| O que roda | A sua pasta, com as alterações ainda sem commit | O último commit da **Branch ou tag** escolhida, numa cópia parada naquele commit | O app completo, compilado do commit da branch ou de um arquivo |
+| Precisa do Runner aberto | Sim | Sim | Não: o app funciona sozinho |
+| Acompanha logs, rede e tela | Sim | Sim | Não |
+| Projetos ligados | Da pasta ou de uma branch, também no celular | Da pasta ou de uma branch, também no celular | O endereço publicado |
+| Você salva um arquivo | O app atualiza sozinho | Nada muda; inicie uma nova sessão | Nada muda |
 
 ### Qual modo escolher
 
 | Situação | Modo |
 | --- | --- |
-| Estou ajustando uma tela e quero ver o resultado ao salvar | **Desenvolver** (Live Reload) |
-| Quero testar o que está na `develop`, sem as minhas alterações | **Testar uma branch** |
+| Estou ajustando uma tela e quero ver o resultado ao salvar | **Desenvolver** |
+| Quero testar o que está na `develop`, sem as minhas alterações, vendo console, rede e tela | **Testar uma branch** |
 | Quero entregar o app a alguém que não usa o Runner | **Instalar o app**, de uma branch ([Instalar o app no aparelho](instalar-no-aparelho.md)) |
 | Quero reproduzir um bug de uma versão antiga | **Testar uma branch** com a tag da versão |
+| Quero testar uma branch trocando de uma para outra | **Testar uma branch**: trocar de branch não recompila o app nativo |
 
 ## Antes de começar
 
-- Projeto cadastrado, com o **Navegador** configurado no ambiente ([Configurar o projeto](arquivo-do-projeto.md)). O último script do Navegador é o servidor do Live Reload, inclusive para apps que rodam no aparelho. Sem ele, o app de aparelho é instalado empacotado, sem Live Reload.
+- Projeto cadastrado, com o **Navegador** configurado no ambiente ([Configurar o projeto](arquivo-do-projeto.md)). O último script do Navegador é o servidor do Live Reload, inclusive para apps que rodam no aparelho. Sem ele, o app de aparelho é instalado empacotado, sem Live Reload e sem depender do Runner.
 - Para Android, ferramentas e aparelho prontos ([Executar no Android](android.md)).
 <!--mac-->
 - Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
@@ -55,8 +57,10 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo. **Desenvolver** 
 
 1. Em **Nova sessão**, escolha **Testar uma branch**. Resultado esperado: o campo **Branch ou tag** aparece.
 2. Clique em **Branch ou tag** e digite parte do nome, ou cole o código do commit. Resultado esperado: a lista mostra os grupos **Branches**, **Tags** e **Commit**; quando o nome não bate com nada, a lista oferece **Usar a branch** com o nome digitado, para uma branch enviada depois da última atualização.
-3. Clique em **Iniciar sessão**. Resultado esperado: a sessão roda o commit escolhido, e as alterações sem commit da pasta não entram.
-4. Para só deixar o app no aparelho, sem sessão, escolha **Instalar o app** em vez de **Testar uma branch** ([Instalar o app no aparelho](instalar-no-aparelho.md)). Resultado esperado: o app fica no aparelho e funciona sem o Runner.
+3. Num app de aparelho, escolha o **Aparelho**; a sessão precisa dele para saber onde abrir o app. Resultado esperado: o campo mostra o aparelho que o Runner vai usar.
+4. Clique em **Iniciar sessão**. Resultado esperado: a sessão roda o commit escolhido, e as alterações sem commit da pasta não entram. O app abre no aparelho e carrega as telas pelo Runner, com o selo **Branch no Runner** ao lado do estado.
+5. Para trocar de branch, pare a sessão e inicie outra com a nova **Branch ou tag**. Resultado esperado: se a pasta nativa do projeto (`ios/` ou `android/`) é a mesma, o Runner reaproveita o app já compilado e a sessão abre sem compilar de novo.
+6. Para só deixar o app no aparelho, sem sessão, escolha **Instalar o app** em vez de **Testar uma branch** ([Instalar o app no aparelho](instalar-no-aparelho.md)). Resultado esperado: o app fica no aparelho e funciona sem o Runner.
 
 ### Exemplo real
 
@@ -84,29 +88,29 @@ No Live Reload, o selo fica na barra da sessão, ao lado do estado. Ele tem quat
 
 Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar a sessão como pronta; nesse tempo o estado fica em **Iniciando**. Sob a barra, a nota diz o que o app depende:
 
-- App de Live Reload: "Este app precisa do Runner; para usar sem ele, instale pela Branch."
-- App de Branch: "Instalado em" seguido do aparelho e "funciona sem o Runner."
+- App de Desenvolver ou de Testar uma branch: "Este app precisa do Runner aberto; para usar sem ele, escolha Instalar o app."
 
 ### O que acontece em cada situação
 
-| Situação | Live Reload | Branch |
+| Situação | Desenvolver e Testar uma branch | Instalar o app |
 | --- | --- | --- |
-| Sessão ativa, Runner aberto | O app mostra o código da sua pasta e atualiza ao salvar. | O app roda sozinho. Console, rede e página chegam aos logs enquanto o aparelho alcança o computador. |
-| Parar a sessão | O Runner fecha o app no aparelho. | O app continua no aparelho; só os logs param. |
-| Fechar o Runner | A sessão para e o app fecha. | O app continua funcionando e deixa de enviar logs. |
-| Instalar sem sessão e sair | Não existe: "O Live Reload só funciona durante uma sessão." | O app fica completo no aparelho, sem observador e sem rota. |
-| Instalar por cima de um app que já está lá | A instalação substitui o app, de Live Reload ou de Branch. | A instalação substitui o app, de Live Reload ou de Branch. |
-| Rede do computador trocada durante a sessão | O Runner refaz a rota e, se o endereço mudou, compila e instala o app de novo com o endereço novo. | O app continua funcionando e fica sem observar até a próxima sessão. |
-| Aparelho sem caminho até o computador | O app pode não abrir; o Runner avisa. | O app abre normalmente. Sem caminho, ele é gerado sem observador. |
+| Sessão ativa, Runner aberto | O app carrega as telas pelo Runner: em Desenvolver mostra a sua pasta e atualiza ao salvar; em Testar uma branch mostra o commit escolhido, parado. Console, rede e tela chegam aos logs. | O app roda sozinho. |
+| Parar a sessão | O Runner fecha o app no aparelho. | Não há sessão: o app continua no aparelho. |
+| Fechar o Runner | A sessão para e o app avisa que perdeu o Runner. | O app continua funcionando. |
+| Trocar de branch | Pare e inicie outra sessão com a nova branch; o app nativo já compilado é reaproveitado quando a pasta nativa é a mesma. | Instale de novo; a instalação substitui o app. |
+| Parar no meio da preparação | O Runner desfaz o que preparou e não deixa sessão nem servidor para trás. | A instalação para antes de chegar ao aparelho; depois que o app é instalado ela termina. |
+| Instalar por cima de um app que já está lá | A sessão substitui o app que estiver no aparelho. | A instalação substitui o app. |
+| Rede do computador trocada durante a sessão | O Runner refaz a rota e, se o endereço mudou, compila e instala o app de novo com o endereço novo. | Não se aplica: o app não usa o computador. |
+| Aparelho sem caminho até o computador | O app pode não abrir; o Runner avisa. | O app abre normalmente. |
 | Mais de 12 horas de sessão | O acesso do aparelho ao computador termina; inicie uma nova sessão. | Sem limite: o app é completo. |
-| Emulador Android e cabo USB | O caminho é fixo e não depende de Wi-Fi nem de VPN. | O mesmo caminho serve ao observador. |
+| Emulador Android e cabo USB | O caminho é fixo e não depende de Wi-Fi nem de VPN. | Não se aplica. |
 <!--mac-->
-| Simulador | O caminho é o endereço local do computador e não depende de Wi-Fi nem de VPN. | O mesmo caminho serve ao observador. |
+| Simulador | O caminho é o endereço local do computador e não depende de Wi-Fi nem de VPN. | Não se aplica. |
 <!--/mac-->
 
 ### Como o caminho até o aparelho é escolhido
 
-No Live Reload, o app do aparelho busca as telas no computador. O Runner escolhe o caminho pelo tipo de aparelho:
+Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no computador. O Runner escolhe o caminho pelo tipo de aparelho:
 
 - Emulador Android: chama o computador pelo endereço próprio do emulador, que não depende de rede.
 - Android por cabo USB: o cabo leva a porta do aparelho até o computador. VPN e Wi-Fi não entram no caminho.
@@ -120,13 +124,12 @@ O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa p
 | --- | --- | --- |
 | "O app foi fechado no aparelho. A sessão continua ativa: abra o app de novo no aparelho para voltar a ver o console e a rede dele." | O Runner percebeu que o app não está aberto. Ele não fecha nem abre o app. | Abra o app no aparelho. A mensagem "O app voltou a abrir no aparelho." confirma. |
 | "O aparelho não está mais conectado a este computador. A sessão continua ativa: reconecte o aparelho, ou ligue o emulador, e abra o app." | O aparelho foi desconectado ou o emulador desligou. A sessão não fecha por isso. | Reconecte o aparelho ou ligue o emulador e abra o app. |
-| O app de Live Reload não abre depois que o Runner fechou | Ele busca as telas no computador, que agora está fechado. | Para um app que funciona sozinho, use **Instalar o app**. |
-| O app de Branch funciona, mas o console e a rede não aparecem | O observador só entra no app se o aparelho alcançava o computador na compilação, e só entrega com a sessão aberta. | Inicie uma nova sessão com o aparelho no mesmo caminho do computador. |
+| O app de Desenvolver ou de Testar uma branch não abre depois que o Runner fechou | Ele busca as telas no computador, que agora está fechado. | Para um app que funciona sozinho, use **Instalar o app**. |
 | O selo continua em **aguardando** | O aparelho não alcança o computador. O log traz "O aparelho não fez nenhuma requisição ao computador em 60 s" com o que conferir. | Confira se os dois estão na mesma rede, ou use o cabo no Android. |
 | O app abre em branco depois de trocar de rede | Com Live Reload, o log traz "O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo." | Inicie uma nova sessão para o app usar o endereço atual. Veja [Rede e VPN](rede-e-vpn.md). |
 | Salvei um arquivo e nada mudou | `package.json`, `package-lock.json`, `angular.json` e `capacitor.config` não são aplicados na sessão em andamento. | Inicie uma nova sessão depois de mexer nesses arquivos. |
 | Trocou de branch na pasta e o app não acompanhou | O app continua na branch em que a sessão começou, e o log avisa. | Inicie de novo para usar a nova branch. |
 | "O projeto tem um item que o Live Reload não sincroniza (link ou arquivo especial)" | Há um link simbólico, um atalho que aponta para outro arquivo. | Troque o link pelo arquivo de verdade e reinicie a sessão. |
-| "Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload" | O ambiente não tem o Navegador configurado. | Configure o **Navegador** do ambiente no [arquivo do projeto](arquivo-do-projeto.md) e inicie de novo. |
+| "Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload" (ou "o app abre completo no aparelho e o Runner só o observa", em Testar uma branch) | O ambiente não tem o Navegador configurado. | Configure o **Navegador** do ambiente no [arquivo do projeto](arquivo-do-projeto.md) e inicie de novo. |
 
 Para outros erros, veja [Resolver problemas](problemas.md). Para ligar o app a outro projeto que roda no seu computador, veja [Projetos ligados](projetos-ligados.md).

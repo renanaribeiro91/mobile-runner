@@ -14,9 +14,8 @@ export const LIVE_RELOAD_CODES = Object.freeze({ branch: 'LIVE_RELOAD_BRANCH_APP
  */
 export function liveReloadOf(session) {
   if (TERMINAL_STATES.has(session.state ?? '') || ['STOPPING', 'STOP_FAILED'].includes(session.state ?? '')) return undefined;
-  if (session.sourceMode === 'ref') return { state: 'UNAVAILABLE', code: LIVE_RELOAD_CODES.branch };
   const recovered = session.liveIssue === LIVE_RELOAD_CODES.noFirstScreen && Number(session.deviceRequests) > 0;
   if (session.liveIssue && !recovered) return { state: 'FAILED', code: session.liveIssue, action: 'restart' };
   if (session.live === 'ACTIVE') return { state: 'ACTIVE' };
-  return ['RUNNING', 'APP_READY'].includes(session.state ?? '') ? { state: 'UNAVAILABLE', code: LIVE_RELOAD_CODES.noRoute } : { state: 'CONFIGURED' };
+  return ['RUNNING', 'APP_READY'].includes(session.state ?? '') ? { state: 'UNAVAILABLE', code: session.sourceMode === 'ref' ? LIVE_RELOAD_CODES.branch : LIVE_RELOAD_CODES.noRoute } : { state: 'CONFIGURED' };
 }

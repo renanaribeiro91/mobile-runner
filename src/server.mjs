@@ -389,12 +389,12 @@ function launchSession(intent, planDigest) {
   return { id: sessionId, ready };
 }
 
-async function planSessionIntent(intent) {
+async function planSessionIntent(intent, options = {}) {
   // The planner is supplied by the application layer; load it when used so
   // an independent planner change does not prevent the core from starting.
   const { planSession } = await import('./application/plan-session.mjs');
   if (typeof planSession !== 'function') throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
-  const report = await planSession(intent, { secretBridge });
+  const report = await planSession(intent, { secretBridge, ...options });
   if (!report || !['READY', 'BLOCKED', 'INCOMPLETE'].includes(report.status) ||
       !Array.isArray(report.items) || (report.status === 'READY'
         ? typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)

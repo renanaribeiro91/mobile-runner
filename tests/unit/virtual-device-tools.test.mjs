@@ -13,7 +13,7 @@ const IOS = 'com.apple.CoreSimulator.SimRuntime.iOS-26-5';
 const PRO = 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro';
 
 /** The programs of the Android side, answering as the real ones did on this machine; `calls` records what was run. */
-async function androidTools({ images = [IMAGE], names = ['BSMO_QAA_arm64'], running = new Set(), calls = [], failCreate = false } = {}) {
+async function androidTools({ images = [IMAGE], names = ['Team_Phone_arm64'], running = new Set(), calls = [], failCreate = false } = {}) {
   const listing = await read('avdmanager-list-device.txt');
   const tools = {
     calls, names,
@@ -74,7 +74,7 @@ test('criar com nome que já existe: o segundo ganha número e o primeiro fica c
   const one = await createVirtualDevice('android', { model: 'pixel_8', system: IMAGE }, tools);
   const two = await createVirtualDevice('android', { model: 'pixel_8', system: IMAGE }, tools);
   assert.deepEqual([one.name, two.name], ['mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2']);
-  assert.deepEqual(tools.names, ['BSMO_QAA_arm64', 'mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2']);
+  assert.deepEqual(tools.names, ['Team_Phone_arm64', 'mobile-runner-pixel_8-api35', 'mobile-runner-pixel_8-api35-2']);
 });
 
 test('criar no Android com id que a lista não tem (janela velha, agente errando) é recusado sem tocar em nada', async () => {
@@ -94,7 +94,7 @@ test('criar no Android: o avdmanager que falha, ou que não deixa o aparelho na 
 test('apagar no Android: só o que o Runner criou e desligado; o aparelho da pessoa e o ligado ficam como estão', async () => {
   const tools = await androidTools({ running: new Set(['mobile-runner-pixel_8-api35']) });
   await createVirtualDevice('android', { model: 'pixel_8', system: IMAGE }, tools);
-  await assert.rejects(deleteVirtualDevice('android', 'avd:BSMO_QAA_arm64', tools), { code: 'DEVICE_NOT_OWN' });
+  await assert.rejects(deleteVirtualDevice('android', 'avd:Team_Phone_arm64', tools), { code: 'DEVICE_NOT_OWN' });
   await assert.rejects(deleteVirtualDevice('android', 'avd:mobile-runner-36', tools), { code: 'DEVICE_NOT_OWN' });
   await assert.rejects(deleteVirtualDevice('android', 'emulator-5554', tools), { code: 'DEVICE_NOT_OWN' });
   await assert.rejects(deleteVirtualDevice('android', 'avd:mobile-runner-pixel_8-api35', tools), { code: 'DEVICE_IN_USE' });
@@ -103,7 +103,7 @@ test('apagar no Android: só o que o Runner criou e desligado; o aparelho da pes
   const off = await androidTools();
   await createVirtualDevice('android', { model: 'pixel_8', system: IMAGE }, off);
   assert.deepEqual(await deleteVirtualDevice('android', 'avd:mobile-runner-pixel_8-api35', off), { id: 'avd:mobile-runner-pixel_8-api35' });
-  assert.deepEqual(off.names, ['BSMO_QAA_arm64']);
+  assert.deepEqual(off.names, ['Team_Phone_arm64']);
   assert.deepEqual(off.calls.find(call => call.args[0] === 'delete').args, ['delete', 'avd', '--name', 'mobile-runner-pixel_8-api35']);
 });
 

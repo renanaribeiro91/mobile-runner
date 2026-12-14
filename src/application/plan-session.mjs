@@ -61,8 +61,8 @@ export function inspectedRevision(checkout, sha, bare = false) {
   return inspections.get(key);
 }
 /** How this commit's dependencies install; Plan and Start both ask here so the dependency key is the same. */
-export async function installFor(repository, sha, projectContract) {
-  const { packageLayout } = await inspectedRevision(repository.checkoutPath, sha);
+export async function installFor(repository, sha, projectContract, sourceRoot = repository.checkoutPath) {
+  const { packageLayout } = await inspectedRevision(sourceRoot, sha, sourceRoot !== repository.checkoutPath);
   return installSpec(packageLayout, repository.manifest.packageRoot ?? '.', projectInstallCommand(projectContract));
 }
 export async function readRevisionFile(checkout, sha, name, optional = false) {
@@ -274,7 +274,7 @@ export async function sessionOptions(root, selection) {
 
 const KNOWN_CODES = new Set([
   'ADAPTER_NOT_INSTALLED', 'PROJECT_WEB_UNSUPPORTED', 'PACKAGE_LAYOUT_UNSUPPORTED', 'MANIFEST_INVALID', 'REGISTRATION_INVALID', 'SOURCE_MODE_INVALID', 'SOURCE_REF_REQUIRES_REF_MODE',
-  'GIT_REF_INVALID', 'GIT_REFERENCE_UNAVAILABLE', 'BRANCH_NOT_FOUND', 'BINARY_NOT_FOUND',
+  'GIT_REF_INVALID', 'GIT_REFERENCE_UNAVAILABLE', 'BRANCH_REMOTE_UNREACHABLE', 'BRANCH_REMOTE_ACCESS_DENIED', 'BRANCH_NOT_FOUND', 'BINARY_NOT_FOUND',
   'NODE_VERSION_UNRESOLVED', 'NODE_RUNTIME_MISSING', 'STAGE_UNSUPPORTED', 'PLATFORM_UNSUPPORTED',
   'CONFIG_INVALID', 'CONFIG_MISSING', 'SECRET_STORAGE_UNAVAILABLE', 'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE',
   'DISK_LOW', 'DISK_SPACE_CRITICAL', 'DISK_BUDGET_INSUFFICIENT', 'PORT_IN_USE', 'CONTRACT_DRIFT',
@@ -284,6 +284,9 @@ const KNOWN_CODES = new Set([
 const pending = message => ({ status: 'pending', message });
 const missingTools = { java: { name: 'Java', installId: 'jdk' }, xcodebuild: { name: 'Xcode' }, pod: { name: 'CocoaPods', installId: 'cocoapods' } };
 const commits = count => `${count} ${count === 1 ? 'commit' : 'commits'}`;
+const COMMIT_DATE = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+/** The branch could not be refreshed from the server: says which version runs instead, so the person knows what they are testing. */
+const staleBranchMessage = (branch, source) => `Não foi possível atualizar a ${branch} do servidor (${source.accessDenied ? 'o servidor recusou o acesso' : 'sem conexão com o servidor'}). Vai rodar a última versão baixada: ${source.sha.slice(0, 7)}, de ${new Date(source.lastCommit.committedAt).toLocaleString('pt-BR', COMMIT_DATE).replace(',', ' às')}. Conecte-se e clique em Verificar para pegar a mais recente.`;
 const divergedMessage = split => `A branch local está${split ? ` ${commits(split.ahead)} à frente e ${commits(split.behind)} atrás do remoto` : ' em outro caminho que o remoto'}; vou usar a local. Para usar o remoto, atualize a branch na pasta do projeto.`;
 const issue = (code, message, status = 'blocked') => ({ status, code, message });
 const androidProfileProblems = {
@@ -308,14 +311,14 @@ function diagnostic(id, error) {
     return { status: 'blocked', code, message: `O arquivo do projeto (${PROJECT_CONTRACT_FILE}) é inválido. ${detail}${detail ? ' ' : ''}Corrija-o no repositório do app.` };
   }
   if (code === 'REGISTRATION_INVALID' || code === 'RUNNER_SOURCE_UNVERIFIABLE') return { status: 'blocked', code, message: errorMessages[code] };
-  if (code) return { status: 'blocked', code, message: `${label}: não foi possível verificar. Tente de novo.` };
+  if (code) return { status: 'blocked', code, message: errorMessages[code] ?? `${label}: não foi possível verificar. Tente de novo.` };
   const cause = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.code) ? error.code : error?.name ?? 'Error';
   return { status: 'blocked', code: 'PLAN_CHECK_FAILED', cause, message: `${label}: não foi possível concluir a verificação (${cause}). Tente de novo; se continuar, envie os detalhes para o suporte.` };
 }
 
 
-/** Only a Live Reload app on a physical device loads from this Mac over the network; Android over USB uses the cable. */
-export const reachesMacOverLan = (selection, target) => selection.sourceMode === 'local' && Boolean(target.physical) &&
+/** Only an app served by the Runner (Desenvolver or Testar uma branch) on a physical device loads from this Mac over the network; Android over USB uses the cable. An installed app is complete on the device. */
+export const reachesMacOverLan = (selection, target) => selection.platform !== 'web' && !selection.install && Boolean(target.physical) &&
   !(selection.platform === 'android' && !/[:_]/.test(target.id));
 
 /**
@@ -329,7 +332,7 @@ export async function planSession(input, options = {}) {
     portProbe = portFree, portConflict = fixedPortConflict, runtimeResolver = resolveNode,
     stageSource = stageGitSource, fingerprintDependencies = dependencyKey,
     toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe() }, deviceList = listTargets,
-    registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = pruneCache, deviceHost = chooseDeviceHost,
+    registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = pruneCache, deviceHost = chooseDeviceHost, install = input?.install === true,
   } = options;
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.
   if (input?.fresh === true) forgetToolProbes();
@@ -346,6 +349,8 @@ export async function planSession(input, options = {}) {
     ...(ANDROID_USER_CHOICE.test(String(input?.androidUser)) ? { androidUser: String(input.androidUser) } : {}),
     ...(Array.isArray(input?.links) && input.links.length ? { links: input.links.filter(link => typeof link?.repositoryId === 'string').map(({ repositoryId, sourceMode, ref }) => ({ repositoryId, sourceMode: sourceMode === 'ref' ? 'ref' : 'local', ...(sourceMode === 'ref' && typeof ref === 'string' ? { ref } : {}) })) } : {}),
   };
+  // A native session loads the project's dev server through the Runner (Desenvolver: the folder, Testar uma branch: a fixed branch); installing leaves a complete app that does not.
+  const served = selection.platform !== 'web' && !install;
   const items = [];
   const evidence = { selection };
   let nativeFacts = null;
@@ -430,7 +435,7 @@ export async function planSession(input, options = {}) {
       runnerFiles: await runnerManifestEvidence(runnerRoot, repository.manifest, root), facts: packageSource.facts };
     if (projectContractText !== null) evidence.sourceGraph.facts.push(gitBlobFact(projectContractText, gitSource.sha, path.posix.join(repository.manifest.packageRoot ?? '.', PROJECT_CONTRACT_FILE), 'project-contract'));
     const warnings = [
-      ...(gitSource.offline ? [errorMessages[gitSource.accessDenied ? 'BRANCH_REMOTE_ACCESS_DENIED' : 'BRANCH_REMOTE_UNREACHABLE']] : []),
+      ...(gitSource.offline ? [staleBranchMessage(selection.ref ?? gitSource.branch, gitSource)] : []),
       ...(gitSource.resolution === 'diverged' ? [divergedMessage(gitSource.split)] : []),
     ];
     if (warnings.length) return { status: 'warn', ...(gitSource.offline ? { code: gitSource.accessDenied ? 'BRANCH_REMOTE_ACCESS_DENIED' : 'BRANCH_REMOTE_UNREACHABLE' } : {}), message: warnings.join(' ') };
@@ -566,10 +571,12 @@ export async function planSession(input, options = {}) {
     if (!evidence.commitSha) return pending(branchPending('o comando do ambiente'));
     if (runProfile.command) return { status: 'ok', message: `Comando: ${runProfile.command.join(' ')}.` };
     // Live Reload on a device serves the Web app: it needs the same Web command the Start will run.
-    if (selection.sourceMode === 'local') {
+    if (served) {
       const { web, profile } = liveWebProfile();
       if (!profile?.command || web.missing.length) {
-        return issue('LIVE_RELOAD_PROFILE_REQUIRED', `Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload: alterações no código só chegam ao aparelho com uma nova sessão. Para ter Live Reload, configure a Web deste ambiente no ${PROJECT_CONTRACT_FILE}.`, 'warn');
+        return issue('LIVE_RELOAD_PROFILE_REQUIRED', selection.sourceMode === 'local'
+          ? `Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload: alterações no código só chegam ao aparelho com uma nova sessão. Para ter Live Reload, configure a Web deste ambiente no ${PROJECT_CONTRACT_FILE}.`
+          : `Sem o servidor web configurado para este ambiente, o app abre completo no aparelho e o Runner só o observa. Para testar a branch pelo Runner, configure a Web deste ambiente no ${PROJECT_CONTRACT_FILE}.`, 'warn');
       }
     }
     const prep = runProfile.steps?.length ? runProfile.steps.map(argv => argv.join(' ')).join(' → ') : 'build do projeto + cap copy';
@@ -584,7 +591,7 @@ export async function planSession(input, options = {}) {
       selection.platform !== 'web')) {
       return pending('Snapshot de dependências verificado apenas para MFE web.');
     }
-    const install = await installFor(repository, evidence.commitSha, projectContract);
+    const install = await installFor(repository, evidence.commitSha, projectContract, sourceRoot);
     const identity = { runner: evidence.runnerSourceHash, sha: evidence.commitSha, packageRoot: repository.manifest.packageRoot ?? '.',
       node: evidence.nodeVersion, registry: evidence.registry, npmConfig: repository.manifest.npmConfig ?? {} };
     const fingerprint = await withDependencyKeyCache(root, identity, async () => {
@@ -635,8 +642,8 @@ export async function planSession(input, options = {}) {
   await check('remote', async () => {
     if (!repository || !evidence.commitSha) return pending('Outro projeto conferido depois das dependências.');
     // A project contract owns how it uses a linked address: the Runner only hands it over (AD-15).
-    if (selection.links && selection.platform !== 'web' && selection.sourceMode !== 'local') {
-      return issue('NATIVE_LOCAL_REMOTE_REQUIRES_LIVE_RELOAD', 'Uma sessão ligada em app nativo só funciona com Live Reload: escolha a origem local.');
+    if (selection.links && selection.platform !== 'web' && install) {
+      return issue('INSTALL_LINKS_UNSUPPORTED', errorMessages.INSTALL_LINKS_UNSUPPORTED);
     }
     if (!selection.links) return { status: 'ok', quiet: true, message: 'Usa o endereço padrão do app para os outros projetos.' };
     let linked;
@@ -709,7 +716,7 @@ export async function planSession(input, options = {}) {
         : { ...issue('TOOLCHAIN_MISSING', 'Os simuladores do iPhone não estão disponíveis.'), action: { kind: 'install-tool', installId: 'ios-simulator-runtime', label: 'Instalar simulador do iPhone' } }; }
       const picked = findTarget(targets, selection.device);
       if (selection.device && !picked) return issue('DEVICE_UNREACHABLE', 'O aparelho escolhido não está mais disponível. Escolha outro.');
-      if (!targets.length && selection.sourceMode === 'local') return issue('DEVICE_UNREACHABLE', `Nenhum aparelho disponível. ${selection.platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte o aparelho'} para usar o Live Reload.`);
+      if (!targets.length && served) return issue('DEVICE_UNREACHABLE', `Nenhum aparelho disponível. ${selection.platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte o aparelho'}: o app busca as telas no Runner e precisa saber de qual aparelho.`);
       if (!targets.length) return withSlowJava({ status: 'warn', message: 'Nenhum emulador ou simulador disponível: o app será gerado, sem abrir.' });
       if (picked && NOT_READY_ISSUES[picked.state]) return notReady(NOT_READY_ISSUES[picked.state]);
       if (UNREACHABLE_STATES.includes(picked?.state)) return issue('DEVICE_UNREACHABLE', errorMessages.DEVICE_UNREACHABLE);
@@ -729,7 +736,7 @@ export async function planSession(input, options = {}) {
         catch (error) { return issue(error.code ?? 'DEVICE_UNREACHABLE', androidProfileProblems[error.code] ?? 'Não foi possível ler os perfis do aparelho.'); }
       }
       const where = `Instala e abre em ${chosen.name}${profile}${chosen.state === 'BOOTABLE' ? ' (será ligado)' : ''}.`;
-      const lan = reachesMacOverLan(selection, chosen) ? await deviceHost() : null;
+      const lan = reachesMacOverLan({ ...selection, install }, chosen) ? await deviceHost() : null;
       if (lan?.kind === 'none' && !lan.inconclusive) {
         const code = lan.iface ? 'LAN_ROUTE_VIA_TUNNEL' : 'DEVICE_LAN_MISSING';
         return withSlowJava({ status: 'warn', code, message: `${where} ${errorMessages[code]}` });
@@ -756,7 +763,7 @@ export async function planSession(input, options = {}) {
   await check('port', async () => {
     if (!repository) return pending('Escolha um projeto para conferir a porta.');
     // A native app in Live Reload loads the Web server of its environment: it needs the same port the Start will take.
-    const serverProfile = selection.platform === 'web' ? runProfile : selection.sourceMode === 'local' && selectedPackageText ? liveWebProfile().profile : null;
+    const serverProfile = selection.platform === 'web' ? runProfile : served && selectedPackageText ? liveWebProfile().profile : null;
     if (selection.platform !== 'web' && !hasFixedPort(serverProfile?.command)) return { status: 'ok', quiet: true, message: 'Não precisa de porta local.' };
     const first = serverProfile?.port ?? repository.manifest.devServer?.port;
     if (!Number.isInteger(first) || first < 1 || first > 65535) return issue('MANIFEST_INVALID', 'A porta padrão do projeto é inválida.');

@@ -50,7 +50,7 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 
 ### Criar um emulador com o modelo e o tamanho que você quer
 
-1. Em **Aparelho**, clique em **Criar aparelho**. Resultado esperado: abre uma janela com **Modelo**, agrupado em Pixel, Tablets, Dobráveis, Nexus e Genéricos, do mais novo ao mais antigo, e **Sistema**, com os Androids já instalados no computador.
+1. Em **Aparelho**, clique em **Criar aparelho**. Resultado esperado: abre uma janela com **Modelo**, agrupado em Pixel, Tablets, Dobráveis e Genéricos, do mais novo ao mais antigo, e **Sistema**, com os Androids já instalados no computador.
 2. Escolha o modelo e o sistema e clique em **Criar aparelho**. Resultado esperado: o aparelho aparece na lista, já escolhido, com o nome `mobile-runner-` mais o modelo e o nível do Android, e liga sozinho quando a sessão precisar.
 3. Se nenhum Android estiver instalado, a janela diz isso e oferece **Instalar emulador Android**; depois de instalar, clique em **Verificar de novo**. Resultado esperado: os modelos e sistemas aparecem.
 4. Para apagar um aparelho que o Runner criou, escolha-o em **Aparelho** e clique em **Apagar aparelho**; confirme. Resultado esperado: ele some da lista. O botão só aparece nos aparelhos criados pelo Runner e fica desabilitado enquanto o emulador está ligado; os seus emuladores nunca são apagados.
@@ -82,8 +82,7 @@ Com o app aberto, o Runner registra o console, os erros e as requisições do ap
 
 Sem aparelho disponível, o resultado depende do que você quer fazer:
 
-- **Testar uma branch**: o Runner só gera o app. A tela avisa “Nenhum aparelho conectado. O Runner só vai gerar o app.” e a sessão mostra “App gerado — instale ou abra num aparelho”.
-- **Desenvolver**: o plano bloqueia com “Nenhum aparelho disponível”, com o que fazer: ligar um emulador ou conectar o aparelho, porque o app precisa saber de qual aparelho vai buscar a página.
+- **Testar uma branch** e **Desenvolver**: o plano bloqueia com “Nenhum aparelho disponível”, com o que fazer: ligar um emulador ou conectar o aparelho, porque o app precisa saber de qual aparelho vai buscar a página.
 - Gerar o arquivo não é abri-lo: use **Mais ações**, **Mostrar o app na pasta**, para encontrar o arquivo.
 
 ### O que você vê

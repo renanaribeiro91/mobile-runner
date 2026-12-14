@@ -19,6 +19,6 @@ const NOT_READY = Object.freeze({
  */
 export function viewOf({ platform, state, physical = false }) {
   if (state !== 'ATTACHED') return { available: false, reason: /** @type {Record<string, string>} */ (NOT_READY)[state] ?? 'O aparelho não está pronto.' };
-  if (platform === 'ios' && physical) return { available: false, reason: 'O iPhone só mostra a tela numa sessão, quando o controle dele está pronto.' };
+  if (platform === 'ios' && physical) return { available: false, reason: 'Para ver a tela do iPhone, inicie uma sessão nele: a imagem aparece assim que o Runner terminar de preparar o controle do aparelho.' };
   return { available: true };
 }

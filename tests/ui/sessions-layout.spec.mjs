@@ -478,7 +478,7 @@ test('Sessões: iPhone ao vivo tem o cabeçalho do aparelho (nome com o tipo ao 
   const { page } = runner;
   try {
     await expect(page.getByTestId('session-live')).toHaveText('Live Reload · conectado');
-    await expect(page.getByTestId('session-source-note')).toHaveText('Este app precisa do Runner; para usar sem ele, instale pela Branch.');
+    await expect(page.getByTestId('session-source-note')).toHaveText('Este app precisa do Runner aberto; para usar sem ele, escolha Instalar o app.');
     // O selo do Live Reload é da sessão (cabeçalho); junto da tela do aparelho fica só o estado da imagem.
     await expect(page.locator('.device-head .badge')).toHaveCount(1);
     await expect(page.locator('.session-facts').getByTestId('session-live')).toHaveCount(1);

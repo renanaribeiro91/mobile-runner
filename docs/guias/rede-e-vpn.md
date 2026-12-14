@@ -25,9 +25,9 @@ Saiba onde a sessão vai rodar: no navegador, num aparelho virtual (emulador ou 
 | --- | --- |
 | Rodar no navegador, com as dependências já baixadas | Não |
 | Rodar pela primeira vez, com o registro npm numa rede privada | Sim, só para baixar as dependências |
-| Testar uma branch, com o Git numa rede privada | Sim para buscar a versão nova; sem ela, o Runner usa a cópia local e avisa |
+| Testar uma branch, com o Git numa rede privada | Sim para buscar a versão nova; sem ela, o Runner avisa qual versão já baixada vai rodar (commit, data e hora) e roda essa; se a branch nunca foi baixada, bloqueia e pede a VPN |
 | Rodar no emulador ou no Android por cabo | Não, para o caminho até o computador |
-| Rodar no celular por Wi-Fi com Live Reload | Não, mas os dois precisam estar na mesma rede |
+| Rodar no celular por Wi-Fi com Live Reload ou Testar uma branch | Não, mas os dois precisam estar na mesma rede |
 | O app chamar APIs internas no celular de verdade | O celular precisa estar numa rede que alcance o ambiente |
 
 ## Passos
@@ -50,7 +50,7 @@ Saiba onde a sessão vai rodar: no navegador, num aparelho virtual (emulador ou 
 
 O Git guarda as versões do código, e o registro npm entrega as dependências.
 
-1. Se a verificação avisar “Sem acesso ao repositório remoto”, inicie assim mesmo. Resultado esperado: o Runner usa a cópia local da branch, sem bloquear. Se o aviso disser que o Git deste computador não tem acesso ao repositório, por login ou permissão, o problema é o acesso, não a rede.
+1. Se a verificação avisar que não foi possível atualizar a branch do servidor, leia qual versão vai rodar (commit, data e hora) e inicie assim mesmo, se ela serve. Resultado esperado: o Runner usa a última versão baixada da branch, sem bloquear. Se a branch nunca foi baixada, a verificação bloqueia com “O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN.”; conecte-se e clique em **Verificar**. Se o aviso disser que o servidor recusou o acesso, o problema é o login ou a permissão do Git deste computador, não a rede.
 2. Se as dependências desta versão já foram baixadas, o item **Download das dependências (npm)** diz que elas já estão baixadas e que o Runner não precisa acessar o registro para rodar. Resultado esperado: a sessão roda sem baixar nada. Sem as dependências baixadas, o item bloqueia e diz que o registro não respondeu: ligue a VPN ou confira a rede.
 
 ### 3. Rodar num aparelho de verdade com Live Reload

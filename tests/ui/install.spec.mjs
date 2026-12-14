@@ -288,7 +288,7 @@ test('a Nova sessão diz o que acontece antes de iniciar, em uma frase do resumo
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
       await section.getByRole('radio', { name: 'Testar uma branch' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('Gera o app de');
+      await expect(section.getByTestId('summary-text')).toContainText('Roda develop no Pixel 8, sem recarga');
       await expect(section.getByTestId('summary-text')).toContainText('console, rede e tela');
       await expect(section.getByTestId('start-effect')).toHaveText('Substitui o app que já estiver no aparelho.');
       await expect(section.getByTestId('summary-text')).not.toContainText('Substitui o app');
@@ -652,13 +652,13 @@ test('Tentar de novo abre a nova instalação, e uma instalação que chega de f
   });
 });
 
-test('sem aparelho, o resumo diz que o Runner só gera o app, em vez de dizer que instala', async () => {
+test('sem aparelho, Testar uma branch diz que depende do Runner e Instalar o app diz que não instala', async () => {
   await withServer(async url => {
     const { app, section } = await open(url, { devices: [] });
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
       await section.getByRole('radio', { name: 'Testar uma branch' }).check();
-      await expect(section.getByTestId('summary-text')).toContainText('Sem aparelho conectado, o Runner só gera o app, sem instalar.');
+      await expect(section.getByTestId('summary-text')).toContainText('O app depende do Runner aberto.');
       await expect(section.getByTestId('start-effect')).toHaveCount(0);
       await section.getByRole('radio', { name: 'Instalar o app' }).check();
       await expect(section.getByTestId('summary-text')).toContainText('o Runner não instala');

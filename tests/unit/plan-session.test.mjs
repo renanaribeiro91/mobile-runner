@@ -15,6 +15,7 @@ import { createSession, withLinkUsers } from '../../src/application/session.mjs'
 import { computeSessionPlanDigest } from '../../src/domain/plan-digest.mjs';
 import { runnerSourceHash } from '../../src/infrastructure/source-evidence.mjs';
 import { setSettings } from '../../src/infrastructure/settings.mjs';
+import { errorMessages } from '../../src/domain/error-messages.mjs';
 
 const GROUPS = ['branch', 'node', 'registry', 'config', 'stage', 'workspace', 'remote', 'platform', 'disk', 'port'];
 const CONTRACT = {
@@ -594,12 +595,32 @@ test('a tabela por variante confere o script da variante certa', async t => {
   assert.match(group(loja, 'branch').message, /runner:loja/);
 });
 
-test('sessão ligada em app nativo exige Live Reload', async t => {
+test('instalar o app não liga outros projetos; Testar uma branch e Desenvolver ligam no celular, da pasta ou de uma branch', async t => {
   const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] } } },
     requires: [{ name: 'remote:example', variable: 'LINK_URL' }], variables: [] };
   const { intent, options } = await setup(t, { contract });
-  const linked = await planSession({ ...intent, platform: 'android', links: [{ repositoryId: 'outro-projeto', sourceMode: 'local' }] }, options);
-  assert.equal(group(linked, 'remote').code, 'NATIVE_LOCAL_REMOTE_REQUIRES_LIVE_RELOAD');
+  const links = [{ repositoryId: 'outro-projeto', sourceMode: 'ref', ref: 'main' }];
+  const installing = await planSession({ ...intent, platform: 'android', links }, { ...options, install: true });
+  assert.equal(group(installing, 'remote').code, 'INSTALL_LINKS_UNSUPPORTED');
+  assert.equal(group(installing, 'remote').message, errorMessages.INSTALL_LINKS_UNSUPPORTED);
+  for (const sourceMode of ['ref', 'local']) {
+    const session = await planSession({ ...intent, sourceMode, ...(sourceMode === 'ref' ? {} : { ref: undefined }), platform: 'android', links }, options);
+    assert.notEqual(group(session, 'remote').code, 'INSTALL_LINKS_UNSUPPORTED', sourceMode);
+  }
+});
+
+test('Testar uma branch no celular exige aparelho e porta como Desenvolver; instalar o app não exige a porta do servidor', async t => {
+  const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] } } }, variables: [] };
+  const { intent, options } = await setup(t, { contract });
+  const none = { ...options, deviceList: async () => [] };
+  const testing = await planSession({ ...intent, platform: 'android' }, none);
+  assert.equal(group(testing, 'platform').code, 'DEVICE_UNREACHABLE');
+  assert.match(group(testing, 'platform').message, /Nenhum aparelho disponível.*o app busca as telas no Runner/);
+  const installing = await planSession({ ...intent, platform: 'android', install: true }, none);
+  assert.equal(group(installing, 'platform').status, 'warn');
+  const busy = { ...options, portProbe: async () => false, deviceList: async () => [] };
+  assert.equal(group(await planSession({ ...intent, platform: 'android' }, busy), 'port').code, 'PORT_IN_USE');
+  assert.equal(group(await planSession({ ...intent, platform: 'android', install: true }, busy), 'port').message, 'Não precisa de porta local.');
 });
 
 test('sem servidor web para o mesmo ambiente, o Live Reload nativo só avisa: o app vai empacotado', async t => {
@@ -674,7 +695,8 @@ test('app nativo com Live Reload e porta fixa do servidor web: o plano avisa a p
   const { intent, options } = await setup(t, { contract });
   const busy = group(await planSession({ ...intent, platform: 'android', sourceMode: 'local', ref: undefined }, { ...options, portProbe: async () => false }), 'port');
   assert.equal(busy.code, 'PORT_IN_USE');
-  assert.equal(group(await planSession({ ...intent, platform: 'android', sourceMode: 'ref', ref: 'main' }, { ...options, portProbe: async () => false }), 'port').status, 'ok');
+  assert.equal(group(await planSession({ ...intent, platform: 'android', sourceMode: 'ref', ref: 'main' }, { ...options, portProbe: async () => false }), 'port').code, 'PORT_IN_USE');
+  assert.equal(group(await planSession({ ...intent, platform: 'android', sourceMode: 'ref', ref: 'main', install: true }, { ...options, portProbe: async () => false }), 'port').status, 'ok');
 });
 
 test('plano pedido com fresh esquece as respostas guardadas de Java e Xcode ("Verificar de novo" e foco da janela)', async t => {
@@ -776,13 +798,41 @@ test('branch com local e remota divergentes avisa com os commits e roda com a lo
   assert.match(branch.message, /A branch local está 1 commit à frente e 1 commit atrás do remoto; vou usar a local\./);
 });
 
-test('sem acesso ao remoto usa a versão desta máquina e avisa', async t => {
+test('sem acesso ao remoto, a branch já baixada roda e o aviso diz qual versão, de quando, e o que fazer', async t => {
   const s = await withRemote(t, 'offline');
   s.runGit('remote', 'set-url', 'origin', path.join(s.root, 'nao-existe.git'));
   const branch = group(await planSession(s.intent, s.options), 'branch');
   assert.equal(branch.status, 'warn');
   assert.equal(branch.code, 'BRANCH_REMOTE_UNREACHABLE');
-  assert.match(branch.message, /Sem acesso ao repositório remoto: não dá para buscar a versão remota; vou usar a cópia local\. Confira a internet e, se o repositório fica numa rede privada/);
+  assert.match(branch.message, new RegExp(`^Não foi possível atualizar a main do servidor \\(sem conexão com o servidor\\)\\. Vai rodar a última versão baixada: ${s.sha.slice(0, 7)}, de \\d{2}/\\d{2}/\\d{4} às \\d{2}:\\d{2}\\. Conecte-se e clique em Verificar para pegar a mais recente\\.$`));
+});
+
+test('sem acesso ao remoto e sem a branch na máquina, o plano bloqueia com a causa e a ação, sem cópia local para usar', async t => {
+  const s = await withRemote(t, 'offline-missing');
+  s.runGit('remote', 'set-url', 'origin', path.join(s.root, 'nao-existe.git'));
+  const branch = group(await planSession({ ...s.intent, ref: 'feature/nunca-baixada' }, s.options), 'branch');
+  assert.equal(branch.status, 'blocked');
+  assert.equal(branch.code, 'BRANCH_REMOTE_UNREACHABLE');
+  assert.equal(branch.message, 'O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN.');
+});
+
+test('a versão que só existe no espelho do Runner passa em Dependências: o plano lê a árvore dela no espelho, não na pasta', async t => {
+  const s = await withRemote(t, 'mirror-only');
+  await s.commitIn(s.other, 'remota.txt'); s.sh(s.other, 'push', '-q', 'origin', 'main');
+  const report = await planSession(s.intent, s.options);
+  const remoteSha = s.sh(s.other, 'rev-parse', 'HEAD');
+  assert.equal(report.evidence.commitSha, remoteSha);
+  assert.throws(() => s.runGit('cat-file', '-e', `${remoteSha}^{commit}`));
+  assert.equal(group(report, 'workspace').code, undefined, JSON.stringify(group(report, 'workspace')));
+  assert.notEqual(group(report, 'workspace').status, 'blocked');
+});
+
+test('um código conhecido mostra a frase do catálogo, com causa e ação, e não um "tente de novo" genérico', async t => {
+  const s = await setup(t);
+  const branch = group(await planSession({ ...s.intent, ref: 'a..b' }, s.options), 'branch');
+  assert.equal(branch.code, 'GIT_REF_INVALID');
+  assert.equal(branch.message, errorMessages.GIT_REF_INVALID);
+  assert.doesNotMatch(branch.message, /Tente de novo/);
 });
 
 test('pouco espaço para o build nativo: o Runner libera o que pode refazer e depois só avisa, com a conta e a ação; bloqueia só abaixo do mínimo absoluto', async t => {
@@ -817,11 +867,12 @@ test('disco: um limite e uma fonte, com os GB livres reais, igual ao do doutor',
 
 test('aviso de VPN só vale para aparelho físico em Live Reload fora do cabo USB', () => {
   const phone = { id: '00008110-000A', physical: true }, usb = { id: 'R58M123ABC', physical: true }, wifi = { id: '192.168.0.9:5555', physical: true };
-  assert.equal(reachesMacOverLan({ sourceMode: 'local', platform: 'ios' }, phone), true);
-  assert.equal(reachesMacOverLan({ sourceMode: 'ref', platform: 'ios' }, phone), false);
-  assert.equal(reachesMacOverLan({ sourceMode: 'local', platform: 'android' }, usb), false);
-  assert.equal(reachesMacOverLan({ sourceMode: 'local', platform: 'android' }, wifi), true);
-  assert.equal(reachesMacOverLan({ sourceMode: 'local', platform: 'android' }, { id: 'emulator-5554', physical: false }), false);
+  assert.equal(reachesMacOverLan({ platform: 'ios' }, phone), true);
+  assert.equal(reachesMacOverLan({ platform: 'ios', install: true }, phone), false);
+  assert.equal(reachesMacOverLan({ platform: 'web' }, phone), false);
+  assert.equal(reachesMacOverLan({ platform: 'android' }, usb), false);
+  assert.equal(reachesMacOverLan({ platform: 'android' }, wifi), true);
+  assert.equal(reachesMacOverLan({ platform: 'android' }, { id: 'emulator-5554', physical: false }), false);
 });
 
 const liveSession = async (root, intent, fields = {}) => {

@@ -29,7 +29,8 @@ export const reduxHookScript = `(function () {
     instances[id] = { name: (options && options.name) || id };
     return {
       init: function (state) { record(id, 'INIT', null, state); },
-      send: function (action, state) { record(id, 'ACTION', action, state); },
+      // NgRx sends its lifted action ({ type: 'PERFORM_ACTION', action }); the Redux DevTools extension shows the action inside, and so does the Store tab.
+      send: function (action, state) { record(id, 'ACTION', action && action.type === 'PERFORM_ACTION' && action.action ? action.action : action, state); },
       subscribe: function () { return function () {}; }, unsubscribe: function () {}, error: function () {},
     };
   }

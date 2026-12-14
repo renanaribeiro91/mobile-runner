@@ -339,7 +339,7 @@ test('paridade: criar, apagar, listar modelos e abrir fora do Runner são os mes
     assert.equal(typeof validators[channel], 'function', `${channel} com esquema`);
   }
   assert.equal(validators['devices.models']({ platform: 'ios' }), true);
-  assert.equal(validators['devices.create']({ platform: 'android', model: 'Nexus 5X', system: 'system-images;android-35;google_apis;arm64-v8a' }), true);
+  assert.equal(validators['devices.create']({ platform: 'android', model: 'Pixel 9', system: 'system-images;android-35;google_apis;arm64-v8a' }), true);
   assert.equal(validators['devices.create']({ platform: 'ios', model: 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro', system: 'com.apple.CoreSimulator.SimRuntime.iOS-26-5' }), true);
   for (const bad of [{ platform: 'web', model: 'a', system: 'b' }, { platform: 'android', model: 'a' }, { platform: 'android', model: 'a|b', system: 'b' }, { platform: 'android', model: 'a', system: 'b', extra: 1 }]) assert.equal(validators['devices.create'](bad), false, JSON.stringify(bad));
   assert.equal(validators['devices.delete']({ platform: 'ios', device: 'AAAAAAAA-0000-0000-0000-000000000001' }), true);

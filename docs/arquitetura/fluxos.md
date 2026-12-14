@@ -34,6 +34,8 @@ sequenceDiagram
     end
 ```
 
+Num app de aparelho, **Desenvolver** e **Testar uma branch** seguem o mesmo caminho (servidor de desenvolvimento do projeto, rota do Runner e app casca com `server.url`); a diferença é a origem: a pasta, com live-sync, ou a cópia isolada de um commit, sem live-sync. **Instalar o app** não abre sessão: compila e instala o app completo. O plano de uma instalação recebe `install: true` e não exige porta nem servidor web; o de uma sessão exige aparelho e porta.
+
 Estados e indicadores dependem da plataforma e do que foi observado. `REMOTE_HTTP_READY` indica resposta do servidor; `APP_READY` exige comprovação adicional da interface, e `APP_LAUNCHED` indica abertura nativa. Não trate esses indicadores como equivalentes.
 
 A [CLI](../referencia/cli.md) mostra os comandos. A [referência IPC](../referencia/ipc.md) identifica as ações do aplicativo. O [status](../operacao/status.md) diz como conferir cada capacidade em dispositivo real.

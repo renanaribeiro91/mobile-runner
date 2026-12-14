@@ -125,6 +125,11 @@ export async function registerWorkingCopy(id, root = dataDir, branch = undefined
   });
 }
 
+/** The ids of the registered projects, read from the catalog alone. */
+export async function listRegisteredIds(root = dataDir) {
+  return (await readCatalog(root)).map(entry => entry.id);
+}
+
 /** The registered Live Reload copies, read from the catalog alone (no manifests, no checkout reads). */
 export async function listWorkingCopies(root = dataDir) {
   return (await readCatalog(root)).filter(entry => entry.workingCopy);

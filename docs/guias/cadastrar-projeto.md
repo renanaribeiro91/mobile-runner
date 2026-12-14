@@ -60,8 +60,9 @@ Em **Nova sessão**, **O que você quer fazer** define de onde vem o código:
 
 | Opção | O que roda | Quando usar |
 | --- | --- | --- |
-| **Desenvolver** | A sua pasta como está, e cada arquivo salvo chega ao app (Live Reload). | Você está programando e quer ver o resultado na hora. |
-| **Testar uma branch** | O último commit da **Branch ou tag** escolhida. | Você quer testar uma versão pronta, sem as suas alterações locais. |
+| **Desenvolver** | A sua pasta como está, e cada arquivo salvo chega ao app (Live Reload). Precisa do Runner aberto. | Você está programando e quer ver o resultado na hora. |
+| **Testar uma branch** | O último commit da **Branch ou tag** escolhida, sem recarga. Precisa do Runner aberto e acompanha console, rede e tela. | Você quer testar uma versão pronta, sem as suas alterações locais. |
+| **Instalar o app** | O app completo, no aparelho, sem sessão. Funciona sozinho, com o Runner fechado. | Você quer deixar o app com alguém, ou usá-lo sem o computador. |
 
 A diferença completa está em [Live Reload](live-reload.md).
 

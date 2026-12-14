@@ -780,7 +780,7 @@ export function createSessionCoordinator({
       const vaultToken = vaultTokenApplies(registry) ? (await resolveCliSecrets('registry/default', ['TOKEN'], { env, root })).TOKEN
         ?? (secretBridge ? await secretBridge.get('registry/default', 'TOKEN') : undefined) : undefined;
       const token = vaultToken ?? npmrc[tokenKeyFor(registry)];
-      const install = await installFor(repository, proof.commitSha, projectContract);
+      const install = await installFor(repository, proof.commitSha, projectContract, sourceRoot);
       const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, repository.manifest, install);
       requireCondition(fingerprint.key === proof.dependencyKey, 'PREFLIGHT_STALE');
       entry.controller.signal.throwIfAborted();
@@ -803,7 +803,7 @@ export function createSessionCoordinator({
         materialized.configDigest === proof.configDigest && materialized.env &&
         typeof materialized.env === 'object' && !Array.isArray(materialized.env), 'PREFLIGHT_STALE');
       if (Array.isArray(materialized.emptyVariables) && materialized.emptyVariables.length) entry.state = { ...entry.state, emptyVariables: materialized.emptyVariables.slice(0, 40) };
-      const second = validatePlan(await planner(intent, { root, env, secretBridge }), intent, entry.state.planDigest, proof);
+      const second = validatePlan(await planner(intent, { root, env, secretBridge, install: Boolean(entry.install) }), intent, entry.state.planDigest, proof);
       requireCondition(second.commitSha === proof.commitSha &&
         second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
       'PREFLIGHT_STALE');
@@ -858,8 +858,8 @@ export function createSessionCoordinator({
     const { workspace, node, env: profileEnv } = context;
     const signal = entry.controller.signal;
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
-    requireCondition(!entry.linked.length || intent.sourceMode === 'local', 'NATIVE_LOCAL_REMOTE_REQUIRES_LIVE_RELOAD');
-    let liveTarget = intent.sourceMode === 'local' ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
+    requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
+    let liveTarget = !entry.install ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
@@ -1043,7 +1043,7 @@ export function createSessionCoordinator({
     // Snapshot prevents a caller mutating the RunIntent during asynchronous work.
     const intent = JSON.parse(JSON.stringify(input));
     signal?.throwIfAborted();
-    const first = await planner(intent, { root, env, secretBridge });
+    const first = await planner(intent, { root, env, secretBridge, install });
     signal?.throwIfAborted();
     const proof = validatePlan(first, intent, planDigest);
     requireCondition(!sessions.has(id), 'RUNNER_BUSY');

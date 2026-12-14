@@ -5,6 +5,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 
+// The page's console, network and log stream live in the session's Logs, not in the inspector: an app that logs and requests a lot would
+// otherwise make the inspector's frontend process hundreds of events a second it never shows.
+const LOGS_ONLY = /^(Network|Log|Audits)\.|^Runtime\.(consoleAPICalled|exceptionThrown|exceptionRevoked)$/;
+/** @param {string} method */
+export const forInspector = method => !LOGS_ONLY.test(method);
+
 /**
  * A page the inspector talks to, whatever carries it: `command` answers like DevTools' own connection and `subscribe` hears the page's events.
  * @typedef {{ command(method: string, params?: object, sessionId?: string): Promise<any>, subscribe(handler: (method: string, params: any, sessionId?: string) => void): () => void }} PageLink
@@ -68,7 +74,7 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
     entry.detach?.();
     entry.socket = socket;
     const send = (/** @type {object} */ message) => { if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message)); };
-    entry.listen = () => { entry.detach = entry.link.subscribe((method, params, sessionId) => send({ method, params, ...(sessionId ? { sessionId } : {}) })); };
+    entry.listen = () => { entry.detach = entry.link.subscribe((method, params, sessionId) => { if (forInspector(method)) send({ method, params, ...(sessionId ? { sessionId } : {}) }); }); };
     entry.listen();
     socket.on('error', () => socket.terminate());
     socket.on('message', raw => {

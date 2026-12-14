@@ -54,8 +54,8 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 ### O que você vê
 
 - No simulador, o painel da sessão mostra **Preparando a tela** enquanto o controle do aparelho é preparado (na primeira vez, leva alguns minutos) e depois **Ao vivo**.
-- Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch**, o app não fala com o Mac e o selo não aparece.
-- O pedido para permitir a rede local só aparece nesse modo, com iPhone de verdade e Live Reload.
+- Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch** é igual, com o selo **Branch no Runner**: o app carrega as telas pelo Mac e o Runner precisa estar aberto.
+- O pedido para permitir a rede local aparece com iPhone de verdade em **Desenvolver** e em **Testar uma branch**; **Instalar o app** não pede.
 - O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.
 
 ## Se der errado

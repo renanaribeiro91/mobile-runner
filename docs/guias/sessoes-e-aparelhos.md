@@ -19,7 +19,7 @@ No Mac, veja também [Executar no iPhone e simulador](iphone-e-simulator.md).
 
 A tela de uma sessão em andamento tem três áreas, e cada assunto fica numa só delas. O diagrama completo está em [Como o Runner funciona](como-o-runner-funciona.md).
 
-1. Leia o cabeçalho, no topo. Resultado esperado: ele traz a sessão: projeto, código (branch e commit, ou a branch ou tag testada), o selo **Live Reload** quando existe e o botão **Parar**. **Abrir** e **Iniciar novamente** também ficam ali, conforme o estado.
+1. Leia o cabeçalho, no topo. Resultado esperado: ele traz a sessão: projeto, código (branch e commit, ou a branch ou tag testada), o selo **Live Reload** (ou **Branch no Runner**, em Testar uma branch) quando existe e o botão **Parar**. **Abrir** e **Iniciar novamente** também ficam ali, conforme o estado.
 2. Olhe o aparelho, ao lado da tela dele. Resultado esperado: ficam o nome, o tipo (**Emulador**, **Simulador** ou **Aparelho físico**), a tela ao vivo e os botões **Capturar** e **Gravar**. Em uma sessão de navegador não há painel de aparelho.
 3. Escolha uma aba de observação, abaixo do aparelho. Resultado esperado: **Logs** mostra tudo numa lista só; **Inspetor** lê elementos, armazenamento e store do app; **Aparelho e rede** muda rede, localização, tema, fonte e tamanho de tela; **Desempenho** mede memória e tempo de tela. As abas de observação só ficam ativas enquanto o app roda.
 

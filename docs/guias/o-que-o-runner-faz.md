@@ -117,7 +117,7 @@ No iPhone, instalar o Xcode também é com você.
 
 | Opção | O que entra |
 | --- | --- |
-| **Testar uma branch** | O commit da branch ou tag escolhida. O Runner busca a versão mais nova no servidor Git, sem mexer na sua pasta. Alterações sem commit na pasta não entram. |
+| **Testar uma branch** | O commit da branch ou tag escolhida. O Runner busca a versão mais nova no servidor Git, sem mexer na sua pasta; no celular, o app carrega as telas pelo Runner, sem recarga. Alterações sem commit na pasta não entram. |
 | **Desenvolver** | O commit da branch em que a pasta está, mais as alterações que a pasta já tem, antes de os scripts do projeto rodarem, e cada arquivo salvo depois. |
 
 Arquivos de segredo nunca são copiados para a sessão: `.env` e `.env.*`, `secrets.*`, `.npmrc` e arquivos `.pem`, `.p12`, `.keystore` e `.jks`.
@@ -148,7 +148,7 @@ A Loja é um app Ionic. Você escolhe **Desenvolver**, a plataforma **Android** 
 | Falta o Node da versão pedida | Instala o Node para uso próprio. Para Java, Android SDK e emulador, oferece instalar em **Ajustes**. |
 | O download do Node é cortado pela rede da empresa | Retoma o download e aceita um espelho da empresa ([Ferramentas deste computador](pre-requisitos.md)). |
 | Cache de dependências corrompido | Apaga o cache e repete a instalação uma vez. |
-| Sem acesso ao Git remoto, em **Testar uma branch** | Avisa e usa a cópia local da branch, em vez de bloquear. |
+| Sem acesso ao Git remoto, em **Testar uma branch** | Se a branch já foi baixada, avisa a causa e qual versão vai rodar (commit, data e hora) e roda essa, em vez de bloquear. Se nunca foi baixada, bloqueia com a causa e a ação (VPN ou login). |
 | Pendência de rede: registro npm, proxy ou certificado | Confere de novo quando a janela volta ou a rede volta e, com a janela à vista, a cada 20 segundos, com intervalos cada vez maiores (até 2 minutos) se nada mudar. A pendência some quando você liga a VPN ou informa o certificado em **Ajustes**. |
 | Porta fixa do servidor ocupada | Mostra quem a usa e oferece **Parar sessão** ou **Encerrar processo**. |
 | VPN ligada | Mantém o caminho do aparelho na rede local: cabo USB (Android), IPv4 da rede local ou, sem IPv4, o IPv6 ([Rede e VPN](rede-e-vpn.md)). |

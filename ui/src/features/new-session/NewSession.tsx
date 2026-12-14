@@ -169,10 +169,11 @@ function parseReport(value: unknown): Preflight | null {
 
 
 const statusLabels: Record<string, string> = { OK: 'Pronto', READY: 'Pronto', WARN: 'Atenção', BLOCKED: 'Falta', MISSING: 'Falta', ERROR: 'Falta', PENDING: '' };
-const objectives: { value: Objective; label: string; note: string; icon: typeof Code }[] = [
-  { value: 'dev', label: kindLabels.dev, note: 'Seu código, ao vivo. Atualiza ao salvar (Live Reload).', icon: Code },
-  { value: 'branch', label: kindLabels.branch, note: 'Gera a versão escolhida e acompanha na sessão.', icon: GitBranch },
-  { value: 'install', label: 'Instalar o app', note: 'Coloca o app no aparelho, sem sessão. Funciona sem o Runner.', icon: Download },
+// Each choice says, where it is made: what runs, whether it needs the Runner open, whether the session is followed, and which projects can be linked.
+const objectives: { value: Objective; label: string; note: string; facts: string; icon: typeof Code }[] = [
+  { value: 'dev', label: kindLabels.dev, note: 'Roda a sua pasta, com recarga ao salvar.', facts: 'Precisa do Runner aberto. Acompanha logs, rede e tela. Projetos ligados: local ou de uma branch.', icon: Code },
+  { value: 'branch', label: kindLabels.branch, note: 'Roda uma branch fixa, sem recarga.', facts: 'Precisa do Runner aberto. Acompanha logs, rede e tela. Projetos ligados: local ou de uma branch.', icon: GitBranch },
+  { value: 'install', label: 'Instalar o app', note: 'Instala o app completo no aparelho.', facts: 'Funciona sozinho, com o Runner fechado. Não acompanha logs, rede nem tela. Projetos ligados: endereço publicado.', icon: Download },
 ];
 const sourceModeOf = (objective: Objective, origin: Origin): SourceMode => objective === 'dev' || (objective === 'install' && origin === 'file') ? 'local' : 'ref';
 
@@ -227,13 +228,13 @@ function Segmented({ name, label, hint, note, options, value, onChange }: {
 
 function ObjectiveCards({ value, onChange, installDisabled }: { value: Objective; onChange(value: Objective): void; installDisabled: boolean }) {
   return <div className="ns-cards" role="radiogroup" aria-labelledby="new-session-objective">
-    {objectives.map(({ value: id, label, note, icon: Icon }) => {
+    {objectives.map(({ value: id, label, note, facts, icon: Icon }) => {
       const disabled = id === 'install' && installDisabled;
       return <label key={id} className="ns-card" data-checked={value === id} data-disabled={disabled || undefined}>
         <input type="radio" name="new-session-objective" value={id} checked={value === id} disabled={disabled} aria-labelledby={`ns-card-${id}`} aria-describedby={`ns-card-${id}-note`} onChange={() => onChange(id)} />
         <Icon size={iconSize.lg} aria-hidden="true" />
         <span className="ns-card-text"><span id={`ns-card-${id}`} className="ns-card-title">{label}</span>
-          <span id={`ns-card-${id}-note`} className="ns-card-note">{disabled ? (hostIsMac ? 'Escolha Android ou iPhone para instalar um app pronto.' : 'Escolha Android para instalar um app pronto.') : note}</span></span>
+          <span id={`ns-card-${id}-note`} className="ns-card-note">{disabled ? (hostIsMac ? 'Escolha Android ou iPhone para instalar um app pronto.' : 'Escolha Android para instalar um app pronto.') : <>{note} <span className="ns-card-facts">{facts}</span></>}</span></span>
       </label>;
     })}
   </div>;
@@ -490,8 +491,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   useEffect(() => { if (selection.platform === 'web' && objective === 'install') setObjective('dev'); }, [selection.platform, objective]);
 
   // Another registered project that offers an address (a remote, an API) the project requires can be linked to this one,
-  // running or not: the Runner starts it when it is not. The plan checks whether the project accepts it. Native only through Live Reload, where the app loads the dev server.
-  const canLink = Boolean(selection.repositoryId) && !fromFile && (selection.platform === 'web' || selection.sourceMode === 'local');
+  // running or not: the Runner starts it when it is not. The plan checks whether the project accepts it. Native too, in Desenvolver and Testar uma branch, where the app loads the dev server; an installed app uses the published address.
+  const canLink = Boolean(selection.repositoryId) && !fromFile && objective !== 'install';
   const linkDecided = useRef('');
   const acceptsLocalRemote = canLink && linkRows.length > 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: preflight.status refaz a busca; links e ref não devem rebuscar a cada mudança.
@@ -615,7 +616,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     pendingCheck.current = current;
     setStartMessage('');
     setStartCode('');
-    const payload = intentOf();
+    const payload = objective === 'install' ? { ...intentOf(false), install: true } : intentOf();
     dispatch({ type: 'checking' });
     try {
       const report = parseReport(await window.runner.invoke('session.plan', payload));
@@ -658,16 +659,15 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const onDevice = usedDevice ? `no ${usedDevice.name}` : 'no aparelho';
   const refName = selection.ref.trim() || 'a branch escolhida';
   const linked = acceptsLocalRemote && selection.links.length ? selection.links.length : 0;
-  const linkedNote = linked ? ` ${linked === 1 ? 'O projeto ligado inicia junto, do seu código.' : `Os ${linked} projetos ligados iniciam juntos, do seu código.`}` : '';
+  const linkedNote = linked ? ` ${linked === 1 ? 'O projeto ligado inicia junto.' : `Os ${linked} projetos ligados iniciam juntos.`}` : '';
   const noDevices = native && !devicesFailed && devices !== null && devices.length === 0;
   const replacesApp = objective === 'branch' && native && !noDevices;
   const sentence = !selected ? 'Escolha um projeto para começar.'
     : objective === 'dev' ? (native
       ? `Roda o projeto do seu código e abre o app ${onDevice} com Live Reload: cada alteração salva aparece na hora. O app depende do Runner aberto.${linkedNote}`
       : `Roda o projeto do seu código e abre no navegador com Live Reload: cada alteração salva aparece na hora.${linkedNote}`)
-    : objective === 'branch' ? (noDevices ? `Gera o app de ${refName} e abre a sessão. Sem aparelho conectado, o Runner só gera o app, sem instalar.`
-      : native
-      ? `Gera o app de ${refName}, instala ${onDevice} e abre a sessão com console, rede e tela.`
+    : objective === 'branch' ? (native
+      ? `Roda ${refName} ${onDevice}, sem recarga, e abre a sessão com console, rede e tela. O app depende do Runner aberto.${linkedNote}`
       : `Gera o app de ${refName} e abre a sessão no navegador com console, rede e tela.${linkedNote}`)
     : fromFile ? `Instala o arquivo escolhido ${onDevice}, sem sessão.`
     : noDevices ? `Gera o app de ${refName}, sem sessão. Sem aparelho disponível, o Runner não instala.`

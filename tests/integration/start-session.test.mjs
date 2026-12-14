@@ -22,6 +22,7 @@ import { acquireRunnerLock } from '../../src/infrastructure/runner-lock.mjs';
 import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
 import { sessionLogStore } from '../../src/infrastructure/observation/log-store.mjs';
 import { liveReloadOf } from '../../src/domain/live-reload.mjs';
+import { artifactDigest } from '../../src/infrastructure/artifacts/collect.mjs';
 import { startShareProxy } from '../../src/infrastructure/share-proxy.mjs';
 
 const REGISTRY = 'https://registry.example.invalid/';
@@ -957,9 +958,10 @@ test('boot só é dado como falho quando a captura da tela fica em branco; erro 
   assert.match(blank[0].message, /Último erro do console: .*\(lib\.js:135273\)/);
 });
 
-test('Branch nativa: o observador entra só na cópia de build, e a sessão recebe o que o app relata', async t => {
+test('Testar uma branch sem servidor web no ambiente: o app abre completo e só observado; o observador entra só na cópia de build, e a sessão recebe o que o app relata', async t => {
   const embedded = {};
   const context = await nativeLive(t, {
+    contract: { environments: { dsv: { android: { scripts: ['start'] } } } },
     nativeBuilder: async ({ work, beforeCompile }) => {
       const assets = path.join(work, 'android/app/src/main/assets');
       await mkdir(path.join(assets, 'public'), { recursive: true });
@@ -1023,6 +1025,160 @@ test('Instalar uma Branch: mesmo build e instalação, sem observador, sem obser
   assert.equal(done.commitSha, context.plan().evidence.commitSha);
   assert.equal(coordinator.get('install-branch').install, true);
   await assert.rejects(coordinator.installBranch({ ...branch, sourceMode: 'local', ref: undefined }, { planDigest: digest, id: 'install-live' }), { code: 'INSTALL_BRANCH_REQUIRED' });
+});
+
+const shells = {
+  android: { files: { 'android/app/build.gradle': 'android { namespace "br.com.exemplo.app" }' }, config: 'android/app/src/main/assets/capacitor.config.json', device: { id: 'emulator-5554', name: 'Emulador' },
+    shell: { 'android/app/src/main/assets/capacitor.config.json': '{"appId":"br.com.exemplo.app"}', 'android/app/src/main/AndroidManifest.xml': '<manifest><application></application></manifest>' } },
+  ios: { files: { 'ios/App/App/Info.plist': '<plist><dict></dict></plist>' }, config: 'ios/App/App/capacitor.config.json', device: { id: 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 16' },
+    shell: { 'ios/App/App/capacitor.config.json': '{"appId":"br.com.exemplo.app"}', 'ios/App/App/Info.plist': '<plist><dict></dict></plist>' } },
+};
+const testingContract = { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] }, ios: { scripts: ['start'] } } }, requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] };
+
+/** A phone session of Testar uma branch: the build is stubbed, and what the app was pointed at is recorded so the test can read it. */
+async function testingOnPhone(t, platform, { builder, seen = [], extra = {}, deviceExtra = {} } = {}) {
+  const shell = shells[platform];
+  const built = [], stops = [];
+  let context;
+  context = await setup(t, { contract: testingContract, files: shell.files,
+    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    reservePort: async () => ({ port: 4301, host: '127.0.0.1', release: async () => {} }),
+    adapter: async args => ({ ...await settleAdapter(seen)(args), stop: async () => { stops.push(args.port); return { status: 'STOPPED' }; } }),
+    nativeBuilder: async options => {
+      for (const [name, text] of Object.entries(shell.shell)) { await mkdir(path.dirname(path.join(options.work, name)), { recursive: true }); await writeFile(path.join(options.work, name), text); }
+      await builder?.(options);
+      await options.beforeCompile();
+      built.push(JSON.parse(await readFile(path.join(options.work, shell.config), 'utf8')));
+      return {};
+    },
+    artifactCollector: async ({ sessionId }) => {
+      const kind = platform === 'android' ? 'apk' : 'app';
+      const file = path.join(context.root, `app-${sessionId}.${kind}`);
+      if (kind === 'app') { await mkdir(file); await writeFile(path.join(file, 'Info'), 'binario do app'); } else await writeFile(file, 'binario do app');
+      const { sha256, bytes } = await artifactDigest(file, kind);
+      return { file, kind, sha256, bytes, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } };
+    },
+    observeApp: () => ({ stop: async () => {} }),
+    devices: { ensureTarget: async () => shell.device, listTargets: async () => [shell.device], reversePort: async () => async () => {}, installAndLaunch: async () => ({ pid: 1 }),
+      screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN', ...deviceExtra },
+    ...extra });
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', context.checkout, ...args], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
+  const shas = { main: context.commitSha };
+  const branch = async name => {
+    run('checkout', '-q', '-b', name);
+    await writeFile(path.join(context.checkout, `${name.replace('/', '-')}.txt`), name);
+    run('add', '-A'); run('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', name);
+    shas[name] = run('rev-parse', 'HEAD');
+    run('checkout', '-q', 'main');
+  };
+  const planner = async given => {
+    const evidence = { ...context.plan().evidence, commitSha: shas[given.ref] };
+    return { ...context.plan(), evidence, planDigest: computeSessionPlanDigest(given, evidence) };
+  };
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, planner });
+  t.after(() => coordinator.stopAll());
+  const begin = (ref, id, extraIntent = {}) => {
+    const given = { ...intent, platform, ref, ...extraIntent };
+    return coordinator.start(given, { planDigest: computeSessionPlanDigest(given, { ...context.plan().evidence, commitSha: shas[ref] }), id });
+  };
+  return { context, coordinator, begin, branch, built, seen, run, stops };
+}
+
+for (const platform of ['android', 'ios']) {
+  test(`Testar uma branch no ${platform === 'android' ? 'Android' : 'iPhone'}: o app abre pela rota do Runner, sem sincronizar arquivos, e trocar de branch não compila o app nativo de novo`, async t => {
+    const { context, begin, branch, built } = await testingOnPhone(t, platform);
+    await branch('feat/login');
+    const first = await begin('main', 'testing-a');
+    assert.equal(first.state, 'RUNNING');
+    assert.equal(first.sourceMode, 'ref');
+    assert.equal(first.live, 'ACTIVE', 'a rota do Runner está no ar, como no Live Reload');
+    assert.equal(liveReloadOf({ state: first.state, sourceMode: 'ref', live: first.live }).state, 'ACTIVE');
+    assert.match(built[0].server.url, /^http:\/\/[^/]+:\d+\//, 'o app é uma casca que carrega as telas do Runner');
+    assert.equal(built[0].server.cleartext, true);
+    await writeFile(path.join(context.checkout, 'depois-de-iniciar.txt'), 'x');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await assert.rejects(access(path.join(context.root, 'sessions', 'testing-a', 'workspace', 'depois-de-iniciar.txt')), { code: 'ENOENT' }, 'a branch é fixa: nada da pasta chega à cópia');
+    await first.stop();
+    const second = await begin('feat/login', 'testing-b');
+    assert.equal(second.state, 'RUNNING');
+    assert.equal(built.length, 1, 'a casca do app não muda com a versão do código: trocar de branch reaproveita o app');
+    const messages = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'testing-b'), sessionId: 'testing-b', reader: true }).query({ channel: 'runner' });
+    assert.match(messages.find(event => event.code === 'PHASE_BUILD_REUSED')?.message ?? '', /^App nativo igual ao da sessão anterior: reaproveitado/);
+    assert.ok((await readFile(path.join(context.root, 'sessions', 'testing-b', 'workspace', 'feat-login.txt'), 'utf8')) === 'feat/login', 'a cópia é a da branch escolhida');
+    await second.stop();
+  });
+
+  test(`Testar uma branch no ${platform === 'android' ? 'Android' : 'iPhone'} com projeto ligado de outra branch: o app recebe o endereço da ponte, não o do projeto`, async t => {
+    const seen = [];
+    const { context, begin, coordinator } = await testingOnPhone(t, platform, { seen });
+    const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+    const git = await resolveBinary('git');
+    execFileSync(git, ['-C', path.join(context.root, 'first'), 'branch', 'feat/x'], { timeout: 60000 });
+    const direct = 'http://127.0.0.1:4455/remoteEntry.js';
+    const launched = [];
+    const startLinked = async linkedIntent => {
+      launched.push(linkedIntent);
+      const { sessionId } = await runningSession(context.root, provider.repositoryId, direct, 'RUNNING', linkedIntent);
+      return { id: sessionId, ready: Promise.resolve({ id: sessionId, remoteUrl: direct }) };
+    };
+    const linked = { ...intent, platform, links: [{ repositoryId: provider.repositoryId, sourceMode: 'ref', ref: 'feat/x' }] };
+    const digest = computeSessionPlanDigest(linked, context.plan().evidence);
+    const withLinks = createSessionCoordinator({ ...context.dependencies, startLinked, firstScreenMs: 50, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+    t.after(() => withLinks.stopAll());
+    const started = await withLinks.start(linked, { planDigest: digest, id: 'testing-linked' });
+    assert.equal(started.state, 'RUNNING');
+    assert.deepEqual(launched.map(item => [item.sourceMode, item.ref]), [['ref', 'feat/x']]);
+    assert.notEqual(seen[0].FIRST_URL, direct);
+    assert.match(seen[0].FIRST_URL, /\/remoteEntry\.js$/);
+    assert.deepEqual((await stateOf(context.root, 'testing-linked')).links.map(link => [link.sourceMode, link.ref]), [['ref', 'feat/x']]);
+    await started.stop();
+    await coordinator.stopAll();
+  });
+}
+
+test('Testar uma branch no celular: parar no meio do build fecha a rota e o servidor, sem deixar sessão para trás', async t => {
+  const building = Promise.withResolvers();
+  const { coordinator, begin, built, stops } = await testingOnPhone(t, 'android', {
+    builder: async ({ signal }) => { building.resolve(); await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })); },
+  });
+  const starting = begin('main', 'testing-stopped');
+  starting.catch(() => {});
+  await building.promise;
+  await coordinator.stop('testing-stopped');
+  await assert.rejects(starting);
+  assert.equal(coordinator.get('testing-stopped').state, 'STOPPED');
+  assert.equal(built.length, 0);
+  assert.equal(stops.length, 1, 'o servidor de desenvolvimento parou');
+});
+
+test('Testar uma branch no celular: parar fecha a rota; sem o Runner o app não encontra mais as telas', async t => {
+  const { begin, built } = await testingOnPhone(t, 'android');
+  const started = await begin('main', 'testing-closed');
+  const url = built[0].server.url.replace('10.0.2.2', '127.0.0.1');
+  await started.stop();
+  await assert.rejects(fetch(url), 'o app avisa que perdeu o Runner: a rota não responde mais');
+});
+
+test('Testar uma branch num iPhone físico: o endereço do Mac vai no app, e a rede que muda refaz a rota e o app, como no Live Reload', async t => {
+  const hosts = [{ kind: 'ipv4', host: '192.168.0.10', bind: '127.0.0.1' }, { kind: 'ipv4', host: '192.168.0.77', bind: '127.0.0.1' }];
+  let index = 0;
+  const changed = Promise.withResolvers();
+  const device = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+  const { coordinator, begin, built } = await testingOnPhone(t, 'ios', {
+    deviceExtra: { ensureTarget: async () => device, listTargets: async () => [device] },
+    extra: { deviceHost: async () => hosts[Math.min(index, hosts.length - 1)], networkPollMs: 20, hostResolves: async () => true },
+  });
+  const started = await begin('main', 'testing-network');
+  assert.match(built[0].server.url, /^http:\/\/192\.168\.0\.10:/);
+  index = 1;
+  const wait = async () => { for (let tries = 0; tries < 100 && built.length < 2; tries++) await new Promise(resolve => setTimeout(resolve, 50)); changed.resolve(); };
+  await wait();
+  await changed.promise;
+  assert.equal(built.length, 2, 'o app foi preparado de novo com o endereço novo');
+  assert.match(built[1].server.url, /^http:\/\/192\.168\.0\.77:/);
+  await started.stop();
+  await coordinator.stopAll();
 });
 
 const installPlatforms = {

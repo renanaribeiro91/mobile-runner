@@ -14,14 +14,14 @@ const devicesOf = {
   ],
   ios: [
     { id: 'A1B2C3D4-0000-4000-8000-000000000001', name: 'iPhone 16 (iOS 18)', state: 'ATTACHED', view: ok },
-    { id: 'iphone:0000-AAAA', name: 'iPhone de Bia (USB)', state: 'ATTACHED', physical: true, view: { available: false, reason: 'O iPhone só mostra a tela numa sessão, quando o controle dele está pronto.' } },
+    { id: 'iphone:0000-AAAA', name: 'iPhone de Bia (USB)', state: 'ATTACHED', physical: true, view: { available: false, reason: 'Para ver a tela do iPhone, inicie uma sessão nele: a imagem aparece assim que o Runner terminar de preparar o controle do aparelho.' } },
   ],
 };
 
 // The same button and the same limit line for every kind of device: a table of platform, device and what the person sees.
 const cases = [
   ['Android', 'android', 'Pixel 8', true], ['Android', 'android', 'Galaxy', true], ['Android', 'android', 'Tablet', 'Ligue o aparelho para ver a tela.'],
-  ['iPhone', 'ios', 'iPhone 16', true], ['iPhone', 'ios', 'iPhone de Bia', 'O iPhone só mostra a tela numa sessão'],
+  ['iPhone', 'ios', 'iPhone 16', true], ['iPhone', 'ios', 'iPhone de Bia', 'Para ver a tela do iPhone, inicie uma sessão nele'],
 ];
 
 for (const [label, platform, name, expected] of cases) {

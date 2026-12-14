@@ -59,8 +59,8 @@ id: 11 or "ai_glasses_device"
     OEM : Google
     Tag : ai-glasses
 ---------
-id: 12 or "Galaxy Nexus"
-    Name: Galaxy Nexus
+id: 12 or "Galaxy Classic"
+    Name: Galaxy Classic
     OEM : Google
 ---------
 id: 13 or "desktop_large"
@@ -81,48 +81,48 @@ id: 16 or "medium_tablet"
     Name: Medium Tablet
     OEM : Generic
 ---------
-id: 17 or "Nexus 10"
-    Name: Nexus 10
+id: 17 or "Classic 10"
+    Name: Classic 10
     OEM : Google
 ---------
-id: 18 or "Nexus 4"
-    Name: Nexus 4
+id: 18 or "Classic 4"
+    Name: Classic 4
     OEM : Google
 ---------
-id: 19 or "Nexus 5"
-    Name: Nexus 5
+id: 19 or "Classic 5"
+    Name: Classic 5
     OEM : Google
 ---------
-id: 20 or "Nexus 5X"
-    Name: Nexus 5X
+id: 20 or "Classic 5X"
+    Name: Classic 5X
     OEM : Google
 ---------
-id: 21 or "Nexus 6"
-    Name: Nexus 6
+id: 21 or "Classic 6"
+    Name: Classic 6
     OEM : Google
 ---------
-id: 22 or "Nexus 6P"
-    Name: Nexus 6P
+id: 22 or "Classic 6P"
+    Name: Classic 6P
     OEM : Google
 ---------
-id: 23 or "Nexus 7 2013"
-    Name: Nexus 7
+id: 23 or "Classic 7 2013"
+    Name: Classic 7
     OEM : Google
 ---------
-id: 24 or "Nexus 7"
-    Name: Nexus 7 (2012)
+id: 24 or "Classic 7"
+    Name: Classic 7 (2012)
     OEM : Google
 ---------
-id: 25 or "Nexus 9"
-    Name: Nexus 9
+id: 25 or "Classic 9"
+    Name: Classic 9
     OEM : Google
 ---------
-id: 26 or "Nexus One"
-    Name: Nexus One
+id: 26 or "Classic One"
+    Name: Classic One
     OEM : Google
 ---------
-id: 27 or "Nexus S"
-    Name: Nexus S
+id: 27 or "Classic S"
+    Name: Classic S
     OEM : Google
 ---------
 id: 28 or "pixel"
@@ -352,16 +352,16 @@ id: 81 or "3.7 FWVGA slider"
     Name: 3.7" FWVGA slider
     OEM : Generic
 ---------
-id: 82 or "3.7in WVGA (Nexus One)"
-    Name: 3.7" WVGA (Nexus One)
+id: 82 or "3.7in WVGA (Classic One)"
+    Name: 3.7" WVGA (Classic One)
     OEM : Generic
 ---------
-id: 83 or "4in WVGA (Nexus S)"
-    Name: 4" WVGA (Nexus S)
+id: 83 or "4in WVGA (Classic S)"
+    Name: 4" WVGA (Classic S)
     OEM : Generic
 ---------
-id: 84 or "4.65in 720p (Galaxy Nexus)"
-    Name: 4.65" 720p (Galaxy Nexus)
+id: 84 or "4.65in 720p (Galaxy Classic)"
+    Name: 4.65" 720p (Galaxy Classic)
     OEM : Generic
 ---------
 id: 85 or "4.7in WXGA"

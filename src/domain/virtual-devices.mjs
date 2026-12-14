@@ -6,7 +6,7 @@
  * @typedef {{ id: string, name: string }} DeviceSystem
  */
 
-const FAMILIES = ['Pixel', 'Tablets', 'Dobráveis', 'Nexus', 'Genéricos', 'iPhone', 'iPad', 'iPod'];
+const FAMILIES = ['Pixel', 'Tablets', 'Dobráveis', 'Genéricos', 'iPhone', 'iPad', 'iPod'];
 const familyRank = (/** @type {string} */ family) => FAMILIES.indexOf(family);
 const natural = (/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b, 'en', { numeric: true });
 
@@ -18,10 +18,10 @@ const SIMULATOR_PREFIX = 'Mobile Runner - ';
 export const isCreatedSimulator = (/** @type {unknown} */ name) => typeof name === 'string' && name.startsWith(SIMULATOR_PREFIX);
 
 /** @param {string} text */
-const familyOfAndroid = text => /tablet|^nexus (7|9|10)\b|^pixel c$/i.test(text) ? 'Tablets'
+const familyOfAndroid = text => /tablet|^pixel c$/i.test(text) ? 'Tablets'
   : /fold|rollable/i.test(text) ? 'Dobráveis'
     : /^pixel/i.test(text) ? 'Pixel'
-      : /^(galaxy )?nexus/i.test(text) ? 'Nexus' : 'Genéricos';
+      : 'Genéricos';
 
 /** The release number in a model's name ("Pixel 10 Pro" is 10, the first "Pixel" is 1): newer first. @param {string} name */
 const generation = name => Number(/(\d+)/.exec(name)?.[1] ?? 1);
@@ -39,7 +39,7 @@ export function parseAvdModels(text) {
     models.push({ id, name, family: familyOfAndroid(name) });
   }
   return models.sort((a, b) => familyRank(a.family) - familyRank(b.family)
-    || (['Pixel', 'Nexus', 'Tablets'].includes(a.family) ? generation(b.name) - generation(a.name) : 0)
+    || (['Pixel', 'Tablets'].includes(a.family) ? generation(b.name) - generation(a.name) : 0)
     || natural(a.name, b.name));
 }
 

@@ -548,7 +548,7 @@ type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; p
   askStop: (extra: { recording: boolean }) => void; retryStop: () => void; rerun: () => void; revealArtifact: () => void; showErrors: () => void };
 
 /** The Live Reload seal: it re-reads the clock on its own, so "connected" turns into "quiet" with no other render. */
-function LiveBadge({ requests, lastAt }: { requests?: number; lastAt?: number }) {
+function LiveBadge({ requests, lastAt, tested }: { requests?: number; lastAt?: number; tested?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   // Wakes once, at the moment "connected" turns into "quiet"; a new request restarts the wait, and nothing runs while the badge cannot change.
   useEffect(() => {
@@ -560,7 +560,7 @@ function LiveBadge({ requests, lastAt }: { requests?: number; lastAt?: number })
     return () => clearTimeout(timer);
   }, [requests, lastAt]);
   const state = requests === undefined ? '' : !requests ? 'waiting' : now - (lastAt ?? 0) < DEVICE_RECENT_MS ? 'connected' : 'quiet';
-  const text = `Live Reload${{ '': '', waiting: ' · aguardando', connected: ' · conectado', quiet: ' · ocioso' }[state]}`;
+  const text = `${tested ? 'Branch no Runner' : 'Live Reload'}${{ '': '', waiting: ' · aguardando', connected: ' · conectado', quiet: ' · ocioso' }[state]}`;
   const title = { '': undefined, waiting: 'Aguardando o aparelho pedir a primeira tela', connected: 'O aparelho pediu algo no último minuto', quiet: 'O aparelho não pede nada há mais de um minuto' }[state];
   return <span className="badge" title={title} data-tone={state === 'waiting' ? 'warn' : state === 'connected' ? 'ok' : undefined} data-testid="session-live">{text}</span>;
 }
@@ -570,9 +570,9 @@ function LiveBadge({ requests, lastAt }: { requests?: number; lastAt?: number })
 const DEVICE_RECENT_MS = 60000;
 function stopEffect(session?: Session) {
   if (!session || session.platform === 'web') return 'o app para de rodar no navegador.';
-  return session.sourceMode === 'ref'
+  return session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP'
     ? 'o app continua instalado e funcionando no aparelho. Só os logs param de chegar.'
-    : 'o app fecha no aparelho, porque com Live Reload ele roda a partir deste computador. O aparelho continua ligado.';
+    : 'o app fecha no aparelho, porque ele busca as telas neste computador. O aparelho continua ligado.';
 }
 
 type Observe = 'logs' | 'inspector' | 'environment' | 'performance';
@@ -600,7 +600,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
   const running = ['RUNNING', 'APP_READY'].includes(session.state);
   // What the installed app depends on: Live Reload loads from this computer, a Branch app is self-contained on the device.
   const liveState = session.liveReload?.state;
-  const sourceNote = running && session.platform !== 'web' && liveState === 'ACTIVE' ? 'Este app precisa do Runner; para usar sem ele, instale pela Branch.'
+  const sourceNote = running && session.platform !== 'web' && liveState === 'ACTIVE' ? 'Este app precisa do Runner aberto; para usar sem ele, escolha Instalar o app.'
     : running && session.platform !== 'web' && session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP' ? `Instalado em ${session.device ?? 'o aparelho'}; funciona sem o Runner.` : '';
   // The inspector, the environment and the measures read a live app: with the session over only the logs remain.
   useEffect(() => { if (!running) setObserve('logs'); }, [running]);
@@ -610,7 +610,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
   const physicalIphone = session.platform === 'ios' && !session.simulator;
   const note = hasDevice && session.platform !== 'web' && session.readiness === 'APP_LAUNCHED' ? '' : readiness(session);
   const status = [note, session.state === 'APP_READY' && session.appWarnings ? `${session.appWarnings} ${session.appWarnings === 1 ? 'aviso' : 'avisos'} do app` : ''].filter(Boolean).join(' · ');
-  const liveBadge = liveState === 'ACTIVE' && !terminal ? <LiveBadge requests={session.deviceRequests} lastAt={session.deviceLastRequestAt} /> : null;
+  const liveBadge = liveState === 'ACTIVE' && !terminal ? <LiveBadge requests={session.deviceRequests} lastAt={session.deviceLastRequestAt} tested={session.sourceMode === 'ref'} /> : null;
   // What the saved files are called: project, then the branch it ran, then what the file is.
   const fileBase = [label, session.sourceMode === 'ref' ? session.ref : session.commit?.branch].filter(Boolean).join('-');
   const logs = <SessionLogs sessionId={session.id} fileName={`${fileBase}-logs`} visible={!running || observe === 'logs'} state={session.state} label={[label, stage].filter(Boolean).join(' · ')} active={active} errorsRequest={errorsRequest} onErrorsShown={onErrorsShown} about={sessionDetails(session, label, stage)} />;
@@ -641,7 +641,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
         action={<button type="button" disabled={relinking === link.repositoryId} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>}>O app ficou sem ele.</SessionNotice>)}
       {failureOf(session) && <SessionNotice alert tone="danger" title="A sessão não chegou ao fim" action={session.state === 'FAILED' ? <button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button> : undefined}>{failureOf(session)}</SessionNotice>}
       {running && session.platform !== 'web' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
-      {running && liveState === 'FAILED' && <SessionNotice tone="warn" title="O Live Reload não está funcionando" testId="live-reload-failed"
+      {running && liveState === 'FAILED' && <SessionNotice tone="warn" title={session.sourceMode === 'ref' ? 'O app não está recebendo as telas do Runner' : 'O Live Reload não está funcionando'} testId="live-reload-failed"
         action={session.liveReload?.action === 'restart' ? <button type="button" disabled={stopping} onClick={askStop}>Parar para iniciar de novo</button> : undefined}>{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}
       {running && liveState === 'UNAVAILABLE' && session.liveReload?.code !== 'LIVE_RELOAD_BRANCH_APP' && <SessionNotice tone="info" title="Sem Live Reload" testId="live-reload-unavailable">{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}
       {running && session.appStatus === 'CLOSED' && <SessionNotice tone="warn" title="App fechado">{messageFor('APP_CLOSED_ON_DEVICE')}</SessionNotice>}

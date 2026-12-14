@@ -126,7 +126,7 @@ export function createInstaller({ root, devices, readPackage, coordinator, plan,
 
   async function installBranch(operation, signal) {
     const { intent } = operation.request;
-    const report = await plan(intent);
+    const report = await plan(intent, { install: true });
     if (report.status !== 'READY') throw new RunnerError(report.items?.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY');
     // Phases arrive without waiting for each other: one at a time keeps them in the order they happened.
     let phases = Promise.resolve();

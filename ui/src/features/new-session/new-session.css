@@ -13,6 +13,7 @@
 .ns-card > svg { color: var(--accent); margin-top: var(--space-half); }
 .ns-card-text { display: grid; gap: var(--space-1); min-width: 0; }
 .ns-card-title { font-size: var(--font-md); font-weight: 600; }
+.ns-card-facts { display: block; }
 .ns-card-note { color: var(--muted); font-size: var(--font-sm); font-weight: 400; line-height: 1.4; }
 .ns-summary { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
 .ns-summary [role="alert"], .ns-summary .notice { margin: 0; }

@@ -200,3 +200,9 @@ test('filhos com texto acentuado também chegam cortados pelo tamanho em bytes, 
   const { params } = JSON.parse(agent.sent[0]);
   assert.match(params.nodes.at(-1).nodeValue, /^… \d+ elementos omitidos/);
 });
+
+test('o inspetor não recebe o fluxo de console, rede e log da página (fica nos Logs); elementos, estilos e destaque passam', async () => {
+  const { forInspector } = await import('../../src/infrastructure/inspector/hub.mjs');
+  for (const method of ['Network.requestWillBeSent', 'Network.loadingFinished', 'Log.entryAdded', 'Runtime.consoleAPICalled', 'Runtime.exceptionThrown', 'Audits.issueAdded']) assert.equal(forInspector(method), false, method);
+  for (const method of ['DOM.childNodeInserted', 'DOM.documentUpdated', 'CSS.styleSheetAdded', 'Overlay.inspectNodeRequested', 'Page.frameNavigated', 'Runtime.executionContextCreated', 'Debugger.scriptParsed']) assert.equal(forInspector(method), true, method);
+});

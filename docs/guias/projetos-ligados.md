@@ -125,7 +125,7 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 - Escreva `provides` no projeto que oferece. Ele precisa de um ambiente com `web`, e de um só.
 - Na pasta, o Runner leva cada alteração salva para o projeto ligado, mas quem recompila é o script da `web` dele. Use um script que recompila ao salvar, como `ng serve`, e não um build único servido como arquivos estáticos.
 - Escreva `requires` no projeto que usa, e leia a variável no código dele.
-- Para app nativo, escolha **Desenvolver**. O Runner abre uma ponte até o projeto ligado e entrega o endereço que o aparelho enxerga.
+- Para app nativo, escolha **Desenvolver** ou **Testar uma branch**, e o projeto ligado pode ser da pasta ou de uma branch, como no navegador. O Runner abre uma ponte até o projeto ligado e entrega o endereço que o aparelho enxerga. O app precisa do Runner aberto.
 
 ## Passos
 
@@ -206,9 +206,9 @@ O projeto usa porta fixa e outro programa a ocupa. Encerre o programa que usa a 
 
 O Runner só inicia sozinho um projeto com um único ambiente `web`. Deixe um ambiente com `web` no arquivo do projeto.
 
-### Um app nativo ligado a outro projeto só funciona com Live Reload
+### Instalar o app não liga outros projetos
 
-Escolha **Desenvolver**.
+"Instalar o app não liga outros projetos: o app instalado usa o endereço publicado." O app instalado funciona sozinho e não passa pelo Runner. Para ligar outro projeto, escolha **Testar uma branch** ou **Desenvolver**.
 
 ### Relacionados
 

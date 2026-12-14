@@ -2,7 +2,7 @@
 
 ## Para que serve
 
-Instala um app no aparelho sem abrir sessão. O app fica completo e funciona sozinho, sem o Runner, sem observador e sem Live Reload. Há duas formas:
+Instala um app no aparelho sem abrir sessão. O app fica completo e funciona sozinho, com o Runner fechado; a instalação não acompanha logs, rede nem tela e não liga outros projetos (o app usa o endereço publicado). Para um app que carrega as telas pelo Runner e é acompanhado, use **Testar uma branch** ou **Desenvolver** ([Live Reload e Branch](live-reload.md)). Há duas formas:
 
 - **De uma branch**: o Runner compila o commit da branch ou tag escolhida e o instala.
 - **De um arquivo**: o Runner instala um `.apk` que você já tem.
