@@ -1,0 +1,153 @@
+# Executar no Android
+
+## Para que serve
+
+**O que é:** rodar o projeto num emulador ou num aparelho Android. O emulador é um celular de mentira que funciona dentro do seu computador, e o aparelho é um celular de verdade ligado por cabo.
+
+**Quando usar:** para ver o que o navegador não mostra: câmera, permissões, notificações e teclado.
+
+O Runner prepara o código, compila o app, instala e abre. A compilação usa o Gradle, a ferramenta que monta apps Android, e a conversa com o aparelho usa o adb, a ferramenta do Android feita para isso. Você não digita nenhuma das duas.
+
+Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz](o-que-o-runner-faz.md).
+
+### Emulador ou aparelho de verdade
+
+| | Emulador | Aparelho de verdade |
+| --- | --- | --- |
+| O que é | Celular virtual dentro do computador | Celular físico ligado por cabo |
+| Quando escolher | Teste rápido, sem pegar o celular | Câmera real, desempenho real, política da empresa |
+| Aparece em **Aparelho** como | "(liga sozinho)" ou "(conectado)" | "(conectado)", com o número de série |
+| Caminho até o computador (Live Reload) | Endereço próprio do emulador | O cabo USB leva a porta do aparelho ao computador |
+| Depende de Wi-Fi ou VPN | Não | Não, por cabo. Sim, se estiver ligado por Wi-Fi sem fio |
+
+## Antes de começar
+
+- Projeto cadastrado com **Android** configurado para o ambiente ([Configurar o projeto](arquivo-do-projeto.md)). Se o Gradle tiver mais de um flavor, a variante do app Android como `dsv` ou `prd`, o arquivo precisa dizer qual usar.
+- Em **Ajustes**, o grupo **Para rodar no Android** em ordem: Java, Android SDK, conexão com o aparelho e emulador. O Runner instala o que faltar ([Ferramentas deste computador](pre-requisitos.md)).
+- Para um aparelho de verdade: a depuração USB ligada, o cabo conectado e a conexão autorizada na tela do aparelho. Depuração USB é uma opção das Opções do desenvolvedor do Android que deixa o computador conversar com o celular.
+- Os valores das variáveis do ambiente ([Escolher ambiente](ambientes.md)).
+- Para atualizar o app ao salvar arquivos, o **Navegador** configurado no ambiente ([Live Reload](live-reload.md)).
+
+### Ligar a depuração USB no celular
+
+As telas variam por fabricante. Em geral:
+
+- Abra Configurações, Sobre o telefone, e toque sete vezes em Número da versão. Isso libera as Opções do desenvolvedor.
+- Em Configurações, Opções do desenvolvedor, ligue Depuração USB.
+- Conecte o cabo e, quando o celular perguntar sobre este computador, toque em Permitir.
+
+A página **Agentes** mostra o estado desse passo para cada Android conectado ([Usar com o Claude](claude.md)).
+
+## Passos
+
+### Escolher o aparelho
+
+1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **Android**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Com **Testar uma branch**, escolha também a **Branch ou tag**. Resultado esperado: o campo **Aparelho** aparece.
+2. Abra o campo **Aparelho**. Resultado esperado: a lista mostra os aparelhos ligados com "(conectado)", os emuladores desligados com "(liga sozinho)" e os emuladores sem o sistema instalado com "(emulador não instalado)", que não podem ser escolhidos. O Runner só lista o que detecta: um celular sem depuração USB autorizada não aparece como conectado. Nesse último caso aparece, abaixo, o botão para instalar o emulador.
+3. Escolha um item ou deixe **Automático**; com vários aparelhos usáveis, a opção diz qual vai usar, como **Automático (Pixel 8)**. Resultado esperado: o Runner usa o primeiro aparelho já ligado, seja emulador ou celular, e, se nenhum estiver ligado, liga o primeiro emulador da lista. Com um celular conectado, ele pode ser o escolhido sem você pedir: para usar o emulador, escolha-o pelo nome.
+4. Se o aparelho tem perfil de trabalho, escolha em **Instalar no perfil**: **Trabalho** ou **Pessoal**. O perfil de trabalho é o espaço do celular da empresa onde ficam os apps corporativos, e ele já vem marcado. Resultado esperado: o Runner instala no perfil escolhido, e a verificação **Aparelho** diz em qual perfil.
+5. Clique em **Iniciar sessão** e resolva as pendências da lista **Verificações**, se aparecerem. Resultado esperado: a sessão começa e aparece em **Sessões**.
+
+### No emulador
+
+1. Em **Ajustes**, instale o que falta no grupo **Para rodar no Android**. Resultado esperado: os itens saem das pendências e o aparelho virtual `mobile-runner-<api>` é criado, em que `<api>` é a versão do Android.
+2. Siga os passos da seção Escolher o aparelho, deste guia, com um emulador. Resultado esperado: em **Sessões**, o Runner liga o emulador, se estiver desligado, e espera ele terminar de iniciar, por até 4 minutos.
+3. Acompanhe os logs de **Build**. Resultado esperado: o Runner compila com o Gradle, e a primeira compilação demora mais. Na sessão seguinte do mesmo projeto, com o mesmo código nativo, o Runner reaproveita o app já compilado e escreve no log "App nativo igual ao da sessão anterior: reaproveitado"; se o código nativo mudou, escreve "Código nativo mudou: compilando". Depois instala o app e o abre, e o estado mostra **Aberto no** seguido do nome do aparelho.
+4. Veja o app no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs ([Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md)).
+
+O emulador não abre janela própria: a tela dele aparece no painel da sessão. Quando a sessão para, ele continua ligado para a próxima começar mais rápido. Para desligá-lo, use **Mais ações**, **Desligar o emulador**.
+
+### No aparelho de verdade
+
+1. Conecte o aparelho por cabo e aceite a autorização na tela dele. Resultado esperado: em **Nova sessão**, o aparelho aparece em **Aparelho** com "(conectado)", identificado pelo número de série dele.
+2. Siga os passos da seção Escolher o aparelho, deste guia, com esse aparelho. Resultado esperado: o Runner compila e instala por cabo.
+3. Se a tela do aparelho estiver bloqueada, desbloqueie. Resultado esperado: o log avisa “Desbloqueie a tela: o app abre assim que desbloquear.” e a sessão espera. Sem PIN, o Runner destrava o aparelho sozinho. Com PIN, ele espera você por até 5 minutos.
+
+Com **Desenvolver**, o aparelho em cabo alcança o servidor do seu computador pelo próprio cabo (`adb reverse`), sem depender da Wi-Fi nem da VPN. Um celular ligado por Wi-Fi, sem fio, é tratado como aparelho de rede: veja [Rede e VPN](rede-e-vpn.md).
+
+### Console e rede do app
+
+Com o app aberto, o Runner registra o console, os erros e as requisições do app, com cabeçalhos e conteúdo, até a sessão parar. Eles aparecem nos logs, nas origens **App** e **Rede**. Esse registro é completo e sem máscara, de propósito: assim você vê exatamente o que o app enviou. Se o app reiniciar, o registro volta sozinho.
+
+### Sem aparelho
+
+Sem aparelho disponível, o resultado depende do que você quer fazer:
+
+- **Testar uma branch**: o Runner só gera o app. A tela avisa “Nenhum aparelho conectado. O Runner só vai gerar o app.” e a sessão mostra “App gerado — instale ou abra num aparelho”.
+- **Desenvolver**: o plano bloqueia com “Nenhum aparelho disponível”, com o que fazer: ligar um emulador ou conectar o aparelho, porque o app precisa saber de qual aparelho vai buscar a página.
+- Gerar o arquivo não é abri-lo: use **Mais ações**, **Mostrar o app na pasta**, para encontrar o arquivo.
+
+### O que você vê
+
+- Em **Sessões**, o estado **Iniciando** e depois **Aberto no** seguido do nome do aparelho.
+- O painel do aparelho com o selo **Ao vivo**, ao lado dos logs.
+- Em **Desenvolver**, o selo **Live Reload** ao lado do estado.
+
+### Exemplo real
+
+Projeto `loja-web`, ambiente `homologacao`, o Android configurado no arquivo com o `flavor` `hml`:
+
+- Em **Nova sessão**, escolha **Android** em **Plataforma** e deixe **Aparelho** em **Automático**. Resultado esperado: se nenhum aparelho estiver ligado, o Runner liga o primeiro emulador da lista.
+- Clique em **Iniciar sessão**. Resultado esperado: em **Sessões**, o estado vai de **Iniciando** para **Aberto no** seguido do nome do emulador. A primeira compilação demora; as seguintes reaproveitam o app.
+- Acompanhe o painel do aparelho ao lado dos logs ([Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md)).
+- Para repetir no celular de verdade, conecte o cabo, aceite a autorização e escolha o celular em **Aparelho**, pelo número de série.
+
+## Se der errado
+
+### “As licenças do Android SDK não foram aceitas”
+
+Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos em **Aceitar e instalar**.
+
+### “O Android pede uma versão do Java que não está instalada.”
+
+Clique em **Instalar Java** em **Ajustes**.
+
+### “Não foi possível gerar o app para Android; confira os logs da sessão.”
+
+Selecione a sessão e procure a primeira falha nos logs de **Build**. As falhas seguintes costumam ser consequência dela.
+
+### “Escolha o flavor deste ambiente no arquivo do projeto (.mobile-runner.json)”
+
+Declare o `flavor` do Android no ambiente, no [arquivo do projeto](arquivo-do-projeto.md).
+
+### “Falta uma ferramenta necessária.”
+
+Confira **Ajustes** e instale ou configure o item indicado.
+
+### “O aparelho escolhido não está mais disponível.”
+
+O aparelho foi desconectado ou o emulador desligou depois que você o escolheu. Conecte-o ou ligue-o e escolha de novo.
+
+### “O aparelho não está pronto para receber o app.”
+
+Confira o cabo e a autorização de depuração na tela do aparelho. Enquanto você não aceitar, o aparelho nem aparece na lista.
+
+### O app não abre no aparelho de verdade
+
+Se aparecer “Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance”, veja [Rede e VPN](rede-e-vpn.md). Se o aparelho recusar a instalação por política da empresa, ou o Android recusar o app na verificação de segurança, peça liberação à TI.
+
+### “O app fechou logo depois de abrir no aparelho.”
+
+Abra o app pelo aparelho para ver o erro e confira os logs da sessão.
+
+### “O perfil de trabalho está pausado.”
+
+Ative o perfil de trabalho no aparelho e inicie de novo. Se o aparelho não tem esse perfil, escolha **Pessoal** em **Instalar no perfil**.
+
+### “A porta do servidor já está encaminhada neste aparelho.”
+
+Outra ligação por cabo já usa essa porta no mesmo aparelho, por exemplo de outra sessão. Pare a outra sessão e tente de novo.
+
+### O aparelho continua bloqueado
+
+Depois de 5 minutos a sessão para e pede que você tente de novo com a tela ligada e desbloqueada.
+
+### “O emulador ou simulador demorou demais para ficar pronto.”
+
+Ligue o emulador uma vez pelo Android Studio e tente de novo.
+
+### Relacionados
+
+- [Live Reload e Branch](live-reload.md): o que fica no aparelho em cada modo.
+- [Instalar o app no aparelho](instalar-no-aparelho.md): instalar sem abrir sessão.
+- [Resolver problemas](problemas.md): a tabela de mensagens e causas.

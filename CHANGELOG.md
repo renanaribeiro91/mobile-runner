@@ -1,0 +1,299 @@
+# Novidades do Mobile Runner
+
+## v0.1.34 — 2026-12-12
+
+### Correções
+- Branch recém-enviada pode ser escolhida pelo nome, e a lista mostra o último commit e há quanto tempo.
+- Captura, gravação e logs dizem onde foram salvos, com Mostrar na pasta e nome com projeto, branch e data.
+- O arquivo de logs traz aparelho, sistema, variante, versão do app, tipo e início, para quem recebe reproduzir.
+- Nova sessão lembra por projeto se você roda Live Reload, Branch ou instala um app.
+- Parar só pergunta quando afeta outra sessão, uma gravação ou um compartilhamento; Salvar logs fica visível na barra.
+- A aba de rede e localização da sessão se chama Aparelho e rede, e a aba escolhida continua ao trocar de sessão.
+- Instalar um app pronto escolhe o único aparelho, troca a plataforma pelo arquivo e diz por que não vale no navegador.
+- Compartilhar fica junto das ações da sessão e diz que o celular precisa estar no mesmo Wi-Fi e até quando vale.
+- O progresso mostra o tempo e a fase atual, e a busca de sessões acha por branch, versão e ambiente.
+
+## v0.1.33 — 2026-12-12
+
+### Correções
+- No Windows, os programas que o Runner usa por baixo não abrem mais janelas pretas, e um PowerShell lento não impede o Runner de abrir.
+- No Windows, dependências, Git e build recebem as variáveis do sistema, e parar ou excluir sessão tenta de novo se um arquivo estiver preso.
+- Android no Linux sem permissão de USB aparece na lista com o que fazer, em vez de sumir.
+- Instalar um app Android com outra assinatura, versão menor ou arquitetura incompatível diz a causa e o que fazer.
+- Salvar ajustes, projetos e senhas ao mesmo tempo não dá mais "Outra operação em andamento", nem depois de o Runner fechar no meio.
+- Console e rede não perdem eventos com respostas grandes ou rajadas; se algo não puder ser registrado, o log diz quantos.
+- Conectar ao Claude funciona com a instalação por npm no Windows e em computador sem Node instalado.
+- Gravações longas vão direto para o disco, sem ocupar a memória; a tela do aparelho pausa com a janela minimizada.
+- A lista de sessões fica leve com muitas sessões, mostrando 50 por vez, e respostas JSON grandes abrem sem travar.
+
+## v0.1.32 — 2026-12-12
+
+### Correções
+- Live Reload no Windows e no Linux leva cada arquivo salvo ao app; antes só funcionava no Mac.
+- Runner fechado no meio da instalação das dependências não deixa mais todas as sessões em "Outra operação em andamento".
+- iPhone desconectado é avisado antes do build, como no Android; o controle do iPhone volta ao modo completo depois de uma falha.
+- Dois emuladores ligando juntos não trocam de sessão, e ligar um emulador não derruba o Live Reload por cabo de outra sessão.
+- Editar o arquivo do projeto e trocar de aba não perde mais o texto; Esc libera o Tab no editor.
+- Ler os termos do Android SDK e Ver como fazer abrem a página; Store, Ambiente e Compartilhar mostram o estado real.
+- Cadastrar o primeiro projeto funciona com pasta de vários apps e explica quando a pasta não é a raiz do Git.
+- Desempenho e Store param de consultar o app com a tela Sessões escondida.
+
+### Novidades
+- A Ajuda tem os 20 guias reescritos com passo a passo, exemplos em cada item e pedidos prontos para o Claude.
+
+## v0.1.31 — 2026-12-12
+
+### Correções
+- Liberar espaço mostra só o que pode sair, com textos claros; Sobras de versões antigas saiu, porque o Runner já limpa sozinho.
+- Cópias do Live Reload de projetos removidos, sem alterações suas, e pastas temporárias esquecidas saem sozinhas.
+- Ajustes não refaz a verificação sozinho com tudo pronto; com algo faltando, confere ao voltar à janela.
+- A gravação da tela continua com imagem ao trocar de tela, em vez de congelar no último quadro.
+- Fechar o Runner com sessão em andamento pede confirmação antes de parar tudo.
+- Quando o serviço do Runner para de vez, a tela avisa e oferece Reabrir o Runner.
+- Iniciar novamente mostra o que falta em vez de um erro genérico.
+- Salvar logs leva a sessão inteira, não só as últimas 1.000 linhas.
+
+## v0.1.30 — 2026-12-12
+
+### Correções
+- Liberar espaço mostra e apaga também o emulador Android que o Runner criou; emuladores seus ficam e nada sai com um emulador ligado.
+- Liberar espaço lista só o que pode sair: o item Runner, que não podia ser apagado, saiu.
+- Plataformas sem configuração no ambiente aparecem numa frase só ("Android nem iPhone"), sem repetir a linha.
+- O Tipo no Resumo e no detalhe da sessão fica alinhado com os outros campos.
+
+## v0.1.29 — 2026-12-12
+
+### Correções
+- Builds, downloads e passos longos não param mais num tempo fixo enquanto avançam: param só se ficarem parados, e a mensagem diz o que estava esperando.
+- Ligar emulador e Simulador mostra em que etapa parou, quando trava.
+- Logs chegam por aviso em vez de leitura repetida, inclusive de sessões iniciadas pelo terminal.
+- Verificações de aparelho, rede e app aberto ficam mais leves e param com a janela escondida.
+- Console e rede dos primeiros segundos do app não se perdem.
+
+## v0.1.28 — 2026-12-11
+
+### Correções
+- O Runner não leva mais nome de empresa nem de projeto em lugar nenhum; sessões, senhas e ajustes continuam como estavam.
+
+## v0.1.27 — 2026-12-11
+
+### Novidades
+- Barra de navegação acima da tela do app: Voltar, Avançar, Recarregar e o endereço atual, que acompanha o app.
+- No Inspetor, o botão Selecionar destaca o elemento sob o mouse na tela do aparelho e o abre em Elementos com um clique.
+- Localização editável no Ambiente, começando na posição atual do aparelho quando ele a informa.
+- "Janela inteira" maximiza a janela do navegador da sessão.
+- Mais modelos de aparelho no seletor de tamanho.
+
+### Correções
+- Trocar de aba na sessão não trava mais o Runner, e os logs não somem ao voltar.
+- Cada sessão usa uma só janela de navegador: Inspecionar e Abrir reaproveitam a que está aberta.
+- O store do app aparece no Inspetor desde o início, e a conexão de depuração se refaz sozinha.
+- Armazenamento mostra o motivo quando não consegue ler os bancos do app.
+- Abas e leituras fora de vista param de consumir CPU.
+- Saíram Idioma, Aparência e a aba Fontes, que não serviam ao uso.
+
+## v0.1.26 — 2026-12-11
+
+### Novidades
+- Instalações entram na lista de Sessões, com a tag do tipo (Desenvolver, Testar uma branch, Instalação), e abrem na mesma tela, só com as etapas da instalação.
+- Projeto, versão, código, ambiente e aparelho aparecem em campos com rótulo, na lista, no detalhe e no Resumo da Nova sessão.
+- Repetir as mesmas escolhas não duplica: mostra "Instalando…" ou "Abrir a sessão em andamento"; outro aparelho, branch ou commit começa normalmente.
+- Ao instalar, o Runner abre a instalação em Sessões para você acompanhar.
+
+### Correções
+- A versão do app aparece nas sessões em andamento e encerradas.
+- Uma sessão de branch aparece como "Testar uma branch" desde o início, mesmo quando falha cedo.
+- O nome do app instalado é o mesmo na Nova sessão e em Sessões.
+
+## v0.1.25 — 2026-12-11
+
+### Novidades
+- A versão do app (do package.json, ou a do próprio .apk/.ipa) aparece junto da branch nas Sessões, na Nova sessão e nas Instalações.
+- Liberar espaço: cada item pode ser limpo, inclusive registros das sessões, cópias do Live Reload e sobras de versões antigas.
+- Instalações têm seleção e Excluir como em Sessões, e um card mais enxuto, com as etapas em "Ver etapas".
+- O Android aparece pelo modelo do aparelho, como o iPhone aparece pelo nome.
+
+### Correções
+- iPhone no cabo ou no mesmo Wi-Fi não aparece mais como "Sem conexão"; Android e iPhone seguem a mesma regra.
+- As telas acompanham na hora quando um aparelho é conectado, autorizado ou desconectado, sem verificações repetidas pesando no computador.
+- Os textos de rede só falam em VPN quando o registro é privado; com o registro público, pedem para conferir a internet.
+- Cópias do Live Reload com alterações suas, inclusive stash, ficam guardadas ao liberar espaço.
+
+## v0.1.24 — 2026-12-11
+
+### Correções
+- Atualizar não mostra mais o aviso de demora: a troca de versão leva milissegundos e o Runner reinicia sozinho na versão nova.
+- Se a atualização falhar, o aviso diz a causa real e a versão atual continua funcionando.
+- As notas de cada versão ficaram curtas e organizadas em Novidades e Correções.
+
+## v0.1.23 — 2026-12-11
+
+### Novidades
+- Nova sessão organizada pelo que você quer fazer: Desenvolver, Testar uma branch ou Instalar o app, com um resumo ao lado e um botão só.
+- Preparar a máquina do zero com Java, Android SDK, emulador e Xcode detectados de verdade e instalados na ordem certa, também no Windows e no Linux.
+- As ferramentas do Android usam o certificado da empresa configurado em Ajustes.
+
+### Correções
+- A atualização não trava mais apagando a versão antiga, e as sobras de versões anteriores são apagadas sozinhas.
+- O Runner ficou mais leve: lista de sessões, logs e progresso não trabalham com a janela escondida.
+- O app Android é recompilado quando o Java ou as ferramentas do SDK mudam.
+- Cancelar enquanto o app abre diz que a abertura foi cancelada, sem culpar o bloqueio da tela.
+- A tela de verificação mostra o botão certo para cada item e nenhum falso bloqueio.
+
+## v0.1.22 — 2026-12-09
+
+### Novidades
+- sessão em andamento organizada (sessão no cabeçalho, Capturar e Gravar junto do aparelho, Logs, Inspetor, Ambiente e Desempenho em abas), tela de verificação verdadeira (uma causa por item, ação certa, "Download das dependências (npm)", disco com uma regra só, atualização ao voltar a rede), atualização sem volta de versão e sem sobra da anterior, inspetor estável (sem frames gigantes, armazenamento lido de verdade, abertura única), rede com as chamadas nativas do app, toque que não cai no teclado, aviso de página parada com Recarregar o app e Abrir de novo, parada limpa do controle do iPhone, sessões órfãs reconciliadas, avisos falsos de boot removidos, Live Reload atualizado na hora, app nativo reaproveitado pelas entradas nativas, core sem travar durante o build, todas as ações cobertas por teste, matriz de provas e Ajuda reescrita com exemplos de projetos Angular e Ionic
+
+## v0.1.21 — 2026-12-07
+
+### Novidades
+- instalar no aparelho sem sessão (Branch ou .apk/.ipa/.app, seguindo a plataforma escolhida), app de Branch independente do Runner com observação quando alcançável, Liberar espaço só com escolhas de produto e limpeza automática do que é interno (versões antigas, apps antigos, cópias de sessões), Windows e Linux com sessão, plano, build Android e instalação de ferramentas corrigidos, aparelho físico Android e iPhone com a mesma regra (só quando escolhido, motivo quando indisponível, nome do modelo), textos da Nova sessão e guias claros por sistema, layout estreito sem faixa vazia e emulador que se recupera de trava antiga
+
+## v0.1.20 — 2026-12-06
+
+### Correções
+- app passa do splash (sincronismo só aplica mudança real e não sobrescreve o que o build gera), log do aparelho filtrado na origem sem perder linhas, painel Ambiente funcionando e sempre visível, filtro e rolagem dos logs rápidos, avisos do inspetor e da Store organizados, aparelho encontrado pelo nome, falhas de abertura explicadas e guia Como o Runner funciona na Ajuda
+
+## v0.1.19 — 2026-12-05
+
+### Novidades
+- inspetor completo (Elementos, Fontes, Armazenamento, Desempenho, Store) com as cores do Runner, painel Ambiente organizado com só o que a plataforma faz, log nativo do aparelho no mesmo fluxo, cabeçalho de colunas e abertura rápida dos logs, Claude alcança tudo pelo MCP e entende pedido informal, tela do aparelho com VPN, app mais leve e teste igual ao pacote instalado
+
+## v0.1.18 — 2026-12-04
+
+### Novidades
+- tela de sessão única para navegador, Android e iPhone, saída dos scripts do projeto inteira em blocos, logs incrementais, aviso do iPhone com a causa real e O que liberar em tempo real por aparelho, com ícones em todo o produto
+
+## v0.1.17 — 2026-12-03
+
+### Correções
+- aparelho físico se ajusta sozinho quando a rede do Mac muda, console e rede do app chegam pelo Runner sem depender do Inspetor Web, e os avisos de rede, DNS, VPN e controle do iPhone dizem a causa real
+
+## v0.1.16 — 2026-12-03
+
+### Novidades
+- iPhone e Simulador aparecem e respondem ao toque dentro do Runner, e a troca de branch, pull ou edição do arquivo do projeto chega na hora à tela
+
+### Correções
+- no Live Reload as alterações da pasta entram antes dos scripts do projeto, e a falha do app aponta também as variáveis opcionais vazias
+
+## v0.1.15 — 2026-12-03
+
+### Novidades
+- aba Agentes com o estado real do Mac, do iPhone e do Android e os nomes exatos dos ajustes
+- aba Agente mostra o que liberar neste computador, no iPhone e no Android, com o estado real e o botão que libera
+
+### Correções
+- verificação do servidor de pacotes usa o Node do Runner quando o app não tem npm no PATH, sem aviso falso de rede
+- sessão que cai deixa a causa como erro nos logs, e Ver erros mostra o motivo
+- MCP recusa campo errado, print do iPhone físico pelo controle, digitação não afirma tela parada e falha do controle do iPhone diz o que liberar
+- MCP recusa campo com nome errado e diz os campos aceitos, em vez de ignorar em silêncio
+
+## v0.1.14 — 2026-12-03
+
+### Novidades
+- Claude roda o pedido inteiro com session_run e a ligação do MCP acompanha cada versão
+
+### Correções
+- tela do aparelho alinhada — imagem sem faixas pretas, cabeçalho na linha da busca, teclas centradas abaixo e iPhone com a mesma moldura
+- session_run escolhe a variante pelo nome que a pessoa usou e explica quando há mais de uma
+
+## v0.1.13 — 2026-12-03
+
+### Novidades
+- Claude controla navegador, Android e iPhone pelo MCP, aba Logs repaginada e avisos sem alarme falso
+
+## v0.1.12 — 2026-12-02
+
+### Correções
+- Sessões leva os detalhes do suporte no arquivo de Salvar logs e mostra branch e commit sob o seletor
+
+### Outros
+- deps-link lê o valor sem cor, mesmo com FORCE_COLOR no terminal
+
+## v0.1.11 — 2026-12-02
+
+### Correções
+- app que falhou porque o projeto ligado não subiu leva aos erros desse projeto
+- projeto que não compila encerra na hora com a causa, sem esperar o tempo limite
+
+## v0.1.10 — 2026-12-02
+
+### Correções
+- Projetos ligados explica o que a chave faz, mostra se o projeto inicia e alinha versão e origem aos campos
+
+## v0.1.9 — 2026-12-02
+
+### Novidades
+- sessão que falhou mostra a causa e leva direto aos erros
+
+### Correções
+- versão e origem dos projetos ligados em campos alinhados, com em execução sempre visível
+- disco quase cheio sem dados do Runner diz onde liberar espaço
+- name abre cada variante e variável ao salvar o contrato
+
+### Outros
+- Ajuda explica como o valor chega ao app e usa só exemplos genéricos
+
+## v0.1.8 — 2026-12-01
+
+### Correções
+- versão dos projetos ligados na largura do formulário, sem cortar o texto
+
+## v0.1.7 — 2026-12-01
+
+### Novidades
+- versão de cada projeto ligado e branch atual visível
+
+### Outros
+- erro de versão inexistente traz o nome do projeto
+- remove planos antigos
+
+## v0.1.6 — 2026-12-01
+
+### Novidades
+- projetos ligados por contrato, iniciados e compartilhados pelo Runner
+
+## v0.1.5 — 2026-12-01
+
+### Correções
+- informação da sessão só o que é verdade
+
+## v0.1.4 — 2026-12-01
+
+### Novidades
+- vários projetos ligados na mesma sessão e variáveis com escopo por variante e plataforma
+
+### Outros
+- Ajuda reescrita para quem nunca usou o Runner, conferida no código, com vínculo de vários projetos e escopo de variáveis
+
+## v0.1.3 — 2026-12-01
+
+### Correções
+- aviso de VPN no plano só para aparelho físico em Live Reload fora do cabo USB
+- espelhamento indisponível diz qual app falta em vez do erro genérico
+- Gravar confere o espaço antes de começar e o selo do Live Reload só fala de aparelho quando há aparelho
+- atualizar termina mesmo quando o macOS não deixa apagar a cópia antiga do app
+
+### Outros
+- a release publica na branch atual e no main juntos
+- Ajuda revisada contra o código; Configurar o projeto vira referência completa do contrato
+
+## v0.1.2 — 2026-12-01
+
+### Correções
+- a Visão geral verifica a versão escolhida e o aviso do Git diz se falta acesso ou rede
+
+## v0.1.1 — 2026-12-01
+
+### Novidades
+- produção é um ambiente como os outros
+
+### Correções
+- Configurar servidor de pacotes só aparece quando falta o token
+- o app compilado durante a instalação ou atualização não fica registrado no macOS
+
+### Outros
+- produção como ambiente comum e token só quando falta
+

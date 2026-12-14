@@ -1,0 +1,33 @@
+appId: app.mobilerunner
+# Saída fora de dist/: dist/ é o outDir do Vite e é listado em files.
+directories:
+  output: release
+productName: Mobile Runner
+asar: true
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+electronLanguages:
+  - en
+  - pt_BR
+files:
+  - dist/**
+  - electron/**
+  - src/**
+  - package.json
+  - "!node_modules/typescript/{bin,lib/{_*.js,tsc.js,tsserver.js,tsserverlibrary.js,typingsInstaller.js,watchGuard.js,typesMap.json,cs,de,es,fr,it,ja,ko,pl,pt-br,ru,tr,zh-cn,zh-tw}}"
+  - "!node_modules/typescript/**/*.d.ts"
+  - "!**/*.map"
+  - "!**/*.test.mjs"
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+win:
+  target: nsis
+linux:
+  target: AppImage

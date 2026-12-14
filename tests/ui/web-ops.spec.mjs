@@ -1,0 +1,88 @@
+import { test, expect, _electron as electron } from '@playwright/test';
+import http from 'node:http';
+import path from 'node:path';
+import { granted } from '../unit/approval.mjs';
+import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { createCdpPage } from '../../src/infrastructure/control/cdp-page.mjs';
+import { createWebOps } from '../../src/infrastructure/control/ops-web.mjs';
+
+const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+let app; let server; let origin;
+test.beforeAll(async () => {
+  server = http.createServer((request, response) => {
+    response.setHeader('content-type', request.url === '/ping' ? 'text/plain' : 'text/html; charset=utf-8'); response.setHeader('cache-control', 'no-store');
+    response.end(request.url === '/ping' ? 'pong' : '<!doctype html><title>ops</title><p>página</p>');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
+  app = await electron.launch({ args: ['tests/ui/blank-window-main.cjs'] });
+});
+test.afterAll(async () => { await app?.close(); await new Promise(resolve => server?.close(resolve)); });
+
+/** The path the core takes in a Web session: the allowlisted handler in main and the window's own debugger. */
+async function open() {
+  const tab = await app.firstWindow();
+  await tab.goto(`${origin}/`);
+  await app.evaluate(({ BrowserWindow }) => { const { debugger: inspector } = BrowserWindow.getAllWindows()[0].webContents; if (!inspector.isAttached()) inspector.attach('1.3'); });
+  const file = path.resolve('electron/web-control.mjs');
+  const command = (method, params) => app.evaluate(({ BrowserWindow }, { file, session, method, params }) => {
+    const { handleWebCommand } = process.mainModule.require(file);
+    const contents = BrowserWindow.getAllWindows()[0].webContents;
+    return new Promise(resolve => handleWebCommand({ id: 'x', channel: 'web.command', payload: { sessionId: session, method, params } }, { open: () => ({ webContents: contents }), core: { postMessage: resolve } }));
+  }, { file, session: SESSION, method, params }).then(answer => { if (!answer.ok) throw Object.assign(new Error(answer.error.message ?? answer.error.code), { code: answer.error.code }); return answer.value; });
+  const control = createDeviceControl({ web: createCdpPage({ command }), operations: createWebOps({ command }), platform: 'web' });
+  const close = () => app.evaluate(({ BrowserWindow }) => { const { debugger: inspector } = BrowserWindow.getAllWindows()[0].webContents; if (inspector.isAttached()) inspector.detach(); });
+  return { tab, control, close };
+}
+const change = (control, kind, op, params) => control.operate(kind, op, { params });
+
+test('o tamanho da tela muda o que a página enxerga, e volta', async () => {
+  const { tab, control, close } = await open();
+  try {
+    await change(control, 'environment', 'display', { width: 500, height: 700 });
+    await expect.poll(() => tab.evaluate(() => [innerWidth, innerHeight])).toEqual([500, 700]);
+    await change(control, 'environment', 'display_reset', {});
+    await expect.poll(() => tab.evaluate(() => innerWidth)).toBeGreaterThan(900);
+  } finally { await close(); }
+});
+
+test('sem rede e rede lenta valem para as requisições da página; restaurar volta ao normal', async () => {
+  const { tab, control, close } = await open();
+  const fetchPing = () => tab.evaluate(async () => { const started = performance.now(); try { await fetch('/ping', { cache: 'no-store' }); return { ok: true, ms: performance.now() - started }; } catch { return { ok: false }; } });
+  try {
+    expect((await fetchPing()).ok).toBe(true);
+    await change(control, 'network', 'offline', { enabled: true });
+    expect((await fetchPing()).ok).toBe(false);
+    await change(control, 'network', 'offline', { enabled: false });
+    expect((await fetchPing()).ok).toBe(true);
+    await change(control, 'network', 'throttle', { latencyMs: 600, downloadKbps: 200 });
+    expect((await fetchPing()).ms).toBeGreaterThan(550);
+    await change(control, 'network', 'reset', {});
+    expect((await fetchPing()).ms).toBeLessThan(400);
+  } finally { await close(); }
+});
+
+test('permissão do navegador é concedida e retirada para a origem da página', async () => {
+  const { tab, control, close } = await open();
+  const state = name => tab.evaluate(async permission => (await navigator.permissions.query({ name: permission })).state, name);
+  try {
+    await change(control, 'permissions', 'grant', { permission: 'notifications' });
+    expect(await state('notifications')).toBe('granted');
+    await change(control, 'permissions', 'revoke', { permission: 'notifications' });
+    expect(await state('notifications')).toBe('denied');
+    const confirm = await granted(control, () => control.operate('permissions', 'reset', { params: {} }));
+    await control.operate('permissions', 'reset', { params: {}, confirm });
+    expect(await state('notifications')).not.toBe('denied');
+  } finally { await close(); }
+});
+
+test('localização simulada chega à página e sai de novo', async () => {
+  const { tab, control, close } = await open();
+  const where = () => tab.evaluate(() => new Promise(resolve => navigator.geolocation.getCurrentPosition(position => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }), error => resolve({ error: error.code }), { timeout: 4000 })));
+  try {
+    await change(control, 'permissions', 'grant', { permission: 'geolocation' });
+    await change(control, 'location', 'set', { latitude: -23.55, longitude: -46.63 });
+    expect(await where()).toEqual({ lat: -23.55, lng: -46.63 });
+    await change(control, 'location', 'clear', {});
+  } finally { await close(); }
+});

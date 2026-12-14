@@ -1,0 +1,537 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { callTimeout, handleMessage, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
+import { agentChannels, startAgentSocket } from '../../src/infrastructure/agent-socket.mjs';
+import { controlValidators } from '../../electron/ipc-schemas.mjs';
+import { errorMessages } from '../../src/domain/error-messages.mjs';
+
+const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, params });
+const sessions = [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', repositoryId: 'fed', stage: 'dev', platform: 'web', state: 'RUNNING', port: 4200, remoteUrl: 'http://localhost:4200/remoteEntry.js' }];
+
+test('initialize, tools/list e ping seguem o MCP', async () => {
+  const init = await handleMessage(rpc('initialize', {}), async () => null, '9.9.9');
+  assert.equal(init.result.protocolVersion, '2025-06-18');
+  assert.deepEqual(init.result.capabilities, { tools: {} });
+  assert.deepEqual(init.result.serverInfo, { name: 'mobile-runner', version: '9.9.9' });
+  assert.match(init.result.instructions, /session_run[\s\S]*device_observe[\s\S]*session_logs/);
+  assert.ok(init.result.instructions.length <= 900);
+  const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
+  assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
+  assert.equal(list.result.tools.length, 37);
+  assert.equal(list.result.tools[0].name, 'session_run');
+  assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
+  assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
+  assert.equal((await handleMessage(rpc('nada'), async () => null, '')).error.code, -32601);
+});
+
+test('session_plan leva linkTo como links de projeto e devolve só as pendências', async () => {
+  const calls = [];
+  const call = async (channel, payload) => {
+    calls.push([channel, payload]);
+    return { status: 'BLOCKED', planDigest: null, items: [{ id: 'git', status: 'ok', message: 'ok' }, { id: 'node', status: 'blocked', message: 'Node ausente' }], missingConfig: ['API_URL'] };
+  };
+  const response = await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'mob', environment: 'dev', platform: 'android', linkTo: [{ project: 'carrinho', ref: 'develop' }, { project: 'pagamentos' }] } }), call, '');
+  assert.equal(calls[0][0], 'session.plan');
+  assert.deepEqual(calls[0][1].links, [{ repositoryId: 'carrinho', sourceMode: 'ref', ref: 'develop' }, { repositoryId: 'pagamentos', sourceMode: 'local' }]);
+  assert.equal('remoteUrls' in calls[0][1], false);
+  assert.equal(calls[0][1].sourceMode, 'local');
+  assert.deepEqual(JSON.parse(response.result.content[0].text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', message: 'Node ausente' }], missingConfig: ['API_URL'] });
+});
+
+test('session_start envia só intenção e digest e erro do núcleo vira isError', async () => {
+  const calls = [];
+  const call = async (channel, payload) => { calls.push([channel, payload]); throw Object.assign(new Error(), { code: 'PREFLIGHT_STALE' }); };
+  const response = await handleMessage(rpc('tools/call', { name: 'session_start', arguments: { project: 'fed', environment: 'prod', platform: 'web', planDigest: 'a'.repeat(64), ref: 'main' } }), call, '');
+  assert.equal('prodConfirmed' in calls[0][1], false);
+  assert.deepEqual(calls[0][1].intent, { repositoryId: 'fed', stage: 'prod', platform: 'web', variant: '', sourceMode: 'ref', ref: 'main' });
+  assert.equal(response.result.isError, true);
+  assert.match(response.result.content[0].text, /^PREFLIGHT_STALE: /);
+});
+
+test('ferramenta desconhecida e sessions_list', async () => {
+  const call = async () => sessions;
+  assert.equal((await handleMessage(rpc('tools/call', { name: 'x', arguments: {} }), call, '')).error.code, -32602);
+  const listed = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), call, '');
+  assert.deepEqual(JSON.parse(listed.result.content[0].text), [{ id: sessions[0].id, project: 'fed', environment: 'dev', platform: 'web', state: 'RUNNING', kind: 'Desenvolver', url: 'http://localhost:4200', port: 4200, remoteUrl: sessions[0].remoteUrl }]);
+  const rich = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => [{ ...sessions[0], variant: 'a', commit: { branch: 'develop' }, commitSha: 'abc', artifact: { name: 'app.apk', appId: 'br.app' }, links: [{ repositoryId: 'x', sessionId: 'y' }], createdAt: '2026-12-03T10:00:00Z' }], '');
+  assert.deepEqual(JSON.parse(rich.result.content[0].text)[0], { id: sessions[0].id, project: 'fed', environment: 'dev', platform: 'web', variant: 'a', state: 'RUNNING', kind: 'Desenvolver', branch: 'develop', code: 'develop · local · abc', commit: 'abc', url: 'http://localhost:4200', port: 4200,
+    remoteUrl: sessions[0].remoteUrl, artifact: { name: 'app.apk', appId: 'br.app' }, links: [{ repositoryId: 'x', sessionId: 'y' }], startedAt: '2026-12-03T10:00:00Z' });
+  const views = async extra => JSON.parse((await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => [{ ...sessions[0], ...extra }], '')).result.content[0].text)[0];
+  const branch = await views({ sourceMode: 'ref', ref: 'develop', commit: { branch: 'develop' }, appVersion: '1.4.2' });
+  assert.deepEqual([branch.code, branch.version], ['develop · v1.4.2', 'v1.4.2']);
+  const local = await views({ sourceMode: 'local', commit: { branch: 'develop' }, appVersion: '1.4.2' });
+  assert.equal(local.code, 'develop · local · v1.4.2');
+  // O tipo vem do modo gravado, pela mesma função da lista e do detalhe.
+  assert.equal(branch.kind, 'Testar uma branch');
+  assert.equal(local.kind, 'Desenvolver');
+  assert.equal((await views({ sourceMode: 'local', platform: 'ios', liveReload: { state: 'UNAVAILABLE', code: 'LIVE_RELOAD_BRANCH_APP' } })).kind, 'Desenvolver', 'local sem Live Reload ainda é o código local');
+  assert.equal((await views({ sourceMode: undefined, state: 'CREATED' })).kind, 'Desenvolver', 'sem modo gravado ainda: lido como local, como o motor lê');
+  assert.equal((await views({ sourceMode: 'ref', ref: 'v1.0', links: [{ repositoryId: 'x', sessionId: 'y' }] })).kind, 'Testar uma branch', 'tag, com projeto ligado');
+});
+
+test('session_screenshot devolve imagem MCP e device_input não existe mais', async () => {
+  const calls = [];
+  const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'artifact.screenshot' ? { dataUrl: 'data:image/png;base64,QUJD' } : { sent: true }; };
+  const shot = await handleMessage(rpc('tools/call', { name: 'session_screenshot', arguments: { session: 's' } }), call, '');
+  assert.deepEqual(shot.result.content, [{ type: 'image', data: 'QUJD', mimeType: 'image/png' }]);
+  assert.equal(tools.some(tool => tool.name === 'device_input'), false);
+  assert.equal(agentChannels.has('device.input'), false);
+  const gone = await handleMessage(rpc('tools/call', { name: 'device_input', arguments: { session: 's', action: 'tap', x: 1, y: 2 } }), call, '');
+  assert.ok(gone.error || gone.result?.isError);
+  assert.equal(calls.length, 1);
+});
+
+const unreachable = () => Object.assign(new Error('RUNNER_NOT_OPEN'), { code: 'RUNNER_NOT_OPEN', unreachable: true });
+
+test('Runner fechado: abre o app, espera o socket e repete a mesma chamada', async () => {
+  const events = [];
+  let open = false;
+  const connect = async (channel, payload, root) => { events.push(['connect', channel, payload, root]); if (!open) throw unreachable(); return [{ id: 'p' }]; };
+  const call = createRunnerCaller({ connect, launch: async () => { events.push(['launch']); }, waitReady: async () => { events.push(['wait']); open = true; } });
+  assert.deepEqual(await call('catalog.list', { a: 1 }, '/dados'), [{ id: 'p' }]);
+  assert.deepEqual(events.map(event => event[0]), ['connect', 'launch', 'wait', 'connect']);
+  assert.deepEqual(events[3], ['connect', 'catalog.list', { a: 1 }, '/dados']);
+});
+
+test('chamadas paralelas com o Runner fechado abrem o app uma vez só', async () => {
+  let launches = 0;
+  let open = false;
+  const connect = async () => { if (!open) throw unreachable(); return 'ok'; };
+  const call = createRunnerCaller({ connect, launch: async () => { launches++; }, waitReady: async () => { await new Promise(resolve => setTimeout(resolve, 20)); open = true; } });
+  assert.deepEqual(await Promise.all([call('a', {}), call('b', {}), call('c', {})]), ['ok', 'ok', 'ok']);
+  assert.equal(launches, 1);
+});
+
+test('Runner aberto não abre nada; erro do núcleo e falha no meio da chamada não reabrem o app', async () => {
+  let launches = 0;
+  const launch = async () => { launches++; };
+  assert.equal(await createRunnerCaller({ connect: async () => 'ok', launch })('a', {}), 'ok');
+  await assert.rejects(createRunnerCaller({ connect: async () => { throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' }); }, launch })('a', {}), { code: 'SESSION_NOT_LIVE' });
+  await assert.rejects(createRunnerCaller({ connect: async () => { throw Object.assign(new Error(), { code: 'RUNNER_NOT_OPEN' }); }, launch })('a', {}), { code: 'RUNNER_NOT_OPEN' });
+  assert.equal(launches, 0);
+});
+
+test('app não instalado e app que não abre a tempo respondem erros próprios, com causa e ação', async () => {
+  const connect = async () => { throw unreachable(); };
+  const missing = createRunnerCaller({ connect, launch: async () => { throw Object.assign(new Error(), { code: 'RUNNER_NOT_INSTALLED' }); }, waitReady: async () => {} });
+  const slow = createRunnerCaller({ connect, launch: async () => {}, waitReady: async () => { throw Object.assign(new Error(), { code: 'RUNNER_DID_NOT_START' }); } });
+  const reply = await handleMessage(rpc('tools/call', { name: 'runner_status', arguments: {} }), missing, '1');
+  assert.equal(reply.result.isError, true);
+  assert.match(reply.result.content[0].text, /^RUNNER_NOT_INSTALLED: O Mobile Runner não está instalado.*scripts\/install\.sh/);
+  const late = await handleMessage(rpc('tools/call', { name: 'runner_status', arguments: {} }), slow, '1');
+  assert.match(late.result.content[0].text, /^RUNNER_DID_NOT_START: O Mobile Runner não abriu a tempo/);
+});
+
+test('openApp leva o MR_DATA_DIR ao app que abre e não inventa a variável quando ela não existe', () => {
+  assert.deepEqual(openArguments('/Apps/Mobile Runner.app', { MR_DATA_DIR: '/tmp/dados' }), ['-g', '--env', 'MR_DATA_DIR=/tmp/dados', '/Apps/Mobile Runner.app']);
+  assert.deepEqual(openArguments('/Apps/Mobile Runner.app', {}), ['-g', '/Apps/Mobile Runner.app']);
+});
+
+test('openApp fora do macOS pede para abrir o Runner em vez de dizer que não está instalado', async () => {
+  for (const platform of ['win32', 'linux']) await assert.rejects(openApp('/inexistente', platform), { code: 'RUNNER_NOT_OPEN' });
+});
+
+test('openApp sem o app na pasta de instalação diz que não está instalado; waitForRunner sem socket estoura o prazo', async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-')));
+  try {
+    await assert.rejects(openApp(root, 'darwin'), { code: 'RUNNER_NOT_INSTALLED' });
+    let launched = 0;
+    await assert.rejects(createRunnerCaller({ launch: async () => { launched++; }, waitReady: async () => {} })('catalog.list', {}, root), { code: 'RUNNER_NOT_OPEN' });
+    assert.equal(launched, 1);
+    await assert.rejects(waitForRunner(root, { deadlineMs: 60, pollMs: 10 }), { code: 'RUNNER_DID_NOT_START' });
+    const socket = await startAgentSocket({ dataDir: root, handle: async () => null });
+    try { await waitForRunner(root, { deadlineMs: 500, pollMs: 10 }); } finally { await socket.close(); }
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('através de um socket falso: sucesso, erro do núcleo e canal fora da allowlist', async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-')));
+  const handle = async channel => {
+    if (channel === 'session.list') throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+    if (channel === 'device.act') throw Object.assign(new Error(), { code: 'OPERATION_UNSUPPORTED', reason: 'Sem gestos.' });
+    return [{ id: 'p', manifest: {} }];
+  };
+  const socket = await startAgentSocket({ dataDir: root, handle, failure: error => ({ code: error.code, ...(error.reason ? { reason: error.reason } : {}) }) });
+  try {
+    assert.deepEqual(await callRunner('catalog.list', {}, root), [{ id: 'p', manifest: {} }]);
+    await assert.rejects(callRunner('session.list', {}, root), { code: 'SESSION_NOT_LIVE' });
+    await assert.rejects(callRunner('core.shutdown', {}, root), { code: 'COMMAND_INVALID' });
+    await assert.rejects(callRunner('device.act', {}, root), { code: 'OPERATION_UNSUPPORTED', reason: 'Sem gestos.' });
+    const status = await handleMessage(rpc('tools/call', { name: 'runner_status', arguments: {} }), (channel, payload) => callRunner(channel, payload, root), '1');
+    assert.match(status.result.content[0].text, /^SESSION_NOT_LIVE/);
+  } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('ferramentas de evidência mapeiam para os canais do núcleo', async () => {
+  const calls = [];
+  const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'session.capture' ? { file: '/d/c.png', dataUrl: 'data:image/png;base64,QUJD' } : { ok: true }; };
+  const run = (name, args) => handleMessage(rpc('tools/call', { name, arguments: args }), call, '');
+  const shot = await run('session_capture', { session: 's' });
+  assert.deepEqual(shot.result.content, [{ type: 'image', data: 'QUJD', mimeType: 'image/png' }, { type: 'text', text: '/d/c.png' }]);
+  await run('session_record_start', { session: 's' });
+  await run('session_record_stop', { session: 's' });
+  await run('session_evidence', { session: 's', title: 'T', notes: 'N' });
+  assert.deepEqual(calls.slice(1), [['session.record', { sessionId: 's', action: 'start' }], ['session.record', { sessionId: 's', action: 'stop' }], ['session.evidence', { sessionId: 's', title: 'T', notes: 'N' }]]);
+  const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: 's' } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
+  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: .*device_observe com screenshot/);
+});
+
+test('variante do projeto chega à intenção e aparece em projects_list', async () => {
+  const calls = [];
+  const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'catalog.list' ? [{ id: 'p', manifest: { variants: ['a', 'b'], stages: {}, platforms: {} } }] : { status: 'READY', planDigest: 'x', items: [] }; };
+  await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'p', environment: 'dev', platform: 'ios', variant: 'b' } }), call, '');
+  assert.equal(calls[0][1].variant, 'b');
+  const listed = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), call, '');
+  assert.deepEqual(JSON.parse(listed.result.content[0].text)[0].variants, ['a', 'b']);
+});
+
+const call = async (tool, args, answers) => {
+  const seen = [];
+  const reply = await handleMessage(rpc('tools/call', { name: tool, arguments: args }), async (channel, payload) => { seen.push({ channel, payload }); return answers[channel]; }, '');
+  return { seen, text: reply.result.content[0].text, error: reply.result.isError };
+};
+const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const events = [
+  { id: '0a1b2c3d4-0', ts: '2026-11-28T10:00:01.000Z', channel: 'runner', severity: 'info', message: 'Instalando o Node 18.20.2', code: 'PHASE_NODE_INSTALL' },
+  { id: '0a1b2c3d5-0', ts: '2026-11-28T10:00:05.000Z', channel: 'console', severity: 'error', message: 'TypeError: x is undefined' },
+  { id: '0a1b2c3d6-0', ts: '2026-11-28T10:00:06.000Z', channel: 'http', severity: 'info', message: 'GET 200 /api/itens · 120 ms' },
+  { id: '0a1b2c3d7-0', ts: '2026-11-28T10:00:07.000Z', channel: 'http', severity: 'warn', message: 'POST 404 /api/login · 30 ms' },
+];
+
+test('session_logs entrega "id hora origem nível mensagem" e repassa os filtros ao núcleo', async () => {
+  const { seen, text } = await call('session_logs', { session: SESSION, channel: ['http', 'console'], severity: 'warn', since: '0a1b2c3d4-0', limit: 20 }, { 'logs.query': events.slice(2) });
+  assert.deepEqual(seen[0].payload, { sessionId: SESSION, channels: ['http', 'console'], minSeverity: 'warn', since: '0a1b2c3d4-0', limit: 20 });
+  assert.equal(text.split('\n')[0], '0a1b2c3d6-0 10:00:06 http info GET 200 /api/itens · 120 ms');
+  assert.match(text, /Último id: 0a1b2c3d7-0$/);
+  assert.equal((await call('session_logs', { session: SESSION }, { 'logs.query': [] })).text, 'Sem eventos.');
+});
+
+test('session_request devolve a requisição completa e o binário só por tipo, tamanho e caminho', async () => {
+  const detail = { method: 'POST', url: 'https://api.exemplo.com/login?x=1', status: 200, durationMs: 33.2, requestHeaders: { Authorization: 'Bearer ABC' }, responseHeaders: { 'content-type': 'image/png' },
+    request: { kind: 'json', size: 12, text: '{\n  "a": 1\n}' }, response: { kind: 'binary', size: 2048, contentType: 'image/png', path: '/dados/x.response.body' } };
+  const { seen, text } = await call('session_request', { session: SESSION, id: '0a1b2c3d6-0' }, { 'session.request': detail });
+  assert.deepEqual(seen[0], { channel: 'session.request', payload: { sessionId: SESSION, id: '0a1b2c3d6-0' } });
+  assert.match(text, /^POST https:\/\/api\.exemplo\.com\/login\?x=1\nStatus: 200\nDuração: 33 ms/);
+  assert.match(text, /Authorization: Bearer ABC/);
+  assert.match(text, /image\/png · 2\.0 KB · arquivo: \/dados\/x\.response\.body/);
+  const missing = await call('session_request', { session: SESSION, id: '0a1b2c3d9-0' }, { 'session.request': null });
+  assert.equal(missing.error, true); assert.match(missing.text, /^REQUEST_NOT_FOUND/);
+});
+
+test('session_summary pede ao núcleo o resumo do período filtrado e mostra navegações, erros e a marca para ler adiante', async () => {
+  const navigated = { id: '0a1b2c3d9-0', ts: '2026-11-28T10:00:09.000Z', channel: 'runner', severity: 'info', code: 'APP_NAVIGATED', message: 'O app abriu localhost:4200/home' };
+  const summary = { total: 5, from: '2026-11-28T10:00:01.000Z', to: '2026-11-28T10:00:09.000Z', byChannel: { runner: 2, console: 1, http: 2 }, bySeverity: { info: 3, warn: 1, error: 1 }, phase: events[0], consoleErrors: [events[1]], failedRequests: [events[3]], navigations: { count: 2, last: navigated }, lastId: navigated.id };
+  const { seen, text } = await call('session_summary', { session: SESSION, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', host: 'api', statusMin: 400 }, { 'session.list': [{ id: SESSION, state: 'APP_READY', serverUrl: 'http://localhost:4200' }], 'logs.summary': summary });
+  assert.deepEqual(seen.find(item => item.channel === 'logs.summary').payload, { sessionId: SESSION, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', host: 'api', statusMin: 400 });
+  assert.match(text, /^Sessão aaaaaaaa.*: APP_READY/);
+  assert.match(text, /Etapa: Instalando o Node 18\.20\.2/);
+  assert.match(text, /App: pronto em http:\/\/localhost:4200/);
+  assert.match(text, /Eventos no período: 5 \(de 10:00:01 a 10:00:09\)/);
+  assert.match(text, /Por origem: \{"runner":2,"console":1,"http":2\}/);
+  assert.match(text, /O app carregou página 2 vezes no período \(recarga incluída\)\. Última: 0a1b2c3d9-0 10:00:09 runner info O app abriu localhost:4200\/home/);
+  assert.match(text, /0a1b2c3d5-0 10:00:05 console error TypeError/);
+  assert.match(text, /0a1b2c3d7-0 10:00:07 http warn POST 404 \/api\/login/);
+  assert.doesNotMatch(text, /GET 200/);
+  assert.match(text, /Último id: 0a1b2c3d9-0 \(use em since/);
+  const coded = await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING', sourceMode: 'local', commit: { branch: 'develop' }, appVersion: '1.4.2' }], 'logs.summary': summary });
+  assert.match(coded.text, /Código: develop · local · v1\.4\.2/);
+  const quiet = await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING' }], 'logs.summary': { ...summary, navigations: { count: 0, last: null }, consoleErrors: [], failedRequests: [], lastId: null } });
+  assert.match(quiet.text, /O app não carregou página nova no período\./);
+  assert.match(quiet.text, /\(nenhum\)/);
+  assert.equal((await call('session_summary', { session: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' }, { 'session.list': [], 'logs.summary': summary })).error, true);
+});
+
+test('session_logs leva os filtros de requisição e de período, mostra servidor e tamanho e, com detail, os objetos inteiros', async () => {
+  const request = { id: '0a1b2c3d8-0', ts: '2026-11-28T10:00:08.000Z', channel: 'http', severity: 'warn', message: 'POST 401 /v1/login · 31 ms', detail: { method: 'POST', host: 'api.exemplo.com', status: 401, size: 2048 } };
+  const logged = { id: '0a1b2c3d9-0', ts: '2026-11-28T10:00:09.000Z', channel: 'console', severity: 'info', message: 'Object { a: 1 }', detail: { args: [{ $o: 'Object', p: [['a', 1], ['self', { $: '[Circular]' }], ['list', { $a: 'Array', n: 1, p: [{ $: 'undefined' }] }]] }] } };
+  const filters = { method: 'POST', host: 'api', statusMin: 400, statusMax: 499, failed: false, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', search: 'login', channel: ['http'], severity: 'warn' };
+  const { seen, text } = await call('session_logs', { session: SESSION, ...filters, detail: true }, { 'logs.query': [request, logged] });
+  assert.deepEqual(seen[0].payload, { sessionId: SESSION, channels: ['http'], minSeverity: 'warn', search: 'login', since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', method: 'POST', host: 'api', statusMin: 400, statusMax: 499, failed: false, limit: 50 });
+  assert.equal(text.split('\n')[0], '0a1b2c3d8-0 10:00:08 http warn POST 401 /v1/login · 31 ms · api.exemplo.com · 2.0 KB');
+  assert.match(text, /\n {4}objetos: \[\{"a":1,"self":"\[Circular\]","list":\["undefined"\]\}\]\n/);
+  const plain = await call('session_logs', { session: SESSION }, { 'logs.query': [logged] });
+  assert.doesNotMatch(plain.text, /objetos:/);
+});
+
+test('session_plan mostra a ação de cada pendência e os passos que a sessão executa', async () => {
+  const action = { kind: 'install-tool', installId: 'node', version: '20.11.1', label: 'Instalar Node' };
+  const { text } = await call('session_plan', { project: 'p', environment: 'dev', platform: 'web' }, { 'session.plan': { status: 'BLOCKED', planDigest: null, items: [{ id: 'node', status: 'blocked', code: 'NODE_RUNTIME_MISSING', message: 'Node 20.11.1 não instalado', action }],
+    missingConfig: [], pipeline: { steps: ['npm ci'], start: 'npm run start' } } });
+  assert.deepEqual(JSON.parse(text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', code: 'NODE_RUNTIME_MISSING', message: 'Node 20.11.1 não instalado', action }], pipeline: { steps: ['npm ci'], start: 'npm run start' } });
+});
+
+test('o MCP diz em uma linha o que é cada pendência, com o nome e o host do download das dependências', async () => {
+  const what = 'O Runner baixa as dependências do projeto do registro npm configurado (registry.example.invalid).';
+  const plan = await call('session_plan', { project: 'p', environment: 'dev', platform: 'web' }, { 'session.plan': { status: 'BLOCKED', planDigest: null, items: [{ id: 'registry', status: 'blocked', code: 'REGISTRY_UNREACHABLE', message: 'registry.example.invalid não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.', what }] } });
+  assert.equal(JSON.parse(plan.text).pending[0].what, what);
+  const checked = await call('prerequisites_check', {}, { 'doctor.run': { prerequisites: [{ id: 'registry', status: 'warn', message: 'Nenhum token salvo.', what }] } });
+  assert.equal(JSON.parse(checked.text).pending[0].what, what);
+});
+
+test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, aparelho, nova rodada e artefato falam com os canais do núcleo', async () => {
+  const doctor = { prerequisites: [{ id: 'git', status: 'ok', message: 'Git disponível.' }, { id: 'jdk', status: 'missing', message: 'Java não encontrado.', action: 'Use o botão', prerequisite: { installId: 'jdk', url: 'https://adoptium.net' } },
+    { id: 'registry', status: 'warn', message: 'Nenhum token salvo.', action: 'Se precisar, informe' }] };
+  const checked = await call('prerequisites_check', {}, { 'doctor.run': doctor });
+  assert.deepEqual(checked.seen, [{ channel: 'doctor.run', payload: {} }]);
+  assert.deepEqual(JSON.parse(checked.text), { ready: false, pending: [{ id: 'jdk', status: 'missing', message: 'Java não encontrado.', action: 'Use o botão', install: 'jdk', link: 'https://adoptium.net' }, { id: 'registry', status: 'warn', message: 'Nenhum token salvo.', action: 'Se precisar, informe' }] });
+
+  const installed = await call('prerequisite_install', { id: 'node', version: '20.11.1' }, { 'doctor.install': { id: 'node', version: '20.11.1', status: 'installed' } });
+  assert.deepEqual(installed.seen[0], { channel: 'doctor.install', payload: { id: 'node', version: '20.11.1', wait: true } });
+  assert.equal(installed.text, 'node: Instalado.');
+  assert.match((await call('prerequisite_install', { id: 'jdk' }, { 'doctor.install': { status: 'started' } })).text, /Ainda instalando\. Chame de novo/);
+  const code = '11111111-1111-4111-8111-111111111111';
+  assert.deepEqual((await call('prerequisite_install', { id: 'android-sdk' }, { 'doctor.install': { status: 'installed' } })).seen[0].payload, { id: 'android-sdk', wait: true }, 'o agente nunca manda o aceite das licenças: quem decide é o núcleo, com a pessoa');
+  assert.deepEqual((await call('prerequisite_install', { id: 'android-emulator', confirm: code }, { 'doctor.install': { status: 'installed' } })).seen[0].payload, { id: 'android-emulator', confirm: code, wait: true });
+  assert.deepEqual((await call('prerequisite_install', { id: 'android-sdk', cancel: true }, { 'doctor.install': { status: 'cancelling' } })).seen[0].payload, { id: 'android-sdk', action: 'cancel' });
+  const failed = await call('prerequisite_install', { id: 'jdk' }, { 'doctor.install': { status: 'failed', code: 'TOOLCHAIN_INSTALL_FAILED' } });
+  assert.equal(failed.error, true); assert.match(failed.text, /^TOOLCHAIN_INSTALL_FAILED: /);
+
+  const options = await call('project_options', { project: 'mob', ref: 'develop' }, {
+    'git.branches': { current: { name: 'main', dirty: true }, changes: 3, branches: [{ name: 'develop', subject: 'feat', unpushed: true }, { name: 'main', subject: 'fix', unpushed: false }], tags: [{ name: 'v1.0.0' }] },
+    'session.options': { stages: { dev: { description: 'Desenvolvimento' } }, platforms: { web: {}, ios: null, android: {} }, variants: [], contract: { names: { environments: { dev: 'Dev' }, variants: { a: 'A' } }, availability: { dev: ['web'] }, provides: null, requires: [{ name: 'api' }] } },
+    'session.linkable': [{ name: 'api', providers: [{ repositoryId: 'api', running: [{ id: 's', port: 4300 }] }] }] });
+  assert.deepEqual(options.seen.map(item => item.channel).sort(), ['git.branches', 'session.linkable', 'session.options']);
+  assert.deepEqual(options.seen.find(item => item.channel === 'session.options').payload, { repositoryId: 'mob', sourceMode: 'ref', ref: 'develop' });
+  assert.deepEqual(JSON.parse(options.text), { current: { name: 'main', dirty: true }, changes: 3, branches: [{ name: 'develop', subject: 'feat', unpushed: true }, { name: 'main', subject: 'fix' }], tags: ['v1.0.0'],
+    environments: [{ id: 'dev', name: 'Dev', description: 'Desenvolvimento' }], platforms: ['web', 'android'], variants: { a: 'A' }, availability: { dev: ['web'] }, requires: [{ name: 'api' }],
+    linkable: [{ name: 'api', providers: [{ repositoryId: 'api', running: [{ id: 's', port: 4300 }] }] }] });
+  assert.deepEqual((await call('project_options', { project: 'mob', find: 'abc1234' }, { 'git.branches': { commit: null } })).seen, [{ channel: 'git.branches', payload: { repositoryId: 'mob', find: 'abc1234' } }]);
+  assert.match((await call('project_options', { project: 'zzz' }, { 'git.branches': { branches: [], tags: [] }, 'session.options': null, 'session.linkable': [] })).text, /^ADAPTER_NOT_INSTALLED/);
+
+  const booted = await call('devices_boot', { platform: 'android', device: 'avd:Pixel_8' }, { 'devices.boot': { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' } });
+  assert.deepEqual(booted.seen[0], { channel: 'devices.boot', payload: { platform: 'android', device: 'avd:Pixel_8' } });
+  assert.deepEqual(JSON.parse(booted.text), { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' });
+
+  const rerun = await call('session_rerun', { session: SESSION }, { 'session.rerun': { started: { id: 'n', state: 'STARTING' } } });
+  assert.deepEqual(rerun.seen[0], { channel: 'session.rerun', payload: { sessionId: SESSION } });
+  const same = await call('session_rerun', { session: SESSION }, { 'session.rerun': { started: { id: 'ja', state: 'RUNNING', existing: true } } });
+  assert.deepEqual(JSON.parse(same.text), { started: { id: 'ja', state: 'RUNNING', existing: true }, note: 'Já havia uma sessão igual em andamento: devolvi ela em vez de abrir outra.' });
+  assert.equal(JSON.parse(rerun.text).note, undefined);
+  assert.match((await handleMessage(rpc('tools/call', { name: 'session_rerun', arguments: { session: SESSION } }), async () => { throw Object.assign(new Error(), { code: 'RERUN_UNAVAILABLE' }); }, '')).result.content[0].text, /^RERUN_UNAVAILABLE: .*session_plan/);
+
+  const artifact = await call('session_artifact', { session: SESSION }, { 'session.list': [{ id: SESSION, artifact: { name: 'app.apk', kind: 'apk', appId: 'br.app', bytes: 10, sha256: 'ab' } }], 'artifact.reveal': { file: '/dados/artifacts/app.apk' } });
+  assert.deepEqual(JSON.parse(artifact.text), { file: '/dados/artifacts/app.apk', name: 'app.apk', kind: 'apk', appId: 'br.app', bytes: 10, sha256: 'ab' });
+});
+
+test('os canais novos do agente existem no socket e os esquemas aceitam o que as ferramentas mandam e recusam o resto', async () => {
+  const { validators } = await import('../../electron/ipc-schemas.mjs');
+  for (const channel of ['logs.summary', 'devices.boot', 'doctor.install', 'session.options', 'git.branches', 'artifact.reveal', 'session.rerun']) assert.ok(agentChannels.has(channel), channel);
+  assert.equal(validators['logs.query']({ sessionId: SESSION, channels: ['http'], until: '0a1b2c3d9-0', method: 'GET', host: 'api', statusMin: 400, statusMax: 599, failed: true, limit: 50 }), true);
+  assert.equal(controlValidators['logs.summary']({ sessionId: SESSION, since: '0a1b2c3d9-0', host: 'api' }), true);
+  for (const payload of [{ sessionId: SESSION, method: 'TRACE' }, { sessionId: SESSION, statusMin: 99 }, { sessionId: SESSION, limit: 5 }, { sessionId: SESSION, host: '' }]) assert.equal(controlValidators['logs.summary'](payload), false, JSON.stringify(payload));
+  assert.equal(validators['logs.query']({ sessionId: SESSION, statusMax: 600 }), false);
+  assert.equal(controlValidators['devices.boot']({ platform: 'android', device: 'avd:Pixel_8' }), true);
+  for (const payload of [{ platform: 'android' }, { platform: 'web', device: 'x' }, { platform: 'ios', device: 'a b' }]) assert.equal(controlValidators['devices.boot'](payload), false, JSON.stringify(payload));
+  assert.equal(validators['doctor.install']({ id: 'jdk', version: '21', wait: true }), true);
+  assert.equal(validators['doctor.install']({ id: 'android-sdk', acceptLicenses: true, wait: true }), true);
+  assert.equal(validators['doctor.install']({ id: 'android-sdk', wait: true }), false);
+});
+
+test('device_capabilities, device_observe, device_act e device_wait falam com os canais do núcleo e respondem em texto curto', async () => {
+  const answers = {
+    'device.capabilities': { platform: 'web', state: 'ready', ops: { tap: { via: 'web' }, press: { via: 'web', degraded: true, reason: 'Início não existe no navegador.' }, swipe: { via: null, reason: 'Sem gestos.' } } },
+    'device.observe': { obs: 3, text: 'obs 3 · web · 400x800 · 1 nós\n[e1] button "Entrar" 10,100 100x40 web', screenshot: 'UE5H' },
+    'device.act': { ok: true, resumo: 'Tocou em "Entrar"', mudou: false, obs: 3 },
+    'device.wait': { ok: true, achado: 'button "Pronto"' },
+  };
+  const capabilities = await call('device_capabilities', { session: SESSION }, answers);
+  assert.deepEqual(capabilities.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION } });
+  assert.equal(capabilities.text, ['Plataforma web · estado ready', 'tap: web', 'press: web (limitado: Início não existe no navegador.)', 'swipe: indisponível (Sem gestos.)'].join('\n'));
+  const observe = await handleMessage(rpc('tools/call', { name: 'device_observe', arguments: { session: SESSION, query: { text: 'Entrar' }, maxNodes: 50, screenshot: true } }), async (channel, payload) => { assert.deepEqual([channel, payload], ['device.observe', { sessionId: SESSION, query: { text: 'Entrar' }, maxNodes: 50, screenshot: true }]); return answers[channel]; }, '');
+  assert.deepEqual(observe.result.content, [{ type: 'text', text: answers['device.observe'].text }, { type: 'image', data: 'UE5H', mimeType: 'image/png' }]);
+  const act = await call('device_act', { session: SESSION, action: 'tap', ref: 'e1', obs: 3 }, answers);
+  assert.deepEqual(act.seen[0], { channel: 'device.act', payload: { sessionId: SESSION, action: 'tap', ref: 'e1', obs: 3 } });
+  assert.equal(act.text, 'Tocou em "Entrar". A tela não mudou. obs 3');
+  assert.equal((await call('device_wait', { session: SESSION, for: { text: 'Pronto' } }, answers)).text, 'Pronto. Achado: button "Pronto".');
+  assert.match((await call('device_wait', { session: SESSION, for: { text: 'x' } }, { 'device.wait': { ok: false, motivo: 'TIMEOUT', resumo: 'text|Início' } })).text, /^TIMEOUT\. Última leitura:\ntext\|Início/);
+});
+
+test('device_act leva ao núcleo cada ação e cada tecla do catálogo, e device_app relaunch o ciclo do app', async () => {
+  const answers = { 'device.act': { ok: true, resumo: 'feito', obs: 4 }, 'device.operate': { ok: true, resumo: 'App aberto de novo' } };
+  const sent = [
+    { action: 'long_press', ref: 'e2', obs: 4 }, { action: 'clear', ref: 'e3', obs: 4 }, { action: 'navigate', url: 'https://example.test/' },
+    ...['home', 'back', 'apps', 'enter', 'delete', 'tab', 'escape', 'forward', 'reload'].map(key => ({ action: 'press', key })),
+  ];
+  for (const args of sent) {
+    const result = await call('device_act', { session: SESSION, ...args }, answers);
+    assert.deepEqual(result.seen[0], { channel: 'device.act', payload: { sessionId: SESSION, ...args } });
+    assert.equal(result.error, undefined);
+  }
+  const relaunch = await call('device_app', { session: SESSION, op: 'relaunch' }, answers);
+  assert.equal(relaunch.seen[0].channel, 'device.operate');
+  assert.deepEqual(relaunch.seen[0].payload, { sessionId: SESSION, kind: 'app', op: 'relaunch', params: {} });
+});
+
+test('os esquemas das ferramentas de controle e os do núcleo aceitam as mesmas ações e recusam o mesmo lixo', () => {
+  const act = tools.find(tool => tool.name === 'device_act').inputSchema.properties;
+  for (const action of act.action.enum) assert.equal(controlValidators['device.act']({ sessionId: SESSION, action }), true, action);
+  for (const key of act.key.enum) assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'press', key }), true, key);
+  assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'shell' }), false);
+  assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'tap', ref: 'e1; rm' }), false);
+  assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'scroll', direction: 'down', until: { text: 'Fim' }, maxScrolls: 31 }), false);
+  assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'drag', ref: 'e1', to: { x: 1, y: 2 } }), true);
+  assert.equal(controlValidators['device.act']({ sessionId: SESSION, action: 'tap', extra: 1 }), false);
+  assert.equal(controlValidators['device.observe']({ sessionId: SESSION, maxNodes: 1001 }), false);
+  assert.equal(controlValidators['device.observe']({ sessionId: SESSION, query: { text: 'a' }, source: ['web', 'ocr'], format: 'json' }), true);
+  assert.equal(controlValidators['device.wait']({ sessionId: SESSION, for: {} }), false);
+  assert.equal(controlValidators['device.wait']({ sessionId: SESSION, for: { idle: true }, timeoutMs: 60001 }), false);
+  assert.equal(controlValidators['device.wait']({ sessionId: SESSION, for: { url: '/consultas' }, timeoutMs: 60000 }), true);
+  assert.equal(controlValidators['device.capabilities']({ sessionId: 'x' }), false);
+  for (const name of ['device_capabilities', 'device_observe', 'device_act', 'device_wait']) assert.ok(tools.find(tool => tool.name === name).inputSchema.required.includes('session'));
+});
+
+test('recusa do núcleo chega ao agente com a frase do produto e o motivo', async () => {
+  const unsupported = await handleMessage(rpc('tools/call', { name: 'device_act', arguments: { session: SESSION, action: 'swipe', direction: 'up' } }), async () => { throw Object.assign(new Error(), { code: 'OPERATION_UNSUPPORTED', reason: 'Gestos de dedo não existem aqui.' }); }, '');
+  assert.match(unsupported.result.content[0].text, /^OPERATION_UNSUPPORTED: Esta operação não existe .* Motivo: Gestos de dedo não existem aqui\.$/);
+  const stale = await handleMessage(rpc('tools/call', { name: 'device_act', arguments: { session: SESSION, action: 'tap', ref: 'e1' } }), async () => { throw Object.assign(new Error(), { code: 'STALE_REF' }); }, '');
+  assert.match(stale.result.content[0].text, /^STALE_REF: Esse elemento não está mais na tela\. Observe a tela de novo com device_observe/);
+});
+
+test('o agente não aprova o que apaga dados: o canal do sim da pessoa só existe na janela e só aceita o pedido que a janela mostrou', async () => {
+  const { validators } = await import('../../electron/ipc-schemas.mjs');
+  const { channels } = await import('../../electron/ipc-channels.mjs');
+  assert.equal(agentChannels.has('device.approve'), false);
+  assert.ok(channels.includes('device.approve'));
+  const id = '11111111-1111-4111-8111-111111111111', sessionId = '33333333-3333-4333-8333-333333333333';
+  assert.equal(validators['device.approve']({ sessionId, id, allow: true }), true);
+  for (const bad of [{ sessionId, id }, { sessionId, id: 'qualquer', allow: true }, { sessionId, id, allow: 'sim' }, { sessionId, id, allow: true, token: 'x' }]) assert.equal(validators['device.approve'](bad), false);
+  assert.equal(validators['device.capabilities']({ sessionId }), true);
+  assert.equal(validators['device.approve']({ id, allow: true }), true, 'o pedido sem sessão (licenças do Android SDK) também é só da janela');
+});
+
+test('o agente não aceita as licenças do Android SDK sozinho: o esquema do agente só leva o código que a pessoa aprovou', async () => {
+  const { agentValidators } = await import('../../electron/ipc-schemas.mjs');
+  const code = '11111111-1111-4111-8111-111111111111';
+  const valid = agentValidators['doctor.install'];
+  for (const ok of [{ id: 'android-sdk' }, { id: 'android-sdk', confirm: code, wait: true }, { id: 'android-sdk', action: 'cancel' }, { id: 'jdk', version: '21' }]) assert.equal(valid(ok), true, JSON.stringify(ok));
+  for (const bad of [{ id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true, confirm: code }, { id: 'android-sdk', confirm: 'qualquer' }, { id: 'android-sdk', apiLevel: 36 }]) assert.equal(valid(bad), false, JSON.stringify(bad));
+});
+
+test('campo com nome errado é recusado com os campos aceitos, sem rodar a ferramenta', async () => {
+  let called = false;
+  const response = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'app', platform: 'ios', links: ['web'] } }), async () => { called = true; return null; }, '9.9.9');
+  assert.equal(called, false);
+  assert.equal(response.result.isError, true);
+  assert.match(response.result.content[0].text, /^ARGUMENT_INVALID: .*campo desconhecido links; aceitos: .*linkTo/);
+});
+
+test('as ferramentas do inspetor levam os argumentos ao núcleo com o id da sessão e devolvem a resposta', async () => {
+  const dom = await call('inspector_dom', { session: SESSION, selector: '#alvo', properties: ['color'] }, { 'inspector.dom': { total: 1, items: [{ tag: 'h1', computed: { color: 'rgb(255, 0, 0)' } }] } });
+  assert.deepEqual(dom.seen.find(item => item.channel === 'inspector.dom').payload, { sessionId: SESSION, selector: '#alvo', properties: ['color'] });
+  assert.match(dom.text, /rgb\(255, 0, 0\)/);
+  const storage = await call('inspector_storage', { session: SESSION, kind: 'local' }, { 'inspector.storage': { kind: 'local', items: [{ key: 'chave', value: 'valor' }] } });
+  assert.deepEqual(storage.seen.find(item => item.channel === 'inspector.storage').payload, { sessionId: SESSION, kind: 'local' });
+  const store = await call('inspector_store', { session: SESSION, state: 2, previous: 1 }, { 'inspector.store': { available: true, actions: [], last: 2 } });
+  assert.deepEqual(store.seen.find(item => item.channel === 'inspector.store').payload, { sessionId: SESSION, state: 2, previous: 1 });
+  const sql = await call('inspector_storage', { session: SESSION, kind: 'sqlite', action: 'query', database: 'app.db', sql: 'SELECT 1' }, { 'inspector.storage': { kind: 'sqlite', columns: ['1'], rows: [{ 1: 1 }], offset: 0, more: false } });
+  assert.deepEqual(sql.seen.find(item => item.channel === 'inspector.storage').payload, { sessionId: SESSION, kind: 'sqlite', action: 'query', database: 'app.db', sql: 'SELECT 1' });
+});
+
+test('vários pedidos em um say: o que foi aplicado e o que falhou, com o motivo', async () => {
+  const seen = [];
+  const reply = await handleMessage(rpc('tools/call', { name: 'device_environment', arguments: { session: SESSION, say: 'deixa sem internet e fonte grande' } }), async (channel, payload) => {
+    seen.push(`${payload.kind}.${payload.op}`);
+    if (payload.op === 'font_scale') throw Object.assign(new Error(), { code: 'DEVICE_OPERATION_UNSUPPORTED' });
+    return { ok: true, resumo: 'Mudou o modo sem rede' };
+  }, '');
+  assert.deepEqual(seen, ['network.offline', 'environment.font_scale']);
+  assert.match(reply.result.content[0].text, /Aplicado:\nMudou o modo sem rede[\s\S]*Falhou:\nenvironment\.font_scale: DEVICE_OPERATION_UNSUPPORTED/);
+});
+
+const OPERATION = '11111111-1111-4111-8111-111111111111';
+const running = { id: OPERATION, state: 'BUILDING', platform: 'android', device: { id: 'emulator-5554', name: 'Pixel' }, source: { kind: 'branch', ref: 'develop' }, log: [{ message: 'Compilando' }], updatedAt: '2026-12-07T10:00:00.000Z' };
+
+test('app_install devolve o id na hora, sem esperar a instalação, e app_install_status consulta e cancela', async () => {
+  const branch = await call('app_install', { project: 'app', environment: 'dsv', platform: 'android', ref: 'develop' }, { 'install.run': { operationId: OPERATION, operation: running } });
+  assert.equal(branch.seen[0].channel, 'install.run');
+  assert.deepEqual(JSON.parse(branch.text), { id: OPERATION, state: 'BUILDING', device: 'Pixel', platform: 'android', source: { kind: 'branch', ref: 'develop' }, log: ['Compilando'], at: '2026-12-07T10:00:00.000Z' });
+  const file = await call('app_install', { file: '/x/app.apk', device: 'emulator-5554' }, { 'install.run': { operationId: OPERATION, operation: running } });
+  assert.deepEqual(file.seen[0].payload, { path: '/x/app.apk', device: 'emulator-5554' });
+  const failed = { ...running, state: 'FAILED', error: 'INSTALL_NO_DEVICE' };
+  const listed = await call('app_install_status', {}, { 'install.list': { operations: [failed, { ...running, id: 'x', state: 'DONE', warning: 'INSTALL_NOT_OPENED', cleanupFailed: true }] } });
+  assert.deepEqual(listed.seen[0], { channel: 'install.list', payload: {} });
+  const [one, two] = JSON.parse(listed.text);
+  assert.match(one.message, /Nenhum aparelho disponível/);
+  assert.equal(two.warning, 'INSTALL_NOT_OPENED');
+  assert.equal(two.cleanupFailed, true);
+  assert.match(two.message, /não abriu.*limpar os arquivos temporários/);
+  assert.equal((await call('app_install_status', { operation: OPERATION }, { 'install.list': { operations: [running] } })).seen[0].payload.operationId, OPERATION);
+  const cancelled = await call('app_install_status', { operation: OPERATION, cancel: true }, { 'install.cancel': { operation: { ...running, state: 'CANCELLED' } } });
+  assert.deepEqual(cancelled.seen[0], { channel: 'install.cancel', payload: { operationId: OPERATION } });
+  assert.equal(JSON.parse(cancelled.text).state, 'CANCELLED');
+  assert.equal((await call('app_install_status', { cancel: true }, {})).error, true);
+});
+
+test('paridade: o que a tela faz com instalações o agente alcança pelas ferramentas, e a janela e o agente usam os mesmos canais', async () => {
+  const { channels } = await import('../../electron/ipc-channels.mjs');
+  const { validators, agentValidators } = await import('../../electron/ipc-schemas.mjs');
+  for (const channel of ['install.run', 'install.list', 'install.cancel']) {
+    assert.ok(agentChannels.has(channel), `${channel} no agente`);
+    assert.ok(channels.includes(channel), `${channel} na janela`);
+    assert.ok(validators[channel] || agentValidators[channel], `${channel} com esquema`);
+  }
+  assert.ok(!channels.includes('install.history') && !agentChannels.has('install.history'));
+  const used = new Set(tools.filter(tool => ['app_install', 'app_install_status'].includes(tool.name)).map(tool => tool.name));
+  assert.equal(used.size, 2);
+});
+
+test('instalar devolve o id na hora: não espera mais que as chamadas comuns', async () => {
+  assert.equal(callTimeout('install.run'), 5 * 60 * 1000);
+  assert.equal(callTimeout('session.list'), 5 * 60 * 1000);
+  assert.equal(callTimeout('doctor.run'), 5 * 60 * 1000);
+});
+
+test('Live Reload: a janela e o agente leem o mesmo estado da sessão, com o motivo em frase de produto', async () => {
+  const states = [{ state: 'ACTIVE' }, { state: 'CONFIGURED' }, { state: 'UNAVAILABLE', code: 'LIVE_RELOAD_BRANCH_APP' }, { state: 'FAILED', code: 'DEVICE_ROUTE_EXPIRED', action: 'restart' }];
+  for (const liveReload of states) {
+    const listed = JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'RUNNING', liveReload }] })).text)[0];
+    assert.equal(listed.liveReload.state, liveReload.state);
+    assert.equal(listed.liveReload.reason, liveReload.code);
+    assert.equal(listed.liveReload.action, liveReload.action);
+    assert.equal(Boolean(listed.liveReload.message), Boolean(liveReload.code), 'o motivo vem como frase');
+    const summary = (await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING', liveReload }], 'logs.summary': { total: 0, byChannel: {}, bySeverity: {}, navigations: { count: 0, last: null }, consoleErrors: [], failedRequests: [], lastId: null } })).text;
+    assert.match(summary, new RegExp(`Live Reload: ${liveReload.state}`));
+  }
+  assert.equal(JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'STOPPED' }] })).text)[0].liveReload, undefined, 'sessão que terminou não diz nada');
+});
+
+test('o app parado no aparelho: a janela e o agente leem o mesmo aviso, e o agente sabe qual op chama', async () => {
+  const read = async appStatus => JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'RUNNING', appStatus }] })).text)[0].app;
+  assert.equal(await read('OPEN'), undefined);
+  const stopped = await read('PAGE_STOPPED');
+  assert.deepEqual([stopped.status, stopped.action, stopped.message], ['PAGE_STOPPED', 'device_app relaunch', errorMessages.APP_PAGE_STOPPED]);
+  assert.equal((await read('CLOSED')).action, 'device_app launch');
+  assert.equal((await read('DEVICE_LOST')).action, undefined);
+  assert.equal(JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'STOPPED', appStatus: 'PAGE_STOPPED' }] })).text)[0].app, undefined);
+});
+
+test('device_capabilities diz o estado do controle com o motivo e deixa tentar de novo pelo mesmo canal da janela', async () => {
+  const blocked = { platform: 'ios', state: 'notfound', code: 'DEVICE_UNREACHABLE', reason: 'não está na lista', action: 'recheck', ops: {} };
+  const answered = await call('device_capabilities', { session: SESSION, retry: true }, { 'device.capabilities': blocked });
+  assert.deepEqual(answered.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION, retry: true } });
+  assert.match(answered.text, /estado notfound/);
+  assert.match(answered.text, /Controle: .*Motivo: não está na lista\./);
+  assert.match(answered.text, /device_capabilities com retry/);
+  assert.equal((await call('device_capabilities', { session: SESSION }, { 'device.capabilities': { ...blocked, state: 'ready', code: undefined, action: undefined } })).seen[0].payload.retry, undefined);
+  const { validators } = await import('../../electron/ipc-schemas.mjs');
+  const agent = (await import('../../electron/ipc-schemas.mjs')).agentValidators['device.capabilities'] ?? validators['device.capabilities'];
+  assert.equal(agent({ sessionId: SESSION, retry: true }), true);
+  assert.equal(agent({ sessionId: SESSION, retry: 'sim' }), false);
+});
+
+test('device_view pede só a captura ao core e o agente nunca abre transmissão', async () => {
+  const { validators, agentValidators } = await import('../../electron/ipc-schemas.mjs');
+  assert.ok(agentChannels.has('device.view'));
+  const seen = [];
+  const tool = tools.find(item => item.name === 'device_view');
+  const answer = await tool.run({ platform: 'android', device: 'emulator-5554' }, async (channel, payload) => { seen.push([channel, payload]); return { dataUrl: 'data:image/png;base64,AAAA' }; });
+  assert.deepEqual(seen, [['device.view', { platform: 'android', device: 'emulator-5554', action: 'screenshot' }]]);
+  assert.deepEqual(answer.content[0], { type: 'image', data: 'AAAA', mimeType: 'image/png' });
+  assert.equal(agentValidators['device.view']({ platform: 'ios', device: 'A1B2', action: 'screenshot' }), true);
+  assert.equal(agentValidators['device.view']({ platform: 'ios', device: 'A1B2', action: 'start' }), false);
+  for (const action of ['start', 'stop', 'screenshot']) assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action }), true, action);
+  assert.equal(validators['device.view']({ platform: 'web', device: 'x', action: 'start' }), false);
+});

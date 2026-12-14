@@ -1,0 +1,50 @@
+// The browser window the Runner opens for a Web session. It records what the app prints and requests for as long as it
+// is open, so Console and Rede show what the person did, not only what loaded. The collector is shared with the Android
+// and iOS transports (src/infrastructure/observation/cdp-collector.mjs); the core stores what it sends.
+import { createCollector } from '../src/infrastructure/observation/cdp-collector.mjs';
+import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
+import { reduxHookScript } from '../src/infrastructure/inspector/redux-hook.mjs';
+
+/** `ready()` is true once the window finished loading the session's URL: before that it shows about:blank and takes no agent commands. */
+export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forward = () => {}, notify = () => {}, startProxy = startResolvingProxy }) {
+  const window = new BrowserWindow({ width: 1280, height: 860, title: 'Mobile Runner', webPreferences: {
+    partition: `mr-session-${sessionId}`, contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const contents = window.webContents;
+  const collector = createCollector({ command: (method, params) => contents.debugger.sendCommand(method, params), emit: events => send({ sessionId, events }) });
+  let loaded = false;
+  contents.once('did-finish-load', () => { loaded = true; });
+  // The inspector hears the page's protocol events only while it is open: nothing is forwarded otherwise.
+  let inspecting = false;
+  const onMessage = (_event, method, params) => { collector.onMessage(method, params); if (inspecting) forward({ sessionId, method, params }); };
+  let closed = false;
+  const proxy = startProxy().catch(() => null);
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    void proxy.then(item => item?.stop());
+    collector.close();
+    try { contents.debugger.removeListener('message', onMessage); contents.debugger.removeListener('detach', onDetach); if (contents.debugger.isAttached()) contents.debugger.detach(); } catch { /* the window is already gone */ }
+    if (!window.isDestroyed()) window.destroy();
+  };
+  window.on('closed', close);
+  // The store hook rides on every new document, before the app creates its store: the Store tab reads it the way Redux DevTools' extension would, with no change in the app.
+  const prepare = () => { void collector.enable(false); return contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {}); };
+  let hooked = Promise.resolve();
+  try {
+    contents.debugger.attach('1.3');
+    contents.debugger.on('message', onMessage);
+    hooked = prepare();
+  } catch { /* without the debugger the window still opens; the session simply has no app logs */ }
+  // The debugger can be taken away from under the window (a process swap, DevTools opened on it): it is attached again, and the inspector is told to reconnect.
+  const onDetach = () => {
+    if (closed || window.isDestroyed()) return;
+    notify('restarting');
+    for (let attempt = 0; attempt < 3 && !contents.debugger.isAttached(); attempt++) { try { contents.debugger.attach('1.3'); } catch { /* tried again below */ } }
+    if (!contents.debugger.isAttached()) return;
+    void prepare().then(() => { if (!closed) notify('ready'); });
+  };
+  contents.debugger.on('detach', onDetach);
+  // A VPN's DNS may deny public names of its own zone: HTTPS goes through a loopback tunnel that resolves them (the app code is untouched).
+  void proxy.then(item => item && contents.session.setProxy({ proxyRules: `https=http://127.0.0.1:${item.port}` })).catch(() => {}).then(() => hooked).then(() => window.isDestroyed() || window.loadURL(url)).catch(() => {});
+  return { window, close, ready: () => loaded, inspect: on => { inspecting = on; } };
+}

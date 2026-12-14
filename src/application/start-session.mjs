@@ -1,0 +1,1189 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, rename, unlink, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { RunnerError, requireCondition } from '../domain/errors.mjs';
+import { transition } from '../domain/run-session.mjs';
+import { OWNER } from './session.mjs';
+import { dataDir } from '../infrastructure/paths.mjs';
+import { ownedPath, inside, writePrivate } from '../infrastructure/security/paths.mjs';
+import { listRepositories, forSourceMode, resolveRunProfile } from './catalog.mjs';
+import { installFor, planSession, readContractText, readPackageText, readRevisionFile, resolveLinks, runningProvider } from './plan-session.mjs';
+import { parseProjectContract, providedOutput, withContractNode, withContractEnvironments, withContractPlatforms, withProjectFields } from './project-contract.mjs';
+import { resolveProjectRun } from '../domain/project-run.mjs';
+import { dirtyPaths, findCommit, inspectGitSource, isSecretPath, stageGitSource } from '../infrastructure/git-sources.mjs';
+import { installNodeRuntime, resolveNode } from '../infrastructure/node-runtime.mjs';
+import { dependenciesCached, dependencyKey, ensureDependencies } from '../infrastructure/deps-cache.mjs';
+import { loadConfigurationContract, requiredFields } from '../infrastructure/config-contracts.mjs';
+import { emptyFields, resolveConfiguration } from './configuration.mjs';
+import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, projectRegistryConfig, vaultTokenApplies } from '../infrastructure/registry.mjs';
+import { resolveCliSecrets } from '../infrastructure/secrets.mjs';
+import { getSettings } from '../infrastructure/settings.mjs';
+import { reserveLoopbackPort } from '../infrastructure/ports.mjs';
+import { argumentVariables, serverVariables, startAngularMfeWeb } from '../infrastructure/adapters/angular-mfe-web.mjs';
+import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../domain/pipeline.mjs';
+import { fixedPortConflict } from './port-conflict.mjs';
+import { runProjectSteps } from './project-steps.mjs';
+import { newEventId, releaseLogStore, sessionLogStore } from '../infrastructure/observation/log-store.mjs';
+import { bodyBuffer, observedLog, requestRecord } from '../infrastructure/observation/web-events.mjs';
+import { dnsFailureWarning } from '../infrastructure/observation/dns-failure.mjs';
+import { saveRequest } from '../infrastructure/observation/request-store.mjs';
+import { startAppObserver } from '../infrastructure/observation/app-observer.mjs';
+import { startControl } from '../infrastructure/observation/control.mjs';
+import { processIdentity } from '../infrastructure/runner-lock.mjs';
+import { isUncertain } from '../domain/session-states.mjs';
+import { processesGone, stopProcesses } from '../infrastructure/process/session-processes.mjs';
+import { androidToolchain, runNativeBuild } from '../infrastructure/adapters/native-build.mjs';
+import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
+import { once } from '../domain/once.mjs';
+import { appVersionOf } from '../domain/version-label.mjs';
+import { registryFailure } from '../domain/check-copy.mjs';
+import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, osVersion, screenshot, stillRunning, terminateApp, reversePort } from '../infrastructure/native/devices.mjs';
+import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
+import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
+import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
+import { getPlanDigestKey } from '../infrastructure/security/plan-digest-key.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { startLiveSync } from '../infrastructure/live-sync.mjs';
+import { createRouteHttp } from '../infrastructure/observation/route-http.mjs';
+import { startShareProxy } from '../infrastructure/share-proxy.mjs';
+import { shareEntryPath } from '../domain/share.mjs';
+import { errorMessages } from '../domain/error-messages.mjs';
+import { chooseDeviceHost, hostDescription, hostKey, ipv6NameResolves, watchDeviceHost } from '../infrastructure/network/device-host.mjs';
+import { agentPage, createAgentRegistry } from '../infrastructure/inspector/agent-link.mjs';
+import { bootWarning, consoleCause } from '../domain/boot-failure.mjs';
+import { createPhaseClock } from './phase-clock.mjs';
+import { startDnsFallback } from '../infrastructure/network/dns-fallback.mjs';
+import { endpointFor } from '../domain/network-endpoint.mjs';
+import { createBuildCache, nativeBuildKey } from '../infrastructure/artifacts/build-cache.mjs';
+import { nativeInputsDigest, xcodeToolchain } from '../infrastructure/artifacts/native-inputs.mjs';
+import { LIVE_RELOAD_CODES } from '../domain/live-reload.mjs';
+import { pointAppAtDevServer } from '../infrastructure/native/live-reload.mjs';
+import { assertInstallable } from '../domain/install-compat.mjs';
+import { openWarning } from '../domain/install-operation.mjs';
+import { readInstallable } from '../infrastructure/native/package-info.mjs';
+import { embedObserver } from '../infrastructure/native/branch-observer.mjs';
+import { startObserverEndpoint } from '../infrastructure/observation/observer-endpoint.mjs';
+import { isPhysicalIos } from '../infrastructure/native/devices.mjs';
+import { isStageName } from '../domain/stage.mjs';
+import { detectSystemProxy } from '../infrastructure/network/system-proxy.mjs';
+import { caFile } from '../infrastructure/tls/corporate-ca.mjs';
+import { removeTree } from '../infrastructure/raw-fs.mjs';
+
+const sha = /^[a-f0-9]{40,64}$/;
+const digest = /^[a-f0-9]{64}$/;
+const sessionName = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}$/;
+
+export { computeSessionPlanDigest };
+
+const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
+const LIVE_RELOAD_PORT_OFFSET = 10000;
+// A stable route port keeps the compiled app reusable; ephemeral dev ports fall back to any free port.
+const remoteRequests = entry => entry.remoteProxies.reduce((total, proxy) => total + proxy.requests(), 0);
+const routePort = port => (port + LIVE_RELOAD_PORT_OFFSET < 65536 ? port + LIVE_RELOAD_PORT_OFFSET : 0);
+
+// A WebView paints a blank frame first: wait for a frame that is not blank and holds steady between two captures.
+// shortcut: size heuristic (`isBlankPng`), not pixel analysis; upgrade if a splash is larger than 1/100 byte per pixel and the app takes long behind it.
+export async function captureRendered(take, signal, { intervalMs = 3000, limitMs = 90000 } = {}) {
+  let previous;
+  for (const end = Date.now() + limitMs; Date.now() < end && !signal?.aborted;) {
+    await new Promise(resolve => setTimeout(resolve, intervalMs));
+    const png = await take().catch(() => null);
+    if (!png) return false;
+    const size = png.length < 24 || isBlankPng(png) ? undefined : png.length;
+    if (size !== undefined && previous !== undefined && Math.abs(size - previous) <= previous * 0.02) return true;
+    previous = size;
+  }
+  return false;
+}
+
+/** No LAN at all, or a LAN whose route a VPN diverts (the choice keeps the interface it found). */
+const lanProblem = choice => choice.iface ? ['LAN_ROUTE_VIA_TUNNEL', errorMessages.LAN_ROUTE_VIA_TUNNEL] : ['DEVICE_LAN_MISSING', errorMessages.DEVICE_LAN_MISSING];
+
+/** The code and message for why the device made no request, from the state of the network now; the generic advice only when nothing more is known. A cable never goes through the network: it has no network cause. */
+export async function reachCause({ was, deviceHost, hostResolves }) {
+  if (was?.kind === 'adb-reverse') return null;
+  const read = await deviceHost().catch(() => null);
+  const now = read?.inconclusive ? null : read;
+  if (now?.kind === 'none') return lanProblem(now);
+  if (now && was && hostKey(now) !== hostKey(was)) return ['DEVICE_HOST_CHANGED', errorMessages.DEVICE_HOST_CHANGED];
+  if (was?.kind === 'ipv6' && await hostResolves(was).catch(() => null) === false) return ['DEVICE_HOST_UNRESOLVED', errorMessages.DEVICE_HOST_UNRESOLVED];
+  if (was?.kind === 'ipv6' && was.viaVpn) return ['DEVICE_NO_REQUESTS_VPN', errorMessages.DEVICE_NO_REQUESTS_VPN];
+  return ['DEVICE_NO_REQUESTS', errorMessages.DEVICE_NO_REQUESTS];
+}
+
+/** What the log says when the folder sync cannot follow an edit: the change that needs a new start, the file it could not apply, the branch that changed. Nothing is dropped silently. */
+export function liveIssueNotice({ eventCode, relative }) {
+  if (eventCode === 'LIVE_SOURCE_BRANCH_CHANGED') return { code: eventCode, message: 'A pasta do projeto mudou de branch: o app continua na branch em que a sessão começou. Inicie de novo para usar a nova.' };
+  const code = Object.hasOwn(errorMessages, eventCode) ? eventCode : 'LIVE_SYNC_FAILED';
+  return { code, message: `${relative && !isSecretPath(relative) ? `${relative}: ` : ''}${errorMessages[code]}` };
+}
+
+const expandedSteps = (profile, variables) => profile?.steps?.map(argv => expandForSpawn(argv, variables));
+
+/**
+ * Facts every project script can read. The CI_* names match Ionic Appflow's predefined variables,
+ * so a team script written for Appflow behaves the same here.
+ */
+export function runnerVariables(intent, sessionId, commitSha) {
+  const ref = intent.ref ?? 'working-copy';
+  return {
+    MR_ENVIRONMENT: intent.stage, MR_PLATFORM: intent.platform, MR_VARIANT: intent.variant ?? '', MR_SESSION_ID: sessionId,
+    MR_GIT_SHA: commitSha, MR_GIT_REF: ref,
+    CI_PLATFORM: intent.platform, CI_GIT_COMMIT_SHA: commitSha, CI_GIT_REF: ref.replace(/^origin\//, ''),
+    CI_GIT_REF_TYPE: 'branch', CI_BUILD_ID: sessionId, CI_AUTOMATED_BUILD: '0',
+  };
+}
+
+const configPartNames = { plan: 'opções da sessão (ambiente, plataforma, aparelho, Live Reload) ou a versão do código', commitSha: 'versão do código',
+  dependencyKey: 'dependências (package.json, lista fixa, Node ou registro npm)', configDigest: 'configuração do ambiente',
+  runnerSourceHash: 'código do próprio Runner (atualizado durante o início)', sourceGraph: 'arquivos do projeto lidos na verificação', contract: 'arquivo do projeto (.mobile-runner.json)', profile: 'scripts do ambiente (.mobile-runner.json)' };
+/** One plain sentence for the session log; details carry only names, never values. */
+export function failureMessage(error) {
+  if (error?.code === 'PREFLIGHT_STALE') {
+    const changed = (error.details?.changed ?? []).map(part => configPartNames[part] ?? part.replace(/^value:/, 'valor ').replace(/^file:/, 'arquivo local '));
+    if (error.details?.changed?.includes('plan')) return `O projeto mudou depois da verificação: mudaram as ${configPartNames.plan}. Inicie de novo.`;
+    return changed.length ? `Mudou depois da verificação: ${changed.join(', ')}. Inicie de novo.`
+      : 'O projeto mudou depois da verificação. Inicie de novo.';
+  }
+  const known = failureHints[error?.code];
+  if (known) return known(error.details ?? {});
+  const tool = typeof error?.details?.tool === 'string' ? ` (${error.details.tool})` : '';
+  return `A sessão parou${tool}. Veja as linhas anteriores do log para a causa.`;
+}
+
+const safe = value => typeof value === 'string' && /^[\w.@:+<>=^~ -]{1,80}$/.test(value) ? value : '';
+// The failures people hit most, each with what to do next; details carry names and versions only.
+const failureHints = {
+  NODE_RUNTIME_MISSING: d => `O Node que o projeto usa${safe(d.version) ? ` (${safe(d.version)})` : ''} não está instalado. Instale o Node e inicie de novo.`,
+  TOOLCHAIN_MISSING: d => `Falta uma ferramenta${safe(d.tool) ? `: ${safe(d.tool)}` : ''}. Instale-a e tente de novo.`,
+  REGISTRY_UNREACHABLE: () => `${registryFailure().message} As dependências desta versão ainda não foram baixadas.`,
+  REGISTRY_AUTH_MISSING: () => 'O registro npm recusou o acesso. Informe o token em Ajustes.',
+  DISK_SPACE_CRITICAL: () => 'Pouco espaço em disco. Libere espaço em Ajustes e tente de novo.',
+  MFE_START_FAILED: d => {
+    const how = typeof d.exitSignal === 'string' && safe(d.exitSignal) ? `sinal ${d.exitSignal}` : Number.isInteger(d.exitCode) ? `código ${d.exitCode}` : '';
+    if (!how) return 'O servidor do projeto não ficou pronto. Confira o log da sessão e tente de novo.';
+    return `O servidor do projeto encerrou (${how}) antes de ficar pronto. ${d.explained ? 'A última linha do log mostra o motivo.' : 'O projeto não escreveu o motivo no log; rode o mesmo script na pasta do projeto para ver a saída completa.'}`;
+  },
+  PORT_IN_USE: d => typeof d.conflict === 'string' ? d.conflict : `A porta${safe(String(d.port ?? '')) ? ` ${d.port}` : ''} está ocupada. Encerre o programa que a usa e inicie de novo.`,
+  DEVICE_UNREACHABLE: () => 'Nenhum aparelho disponível. Ligue um emulador ou simulador, ou conecte o aparelho, e escolha-o em Nova sessão.',
+  AVD_IMAGE_MISSING: () => 'O aparelho virtual não tem o sistema instalado. Instale o emulador Android.',
+  DEVICE_BOOT_TIMEOUT: d => `O emulador ou simulador parou ${({ start: 'ao ser iniciado, antes de aparecer para o Runner', listed: 'depois de aparecer, antes de começar a ligar o sistema', boot: 'ao ligar o sistema Android', animation: 'na animação de abertura do Android', simulator: 'ao ligar o sistema do iPhone' })[d.stage] ?? 'ao ligar'} e não avançou por alguns minutos. Feche-o, abra-o uma vez pelo Android Studio ou Xcode e tente de novo.`,
+  DEVICE_BOOT_FAILED: () => 'O emulador ou simulador não ligou. Abra-o uma vez pelo Android Studio ou Xcode e tente de novo.',
+  APP_INSTALL_FAILED: () => 'O aparelho recusou a instalação. Confira espaço no aparelho e, no iPhone, o Modo Desenvolvedor e a confiança no computador.',
+  DEVICE_STORAGE_FULL: () => 'O aparelho está sem espaço para instalar o app. Libere espaço no aparelho e tente de novo.',
+  ANDROID_PROFILE_NOT_FOUND: d => d.profile === 'work'
+    ? 'Este aparelho não tem perfil de trabalho. Escolha o perfil pessoal em Nova sessão.'
+    : d.profile === 'personal' ? 'Não foi possível achar o perfil pessoal do aparelho. Escolha o perfil de trabalho.' : 'O perfil de usuário escolhido não existe neste aparelho. Escolha outro perfil em Nova sessão.',
+  ANDROID_PROFILE_PAUSED: () => 'O perfil de trabalho está pausado. Ative o perfil de trabalho no aparelho (Configurações ou o app de trabalho) e tente de novo.',
+  ANDROID_PROFILE_NOT_RUNNING: d => `O ${d.profile === 'work' ? 'perfil de trabalho' : 'perfil escolhido'} não iniciou ou está bloqueado. Desbloqueie o aparelho, ative o perfil de trabalho e tente de novo.`,
+  ANDROID_INSTALL_RESTRICTED: d => `A política do aparelho bloqueia instalar por cabo${d.profile === 'work' ? ' no perfil de trabalho' : ''}. Peça liberação à TI${d.profile === 'work' ? ' ou escolha o perfil pessoal' : ''}; no aparelho, confira também Instalar via USB nas Opções do desenvolvedor.`,
+  ANDROID_INSTALL_VERIFICATION: () => 'O Android recusou o app na verificação de segurança (Play Protect ou política da empresa). Peça liberação à TI ou desative a verificação de apps via USB nas Opções do desenvolvedor.',
+  ANDROID_INSTALL_SIGNATURE_MISMATCH: () => 'O aparelho já tem este app instalado com outra assinatura. Desinstale o app no aparelho e tente de novo.',
+  ANDROID_INSTALL_DOWNGRADE: () => 'O aparelho tem uma versão mais nova deste app e o Android não aceita voltar para a anterior. Desinstale o app no aparelho ou escolha uma versão mais nova do código.',
+  ANDROID_INSTALL_NO_COMPATIBLE_ABI: () => 'Este app não tem versão para o processador do aparelho. Escolha uma compilação compatível (arm64 para aparelhos, x86_64 para emuladores).',
+  IOS_DEVELOPER_MODE_OFF: () => 'O Modo Desenvolvedor está desligado no iPhone. Ative em Ajustes > Privacidade e Segurança > Modo Desenvolvedor, reinicie o aparelho e tente de novo. Se a opção não aparece, o MDM da empresa pode bloqueá-la: fale com a TI.',
+  IOS_DEVELOPER_APP_UNTRUSTED: () => 'O iPhone não confia no desenvolvedor deste app. Abra Ajustes > Geral > VPN e Gerenciamento de Dispositivo, toque no seu perfil de desenvolvedor e escolha Confiar. Se a empresa bloqueia isso, fale com a TI.',
+  IOS_DEVICE_NOT_TRUSTED: () => 'O iPhone não confia neste computador. Desbloqueie o aparelho, toque em Confiar quando perguntar e tente de novo.',
+  IOS_DEVICE_LOCKED: () => 'O iPhone continuou bloqueado por 5 minutos. Desbloqueie o aparelho, mantenha a tela ligada e tente de novo.',
+  ANDROID_DEVICE_LOCKED: () => 'O aparelho continuou bloqueado por 5 minutos. Desbloqueie a tela, mantenha-a ligada e tente de novo.',
+  IOS_INSTALL_BLOCKED_MDM: () => 'Uma política de MDM ou perfil de configuração bloqueia instalar apps de desenvolvedor neste iPhone. Peça liberação à TI ou use um iPhone sem restrição.',
+  APP_CRASHED: () => 'O app fechou logo depois de abrir. Veja os logs do aparelho acima para a causa.',
+  IOS_SIGNING_PROFILE_MISSING: () => 'Não há perfil de desenvolvimento do Xcode para este app. Abra o projeto no Xcode uma vez com sua conta Apple para criar o perfil.',
+  NATIVE_PROJECT_MISSING: d => `A pasta ${d.platform === 'ios' ? 'ios/' : 'android/'} não existe nesta versão do código. Escolha uma versão que tenha o projeto nativo ou configure no .mobile-runner.json um script que o gere.`,
+  STAGE_UNSUPPORTED: () => 'Nenhuma variante do Android corresponde a este ambiente. Escolha o flavor deste ambiente no .mobile-runner.json.',
+  PROJECT_CONTRACT_INVALID: d => `O arquivo do projeto (.mobile-runner.json) é inválido${Number.isInteger(d.line) ? ` na linha ${d.line}` : ''}${/^[\w.[\]-]{1,120}$/.test(d.field) ? ` (${d.field})` : ''}. Corrija-o no repositório do app.`,
+  REMOTE_LINK_UNVERIFIED: () => 'Não foi possível confirmar a ligação com o outro projeto. Confira o projeto e tente de novo.',
+  REMOTE_LINK_DUPLICATE: () => 'Dois projetos ligados atendem o mesmo item de requires do app. Deixe só um para cada.',
+  REMOTE_LINK_PROVIDER_ENVIRONMENT: d => `${d.provider} tem mais de um ambiente Web, ou nenhum. Deixe só um no arquivo dele para o Runner saber qual iniciar.`,
+  // provider and reason are the Runner's own sentences (a display name and a failureMessage), never project output.
+  LINKED_PROVIDER_FAILED: d => `Não foi possível iniciar ${d.provider}, que este app usa: ${d.reason}`,
+};
+
+function validatePlan(plan, intent, expected, previous) {
+  // A plan that is no longer ready names the item that stopped it: the person sees that item's own reason, not a generic one.
+  const stopped = Array.isArray(plan?.items) ? plan.items.find(item => !['ok', 'warn'].includes(item.status) && Object.hasOwn(errorMessages, item.code)) : undefined;
+  if (stopped) throw new RunnerError(stopped.code, { item: stopped.id });
+  requireCondition(plan?.status === 'READY' && digest.test(plan.planDigest) &&
+    Array.isArray(plan.items) && plan.items.length > 0 &&
+    plan.items.every(item => ['ok', 'warn'].includes(item.status)) &&
+    plan.evidence && sha.test(plan.evidence.commitSha) &&
+    digest.test(plan.evidence.dependencyKey) && digest.test(plan.evidence.configDigest), 'PREFLIGHT_NOT_READY');
+  if (plan.planDigest !== expected || computeSessionPlanDigest(intent, plan.evidence) !== expected) {
+    // Revalidation inside Start names what moved; the first check can only say the plan and the options disagree
+    // (e.g. planning without --device and starting with it).
+    const moved = previous ? ['commitSha', 'dependencyKey', 'configDigest', 'runnerSourceHash'].filter(key => plan.evidence[key] !== previous[key]) : [];
+    throw new RunnerError('PREFLIGHT_STALE', { changed: moved.length ? moved : [previous ? 'sourceGraph' : 'plan'] });
+  }
+  return plan.evidence;
+}
+
+// The default is intentionally limited to contract-approved process-env inputs.
+// A future materializer can replace this through explicit injection.
+export async function materializeConfig({ manifest, intent, root, env, secretBridge,
+  contractLoader, configurationResolver, signal, runProfile, expectedConfigDigest, expectedConfigParts }) {
+  const contract = await contractLoader(manifest.id);
+  const fields = requiredFields(contract, { ...intent, manifest });
+  requireCondition(runProfile || fields.every(field => field.destination?.kind === 'process-env'), 'CONFIG_MATERIALIZER_UNAVAILABLE');
+  const configuration = await configurationResolver({ manifest, contract, selection: intent, root, env, secretBridge });
+  const values = Object.fromEntries(fields.filter(field => Object.hasOwn(configuration.values, field.key))
+    .map(field => [field.key, configuration.values[field.key]]));
+  const key = await getPlanDigestKey(root);
+  if (runProfile) {
+    // The project's scripts own their own materialization; they receive the values of the environment (a missing one is a plan warning).
+    const configDigest = computeConfigDigest(contract, fields, values, runProfile, key);
+    if (configDigest !== expectedConfigDigest) {
+      throw new RunnerError('PREFLIGHT_STALE', { changed: changedConfigParts(expectedConfigParts, configDigestParts(contract, fields, values, runProfile, key)) });
+    }
+    signal?.throwIfAborted();
+    return { configDigest, env: values, emptyVariables: emptyFields({ fields, values }) };
+  }
+  const configDigest = computeConfigDigest(contract, fields, values, undefined, key);
+  if (configDigest !== expectedConfigDigest) {
+    throw new RunnerError('PREFLIGHT_STALE', { changed: changedConfigParts(expectedConfigParts, configDigestParts(contract, fields, values, undefined, key)) });
+  }
+  signal.throwIfAborted();
+  return { configDigest, env: values };
+}
+
+/**
+ * Per-core coordinator. A caller supplies a previously displayed planDigest;
+ * the trusted planner is queried twice and must independently prove READY.
+ * A READY plan is rechecked before any workspace or session is created.
+ */
+export function createSessionCoordinator({
+  root = dataDir, env = process.env, secretBridge,
+  planner = planSession, catalog = listRepositories, inspectSource = inspectGitSource,
+  stageSource = stageGitSource, runtimeResolver = resolveNode, nodeInstaller = installNodeRuntime, observeApp = startAppObserver,
+  fingerprintDependencies = dependencyKey, installDependencies = ensureDependencies,
+  contractLoader = id => loadConfigurationContract(id, root), configurationResolver = resolveConfiguration,
+  materializer = materializeConfig, runProfileResolver = resolveRunProfile,
+  npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
+  reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
+  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
+  devices = { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, osVersion, screenshot, stillRunning, terminateApp, reversePort },
+  startLinked, packageReader = readInstallable, onLocation = () => {},
+} = {}) {
+  const sessions = new Map();
+  // A linked project starts like any session (plan, then start) unless the host lists and announces it itself.
+  const launchLinked = startLinked ?? (async intent => {
+    const report = await planner(intent, { root, env, secretBridge });
+    validatePlan(report, intent, report.planDigest);
+    const id = randomUUID();
+    const ready = start(intent, { planDigest: report.planDigest, id });
+    ready.catch(() => {});
+    return { id, ready };
+  });
+  // One start per provider project at a time: consumers that ask while it starts await the same one.
+  const providerStarts = new Map();
+  const checkRoot = () => requireCondition(path.isAbsolute(root) &&
+    (path.resolve(root) === path.resolve(dataDir) || inside(path.resolve(dataDir), path.resolve(root))),
+  'RUNNER_OWNERSHIP_REQUIRED');
+
+  async function persist(entry) {
+    entry.state = { ...entry.state, sequence: (entry.state.sequence ?? 0) + 1 };
+    const snapshot = JSON.stringify(entry.state);
+    const sequence = entry.state.sequence;
+    entry.writes = entry.writes.then(async () => {
+      await writePrivate(entry.root, `receipts/state-${String(sequence).padStart(8, '0')}.json`, snapshot);
+      const temporary = await ownedPath(root, `sessions/${entry.id}/state-${randomUUID()}.tmp`);
+      const target = await ownedPath(root, `sessions/${entry.id}/state.json`);
+      const handle = await open(temporary, 'wx', 0o600);
+      try { await handle.writeFile(snapshot); await handle.sync(); await handle.close(); await rename(temporary, target); }
+      catch (error) { await handle.close().catch(() => {}); throw error; }
+      finally { await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
+    });
+    await entry.writes;
+  }
+
+  async function setState(entry, state, extra = {}) {
+    entry.state = { ...entry.state, ...extra, state: transition(entry.state.state, state), updatedAt: new Date().toISOString() };
+    await persist(entry);
+    // Every failure leaves its cause as an error line, so "Ver erros" always shows why it stopped.
+    if (entry.state.state === 'FAILED') await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id })
+      .append({ channel: 'runner', severity: 'error', message: errorMessages[entry.state.reason] ?? errorMessages.SESSION_START_FAILED, code: entry.state.reason ?? 'SESSION_START_FAILED', ts: entry.state.updatedAt }).catch(() => {});
+    if (entry.state.state === 'STOPPED' || entry.state.state === 'FAILED') await releaseLogStore(entry.root, entry.id);
+  }
+
+  // Same state, new facts (an app delivered again while the session runs).
+  async function persistExtra(entry, extra) {
+    entry.state = { ...entry.state, ...extra, updatedAt: new Date().toISOString() };
+    await persist(entry);
+    // What changes inside a state (the app closed, its page stopped, Live Reload failed or recovered) reaches the window and the agent now, not at their next poll.
+    try { onChange(entry.id); } catch { /* the window being gone does not stop the session */ }
+  }
+
+  async function closeControl(entry) {
+    const control = entry.control;
+    if (!control) return;
+    entry.control = null;
+    await control.stop();
+    try { await unlink(await ownedPath(entry.root, 'control.json', { existing: true })); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  /** The route closes after its time limit: the session keeps running, so the device must be told it lost the app. */
+  function routeExpired(entry) {
+    if (!['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+    void persistExtra(entry, { liveIssue: LIVE_RELOAD_CODES.expired }).catch(() => {});
+    void entry.noteReach?.('warn', 'DEVICE_ROUTE_EXPIRED', errorMessages.DEVICE_ROUTE_EXPIRED);
+  }
+
+  // Device routes are LAN exposure: they close first and on every path, even when stopping the process fails.
+  async function watchDeviceReach(entry, choice) {
+    const note = (severity, code, message) => sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id })
+      .append({ channel: 'runner', severity, code, message, ts: new Date().toISOString() }).catch(() => {});
+    entry.noteReach = note;
+    entry.hostChoice = choice;
+    if (choice.kind === 'none') await note('warn', ...lanProblem(choice));
+    else await note('info', 'DEVICE_HOST_CHOSEN', `Endereço do aparelho: ${hostDescription(choice)}${choice.kind === 'ipv6' ? (choice.viaVpn ? ', porque a VPN deste computador desvia o IPv4 da rede local' : ', porque este computador não tem endereço IPv4 de rede local') : ''}.`);
+    if (choice.kind === 'ipv6') void hostResolves(choice).then(resolves => resolves === false && note('warn', 'DEVICE_HOST_UNRESOLVED', errorMessages.DEVICE_HOST_UNRESOLVED));
+    // The silence only counts from the moment the app opens on the device, never during the build.
+    entry.armReachWarning = () => {
+      const proxy = entry.liveProxy;
+      setTimeout(async () => {
+        if (entry.liveProxy !== proxy || proxy.requests() !== 0 || entry.recovering) return;
+        void reachCause({ was: entry.hostChoice, deviceHost, hostResolves }).then(cause => cause && note('warn', ...cause));
+      }, deviceReachMs).unref();
+    };
+  }
+
+  const seconds = since => { const total = Math.round((Date.now() - since) / 1000); return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`; };
+  const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
+
+  /**
+   * The live session of a provider project in the chosen version: a running one is reused, otherwise the project starts
+   * as a session of its own, next to any other version of it. `started` is true for the one start that created it, so only
+   * that consumer offers to stop it.
+   */
+  async function ensureProvider({ repository, web, version }, signal) {
+    const key = `${repository.id}|${version.sourceMode}|${version.ref ?? ''}`;
+    let flight = providerStarts.get(key), started = false;
+    if (!flight) {
+      const live = await runningProvider(root, repository.id, version);
+      flight = providerStarts.get(key);
+      if (!flight && live) return { session: live, started };
+      if (!flight) {
+        started = true;
+        // A provider starts with its own defaults: its own links are not followed.
+        flight = (async () => {
+          const launched = await launchLinked({ repositoryId: repository.id, stage: web.environment, platform: 'web', variant: web.variant, sourceMode: version.sourceMode, ...(version.ref ? { ref: version.ref } : {}) });
+          // The failed provider's session holds the cause, so its id travels with the error to the consumer.
+          const session = await launched.ready.catch(error => { throw Object.assign(error ?? new Error(), { providerSessionId: launched.id }); });
+          requireCondition(typeof session.remoteUrl === 'string', 'MFE_START_FAILED');
+          return session;
+        })().finally(() => providerStarts.delete(key));
+        providerStarts.set(key, flight);
+        flight.catch(() => {});
+      }
+    }
+    return { session: await waitFor(flight, signal), started };
+  }
+
+  const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version }) => ({ repositoryId, sessionId, startedHere, ...version }));
+
+  /** Links of a session: the providers it uses, each with the session serving it and whether this session started it. */
+  async function linkProviders(entry, providers) {
+    const signal = entry.controller.signal;
+    const links = [];
+    for (const provider of providers) {
+      const name = provider.repository.manifest.displayName, since = Date.now();
+      signal.throwIfAborted();
+      if (!provider.running) await phase(entry, 'PHASE_LINKED_PROVIDER', `${name}: iniciando…`);
+      try {
+        const { session, started } = await ensureProvider(provider, signal);
+        await phase(entry, 'PHASE_LINKED_PROVIDER', started ? `${name}: pronto em ${seconds(since)}.` : `${name}: reaproveitado (já estava em execução).`);
+        links.push({ repositoryId: provider.repository.id, sessionId: session.id, startedHere: started, version: provider.version, remoteUrl: session.remoteUrl, input: provider.input });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        if (typeof error?.providerSessionId === 'string') entry.state = { ...entry.state, links: stateLinks([...links, { repositoryId: provider.repository.id, sessionId: error.providerSessionId, startedHere: true, version: provider.version }]) };
+        throw new RunnerError('LINKED_PROVIDER_FAILED', { provider: name, reason: failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code] });
+      }
+    }
+    entry.linked = links;
+    entry.state = { ...entry.state, links: stateLinks(links) };
+    await persist(entry);
+    return links;
+  }
+
+  /** A provider that stopped while this session runs starts again (same single start per project) and the link follows it. */
+  async function relink(id, repositoryId) {
+    const entry = sessions.get(id);
+    requireCondition(entry?.providers && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_FOUND');
+    const provider = entry.providers.find(item => item.repository.id === repositoryId);
+    requireCondition(provider, 'REMOTE_LINK_UNVERIFIED');
+    const { session, started } = await ensureProvider(provider, entry.controller.signal);
+    entry.state = { ...entry.state, links: entry.state.links.map(link => link.repositoryId === repositoryId ? { ...link, sessionId: session.id, startedHere: started || link.startedHere } : link) };
+    await persist(entry);
+    return { ...entry.state };
+  }
+
+  // A cable is immune to the network: Android over USB goes through adb reverse, never through the LAN.
+  function deviceAudience(intent, target) {
+    const emulator = target.id.startsWith('emulator-');
+    const usb = intent.platform === 'android' && !emulator && !/[:_]/.test(target.id);
+    const audience = intent.platform === 'ios' ? (target.physical ? 'physical-device' : 'ios-simulator') : emulator ? 'android-emulator' : usb ? 'android-adb-reverse' : 'physical-device';
+    return { audience, usb, physical: audience === 'physical-device' };
+  }
+
+  /**
+   * A packaged (Branch) app carries an inert observer that reports to this endpoint while the session is open. Where the device cannot reach this Mac the app is built without it.
+   * Port and token repeat between sessions of the same build (they are compiled into the app), so a build made for them is reused.
+   */
+  async function startBranchObserver(entry, intent, target, runProfile) {
+    const { audience, usb, physical } = deviceAudience(intent, target);
+    let choice = null;
+    try { choice = physical || usb ? await deviceHost({ usb }) : null; } catch { return null; }
+    let endpoint;
+    try { endpoint = port => endpointFor({ audience, port, path: '/', lanAddress: choice?.host }); endpoint(1); } catch { return null; }
+    const wanted = 41000 + ((parseInt(String(entry.state.planDigest).slice(0, 4), 16) || 0) % 20000);
+    const known = await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(false)).digest, liveAddress: observedAddress(audience, choice, wanted) }));
+    const observe = events => routed(entry, events);
+    const bind = physical ? choice.bind : '127.0.0.1';
+    const reached = await startObserverEndpoint({ address: bind, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
+    if (!reached) return null;
+    if (usb) {
+      const undo = await devices.reversePort(target.id, reached.port).catch(() => null);
+      if (!undo) { await reached.stop(); return null; }
+      const stopEndpoint = reached.stop;
+      reached.stop = async () => { await undo(); await stopEndpoint(); };
+    }
+    entry.observerEndpoint = reached;
+    return { address: observedAddress(audience, choice, reached.port), token: reached.token, url: endpoint(reached.port).url.replace(/\/$/, reached.path) };
+  }
+  const observedAddress = (audience, choice, port) => ['observed', audience, choice?.host ?? 'loopback', port].join('|');
+
+  async function closeRoutes(entry) {
+    entry.stopHostWatch?.(); entry.stopHostWatch = null;
+    const proxies = [entry.liveProxy, ...(entry.remoteProxies ?? []), entry.observerEndpoint];
+    entry.liveProxy = null; entry.remoteProxies = []; entry.observerEndpoint = null;
+    for (const proxy of proxies) await proxy?.stop().catch(() => {});
+  }
+
+  // An emulator the Runner boots asks only this local DNS (the emulator ignores any server after the first); it lives while the Runner is open.
+  let dnsFallback = null;
+  async function emulatorDns(intent) {
+    if (intent.platform !== 'android') return [];
+    dnsFallback ??= startDns().catch(() => null);
+    return await dnsFallback ? ['127.0.0.1'] : [];
+  }
+
+    async function reportAppStatus(entry, status) {
+    const [severity, code] = APP_STATUS_NOTICES[status];
+    await persistExtra(entry, { appStatus: status });
+    await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity, code, message: errorMessages[code], ts: new Date().toISOString() }).catch(() => {});
+  }
+
+  // The app's process runs but its page is gone (WebContent or WebView ended): a reload or a navigation brings the page back within moments, so only a loss that lasts says "stopped".
+  function notePage(entry, attached, appRuns) {
+    clearTimeout(entry.pageLostTimer); entry.pageLostTimer = null;
+    if (attached) { if (entry.state.appStatus === 'PAGE_STOPPED') void reportAppStatus(entry, 'OPEN'); return; }
+    entry.pageLostTimer = setTimeout(async () => {
+      entry.pageLostTimer = null;
+      if (entry.stopRequested || !['RUNNING', 'APP_READY'].includes(entry.state.state) || entry.state.appStatus !== 'OPEN') return;
+      if ((await appRuns().catch(() => undefined)) === true) await reportAppStatus(entry, 'PAGE_STOPPED');
+    }, pageStoppedMs);
+    entry.pageLostTimer.unref?.();
+  }
+
+  // The app may still ask for its first screen after the deadline: the notice that it did not is then false, so the session says so at once.
+  function watchLateFirstScreen(entry, deadlineAt) {
+    entry.firstScreenTimer = setInterval(async () => {
+      if (entry.stopRequested || !entry.liveProxy) { clearInterval(entry.firstScreenTimer); return; }
+      const requests = entry.liveProxy.requests();
+      if (!requests) return;
+      clearInterval(entry.firstScreenTimer);
+      await persistExtra(entry, { deviceRequests: requests, deviceLastRequestAt: entry.liveProxy.lastRequestAt() });
+      await phase(entry, 'APP_FIRST_SCREEN_LATE', `O app pediu a primeira tela ${Math.max(1, Math.round((Date.now() - deadlineAt) / 1000))} s depois do prazo. O Live Reload está funcionando.`, 'info').catch(() => {});
+    }, firstScreenWatchMs);
+    entry.firstScreenTimer.unref?.();
+  }
+
+  async function release(entry) {
+    clearInterval(entry.firstScreenTimer);
+    clearTimeout(entry.pageLostTimer); entry.pageLostTimer = null;
+    const observer = entry.appObserver; entry.appObserver = null; await observer?.stop().catch(() => {});
+    entry.appMonitor?.stop(); entry.appMonitor = null;
+    await closeRoutes(entry);
+    if (entry.live) { const live = entry.live; entry.live = null; await live.stop().catch(() => {}); }
+    if (entry.reservation) {
+      const reservation = entry.reservation;
+      entry.reservation = null;
+      await reservation.release();
+    }
+    await removeTree(await ownedPath(root, `sessions/${entry.id}/workspace`));
+    for (const name of ['tool-home', 'tmp']) {
+      await removeTree(await ownedPath(root, `sessions/${entry.id}/${name}`));
+    }
+  }
+
+  async function finalizeStop(entry) {
+    if (entry.closing) return entry.closing;
+    entry.closing = (async () => {
+      if (entry.state.state === 'STOPPED') return entry.state;
+      if (entry.state.state !== 'STOPPING') await setState(entry, 'STOPPING');
+      await closeRoutes(entry);
+      try {
+        // A retry reads what is left before asking the adapter again: a process that already died needs no second stop.
+        const gone = entry.cleanupUncertain && await processesGone(entry.state);
+        if (!gone && entry.process) {
+          const exit = await entry.process.stop();
+          requireCondition(exit?.status !== 'FAILED', 'PROCESS_STOP_FAILED');
+        } else if (!gone && entry.cleanupUncertain) {
+          await stopProcesses(entry.state.processOwner);
+          requireCondition(await processesGone(entry.state), 'PROCESS_STOP_FAILED');
+        }
+        entry.cleanupUncertain = false;
+        await release(entry);
+        await setState(entry, 'STOPPED', { reason: undefined, readiness: 'UNVERIFIED', appReady: 'UNVERIFIED' });
+        await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined;
+        entry.detach?.();
+        await closeControl(entry);
+        return entry.state;
+      } catch (error) {
+        entry.closing = null; // a stop that failed is tried again by the next one
+        entry.cleanupUncertain = true;
+        if (entry.state.state === 'STOPPING') await setState(entry, 'STOP_FAILED', { reason: 'PROCESS_STOP_FAILED' });
+        throw error;
+      }
+    })();
+    return entry.closing;
+  }
+
+  // Phase markers so the UI shows where a long Start is (first installs take minutes).
+  async function phase(entry, code, message, severity = 'info', extra = {}) {
+    void Promise.resolve(entry.onPhase?.({ code, message, severity })).catch(() => {});
+    const store = sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
+    const now = Date.now();
+    try {
+      // How long the previous step took, so a slow session says where the time went.
+      const timing = (entry.phaseClock ??= createPhaseClock()).start(code, message, now);
+      if (timing) await store.append({ channel: 'runner', severity: 'info', code: 'PHASE_TIMING', message: timing, ts: new Date(now).toISOString() });
+      await store.append({ channel: 'runner', severity, code, ...(Array.isArray(message) ? { lines: message } : { message }), ...extra, ts: extra.ts ?? new Date(now).toISOString() });
+    } finally { await store.close(); }
+  }
+
+  /** Closes the current step when its work ends, not when the next marker happens to come. */
+  async function endPhase(entry) {
+    const now = Date.now();
+    const timing = entry.phaseClock?.stop(now);
+    if (!timing) return;
+    const store = sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
+    try { await store.append({ channel: 'runner', severity: 'info', code: 'PHASE_TIMING', message: timing, ts: new Date(now).toISOString() }); } finally { await store.close(); }
+  }
+
+  const buildCache = createBuildCache(root);
+
+  // A dev server that exits on its own fails the session and frees everything it held.
+  function failOnExit(entry, launched) {
+    launched.completed.then(result => {
+      if (entry.stopRequested || entry.closing) return;
+      // Still starting (the app builds while its server runs): the start fails with the cause where it next checks, instead of reaching RUNNING without an app.
+      if (entry.state.state === 'STARTING') { entry.devServerExited = true; return; }
+      if (!['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+      entry.exitCleanup = (async () => {
+        entry.cleanupUncertain = Boolean(result?.cleanupFailed);
+        try {
+          if (!result?.cleanupFailed) await release(entry);
+          else await closeRoutes(entry);
+          await closeControl(entry);
+        } catch { entry.cleanupUncertain = true; }
+        entry.detach?.();
+        await setState(entry, 'FAILED', { reason: entry.cleanupUncertain ? 'PROCESS_STOP_FAILED' : 'MFE_PROCESS_EXITED', readiness: 'UNVERIFIED' });
+      })();
+      void entry.exitCleanup.catch(() => {});
+    }).catch(() => {});
+  }
+
+  async function launchDevServer(entry, intent, runProfile, { workspace, node, env, repository, projectContract }) {
+    const declared = runProfile?.port ?? repository.manifest.devServer?.port;
+    const fixed = hasFixedPort(runProfile?.command);
+    try { entry.reservation = await reservePort(declared, { fixed }); }
+    catch (error) {
+      if (!fixed || error.code !== 'PORT_IN_USE') throw error;
+      throw new RunnerError('PORT_IN_USE', { port: declared, conflict: (await portConflict(root, declared)).message });
+    }
+    entry.controller.signal.throwIfAborted();
+    // Recorded before anything is spawned: a crash from here on leaves a session that may own processes.
+    entry.state = { ...entry.state, ownsProcesses: true };
+    await persist(entry);
+    const variables = runProfile ? { ...env, ...serverVariables(entry.reservation.port) } : env;
+    const expansion = runProfile ? { ...variables, ...argumentVariables(entry.reservation.port) } : variables;
+    await runProjectSteps({ steps: expandedSteps(runProfile, expansion), workspace, sessionRoot: entry.root, node, env: variables, signal: entry.controller.signal,
+      log: (severity, code, message, extra) => phase(entry, code, message, severity, extra) });
+    await phase(entry, 'PHASE_SERVER', runProfile ? `Executando: ${commandText(expandArguments(runProfile.command, expansion))}` : 'Iniciando o servidor de desenvolvimento.');
+    const launched = await adapter({ manifest: repository.manifest, sessionRoot: entry.root,
+      workspace, nodePath: node.nodePath, npmCliPath: node.npmCliPath, stage: intent.stage,
+      ...(runProfile ? { command: runProfile.command } : {}),
+      ...(runProfile && providedOutput(projectContract) ? { outputPath: providedOutput(projectContract).path } : {}),
+      port: entry.reservation.port, portReservation: entry.reservation,
+      // A cold Angular compile of a real MFE takes minutes: it waits as long as it keeps writing; 10 minutes of silence (never less than the old 5-minute total) or 60 minutes in all ends it.
+      env: variables, signal: entry.controller.signal, idleMs: 600000,
+      onSpawned: async ({ guardianPid }) => {
+        entry.spawned = true;
+        const guardianStartedAt = await processIdentity(guardianPid).catch(() => null);
+        if (!guardianStartedAt) return;
+        entry.state = { ...entry.state, processOwner: { guardianPid, guardianStartedAt } };
+        await persist(entry);
+      },
+      onStarted: async ({ pid, guardianPid }) => {
+        const [startedAt, guardianStartedAt] = await Promise.all([
+          processIdentity(pid), processIdentity(guardianPid),
+        ]);
+        requireCondition(startedAt && guardianStartedAt, 'PROCESS_OWNERSHIP_UNVERIFIED');
+        entry.state = { ...entry.state, processOwner: { pid, startedAt, guardianPid, guardianStartedAt } };
+        await persist(entry);
+      },
+    });
+    return launched;
+  }
+
+  // Working-copy mode: edits in the local source reach the isolated workspace, and the dev server reloads.
+  async function startSourceSync(entry, intent, { repository, source }) {
+    if (intent.sourceMode !== 'local') return;
+    entry.live = await startLiveSync({ sourceRoot: repository.checkoutPath, sessionRoot: entry.root, workspace: 'workspace',
+      workspaceDir: 'workspace', excludes: ['node_modules', 'dist', '.angular', '.git'], expectedGit: source,
+      onIssue: async event => {
+        const notice = liveIssueNotice(event);
+        const key = `${notice.code}|${event.relative ?? ''}`;
+        if ((entry.liveNotified ??= new Set()).has(key)) return;
+        entry.liveNotified.add(key);
+        await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity: 'warn', ...notice, ts: new Date().toISOString() }).catch(() => {});
+      } });
+    // The workspace starts from the commit: what the folder already holds beyond it (edited and new files) goes in before the project's scripts run,
+    // as in CI, so what they generate from it (an environment file filled from the variables) is never overwritten by the folder's copy. Never a secret file (`isSecretPath`).
+    const pending = await dirtyPaths(repository.checkoutPath, 500).catch(() => null);
+    if (!pending) await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity: 'warn', code: 'LIVE_SOURCE_DIRTY_UNREAD',
+      message: 'O Runner não conseguiu ler as alterações sem commit que já estavam na pasta. O app começa no último commit e passa a acompanhar o que você salvar daqui em diante.', ts: new Date().toISOString() }).catch(() => {});
+    for (const relative of pending ?? []) {
+      if (isSecretPath(relative) || !entry.live) continue;
+      await entry.live.reconcile(relative).catch(error => sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity: 'warn',
+        ...liveIssueNotice({ eventCode: error?.code, relative }), ts: new Date().toISOString() }).catch(() => {}));
+    }
+  }
+
+  /** Dev server the installed app loads in Live Reload, at the address that device can reach. */
+  async function startNativeLiveReload(entry, intent, target, runProfile, context) {
+    // Same rule as the planner: the contract's Web entry for this environment; only a project with no contract falls back to its own `npm start`.
+    const webSelection = { platform: 'web', stage: intent.stage, variant: intent.variant };
+    const webProfile = runProfileResolver(context.repository, webSelection,
+      resolveProjectRun(context.projectContract, { environment: intent.stage, variant: intent.variant, platform: 'web' }).profile,
+      await readFile(path.join(context.workspace, 'package.json'), 'utf8').catch(() => null), { contract: Boolean(context.projectContract) });
+    // Without a web server for this environment the app is installed packaged, with no Live Reload (the plan said so).
+    if (!webProfile?.command) return null;
+    const { audience, usb, physical } = deviceAudience(intent, target);
+    let choice = physical || usb ? await deviceHost({ usb }) : null;
+    const bindOf = host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1' };
+    const bind = bindOf(choice);
+    const endpoint = (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: choice?.host });
+    // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
+    const peers = new Set(), hosts = new Set();
+    entry.livePeers = peers;
+    const agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
+    // The route reports what the app does through it (its requests, and its console and other hosts through the page script); the inspector, when attached, already sees all of it.
+    const observe = { onEvents: events => routed(entry, events) };
+    const boundPort = proxy => Number(new URL(proxy.url).port);
+    const remoteUrls = [];
+    entry.remoteProxies = [];
+    for (const { remoteUrl, input } of entry.linked) {
+      const remote = new URL(remoteUrl);
+      const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
+        port: routePort(Number(remote.port)), devices: peers, hosts, observe, agent, ...bind });
+      entry.remoteProxies.push(proxy);
+      const routed = endpoint(boundPort(proxy), remote.pathname).url;
+      remoteUrls.push(routed);
+      context.env[input.variable] = routed;
+    }
+    await startSourceSync(entry, intent, context);
+    const launched = await launchDevServer(entry, intent, webProfile, context);
+    entry.process = launched; // A later failure must stop the dev server too.
+    // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
+    const port = routePort(launched.port);
+    const addressFor = bound => [audience, choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
+    const known = port ? await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(true)).digest, liveAddress: addressFor(port) })) : null;
+    entry.liveProxy = await shareProxy({ targetPort: launched.port, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
+      ...(known?.liveToken ? { token: known.liveToken } : {}) });
+    const liveBound = boundPort(entry.liveProxy);
+    if (usb) for (const proxy of [entry.liveProxy, ...entry.remoteProxies]) {
+      const undo = await devices.reversePort(target.id, boundPort(proxy));
+      const stopProxy = proxy.stop;
+      proxy.stop = async () => { await undo(); await stopProxy(); };
+    }
+    if (choice) await watchDeviceReach(entry, choice);
+    const address = addressFor(liveBound);
+    const { url } = endpoint(liveBound, shareEntryPath(entry.liveProxy.token));
+    // The Mac's network changed: the route listens at the new address again (same port and token) and the address the app must point at is returned.
+    entry.rebindRoutes = physical ? async next => {
+      choice = next;
+      const old = entry.liveProxy;
+      entry.liveProxy = null;
+      await old.stop().catch(() => {});
+      peers.clear(); hosts.clear();
+      entry.liveProxy = await shareProxy({ targetPort: launched.port, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bindOf(next), token: old.token });
+      entry.hostChoice = next;
+      const bound = boundPort(entry.liveProxy);
+      return { launched, url: endpoint(bound, shareEntryPath(entry.liveProxy.token)).url, address: addressFor(bound), token: entry.liveProxy.token };
+    } : null;
+    return { launched, url, address, token: entry.liveProxy.token };
+  }
+
+  async function run(entry, intent, proof) {
+    try {
+      entry.controller.signal.throwIfAborted();
+      const repositories = await catalog(root);
+      const registered = repositories.find(item => item.id === intent.repositoryId);
+      let repository = registered && forSourceMode(registered, intent.sourceMode ?? 'local');
+      const native = intent.platform !== 'web';
+      const source = await inspectSource(repository.id, repository.checkoutPath, {
+        'source-mode': intent.sourceMode ?? 'local', [`${repository.id}-ref`]: intent.ref, prefer: intent.branchSide,
+      });
+      const sourceRoot = source.root ?? repository.checkoutPath;
+      // Same profile rule as the planner: the project's contract, then the native default or the app's npm start.
+      const projectContract = repository ? parseProjectContract(await readContractText(sourceRoot, source, repository.manifest.packageRoot ?? '.')) : null;
+      if (repository) repository = { ...repository, manifest: withContractEnvironments(repository.manifest, projectContract) };
+      const projectRun = resolveProjectRun(projectContract, { environment: intent.stage, variant: intent.variant, platform: intent.platform });
+      const runProfile = repository && runProfileResolver(repository, intent, projectRun.profile,
+        native ? null : await readRevisionFile(sourceRoot, proof.commitSha, path.posix.join(repository.manifest.packageRoot ?? '.', 'package.json'), true), { contract: Boolean(projectContract) });
+      requireCondition((native || runProfile?.command) &&
+        Object.hasOwn(repository?.manifest?.stages ?? {}, intent.stage), 'MANIFEST_INVALID');
+      requireCondition(source.sha === proof.commitSha, 'PREFLIGHT_STALE');
+      const described = await findCommit(sourceRoot, proof.commitSha);
+      const stageName = projectContract?.environments?.[intent.stage]?.name;
+      if (stageName) entry.state = { ...entry.state, stageName };
+      const appVersion = appVersionOf(await readPackageText(sourceRoot, source, repository?.manifest?.packageRoot ?? '.').catch(() => null));
+      entry.state = { ...entry.state, ...(appVersion ? { appVersion } : {}), sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}), commit: { ...(source.branch && source.branch !== 'DETACHED' ? { branch: source.branch } : {}), ...(described ? { author: described.author, message: described.subject } : {}) } };
+      entry.controller.signal.throwIfAborted();
+      // A Live Reload app is the folder as it is: its branch and last commit say which code it is.
+      const where = intent.sourceMode === 'local' ? [source.branch !== 'DETACHED' && source.branch, described?.subject].filter(Boolean).join(' · ') : '';
+      await phase(entry, 'PHASE_STAGE_SOURCE', `Copiando a versão do código ${where ? `${where} (${proof.commitSha.slice(0, 10)})` : proof.commitSha.slice(0, 10)} para uma pasta isolada.`);
+      const workspace = await ownedPath(root, `sessions/${entry.id}/workspace`);
+      const staged = await stageSource({ root: sourceRoot, sha: proof.commitSha, destination: workspace });
+      requireCondition(staged.sha === proof.commitSha && staged.destination === workspace, 'PREFLIGHT_STALE');
+      entry.controller.signal.throwIfAborted();
+      const packageWorkspace = repository.manifest.packageRoot && repository.manifest.packageRoot !== '.'
+        ? await ownedPath(workspace, repository.manifest.packageRoot, { existing: true }) : workspace;
+      const nodeManifest = withContractNode(repository.manifest, projectContract), runtimeDir = path.join(root, 'runtimes');
+      // The Node the project declares is the Runner's to provide (data folder, no admin): a missing one is installed here, not asked of the person.
+      const node = await runtimeResolver(packageWorkspace, nodeManifest, { runtimeDir, env }).catch(async error => {
+        const version = error?.code === 'NODE_RUNTIME_MISSING' ? error.details?.version : undefined;
+        if (typeof version !== 'string' || !/^\d+(\.\d+){0,2}$/.test(version)) throw error;
+        await phase(entry, 'PHASE_NODE_INSTALL', `Instalando o Node ${version} que o projeto usa.`);
+        await nodeInstaller(version, { runtimeDir, env, signal: entry.controller.signal });
+        return runtimeResolver(packageWorkspace, nodeManifest, { runtimeDir, env });
+      });
+      const npmrc = await npmrcReader({ env });
+      const settings = await getSettings(root);
+      const project = projectRegistryConfig(await readRevisionFile(sourceRoot, proof.commitSha, path.posix.join(repository.manifest.packageRoot ?? '.', '.npmrc'), true));
+      const registry = registryResolver({ npmrc, env, project, configured: settings.registryUrl });
+      const vaultToken = vaultTokenApplies(registry) ? (await resolveCliSecrets('registry/default', ['TOKEN'], { env, root })).TOKEN
+        ?? (secretBridge ? await secretBridge.get('registry/default', 'TOKEN') : undefined) : undefined;
+      const token = vaultToken ?? npmrc[tokenKeyFor(registry)];
+      const install = await installFor(repository, proof.commitSha, projectContract);
+      const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, repository.manifest, install);
+      requireCondition(fingerprint.key === proof.dependencyKey, 'PREFLIGHT_STALE');
+      entry.controller.signal.throwIfAborted();
+      const reused = await dependenciesCached(proof.dependencyKey, root).catch(() => false);
+      await phase(entry, 'PHASE_DEPENDENCIES', reused ? `Dependências com Node ${node.version} já estavam guardadas: nada a instalar.`
+        : `Preparando dependências com Node ${node.version} (a primeira vez pode levar vários minutos; depois as dependências já estão guardadas).`);
+      const dependencies = await installDependencies(packageWorkspace, node, registry, repository.manifest, {
+        install,
+        // Native builds write into node_modules (Gradle outputs, plugin hooks): a private APFS clone, never the shared cache.
+        mode: native ? 'native' : 'web', root, token, scopes: project.scopes, corporateCaFile: await caFile(root),
+        allowRegistryTlsRelaxation: settings.allowRegistryTlsRelaxation, signal: entry.controller.signal,
+      });
+      requireCondition(dependencies.key === proof.dependencyKey, 'PREFLIGHT_STALE');
+      entry.controller.signal.throwIfAborted();
+      await phase(entry, 'PHASE_CONFIG', runProfile ? 'Preparando as variáveis do ambiente para os scripts do projeto.' : 'Aplicando a configuração do ambiente.');
+      const materialized = await materializer({ workspace: packageWorkspace, node, manifest: withContractPlatforms(repository.manifest, projectContract), intent,
+        root, env, secretBridge, contractLoader: async id => withProjectFields(await contractLoader(id), projectContract, { owns: projectRun.declared }), configurationResolver,
+        signal: entry.controller.signal, runProfile, expectedConfigDigest: proof.configDigest, expectedConfigParts: proof.configParts });
+      requireCondition(materialized && digest.test(materialized.configDigest) &&
+        materialized.configDigest === proof.configDigest && materialized.env &&
+        typeof materialized.env === 'object' && !Array.isArray(materialized.env), 'PREFLIGHT_STALE');
+      if (Array.isArray(materialized.emptyVariables) && materialized.emptyVariables.length) entry.state = { ...entry.state, emptyVariables: materialized.emptyVariables.slice(0, 40) };
+      const second = validatePlan(await planner(intent, { root, env, secretBridge }), intent, entry.state.planDigest, proof);
+      requireCondition(second.commitSha === proof.commitSha &&
+        second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
+      'PREFLIGHT_STALE');
+      entry.controller.signal.throwIfAborted();
+      entry.providers = await resolveLinks(root, projectContract, intent.links ?? [], intent.repositoryId);
+      await linkProviders(entry, entry.providers);
+      entry.controller.signal.throwIfAborted();
+      const launchContext = { workspace: packageWorkspace, node, source, repository, projectContract,
+        env: { ...materialized.env, ...runnerVariables(intent, entry.id, proof.commitSha) } };
+      if (native) return await runNative(entry, intent, { ...launchContext, runProfile });
+      for (const { remoteUrl, input } of entry.linked) launchContext.env[input.variable] = remoteUrl;
+      await startSourceSync(entry, intent, launchContext);
+      const launched = await launchDevServer(entry, intent, runProfile, launchContext);
+      entry.process = launched;
+      entry.controller.signal.throwIfAborted();
+      requireCondition(['REMOTE_HTTP_READY', 'HTTP_READY'].includes(launched.readiness) &&
+        launched.appReady === 'UNVERIFIED' && typeof launched.stop === 'function' &&
+        launched.completed && typeof launched.completed.then === 'function', 'MFE_START_FAILED');
+      await setState(entry, 'RUNNING', { port: launched.port, serverUrl: launched.serverUrl,
+        ...(launched.remoteUrl ? { remoteUrl: launched.remoteUrl } : {}), readiness: launched.readiness, appReady: 'UNVERIFIED', ...(entry.live ? { live: 'ACTIVE' } : {}) });
+      // A remote HTTP artifact cannot authorize the browser APP_READY transition.
+      failOnExit(entry, launched);
+      return { ...entry.state, stop: () => stop(entry.id) };
+    } catch (error) {
+      if (!entry.stopRequested && !entry.controller.signal.aborted) await phase(entry, /^[A-Z][A-Z0-9_]+$/.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED',
+        failureMessage(error), 'error').catch(() => {});
+      if (entry.state.ownsProcesses && !entry.state.processOwner && !entry.process && !entry.spawned) entry.state = { ...entry.state, ownsProcesses: false };
+      if (error?.code === 'PROCESS_STOP_FAILED') {
+        entry.cleanupUncertain = true;
+        await setState(entry, 'FAILED', { reason: 'PROCESS_STOP_FAILED' });
+      } else if (entry.stopRequested || entry.controller.signal.aborted) {
+        await finalizeStop(entry);
+      } else {
+        await closeRoutes(entry);
+        if (entry.process) {
+          try { const result = await entry.process.stop(); requireCondition(result?.status !== 'FAILED', 'PROCESS_STOP_FAILED'); }
+          catch {
+            entry.cleanupUncertain = true;
+            await setState(entry, 'FAILED', { reason: 'PROCESS_STOP_FAILED' });
+            throw new RunnerError('PROCESS_STOP_FAILED');
+          }
+        }
+        await release(entry).catch(() => { entry.cleanupUncertain = true; });
+        await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED' });
+      }
+      throw error;
+    }
+  }
+
+  // Build → artifact (kept after the session) → device install/launch with a pid as proof.
+  async function runNative(entry, intent, { runProfile, ...context }) {
+    const { workspace, node, env: profileEnv } = context;
+    const signal = entry.controller.signal;
+    // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
+    requireCondition(!entry.linked.length || intent.sourceMode === 'local', 'NATIVE_LOCAL_REMOTE_REQUIRES_LIVE_RELOAD');
+    const liveTarget = intent.sourceMode === 'local' ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
+    const inputs = {};
+    // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
+    entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
+      steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
+      extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
+      toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
+    const live = liveTarget ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
+    const observed = !live && !entry.install && (await devices.listTargets(intent.platform).catch(() => [])).length
+      ? await startBranchObserver(entry, intent, await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }), runProfile) : null;
+    if (live) { entry.devServer = live.launched; failOnExit(entry, live.launched); }
+    // Build, install and open the app for the address the device reaches the Mac at; it runs again when that address changes.
+    const requireDevServer = () => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');
+    const settle = extra => { requireDevServer(); return entry.state.state === 'RUNNING' ? persistExtra(entry, extra) : setState(entry, 'RUNNING', extra); };
+    const buildAndLaunch = async live => {
+      const since = Date.now();
+      const inputs = await entry.nativeInputsFor(Boolean(live));
+      const buildKey = nativeBuildKey({ inputs: inputs.digest, liveAddress: live?.address ?? observed?.address });
+      const scope = [intent.repositoryId, intent.platform, intent.stage, intent.variant ?? ''].join('|');
+      const liveToken = live?.token ?? observed?.token;
+      // Two sessions that want the same binary compile it once: the second waits, then finds it recorded.
+      const receipt = await buildCache.exclusive(buildKey, signal, async () => {
+        // The server.url compiled into the app carries the session token: a recorded build with another token would open a dead address.
+        const reused = await buildCache.find(buildKey, { liveToken });
+        if (reused) {
+          await phase(entry, 'PHASE_BUILD_REUSED', inputs.byNative ? `App nativo igual ao da sessão anterior: reaproveitado (${path.basename(reused.receipt.file)}; SHA-256 conferido).`
+            : `Reaproveitando ${path.basename(reused.receipt.file)} (mesma versão do código, variáveis e passos da última compilação; SHA-256 conferido).`);
+          return reused.receipt;
+        }
+        const changed = inputs.byNative && await buildCache.hasScope(scope);
+        await phase(entry, 'PHASE_BUILD', `${changed ? 'Código nativo mudou: compilando' : 'Compilando'} ${intent.platform}${intent.variant ? ` (${intent.variant})` : ''}: passos do projeto e build nativo (a primeira vez baixa dependências do Gradle/CocoaPods).`);
+        const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
+          flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
+          profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal,
+          physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device),
+          ...(live ? { beforeCompile: () => pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) }
+            : observed ? { beforeCompile: () => embedObserver({ work: workspace, platform: intent.platform, url: observed.url }) } : {}) });
+        signal.throwIfAborted();
+        // Automatic toolchain repairs are part of the session proof (code, step and action only).
+        if (built?.repairs?.length) { entry.state = { ...entry.state, nativeRepairs: built.repairs }; await persist(entry); }
+        await phase(entry, 'PHASE_ARTIFACT', 'Coletando o artefato gerado, com SHA-256 e recibo.');
+        const collected = await artifactCollector({ root, sessionId: entry.id, work: workspace, platform: intent.platform, since,
+          prefer: intent.platform === 'android' ? '.apk' : '.app',
+          provenance: { repositoryId: intent.repositoryId, commitSha: entry.state.commitSha, planDigest: entry.state.planDigest, stage: intent.stage, variant: intent.variant } });
+        await buildCache.save(buildKey, collected, liveToken, scope);
+        return collected;
+      });
+      const artifact = { file: receipt.file, kind: receipt.kind, sha256: receipt.sha256, bytes: receipt.bytes, appId: receipt.appId, signature: receipt.signature.status };
+      entry.state = { ...entry.state, artifact };
+      await persist(entry);
+      requireDevServer();
+      const installable = ['apk', 'app'].includes(receipt.kind) && receipt.appId;
+      const targets = installable ? await devices.listTargets(intent.platform).catch(() => []) : [];
+      if (entry.install) {
+        requireCondition(installable, 'INSTALL_FILE_UNSUPPORTED');
+        requireCondition(targets.length, 'INSTALL_NO_DEVICE');
+      }
+      if (!installable || !targets.length) {
+        await setState(entry, 'RUNNING', { readiness: 'ARTIFACT_READY', appReady: 'UNVERIFIED' });
+        return { ...entry.state, stop: () => stop(entry.id) };
+      }
+      await phase(entry, 'PHASE_DEVICE', isPhysicalIos(intent.device) ? 'Conectando ao iPhone.'
+        : intent.platform === 'ios' ? 'Preparando o simulador (liga o aparelho virtual se estiver desligado).'
+          : 'Preparando o aparelho Android (liga o emulador se estiver desligado).');
+      const target = liveTarget ?? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) });
+      if (entry.install) assertInstallable(await packageReader(receipt.file), await devices.deviceFacts(intent.platform, target.id));
+      const onLocked = once(() => phase(entry, 'DEVICE_LOCKED', `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn'));
+      if (entry.install) {
+        await phase(entry, 'PHASE_INSTALL', `Instalando ${receipt.appId} em ${target.name}.`);
+        await devices.installApp(intent.platform, target.id, receipt.file, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
+        await phase(entry, 'PHASE_VALIDATE', `Abrindo ${receipt.appId} para conferir.`);
+        const warning = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked }).then(() => undefined, error => signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code));
+        await endPhase(entry);
+        const os = await devices.osVersion?.(intent.platform, target.id);
+        await settle({ installed: { at: new Date().toISOString(), appId: receipt.appId, sha256: receipt.sha256, device: { id: target.id, name: target.name, ...(os ? { os } : {}) }, ...(warning ? { warning } : {}) } });
+        return { ...entry.state, stop: () => stop(entry.id) };
+      }
+      await phase(entry, 'PHASE_INSTALL', `Instalando e abrindo ${receipt.appId} em ${target.name}.`);
+      const launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
+      await endPhase(entry);
+      entry.armReachWarning?.();
+      await entry.appObserver?.stop().catch(() => {});
+      // The app's console and network go to the session logs for as long as it runs, on every platform (one collector, three transports).
+      entry.appObserver = observeApp({ platform: intent.platform, device: target.id, appId: receipt.appId, signal: entry.controller.signal,
+        onPage: attached => { notePage(entry, attached, () => devices.stillRunning(intent.platform, target.id, receipt.appId)); for (const watcher of entry.pageWatchers ?? []) watcher(attached); },
+        record: events => { void recordObserved(entry.id, events).catch(() => {}); },
+        log: message => {
+          if (entry.state.appInspector) entry.state = { ...entry.state, appInspector: undefined };
+          void phase(entry, 'PHASE_APP_OBSERVE', message).catch(() => {});
+        },
+        onUnavailable: async reason => {
+          const say = (code, message, severity) => phase(entry, code, message, severity).catch(() => {});
+          // With Live Reload the route already records the app's console and network: the inspector only adds detail, and nothing is asked of the device.
+          const viaRoute = Boolean(entry.liveProxy);
+          if (reason === 'no-page') await say('APP_INSPECTOR_WAITING', viaRoute && entry.liveProxy.requests() === 0
+            ? 'O app abriu no iPhone, mas a tela dele ainda não carregou: o iPhone ainda não alcançou o Mac. O Runner continua tentando e registra o console e a rede assim que carregar.'
+            : 'O app abriu no iPhone, mas a tela dele ainda não carregou. O Runner continua tentando e registra o console e a rede assim que carregar.', 'info');
+          else if (viaRoute) return;
+          else if (reason === 'not-debuggable') await say('APP_WEBVIEW_NOT_DEBUGGABLE', 'O app está aberto, mas a tela dele não aceita depuração: o console e a rede dele não são registrados.', 'warn');
+          else if (reason === 'no-app' && (await devices.stillRunning(intent.platform, target.id, receipt.appId).catch(() => false))) {
+            entry.state = { ...entry.state, appInspector: 'NOT_LISTED' };
+            await say('APP_INSPECTOR_NOT_LISTED', 'O iPhone não listou este app para leitura do console e da rede. Se o Inspetor Web estiver desligado, ligue em Ajustes → Apps → Safari → Avançado; o registro começa sozinho assim que o app aparecer.', 'warn');
+          } else if (reason === 'cable') await say('APP_INSPECTOR_NEEDS_CABLE', 'O console e a rede deste app chegam pelo Runner. Para ver Elementos e Fontes do inspetor, conecte o iPhone ao Mac com cabo USB: eles aparecem sozinhos assim que conectar.', 'warn');
+          else if (reason === 'no-app') await say('APP_INSPECTOR_WAITING', 'O app não está aberto no iPhone: o console e a rede dele são registrados assim que abrir.', 'info');
+          else await say('APP_INSPECTOR_UNREACHABLE', 'Não foi possível abrir a conexão do Mac com o Inspetor Web do iPhone. O Runner continua tentando: confira se o iPhone está desbloqueado e conectado ao Mac.', 'warn');
+        } });
+      // A Live Reload app loads from this Mac and dies with the session; a Branch app is self-contained and stays open on the device.
+      entry.process = { stop: async () => { if (live) await devices.terminateApp(intent.platform, target.id, receipt.appId); return entry.devServer?.stop() ?? { status: 'STOPPED' }; } };
+      // A screenshot shows what the app rendered; failing to capture it does not fail the launch.
+      const screen = await ownedPath(root, `artifacts/${entry.id}/screen.png`);
+      let readable = false;
+      const captured = await captureRendered(() => devices.screenshot(intent.platform, target.id, screen).then(() => readFile(screen)).then(png => { readable = true; return png; }), signal, renderCheck);
+      // The screen is the proof of a boot that failed: a capture that stays blank. A console error alone says nothing of it, and a device that cannot be captured proves nothing.
+      if (readable && !captured) await phase(entry, 'APP_SCREEN_NOT_RENDERED', `${errorMessages.APP_SCREEN_NOT_RENDERED}${entry.lastConsoleCause ? ` Último erro do console: ${entry.lastConsoleCause}.` : ''}`, 'warn');
+      // No screenshot exists on a physical device: the WebView reaching the dev server through the session's route is the proof.
+      if (entry.liveProxy && !entry.liveProxy.requests()) {
+        await phase(entry, 'PHASE_FIRST_REQUEST', 'Aguardando o app abrir a primeira tela (até 1 minuto).');
+        for (const end = Date.now() + firstScreenMs; !entry.liveProxy.requests() && Date.now() < end;) await delay(1000, undefined, { signal });
+        await endPhase(entry);
+        // Never silent: the app did not ask for its first screen, and the last thing it said is the likeliest reason.
+        if (!entry.liveProxy.requests()) {
+          await persistExtra(entry, { liveIssue: LIVE_RELOAD_CODES.noFirstScreen });
+          watchLateFirstScreen(entry, Date.now());
+        }
+        if (!entry.liveProxy.requests()) await phase(entry, 'APP_FIRST_SCREEN_TIMEOUT', `O app não abriu a primeira tela em 1 minuto.${entry.lastConsoleError ? ` Último erro do console: ${entry.lastConsoleError}` : ' O console do app não registrou erro.'}`, 'warn');
+      }
+      if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false) throw new RunnerError('APP_CRASHED');
+      const os = await devices.osVersion?.(intent.platform, target.id);
+      await settle({ readiness: 'APP_LAUNCHED', appReady: 'UNVERIFIED', appStatus: 'OPEN',
+        device: { id: target.id, name: target.name, ...(os ? { os } : {}), ...(launched.profile ? { profile: launched.profile } : {}) }, pid: launched.pid, ...(captured ? { screenshot: screen } : {}),
+        ...(live ? { live: 'ACTIVE', serverUrl: live.launched.serverUrl, port: live.launched.port, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}),
+          ...(entry.remoteProxies?.length ? { remoteRequests: remoteRequests(entry) } : {}) } : {}) });
+      // Closing the app or unplugging the device is the person's: the session says so with what the device reports and closes nothing.
+      entry.appMonitor?.stop();
+      if (devices.appStatus) entry.appMonitor = monitorApp({ probe: () => devices.appStatus(intent.platform, target.id, receipt.appId),
+        active: () => ['RUNNING', 'APP_READY'].includes(entry.state.state) && !entry.stopRequested, intervalMs: appMonitorMs, onChange: status => reportAppStatus(entry, status) });
+      return { ...entry.state, stop: () => stop(entry.id) };
+    };
+    const started = await buildAndLaunch(live);
+    if (live && entry.rebindRoutes) entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs,
+      isBusy: () => entry.recovering || !['RUNNING', 'APP_READY'].includes(entry.state.state),
+      onLost: () => entry.noteReach('info', 'DEVICE_HOST_LOST', errorMessages.DEVICE_HOST_LOST),
+      onChange: async (next, { wasLost }) => {
+        if (entry.stopRequested) return;
+        if (entry.remoteProxies?.length) { await entry.noteReach('warn', 'DEVICE_HOST_CHANGED', errorMessages.DEVICE_HOST_CHANGED); return; }
+        entry.recovering = true;
+        try {
+          await phase(entry, 'NETWORK_CHANGED', 'A rede do computador mudou; ajustando o app para o novo endereço.');
+          const moved = hostKey(next) !== hostKey(entry.hostChoice);
+          const fresh = await entry.rebindRoutes(next);
+          if (moved || wasLost) await buildAndLaunch({ ...live, ...fresh });
+          await phase(entry, 'NETWORK_CHANGED', 'O app já usa o novo endereço do computador.');
+        } catch (error) {
+          await entry.noteReach('warn', 'DEVICE_HOST_RECOVERY_FAILED', `O Runner não conseguiu ajustar o app ao novo endereço do computador: ${failureMessage(error)}`);
+        } finally { entry.recovering = false; }
+      } });
+    return started;
+  }
+
+  async function start(input, { planDigest, id = randomUUID(), signal, install = false, onPhase } = {}) {
+    checkRoot();
+    if (env === process.env) await detectSystemProxy();
+    requireCondition(input && typeof input === 'object' && !Array.isArray(input) &&
+      typeof input.repositoryId === 'string' && isStageName(input.stage) &&
+      ['web', 'android', 'ios'].includes(input.platform) && sessionName.test(id) && digest.test(planDigest) &&
+      Object.keys(input).every(key =>
+        ['repositoryId', 'stage', 'platform', 'variant', 'sourceMode', 'ref', 'branchSide', 'device', 'androidUser', 'links'].includes(key)), 'COMMAND_INVALID');
+    requireCondition(input.links === undefined || (Array.isArray(input.links) && input.links.length <= 16 && input.links.every(link => typeof link?.repositoryId === 'string' && ['local', 'ref'].includes(link.sourceMode) && (link.sourceMode === 'ref' ? typeof link.ref === 'string' && link.ref !== '' : link.ref === undefined))), 'COMMAND_INVALID');
+    // Snapshot prevents a caller mutating the RunIntent during asynchronous work.
+    const intent = JSON.parse(JSON.stringify(input));
+    signal?.throwIfAborted();
+    const first = await planner(intent, { root, env, secretBridge });
+    signal?.throwIfAborted();
+    const proof = validatePlan(first, intent, planDigest);
+    requireCondition(!sessions.has(id), 'RUNNER_BUSY');
+    await mkdir(await ownedPath(root, 'sessions'), { recursive: true, mode: 0o700 });
+    const sessionRoot = await ownedPath(root, `sessions/${id}`);
+    try { await mkdir(sessionRoot, { mode: 0o700 }); }
+    catch (error) { if (error.code === 'EEXIST') throw new RunnerError('RUNNER_BUSY'); throw error; }
+    await mkdir(path.join(sessionRoot, 'receipts'), { mode: 0o700 });
+    const entry = { id, root: sessionRoot, controller: new AbortController(), writes: Promise.resolve(),
+      reservation: null, process: null, stopRequested: false, closing: null, install, onPhase,
+      state: { schemaVersion: 3, owner: OWNER, id, repositoryId: intent.repositoryId, ...(install ? { install: true } : {}), ownsProcesses: false,
+        stage: intent.stage, platform: intent.platform, variant: intent.variant,
+        // Known from the first state, so a start that fails early still says which way it was started.
+        sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}),
+        // What "Rodar de novo" repeats; the intent holds choices only, never config values.
+        intent: Object.fromEntries(['repositoryId', 'stage', 'platform', 'variant', 'sourceMode', 'ref', 'branchSide', 'device', 'androidUser', 'links']
+          .filter(key => intent[key] !== undefined).map(key => [key, intent[key]])),
+        createdAt: new Date().toISOString(), commitSha: proof.commitSha,
+        planDigest, state: 'READY', readiness: 'UNVERIFIED', appReady: 'UNVERIFIED',
+        updatedAt: new Date().toISOString() } };
+    sessions.set(id, entry);
+    const abort = () => { entry.stopRequested = true; entry.controller.abort(); };
+    signal?.addEventListener('abort', abort, { once: true });
+    entry.detach = () => signal?.removeEventListener('abort', abort);
+    try {
+      await persist(entry);
+      await setState(entry, 'STARTING');
+      entry.control = await startControl(entry, () => stop(id).catch(() => {}));
+      if (signal?.aborted) abort();
+      entry.startPromise = run(entry, intent, proof).finally(async () => {
+        if (['STOPPED', 'FAILED'].includes(entry.state.state)) await closeControl(entry);
+      });
+      return await entry.startPromise;
+    } catch (error) {
+      if (!entry.startPromise) {
+        // The original error is what the user must see: cleanup failures and an invalid READY->FAILED must not replace it.
+        try {
+          await closeControl(entry);
+          if (entry.state.state === 'STARTING') await setState(entry, 'FAILED', { reason: 'SESSION_START_FAILED' });
+        } catch { /* Best effort; the session is released below either way. */ }
+        finally { sessions.delete(id); entry.detach(); }
+      }
+      throw error;
+    }
+  }
+
+  async function stop(id) {
+    const entry = sessions.get(id);
+    requireCondition(entry, 'SESSION_NOT_FOUND');
+    entry.stopRequested = true;
+    entry.controller.abort();
+    if (entry.startPromise) await entry.startPromise.catch(() => {});
+    if (entry.exitCleanup) {
+      await entry.exitCleanup;
+      if (entry.state.state === 'FAILED' && !entry.cleanupUncertain) return entry.state;
+    }
+    return finalizeStop(entry);
+  }
+
+  /** Reads the real processes of a session left uncertain; when they are gone it finishes the stop. Nothing is killed here. */
+  async function verify(id) {
+    const entry = sessions.get(id);
+    requireCondition(entry, 'SESSION_NOT_FOUND');
+    if (!isUncertain(entry.state) || !await processesGone(entry.state)) return entry.state;
+    entry.cleanupUncertain = true;
+    return finalizeStop(entry);
+  }
+
+  /**
+   * Builds the Branch and installs it on the device, with no observer, route or session left: the same build and install as a session, then the workspace goes away
+   * and the app stays on the device, complete and independent of the Runner.
+   */
+  async function installBranch(input, options) {
+    requireCondition(input?.sourceMode === 'ref' && input.platform !== 'web', 'INSTALL_BRANCH_REQUIRED');
+    const started = await start(input, { ...options, install: true });
+    // The app is already on the device: a failed cleanup is a warning about what is left behind, not a failed install.
+    const stopped = await stop(started.id).catch(() => null);
+    const installed = started.installed && !stopped ? { ...started.installed, cleanupFailed: true } : started.installed;
+    return { id: started.id, installed, commitSha: started.commitSha, ...(started.appVersion ? { appVersion: started.appVersion } : {}), state: stopped?.state ?? 'STOP_FAILED' };
+  }
+
+  // App shutdown: stop every live session so no detached dev server outlives the core.
+  async function stopAll() {
+    const live = [...sessions.values()].filter(entry => !['STOPPED', 'FAILED'].includes(entry.state.state));
+    const stopped = await Promise.allSettled(live.map(entry => stop(entry.id)));
+    const resolver = await dnsFallback; dnsFallback = null; await resolver?.stop().catch(() => {});
+    return stopped;
+  }
+
+  // The browser probe runs in Electron main; only a Host dev server (HTTP_READY) can become APP_READY.
+  async function markAppReady(id, { ready, errors = [], warnings = [] } = {}) {
+    const entry = sessions.get(id);
+    requireCondition(entry, 'SESSION_NOT_FOUND');
+    if (entry.state.state !== 'RUNNING' || entry.state.readiness !== 'HTTP_READY') return { ...entry.state };
+    if (ready === true) await setState(entry, 'APP_READY', { appReady: 'VERIFIED', appWarnings: warnings.slice(0, 20).map(String) });
+    else {
+      entry.state = { ...entry.state, appReady: 'FAILED', appReadyErrors: errors.slice(0, 5).map(String), updatedAt: new Date().toISOString() };
+      await persist(entry);
+    }
+    return { ...entry.state };
+  }
+
+  // What the app printed and requested while the person used it in the Runner's browser window, kept in the session logs.
+  /** An app stuck on its splash says why in its console: a native plugin that the installed app does not have, or a failed bootstrap. Each is explained once, as a warning of the session, with the action. */
+  async function explainBootFailure(entry, log) {
+    if (log.severity === 'error' || log.severity === 'fatal') { entry.lastConsoleError = String(log.message).slice(0, 240); entry.lastConsoleCause = consoleCause(log); }
+    const warning = bootWarning(log, (entry.bootWarned ??= new Set()));
+    if (warning) await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: warning.code, message: warning.message, ts: new Date().toISOString() });
+  }
+
+  /** What the page script reports through the route: all of it while no inspector is attached, and only the requests the inspector did not see once one is (what a native bridge sends never crosses the WebView's network). */
+  function routed(entry, events) {
+    // Where the page is never reaches the inspector as an http request: it always counts.
+    const locations = events.filter(event => event?.kind === 'location');
+    if (locations.length) void recordObserved(entry.id, locations, { viaRoute: true }).catch(() => {});
+    if (!entry.appObserver?.page?.()) { void recordObserved(entry.id, events).catch(() => {}); return; }
+    entry.routeHttp ??= createRouteHttp({ ...routeHttpOptions });
+    void entry.routeHttp.unseen(events).then(fresh => fresh.length ? recordObserved(entry.id, fresh, { viaRoute: true }) : undefined).catch(() => {});
+  }
+
+  async function recordObserved(id, events = [], { viaRoute = false } = {}) {
+    const entry = sessions.get(id);
+    requireCondition(entry, 'SESSION_NOT_FOUND');
+    if (!viaRoute && entry.appObserver?.page?.()) (entry.routeHttp ??= createRouteHttp({ ...routeHttpOptions })).inspector(events);
+    if (['STOPPED', 'FAILED'].includes(entry.state.state)) { await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined; return; }
+    entry.observeStore ??= sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
+    const unresolved = new Map();
+    for (const event of events.slice(0, 500)) {
+      // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
+      if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
+      const log = observedLog(event);
+      if (!log) continue;
+      const logId = newEventId();
+      if (log.channel === 'http') await saveRequest(entry.root, logId, requestRecord(event), { requestBody: bodyBuffer(event.requestBody), responseBody: bodyBuffer(event.responseBody) }).catch(() => {});
+      await entry.observeStore.append({ ...log, id: logId, ts: log.ts ?? new Date().toISOString() }).catch(() => {});
+      if (log.channel === 'console') await explainBootFailure(entry, log).catch(() => entry.observeStore?.append({ channel: 'runner', severity: 'warn', code: 'BOOT_EXPLANATION_FAILED', message: 'O Runner não conseguiu analisar o erro do app ao iniciar; o erro continua nos logs do app.', ts: new Date().toISOString() }).catch(() => {}));
+      const hostname = event.kind === 'http' && event.failed === true ? (() => { try { return new URL(event.url).hostname; } catch { return ''; } })() : '';
+      if (hostname && !(entry.dnsWarned ??= new Set()).has(hostname) && (entry.dnsTries ??= new Map()).get(hostname) !== 2 && unresolved.size < 8) unresolved.set(hostname, event);
+    }
+    // A name the DNS did not know and the public internet does: one warning per host, checked side by side and only a couple of times.
+    await Promise.all([...unresolved].map(async ([hostname, event]) => {
+      entry.dnsTries.set(hostname, (entry.dnsTries.get(hostname) ?? 0) + 1);
+      const warning = await dnsFailureWarning(event).catch(() => null);
+      if (!warning) return;
+      entry.dnsWarned.add(hostname);
+      await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'APP_HOST_UNRESOLVED', message: warning.message, ts: new Date().toISOString() }).catch(() => {});
+    }));
+  }
+
+  return { start, installBranch, stop, verify, stopAll, relink, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
+    /** Hears the app's WebView page attach and drop (it restarts); returns the way to stop listening. */
+    watchPage(id, watcher) { const entry = sessions.get(id); if (!entry) return () => {}; (entry.pageWatchers ??= new Set()).add(watcher); return () => entry.pageWatchers.delete(watcher); },
+    get(id) {
+      const entry = sessions.get(id);
+      return entry?.state && { ...entry.state, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}), ...(entry.remoteProxies?.length ? { remoteRequests: remoteRequests(entry) } : {}) };
+    } };
+}

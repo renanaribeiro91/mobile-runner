@@ -1,0 +1,162 @@
+# Mobile Runner
+
+Aplicativo para rodar projetos Angular, Ionic e Capacitor no navegador, no emulador ou aparelho Android e no iPhone ou Simulator. Cada execução roda isolada, em uma sessão, a partir de uma branch ou com Live Reload da sua pasta.
+
+Para quem desenvolve os apps da empresa e precisa testar uma branch sem configurar o ambiente à mão.
+
+## O que ele faz
+
+- Roda o projeto por ambiente, variante e plataforma: navegador, Android e iPhone.
+- Live Reload: o app atualiza enquanto você edita os arquivos da sua pasta.
+- Roda vários projetos juntos. Por exemplo, um micro-frontend local dentro do app principal, quando o outro projeto compatível está rodando.
+- Mostra os logs da sessão: build, console do app e rede, como no DevTools. Você filtra por origem e nível.
+- Instala o que falta quando consegue: Node do projeto, Android SDK, emulador, CocoaPods e runtime do Simulator.
+- Corrige sozinho as falhas conhecidas e registra o que fez no log da sessão.
+- Permite que o Claude inicie sessões, leia logs, abra requisições e valide uma história. Veja [Usar com o Claude](docs/guias/claude.md).
+
+## Requisitos
+
+- Instalador (`scripts/install.sh`): macOS, em Apple Silicon ou Intel, com as Ferramentas de Linha de Comando do Xcode.
+- Node.js LTS.
+- VPN da empresa, para acessar o registro npm.
+
+O que roda em cada sistema:
+
+- macOS: navegador, Android, iPhone e Simulator.
+- Windows e Linux: navegador e Android. iPhone e Simulator existem só no macOS, porque dependem do Xcode.
+
+A validação em máquina real foi feita só no macOS. Para Windows e Linux, os caminhos e comandos de cada sistema são conferidos por testes, sem execução em máquina real, e não há instalador para eles.
+
+Veja [Ferramentas deste computador](docs/guias/pre-requisitos.md).
+
+## Instalar
+
+```bash
+git clone URL_DO_REPOSITORIO mobile-runner   # troque URL_DO_REPOSITORIO pelo endereço do repositório do Mobile Runner
+cd mobile-runner
+scripts/install.sh
+```
+
+O script:
+
+1. Confere macOS, Xcode, Git, Node e a versão exigida pelo projeto.
+2. Instala as dependências com `npm ci`.
+3. Compila o app nesta máquina.
+4. Instala o app em `~/Applications/Mobile Runner.app`.
+5. Guarda a instalação em `~/.mobile-runner`. Só o arquivo `install.json` é escrito ali pela instalação.
+
+Mantenha a pasta do clone. As atualizações vêm dela.
+
+Para instalar de novo, rode `scripts/install.sh` outra vez, de dentro da pasta.
+
+Sem VPN, rode com o servidor público: `MR_NPM_REGISTRY=https://registry.npmjs.org/ scripts/install.sh`.
+
+## Atualizar
+
+Quando uma nova versão é publicada, o app mostra **Atualizar**. Ao clicar, ele compila a versão em segundo plano e reinicia.
+
+A versão anterior é apagada ao concluir a atualização; para ter outra versão, instale-a pelo instalador.
+
+## Primeiros passos
+
+1. Abra o Mobile Runner.
+2. Cadastre o projeto: escolha a pasta. O cadastro guarda a pasta, o nome e a branch padrão.
+3. Veja a configuração do projeto na aba **Configuração**.
+4. Abra **Nova sessão**, escolha o ambiente, a variante e a plataforma, e clique em **Iniciar**.
+
+Guias: [Primeiros passos](docs/guias/primeiros-passos.md), [Cadastrar projeto](docs/guias/cadastrar-projeto.md), [Escolher ambiente](docs/guias/ambientes.md), [Executar no navegador](docs/guias/navegador.md).
+
+## Configurar um projeto
+
+Cada projeto tem uma configuração: o arquivo `.mobile-runner.json`, na raiz da branch. Ele descreve os ambientes e, para cada um, o script de cada plataforma. O que está escrito no arquivo é o que roda.
+
+Você pode escrever o arquivo à mão ou montá-lo na aba **Configuração** do Runner. As duas formas geram o mesmo arquivo. Ao salvar pelo Runner, o arquivo é gravado na pasta do projeto. Commit e push são seus.
+
+Exemplo mínimo:
+
+```json
+{
+  "schemaVersion": 3,
+  "environments": {
+    "dev": { "name": "Desenvolvimento", "web": { "scripts": ["start"], "port": 4200 } },
+    "prod": { "name": "Produção", "android": { "scripts": ["build:prod"], "flavor": "producao" } }
+  }
+}
+```
+
+- Os comandos são scripts do `package.json` da versão escolhida. A tela lista esses scripts.
+- `variables` lista só os nomes. Os valores são preenchidos no Runner, por ambiente, na aba **Variáveis** do projeto (à mão ou com **Importar .env**), e ficam no cofre do Runner.
+- `provides` e `requires` ligam projetos. **Rodar do seu código**, em **Nova sessão**, roda o projeto ligado junto, ou reaproveita o que já está rodando.
+- Propriedade desconhecida é erro. O Runner mostra a linha e a correção.
+
+Guia completo: [Configurar o projeto](docs/guias/arquivo-do-projeto.md). Todas as chaves: [Referência do arquivo do projeto](docs/referencia/contrato-do-projeto.md).
+
+## Usar com o Claude
+
+1. Abra **Agentes** no Runner.
+2. Clique em **Conectar**. O estado muda para **Conectado**.
+3. Em uma conversa nova do Claude Code, peça, por exemplo, "liste os projetos do Mobile Runner".
+
+O Claude opera o Runner pelas ferramentas:
+
+- `session_plan`: confere o que falta para iniciar uma sessão.
+- `session_start`: inicia uma sessão.
+- `session_summary`: mostra estado, prontidão, contagens, últimos erros e requisições com status 400 ou mais.
+- `session_logs`: lê os logs, com filtros.
+- `session_request`: abre uma requisição completa.
+- `session_screenshot`: tira um print da sessão.
+- `session_stop`: para a sessão.
+
+O Claude só opera o Runner enquanto o app está aberto. Guia: [Usar com o Claude](docs/guias/claude.md).
+
+## Para quem mantém o Runner
+
+Desenvolvimento:
+
+```bash
+npm ci
+npm run dev
+```
+
+Verificações:
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:integration
+npm run test:ui
+npm run build
+```
+
+Publicar uma versão:
+
+```bash
+npm run release
+```
+
+Use `-- --minor` ou `-- --major` para subir outra parte da versão. Use `-- --dry-run` para ver o que seria feito, sem alterar nada. Quando os testes já rodaram e você só quer publicar, use `npm run release:skip-tests`: confere o mesmo, mas pula o `test`.
+
+Antes, escreva `release-notes.md` na raiz com o que muda para quem usa: só os títulos `### Novidades` e `### Correções` e itens `- ` curtos (até 160 caracteres), em linguagem de produto. São essas notas que aparecem em "O que mudou" no aviso de atualização e no `CHANGELOG.md`; o assunto dos commits nunca vira nota. A release se recusa a publicar sem o arquivo ou fora do formato, e o remove no commit da versão.
+
+Antes de publicar, o script confere se a árvore está limpa e se a branch está igual ao remoto. Roda `typecheck`, `test` e `build`. Depois cria o commit `release: vX.Y.Z`, a tag anotada `vX.Y.Z` e envia o commit e a tag ao remoto, em um único push.
+
+Guias de desenvolvimento: [Desenvolvimento](docs/desenvolvimento.md). Regras para agentes: [AGENTS.md](AGENTS.md).
+
+## Documentação
+
+- [Índice da documentação](docs/README.md)
+- Começar: [Primeiros passos](docs/guias/primeiros-passos.md), [Instalar e atualizar](docs/guias/instalar-e-atualizar.md), [Ferramentas deste computador](docs/guias/pre-requisitos.md)
+- Projetos: [Cadastrar projeto](docs/guias/cadastrar-projeto.md), [Arquivo do projeto](docs/guias/arquivo-do-projeto.md), [Projetos ligados](docs/guias/projetos-ligados.md)
+- Rodar e acompanhar: [Live Reload](docs/guias/live-reload.md), [Navegador](docs/guias/navegador.md), [Android](docs/guias/android.md), [iPhone e simulador](docs/guias/iphone-e-simulator.md), [Sessões](docs/guias/sessoes-e-aparelhos.md)
+- Referência: [Contrato do projeto](docs/referencia/contrato-do-projeto.md), [CLI](docs/referencia/cli.md)
+
+## Problemas comuns
+
+- **"Falta uma ferramenta necessária."** Veja **Ajustes** e as [ferramentas deste computador](docs/guias/pre-requisitos.md). Verifique de novo depois de corrigir.
+- **"O Node que o projeto usa não está instalado."** Clique em **Instalar Node** em **Ajustes**.
+- **"Não foi possível acessar o registro npm."** Confira a rede ou a VPN e tente de novo.
+- **"O registro npm pede acesso."** Informe o token em **Ajustes**, em **Download das dependências (npm)**.
+- **"O projeto mudou depois da verificação."** Volte a **Nova sessão** e clique em **Iniciar** de novo.
+
+Lista completa, com o que verificar em cada caso: [Resolver problemas](docs/guias/problemas.md).

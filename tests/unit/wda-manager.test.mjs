@@ -1,0 +1,317 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fixture } from '../helpers.mjs';
+import { createWdaManager, deviceFailure, reasonOf } from '../../src/infrastructure/control/wda-manager.mjs';
+import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
+import { createControlRegistry } from '../../src/application/device-controls.mjs';
+
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const read = file => readFile(file, 'utf8').catch(() => '');
+const until = async (check, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await check()) return true; await new Promise(resolve => setTimeout(resolve, 25)); } return false; };
+
+/**
+ * A real executable standing in for xcodebuild: it logs its arguments, answers -version, writes an xctestrun where `-derivedDataPath` says,
+ * and for test-without-building runs a real HTTP server on the port the manager chose (TEST_RUNNER_USE_PORT), on the address it asked for (TEST_RUNNER_USE_IP).
+ */
+async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '' } = {}) {
+  const root = await fixture(t), bin = path.join(root, 'bin');
+  await mkdir(bin);
+  const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
+  await writeFile(path.join(root, 'server.mjs'), `import http from 'node:http'; import { writeFileSync } from 'node:fs';
+const [port, host] = process.argv.slice(2); writeFileSync(${JSON.stringify(listener)}, host + ':' + port);
+http.createServer((request, response) => { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ value: { ready: ${ready}, build: { version: '17.2.1' } } })); }).listen(Number(port), host);`);
+  const script = `#!/bin/sh
+echo "$@" >> ${JSON.stringify(log)}
+if [ "$1" = "-version" ]; then ${versionFails ? 'echo "xcode-select: error: tool xcodebuild requires Xcode" >&2; exit 1' : `echo "Xcode 26.5"; echo "Build version ${build}"; exit 0`}; fi
+if [ "$1" = "build-for-testing" ]; then
+  ${buildSeconds ? `sleep ${buildSeconds}` : ''}
+  ${failBuild ? `echo "${failBuild}" >&2; exit 65` : ''}
+  while [ $# -gt 0 ]; do if [ "$1" = "-derivedDataPath" ]; then dd="$2"; fi; shift; done
+  mkdir -p "$dd/Build/Products"; echo plist > "$dd/Build/Products/WebDriverAgentRunner_iphonesimulator26.5.xctestrun"; exit 0
+fi
+${launchFails ? `if [ "$1" = "test-without-building" ]; then echo "${launchFails}" >&2; exit 70; fi` : ''}
+if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}; exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$TEST_RUNNER_USE_PORT" "$TEST_RUNNER_USE_IP"; fi
+`;
+  await writeFile(path.join(bin, 'xcodebuild'), script); await chmod(path.join(bin, 'xcodebuild'), 0o755);
+  const xcrunLog = path.join(root, 'xcrun.log');
+  await writeFile(path.join(bin, 'xcrun'), `#!/bin/sh\necho "$@ alive=$(kill -0 $(cat ${JSON.stringify(pidFile)} 2>/dev/null) 2>/dev/null && echo yes || echo no)" >> ${JSON.stringify(xcrunLog)}\n`); await chmod(path.join(bin, 'xcrun'), 0o755);
+  const source = path.join(root, 'wda-source');
+  const install = async () => { await mkdir(source, { recursive: true }); return { source }; };
+  const make = (extra = {}) => createWdaManager({ udid: 'UDID-1', root: path.join(root, 'wda'), install, xcodebuild: path.join(bin, 'xcodebuild'), xcrun: path.join(bin, 'xcrun'), launchTimeoutMs: 60000, ...extra });
+  return { root, log, listener, pidFile, xcrunLog, source, make,
+    builds: async () => (await read(log)).split('\n').filter(line => line.startsWith('build-for-testing')) };
+}
+
+test('compila uma vez sem assinatura para qualquer Simulador, abre na porta livre só em loopback e entrega o cliente', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make(); t.after(() => manager.stop());
+  const client = await manager.ready();
+  assert.equal(manager.state(), 'ready');
+  const [build] = await tc.builds();
+  assert.match(build, new RegExp(`-project ${tc.source}/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination generic/platform=iOS Simulator -derivedDataPath ${tc.root}/wda/17.2.1/build-17F42 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= GCC_TREAT_WARNINGS_AS_ERRORS=0`));
+  const launch = (await read(tc.log)).split('\n').find(line => line.startsWith('test-without-building'));
+  assert.match(launch, /-xctestrun .*\.xctestrun -destination id=UDID-1$/);
+  assert.equal(await read(tc.listener), `127.0.0.1:${client.port}`, 'o WDA escuta só em loopback, na porta que o Runner escolheu');
+  assert.equal((await client.status()).ready, true);
+});
+
+test('o build fica em cache por versão do Xcode: segunda sessão não compila de novo; Xcode novo compila de novo', async t => {
+  const first = await toolchain(t);
+  const a = first.make(); await a.ready(); await a.stop();
+  const b = first.make(); t.after(() => b.stop());
+  await b.ready();
+  assert.equal((await first.builds()).length, 1);
+  const updated = await toolchain(t, { build: '17G99' });
+  const c = updated.make({ root: path.join(first.root, 'wda') }); t.after(() => c.stop());
+  await c.ready();
+  assert.equal((await updated.builds()).length, 1, 'outro Xcode, outra pasta de build');
+});
+
+test('dois Simuladores compilando ao mesmo tempo dividem um build só', async t => {
+  const tc = await toolchain(t, { buildSeconds: 1 });
+  const one = tc.make({ udid: 'UDID-1' }), two = tc.make({ udid: 'UDID-2' });
+  t.after(() => Promise.all([one.stop(), two.stop()]));
+  await Promise.all([one.ready(), two.ready()]);
+  assert.equal((await tc.builds()).length, 1);
+});
+
+test('falha de compilação vira WDA_BUILD_FAILED com a linha do erro, sem o caminho da máquina; nada fica em cache', async t => {
+  const tc = await toolchain(t, { failBuild: '/Users/someone/Library/WebDriverAgent/Foo.m:10:3: error: no such module Foo' });
+  const manager = tc.make({ retryAfterMs: 0 });
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_BUILD_FAILED' && error.details.reason === 'Foo.m:10:3: error: no such module Foo');
+  assert.equal(manager.state(), 'failed');
+  await assert.rejects(manager.ready(), { code: 'WDA_BUILD_FAILED' });
+  assert.equal((await tc.builds()).length, 2, 'passado o intervalo, tenta compilar de novo (nada ficou marcado como pronto)');
+});
+
+test('depois de uma falha, chamadas seguidas não recompilam em laço: o erro vem na hora até o intervalo passar', async t => {
+  const tc = await toolchain(t, { failBuild: 'error: boom' });
+  const manager = tc.make({ retryAfterMs: 60000 });
+  await assert.rejects(manager.ready(), { code: 'WDA_BUILD_FAILED' });
+  await assert.rejects(manager.ready(), { code: 'WDA_BUILD_FAILED' });
+  await assert.rejects(manager.ready(), { code: 'WDA_BUILD_FAILED' });
+  assert.equal((await tc.builds()).length, 1);
+});
+
+test('sem Xcode (só as ferramentas de linha de comando) é TOOLCHAIN_MISSING, sem tentar compilar', async t => {
+  const tc = await toolchain(t, { versionFails: true });
+  await assert.rejects(tc.make().ready(), error => error.code === 'TOOLCHAIN_MISSING' && error.details.tool === 'xcode');
+  assert.equal((await tc.builds()).length, 0);
+});
+
+test('compilando por mais tempo que a espera, quem pede ouve em que passo está, e a preparação continua', async t => {
+  const tc = await toolchain(t, { buildSeconds: 1 });
+  const manager = tc.make({ waitMs: 100 }); t.after(() => manager.stop());
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_UNAVAILABLE' && /sendo compilado pela primeira vez/.test(error.details.reason));
+  assert.equal(manager.state(), 'building');
+  assert.match(manager.reason(), /compilado/);
+  assert.ok(await until(() => manager.state() === 'ready'), 'a compilação seguiu sozinha e o WDA abriu');
+  assert.ok((await manager.ready()).port > 0);
+});
+
+test('parar fecha a sessão do WDA e o app do agente antes de derrubar o xcodebuild, para o SpringBoard do Simulador não cair', async t => {
+  const tc = await toolchain(t);
+  const closedWhileAlive = [];
+  const manager = tc.make({ clientOf: options => { const client = createWdaClient(options); const close = client.close; client.close = async () => { closedWhileAlive.push(alive(Number(await read(tc.pidFile)))); return close(); }; return client; } });
+  await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  await manager.stop();
+  assert.deepEqual(closedWhileAlive, [true], 'a sessão do WDA fecha com o xcodebuild ainda vivo');
+  assert.match(await read(tc.xcrunLog), /simctl terminate UDID-1 com\.facebook\.WebDriverAgentRunner\.xctrunner alive=yes/);
+  assert.ok(await until(() => !alive(pid)));
+});
+
+test('parar um iPhone de verdade pede ao aparelho que feche o app do agente, com o pacote assinado do Runner', async t => {
+  const tc = await toolchain(t);
+  const asked = [];
+  const manager = tc.make({ device: { hardwareUdid: 'HW', arch: 'arm64', team: 'TEAM1', bundleId: 'dev.mobilerunner.wda.team1', forward: async port => ({ port, close: async () => {} }) }, terminateOnDevice: async bundleId => { asked.push(bundleId); } });
+  await manager.ready();
+  await manager.stop();
+  assert.deepEqual(asked, ['dev.mobilerunner.wda.team1.xctrunner']);
+});
+
+test('parar derruba o processo do WDA, pede ao Simulador que feche o app do agente e mantém o build', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make();
+  await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  assert.ok(alive(pid));
+  await manager.stop();
+  assert.ok(await until(() => !alive(pid)), 'o processo do WDA terminou');
+  assert.match(await read(tc.xcrunLog), /simctl terminate UDID-1 com\.facebook\.WebDriverAgentRunner\.xctrunner/);
+  assert.equal(manager.state(), 'idle');
+});
+
+test('o agente que morre com a sessão aberta é aberto de novo no próximo pedido, sem ficar com o cliente morto', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make(); t.after(() => manager.stop());
+  const first = await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  process.kill(pid);
+  assert.ok(await until(() => manager.state() === 'idle'), 'o gerenciador percebeu que o agente caiu');
+  const second = await manager.ready();
+  assert.notEqual(second, first);
+  assert.equal((await second.status()).ready, true);
+  assert.notEqual(Number(await read(tc.pidFile)), pid, 'abriu outro processo');
+  assert.equal((await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length, 2);
+});
+
+test('o fim da sessão e o desligar do núcleo derrubam o processo do WDA no aparelho, como o registro de controles faz', async t => {
+  const tc = await toolchain(t);
+  const managers = new Map();
+  const controls = createControlRegistry({ open: id => { const wda = tc.make(); managers.set(id, wda); return { control: wda, close: () => wda.stop() }; } });
+  await controls.of('sessao-1').ready();
+  const first = Number(await read(tc.pidFile));
+  assert.ok(alive(first));
+  await controls.drop('sessao-1');
+  assert.ok(await until(() => !alive(first)), 'a sessão acabou: o WDA saiu');
+  assert.equal(managers.get('sessao-1').state(), 'idle');
+  await controls.of('sessao-2').ready();
+  const second = Number(await read(tc.pidFile));
+  assert.ok(alive(second) && second !== first);
+  await controls.dropAll();
+  assert.ok(await until(() => !alive(second)), 'o núcleo parou: o WDA saiu');
+});
+
+test('sessão que acaba enquanto o WDA ainda abre: o processo é derrubado e quem esperava ouve que a sessão terminou', async t => {
+  const tc = await toolchain(t, { ready: false });
+  const manager = tc.make({ launchTimeoutMs: 20000 });
+  const waiting = manager.ready().then(() => 'pronto', error => error);
+  assert.ok(await until(() => existsSync(tc.pidFile)), 'o WDA começou a abrir');
+  const pid = Number(await read(tc.pidFile));
+  await manager.stop();
+  assert.ok(await until(() => !alive(pid)), 'o processo terminou com a sessão');
+  const outcome = await waiting;
+  assert.equal(outcome.code, 'WDA_UNAVAILABLE');
+  assert.match(outcome.details.reason, /a sessão terminou/);
+});
+
+test('depois de parar, um pedido na fila não abre o WDA de novo: só um gerenciador novo começa', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make();
+  await manager.ready();
+  await manager.stop();
+  const launches = async () => (await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length;
+  const before = await launches();
+  manager.warm();
+  await assert.rejects(manager.ready(), { code: 'WDA_UNAVAILABLE' });
+  assert.equal(await launches(), before);
+  assert.equal(manager.state(), 'idle');
+});
+
+test('WDA que não fica pronto no prazo é derrubado e vira WDA_UNAVAILABLE com o prazo dito', async t => {
+  const tc = await toolchain(t, { ready: false });
+  const manager = tc.make({ launchTimeoutMs: 400 });
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_UNAVAILABLE' && /não abriu em 0\.4 s|não abriu em 0 s|não abriu em 1 s/.test(error.details.reason));
+  const pid = Number(await read(tc.pidFile));
+  assert.ok(await until(() => !alive(pid)));
+});
+
+test('Simulador que o xcodebuild não acha vira aparelho não encontrado, e um que está em uso vira ocupado; o resto segue WDA_UNAVAILABLE', async t => {
+  const cases = [['xcodebuild: error: Unable to find a device matching the provided destination specifier', 'DEVICE_UNREACHABLE'],
+    ['Testing failed: The device is busy', 'DEVICE_BUSY'], ['algo inesperado', 'WDA_UNAVAILABLE']];
+  for (const [output, code] of cases) {
+    const tc = await toolchain(t, { launchFails: output });
+    const manager = tc.make(); t.after(() => manager.stop());
+    await assert.rejects(manager.ready(), error => error.code === code, output);
+    assert.equal(manager.state(), 'failed');
+  }
+});
+
+test('a linha do erro sai sem o caminho da máquina', () => {
+  assert.equal(reasonOf(['ok', '/Users/a/b/File.m:1:2: error: bad thing', 'depois']), 'File.m:1:2: error: bad thing');
+  assert.equal(reasonOf([]), '');
+});
+
+const phone = (closed = []) => ({ hardwareUdid: '00008101-001650DC0E00801E', arch: 'arm64e', team: 'TEAM123456', bundleId: 'dev.mobilerunner.wda.team123456',
+  forward: async port => ({ port, close: async () => { closed.push(port); } }) });
+
+test('iPhone de verdade: compila assinado com o time e o id próprio, em cache por Xcode, time, arquitetura e aparelho, e abre na 8100 sem restringir o IP', async t => {
+  const tc = await toolchain(t);
+  const closed = [];
+  const manager = tc.make({ device: phone(closed) }); t.after(() => manager.stop());
+  const client = await manager.ready();
+  const [build] = await tc.builds();
+  assert.match(build, new RegExp(`-destination id=00008101-001650DC0E00801E -derivedDataPath ${tc.root}/wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123456 PRODUCT_BUNDLE_IDENTIFIER=dev.mobilerunner.wda.team123456 GCC_TREAT_WARNINGS_AS_ERRORS=0`));
+  assert.doesNotMatch(build, /CODE_SIGNING_ALLOWED=NO/);
+  const launch = (await read(tc.log)).split('\n').find(line => line.startsWith('test-without-building'));
+  assert.match(launch, /-destination id=00008101-001650DC0E00801E$/);
+  assert.equal(await read(tc.listener), ':8100', 'o aparelho escuta na 8100 e o Runner chega nela pelo encaminhamento, não pelo IP');
+  assert.equal(client.port, 8100);
+  assert.equal((await client.status()).ready, true);
+  const again = tc.make({ device: phone() }); t.after(() => again.stop());
+  await manager.stop(); await again.ready();
+  assert.equal((await tc.builds()).length, 1, 'mesmo time e aparelho: não compila de novo');
+  assert.deepEqual(closed.sort(), [8100, 9100], 'parar fecha o encaminhamento do comando e o da tela');
+});
+
+test('o agente do iPhone que sai sozinho fecha os dois encaminhamentos, sem esperar o fim da sessão', async t => {
+  const tc = await toolchain(t);
+  const closed = [];
+  const manager = tc.make({ device: phone(closed) }); t.after(() => manager.stop());
+  await manager.ready();
+  process.kill(Number(await read(tc.pidFile)));
+  assert.ok(await until(() => closed.length === 2));
+  assert.deepEqual(closed.sort(), [8100, 9100]);
+});
+
+test('a descoberta do time falha dentro do agente: WDA_NO_SIGNING_TEAM vira falha do agente, com o motivo exposto para o modo sem agente', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make({ device: async () => { throw Object.assign(new Error(), { code: 'WDA_NO_SIGNING_TEAM' }); } });
+  await assert.rejects(manager.ready(), { code: 'WDA_NO_SIGNING_TEAM' });
+  assert.equal(manager.state(), 'failed');
+  assert.equal(manager.failure().code, 'WDA_NO_SIGNING_TEAM');
+  assert.equal((await tc.builds()).length, 0);
+});
+
+test('compilação assinada que o Xcode recusa vira WDA_SIGNING_FAILED com a linha do erro', async t => {
+  const tc = await toolchain(t, { failBuild: 'error: Signing for "WebDriverAgentRunner" requires a development team. Select a development team in the Signing & Capabilities editor.' });
+  const manager = tc.make({ device: phone() });
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_SIGNING_FAILED' && /requires a development team/.test(error.details.reason));
+});
+
+test('a saída do xcodebuild no aparelho diz o que fazer: Modo Desenvolvedor, confiança, bloqueio, assinatura; o resto mantém o código dado', () => {
+  const code = (text, fallback = 'WDA_UNAVAILABLE') => deviceFailure(text.split('\n'), fallback).code;
+  assert.equal(code('error: Developer Mode is disabled on the device.'), 'IOS_DEVELOPER_MODE_OFF');
+  assert.equal(code('Unable to launch br.x because it has an invalid code signature, inadequate entitlements or its profile has not been explicitly trusted by the user.'), 'IOS_DEVELOPER_APP_UNTRUSTED');
+  assert.equal(code('Failed to launch: the device was not, or could not be, unlocked.'), 'IOS_DEVICE_LOCKED');
+  assert.equal(code('error: No profiles for \'x\' were found: Xcode couldn\'t find any iOS App Development provisioning profiles'), 'WDA_SIGNING_FAILED');
+  assert.equal(code('error: No Account for Team "ABC".'), 'WDA_SIGNING_FAILED');
+  assert.equal(code('Foo.m:10:3: error: no such module Foo', 'WDA_BUILD_FAILED'), 'WDA_BUILD_FAILED');
+  assert.equal(deviceFailure(['/Users/x/Foo.m:1: error: boom'], 'WDA_BUILD_FAILED').details.reason, 'Foo.m:1: error: boom');
+});
+
+test('iPhone fora do usbmux (só pela rede): o agente abre mas o Runner não o alcança, e a falha vira IOS_DEVICE_USB_REQUIRED na hora, sem esperar o prazo', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make({ launchTimeoutMs: 60000, device: { ...phone(), forward: async () => ({ port: 1, failure: () => existsSync(tc.pidFile) ? new Error('DEVICE_NOT_CONNECTED') : undefined, close: async () => {} }) } });
+  const started = Date.now();
+  await assert.rejects(manager.ready(), { code: 'IOS_DEVICE_USB_REQUIRED' });
+  assert.ok(Date.now() - started < 10000);
+  const pid = Number(await read(tc.pidFile));
+  assert.ok(await until(() => !alive(pid)), 'o agente foi derrubado');
+});
+
+test('o controle que abre num iPhone de verdade deixa a evidência de Automação de Interface daquele aparelho; no Simulador não', async t => {
+  const tc = await toolchain(t);
+  const seen = [];
+  const manager = tc.make({ device: phone([]), onAutomation: (udid, outcome) => seen.push([udid, outcome]) }); t.after(() => manager.stop());
+  await manager.ready();
+  assert.deepEqual(seen, [['00008101-001650DC0E00801E', 'ok']]);
+  const simulator = tc.make({ onAutomation: (udid, outcome) => seen.push([udid, outcome]) }); t.after(() => simulator.stop());
+  await simulator.ready();
+  assert.equal(seen.length, 1);
+});
+
+test('o build do WDA passa do prazo de silêncio enquanto escreve, morre no silêncio e morre no teto total', async () => {
+  const { runLogged } = await import('../../src/infrastructure/control/wda-manager.mjs');
+  const { spawn } = await import('node:child_process');
+  const run = (script, options) => runLogged(process.execPath, ['-e', script], { spawnImpl: spawn, ...options }).done;
+  assert.equal(await run("let n = 0; const t = setInterval(() => { console.log('Compiling ' + n); if (++n === 8) clearInterval(t); }, 100);", { idleMs: 400 }), 0);
+  assert.notEqual(await run('setInterval(() => {}, 1000)', { idleMs: 300 }), 0);
+  const started = Date.now();
+  assert.notEqual(await run("setInterval(() => console.log('x'), 40);", { idleMs: 5000, ceilingMs: 400 }), 0);
+  assert.ok(Date.now() - started < 3000);
+});

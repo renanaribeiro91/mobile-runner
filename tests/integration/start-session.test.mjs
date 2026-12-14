@@ -1,0 +1,1145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { promisify } from 'node:util';
+import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
+import path from 'node:path';
+import { fixture } from '../helpers.mjs';
+import { createSessionCoordinator, computeSessionPlanDigest, failureMessage } from '../../src/application/start-session.mjs';
+import { RunnerError } from '../../src/domain/errors.mjs';
+import { createSession, listSessions, readSession, stopSession, cleanupSession } from '../../src/application/session.mjs';
+import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { dependencyKey } from '../../src/infrastructure/deps-cache.mjs';
+import { addRepository } from '../../src/application/catalog.mjs';
+import { loadRepositoryManifest } from '../../src/infrastructure/config-contracts.mjs';
+import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
+import { setSettings } from '../../src/infrastructure/settings.mjs';
+import { acquireRunnerLock } from '../../src/infrastructure/runner-lock.mjs';
+import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
+import { sessionLogStore } from '../../src/infrastructure/observation/log-store.mjs';
+import { liveReloadOf } from '../../src/domain/live-reload.mjs';
+import { startShareProxy } from '../../src/infrastructure/share-proxy.mjs';
+
+const REGISTRY = 'https://registry.example.invalid/';
+const NODE = '20.11.1';
+const SECRET = 'SENTINEL-CONFIG-SECRET-123456789';
+// The project is registered from a real fixture repository by inspection; its id and intent are set per setup.
+let ID, intent;
+const hash = text => createHash('sha256').update(text).digest('hex');
+
+async function setup(t, { contract = {}, files = {}, ...overrides } = {}) {
+  const root = await fixture(t);
+  const checkout = path.join(root, 'checkout');
+  await mkdir(checkout);
+  const git = await resolveBinary('git');
+  const callGit = (...args) => execFileSync(git, ['-C', checkout, ...args], {
+    encoding: 'utf8', timeout: 60000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  }).trim();
+  callGit('init', '-q');
+  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name: 'example-app', version: '1.2.3', scripts: { start: 'ng serve' } }));
+  await writeFile(path.join(checkout, 'package-lock.json'), JSON.stringify({ name: 'example-app', lockfileVersion: 3 }));
+  await writeFile(path.join(checkout, 'angular.json'), JSON.stringify({ projects: { app: { projectType: 'application', targets: { serve: {}, build: {} } } } }));
+  await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'] } }, prd: { web: { scripts: ['start'] } } }, ...contract }));
+  await writeFile(path.join(checkout, '.nvmrc'), NODE);
+  for (const [name, text] of Object.entries(files)) { await mkdir(path.dirname(path.join(checkout, name)), { recursive: true }); await writeFile(path.join(checkout, name), text); }
+  callGit('add', '--', '.');
+  callGit('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'snapshot');
+  callGit('branch', '-M', 'main');
+  const commitSha = callGit('rev-parse', 'HEAD');
+  ID = (await addRepository(checkout, root)).id;
+  intent = Object.freeze({ repositoryId: ID, stage: 'dsv', platform: 'web', variant: '', sourceMode: 'ref', ref: 'main' });
+  const manifest = await loadRepositoryManifest(ID, root);
+  const key = (await dependencyKey(checkout, NODE, REGISTRY, manifest)).key;
+  const configDigest = hash('validated-materialization-fixture');
+  const planDigest = computeSessionPlanDigest(intent, { commitSha, dependencyKey: key, configDigest });
+  const plan = () => ({ status: 'READY', planDigest,
+    evidence: { commitSha, dependencyKey: key, configDigest },
+    items: [{ id: 'workspace', status: 'ok' }, { id: 'config', status: 'ok' }] });
+  const stats = { staged: [], started: [], stopped: [], released: 0, finished: new Map(), plans: 0 };
+  let nextPort = 4201;
+  const dependencies = {
+    root,
+    // The emulator's DNS is the machine's UDP port 53: a test never opens the real one (a session that outlived its test would keep the run from ending).
+    startDns: async () => ({ stop: async () => {} }),
+    planner: async () => { stats.plans++; return plan(); },
+    runtimeResolver: async workspace => {
+      assert.equal(await readFile(path.join(workspace, '.nvmrc'), 'utf8'), NODE);
+      return { version: NODE, nodePath: '/fixture/node', npmCliPath: '/fixture/npm-cli.js' };
+    },
+    npmrcReader: async () => ({}), registryResolver: () => REGISTRY,
+    installDependencies: async (workspace, node, registry, selectedManifest, options) => {
+      assert.equal(options.mode, 'web');
+      assert.equal(options.root, root);
+      assert.ok(options.signal instanceof AbortSignal);
+      assert.equal(node.version, NODE);
+      assert.equal(registry, REGISTRY);
+      return { key: (await dependencyKey(workspace, node.version, registry, selectedManifest)).key };
+    },
+    materializer: async ({ workspace, signal }) => {
+      signal.throwIfAborted();
+      assert.ok(workspace.startsWith(path.join(root, 'sessions')));
+      return { configDigest, env: { GOOGLE_MAPS_KEY: SECRET } };
+    },
+    stageSource: async args => { stats.staged.push(args); return stageGitSource(args); },
+    reservePort: async preferred => {
+      assert.equal(preferred, manifest.devServer.port);
+      const port = nextPort++;
+      let released = false;
+      return { port, host: '127.0.0.1', release: async () => {
+        if (!released) { released = true; stats.released++; }
+      } };
+    },
+    adapter: async ({ workspace, sessionRoot, port, portReservation, env, signal }) => {
+      signal.throwIfAborted();
+      assert.ok(workspace.startsWith(sessionRoot + path.sep));
+      assert.equal(env.GOOGLE_MAPS_KEY, SECRET);
+      await portReservation.release();
+      let complete;
+      const completed = new Promise(resolve => { complete = resolve; });
+      const info = { workspace, port };
+      stats.started.push(info);
+      stats.finished.set(port, complete);
+      let stopped = false;
+      return { port, serverUrl: `http://127.0.0.1:${port}`,
+        remoteUrl: `http://127.0.0.1:${port}/1.2.3/remoteEntry.js`,
+        readiness: 'REMOTE_HTTP_READY', appReady: 'UNVERIFIED', completed,
+        stop: async () => {
+          if (!stopped) { stopped = true; stats.stopped.push(port); complete({ status: 'STOPPED' }); }
+          return completed;
+        } };
+    },
+    ...overrides,
+  };
+  return { root, checkout, commitSha, planDigest, plan, stats, dependencies,
+    coordinator: createSessionCoordinator(dependencies) };
+}
+
+async function absent(file) {
+  await assert.rejects(access(file), { code: 'ENOENT' });
+}
+
+test('Start usa credencial e CA configuradas sem gravar o token no estado', async t => {
+  const context = await setup(t);
+  const token = 'REGISTRY-SECRET-SENTINEL';
+  const ca = path.join(context.root, 'corporate.pem');
+  await writeFile(ca, execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(context.root, 'ca.key'), '-days', '1',
+    '-subj', '/CN=Empresa', '-addext', 'basicConstraints=critical,CA:TRUE'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  await setSettings({ corporateCaFile: ca, allowRegistryTlsRelaxation: false }, context.root);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, env: { MR_SECRET_REGISTRY_DEFAULT_TOKEN: token },
+    secretBridge: { get: async () => { throw new Error('the token from the environment must take precedence'); } },
+    installDependencies: async (workspace, node, registry, manifest, options) => {
+      assert.equal(options.token, token);
+      assert.equal(options.corporateCaFile, path.join(context.root, 'certs', 'trust.pem'));
+      assert.ok(readFileSync(options.corporateCaFile, 'utf8').includes(readFileSync(ca, 'utf8').trim()));
+      assert.equal(options.allowRegistryTlsRelaxation, false);
+      return { key: (await dependencyKey(workspace, node.version, registry, manifest)).key };
+    } });
+  const started = await coordinator.start(intent, { planDigest: context.planDigest });
+  assert(!await readFile(path.join(context.root, 'sessions', started.id, 'state.json'), 'utf8').then(text => text.includes(token)));
+  await coordinator.stop(started.id);
+});
+
+test('Start usa token do armazenamento seguro antes da credencial npmrc', async t => {
+  const context = await setup(t);
+  let requested = false;
+  const coordinator = createSessionCoordinator({ ...context.dependencies, env: {},
+    npmrcReader: async () => ({ '//registry.example.invalid/:_authToken': 'NPMRC-SENTINEL' }),
+    secretBridge: { get: async (scope, key) => {
+      assert.equal(scope, 'registry/default'); assert.equal(key, 'TOKEN'); requested = true;
+      return 'SECURE-SENTINEL';
+    } },
+    installDependencies: async (workspace, node, registry, manifest, options) => {
+      assert.equal(options.token, 'SECURE-SENTINEL');
+      return { key: (await dependencyKey(workspace, node.version, registry, manifest)).key };
+    } });
+  const started = await coordinator.start(intent, { planDigest: context.planDigest });
+  assert(requested);
+  await coordinator.stop(started.id);
+});
+
+test('Start instala sozinho o Node que o projeto declara e não está instalado, e registra no log', async t => {
+  const context = await setup(t);
+  let installed = false;
+  const installs = [];
+  const coordinator = createSessionCoordinator({ ...context.dependencies,
+    runtimeResolver: async (workspace, manifest, options) => {
+      if (!installed) throw new RunnerError('NODE_RUNTIME_MISSING', { version: NODE });
+      return context.dependencies.runtimeResolver(workspace, manifest, options);
+    },
+    nodeInstaller: async (version, options) => { installs.push(version); assert.ok(options.signal instanceof AbortSignal); installed = true; } });
+  const started = await coordinator.start(intent, { planDigest: context.planDigest });
+  assert.deepEqual(installs, [NODE]);
+  const events = await readFile(path.join(context.root, 'sessions', started.id, 'events.jsonl'), 'utf8');
+  assert.match(events, /PHASE_NODE_INSTALL/);
+  await coordinator.stop(started.id);
+});
+
+test('sessões V5 são listadas com legadas e encerram pelo controle do proprietário', async t => {
+  const { root, coordinator, planDigest } = await setup(t);
+  const legacy = await createSession(root);
+  const started = await coordinator.start(intent, { planDigest });
+  const listed = await listSessions(root);
+  assert.deepEqual(new Set(listed.map(item => item.id)), new Set([legacy.state.id, started.id]));
+  assert.equal((await readSession(root, started.id)).state.stage, intent.stage);
+  assert.equal((await stopSession(root, started.id)).state, 'STOPPED');
+  await assert.rejects(cleanupSession(root, started.id), { code: 'SESSION_OWNER_NOT_ATTACHED' });
+  await coordinator.stop(started.id);
+  assert.equal((await stopSession(root, started.id)).state, 'STOPPED');
+});
+
+test('CLI encerra sessão v3 em outro processo enquanto o proprietário mantém o lock', async t => {
+  const { root, coordinator, planDigest, stats } = await setup(t);
+  const started = await coordinator.start(intent, { planDigest });
+  const lease = await acquireRunnerLock(root);
+  t.after(() => lease.release());
+  const cli = new URL('../../src/cli.mjs', import.meta.url).pathname;
+  const { stdout } = await promisify(execFile)(process.execPath, [cli, 'session', 'stop', '--session', started.id, '--json'], {
+    env: { ...process.env, MR_DATA_DIR: root }, timeout: 30000,
+  });
+  assert.equal(JSON.parse(stdout).state, 'STOPPED');
+  assert.equal((await readSession(root, started.id)).state.state, 'STOPPED');
+  assert.equal(stats.stopped.length, 1);
+  await absent(path.join(root, 'sessions', started.id, 'control.json'));
+});
+
+test('sessão v3 grava journal sequencial e a identidade informada pelo guardian', async t => {
+  const { root, dependencies, planDigest } = await setup(t);
+  const coordinator = createSessionCoordinator({ ...dependencies,
+    adapter: async options => {
+      await options.onStarted({ pid: process.pid, guardianPid: process.pid });
+      return dependencies.adapter(options);
+    },
+  });
+  const started = await coordinator.start(intent, { planDigest });
+  const sessionRoot = path.join(root, 'sessions', started.id);
+  const running = (await readSession(root, started.id)).state;
+  assert.equal(running.schemaVersion, 3);
+  assert.equal(running.processOwner.pid, process.pid);
+  assert(running.processOwner.startedAt);
+  for (let sequence = 1; sequence <= running.sequence; sequence++) {
+    const receipt = JSON.parse(await readFile(path.join(sessionRoot, 'receipts', `state-${String(sequence).padStart(8, '0')}.json`), 'utf8'));
+    assert.equal(receipt.sequence, sequence);
+  }
+  await coordinator.stop(started.id);
+  const stopped = (await readSession(root, started.id)).state;
+  assert.equal(stopped.state, 'STOPPED');
+  assert(stopped.sequence > running.sequence);
+  const finalReceipt = JSON.parse(await readFile(path.join(sessionRoot, 'receipts', `state-${String(stopped.sequence).padStart(8, '0')}.json`), 'utf8'));
+  assert.deepEqual(finalReceipt, stopped);
+});
+
+test('estado V5 sem propriedade válida não é aceito', async t => {
+  const { root, coordinator, planDigest } = await setup(t);
+  const started = await coordinator.start(intent, { planDigest });
+  await coordinator.stop(started.id);
+  const file = path.join(root, 'sessions', started.id, 'state.json');
+  const state = JSON.parse(await readFile(file, 'utf8'));
+  await writeFile(file, JSON.stringify({ ...state, owner: 'other' }));
+  await assert.rejects(readSession(root, started.id), { code: 'SESSION_OWNERSHIP_INVALID' });
+});
+
+test('plano bloqueado por um item com código próprio rejeita Start com o código desse item, não com o genérico', async t => {
+  const context = await setup(t);
+  const coordinator = createSessionCoordinator({ ...context.dependencies,
+    planner: async () => ({ status: 'BLOCKED', planDigest: null, items: [{ id: 'config', status: 'ok' }, { id: 'disk', status: 'blocked', code: 'DISK_BUDGET_INSUFFICIENT' }] }) });
+  await assert.rejects(coordinator.start(intent, { planDigest: context.planDigest, id: 'disk-blocked' }),
+    error => error.code === 'DISK_BUDGET_INSUFFICIENT' && error.details?.item === 'disk');
+});
+
+test('plano INCOMPLETE/BLOCKED e digest incorreto rejeitam Start antes do staging', async t => {
+  const context = await setup(t);
+  for (const status of ['INCOMPLETE', 'BLOCKED']) {
+    const coordinator = createSessionCoordinator({ ...context.dependencies,
+      planner: async () => ({ status, planDigest: null, items: [{ status: 'pending' }] }) });
+    await assert.rejects(coordinator.start(intent, { planDigest: context.planDigest, id: `not-ready-${status}` }),
+      { code: 'PREFLIGHT_NOT_READY' });
+  }
+  await assert.rejects(context.coordinator.start(intent, { planDigest: hash('stale'), id: 'stale' }),
+    { code: 'PREFLIGHT_STALE' });
+  await absent(path.join(context.root, 'sessions', 'stale'));
+  assert.equal(context.stats.staged.length, 0);
+  assert.equal(context.stats.started.length, 0);
+});
+
+test('ref movido após o plano bloqueia Start antes do snapshot', async t => {
+  const { root, checkout, planDigest, stats, coordinator } = await setup(t);
+  const git = await resolveBinary('git');
+  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name: 'example-app', version: '1.2.4' }));
+  execFileSync(git, ['-C', checkout, 'add', 'package.json']);
+  execFileSync(git, ['-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'move ref']);
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'moved-ref' }), { code: 'PREFLIGHT_STALE' });
+  assert.equal(stats.staged.length, 0);
+  await absent(path.join(root, 'sessions/moved-ref/workspace'));
+  // Falhou antes de preparar o código: o registro já diz como foi iniciada (uma branch não vira "Desenvolver").
+  const failed = await stateOf(root, 'moved-ref');
+  assert.deepEqual([failed.state, failed.sourceMode, failed.ref], ['FAILED', 'ref', 'main']);
+});
+
+test('cancelamento durante o preflight não cria sessão nem inicia processo', async t => {
+  const context = await setup(t);
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  const coordinator = createSessionCoordinator({ ...context.dependencies,
+    planner: async () => { await gate; return context.plan(); } });
+  const controller = new AbortController();
+  const start = coordinator.start(intent, { planDigest: context.planDigest, id: 'cancel-plan', signal: controller.signal });
+  controller.abort();
+  resume();
+  await assert.rejects(start, { name: 'AbortError' });
+  await absent(path.join(context.root, 'sessions', 'cancel-plan'));
+  assert.equal(context.stats.started.length, 0);
+});
+
+test('snapshot SHA isolado, duas verificações READY, estado RUNNING e stop com limpeza', async t => {
+  const { root, checkout, commitSha, planDigest, stats, coordinator } = await setup(t);
+  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name: 'alterado-untracked', version: '9.9.9' }));
+  // A preflight fingerprint of a dirty checkout cannot change the pinned SHA.
+  const started = await coordinator.start(intent, { planDigest, id: 'mfe-one' });
+  assert.equal(started.state, 'RUNNING');
+  assert.equal(started.readiness, 'REMOTE_HTTP_READY');
+  assert.equal(started.appReady, 'UNVERIFIED');
+  assert.equal(started.commitSha, commitSha);
+  assert.equal(started.appVersion, '1.2.3', 'a versão é a do commit que rodou, não a do arquivo alterado');
+  assert.deepEqual(started.commit, { branch: 'main', author: 'Fixture', message: 'snapshot' });
+  assert.equal(stats.plans, 2);
+  assert.equal(stats.staged[0].sha, commitSha);
+  assert.equal(stats.staged[0].excludes, undefined, 'a sessão recebe a versão inteira do projeto');
+  assert.equal((JSON.parse(await readFile(path.join(stats.started[0].workspace, 'package.json')))).name, 'example-app');
+  const statePath = path.join(root, 'sessions', 'mfe-one', 'state.json');
+  const persisted = await readFile(statePath, 'utf8');
+  assert.doesNotMatch(persisted, /SENTINEL|GOOGLE_MAPS_KEY/);
+  assert.equal(JSON.parse(persisted).appReady, 'UNVERIFIED');
+  const stopped = await started.stop();
+  assert.equal(stopped.state, 'STOPPED');
+  assert.equal(JSON.parse(await readFile(statePath, 'utf8')).state, 'STOPPED');
+  await absent(stats.started[0].workspace);
+  assert.deepEqual(stats.stopped, [started.port]);
+  assert.equal(stats.released, 1);
+  assert.equal((await readFile(path.join(checkout, 'package.json'), 'utf8')).includes('alterado-untracked'), true);
+});
+
+test('duas sessões: parar uma mantém a outra executando', async t => {
+  const { stats, coordinator, planDigest } = await setup(t);
+  const [first, second] = await Promise.all([
+    coordinator.start(intent, { planDigest, id: 'one' }),
+    coordinator.start(intent, { planDigest, id: 'two' }),
+  ]);
+  await coordinator.stop(first.id);
+  assert.equal(coordinator.get(first.id).state, 'STOPPED');
+  assert.equal(coordinator.get(second.id).state, 'RUNNING');
+  assert.deepEqual(stats.stopped, [first.port]);
+  await coordinator.stop(second.id);
+  assert.equal(coordinator.get(second.id).state, 'STOPPED');
+  assert.equal(stats.released, 2);
+});
+
+test('mudança da chave ou do segundo preflight interrompe antes do spawn e limpa workspace', async t => {
+  const context = await setup(t, { installDependencies: async () => ({ key: hash('unexpected') }) });
+  await assert.rejects(context.coordinator.start(intent, { planDigest: context.planDigest, id: 'key-changed' }),
+    { code: 'PREFLIGHT_STALE' });
+  assert.equal(context.stats.started.length, 0);
+  assert.equal(context.coordinator.get('key-changed').state, 'FAILED');
+  await absent(path.join(context.root, 'sessions/key-changed/workspace'));
+
+  const another = await setup(t);
+  const coord = createSessionCoordinator({ ...another.dependencies,
+    planner: async () => ++another.stats.plans === 1 ? another.plan() :
+      ({ status: 'INCOMPLETE', planDigest: null, items: [{ status: 'pending' }] }) });
+  await assert.rejects(coord.start(intent, { planDigest: another.planDigest, id: 'recheck' }),
+    { code: 'PREFLIGHT_NOT_READY' });
+  assert.equal(another.stats.started.length, 0);
+  assert.equal(coord.get('recheck').state, 'FAILED');
+  await absent(path.join(another.root, 'sessions/recheck/workspace'));
+});
+
+test('stop durante o staging cancela Start sem iniciar processo', async t => {
+  let signalStage;
+  const inStage = new Promise(resolve => { signalStage = resolve; });
+  let releaseStage;
+  const stageGate = new Promise(resolve => { releaseStage = resolve; });
+  const { coordinator, stats, planDigest, root } = await setup(t, { stageSource: async args => {
+    signalStage();
+    await stageGate;
+    return stageGitSource(args);
+  } });
+  const start = coordinator.start(intent, { planDigest, id: 'cancel-stage' });
+  await inStage;
+  const stop = coordinator.stop('cancel-stage');
+  releaseStage();
+  await assert.rejects(start);
+  assert.equal((await stop).state, 'STOPPED');
+  assert.equal(stats.started.length, 0);
+  await absent(path.join(root, 'sessions/cancel-stage/workspace'));
+});
+
+test('saída inesperada do processo reprova sessão e limpa workspace', async t => {
+  const { coordinator, stats, planDigest, root } = await setup(t);
+  const result = await coordinator.start(intent, { planDigest, id: 'exited' });
+  stats.finished.get(result.port)({ status: 'EXITED', code: 0 });
+  // FAILED is persisted before the async cleanup; observe both outcomes.
+  let cleaned = false;
+  for (let n = 0; n < 100; n++) {
+    const workspace = path.join(root, 'sessions/exited/workspace');
+    cleaned = await access(workspace).then(() => false, error => error.code === 'ENOENT');
+    if (coordinator.get('exited').state === 'FAILED' && cleaned) break;
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal(coordinator.get('exited').state, 'FAILED');
+  assert.equal(cleaned, true);
+});
+
+test('saída inesperada só publica FAILED após liberar workspace; Stop espera cleanup', async t => {
+  const { dependencies, planDigest, stats, root } = await setup(t);
+  let releaseCleanup;
+  const cleanupGate = new Promise(resolve => { releaseCleanup = resolve; });
+  t.after(() => releaseCleanup());
+  let cleanupStarted;
+  const enteredCleanup = new Promise(resolve => { cleanupStarted = resolve; });
+  const coordinator = createSessionCoordinator({ ...dependencies,
+    reservePort: async preferred => {
+      const reservation = await dependencies.reservePort(preferred);
+      let releases = 0;
+      return { ...reservation, release: async () => {
+        if (++releases === 2) { cleanupStarted(); await cleanupGate; }
+        return reservation.release();
+      } };
+    },
+  });
+  const started = await coordinator.start(intent, { planDigest, id: 'exit-cleanup-race' });
+  stats.finished.get(started.port)({ status: 'EXITED', code: 0 });
+  await enteredCleanup;
+  assert.equal(JSON.parse(await readFile(path.join(root, 'sessions', started.id, 'state.json'), 'utf8')).state, 'RUNNING');
+  let stopped = false;
+  const stop = coordinator.stop(started.id).then(state => { stopped = true; return state; });
+  try {
+    assert.equal(stopped, false);
+    assert.equal(coordinator.get(started.id).state, 'RUNNING');
+  } finally { releaseCleanup(); }
+  assert.equal((await stop).state, 'FAILED');
+  assert.equal(stopped, true);
+  await absent(path.join(root, 'sessions/exit-cleanup-race/workspace'));
+});
+
+test('falha na limpeza do processo preserva workspace para recuperação', async t => {
+  const { coordinator, stats, planDigest, root } = await setup(t);
+  const result = await coordinator.start(intent, { planDigest, id: 'cleanup-failed' });
+  stats.finished.get(result.port)({ status: 'FAILED', cleanupFailed: true });
+  for (let n = 0; n < 100 && coordinator.get(result.id).state !== 'FAILED'; n++) {
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.equal(coordinator.get(result.id).reason, 'PROCESS_STOP_FAILED');
+  await access(path.join(root, 'sessions/cleanup-failed/workspace'));
+  await assert.rejects(coordinator.stop(result.id), { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get(result.id).state, 'STOP_FAILED');
+  await access(path.join(root, 'sessions/cleanup-failed/workspace'));
+});
+
+for (const [name, finish] of [['parar de novo', (coordinator, id) => coordinator.stop(id)], ['verificar', (coordinator, id) => coordinator.verify(id)]]) {
+  test(`parada que falhou fica em STOP_FAILED e ${name} conclui STOPPED depois que os processos morreram`, { skip: process.platform === 'win32' }, async t => {
+    const context = await setup(t);
+    const spawnOwner = async () => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore', shell: false });
+      await once(child, 'spawn');
+      t.after(() => killTree(child.pid).catch(() => {}));
+      return child;
+    };
+    const [leader, guardian] = [await spawnOwner(), await spawnOwner()];
+    const coordinator = createSessionCoordinator({ ...context.dependencies, adapter: async options => {
+      const server = await context.dependencies.adapter(options);
+      await options.onStarted({ pid: leader.pid, guardianPid: guardian.pid });
+      return { ...server, stop: async () => ({ status: 'FAILED' }) };
+    } });
+    const result = await coordinator.start(intent, { planDigest: context.planDigest, id: 'stop-failed-then-dead' });
+    await assert.rejects(coordinator.stop(result.id), { code: 'PROCESS_STOP_FAILED' });
+    assert.equal(coordinator.get(result.id).state, 'STOP_FAILED');
+    assert.equal((await coordinator.verify(result.id)).state, 'STOP_FAILED');
+    await access(path.join(context.root, 'sessions/stop-failed-then-dead/workspace'));
+    const closed = Promise.all([once(leader, 'close'), once(guardian, 'close')]);
+    await Promise.all([killTree(leader.pid), killTree(guardian.pid)]);
+    await closed;
+    assert.equal((await finish(coordinator, result.id)).state, 'STOPPED');
+    assert.equal(coordinator.get(result.id).state, 'STOPPED');
+    assert.equal(coordinator.get(result.id).reason, undefined);
+    await absent(path.join(context.root, 'sessions/stop-failed-then-dead/workspace'));
+  });
+}
+
+test('adapter que falha logo depois de lançar: verificar acha o processo vivo e parar encerra o grupo', { skip: process.platform === 'win32' }, async t => {
+  const context = await setup(t);
+  const spawned = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore', shell: false });
+  await once(spawned, 'spawn');
+  t.after(() => killTree(spawned.pid).catch(() => {}));
+  const coordinator = createSessionCoordinator({ ...context.dependencies, adapter: async options => {
+    await options.onSpawned({ guardianPid: spawned.pid });
+    throw Object.assign(new Error(), { code: 'PROCESS_STOP_FAILED' });
+  } });
+  await assert.rejects(coordinator.start(intent, { planDigest: context.planDigest, id: 'spawn-then-fail' }), { code: 'PROCESS_STOP_FAILED' });
+  const recorded = coordinator.get('spawn-then-fail');
+  assert.equal(recorded.ownsProcesses, true);
+  assert.equal(recorded.processOwner.guardianPid, spawned.pid);
+  assert.equal((await coordinator.verify('spawn-then-fail')).state, 'FAILED');
+  const closed = once(spawned, 'close');
+  assert.equal((await coordinator.stop('spawn-then-fail')).state, 'STOPPED');
+  await closed;
+  await absent(path.join(context.root, 'sessions/spawn-then-fail/workspace'));
+});
+
+test('falha ao liberar os recursos não esconde o erro do início: a sessão vira FAILED com o motivo real', async t => {
+  const { coordinator, planDigest } = await setup(t, {
+    reservePort: async () => ({ port: 4999, host: '127.0.0.1', release: async () => { throw Object.assign(new Error(), { code: 'EBUSY' }); } }),
+    adapter: async () => { throw Object.assign(new Error(), { code: 'ADAPTER_BOOM' }); } });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'release-fails' }), { code: 'ADAPTER_BOOM' });
+  assert.equal(coordinator.get('release-fails').state, 'FAILED');
+  assert.equal(coordinator.get('release-fails').reason, 'ADAPTER_BOOM');
+});
+
+test('adapter que lançou o guardião sem conseguir identificá-lo e falhou: a sessão continua dona de processos', async t => {
+  const { coordinator, planDigest } = await setup(t, { adapter: async options => {
+    await options.onSpawned({ guardianPid: 2 ** 22 + 12345 });
+    throw Object.assign(new Error(), { code: 'PROCESS_STOP_FAILED' });
+  } });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'spawned-unidentified' }), { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get('spawned-unidentified').ownsProcesses, true);
+});
+
+test('adapter que falha sem lançar nada: a sessão não tem processos próprios e é excluível', async t => {
+  const id = '77777777-7777-4777-8777-777777777777';
+  const { coordinator, planDigest, root } = await setup(t, { adapter: async () => { throw Object.assign(new Error(), { code: 'PROCESS_STOP_FAILED' }); } });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: id }), { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get(id).ownsProcesses, false);
+  assert.equal((await coordinator.verify(id)).state, 'STOPPED');
+  const { removeSessions } = await import('../../src/application/cache-prune.mjs');
+  assert.deepEqual((await removeSessions({ root, sessionIds: [id] })).removed, [id]);
+});
+
+test('falha de limpeza durante inicialização sem processo identificado preserva o workspace até parar, e parar conclui', async t => {
+  const { coordinator, planDigest, root } = await setup(t, {
+    adapter: async () => { throw Object.assign(new Error(), { code: 'PROCESS_STOP_FAILED' }); },
+  });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'startup-cleanup-failed' }),
+    { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get('startup-cleanup-failed').reason, 'PROCESS_STOP_FAILED');
+  assert.equal(coordinator.get('startup-cleanup-failed').ownsProcesses, false);
+  await access(path.join(root, 'sessions/startup-cleanup-failed/workspace'));
+  assert.equal((await coordinator.stop('startup-cleanup-failed')).state, 'STOPPED');
+  await absent(path.join(root, 'sessions/startup-cleanup-failed/workspace'));
+});
+
+test('falha ao parar processo lançado com resposta inválida mantém estado e workspace', async t => {
+  const { coordinator, planDigest, root } = await setup(t, {
+    adapter: async () => ({ readiness: 'INVALID', stop: async () => ({ status: 'FAILED' }) }),
+  });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'invalid-process' }),
+    { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get('invalid-process').reason, 'PROCESS_STOP_FAILED');
+  assert.equal(coordinator.get('invalid-process').state, 'FAILED');
+  await assert.rejects(coordinator.stop('invalid-process'), { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get('invalid-process').state, 'STOP_FAILED');
+  await access(path.join(root, 'sessions/invalid-process/workspace'));
+});
+
+test('porta fixa que ficou ocupada entre o plano e o Start falha com quem a usa, sem trocar de porta', async t => {
+  const { dependencies, planDigest } = await setup(t);
+  const asked = [];
+  const coordinator = createSessionCoordinator({ ...dependencies,
+    reservePort: async (_preferred, options) => { asked.push(options); throw new RunnerError('PORT_IN_USE'); },
+    portConflict: async (_root, port) => ({ message: `A porta ${port} está em uso por python3 (pid 812).` }),
+  });
+  await assert.rejects(coordinator.start(intent, { planDigest, id: 'fixed-port-busy' }),
+    error => error.code === 'PORT_IN_USE' && /A porta \d+ está em uso por python3 \(pid 812\)\./.test(failureMessage(error)));
+  assert.deepEqual(asked, [{ fixed: true }]);
+});
+
+test('HOST do projeto chega ao processo com o valor do projeto; PORT e HOST do Runner não entram', async t => {
+  const seen = [];
+  const { coordinator, planDigest } = await setup(t, {
+    materializer: async () => ({ configDigest: hash('validated-materialization-fixture'), env: { HOST: 'api.projeto.test' } }),
+    adapter: async ({ env, port, portReservation }) => {
+      seen.push(env);
+      await portReservation.release();
+      const completed = new Promise(() => {});
+      return { port, serverUrl: `http://127.0.0.1:${port}`, readiness: 'HTTP_READY', appReady: 'UNVERIFIED', completed, stop: async () => ({ status: 'STOPPED' }) };
+    },
+  });
+  const started = await coordinator.start(intent, { planDigest, id: 'host-env' });
+  assert.equal(seen[0].HOST, 'api.projeto.test');
+  assert.equal(seen[0].PORT, undefined);
+  assert.equal(seen[0].MR_PORT, String(started.port));
+  assert.equal(seen[0].MR_HOST, 'localhost');
+  await started.stop();
+});
+
+// A registered project that provides `provides`; with a port, a session of it is already running there.
+async function producerSession(root, name, provides, port) {
+  const checkout = path.join(root, name);
+  await mkdir(checkout);
+  const git = await resolveBinary('git');
+  const callGit = (...args) => execFileSync(git, ['-C', checkout, ...args], { encoding: 'utf8', timeout: 60000 }).trim();
+  callGit('init', '-q');
+  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name, version: '1.0.0', scripts: { start: 'ng serve' } }));
+  await writeFile(path.join(checkout, '.nvmrc'), NODE);
+  await writeFile(path.join(checkout, 'angular.json'), JSON.stringify({ projects: { app: { projectType: 'application', targets: { serve: {}, build: {} } } } }));
+  await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'] } } }, provides }));
+  callGit('add', '--', '.');
+  callGit('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'snapshot');
+  const repository = await addRepository(checkout, root);
+  const running = port ? await runningSession(root, repository.id, `http://127.0.0.1:${port}${provides.path}`) : null;
+  return { repositoryId: repository.id, ...running };
+}
+async function runningSession(root, repositoryId, remoteUrl, state = 'RUNNING', intent) {
+  const session = await createSession(root);
+  await writeFile(path.join(session.root, 'session.json'), JSON.stringify({ ...session.state, state, stage: 'dsv', remoteUrl, repositoryId, ...(intent ? { intent } : {}) }));
+  return { sessionId: session.state.id, remoteUrl };
+}
+const stateOf = async (root, id) => JSON.parse(await readFile(path.join(root, 'sessions', id, 'state.json'), 'utf8'));
+const settleAdapter = seen => async ({ env, port, portReservation }) => {
+  seen.push(env);
+  await portReservation.release();
+  return { port, serverUrl: `http://127.0.0.1:${port}`, readiness: 'HTTP_READY', appReady: 'UNVERIFIED', completed: new Promise(() => {}), stop: async () => ({ status: 'STOPPED' }) };
+};
+const linkedCoordinator = (context, linked, extra = {}) => {
+  const digest = computeSessionPlanDigest(linked, context.plan().evidence);
+  return { digest, coordinator: createSessionCoordinator({ ...context.dependencies, ...extra, planner: async () => ({ ...context.plan(), planDigest: digest }) }) };
+};
+
+test('projetos ligados já rodando: cada endereço chega só na variável do seu requires, a sessão do provedor é reaproveitada e continua depois de parar o app', async t => {
+  const seen = [];
+  const context = await setup(t, {
+    contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }, { name: 'remote:second', variable: 'SECOND_URL' }] },
+    adapter: settleAdapter(seen),
+  });
+  const first = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' }, 4301);
+  const second = await producerSession(context.root, 'second', { name: 'remote:second', path: '/remoteEntry.js' }, 4302);
+  const again = await producerSession(context.root, 'third', { name: 'remote:first', path: '/remoteEntry.js' });
+  const own = project => ({ repositoryId: project.repositoryId, sourceMode: 'local' });
+  const start = async (links, id) => {
+    const { digest, coordinator } = linkedCoordinator(context, { ...intent, links }, { startLinked: async () => { throw new Error('um provedor rodando não se inicia de novo'); } });
+    return coordinator.start({ ...intent, links }, { planDigest: digest, id });
+  };
+  const started = await start([own(first), own(second)], 'both');
+  assert.equal(seen[0].FIRST_URL, first.remoteUrl);
+  assert.equal(seen[0].SECOND_URL, second.remoteUrl);
+  assert.deepEqual((await stateOf(context.root, 'both')).links, [{ repositoryId: first.repositoryId, sessionId: first.sessionId, startedHere: false, sourceMode: 'local' }, { repositoryId: second.repositoryId, sessionId: second.sessionId, startedHere: false, sourceMode: 'local' }]);
+  await started.stop();
+  assert.equal((await readSession(context.root, first.sessionId)).state.state, 'RUNNING');
+  await assert.rejects(start([own(first), own(again)], 'twice'), { code: 'REMOTE_LINK_DUPLICATE' });
+  assert.equal(seen.length, 1);
+  const none = await start([], 'none');
+  assert.equal(none.state, 'RUNNING');
+  assert.equal(seen[1].FIRST_URL, undefined);
+  await none.stop();
+});
+
+test('projeto ligado que não roda: inicia uma vez para vários apps ao mesmo tempo, entrega o endereço e falha com o nome dele quando não sobe', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  const launched = [];
+  let outcome = 'ok';
+  const startLinked = async linkedIntent => {
+    launched.push(linkedIntent);
+    const ready = (async () => {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      if (outcome === 'fail') throw new RunnerError('PORT_IN_USE');
+      return runningSession(context.root, provider.repositoryId, 'http://127.0.0.1:4301/remoteEntry.js');
+    })().then(({ sessionId, remoteUrl }) => ({ id: sessionId, remoteUrl }));
+    return { id: 'provider', ready };
+  };
+  const linked = { ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  const [one, two] = await Promise.all(['one', 'two'].map(id => coordinator.start(linked, { planDigest: digest, id })));
+  assert.equal(launched.length, 1);
+  assert.deepEqual({ repositoryId: launched[0].repositoryId, stage: launched[0].stage, platform: launched[0].platform, sourceMode: launched[0].sourceMode, links: launched[0].links },
+    { repositoryId: provider.repositoryId, stage: 'dsv', platform: 'web', sourceMode: 'local', links: undefined });
+  assert.deepEqual(seen.map(env => env.FIRST_URL), ['http://127.0.0.1:4301/remoteEntry.js', 'http://127.0.0.1:4301/remoteEntry.js']);
+  const flags = (await Promise.all(['one', 'two'].map(async id => (await stateOf(context.root, id)).links[0]))).map(link => link.startedHere).sort();
+  assert.deepEqual(flags, [false, true]);
+  await Promise.all([one.stop(), two.stop()]);
+  assert.equal(launched.length, 1);
+  outcome = 'fail';
+  await runningSession(context.root, provider.repositoryId, 'http://127.0.0.1:4301/remoteEntry.js', 'STOPPED');
+  for (const old of await listSessions(context.root)) if (old.repositoryId === provider.repositoryId && old.state === 'RUNNING') await writeFile(path.join(context.root, 'sessions', old.id, 'session.json'), JSON.stringify({ ...old, state: 'STOPPED' }));
+  const failed = await coordinator.start(linked, { planDigest: digest, id: 'failing' }).catch(error => error);
+  assert.equal(failed.code, 'LINKED_PROVIDER_FAILED');
+  assert.match(failureMessage(failed), /Não foi possível iniciar .*first.*, que este app usa/);
+  assert.deepEqual((await stateOf(context.root, 'failing')).links.map(link => link.sessionId), ['provider'], 'a sessão do app guarda a do projeto que falhou, onde está a causa');
+});
+
+test('projeto ligado em outra versão é outra sessão: a em execução segue, cada versão inicia uma vez e uma ref apagada falha com o nome dele', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  const git = await resolveBinary('git');
+  for (const branch of ['feat/x', 'feat/y']) execFileSync(git, ['-C', path.join(context.root, 'first'), 'branch', branch], { timeout: 60000 });
+  const old = await runningSession(context.root, provider.repositoryId, 'http://127.0.0.1:4301/remoteEntry.js');
+  await writeFile(path.join(context.root, 'sessions', old.sessionId, 'session.json'), JSON.stringify({ ...JSON.parse(await readFile(path.join(context.root, 'sessions', old.sessionId, 'session.json'), 'utf8')), intent: { sourceMode: 'ref', ref: 'develop' } }));
+  const launched = [];
+  const startLinked = async linkedIntent => {
+    launched.push(linkedIntent);
+    const { sessionId, remoteUrl } = await runningSession(context.root, provider.repositoryId, `http://127.0.0.1:${4400 + launched.length}/remoteEntry.js`, 'RUNNING', linkedIntent);
+    return { id: sessionId, ready: Promise.resolve({ id: sessionId, remoteUrl }) };
+  };
+  const on = ref => ({ ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'ref', ref }] });
+  const digestOf = linked => computeSessionPlanDigest(linked, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, startLinked, planner: async linked => ({ ...context.plan(), planDigest: digestOf(linked) }) });
+  const begin = (linked, id) => coordinator.start(linked, { planDigest: digestOf(linked), id });
+  const [one, two, three] = await Promise.all([begin(on('feat/x'), 'x1'), begin(on('feat/x'), 'x2'), begin(on('feat/y'), 'y1')]);
+  assert.deepEqual(launched.map(item => [item.sourceMode, item.ref]).sort(), [['ref', 'feat/x'], ['ref', 'feat/y']]);
+  assert.equal((await readSession(context.root, old.sessionId)).state.state, 'RUNNING');
+  assert.deepEqual((await stateOf(context.root, 'y1')).links.map(link => [link.sourceMode, link.ref]), [['ref', 'feat/y']]);
+  await Promise.all([one.stop(), two.stop(), three.stop()]);
+  const failed = await begin(on('apagada'), 'gone').catch(error => error);
+  assert.equal(failed.code, 'LINKED_PROVIDER_FAILED');
+  assert.match(failureMessage(failed), /Não foi possível iniciar .*first.*, que este app usa: .*apagada/);
+  assert.equal(launched.length, 2);
+});
+
+test('provedor que parou com o app rodando: relink o inicia de novo e a ligação passa a apontar para a sessão nova', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  const launched = [];
+  const startLinked = async linkedIntent => {
+    launched.push(linkedIntent);
+    const { sessionId, remoteUrl } = await runningSession(context.root, provider.repositoryId, `http://127.0.0.1:${4400 + launched.length}/remoteEntry.js`);
+    return { id: sessionId, ready: Promise.resolve({ id: sessionId, remoteUrl }) };
+  };
+  const linked = { ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  const consumer = await coordinator.start(linked, { planDigest: digest, id: 'relinked' });
+  const [before] = (await stateOf(context.root, 'relinked')).links;
+  assert.equal(before.startedHere, true);
+  const stopped = JSON.parse(await readFile(path.join(context.root, 'sessions', before.sessionId, 'session.json'), 'utf8'));
+  await writeFile(path.join(context.root, 'sessions', before.sessionId, 'session.json'), JSON.stringify({ ...stopped, state: 'STOPPED' }));
+  await coordinator.relink('relinked', provider.repositoryId);
+  assert.equal(launched.length, 2);
+  const [after] = (await stateOf(context.root, 'relinked')).links;
+  assert.notEqual(after.sessionId, before.sessionId);
+  assert.equal(after.startedHere, true);
+  await consumer.stop();
+});
+
+test('app nativo ligado a vários projetos: uma ponte para cada ligação, todas fechadas quando a sessão falha', async t => {
+  const up = port => new Promise(resolve => createConnection({ port, host: '127.0.0.1' }).once('connect', function () { this.destroy(); resolve(true); }).once('error', () => resolve(false)));
+  let routes;
+  const context = await setup(t, {
+    contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } },
+      requires: [{ name: 'remote:first', variable: 'FIRST_URL' }, { name: 'remote:second', variable: 'SECOND_URL' }] },
+    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [] },
+    nativeBuilder: async () => { routes = await Promise.all([14301, 14302].map(up)); throw new RunnerError('NATIVE_BUILD_FAILED'); },
+  });
+  const first = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' }, 4301);
+  const second = await producerSession(context.root, 'second', { name: 'remote:second', path: '/remoteEntry.js' }, 4302);
+  const linked = { ...intent, platform: 'android', sourceMode: 'local', links: [first, second].map(project => ({ repositoryId: project.repositoryId, sourceMode: 'local' })) };
+  delete linked.ref;
+  const digest = computeSessionPlanDigest(linked, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  await assert.rejects(coordinator.start(linked, { planDigest: digest, id: 'native-links' }), { code: 'NATIVE_BUILD_FAILED' });
+  assert.deepEqual(routes, [true, true]);
+  assert.deepEqual(await Promise.all([14301, 14302].map(up)), [false, false]);
+  await coordinator.stopAll();
+});
+
+test('Live Reload: o que a pasta tem sem commit já está na cópia quando os scripts do projeto rodam', async t => {
+  let seen;
+  const { checkout, commitSha, dependencies } = await setup(t);
+  const localIntent = { repositoryId: ID, stage: 'dsv', platform: 'web', variant: '', sourceMode: 'local' };
+  const evidence = (await dependencies.planner()).evidence;
+  const planDigest = computeSessionPlanDigest(localIntent, evidence);
+  await mkdir(path.join(checkout, 'src'), { recursive: true });
+  await writeFile(path.join(checkout, 'src', 'environment.ts'), "export const environment = { verbose: true };\n");
+  const coordinator = createSessionCoordinator({ ...dependencies,
+    planner: async () => ({ status: 'READY', planDigest, evidence, items: [{ id: 'workspace', status: 'ok' }, { id: 'config', status: 'ok' }] }),
+    adapter: async options => { seen = await readFile(path.join(options.workspace, 'src', 'environment.ts'), 'utf8').catch(() => null); return dependencies.adapter(options); } });
+  const started = await coordinator.start(localIntent, { planDigest, id: 'live-order' });
+  assert.equal(started.commitSha, commitSha);
+  assert.equal(seen, 'export const environment = { verbose: true };\n');
+  assert.equal((await started.stop()).state, 'STOPPED');
+});
+
+const nativeLive = (t, overrides) => setup(t, {
+  contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } } },
+  installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+  devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {} },
+  ...overrides,
+});
+const androidLive = context => {
+  const live = { ...intent, platform: 'android', sourceMode: 'local' };
+  delete live.ref;
+  const digest = computeSessionPlanDigest(live, context.plan().evidence);
+  return { live, digest, coordinator: createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) }) };
+};
+
+test('servidor do Live Reload que cai durante o build: a sessão falha com a causa, não chega a RUNNING sem app', async t => {
+  let context;
+  context = await nativeLive(t, {
+    nativeBuilder: async () => { for (const complete of context.stats.finished.values()) complete({ status: 'EXITED' }); await new Promise(resolve => setTimeout(resolve, 30)); return {}; },
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+  });
+  const { live, digest, coordinator } = androidLive(context);
+  await assert.rejects(coordinator.start(live, { planDigest: digest, id: 'server-died' }), { code: 'MFE_PROCESS_EXITED' });
+  assert.equal(coordinator.get('server-died').state, 'FAILED');
+  assert.equal(coordinator.get('server-died').reason, 'MFE_PROCESS_EXITED');
+  await coordinator.stopAll();
+});
+
+test('Live Reload nativo: a segunda sessão com o mesmo código nativo reaproveita o app e diz isso no log; compilar uma vez só', async t => {
+  let builds = 0;
+  let context;
+  context = await nativeLive(t, {
+    files: { 'android/app/build.gradle': 'android { namespace "br.com.exemplo.app" }' },
+    reservePort: async () => ({ port: 4301, host: '127.0.0.1', release: async () => {} }),
+    nativeBuilder: async () => { builds++; return {}; },
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+    artifactCollector: async ({ sessionId }) => {
+      const file = path.join(context.root, `app-${sessionId}.apk`);
+      await writeFile(file, 'binario do app');
+      return { file, kind: 'apk', sha256: hash('binario do app'), bytes: 14, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } };
+    },
+  });
+  const live = { ...intent, platform: 'android', sourceMode: 'local' };
+  delete live.ref;
+  const digest = computeSessionPlanDigest(live, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const messages = id => sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', id), sessionId: id, reader: true }).query({ channel: 'runner' }).then(events => events.filter(event => /^PHASE_BUILD/.test(event.code ?? '')).map(event => event.message));
+  const first = await coordinator.start(live, { planDigest: digest, id: 'native-a' });
+  await first.stop();
+  const second = await coordinator.start(live, { planDigest: digest, id: 'native-b' });
+  assert.equal(builds, 1);
+  assert.match((await messages('native-b'))[0], /^App nativo igual ao da sessão anterior: reaproveitado/);
+  assert.equal(second.artifact.file, first.artifact.file);
+  await second.stop();
+});
+
+test('primeira tela pedida depois do prazo: o aviso de falha vira ativo na hora, com evento de sessão e uma linha que diz quanto atrasou', async t => {
+  let requests = 0;
+  const context = await nativeLive(t, {
+    reservePort: async () => ({ port: 4302, host: '127.0.0.1', release: async () => {} }),
+    nativeBuilder: async () => ({}),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+  });
+  const live = { ...intent, platform: 'android', sourceMode: 'local' };
+  delete live.ref;
+  const digest = computeSessionPlanDigest(live, context.plan().evidence);
+  const changes = [];
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, firstScreenWatchMs: 10, planner: async () => ({ ...context.plan(), planDigest: digest }),
+    shareProxy: async options => ({ ...(await startShareProxy(options)), requests: () => requests, lastRequestAt: () => Date.now() }),
+    onChange: id => changes.push([id, coordinator.get(id)?.deviceRequests, coordinator.get(id)?.liveIssue]) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(live, { planDigest: digest, id: 'late-first' });
+  assert.equal(liveReloadOf(coordinator.get('late-first')).state, 'FAILED');
+  assert.ok(changes.some(([, , issue]) => issue === 'APP_FIRST_SCREEN_TIMEOUT'), 'a falha também sai como evento');
+  const before = changes.length;
+  requests = 3;
+  for (let i = 0; i < 200 && changes.length === before; i++) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(changes.at(-1)[1], 3, 'o evento já leva o contador novo');
+  assert.equal(liveReloadOf(coordinator.get('late-first')).state, 'ACTIVE');
+  const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'late-first'), sessionId: 'late-first', reader: true }).query({ channel: 'runner' });
+  assert.match(events.find(event => event.code === 'APP_FIRST_SCREEN_LATE').message, /^O app pediu a primeira tela \d+ s depois do prazo\./);
+  await started.stop();
+});
+
+test('ligar aparelho pelo agente usa o mesmo DNS da tela: o emulador Android sobe com o DNS local, o iPhone sem', async t => {
+  const calls = [];
+  const context = await setup(t);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, startDns: async () => ({ stop: async () => {} }),
+    devices: { ensureTarget: async (platform, device, options) => { calls.push([platform, device, options.dnsServers]); return { id: 'emulator-5554' }; } } });
+  await coordinator.bootDevice('android', 'avd:Pixel');
+  await coordinator.bootDevice('ios', 'AAAAAAAA-0000-0000-0000-000000000001');
+  assert.deepEqual(calls, [['android', 'avd:Pixel', ['127.0.0.1']], ['ios', 'AAAAAAAA-0000-0000-0000-000000000001', []]]);
+  await coordinator.stopAll();
+});
+
+test('parar que falhou não prende a sessão em Parando: parar de novo tenta de novo e termina', async t => {
+  let attempts = 0;
+  const context = await setup(t);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, adapter: async options => {
+    const server = await context.dependencies.adapter(options);
+    return { ...server, stop: async () => (++attempts === 1 ? { status: 'FAILED' } : server.stop()) };
+  } });
+  const result = await coordinator.start(intent, { planDigest: context.planDigest, id: 'stop-twice' });
+  await assert.rejects(coordinator.stop(result.id), { code: 'PROCESS_STOP_FAILED' });
+  assert.equal(coordinator.get(result.id).state, 'STOP_FAILED');
+  assert.equal((await coordinator.stop(result.id)).state, 'STOPPED');
+  assert.equal(attempts, 2);
+});
+
+test('depois do launch o monitor mostra "App fechado" e "Aparelho desconectado" na sessão e não fecha nada', async t => {
+  const readings = [];
+  let terminated = false;
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true,
+      terminateApp: async () => { terminated = true; }, appStatus: async () => readings.shift() ?? 'OPEN' },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, appMonitorMs: 5, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'monitored' });
+  assert.equal(coordinator.get('monitored').appStatus, 'OPEN', 'Em execução só vale com o app aberto no aparelho');
+  const until = async expected => { for (let i = 0; i < 400 && coordinator.get('monitored').appStatus !== expected; i++) await new Promise(resolve => setTimeout(resolve, 10)); assert.equal(coordinator.get('monitored').appStatus, expected); };
+  readings.push('CLOSED', 'CLOSED'); await until('CLOSED');
+  readings.push('DEVICE_LOST', 'DEVICE_LOST'); await until('DEVICE_LOST');
+  readings.push('OPEN', 'OPEN'); await until('OPEN');
+  assert.equal(coordinator.get('monitored').state, 'RUNNING');
+  assert.equal(terminated, false);
+  await started.stop();
+});
+
+test('página do app perdida com o app aberto vira "A página do app parou" depois do prazo, volta ao reconectar e nada é fechado', async t => {
+  let page, running = true, terminated = false;
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => running, terminateApp: async () => { terminated = true; } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, pageStoppedMs: 30, observeApp: options => { page = options.onPage; return { stop: async () => {} }; }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'paged' });
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  page(false); page(true); await pause(80);
+  assert.equal(coordinator.get('paged').appStatus, 'OPEN', 'recarregar a página é uma perda curta: não é queda');
+  page(false); await pause(80);
+  assert.equal(coordinator.get('paged').appStatus, 'PAGE_STOPPED');
+  const logs = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'paged'), sessionId: 'paged', reader: true }).query({ channel: 'runner' });
+  assert.ok(logs.some(event => event.code === 'APP_PAGE_STOPPED' && event.severity === 'warn'));
+  page(true); await pause(30);
+  assert.equal(coordinator.get('paged').appStatus, 'OPEN');
+  running = false; page(false); await pause(80);
+  assert.equal(coordinator.get('paged').appStatus, 'OPEN', 'com o app fechado quem fala é o monitor do app, não a página');
+  assert.equal(terminated, false);
+  await started.stop();
+});
+
+test('boot só é dado como falho quando a captura da tela fica em branco; erro de console do boot, sozinho, não avisa nada', async t => {
+  const png = size => { const bytes = Buffer.alloc(size); bytes.writeUInt32BE(1080, 16); bytes.writeUInt32BE(2400, 20); return bytes; };
+  const run = async (name, frame, console) => {
+    let page;
+    const context = await nativeLive(t, {
+      nativeBuilder: async () => ({}),
+      artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+      devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+        installAndLaunch: async () => ({ pid: 1 }), screenshot: async (_platform, _id, file) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, frame()); }, stillRunning: async () => true, terminateApp: async () => {} },
+    });
+    const branch = { ...intent, platform: 'android' };
+    const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+    const coordinator = createSessionCoordinator({ ...context.dependencies, renderCheck: { intervalMs: 1, limitMs: 30 }, planner: async () => ({ ...context.plan(), planDigest: digest }),
+      observeApp: options => { page = options; return { stop: async () => {} }; } });
+    t.after(() => coordinator.stopAll());
+    const started = coordinator.start(branch, { planDigest: digest, id: name });
+    for (let i = 0; i < 400 && !page; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    if (console) await page.record([{ kind: 'console', level: 'error', text: console, ts: new Date().toISOString() }]);
+    const settled = await started;
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', name), sessionId: name, reader: true }).query({ channel: 'runner' });
+    await settled.stop();
+    return events.filter(event => /^APP_(BOOT_ERROR|SCREEN_NOT_RENDERED)$/.test(event.code ?? ''));
+  };
+  const stack = '@http://127.0.0.1:14200/lib.js:135273:12\nrun@http://127.0.0.1:14200/src_bootstrap_ts.js:66810:53';
+  assert.deepEqual(await run('rendered', () => png(120000), stack), [], 'a tela desenhou: o erro é só um log da página');
+  const blank = await run('blank', () => png(30), stack);
+  assert.deepEqual(blank.map(event => event.code), ['APP_SCREEN_NOT_RENDERED']);
+  assert.match(blank[0].message, /Último erro do console: .*\(lib\.js:135273\)/);
+});
+
+test('Branch nativa: o observador entra só na cópia de build, e a sessão recebe o que o app relata', async t => {
+  const embedded = {};
+  const context = await nativeLive(t, {
+    nativeBuilder: async ({ work, beforeCompile }) => {
+      const assets = path.join(work, 'android/app/src/main/assets');
+      await mkdir(path.join(assets, 'public'), { recursive: true });
+      await writeFile(path.join(assets, 'public/index.html'), '<!doctype html><html><head><title>x</title></head><body></body></html>');
+      await writeFile(path.join(assets, 'capacitor.config.json'), '{"appId":"br.com.exemplo.app"}');
+      await mkdir(path.join(work, 'android/app/src/main'), { recursive: true });
+      await writeFile(path.join(work, 'android/app/src/main/AndroidManifest.xml'), '<manifest><application></application></manifest>');
+      embedded.work = work;
+      embedded.before = await readFile(path.join(assets, 'public/index.html'), 'utf8');
+      await beforeCompile();
+      embedded.after = await readFile(path.join(assets, 'public/index.html'), 'utf8');
+      return {};
+    },
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {} },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'observed-branch' });
+  assert.ok(!embedded.before.includes('__runnerObserve'));
+  assert.ok(embedded.after.includes('__runnerObserve'));
+  assert.ok(!embedded.after.includes('/__runner/agent/'), 'sem sino do inspetor no app empacotado');
+  const config = JSON.parse(await readFile(path.join(embedded.work, 'android/app/src/main/assets/capacitor.config.json'), 'utf8'));
+  assert.equal(config.server, undefined, 'o app continua empacotado, sem server.url');
+  const appUrl = /post\('(http:\/\/[^']+)'/.exec(embedded.after)?.[1];
+  assert.match(appUrl, /^http:\/\/10\.0\.2\.2:\d+\/__runner\/observe\//, 'o emulador alcança o Mac pelo apelido dele');
+  const url = appUrl.replace('10.0.2.2', '127.0.0.1');
+  assert.equal((await fetch(url.replace(/\/[^/]+$/, '/errado'), { method: 'POST', body: '{}' })).status, 404);
+  const sent = await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ events: [{ kind: 'console', level: 'log', text: 'olá do app' }] }) });
+  assert.equal(sent.status, 204);
+  await started.stop();
+  await assert.rejects(fetch(url, { method: 'POST', body: '{}' }));
+});
+
+test('Instalar uma Branch: mesmo build e instalação, sem observador, sem observação e sem sessão aberta', async t => {
+  const installs = [];
+  let builtWithObserver = null, terminated = false, observed = false;
+  const context = await nativeLive(t, {
+    nativeBuilder: async options => { builtWithObserver = Boolean(options.beforeCompile); return {}; },
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    observeApp: () => { observed = true; return { stop: async () => {} }; },
+    packageReader: async () => ({ kind: 'apk', appId: 'br.com.exemplo.app', abis: [], minSdk: 24 }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      deviceFacts: async () => ({ platform: 'android', abis: ['x86_64'], sdk: 34 }), osVersion: async () => 'Android 14',
+      installApp: async (...args) => { installs.push(args); }, launchApp: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => { terminated = true; } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const done = await coordinator.installBranch(branch, { planDigest: digest, id: 'install-branch' });
+  assert.equal(builtWithObserver, false, 'a cópia de build sai exatamente como o projeto gera');
+  assert.equal(observed, false);
+  assert.equal(terminated, false, 'o app continua no aparelho');
+  assert.equal(installs.length, 1);
+  assert.equal(done.state, 'STOPPED');
+  assert.deepEqual(done.installed.device, { id: 'emulator-5554', name: 'Emulador', os: 'Android 14' });
+  assert.equal(done.commitSha, context.plan().evidence.commitSha);
+  assert.equal(coordinator.get('install-branch').install, true);
+  await assert.rejects(coordinator.installBranch({ ...branch, sourceMode: 'local', ref: undefined }, { planDigest: digest, id: 'install-live' }), { code: 'INSTALL_BRANCH_REQUIRED' });
+});
+
+const installPlatforms = {
+  android: { artifact: { file: '/fixture/app.apk', kind: 'apk' }, package: { kind: 'apk', appId: 'br.com.exemplo.app', abis: [], minSdk: 24 }, facts: { platform: 'android', abis: ['x86_64'], sdk: 34 }, device: { id: 'emulator-5554', name: 'Emulador' }, os: 'Android 14' },
+  ios: { artifact: { file: '/fixture/App.app', kind: 'app' }, package: { kind: 'app', appId: 'br.com.exemplo.app', simulatorBuild: true }, facts: { platform: 'ios', physical: false, osVersion: '26.0' }, device: { id: 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 17' }, os: 'iOS 26.0' },
+};
+const installContract = { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] }, ios: { scripts: ['start'] } } } };
+const installContext = (t, platform, devices) => {
+  const { artifact, package: app, facts, device, os } = installPlatforms[platform];
+  return nativeLive(t, { contract: installContract, nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ ...artifact, sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }), packageReader: async () => app,
+    devices: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async () => async () => {}, deviceFacts: async () => facts, osVersion: async () => os, ...devices } });
+};
+const installCoordinator = (context, platform) => {
+  const branch = { ...intent, platform };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  return { branch, digest, coordinator: createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) }) };
+};
+
+for (const platform of Object.keys(installPlatforms)) {
+  test(`Instalar uma Branch ${platform} sem aparelho: erro claro e nada instalado`, async t => {
+    const { coordinator, branch, digest } = installCoordinator(await installContext(t, platform, { listTargets: async () => [] }), platform);
+    t.after(() => coordinator.stopAll());
+    await assert.rejects(coordinator.installBranch(branch, { planDigest: digest, id: `install-none-${platform}` }), { code: 'INSTALL_NO_DEVICE' });
+  });
+  for (const [name, failure, warning] of [['o app abre e fecha', 'APP_CRASHED', 'INSTALL_OPENED_AND_CLOSED'], ['o app não abre', 'APP_LAUNCH_FAILED', 'INSTALL_NOT_OPENED'], ['o aparelho está bloqueado', 'IOS_DEVICE_LOCKED', 'INSTALL_NOT_OPENED']]) {
+    test(`Instalar uma Branch ${platform}: ${name} depois de instalar não reprova a instalação, que avisa`, async t => {
+      const phases = [];
+      const { coordinator, branch, digest } = installCoordinator(await installContext(t, platform, { installApp: async () => {}, launchApp: async () => { throw new RunnerError(failure); } }), platform);
+      t.after(() => coordinator.stopAll());
+      const done = await coordinator.installBranch(branch, { planDigest: digest, id: `install-warns-${platform}`, onPhase: ({ code }) => phases.push(code) });
+      assert.equal(done.state, 'STOPPED');
+      assert.equal(done.installed.warning, warning);
+      assert.equal(done.installed.appId, 'br.com.exemplo.app');
+      assert.ok(phases.indexOf('PHASE_BUILD') < phases.indexOf('PHASE_INSTALL') && phases.indexOf('PHASE_INSTALL') < phases.indexOf('PHASE_VALIDATE'), phases.join());
+    });
+  }
+  test(`Instalar uma Branch ${platform}: abrir o app recebe o cancelamento e o aviso de aparelho bloqueado`, async t => {
+    let options;
+    const { coordinator, branch, digest } = installCoordinator(await installContext(t, platform, { installApp: async () => {}, launchApp: async (...args) => { options = args[3]; } }), platform);
+    t.after(() => coordinator.stopAll());
+    await coordinator.installBranch(branch, { planDigest: digest, id: `install-locked-${platform}` });
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(typeof options.onLocked, 'function');
+  });
+  test(`Instalar uma Branch ${platform}: cancelar ao abrir o app, já instalado, devolve instalado e não aberto`, { timeout: 60000 }, async t => {
+    const controller = new AbortController();
+    const { coordinator, branch, digest } = installCoordinator(await installContext(t, platform, { installApp: async () => {}, launchApp: async (...args) => {
+      controller.abort();
+      args[3].signal.throwIfAborted();
+    } }), platform);
+    t.after(() => coordinator.stopAll());
+    const done = await coordinator.installBranch(branch, { planDigest: digest, id: `install-cancel-open-${platform}`, signal: controller.signal });
+    assert.equal(done.installed.warning, 'INSTALL_OPEN_CANCELLED');
+    assert.equal(done.installed.appId, 'br.com.exemplo.app');
+  });
+  test(`Instalar uma Branch ${platform}: falha ao limpar depois de instalar vira aviso, não reprova a instalação`, { skip: process.platform !== 'darwin', timeout: 60000 }, async t => {
+    let context, locked;
+    context = await installContext(t, platform, { installApp: async () => {}, launchApp: async () => {
+      locked = path.join(context.root, 'sessions', 'install-cleanup', 'workspace', 'preso.txt');
+      await writeFile(locked, 'x');
+      execFileSync('chflags', ['uchg', locked]);
+    } });
+    const { coordinator, branch, digest } = installCoordinator(context, platform);
+    t.after(() => coordinator.stopAll());
+    try {
+      const done = await coordinator.installBranch(branch, { planDigest: digest, id: 'install-cleanup' });
+      assert.equal(done.installed.cleanupFailed, true);
+      assert.equal(done.installed.warning, undefined);
+      assert.equal(done.installed.appId, 'br.com.exemplo.app');
+      assert.equal(done.state, 'STOP_FAILED');
+    } finally { if (locked) execFileSync('chflags', ['nouchg', locked]); }
+    assert.equal((await coordinator.stop('install-cleanup')).state, 'STOPPED');
+  });
+  test(`Instalar uma Branch ${platform}: falha ao limpar aparece mesmo quando o app já tinha avisado que fechou`, { skip: process.platform !== 'darwin', timeout: 60000 }, async t => {
+    let context, locked;
+    context = await installContext(t, platform, { installApp: async () => {}, launchApp: async () => {
+      locked = path.join(context.root, 'sessions', 'install-cleanup-warned', 'workspace', 'preso.txt');
+      await writeFile(locked, 'x');
+      execFileSync('chflags', ['uchg', locked]);
+      throw new RunnerError('APP_CRASHED');
+    } });
+    const { coordinator, branch, digest } = installCoordinator(context, platform);
+    t.after(() => coordinator.stopAll());
+    try {
+      const done = await coordinator.installBranch(branch, { planDigest: digest, id: 'install-cleanup-warned' });
+      assert.equal(done.installed.cleanupFailed, true);
+      assert.equal(done.installed.warning, 'INSTALL_OPENED_AND_CLOSED');
+    } finally { if (locked) execFileSync('chflags', ['nouchg', locked]); }
+    assert.equal((await coordinator.stop('install-cleanup-warned')).state, 'STOPPED');
+  });
+}
+
+test('Instalar uma Branch: cancelar durante o build para a sessão e limpa o workspace', async t => {
+  const controller = new AbortController();
+  const context = await installContext(t, 'android');
+  const { branch, digest } = installCoordinator(context, 'android');
+  const cancelling = createSessionCoordinator({ ...context.dependencies, nativeBuilder: async ({ signal }) => { controller.abort(); signal.throwIfAborted(); return {}; }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => cancelling.stopAll());
+  await assert.rejects(cancelling.installBranch(branch, { planDigest: digest, id: 'install-cancel', signal: controller.signal }));
+  assert.equal(cancelling.get('install-cancel').state, 'STOPPED');
+  await absent(path.join(context.root, 'sessions/install-cancel/workspace'));
+});
+
+test('Instalar uma Branch que não serve ao aparelho recusa antes de instalar', async t => {
+  let installed = false;
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    packageReader: async () => ({ kind: 'apk', appId: 'br.com.exemplo.app', abis: ['arm64-v8a'], minSdk: 24 }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      deviceFacts: async () => ({ platform: 'android', abis: ['x86_64'], sdk: 34 }), installApp: async () => { installed = true; }, launchApp: async () => ({ pid: 1 }) },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  await assert.rejects(coordinator.installBranch(branch, { planDigest: digest, id: 'install-arch' }), { code: 'INSTALL_ARCH_INCOMPATIBLE' });
+  assert.equal(installed, false);
+});

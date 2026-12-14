@@ -1,0 +1,277 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleMessage, tools } from '../../src/mcp.mjs';
+import { runSession } from '../../src/mcp-run.mjs';
+
+const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, params });
+const catalog = [{ id: 'loja-app', manifest: { displayName: 'Loja Móvel' } }, { id: 'pagamentos', manifest: { displayName: 'Pagamentos' } }, { id: 'pagamentos-web', manifest: { displayName: 'Pagamentos Web' } }];
+const options = { platforms: { web: {}, android: {}, ios: {} }, stages: { dev: {}, hml: {} }, contract: { names: { environments: { dev: 'Desenvolvimento', hml: 'Homologação' } } } };
+const iphone = { id: 'ios-physical:AAAA', name: 'iPhone de Ana (USB)', state: 'ATTACHED', physical: true };
+const simulator = { id: '11111111-1111-1111-1111-111111111111', name: 'iPhone 15 (iOS 17)', state: 'ATTACHED' };
+const bootable = { id: '22222222-2222-2222-2222-222222222222', name: 'iPhone 14 (iOS 17)', state: 'BOOTABLE' };
+const ready = { id: 's1', state: 'APP_READY', platform: 'web', serverUrl: 'http://localhost:4200' };
+
+/** A fake Runner: `overrides` replace the answer of a channel; every call is recorded. */
+function runner(overrides = {}) {
+  const calls = [];
+  const answers = { 'catalog.list': () => catalog, 'session.options': () => options, 'devices.list': () => [iphone, simulator, bootable], 'devices.boot': payload => ({ id: payload.device, name: 'x', state: 'ATTACHED' }),
+    'session.plan': () => ({ status: 'READY', planDigest: 'd'.repeat(64), items: [] }), 'session.start': () => ({ id: 's1', state: 'STARTING' }), 'session.list': () => [ready], 'doctor.install': () => ({ status: 'installed' }), ...overrides };
+  const call = async (channel, payload) => { calls.push([channel, payload]); return answers[channel](payload, calls); };
+  return { call, calls, channels: () => calls.map(([channel]) => channel) };
+}
+// The intent builder is the one in mcp.mjs; here the resolved choices come back as they are, to assert what was resolved.
+const run = (args, fake) => runSession({ platform: 'web', ...args }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
+
+test('projeto único por nome com acento e separador, ambiente único por regra e inicio pronto', async () => {
+  const fake = runner({ 'session.options': () => ({ ...options, stages: { dev: {} }, contract: undefined }) });
+  const out = await run({ project: 'loja movel' }, fake);
+  assert.match(out, /projeto loja-app \(Loja Móvel\)/);
+  assert.match(out, /ambiente dev — único/);
+  assert.match(out, /Sessão s1: pronta em http:\/\/localhost:4200/);
+  const start = fake.calls.find(([channel]) => channel === 'session.start')[1];
+  assert.equal(start.intent.project, 'loja-app');
+  assert.equal(start.intent.environment, 'dev');
+  assert.equal(start.planDigest, 'd'.repeat(64));
+});
+
+test('ambiente de desenvolvimento escolhido pela regra quando há vários', async () => {
+  const out = await run({ project: 'loja' }, runner());
+  assert.match(out, /ambiente dev \(Desenvolvimento\) — o de desenvolvimento/);
+});
+
+test('ambiente citado casa por nome e ambiente sem regra para escolher devolve as opções', async () => {
+  const fake = runner();
+  await run({ project: 'loja', environment: 'homolog' }, fake);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].environment, 'hml');
+  const none = runner({ 'session.options': () => ({ ...options, stages: { qa: {}, hml: {} }, contract: undefined }) });
+  assert.match(await run({ project: 'loja' }, none), /escolha um entre qa; hml/);
+  assert.equal(none.channels().includes('session.plan'), false);
+});
+
+test('projeto com várias combinações devolve os candidatos, nenhum diz os nomes e o id exato vence', async () => {
+  const tie = runner();
+  const many = await run({ project: 'pag' }, tie);
+  assert.match(many, /mais de um: pagamentos \(Pagamentos\); pagamentos-web \(Pagamentos Web\)/);
+  assert.equal(tie.channels().includes('session.start'), false);
+  assert.match(await run({ project: 'xyz' }, runner()), /não existe\. Opções: loja-app \(Loja Móvel\); pagamentos/);
+  assert.match(await run({ project: 'pagamentos' }, runner()), /projeto pagamentos \(Pagamentos\)/);
+});
+
+test('linkTo resolve pelo nome e leva o ref; projeto ligado ambíguo para', async () => {
+  const fake = runner();
+  const out = await run({ project: 'loja', linkTo: [{ project: 'pagamentos', ref: 'develop' }] }, fake);
+  assert.match(out, /ligado a pagamentos \(Pagamentos\)/);
+  assert.deepEqual(fake.calls.find(([channel]) => channel === 'session.plan')[1].linkTo, [{ project: 'pagamentos', ref: 'develop' }]);
+  assert.match(await run({ project: 'loja', linkTo: [{ project: 'pag' }] }, runner()), /Projeto ligado "pag" combina com mais de um/);
+});
+
+test('plataforma que o projeto não tem para antes de planejar', async () => {
+  const fake = runner({ 'session.options': () => ({ ...options, platforms: { web: {}, ios: null } }) });
+  assert.match(await run({ project: 'loja', platform: 'ios' }, fake), /não tem a plataforma ios\. Plataformas: web/);
+  assert.equal(fake.channels().includes('session.plan'), false);
+});
+
+test('"físico" usa o único aparelho físico conectado e diz por quê', async () => {
+  const fake = runner();
+  const out = await run({ project: 'loja', platform: 'ios', device: 'Físico' }, fake);
+  assert.match(out, /aparelho iPhone de Ana \(USB\) — único físico conectado/);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].device, 'ios-physical:AAAA');
+});
+
+test('físico no Android: aparelho conectado que não é emulator-', async () => {
+  const fake = runner({ 'devices.list': () => [{ id: 'emulator-5554', name: 'emulator-5554', state: 'ATTACHED' }, { id: 'R58M123', name: 'R58M123', state: 'ATTACHED' }] });
+  await run({ project: 'loja', platform: 'android', device: 'physical' }, fake);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].device, 'R58M123');
+});
+
+test('físico ausente diz o que a pessoa faz e vários físicos devolvem as opções', async () => {
+  const none = runner({ 'devices.list': () => [simulator] });
+  assert.match(await run({ project: 'loja', platform: 'ios', device: 'físico' }, none), /Nenhum iPhone físico conectado\. A pessoa precisa .*desbloquear e tocar em Confiar/);
+  assert.equal(none.channels().includes('session.start'), false);
+  const two = runner({ 'devices.list': () => [iphone, { ...iphone, id: 'ios-physical:BBBB', name: 'iPhone de Bia (USB)' }] });
+  assert.match(await run({ project: 'loja', platform: 'ios', device: 'físico' }, two), /Mais de um aparelho físico conectado: .*Ana.*Bia/);
+});
+
+test('simulador ligado é usado; sem ligado, o único que dá para ligar é ligado', async () => {
+  const running = runner();
+  assert.match(await run({ project: 'loja', platform: 'ios', device: 'simulador' }, running), /aparelho iPhone 15 \(iOS 17\) — único virtual ligado/);
+  assert.equal(running.channels().includes('devices.boot'), false);
+  const off = runner({ 'devices.list': () => [iphone, bootable] });
+  const out = await run({ project: 'loja', platform: 'ios', device: 'emulador' }, off);
+  assert.match(out, /iPhone 14 \(iOS 17\) — único virtual disponível, ligado agora/);
+  assert.deepEqual(off.calls.find(([channel]) => channel === 'devices.boot')[1], { platform: 'ios', device: bootable.id });
+  assert.equal(off.calls.find(([channel]) => channel === 'session.plan')[1].device, bootable.id);
+});
+
+test('sem aparelho virtual a mensagem diz o que instalar; fragmento de nome e id exato', async () => {
+  const none = runner({ 'devices.list': () => [] });
+  assert.match(await run({ project: 'loja', platform: 'android', device: 'emulador' }, none), /prerequisite_install com id android-emulator/);
+  const fake = runner();
+  await run({ project: 'loja', platform: 'ios', device: 'iphone 14' }, fake);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].device, bootable.id);
+  const exact = runner();
+  await run({ project: 'loja', platform: 'ios', device: simulator.id }, exact);
+  assert.equal(exact.calls.find(([channel]) => channel === 'session.plan')[1].device, simulator.id);
+  assert.match(await run({ project: 'loja', platform: 'ios', device: 'iphone' }, runner()), /Aparelho "iphone" combina com mais de um/);
+});
+
+test('sem device, o Runner escolhe: nenhuma consulta de aparelhos', async () => {
+  const fake = runner();
+  await run({ project: 'loja', platform: 'ios' }, fake);
+  assert.equal(fake.channels().includes('devices.list'), false);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].device, undefined);
+});
+
+test('o plano instala o que falta, planeja de novo e só então inicia', async () => {
+  let rounds = 0;
+  const fake = runner({ 'session.plan': () => rounds++ === 0
+    ? { status: 'BLOCKED', items: [{ id: 'node', status: 'blocked', message: 'Node ausente', action: { kind: 'install-tool', installId: 'node', version: '20.11.1' } }, { id: 'git', status: 'ok' }] }
+    : { status: 'READY', planDigest: 'e'.repeat(64), items: [] } });
+  const out = await run({ project: 'loja' }, fake);
+  assert.deepEqual(fake.channels().filter(channel => /^(session\.plan|doctor\.install|session\.start)$/.test(channel)), ['session.plan', 'doctor.install', 'session.plan', 'session.start']);
+  assert.deepEqual(fake.calls.find(([channel]) => channel === 'doctor.install')[1], { id: 'node', version: '20.11.1', wait: true });
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.start')[1].planDigest, 'e'.repeat(64));
+  assert.match(out, /pronta/);
+});
+
+test('confirmação pendente, variáveis, outra sessão e instalação a concluir param e dizem o que fazer', async () => {
+  const installing = { 'session.plan': () => ({ status: 'BLOCKED', items: [{ id: 'sdk', status: 'blocked', message: 'SDK ausente', action: { kind: 'install-tool', installId: 'android-sdk' } }] }) };
+  const confirm = runner({ ...installing, 'doctor.install': () => { throw Object.assign(new Error(), { code: 'CONFIRMATION_REQUIRED', reason: 'Repita com confirm igual a abc.' }); } });
+  const needsPerson = await run({ project: 'loja' }, confirm);
+  assert.match(needsPerson, /android-sdk precisa da aprovação da pessoa na janela do Runner\. Repita com confirm igual a abc\. Depois use prerequisite_install/);
+  assert.equal(confirm.channels().includes('session.start'), false);
+
+  const variables = runner({ 'session.plan': () => ({ status: 'INCOMPLETE', items: [{ id: 'env', status: 'pending', message: 'Falta valor.', action: { kind: 'open-variables', key: 'API_URL', environment: 'dev' } }] }) });
+  assert.match(await run({ project: 'loja' }, variables), /informar o valor de API_URL na aba Variáveis/);
+  assert.equal(variables.channels().includes('doctor.install'), false);
+
+  const busy = runner({ 'session.plan': () => ({ status: 'BLOCKED', items: [{ id: 'port', status: 'blocked', message: 'Porta ocupada.', action: { kind: 'stop-session', sessionId: 'outra' } }] }) });
+  assert.match(await run({ project: 'loja' }, busy), /session_stop session="outra" só se ela não for mais necessária/);
+  assert.equal(busy.channels().includes('session.stop'), false);
+
+  const failed = runner({ ...installing, 'doctor.install': () => ({ status: 'failed', code: 'TOOLCHAIN_INSTALL_FAILED' }) });
+  assert.match(await run({ project: 'loja' }, failed), /Não foi possível instalar android-sdk/);
+  const waiting = runner({ ...installing, 'doctor.install': () => ({ status: 'waiting' }) });
+  assert.match(await run({ project: 'loja' }, waiting), /concluir o instalador do sistema/);
+});
+
+test('o plano que não fecha em três rodadas para com as pendências', async () => {
+  const fake = runner({ 'session.plan': () => ({ status: 'BLOCKED', items: [{ id: 'node', status: 'blocked', message: 'Node ausente', action: { kind: 'install-tool', installId: 'node' } }] }) });
+  assert.match(await run({ project: 'loja' }, fake), /depois de 3 tentativas:\n- Node ausente/);
+  assert.equal(fake.channels().filter(channel => channel === 'session.plan').length, 4);
+  assert.equal(fake.channels().filter(channel => channel === 'doctor.install').length, 3);
+});
+
+test('espera até o tempo acabar e manda continuar com session; waitSeconds 0 não espera', async () => {
+  const starting = runner({ 'session.list': () => [{ id: 's1', state: 'STARTING', platform: 'web' }] });
+  const out = await run({ project: 'loja', waitSeconds: 0.05 }, starting);
+  assert.match(out, /Sessão s1: ainda subindo \(STARTING\)\. Chame session_run com session="s1"/);
+  assert.ok(starting.channels().filter(channel => channel === 'session.list').length >= 2);
+  const noWait = runner({ 'session.list': () => [{ id: 's1', state: 'STARTING', platform: 'web' }] });
+  await run({ project: 'loja', waitSeconds: 0 }, noWait);
+  assert.equal(noWait.channels().filter(channel => channel === 'session.list').length, 1);
+});
+
+test('com session só espera, sem resolver nem planejar', async () => {
+  let polls = 0;
+  const fake = runner({ 'session.list': () => [polls++ ? ready : { id: 's1', state: 'STARTING', platform: 'web' }] });
+  const out = await run({ project: 'loja', session: 's1' }, fake);
+  assert.match(out, /Sessão s1: pronta/);
+  assert.deepEqual([...new Set(fake.channels())], ['session.list']);
+});
+
+test('sessão que falhou devolve a causa; app aberto ou servidor de pé é pronto; só compilado diz que faltou o aparelho', async () => {
+  const failed = runner({ 'session.list': () => [{ id: 's1', state: 'FAILED', reason: 'MFE_PROCESS_EXITED', platform: 'web' }] });
+  assert.match(await run({ project: 'loja' }, failed), /Sessão s1: FAILED\..*session_summary session="s1"/);
+  const native = runner({ 'session.list': () => [{ id: 's1', state: 'RUNNING', readiness: 'APP_LAUNCHED', platform: 'ios', port: 8100 }] });
+  assert.match(await run({ project: 'loja', platform: 'ios' }, native), /Sessão s1: pronta em http:\/\/localhost:8100/);
+  const remote = runner({ 'session.list': () => [{ id: 's1', state: 'RUNNING', readiness: 'REMOTE_HTTP_READY', platform: 'web', remoteUrl: 'http://localhost:4201/remoteEntry.js' }] });
+  assert.match(await run({ project: 'loja' }, remote), /pronta em http:\/\/localhost:4201\/remoteEntry\.js/);
+  const built = runner({ 'session.list': () => [{ id: 's1', state: 'RUNNING', readiness: 'ARTIFACT_READY', platform: 'android' }] });
+  assert.match(await run({ project: 'loja', platform: 'android' }, built), /compilado, mas não foi instalado nem aberto/);
+});
+
+test('erro do núcleo vira isError na ferramenta e a ferramenta tem texto', async () => {
+  const call = async channel => { if (channel === 'catalog.list') throw Object.assign(new Error(), { code: 'RUNNER_NOT_OPEN' }); return null; };
+  const response = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'loja', platform: 'web' } }), call, '');
+  assert.equal(response.result.isError, true);
+  const fake = runner();
+  const ok = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'loja', platform: 'web' } }), fake.call, '');
+  assert.match(ok.result.content[0].text, /^Escolhas: projeto loja-app/);
+});
+
+test('toda ferramenta traz anotações MCP e a classificação de leitura confere', async () => {
+  const listed = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
+  const readOnly = ['runner_status', 'projects_list', 'project_options', 'prerequisites_check', 'devices_list', 'device_view', 'session_plan', 'sessions_list', 'session_artifact', 'session_logs', 'session_request', 'session_summary', 'session_screenshot', 'device_observe', 'device_wait', 'inspector_dom', 'inspector_storage', 'inspector_performance', 'inspector_store'];
+  const writes = ['device_capabilities', 'session_run', 'session_start', 'session_stop', 'session_verify', 'session_rerun', 'device_act', 'device_app', 'device_environment', 'prerequisite_install', 'devices_boot', 'app_install', 'app_install_status', 'session_capture', 'session_record_start', 'session_record_stop', 'session_evidence', 'inspector_sources'];
+  assert.deepEqual([...readOnly, ...writes].sort(), listed.map(tool => tool.name).sort());
+  for (const tool of listed) {
+    const { annotations } = tool;
+    assert.ok(annotations.title && annotations.title.length <= 40, tool.name);
+    assert.equal(annotations.openWorldHint, false, tool.name);
+    for (const key of ['readOnlyHint', 'destructiveHint', 'idempotentHint']) assert.equal(typeof annotations[key], 'boolean', `${tool.name}.${key}`);
+    assert.equal(annotations.readOnlyHint, readOnly.includes(tool.name), tool.name);
+    if (annotations.readOnlyHint) assert.equal(annotations.destructiveHint, false, tool.name);
+  }
+  assert.deepEqual(listed.filter(tool => tool.annotations.destructiveHint).map(tool => tool.name).sort(), ['device_app', 'device_environment', 'session_stop']);
+  assert.equal(tools.length, listed.length);
+});
+
+test('session_run é a primeira ferramenta e não exige campos, para retomar só com session', async () => {
+  const [first] = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
+  assert.equal(first.name, 'session_run');
+  assert.equal(first.inputSchema.required, undefined);
+  assert.equal(first.inputSchema.properties.waitSeconds.maximum, 240);
+});
+
+test('projeto pela pasta do checkout e por palavra inteira antes de parte do nome', async () => {
+  const folders = [{ id: 'local.com-acme-loja-1a2b', checkoutPath: '/src/acme-mob-loja' }, { id: 'local.acme-fed-loja-3c4d', checkoutPath: '/src/acme-fed-loja' }, { id: 'local.acme-fed-lojaexpress-5e6f', checkoutPath: '/src/acme-fed-lojaexpress' }];
+  const fake = runner({ 'catalog.list': () => folders });
+  assert.match(await run({ project: 'mob-loja' }, fake), /projeto local\.com-acme-loja-1a2b/);
+  assert.match(await run({ project: 'fed-loja' }, runner({ 'catalog.list': () => folders })), /projeto local\.acme-fed-loja-3c4d/);
+  assert.match(await run({ project: 'lojaexpress' }, runner({ 'catalog.list': () => folders })), /projeto local\.acme-fed-lojaexpress-5e6f/);
+});
+
+test('session sozinho continua esperando; sem session, project e platform são obrigatórios', async () => {
+  assert.match(await runSession({ session: 's1' }, runner().call, { buildIntent: intent => intent, pollMs: 5 }), /Sessão s1: pronta/);
+  assert.match(await runSession({ project: 'loja' }, runner().call, { buildIntent: intent => intent, pollMs: 5 }), /Informe project e platform/);
+});
+
+test('aviso no plano não impede instalar e iniciar', async () => {
+  let round = 0;
+  const fake = runner({ 'session.plan': () => round++ ? { status: 'READY', planDigest: 'f'.repeat(64), items: [{ id: 'registry', status: 'warn', message: 'Conferido depois.' }] }
+    : { status: 'BLOCKED', items: [{ id: 'node', status: 'blocked', message: 'Node ausente', action: { kind: 'install-tool', installId: 'node', version: '22.1.0' } }, { id: 'registry', status: 'warn', message: 'Conferido depois.' }] } });
+  assert.match(await run({ project: 'loja' }, fake), /pronta/);
+  assert.deepEqual(fake.channels().filter(channel => /^(doctor\.install|session\.start)$/.test(channel)), ['doctor.install', 'session.start']);
+});
+
+test('"iPhone físico" pede o aparelho físico e o físico vem do aparelho quando ele diz', async () => {
+  const fake = runner({ 'devices.list': () => [iphone, simulator, { id: 'localhost:6520', name: 'Cuttlefish', state: 'ATTACHED', physical: false }] });
+  assert.match(await run({ project: 'loja', platform: 'ios', device: 'iPhone físico' }, fake), /aparelho iPhone de Ana \(USB\) — único físico conectado/);
+});
+
+test('variante pelo nome, única por regra e várias sem nome devolvem as opções', async () => {
+  const withVariants = { ...options, contract: { names: { environments: options.contract.names.environments, variants: { azul: 'Loja Azul', verde: 'Loja Verde' } } } };
+  const named = runner({ 'session.options': () => withVariants });
+  await run({ project: 'loja', variant: 'Loja Verde' }, named);
+  assert.equal(named.calls.find(([channel]) => channel === 'session.plan')[1].variant, 'verde');
+  const tie = runner({ 'session.options': () => withVariants });
+  assert.match(await run({ project: 'loja' }, tie), /tem variantes: azul \(Loja Azul\); verde \(Loja Verde\)\. Repita com variant/);
+  assert.equal(tie.channels().includes('session.plan'), false);
+  const single = runner({ 'session.options': () => ({ ...options, variants: ['azul'] }) });
+  assert.match(await run({ project: 'loja' }, single), /variante azul — única/);
+});
+
+test('sessão idêntica a uma em andamento: session_run devolve a que existe, sem iniciar outra; escolhas diferentes iniciam normalmente', async () => {
+  const same = runner({ 'session.plan': () => ({ status: 'READY', planDigest: 'd'.repeat(64), items: [], running: { id: 's1', state: 'APP_READY' } }) });
+  const out = await run({ project: 'loja' }, same);
+  assert.match(out, /já havia uma sessão igual em andamento: usei ela em vez de abrir outra/);
+  assert.match(out, /Sessão s1: pronta em http:\/\/localhost:4200/);
+  assert.equal(same.channels().includes('session.start'), false, 'não abre uma segunda');
+  const blocked = runner({ 'session.plan': () => ({ status: 'BLOCKED', planDigest: null, items: [{ id: 'port', status: 'blocked', message: 'ocupada' }], running: { id: 's1', state: 'APP_READY' } }) });
+  assert.match(await run({ project: 'loja' }, blocked), /usei ela/, 'mesmo com a porta ocupada pela própria sessão, não pede nada à pessoa');
+  const different = runner({ 'session.plan': () => ({ status: 'READY', planDigest: 'd'.repeat(64), items: [], running: null }) });
+  const started = await run({ project: 'loja' }, different);
+  assert.equal(different.channels().includes('session.start'), true);
+  assert.doesNotMatch(started, /usei ela/);
+});

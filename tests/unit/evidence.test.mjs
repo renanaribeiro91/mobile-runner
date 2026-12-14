@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, writeFile, readdir, realpath, stat } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-evidence-')));
+process.env.MR_DATA_DIR = root;
+const { createEvidence, evidencePayloads } = await import('../../src/application/evidence.mjs');
+
+const sessionId = '12345678-1234-1234-1234-123456789abc';
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(40, 1)]);
+const state = { repositoryId: 'fed', stage: 'dsv', platform: 'android', commitSha: 'a'.repeat(40), createdAt: '2026-11-20T10:00:00.000Z', state: 'RUNNING', device: { id: 'emulator-5554', name: 'emulator-5554' }, intent: { sourceMode: 'ref', ref: 'feature/x' } };
+let tick = 0;
+const make = (overrides = {}) => {
+  const recorded = [];
+  const deps = {
+    dataDir: root, live: () => ({ state: 'RUNNING', platform: 'android', device: { id: 'emulator-5554' } }), read: async () => ({ root, state }),
+    logs: async () => [{ ts: '2026-11-20T10:00:01.000Z', severity: 'info', channel: 'runner', message: 'subiu com password=hunter2' }],
+    captureScreen: async () => png,
+    startRecording: async (platform, device, file) => { recorded.push([platform, device, file]); return { stop: async () => { await writeFile(file, 'mp4'); return [file]; } }; },
+    freeBytes: async () => 100 * 1024 ** 3, now: () => new Date(Date.parse('2026-11-20T12:00:00.000Z') + (tick += 1)), ...overrides };
+  return { evidence: createEvidence(deps), recorded };
+};
+
+test('captura salva o PNG em artifacts/<sessão>/captures com 0600 e devolve a imagem', async () => {
+  const { file, dataUrl } = await make().evidence.capture(sessionId);
+  assert.equal(path.dirname(file), path.join(root, 'artifacts', sessionId, 'captures'));
+  assert.equal((await stat(file)).mode & 0o777, 0o600);
+  assert.deepEqual(await readFile(file), png);
+  assert.equal(dataUrl, `data:image/png;base64,${png.toString('base64')}`);
+});
+
+test('iPhone físico: a captura vem do controle do aparelho e é salva igual às outras', async () => {
+  const physical = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), controlScreen: async id => { assert.equal(id, sessionId); return png.toString('base64'); } }).evidence;
+  const { file } = await physical.capture(sessionId);
+  assert.deepEqual(await readFile(file), png);
+  await assert.rejects(physical.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+});
+
+test('iPhone físico, web sem captura e sessão parada têm resposta clara', async () => {
+  const physical = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }) }).evidence;
+  await assert.rejects(physical.capture(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+  await assert.rejects(physical.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+  await assert.rejects(make({ live: () => ({ state: 'RUNNING', platform: 'web' }) }).evidence.capture(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+  await mkdir(path.join(root, 'artifacts', sessionId), { recursive: true });
+  await writeFile(path.join(root, 'artifacts', sessionId, 'screen.png'), png);
+  await assert.rejects(physical.capture(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+  await assert.rejects(make({ live: () => ({ state: 'STOPPED' }) }).evidence.capture(sessionId), { code: 'SESSION_NOT_LIVE' });
+});
+
+test('gravação: uma por sessão, para e devolve o mp4, recusa disco cheio', async () => {
+  const { evidence, recorded } = make();
+  await evidence.recordStart(sessionId);
+  await assert.rejects(evidence.recordStart(sessionId), { code: 'RECORDING_ALREADY_RUNNING' });
+  const stopped = await evidence.recordStop(sessionId);
+  assert.equal(stopped.file, recorded[0][2]);
+  assert.match(stopped.file, /videos\/.*\.mp4$/);
+  await assert.rejects(evidence.recordStop(sessionId), { code: 'RECORDING_NOT_RUNNING' });
+  await assert.rejects(make({ freeBytes: async () => 1024 }).evidence.recordStart(sessionId), { code: 'DISK_SPACE_CRITICAL' });
+});
+
+test('pasta de evidências: resumo sem segredo, logs, capturas e vídeos', async () => {
+  const other = '87654321-4321-4321-4321-cba987654321';
+  const { evidence } = make();
+  await evidence.capture(other);
+  await evidence.recordStart(other);
+  await evidence.recordStop(other);
+  const { dir, files } = await evidence.evidence(other, { title: 'Bug do login', notes: 'passos: abrir; token=abc123XYZ' });
+  assert.equal(dir, path.join(root, 'evidence', `2026-11-20-${other.slice(0, 8)}`));
+  assert.ok(files.includes('resumo.md') && files.includes('logs.txt'));
+  assert.equal(files.filter(name => name.startsWith('capturas/')).length, 1);
+  assert.equal((await readdir(dir)).sort().join(), ['capturas', 'logs.txt', 'resumo.md', ...(files.some(name => name.startsWith('videos/')) ? ['videos'] : [])].sort().join());
+  const resumo = await readFile(path.join(dir, 'resumo.md'), 'utf8');
+  assert.match(resumo, /^# Bug do login/);
+  for (const expected of ['Projeto: fed', 'Branch: feature/x', `Commit: ${'a'.repeat(40)}`, 'Ambiente: dsv', 'Plataforma: android', 'Aparelho: emulator-5554', 'Estado: RUNNING']) assert.ok(resumo.includes(expected), expected);
+  assert.doesNotMatch(resumo, /abc123XYZ/);
+  const logs = await readFile(path.join(dir, 'logs.txt'), 'utf8');
+  assert.doesNotMatch(logs, /hunter2/);
+  assert.match(logs, /password=\[redigido\]/);
+  assert.equal((await stat(dir)).mode & 0o777, 0o700);
+});
+
+test('payloads dos canais de agente', () => {
+  assert.ok(evidencePayloads['session.capture']({ sessionId }));
+  assert.ok(!evidencePayloads['session.capture']({ sessionId: '../x' }));
+  assert.ok(evidencePayloads['session.record']({ sessionId, action: 'stop' }));
+  assert.ok(!evidencePayloads['session.record']({ sessionId, action: 'pause' }));
+  assert.ok(!evidencePayloads['session.evidence']({ sessionId, title: 'x'.repeat(121) }));
+});

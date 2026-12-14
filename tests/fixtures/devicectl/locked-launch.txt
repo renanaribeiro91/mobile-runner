@@ -1,0 +1,27 @@
+ERROR: The developer disk image could not be mounted on this device. (com.apple.dt.CoreDeviceError error 12040 (0x2F08))
+       DeviceIdentifier = 00000000-0000-0000-0000-000000000000
+       ----------------------------------------
+           The developer disk image could not be mounted on this device. (com.apple.dt.CoreDeviceError error 12040 (0x2F08))
+           DDIPath = /Library/Developer/DeveloperDiskImages/iOS_DDI
+           NSURL = file:///Library/Developer/DeveloperDiskImages/iOS_DDI/
+           Options = {
+               MountedBundlePath = "file:///Library/Developer/DeveloperDiskImages/iOS_DDI/";
+               UseCredentials = 0;
+           }
+           DeviceFusing = prod
+           DeviceIdentifier = 00000000-0000-0000-0000-000000000000
+           DDIBuildUpdate = 17F42 (developerTools)
+       ----------------------------------------
+               Error mounting image: 0xe80000e2 (kAMDMobileImageMounterDeviceLocked: The device is locked.) (com.apple.mobiledevice error -402652958 (0xE80000E2))
+               LineNumber = 2127
+               FunctionName = AMDeviceRemoteMountPersonalizedBundle
+       ----------------------------------------
+                   Failed to mount image: 0xe80000e2 (kAMDMobileImageMounterDeviceLocked: The device is locked.) (com.apple.mobiledevice error -402652958 (0xE80000E2))
+                   FunctionName = -[PersonalizedImage mountImage:]
+                   LineNumber = 2049
+       ----------------------------------------
+                       Failed to mount /Library/Developer/DeveloperDiskImages/iOS_DDI/Restore/022-21793-047.dmg: 0xe80000e2 (kAMDMobileImageMounterDeviceLocked: The device is locked.) (com.apple.mobiledevice error -402652958 (0xE80000E2))
+                       LineNumber = 1725
+                       FunctionName = -[PersonalizedImage mountRemoteImage:serverTicket:imageDigest:trustCacheURL:error:]
+01:06:21  Acquired tunnel connection to device.
+01:06:21  Enabling developer disk image services.

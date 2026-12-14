@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mobile-runner.local/schemas/prerequisite-action.proposed-v1.json",
+  "title": "PrerequisiteAction proposed/v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "code", "title", "hostOS", "detectorId", "actionKind", "instructions", "recheckUseCase", "source", "reviewedAt"],
+  "properties": {
+    "schemaVersion": { "const": "proposed/v1" },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,79}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "hostOS": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["darwin", "linux", "win32"] } },
+    "detectorId": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,99}$" },
+    "requiredVersion": { "type": "string", "maxLength": 120 },
+    "actionKind": { "enum": ["official-download", "official-setup", "organization-action", "device-action"] },
+    "installUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "configureUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "runnerInstall": { "type": "object", "additionalProperties": false, "required": ["id", "hostOS"], "properties": {
+      "id": { "enum": ["node", "jdk", "android-sdk", "android-emulator", "cocoapods", "ios-simulator-runtime", "git"] },
+      "hostOS": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["darwin", "linux", "win32"] } } } },
+    "instructions": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+    "recheckUseCase": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,99}$" },
+    "source": { "enum": ["official-curated", "organization-approved"] },
+    "reviewedAt": { "type": "string", "format": "date" }
+  },
+  "allOf": [
+    { "if": { "properties": { "actionKind": { "const": "official-download" } } }, "then": { "required": ["installUrl"], "properties": { "installUrl": { "type": "string" } } } },
+    { "if": { "properties": { "actionKind": { "const": "official-setup" } } }, "then": { "required": ["configureUrl"], "properties": { "configureUrl": { "type": "string" } } } }
+  ]
+}

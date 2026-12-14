@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mobile-runner/configuration-contract.v4.schema.json",
+  "title": "Repository configuration contract V4",
+  "description": "Names and metadata only, never values. Fields are supplied as environment variables to the project command.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "repositoryId", "status", "stageProfiles", "fieldDefinitions"],
+  "properties": {
+    "schemaVersion": { "const": 4 },
+    "repositoryId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$", "maxLength": 120 },
+    "status": { "enum": ["AUDIT_CANDIDATE", "VERIFIED", "BLOCKED"] },
+    "sourceRef": {
+      "type": "object", "additionalProperties": false, "required": ["ref", "commit"],
+      "properties": {
+        "ref": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" }
+      }
+    },
+    "stageProfiles": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+    },
+    "fieldDefinitions": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+    "auditEvidence": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": { "$ref": "#/$defs/fileLine" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "VERIFIED" } }, "required": ["status"] },
+      "then": { "required": ["sourceRef", "auditEvidence"] }
+    }
+  ],
+  "$defs": {
+    "fileLine": { "type": "string", "pattern": "^[A-Za-z0-9_./@-]+(:\\d+(-\\d+)?)?$", "maxLength": 240 },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sensitivity", "stages", "platforms", "destination", "consumers", "status"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,80}$" },
+        "sensitivity": { "enum": ["secret", "public"] },
+        "optional": { "type": "boolean" },
+        "stages": {
+          "type": "array", "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }
+        },
+        "platforms": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["web", "android", "ios"] }
+        },
+        "variants": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,60}$" }
+        },
+        "destination": {
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": { "kind": { "const": "process-env" } }
+        },
+        "consumers": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_./@-]+:\\d+(-\\d+)?$", "maxLength": 240 }
+        },
+        "status": { "const": "VERIFIED" }
+      }
+    }
+  }
+}

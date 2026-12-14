@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseTeam, parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../src/infrastructure/control/signing-team.mjs';
+
+const LISTING = `  1) 4755D8FB79F970072708A220F631C598BF5A3493 "Apple Development: Pessoa Exemplo (ABCD123456)"
+  2) 0123456789ABCDEF0123456789ABCDEF01234567 "iPhone Developer: Outra Pessoa (EFGH123456)"
+  3) 89ABCDEF0123456789ABCDEF0123456789ABCDEF "Developer ID Application: Empresa (ZZZZ999999)"
+     3 valid identities found`;
+const subjectOf = ou => `subject=C=US,O=Empresa Exemplo,OU=${ou},CN=Apple Development: Pessoa Exemplo (ABCD123456),UID=1A2B3C4D5E`;
+
+test('só identidades de desenvolvimento valem; o time vem do OU do certificado, não do código entre parênteses do nome', () => {
+  assert.deepEqual(parseIdentities(LISTING).map(item => item.name), ['Apple Development: Pessoa Exemplo (ABCD123456)', 'iPhone Developer: Outra Pessoa (EFGH123456)']);
+  assert.equal(teamOfSubject(subjectOf('TEAM123456')), 'TEAM123456');
+  assert.equal(teamOfSubject('subject=C=US,CN=sem time'), undefined);
+  assert.equal(teamNameOfSubject(subjectOf('TEAM123456')), 'Empresa Exemplo');
+  assert.equal(teamNameOfSubject('subject=C=US,O=Empresa\\, Filial,OU=TEAM123456,CN=x'), 'Empresa, Filial');
+  assert.equal(teamNameOfSubject('subject=C=US,CN=sem time'), undefined);
+});
+
+test('lê os times do chaveiro sem pedir senha: um comando para listar, um por certificado, e o time único sai ordenado e sem repetição', async () => {
+  const calls = [];
+  const teams = await signingTeams({ run: async (file, args, input) => {
+    calls.push([file.split('/').at(-1), ...args]);
+    if (args[0] === 'find-identity') return LISTING;
+    if (args[0] === 'find-certificate') return `-----BEGIN CERTIFICATE-----\n${args[2]}\n-----END CERTIFICATE-----`;
+    return subjectOf(input.includes('Outra') ? 'TEAM222222' : 'TEAM111111');
+  } });
+  assert.deepEqual(teams, [{ id: 'TEAM111111', name: 'Empresa Exemplo' }, { id: 'TEAM222222', name: 'Empresa Exemplo' }]);
+  assert.deepEqual(calls[0], ['security', 'find-identity', '-v', '-p', 'codesigning']);
+  assert.ok(calls.filter(call => call[1] === 'find-certificate').every(call => call[2] === '-c' && call[4] === '-p'));
+});
+
+test('sem certificado de desenvolvimento não há time: WDA_NO_SIGNING_TEAM; com vários, vale o escolhido, senão o primeiro', async () => {
+  assert.deepEqual(await signingTeams({ run: async () => '     0 valid identities found' }), []);
+  const two = [{ id: 'A' }, { id: 'B' }];
+  assert.throws(() => chooseTeam([]), { code: 'WDA_NO_SIGNING_TEAM' });
+  assert.equal(chooseTeam(two), 'A');
+  assert.equal(chooseTeam(two, 'B'), 'B');
+  assert.equal(chooseTeam(two, 'C'), 'A');
+});
+
+test('nesta máquina, a leitura real do chaveiro responde sem erro (a lista pode ser vazia)', async t => {
+  if (process.platform !== 'darwin') { t.skip('só no macOS'); return; }
+  const teams = await signingTeams();
+  assert.ok(teams.every(team => /^[A-Z0-9]{10}$/.test(team.id)));
+});

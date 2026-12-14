@@ -1,0 +1,43 @@
+import { useCallback, useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { iconSize } from '../icons';
+import { TabNotice, problemOf, type TabProblem } from './TabNotice';
+import { useBackoffPoll } from './use-backoff-poll';
+
+type Metrics = { at: string; collected: boolean; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
+const HISTORY = 30;
+const mb = (bytes?: number) => bytes === undefined ? '-' : `${(bytes / 1048576).toFixed(1)} MB`;
+const ms = (seconds?: number) => seconds === undefined ? '-' : `${Math.round(seconds * 1000)} ms`;
+const count = (value?: number) => value === undefined ? '-' : value.toLocaleString('pt-BR');
+
+/** How the page is doing, read from the protocol's own metrics every two seconds (longer while it does not answer): memory with its recent curve, DOM, listeners and the time in scripts and layout. */
+export function PerformancePanel({ sessionId, live }: { sessionId: string; live: boolean }) {
+  const [now, setNow] = useState<Metrics | null>(null);
+  const [curve, setCurve] = useState<number[]>([]);
+  const [problem, setProblem] = useState<TabProblem | null>(null);
+  const [collecting, setCollecting] = useState(false);
+  const read = useCallback((gc = false) => window.runner.invoke('inspector.performance', { sessionId, ...(gc ? { gc: true } : {}) }).then(value => {
+    const metrics = value as Metrics;
+    setNow(metrics); setProblem(null);
+    if (metrics.heapUsedBytes !== undefined) setCurve(previous => [...previous, metrics.heapUsedBytes as number].slice(-HISTORY));
+  }, failure => { setProblem(problemOf(failure)); throw failure; }), [sessionId]);
+  const readNow = useBackoffPoll(() => read(), live);
+
+  const peak = Math.max(1, ...curve);
+  // Only what tells whether the page is healthy: memory, DOM size, listeners and the time spent so far in scripts and layout.
+  const rows: [string, string][] = now ? [['Memória em uso', mb(now.heapUsedBytes)], ['Nós do DOM', count(now.domNodes)], ['Listeners', count(now.eventListeners)],
+    ['Tempo em scripts, desde que a página abriu', ms(now.scriptSeconds)], ['Tempo em layout, desde que a página abriu', ms(now.layoutSeconds)]] : [];
+  return <div className="perf-panel" data-testid="performance-panel">
+    {problem && <TabNotice tab="performance" problem={problem} onRetry={readNow} />}
+    {!now && !problem && <p className="inspector-loading" role="status">Medindo a página…</p>}
+    {now && <>
+      <div className="perf-head">
+        {curve.length > 1 ? <svg className="perf-curve" viewBox={`0 0 ${HISTORY} 20`} preserveAspectRatio="none" role="img" aria-label="Memória em uso nas últimas medições">
+          <polyline fill="none" stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" points={curve.map((value, index) => `${index},${20 - (value / peak) * 18}`).join(' ')} /></svg> : <span className="perf-spacer" />}
+        <button type="button" disabled={collecting} onClick={() => { setCollecting(true); void read(true).catch(() => {}); setTimeout(() => setCollecting(false), 800); }}><Trash2 size={iconSize.md} aria-hidden="true" />Coletar lixo</button>
+      </div>
+      <dl className="perf-grid">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      {now.collected && <p className="hint">Lixo coletado antes desta medida.</p>}
+    </>}
+  </div>;
+}

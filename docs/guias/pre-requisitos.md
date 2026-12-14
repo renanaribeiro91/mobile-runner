@@ -1,0 +1,182 @@
+# Ferramentas deste computador
+
+## Para que serve
+
+A tela **Ajustes** mostra o que o Runner encontrou no computador, instala o que for possível e ajuda com a rede da empresa. Ela responde se este computador consegue rodar projetos. Se um projeto específico está pronto, quem responde é a aba **Visão geral** dele.
+
+Uma ferramenta é um programa que o Runner usa por baixo dos panos. O Node.js roda os scripts do projeto. O Java e o Android SDK compilam apps Android.
+
+As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um número ao lado de **Ajustes** com as pendências que impedem uma sessão: as do navegador, as de rede e as das plataformas que algum projeto seu usa.
+
+| Grupo | O que reúne | O Runner instala? |
+| --- | --- | --- |
+| **Para rodar no navegador** | Git, Node.js, npm, registro npm e espaço em disco | Node.js sim; o Git abre o instalador do sistema |
+| **Para rodar no Android** | Java, Android SDK, conexão com o aparelho e emulador | Sim |
+<!--mac-->
+| **Para rodar no iPhone** | Xcode, CocoaPods e simulador do iPhone | CocoaPods e simulador sim; o Xcode não |
+<!--/mac-->
+| **Rede e segurança** | Acesso do projeto ao registro npm, proxy, certificado da empresa e firewall | Você informa o certificado |
+
+### O que cada item é
+
+Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma mostra o estado **Pronto**, **Atenção** ou **Falta** e, quando falta, a orientação.
+
+| Item | O que é | Para que o Runner precisa |
+| --- | --- | --- |
+| **Git** | O programa que guarda o histórico do código. | Ler as versões (branches e tags) do projeto e copiar o código. |
+| **Node.js** | O programa que roda JavaScript fora do navegador. | Rodar os scripts do projeto, como `ng serve`. A versão é a que o projeto pede. |
+| **npm** | O gerenciador de pacotes que vem com o Node.js. | Baixar as dependências. |
+| **Download das dependências (npm)** | O acesso ao servidor de onde as dependências são baixadas. | Instalar as dependências do projeto. Pode pedir token. |
+| **Espaço em disco** | Os GB livres no computador. | Guardar cópias, dependências e gravações. A recomendação é 15 GB livres. |
+| **Java** | A plataforma que o Gradle, o compilador do Android, usa. | Compilar apps Android. |
+| **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. |
+| **Conexão com o aparelho Android** | O `adb`, o programa que conversa com o celular Android. | Instalar o app e ler os logs do aparelho. |
+| **Emulador Android** | Um celular Android virtual que roda no computador. | Rodar o app sem um celular de verdade. |
+| **Aceleração do emulador** | Um recurso do sistema que deixa o emulador rápido. Só aparece no Windows (WHPX) e no Linux (KVM). | Ligar o emulador sem lentidão. |
+| **unzip** | Um programa que abre arquivos `.zip`. Só aparece no Linux. | Ferramenta de sistema que o Runner confere no Linux. |
+<!--mac-->
+| **Xcode** | O ambiente da Apple para criar apps de iPhone. | Compilar o app do iPhone. |
+| **CocoaPods** | O gerenciador das bibliotecas nativas do iPhone. | Preparar o projeto do iPhone. |
+| **Simulador do iPhone** | Um iPhone virtual que roda no Mac. | Rodar o app sem um iPhone de verdade. |
+| **Firewall do macOS** | O bloqueio de conexões de entrada do Mac. | Deixar o iPhone e o QR alcançarem o computador. Fica em **Atenção** quando o firewall bloqueia o Runner. |
+<!--/mac-->
+| **Rede do projeto** | A conexão com o servidor de dependências do projeto. | Baixar as dependências. Pede VPN quando o servidor fica na rede da empresa. |
+| **Certificado corporativo** | Um arquivo que a TI da empresa fornece para o computador confiar nos servidores internos. | Baixar dependências em redes que inspecionam o tráfego. |
+
+O estado de cada item quer dizer:
+
+| Estado | Significado | O que fazer |
+| --- | --- | --- |
+| **Pronto** | O item está certo. | Nada. |
+| **Atenção** | O item funciona, mas tem um alerta. Não impede uma sessão. | Leia a mensagem e decida. |
+| **Falta** | O item impede rodar. | Use o botão do item. |
+
+O que roda em cada sistema:
+
+<!--mac-->
+- macOS: navegador, Android, iPhone e Simulator.
+<!--/mac-->
+- Windows e Linux: navegador e Android.
+- Só o macOS foi validado em máquina real. Em Windows e Linux, os caminhos e comandos são conferidos por testes, sem execução em máquina real.
+
+O que o Runner instala fica na pasta de dados dele (`~/.mobile-runner`) e não troca nada do computador. O Node pedido pelo projeto, o Java 21, o Android SDK e o emulador funcionam assim.
+
+## Antes de começar
+
+Abra o Mobile Runner. Para Android, tenha um aparelho com a depuração USB autorizada, ou deixe o Runner instalar o emulador.
+<!--mac-->
+Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectado.
+<!--/mac-->
+
+## Passos
+
+### Conferir o computador
+
+1. Abra **Ajustes**. Resultado esperado: o Runner confere ao abrir a tela e mostra o contador, por exemplo "5 de 7 prontos". Em cada grupo, os itens que faltam vêm primeiro, com **Falta** ou **Atenção** e a orientação.
+2. Depois de resolver algo, clique em **Verificar de novo**. Resultado esperado: o contador é atualizado. Enquanto falta algo, o Runner também confere quando a janela dele volta ao primeiro plano ou a rede volta; com tudo pronto, só confere ao abrir a tela ou no botão. Com pendência de rede, confere também a cada 20 segundos enquanto a janela está à vista, com intervalos cada vez maiores (até 2 minutos) se nada mudar.
+
+### Instalar o que falta
+
+1. No item pendente, clique no botão de instalar. Resultado esperado: a linha mostra o andamento, por exemplo "312 MB de 1,7 GB (18%)", e **Cancelar** interrompe a instalação.
+   - Os botões são **Instalar Node** seguido da versão que o projeto pede (por exemplo, Instalar Node 22), **Instalar Java**, **Instalar Android SDK** e **Instalar emulador Android**.
+2. Para o Android SDK e o emulador, leia os termos do Google na janela **Termos do Android SDK** e clique em **Aceitar e instalar**. Resultado esperado: o Runner instala o SDK e, no caso do emulador, cria o aparelho virtual `mobile-runner-<api>`, em que `<api>` é a versão do Android.
+3. Se faltar o Java, o botão vira **Instalar Java e Android SDK** (ou **Instalar Java e emulador Android**) e a linha mostra "Etapa 1 de 2, Java". Resultado esperado: o Runner instala o Java e segue para a segunda etapa sozinho.
+4. Clique em **Verificar de novo**. Resultado esperado: o item sai das pendências.
+
+**Instalar Git** abre o instalador do sistema. Conclua a instalação lá e volte ao Runner, que confere sozinho quando a janela dele volta ao primeiro plano.
+<!--mac-->
+No Mac é o instalador da Apple, que também traz as ferramentas de linha de comando.
+<!--/mac-->
+<!--mac-->
+No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). O Xcode não é instalado pelo Runner: use o botão **Ver como instalar** do item.
+<!--/mac-->
+
+### Informar o token e o certificado
+
+Use esta parte quando a empresa exige token ou certificado próprio para baixar dependências. Um **token** é uma senha de acesso gerada para você, como `npm_AbCdEf123456`, que a equipe responsável pelo download das dependências da empresa fornece. Um **certificado** é um arquivo, em geral `.pem` ou `.crt`, que a TI fornece para o computador confiar nos servidores da empresa. Os dois itens de rede também têm atalhos: **Informar token** e **Informar certificado** levam direto ao campo.
+
+1. Em **Ajustes**, abra **Download das dependências (npm)**, digite o token em **Token** e clique em **Salvar token**. Resultado esperado: o bloco some, porque o token foi encontrado.
+   - O token fica no cofre do sistema.
+   - O bloco só aparece enquanto falta token; se o seu `.npmrc` já tem o token, não é preciso informar.
+2. Se o computador não reconhece o certificado do servidor, abra **Certificado da empresa** e clique em **Escolher arquivo**, selecionando o arquivo que a TI fornece. Resultado esperado: aparecem **Certificado salvo.** e **Arquivo em uso**.
+   - **Trocar arquivo** muda o certificado e **Remover** desfaz a escolha.
+
+### Liberar espaço
+
+O Runner guarda dependências, versões do Node, o Android e registros das sessões. Com o tempo isso ocupa disco, e o item **Espaço em disco** mostra os GB livres e recomenda 15 GB. Cópias de sessões paradas, apps antigos, restos de atualização, cópias do Live Reload de projetos removidos e pastas temporárias esquecidas o Runner apaga sozinho: pouco depois de abrir, ao parar uma sessão e depois de uma atualização. Nada disso aparece como escolha, e o app mais recente de cada projeto fica.
+
+1. Em **Ajustes**, abra **Liberar espaço**. Resultado esperado: a lista **O que o Runner ocupa** mostra cada item com o tamanho (**Calculando…** até chegar) e uma linha do que é e do que acontece depois. Só aparece o item que tem algo para sair; um item em uso por uma sessão ou pelo emulador aparece sem poder marcar, dizendo quando fica disponível.
+Cada item tem caixa de seleção:
+
+| Item | O que acontece depois |
+| --- | --- |
+| **Dependências dos projetos** | Pacotes que os projetos baixaram (npm e Git). A próxima execução de cada projeto baixa tudo de novo e demora mais; as de uma sessão em andamento ficam. |
+| **Versões do Node** | Baixado de novo na próxima execução que peça a versão. |
+| **Android** | Android SDK, Java e o emulador que o Runner criou (`mobile-runner-<versão>`). Para rodar no Android de novo, instale em **Ajustes** (download de alguns GB). Seus aparelhos e os emuladores que você criou não mudam. Com um emulador ligado, o item fica disponível quando ele desligar. |
+| **Registros e gravações das sessões** | As sessões encerradas somem da lista de **Sessões**; as em andamento ficam. |
+| **Cópias do Live Reload** | A próxima execução com Live Reload usa a pasta do projeto. Cópias com alterações suas (sem commit, sem push, ou guardadas em stash) e as em uso por uma sessão ficam, e a lista diz quais. |
+<!--mac-->
+| **iPhone** | CocoaPods e o app de controle que o Runner coloca no iPhone e no Simulador. O app de controle é refeito na próxima sessão; o CocoaPods volta pelo botão **Instalar CocoaPods**, em **Ajustes**. |
+<!--/mac-->
+
+Só aparece o que pode sair. O app, as configurações e as senhas salvas nunca são apagados e não entram na lista.
+
+2. Marque o que quer liberar e clique em **Liberar** com o tamanho. Resultado esperado: a confirmação lista o que será apagado, com tamanho e consequência, e o que fica; a remoção não pode ser desfeita.
+   - Depois a tela mostra quanto foi liberado e, se o sistema negar a remoção de algo, o que continua ocupando espaço e o motivo (código do erro).
+
+Com sessão em andamento, os itens ficam bloqueados: pare as sessões antes. Se não houver nada a apagar, a tela diz **Não há nada para liberar agora.**
+
+As sobras que uma atualização deixa em `previous/` (`.discard-*`, `.swap`) o macOS às vezes não deixa apagar na hora da troca; por isso o Runner as varre ao fim da atualização, pouco depois de abrir e ao parar uma sessão.
+
+### Conferir um projeto
+
+1. Em **Projetos**, abra o projeto e fique em **Visão geral**. Resultado esperado: a verificação roda sozinha e o título mostra **Pronto para rodar** ou o que falta, para o ambiente e a plataforma que aparecem logo abaixo.
+2. Leia os itens pendentes. Resultado esperado: itens que dependem do computador trazem o botão **Abrir Ajustes**. Se aparecer **Não foi possível verificar**, clique em **Tentar de novo**.
+3. Em **Nova sessão**, a verificação vale para o projeto, o ambiente e a plataforma escolhidos. Resultado esperado: a lista **Verificações** mostra o que falta antes de você clicar em **Iniciar sessão**.
+
+### Exemplo real
+
+Um Mac novo, sem nada instalado, para rodar a Loja no navegador e no Android:
+
+- Em **Ajustes**, o contador mostra "2 de 7 prontos". Em **Para rodar no navegador**, o **Node.js** está em **Falta**.
+- Você clica em **Instalar Node 22** e espera a linha chegar ao fim.
+- Em **Para rodar no Android**, clica em **Instalar Java e Android SDK**, lê os termos em **Termos do Android SDK** e clica em **Aceitar e instalar**.
+- Clica em **Verificar de novo**. O contador sobe e os itens saem das pendências.
+
+## Se der errado
+
+### “O Node que o projeto usa não está instalado.”
+
+Clique em **Instalar Node** no item e depois em **Verificar de novo**.
+
+### “Falta uma ferramenta necessária.”
+
+Confira os itens pendentes em **Ajustes**, no grupo da plataforma que você escolheu.
+
+### “Não foi possível acessar o registro npm.”
+
+Confira a conexão com a internet. Se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela. Se ele pede acesso, informe o token em **Download das dependências (npm)**.
+
+### O download do Node é interrompido pela rede da empresa
+
+O Runner retoma o download. Se a rede continuar interrompendo, aparece “A rede da empresa interrompeu o download do Node.”. Escolha uma saída:
+
+1. Tentar em outra rede. Resultado esperado: **Instalar Node** conclui e **Verificar de novo** mostra o Node.
+2. Usar um espelho da empresa. Se a TI mantém um espelho de `nodejs.org/dist` (servidor de artefatos interno), defina `NODEJS_ORG_MIRROR` (ou `NVM_NODEJS_ORG_MIRROR`) com a URL `https://…`, sem usuário e senha, e abra o Runner de novo. Resultado esperado: o Runner baixa pelo espelho.
+   - O Runner confere o checksum com o `SHASUMS256.txt` de `nodejs.org`.
+   - Se `nodejs.org` estiver bloqueado até para esse arquivo, defina também `MR_NODE_MIRROR_TRUST_CHECKSUMS=1`: o checksum passa a vir do espelho, então use só um espelho em que a empresa confia.
+3. Instalar o Node pelo instalador oficial de `nodejs.org`, na versão que o projeto pede, e clicar em **Verificar de novo**. Resultado esperado: o Runner reconhece o Node instalado.
+
+### “O registro npm pede acesso. Informe o token em Ajustes.”
+
+O download das dependências (npm) recusou o acesso sem token. Em **Ajustes**, abra **Download das dependências (npm)**, digite o token e clique em **Salvar token**.
+
+### O registro npm usa um certificado desconhecido
+
+Escolha o arquivo de certificado da TI em **Certificado da empresa**, em **Ajustes**.
+
+### Pendência de rede ou firewall
+
+No grupo **Rede e segurança**, use **Ver instruções**.
+
+Veja também [Primeiros passos](primeiros-passos.md), [Rede e VPN](rede-e-vpn.md) e [Resolver problemas](problemas.md).

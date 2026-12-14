@@ -1,0 +1,524 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mobile-runner/repository-manifest.v4.schema.json",
+  "title": "Mobile Runner Repository Manifest V4",
+  "description": "Data the Runner needs to start one repository. Exposes are discovered at preflight (PLAN §5.4), never declared. adapterId allowlist: angular-host-web (kind host) and angular-mfe-web (kind mfe) drive the Angular dev-server/build; native platforms are handled by the capacitor-android / capacitor-ios adapters, enabled when platforms.android / platforms.ios is non-null. Stage keys are dsv|hml|prod only (repo sections such as 'prd' map to prod via configSection).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "kind",
+    "displayName",
+    "adapterId",
+    "defaultBranch",
+    "nodeVersionSource",
+    "npmConfig",
+    "angularProject",
+    "serveTarget",
+    "buildTarget",
+    "devServer",
+    "stages",
+    "variants",
+    "platforms",
+    "configurationContractRef",
+    "nativeMaterialization"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 4
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$",
+      "maxLength": 120
+    },
+    "repositoryPackageName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 214,
+      "pattern": "^(?:@[a-z0-9._-]+/)?[a-z0-9._-]+$"
+    },
+    "kind": {
+      "enum": [
+        "host",
+        "mfe",
+        "app"
+      ]
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 90
+    },
+    "adapterId": {
+      "enum": [
+        "angular-host-web",
+        "angular-mfe-web",
+        "angular-app-web",
+        "ionic-app-web"
+      ]
+    },
+    "inspectedSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40,64}$"
+    },
+    "projectRoot": {
+      "type": "string",
+      "pattern": "^(\\.|[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)$"
+    },
+    "packageRoot": {
+      "type": "string",
+      "pattern": "^(\\.|(?!\\.{1,2}(?:/|$))[A-Za-z0-9_.-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9_.-]+)*)$"
+    },
+    "defaultBranch": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$"
+    },
+    "nodeVersionSource": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "nvmrc",
+                "node-version",
+                "engine"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "version"
+          ],
+          "properties": {
+            "kind": {
+              "const": "fixed"
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+){0,2}$"
+            }
+          }
+        }
+      ]
+    },
+    "npmConfig": {
+      "description": "Non-secret npm flags written to the session .npmrc. Registry and token come from secure storage, never from here.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "legacy-peer-deps": {
+          "type": "boolean"
+        }
+      }
+    },
+    "angularProject": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.@/-]{1,120}$"
+    },
+    "serveTarget": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,60}$"
+    },
+    "buildTarget": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,60}$"
+    },
+    "devServer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "port",
+        "servePath"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "servePath": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^/([A-Za-z0-9._-]+/)*$"
+            }
+          ]
+        }
+      }
+    },
+    "stages": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,30}$",
+        "not": {
+          "enum": [
+            "web",
+            "android",
+            "ios",
+            "default"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "angularConfiguration"
+        ],
+        "properties": {
+          "angularConfiguration": {
+            "description": "null = no --configuration flag (angular.json defaultConfiguration applies).",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.-]{1,60}$"
+              }
+            ]
+          },
+          "configSection": {
+            "description": "Section of the repo's own config source used by the config generator for this stage (e.g. app-values 'prd').",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,30}$"
+          }
+        }
+      }
+    },
+    "variants": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]{0,60}$"
+      }
+    },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "web",
+        "android",
+        "ios"
+      ],
+      "properties": {
+        "web": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "maxProperties": 0
+            }
+          ]
+        },
+        "android": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "projectDir"
+              ],
+              "properties": {
+                "projectDir": {
+                  "const": "android"
+                },
+                "flavorByStage": {
+                  "$ref": "#/$defs/stageNameMap"
+                }
+              }
+            }
+          ]
+        },
+        "ios": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "workspace"
+              ],
+              "properties": {
+                "workspace": {
+                  "type": "string",
+                  "pattern": "^ios/[A-Za-z0-9_./-]+\\.(xcworkspace|xcodeproj)$"
+                },
+                "scheme": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9 _.-]{1,80}$",
+                  "description": "Opcional: sem ele o build usa o scheme escolhido no ambiente ou \"App\" (projetos Capacitor costumam não versionar schemes compartilhados)."
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "remoteName",
+        "entryArtifact"
+      ],
+      "properties": {
+        "remoteName": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+        },
+        "entryArtifact": {
+          "enum": [
+            "remoteEntry.js",
+            "remoteEntry.mjs"
+          ]
+        }
+      }
+    },
+    "requires": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slotId",
+          "remoteName",
+          "defaultSource"
+        ],
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]+$"
+          },
+          "remoteName": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "remoteConfigKey": {
+            "description": "Firebase Remote Config key the host resolves for this slot by default.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{1,60}$"
+          },
+          "defaultSource": {
+            "const": "project-config"
+          }
+        }
+      }
+    },
+    "configurationContractRef": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,180}\\.json$"
+    },
+    "nativeMaterialization": {
+      "description": "null when no native platform. tracked = android/ios folders are versioned. repo-build-manager = folders are generated by the repo's own Node build manager; argv runs with the session Node, shell:false; tokens <platform> and <variant> are substituted.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "tracked"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "commandByStage"
+          ],
+          "properties": {
+            "kind": {
+              "const": "repo-build-manager"
+            },
+            "commandByStage": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9-]{0,30}$",
+                "not": {
+                  "enum": [
+                    "web",
+                    "android",
+                    "ios",
+                    "default"
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "description": "argv[0] is the repo-relative Node script; no shell metacharacters or spaces allowed.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(<platform>|<variant>|[A-Za-z0-9_./-]+)(:[a-z]+)?$"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_./@-]+(:\\d+(-\\d+)?)?$"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "mfe"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "provides"
+        ],
+        "properties": {
+          "adapterId": {
+            "const": "angular-mfe-web"
+          }
+        },
+        "not": {
+          "required": [
+            "requires"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "host"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "requires"
+        ],
+        "properties": {
+          "adapterId": {
+            "const": "angular-host-web"
+          }
+        },
+        "not": {
+          "required": [
+            "provides"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "app"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "inspectedSha",
+          "projectRoot"
+        ],
+        "properties": {
+          "adapterId": {
+            "enum": [
+              "angular-app-web",
+              "ionic-app-web"
+            ]
+          },
+          "nativeMaterialization": {
+            "type": "null"
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "provides"
+              ]
+            },
+            {
+              "required": [
+                "requires"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "stageNameMap": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,30}$",
+        "not": {
+          "enum": [
+            "web",
+            "android",
+            "ios",
+            "default"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9:_-]{1,80}$"
+      }
+    }
+  }
+}

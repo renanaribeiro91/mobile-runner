@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { fixture } from '../helpers.mjs';
+
+test('doctor informa uma única verificação de credencial sem expor o token', async t => {
+  const root = await fixture(t);
+  const npmrc = path.join(root, 'npmrc');
+  const registry = 'https://registry.example.test/repo/';
+  const command = "import('./src/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost()).filter(x => x.id === 'registry'))))";
+  const env = { ...process.env, NPM_CONFIG_USERCONFIG: npmrc, npm_config_registry: registry, MR_DATA_DIR: root };
+  for (const config of ['', '//registry.example.test/repo/:_authToken=SENTINEL_TOKEN\n']) {
+    await writeFile(npmrc, config);
+    const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', command], { env, timeout: 60000 });
+    assert(!stdout.includes('SENTINEL_TOKEN'));
+    const checks = JSON.parse(stdout);
+    assert.equal(checks.length, 1);
+    // Without a credential the user must act; with one, the plan of each project tests the connection.
+    assert.equal(checks[0].status, config ? 'ok' : 'warn');
+    if (!config) {
+      assert.equal(checks[0].code, undefined);
+      assert.match(checks[0].action, /informe o token/);
+      assert.doesNotMatch(`${checks[0].message} ${checks[0].action}`, /npm|registro/i);
+    }
+  }
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', command], {
+    env: { ...env, npm_config_registry: 'https://registry.example.test/?token=SENTINEL_TOKEN' }, timeout: 60000,
+  });
+  assert(!stdout.includes('SENTINEL_TOKEN'));
+  assert.equal(JSON.parse(stdout)[0].code, 'CONFIG_INVALID');
+});

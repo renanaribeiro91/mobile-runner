@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { probeXcode } from '../../src/infrastructure/native/xcode.mjs';
+import { detectXcode } from '../../src/application/doctor.mjs';
+
+const found = async () => '/usr/bin/xcodebuild';
+const failing = stderr => async () => { throw Object.assign(new Error('falhou'), { stderr }); };
+const shortcut = "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
+
+test('Xcode: pronto, termos pendentes, instalado e não selecionado, ou ausente, conforme o que o xcodebuild responde', async () => {
+  assert.deepEqual(await probeXcode({ resolve: found, exec: async () => ({ stdout: 'Xcode 16.2\nBuild version 16C5032a\n' }), apps: async () => [] }), { ok: true, version: '16.2' });
+  assert.deepEqual(await probeXcode({ resolve: found, exec: failing('You have not agreed to the Xcode license agreements.'), apps: async () => ['Xcode.app'] }), { ok: false, reason: 'LICENSE' });
+  assert.deepEqual(await probeXcode({ resolve: found, exec: failing(shortcut), apps: async () => ['Safari.app', 'Xcode-16.app'] }), { ok: false, reason: 'NOT_SELECTED' });
+  assert.deepEqual(await probeXcode({ resolve: found, exec: failing(shortcut), apps: async () => ['Safari.app'] }), { ok: false, reason: 'MISSING' });
+  assert.deepEqual(await probeXcode({ resolve: async () => { throw new Error('sem binário'); }, apps: async () => [] }), { ok: false, reason: 'MISSING' });
+});
+
+test('o doctor diz exatamente o que falta no Xcode', async () => {
+  assert.equal((await detectXcode(async () => ({ ok: true, version: '16.2' }))).status, 'ok');
+  assert.match((await detectXcode(async () => ({ ok: false, reason: 'LICENSE' }))).message, /aceite os termos|termos aceitos/);
+  assert.match((await detectXcode(async () => ({ ok: false, reason: 'NOT_SELECTED' }))).message, /não está selecionado/);
+  assert.match((await detectXcode(async () => ({ ok: false, reason: 'MISSING' }))).message, /App Store/);
+});
+
+test('o Xcode escolhido por DEVELOPER_DIR conta como selecionado: a pergunta leva o ambiente real', async () => {
+  let seen;
+  const result = await probeXcode({ env: { PATH: '/usr/bin', DEVELOPER_DIR: '/Applications/Xcode-16.app/Contents/Developer' }, resolve: found, apps: async () => ['Xcode-16.app'],
+    exec: async (_file, _args, env) => { seen = env; return { stdout: 'Xcode 16.2\n' }; } });
+  assert.equal(result.ok, true);
+  assert.equal(seen.DEVELOPER_DIR, '/Applications/Xcode-16.app/Contents/Developer');
+});

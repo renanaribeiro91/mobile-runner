@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mobile-runner/log-event.v2.schema.json",
+  "title": "Mobile Runner V5 sanitized log event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sessionId", "channel", "severity", "message", "ts"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[0-9a-z]{9}-[0-9a-z]{1,4}$" },
+    "sessionId": { "type": "string", "pattern": "^[a-zA-Z0-9._:-]{1,120}$" },
+    "channel": { "enum": ["runner", "build", "console", "http", "analytics", "android", "ios", "activity"] },
+    "severity": { "enum": ["trace", "debug", "info", "warn", "error", "fatal"] },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,100}$" },
+    "message": { "type": "string" },
+    "lines": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 300 },
+    "count": { "type": "integer", "minimum": 2 },
+    "source": { "type": "string", "maxLength": 200 },
+    "detail": { "type": "object" },
+    "ts": { "type": "string", "format": "date-time" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "channel": { "const": "activity" } }, "required": ["channel"] },
+      "then": {
+        "required": ["detail"],
+        "properties": {
+          "detail": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verb", "ok", "ms"],
+            "properties": {
+              "verb": { "enum": ["tap", "long_press", "type", "clear", "scroll", "swipe", "drag", "press", "navigate", "operate", "capture", "record_start", "record_stop", "evidence", "stop"] },
+              "op": { "type": "string", "maxLength": 60 },
+              "target": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ref": { "type": "string" },
+                  "role": { "type": "string" },
+                  "label": { "type": "string", "maxLength": 80 },
+                  "rect": { "type": "object", "additionalProperties": false, "required": ["x", "y", "w", "h"], "properties": { "x": { "type": "integer" }, "y": { "type": "integer" }, "w": { "type": "integer" }, "h": { "type": "integer" } } }
+                }
+              },
+              "at": { "type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": { "x": { "type": "integer" }, "y": { "type": "integer" } } },
+              "screen": { "type": "object", "additionalProperties": false, "required": ["w", "h"], "properties": { "w": { "type": "integer" }, "h": { "type": "integer" } } },
+              "url": { "type": "string", "maxLength": 300 },
+              "ok": { "type": "boolean" },
+              "ms": { "type": "integer", "minimum": 0 },
+              "thumb": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "channel": { "const": "http" }, "code": false }, "required": ["channel"] },
+      "then": {
+        "properties": {
+          "detail": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "method": { "type": "string" },
+              "host": { "type": "string" },
+              "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+              "failed": { "type": "boolean" },
+              "size": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

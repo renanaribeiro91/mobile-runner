@@ -1,0 +1,70 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RotateCw } from 'lucide-react';
+import { iconSize } from '../icons';
+import { SessionNotice } from './SessionNotice';
+import { TabNotice, problemOf, type TabProblem } from './TabNotice';
+import { useBackoffPoll } from './use-backoff-poll';
+
+type Entry = { n: number; type: string; t: number; action: unknown };
+type Diff = { path: string; kind: 'added' | 'removed' | 'changed'; before?: unknown; after?: unknown };
+type Snapshot = { available: boolean; message?: string; reason?: string; actions: Entry[]; last: number; state?: unknown; diff?: Diff[] };
+const text = (value: unknown) => { const json = JSON.stringify(value, null, 2) ?? 'undefined'; return json.length > 20000 ? `${json.slice(0, 20000)}…` : json; };
+const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
+
+/** The actions of the app's store (NgRx or Redux, through the Redux DevTools protocol they already speak), each with the state after it and what it changed. */
+export function StorePanel({ sessionId, live }: { sessionId: string; live: boolean }) {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [cursor, setCursor] = useState(0);
+  const [info, setInfo] = useState<Snapshot | null>(null);
+  const [problem, setProblem] = useState<TabProblem | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [detail, setDetail] = useState<Snapshot | null>(null);
+  const [detailProblem, setDetailProblem] = useState<TabProblem | null>(null);
+  const [detailTries, setDetailTries] = useState(0);
+
+  const last = useRef(0);
+  const read = useCallback(() => window.runner.invoke('inspector.store', { sessionId, since: last.current }).then(value => {
+    const snapshot = value as Snapshot;
+    setInfo(snapshot); setProblem(null);
+    // The app reloaded and its counter restarted: what was kept belongs to the old run, and the next read starts from zero.
+    if (snapshot.last < last.current) { last.current = 0; setCursor(0); setEntries([]); setChosen(null); setDetail(null); setDetailProblem(null); return; }
+    if (snapshot.actions.length) { last.current = snapshot.actions.at(-1)!.n; setCursor(last.current); setEntries(current => [...current, ...snapshot.actions].slice(-200)); }
+  }, failure => { setProblem(problemOf(failure)); throw failure; }), [sessionId]);
+  const readNow = useBackoffPoll(read, live);
+
+  useEffect(() => {
+    if (chosen === null) return;
+    let current = true;
+    window.runner.invoke('inspector.store', { sessionId, state: chosen, ...(chosen > 1 ? { previous: chosen - 1 } : {}), since: cursor }).then(
+      value => { if (current) { setDetail(value as Snapshot); setDetailProblem(null); } },
+      failure => { if (current) setDetailProblem(problemOf(failure)); });
+    return () => { current = false; };
+  }, [sessionId, chosen, cursor, detailTries]);
+
+  const choose = (n: number) => { if (n !== chosen) { setDetail(null); setDetailProblem(null); setChosen(n); } };
+
+  if (problem && !info) return <TabNotice tab="store" problem={problem} onRetry={readNow} />;
+  if (!info) return <p className="inspector-loading" role="status">Procurando o store do app…</p>;
+  if (!info.available && !entries.length) return <SessionNotice tone="info" title="Nenhum store conectado" testId="inspector-notice-store">{info.message}</SessionNotice>;
+  return <div className="store-panel">
+    {problem && <TabNotice tab="store" problem={problem} onRetry={readNow} />}
+    <div className="store-list">
+      <div className="store-head" aria-hidden="true"><span>Hora</span><span>Ação</span></div>
+      <ul className="store-actions" aria-label="Ações do store">
+        {entries.map(entry => <li key={entry.n}><button type="button" aria-pressed={chosen === entry.n} onClick={() => choose(entry.n)}>
+          <time dateTime={new Date(entry.t).toISOString()}>{new Date(entry.t).toLocaleTimeString('pt-BR')}</time><span>{label(entry)}</span></button></li>)}
+      </ul>
+    </div>
+    <div className="store-detail">
+      {chosen === null && <p className="hint"><RotateCw size={iconSize.sm} aria-hidden="true" /> Escolha uma ação para ver o estado depois dela e o que ela mudou.</p>}
+      {chosen !== null && detailProblem && <TabNotice tab="store" problem={detailProblem} onRetry={() => { setDetailProblem(null); setDetailTries(count => count + 1); }} />}
+      {chosen !== null && detail && !detailProblem && <>
+        <h3>O que mudou</h3>
+        {detail.diff?.length ? <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <>{text(item.before)} → {text(item.after)}</> : item.kind === 'added' ? <>adicionado: {text(item.after)}</> : <>removido</>}</li>)}</ul>
+          : <p className="hint">Esta ação não mudou o estado.</p>}
+        <h3>Estado depois da ação</h3>
+        <pre className="store-json">{text(detail.state)}</pre>
+      </>}
+    </div>
+  </div>;
+}

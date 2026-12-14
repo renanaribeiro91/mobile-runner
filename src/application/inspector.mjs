@@ -1,0 +1,294 @@
+// @ts-check
+import { RunnerError } from '../domain/errors.mjs';
+import { diffState } from '../domain/state-diff.mjs';
+import { NO_DEBUGGER, NO_PERFORMANCE } from '../domain/inspector-text.mjs';
+import { reduxHookScript } from '../infrastructure/inspector/redux-hook.mjs';
+
+/** Neutral state: this page or device does not offer the reading (no debugger, no Live Reload route). */
+const unavailable = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
+/** A failure: the page should answer and did not; trying again can work. */
+const failed = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_FAILED', { reason });
+const COPY_FRESH_MS = 10_000;
+const DEFAULT_PROPS = ['display', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'width', 'height', 'margin', 'padding', 'position'];
+const STORAGE_KINDS = ['local', 'session', 'cookies', 'indexeddb', 'sqlite'];
+const NO_HOOK = 'O Runner acabou de preparar a leitura do store nesta página. Recarregue o app para ele se conectar.';
+const NO_STORE = 'Este app não liga o store às ferramentas de desenvolvimento, então não há estado para mostrar. Para aparecer, o projeto liga o store ao Redux DevTools neste ambiente (no NgRx, o instrumento de desenvolvimento do store).';
+
+/** Runs an expression in the page and returns its value: a thrown error becomes the reason. @param {import('../infrastructure/inspector/hub.mjs').PageLink} link @param {string} expression */
+async function evaluate(link, expression) {
+  let answer;
+  try { answer = await link.command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, timeout: 5000 }); }
+  catch (error) { throw failed(String(/** @type {Error} */ (error)?.message ?? 'A página não respondeu.').slice(0, 200)); }
+  if (answer?.exceptionDetails) throw new RunnerError('ARGUMENT_INVALID', { reason: String(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text ?? 'A página recusou o comando.').split('\n')[0].slice(0, 200) });
+  const { result } = answer ?? {};
+  if (result?.value !== undefined) return result.value;
+  if (result?.subtype === 'null') return null;
+  if (!result?.objectId) return undefined;
+  // The injected agent ignores returnByValue and hands back a reference: the page itself turns it into JSON.
+  const text = await link.command('Runtime.callFunctionOn', { objectId: result.objectId, functionDeclaration: 'function () { return JSON.stringify(this); }', returnByValue: true }).catch(() => undefined);
+  try { return typeof text?.result?.value === 'string' ? JSON.parse(text.result.value) : undefined; } catch { return undefined; }
+}
+
+/** A reading the page must answer: silence is a failure to try again, never an empty result. @param {import('../infrastructure/inspector/hub.mjs').PageLink} link @param {string} expression */
+async function read(link, expression) {
+  const value = await evaluate(link, expression);
+  if (value === undefined) throw failed('A página não devolveu a leitura.');
+  return value;
+}
+
+/** How the element under the pointer is outlined on the page while picking. */
+const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, paddingColor: { r: 147, g: 196, b: 125, a: 0.55 }, borderColor: { r: 255, g: 229, b: 153, a: 0.66 }, marginColor: { r: 246, g: 178, b: 107, a: 0.66 }, showInfo: true };
+
+/**
+ * Looks inside a session's page and storage: the inspector window, element and storage queries, the store and the app's databases. Everything attaches
+ * only when asked; nothing here runs while the inspector is closed.
+ * @param {{ hub: ReturnType<typeof import('../infrastructure/inspector/hub.mjs').createInspectorHub>,
+ *   linkOf: (sessionId: string) => Promise<{ link: import('../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }>,
+ *   databasesOf: (sessionId: string) => Promise<{ kind: 'sqlite', list(): Promise<{ name: string, size?: number }[]>, read(name: string): Promise<{ main: Buffer, wal?: Buffer }> } | undefined>,
+ *   openCopy: (copy: { main: Buffer, wal?: Buffer, name: string }) => Promise<{ schema(): any[], query(request: any): any, close(): Promise<void> }>, now?: () => number }} deps
+ */
+export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date.now }) {
+  /** Breakpoints the agent set, by session, so one can be taken off by file and line. @type {Map<string, Map<string, string>>} */
+  const breakpoints = new Map();
+  /** What the agent's debugger knows of a session: the scripts the page parsed and whether it is paused. @type {Map<string, { link: any, scripts: Map<string, any>, paused: boolean, stop: () => void }>} */
+  const debuggers = new Map();
+  /** One copy per session and database, held as a promise so two calls at once share it instead of each opening (and leaking) its own. @type {Map<string, { copy: Promise<Awaited<ReturnType<typeof openCopy>>>, at: number }>} */
+  const copies = new Map();
+  const release = async (/** @type {{ copy: Promise<{ close(): Promise<void> }> }} */ held) => { try { await (await held.copy).close(); } catch { /* it never opened */ } };
+  const dropCopies = async (/** @type {string} */ sessionId) => { const mine = [...copies].filter(([key]) => key.startsWith(`${sessionId}\n`)); for (const [key] of mine) copies.delete(key); await Promise.all(mine.map(([, held]) => release(held))); };
+
+  async function copyOf(/** @type {string} */ sessionId, /** @type {any} */ source, /** @type {string} */ name) {
+    const key = `${sessionId}\n${name}`;
+    const held = copies.get(key);
+    if (held && now() - held.at < COPY_FRESH_MS) return held.copy;
+    if (held) { copies.delete(key); void release(held); }
+    const made = { copy: (async () => openCopy({ ...(await source.read(name)), name }))(), at: now() };
+    copies.set(key, made);
+    // A copy that fails to open is not kept; one that opens after its session was closed is closed at once.
+    made.copy.catch(() => { if (copies.get(key) === made) copies.delete(key); });
+    return made.copy;
+  }
+
+  return {
+    /** The window shows the address; the page it inspects is whichever the session has: its own protocol, or the agent the Live Reload route injects. @param {string} sessionId */
+    async open(sessionId) {
+      const { link, via } = await linkOf(sessionId);
+      // The store hook must exist before the app creates its store: it rides on every new document (an agent link has no such command and reads the page it is in).
+      await link.command('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {});
+      return { ...(await hub.open(sessionId, link)), via };
+    },
+    /**
+     * Picking an element on the mirrored screen: `hover` outlines the element under the pointer on the page, `select` hands it to the Elements panel as if it had been picked
+     * there, `stop` takes the outline off. `x` and `y` are the screen's own units (capture pixels; points on an iPhone); the page wants CSS pixels.
+     * @param {{ sessionId: string, action: 'hover' | 'select' | 'stop', x?: number, y?: number }} request
+     */
+    async pick({ sessionId, action, x = 0, y = 0 }) {
+      const { link, via } = await linkOf(sessionId);
+      if (action === 'stop') { await link.command('Overlay.hideHighlight').catch(() => {}); return { ok: true }; }
+      const scale = via === 'agent' ? 1 : Number(await evaluate(link, 'devicePixelRatio').catch(() => 1)) || 1;
+      let node;
+      try { node = await link.command('DOM.getNodeForLocation', { x: Math.round(x / scale), y: Math.round(y / scale), includeUserAgentShadowDOM: false }); }
+      catch { throw new RunnerError('INSPECTOR_UNAVAILABLE', { reason: 'Esta página não informa o elemento sob um ponto: use o seletor do próprio painel Elementos.' }); }
+      if (!node?.backendNodeId) return { ok: false };
+      if (action === 'select') {
+        await link.command('Overlay.hideHighlight').catch(() => {});
+        return { ok: hub.push(sessionId, 'Overlay.inspectNodeRequested', { backendNodeId: node.backendNodeId }) };
+      }
+      await link.command('Overlay.highlightNode', { backendNodeId: node.backendNodeId, highlightConfig: PICK_HIGHLIGHT });
+      return { ok: true };
+    },
+    /** The frontend's feed stops while the inspector is hidden and resumes when it is back. @param {{ sessionId: string, paused: boolean }} request */
+    pause({ sessionId, paused }) { hub.pause(sessionId, paused); return { paused }; },
+    /** @param {string} sessionId */
+    async close(sessionId) { breakpoints.delete(sessionId); debuggers.get(sessionId)?.stop(); debuggers.delete(sessionId); await hub.close(sessionId); await dropCopies(sessionId); },
+
+    /** Elements that match, with the computed value of the properties asked for. @param {{ sessionId: string, selector: string, properties?: string[], limit?: number }} request */
+    async dom({ sessionId, selector, properties = DEFAULT_PROPS, limit = 5 }) {
+      if (typeof selector !== 'string' || !selector.length || selector.length > 500) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga um seletor CSS.' });
+      if (!properties.every(name => /^-{0,2}[a-z][a-z0-9-]{1,60}$/.test(name)) || properties.length > 40) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Propriedades CSS inválidas (até 40).' });
+      const { link } = await linkOf(sessionId);
+      return read(link, `(function (selector, props, limit) {
+        var list = Array.prototype.slice.call(document.querySelectorAll(selector));
+        return { total: list.length, items: list.slice(0, limit).map(function (el) {
+          var style = getComputedStyle(el), box = el.getBoundingClientRect(), computed = {};
+          props.forEach(function (name) { computed[name] = style.getPropertyValue(name); });
+          return { tag: el.tagName.toLowerCase(), id: el.id || undefined, classes: Array.prototype.slice.call(el.classList), text: (el.textContent || '').trim().slice(0, 200),
+            rect: { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }, computed: computed };
+        }) };
+      })(${JSON.stringify(selector)}, ${JSON.stringify(properties)}, ${Math.min(Math.max(1, Math.trunc(limit)), 50)})`);
+    },
+
+    /** What the app keeps: localStorage, sessionStorage, cookies, and the databases (IndexedDB in the page, SQLite files on the device), listed, described and read through one door. @param {{ sessionId: string, kind: string, action?: 'databases' | 'schema' | 'query', database?: string, table?: string, sql?: string, limit?: number, offset?: number }} request */
+    async storage({ sessionId, kind, action = 'databases', database, table, sql, limit, offset }) {
+      if (!STORAGE_KINDS.includes(kind)) throw new RunnerError('ARGUMENT_INVALID', { reason: `kind: ${STORAGE_KINDS.join(', ')}.` });
+      if (kind === 'sqlite') {
+        const source = await databasesOf(sessionId);
+        if (action === 'databases') return { kind, databases: source ? await source.list() : [] };
+        if (!source) throw new RunnerError('ARGUMENT_INVALID', { reason: 'O app não tem banco SQLite nesta sessão.' });
+        if (typeof database !== 'string') throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o banco.' });
+        const copy = await copyOf(sessionId, source, database);
+        return { kind, ...(action === 'schema' ? { tables: copy.schema() } : copy.query({ table, sql, limit, offset })) };
+      }
+      const { link } = await linkOf(sessionId);
+      if (kind === 'indexeddb') {
+        if (action === 'databases') return { kind, databases: (await read(link, indexedDbListing)).map((/** @type {any} */ item) => ({ name: item.name })) };
+        if (!database) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o banco.' });
+        if (action === 'schema') return { kind, tables: (await read(link, indexedDbListing)).find((/** @type {any} */ item) => item.name === database)?.stores ?? [] };
+        if (typeof table !== 'string') throw new RunnerError('ARGUMENT_INVALID', { reason: 'Num navegador a leitura é por object store: diga table.' });
+        return { kind, ...(await read(link, indexedDbRows(database, table, Math.min(Math.max(1, Math.trunc(limit ?? 100)), 500), Math.max(0, Math.trunc(offset ?? 0))))) };
+      }
+      const origin = await read(link, 'location.origin');
+      if (kind === 'cookies') {
+        try {
+          const { cookies } = await link.command('Network.getCookies', { urls: [await evaluate(link, 'location.href')] });
+          if (Array.isArray(cookies)) return { origin, kind, items: cookies.slice(0, 200).map(item => ({ name: item.name, value: String(item.value).slice(0, 500), domain: item.domain, path: item.path, httpOnly: item.httpOnly, secure: item.secure, expires: item.expires })) };
+        } catch { /* this page's protocol has no cookie jar: document.cookie below */ }
+        const items = await read(link, `document.cookie.split('; ').filter(Boolean).map(function (pair) { var at = pair.indexOf('='); return { name: pair.slice(0, at), value: pair.slice(at + 1).slice(0, 500) }; })`);
+        return { origin, kind, items, note: 'Só os cookies que a página enxerga; os HttpOnly não aparecem por este caminho.' };
+      }
+      const items = await read(link, `(function (store) { return Object.keys(store).slice(0, 200).map(function (key) { return { key: key, value: String(store.getItem(key)).slice(0, 500) }; }); })(${kind === 'local' ? 'localStorage' : 'sessionStorage'})`);
+      return { origin, kind, items };
+    },
+
+    /**
+     * The Fontes tab for the agent, on the same protocol channel: scripts, source, breakpoints, pause and steps, and evaluation. A page without a debugger answers with the tab's own reason.
+     * @param {{ sessionId: string, action: 'scripts' | 'source' | 'breakpoint_set' | 'breakpoint_remove' | 'pause' | 'resume' | 'step_over' | 'step_into' | 'step_out' | 'evaluate', url?: string, scriptId?: string, line?: number, condition?: string, breakpointId?: string, expression?: string }} request
+     */
+    async sources({ sessionId, action, url, scriptId, line, condition, breakpointId, expression }) {
+      const { link, via } = await linkOf(sessionId);
+      if (action === 'evaluate') {
+        if (typeof expression !== 'string' || !expression.trim()) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o que rodar.' });
+        return { value: await evaluate(link, expression) };
+      }
+      if (via === 'agent') throw unavailable(NO_DEBUGGER);
+      const command = async (/** @type {string} */ method, /** @type {object} */ params = {}) => { try { return await link.command(method, params); } catch (error) { throw failed(String(/** @type {Error} */ (error)?.message ?? 'O depurador não respondeu.').slice(0, 200)); } };
+      // The debugger is enabled once per session and never disabled while the agent works: disabling would drop its breakpoints and resume a paused page.
+      let state = debuggers.get(sessionId);
+      if (!state || state.link !== link) {
+        state?.stop();
+        /** @type {{ link: typeof link, scripts: Map<string, { scriptId: string, url: string, lines: number }>, paused: boolean, stop: () => void }} */
+        const fresh = { link, scripts: new Map(), paused: false, stop: () => {} };
+        fresh.stop = link.subscribe((method, params) => {
+          if (method === 'Debugger.scriptParsed' && params?.url) fresh.scripts.set(params.scriptId, { scriptId: params.scriptId, url: params.url, lines: params.endLine - params.startLine + 1 });
+          else if (method === 'Debugger.paused') fresh.paused = true;
+          else if (method === 'Debugger.resumed') fresh.paused = false;
+        });
+        debuggers.set(sessionId, fresh);
+        state = fresh;
+        await command('Debugger.enable');
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      const known = state;
+      const byUrl = (/** @type {string} */ part) => [...known.scripts.values()].find(script => script.url === part || script.url.endsWith(`/${part}`) || script.url.includes(part));
+      const framesOf = (/** @type {any} */ paused) => (paused?.callFrames ?? []).slice(0, 10).map((/** @type {any} */ frame) => ({ function: frame.functionName || '(anônima)', url: frame.url, line: frame.location.lineNumber + 1 }));
+      /** The next pause the page reports, or nothing after `ms`; the timer never outlives the answer. @param {number} ms */
+      const nextPause = ms => new Promise(resolve => {
+        const timer = setTimeout(() => { stop(); resolve(undefined); }, ms);
+        const stop = link.subscribe((event, params) => { if (event === 'Debugger.paused') { clearTimeout(timer); stop(); resolve(params); } });
+      });
+      if (action === 'scripts') return { scripts: [...known.scripts.values()].slice(0, 200), paused: known.paused };
+      if (action === 'source') {
+        const script = scriptId ? known.scripts.get(scriptId) ?? { scriptId } : url ? byUrl(url) : undefined;
+        if (!script) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o arquivo (url) ou o scriptId; scripts lista os que a página carregou.' });
+        const { scriptSource } = await command('Debugger.getScriptSource', { scriptId: script.scriptId });
+        return { url: /** @type {any} */ (script).url, source: String(scriptSource).slice(0, 200_000), truncated: String(scriptSource).length > 200_000 };
+      }
+      if (action === 'breakpoint_set') {
+        if (!url || !Number.isInteger(line) || /** @type {number} */ (line) < 1) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o arquivo (url) e a linha (a partir de 1).' });
+        const script = byUrl(url);
+        const set = await command('Debugger.setBreakpointByUrl', { lineNumber: /** @type {number} */ (line) - 1, url: script?.url ?? url, ...(condition ? { condition } : {}) });
+        (breakpoints.get(sessionId) ?? breakpoints.set(sessionId, new Map()).get(sessionId))?.set(`${script?.url ?? url}:${line}`, set.breakpointId);
+        return { breakpointId: set.breakpointId, url: script?.url ?? url, line, locations: (set.locations ?? []).length };
+      }
+      if (action === 'breakpoint_remove') {
+        const mine = breakpoints.get(sessionId);
+        const key = [...(mine?.keys() ?? [])].find(item => url && line && item.endsWith(`${url}:${line}`) || (url && !line && item.includes(url)));
+        const id = breakpointId ?? (key ? mine?.get(key) : undefined);
+        if (!id) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o breakpointId ou o arquivo e a linha de um breakpoint que o Claude pôs.' });
+        await command('Debugger.removeBreakpoint', { breakpointId: id });
+        if (key) mine?.delete(key);
+        return { removed: id };
+      }
+      if (action === 'pause') {
+        const paused = nextPause(3000);
+        await command('Debugger.pause');
+        const hit = await paused;
+        return hit ? { paused: true, frames: framesOf(hit) } : { paused: false, note: 'A página não parou em 3 s: sem código rodando agora, ela pausa na próxima instrução executada.' };
+      }
+      const method = { resume: 'Debugger.resume', step_over: 'Debugger.stepOver', step_into: 'Debugger.stepInto', step_out: 'Debugger.stepOut' }[/** @type {'resume' | 'step_over' | 'step_into' | 'step_out'} */ (action)];
+      if (!method) throw new RunnerError('ARGUMENT_INVALID', { reason: 'action: scripts, source, breakpoint_set, breakpoint_remove, pause, resume, step_over, step_into, step_out, evaluate.' });
+      const next = nextPause(action === 'resume' ? 500 : 2000);
+      await command(method);
+      const hit = await next;
+      return hit ? { paused: true, frames: framesOf(hit) } : { paused: false };
+    },
+
+    /** How the page is doing now: memory, DOM and the time spent in scripts and layout, from the protocol's own metrics; `gc` collects garbage first so the memory is what the page really holds. @param {{ sessionId: string, gc?: boolean }} request */
+    async performance({ sessionId, gc = false }) {
+      const { link, via } = await linkOf(sessionId);
+      if (via === 'agent') throw unavailable(NO_PERFORMANCE);
+      try {
+        await link.command('Performance.enable', {});
+        if (gc) await link.command('HeapProfiler.collectGarbage', {}).catch(() => {});
+        const { metrics } = await link.command('Performance.getMetrics', {});
+        const by = Object.fromEntries((metrics ?? []).map((/** @type {{ name: string, value: number }} */ item) => [item.name, item.value]));
+        return { at: new Date(now()).toISOString(), collected: gc, heapUsedBytes: by.JSHeapUsedSize, heapTotalBytes: by.JSHeapTotalSize, domNodes: by.Nodes, documents: by.Documents, eventListeners: by.JSEventListeners,
+          layouts: by.LayoutCount, styleRecalcs: by.RecalcStyleCount, layoutSeconds: by.LayoutDuration, scriptSeconds: by.ScriptDuration, taskSeconds: by.TaskDuration };
+      } catch (error) {
+        throw failed(String(/** @type {Error} */ (error)?.message ?? 'A página não respondeu às métricas.').slice(0, 200));
+      }
+    },
+
+    /** Actions and states of the app's store, read from the hook the Runner placed in the page. @param {{ sessionId: string, since?: number, state?: number, previous?: number }} request */
+    async store({ sessionId, since = 0, state, previous }) {
+      const { link } = await linkOf(sessionId);
+      const info = await evaluate(link, 'window.__runnerStore ? window.__runnerStore.info() : null');
+      if (!info) {
+        await link.command('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {});
+        await evaluate(link, reduxHookScript).catch(() => {});
+        return { available: false, reason: 'HOOK_MISSING', message: NO_HOOK, actions: [], last: 0 };
+      }
+      if (!info.seen) return { available: false, reason: 'NO_STORE', message: NO_STORE, actions: [], last: info.last };
+      const actions = await evaluate(link, `window.__runnerStore.actions(${Math.max(0, Math.trunc(since))})`);
+      const result = { available: true, instances: info.instances, last: info.last, actions };
+      if (state === undefined) return result;
+      const after = await evaluate(link, `window.__runnerStore.state(${Math.trunc(state)})`);
+      const before = previous === undefined ? undefined : await evaluate(link, `window.__runnerStore.state(${Math.trunc(previous)})`);
+      return { ...result, state: after, ...(before === undefined ? {} : { previousState: before, diff: diffState(before, after) }) };
+    },
+  };
+}
+
+const indexedDbOpen = `function (name) { return new Promise(function (resolve, reject) { var request = indexedDB.open(name); request.onsuccess = function () { resolve(request.result); }; request.onerror = function () { reject(request.error); }; }); }`;
+const indexedDbListing = `(async function () {
+  if (!indexedDB.databases) return [];
+  var open = ${indexedDbOpen}, out = [];
+  for (var info of (await indexedDB.databases()).slice(0, 50)) {
+    var db = await open(info.name), stores = [];
+    for (var name of Array.prototype.slice.call(db.objectStoreNames)) {
+      var count = await new Promise(function (resolve) { var request = db.transaction(name).objectStore(name).count(); request.onsuccess = function () { resolve(request.result); }; request.onerror = function () { resolve(undefined); }; });
+      stores.push({ name: name, rows: count });
+    }
+    db.close(); out.push({ name: info.name, version: info.version, stores: stores });
+  }
+  return out;
+})()`;
+const indexedDbRows = (/** @type {string} */ database, /** @type {string} */ store, /** @type {number} */ limit, /** @type {number} */ offset) => `(async function () {
+  var db = await (${indexedDbOpen})(${JSON.stringify(database)});
+  try {
+    var rows = [], skipped = 0, more = false;
+    await new Promise(function (resolve, reject) {
+      var request = db.transaction(${JSON.stringify(store)}).objectStore(${JSON.stringify(store)}).openCursor();
+      request.onerror = function () { reject(request.error); };
+      request.onsuccess = function () {
+        var cursor = request.result;
+        if (!cursor) return resolve();
+        if (skipped < ${offset}) { skipped++; return cursor.continue(); }
+        if (rows.length >= ${limit}) { more = true; return resolve(); }
+        var value; try { value = JSON.parse(JSON.stringify(cursor.value)); } catch (e) { value = String(cursor.value); }
+        rows.push({ key: cursor.key, value: value }); cursor.continue();
+      };
+    });
+    return { columns: ['key', 'value'], rows: rows, offset: ${offset}, more: more };
+  } finally { db.close(); }
+})()`;

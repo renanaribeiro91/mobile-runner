@@ -1,0 +1,141 @@
+import type { LogDetail } from './ValueTree';
+
+export type LogEvent = { id?: string; sessionId: string; ts: string; channel: string; severity: string; message: string; code?: string; detail?: LogDetail; lines?: string[]; count?: number; source?: string };
+export const occurrences = (members: LogEvent[]) => members.reduce((sum, log) => sum + (log.count ?? 1), 0);
+export type Level = 'error' | 'warn' | 'info' | 'debug';
+export type StepState = 'running' | 'done' | 'failed';
+export type Step = { key: string; name: string; state: StepState; ts: string; channel: string; seconds?: number };
+export type Line = { key: string; members: LogEvent[]; step?: string };
+export type Item = { kind: 'step'; key: string; step: Step; count: number; open: boolean } | { kind: 'line'; key: string; line: Line; nested: boolean };
+
+export const channels = ['runner', 'build', 'console', 'http', 'analytics', 'android', 'ios', 'activity'];
+export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
+export const levels: readonly [Level, string, readonly string[]][] = [['error', 'Erros', ['error', 'fatal']], ['warn', 'Avisos', ['warn']], ['info', 'Info', ['info']], ['debug', 'Depuração', ['debug', 'trace']]];
+export const levelOf = (log: LogEvent): Level => levels.find(([, , members]) => members.includes(log.severity))![0];
+
+export const tidy = (message: string) => message.replace(/\S*\/deps\/[0-9a-f]{64}\/node_modules\//g, 'node_modules/');
+
+const ansi = /\u001b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\))/g;
+export const plain = (message: string) => tidy(message).replace(ansi, '').replace(/\r\n?/g, '\n');
+export function preview(message: string) {
+  const lines = plain(message).split('\n').map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return { first: lines[0] ?? '', more: Math.max(0, lines.length - 1) };
+}
+
+/** The text a search looks in, worked out once per event: typing then only runs `includes` over strings that are already lowercase. */
+const searchTexts = new WeakMap<LogEvent, string>();
+export const searchable = (log: LogEvent) => {
+  let text = searchTexts.get(log);
+  if (text === undefined) { text = `${log.code ?? ''} ${plain(log.message)}`.toLowerCase(); searchTexts.set(log, text); }
+  return text;
+};
+
+export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string };
+/** One rule for what the list shows, what the chip counts promise and what Save exports. */
+export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle }: LogFilter) =>
+  (!levelSel.size || levelSel.has(levelOf(log))) && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle));
+
+/** What choosing each chip would show with the other filters (search included) kept, so a number never promises hidden lines. */
+export function chipCounts(events: LogEvent[], filter: LogFilter) {
+  const without = (drop: 'levels' | 'origins') => (log: LogEvent) => passesFilter(log, { ...filter, [drop]: new Set<string>() });
+  const byLevel = events.filter(without('levels')), byOrigin = events.filter(without('origins'));
+  return {
+    levels: Object.fromEntries(levels.map(([id]) => [id, byLevel.filter(log => levelOf(log) === id).length])),
+    origins: Object.fromEntries(channels.map(id => [id, byOrigin.filter(log => log.channel === id).length])),
+  };
+}
+
+const phaseNames: Record<string, string> = {
+  PHASE_LINKED_PROVIDER: 'Projeto ligado', PHASE_STAGE_SOURCE: 'Copiar o código', PHASE_NODE_INSTALL: 'Instalar o Node', PHASE_DEPENDENCIES: 'Dependências',
+  PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Compilar',
+  PHASE_ARTIFACT: 'Coletar o app', PHASE_DEVICE: 'Aparelho', PHASE_INSTALL: 'Instalar o app', PHASE_FIRST_REQUEST: 'Primeira tela', PHASE_APP_OBSERVE: 'Observar o app',
+};
+const timing = /levou (\d+(?:\.\d+)?) s\.$/;
+export const isTiming = (log: LogEvent) => log.code === 'PHASE_TIMING';
+const startsStep = (log: LogEvent) => log.channel === 'runner' && /^PHASE_/.test(log.code ?? '') && !isTiming(log);
+const inStep = (log: LogEvent) => (log.channel === 'runner' && log.code !== 'APP_NAVIGATED') || log.channel === 'build';
+const starting = new Set(['CREATED', 'STAGING', 'STARTING', 'CHECKING']);
+const stopped = new Set(['FAILED', 'BLOCKED']);
+
+export function deriveSteps(rows: LogEvent[], sessionState = '') {
+  const steps = new Map<string, Step>();
+  const stepOf = new Map<LogEvent, string>();
+  const failedStep = new Set<string>();
+  let current: Step | undefined;
+  let last: Step | undefined;
+  for (const log of rows) {
+    if (startsStep(log)) {
+      const base = `${log.ts}|${log.code}`;
+      let key = base;
+      for (let at = 2; steps.has(key); at++) key = `${base}#${at}`;
+      current = last = { key, name: phaseNames[log.code!] ?? log.message.replace(/\s*\(.*$/, '').replace(/[.:]$/, '').slice(0, 60), state: 'done', ts: log.ts, channel: log.channel };
+      steps.set(key, current);
+    } else if (isTiming(log)) {
+      const seconds = last ? timing.exec(log.message) : null;
+      if (last && seconds) last.seconds = Number(seconds[1]);
+      current = undefined;
+      continue;
+    } else if (!inStep(log)) current = undefined;
+    if (current && inStep(log)) {
+      stepOf.set(log, current.key);
+      if (levelOf(log) === 'error') failedStep.add(current.key);
+    }
+  }
+  for (const step of steps.values()) if (failedStep.has(step.key)) step.state = 'failed';
+  if (last && last.seconds === undefined && last.state !== 'failed') last.state = stopped.has(sessionState) ? 'failed' : starting.has(sessionState) ? 'running' : 'done';
+  return { steps, stepOf };
+}
+
+const same = (a: LogEvent, b: LogEvent) => a.channel === b.channel && a.severity === b.severity && a.code === b.code && a.message === b.message;
+
+export function groupLines(events: LogEvent[], stepOf: Map<LogEvent, string>): Line[] {
+  const lines: Line[] = [];
+  const seen = new Map<string, number>();
+  for (const log of events) {
+    const step = stepOf.get(log);
+    const last = lines[lines.length - 1];
+    if (last && log.channel !== 'http' && last.step === step && same(last.members[0], log)) { last.members.push(log); continue; }
+    const base = `${log.id ?? ''}|${log.ts}|${log.channel}|${log.message}`;
+    const at = (seen.get(base) ?? 0) + 1;
+    seen.set(base, at);
+    lines.push({ key: at > 1 ? `${base}#${at}` : base, members: [log], step });
+  }
+  return lines;
+}
+
+export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log: LogEvent) => boolean, forceOpen: boolean, opened: Map<string, boolean>): Item[] {
+  const items: Item[] = [];
+  const visible = lines.filter(line => passes(line.members[0]));
+  for (let at = 0; at < visible.length;) {
+    const step = visible[at].step ? steps.get(visible[at].step!) : undefined;
+    let end = at;
+    while (end < visible.length && visible[end].step === visible[at].step) end++;
+    const chunk = visible.slice(at, end);
+    if (!step) items.push(...chunk.map(line => ({ kind: 'line' as const, key: line.key, line, nested: false })));
+    else {
+      const open = forceOpen || (opened.get(step.key) ?? step.state !== 'done');
+      items.push({ kind: 'step', key: step.key, step, count: chunk.reduce((sum, line) => sum + line.members.length, 0), open });
+      if (open) items.push(...chunk.map(line => ({ kind: 'line' as const, key: line.key, line, nested: true })));
+    }
+    at = end;
+  }
+  return items;
+}
+
+const httpShape = /^(\S+) (\d{3}|falhou|sem resposta) (.*?)(?: · (\d+) ms)?$/;
+export type Http = { method: string; status: string; path: string; query: string; ms?: string };
+export function httpParts(log: LogEvent): Http | null {
+  if (log.channel !== 'http') return null;
+  const match = httpShape.exec(log.message);
+  if (!match) return null;
+  const cut = match[3].indexOf('?');
+  return { method: match[1], status: match[2], path: cut < 0 ? match[3] : match[3].slice(0, cut), query: cut < 0 ? '' : match[3].slice(cut), ms: match[4] };
+}
+export const statusTone = (status: string) => /^\d/.test(status) ? `${status[0]}xx` : status === 'falhou' ? 'fail' : 'none';
+
+export const time = (ts: string) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : date.toLocaleTimeString('pt-BR'); };
+export const bytes = (value: number) => {
+  const shown = (amount: number) => (amount < 10 ? amount.toFixed(1) : String(Math.round(amount))).replace('.', ',');
+  return value < 1024 ? `${value} B` : value < 1048576 ? `${shown(value / 1024)} KB` : `${shown(value / 1048576)} MB`;
+};
+export const seconds = (value: number) => `${value < 10 ? value.toFixed(1).replace('.', ',') : Math.round(value)} s`;

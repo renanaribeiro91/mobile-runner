@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fitWindow, handleWebCommand, webMethods } from '../../electron/web-control.mjs';
+import { createWebCommandBridge } from '../../src/infrastructure/control/web-command-bridge.mjs';
+
+const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const ask = (message, { attached = true, sendCommand = async () => ({ ok: 1 }), present = true } = {}) => {
+  const answers = [];
+  const sent = [];
+  const debuggerOf = { isAttached: () => attached, sendCommand: async (method, params) => { sent.push([method, params]); return sendCommand(method, params); } };
+  const handled = handleWebCommand(message, { open: () => present ? { webContents: { debugger: debuggerOf } } : null, core: { postMessage: answer => answers.push(answer) } });
+  return { handled, answers, sent, settle: () => new Promise(resolve => setImmediate(resolve)) };
+};
+const command = (method, params, extra = {}) => ({ id: 'c1', channel: 'web.command', payload: { sessionId: SESSION, method, ...(params ? { params } : {}), ...extra } });
+
+test('só os métodos da lista fechada chegam ao navegador da sessão', async () => {
+  for (const method of [...webMethods].filter(item => !item.startsWith('Runner.'))) {
+    const params = { a: 1, url: 'https://exemplo.com/' };
+    const seen = ask(command(method, params));
+    await seen.settle();
+    assert.deepEqual(seen.sent, [[method, params]], method);
+    assert.deepEqual(seen.answers, [{ channel: 'web.result', id: 'c1', ok: true, value: { ok: 1 } }]);
+  }
+  for (const method of ['Runtime.enable', 'Browser.close', 'Page.setDocumentContent', 'Network.getResponseBody', 'DOM.setFileInputFiles', 'Storage.clearDataForOrigin', 'Target.createTarget', 'Fetch.enable', 'Debugger.enable', '']) {
+    const seen = ask(command(method));
+    assert.equal(seen.handled, true);
+    assert.deepEqual(seen.answers, [{ channel: 'web.result', id: 'c1', ok: false, error: { code: 'WEB_COMMAND_DENIED' } }], method);
+    assert.deepEqual(seen.sent, []);
+  }
+});
+
+test('Page.navigate só aceita endereço http ou https', () => {
+  for (const url of ['file:///etc/passwd', 'javascript:alert(1)', 'data:text/html,x', 'about:blank', '', undefined, 7]) {
+    const seen = ask(command('Page.navigate', { url }));
+    assert.equal(seen.answers[0].error.code, 'WEB_COMMAND_DENIED', String(url));
+    assert.deepEqual(seen.sent, []);
+  }
+});
+
+test('parâmetros e identificador mal formados são recusados antes de tocar no navegador', () => {
+  for (const bad of [command('Page.reload', [1]), command('Page.reload', undefined, { params: null }), command('Page.reload', 'x'), command('Page.reload', { big: 'x'.repeat(1024 * 1024) }), command('Page.reload', undefined, { sessionId: '../x' }), { id: 'c1', channel: 'web.command', payload: {} }]) {
+    const seen = ask(bad);
+    assert.equal(seen.answers[0].error.code, 'WEB_COMMAND_DENIED');
+    assert.deepEqual(seen.sent, []);
+  }
+  assert.equal(ask({ channel: 'secrets.resolve', id: 'x' }).handled, false);
+  assert.equal(ask({ channel: 'web.command' }).handled, false);
+});
+
+test('sem janela ou sem depurador responde indisponível; falha do navegador vira WEB_COMMAND_FAILED com a mensagem', async () => {
+  assert.equal(ask(command('Page.reload'), { present: false }).answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
+  assert.equal(ask(command('Page.reload'), { attached: false }).answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
+  const seen = ask(command('Runtime.evaluate', { expression: '1' }), { sendCommand: async () => { throw new Error('Cannot find context with specified id'); } });
+  await seen.settle();
+  assert.deepEqual(seen.answers[0], { channel: 'web.result', id: 'c1', ok: false, error: { code: 'WEB_COMMAND_FAILED', message: 'Cannot find context with specified id' } });
+});
+
+test('a ponte do core pede e recebe pelo mesmo id, e traduz recusa e indisponibilidade', async () => {
+  const posted = [];
+  const bridge = createWebCommandBridge({ postMessage: message => posted.push(message) }, { timeoutMs: 50 });
+  const pending = bridge.command(SESSION, 'Page.reload', { ignoreCache: true });
+  assert.deepEqual(posted[0], { id: posted[0].id, channel: 'web.command', payload: { sessionId: SESSION, method: 'Page.reload', params: { ignoreCache: true } } });
+  assert.equal(bridge.receive({ channel: 'secrets.result', id: posted[0].id }), false);
+  assert.equal(bridge.receive({ channel: 'web.result', id: posted[0].id, ok: true, value: { done: 1 } }), true);
+  assert.deepEqual(await pending, { done: 1 });
+  const denied = bridge.command(SESSION, 'Browser.close');
+  bridge.receive({ channel: 'web.result', id: posted[1].id, ok: false, error: { code: 'WEB_COMMAND_DENIED' } });
+  await assert.rejects(denied, { code: 'WEB_COMMAND_DENIED' });
+  const failed = bridge.command(SESSION, 'Page.reload');
+  bridge.receive({ channel: 'web.result', id: posted[2].id, ok: false, error: { code: 'QUALQUER', message: 'falhou lá' } });
+  await assert.rejects(failed, error => error.code === 'WEB_COMMAND_FAILED' && error.details.reason === 'falhou lá');
+  await assert.rejects(bridge.command(SESSION, 'Page.reload'), { code: 'CORE_TIMEOUT' });
+  const broken = createWebCommandBridge({ postMessage: () => { throw new Error('canal fechado'); } });
+  await assert.rejects(broken.command(SESSION, 'Page.reload'), /canal fechado/);
+});
+
+test('Runner.contentSize responde com o tamanho da janela, sem passar pelo depurador', async () => {
+  const answers = [];
+  const handled = handleWebCommand(command('Runner.contentSize'), { open: () => ({ getContentSize: () => [1280, 828], webContents: {} }), core: { postMessage: answer => answers.push(answer) } });
+  assert.equal(handled, true);
+  assert.deepEqual(answers, [{ channel: 'web.result', id: 'c1', ok: true, value: { width: 1280, height: 828 } }]);
+});
+
+const fakeWindow = (maximized = false) => { const w = { maximized, minimized: false, isMaximized: () => w.maximized, isMinimized: () => w.minimized, restore: () => { w.minimized = false; }, maximize: () => { w.maximized = true; }, unmaximize: () => { w.maximized = false; }, webContents: {} }; return w; };
+
+test('Janela inteira maximiza a janela e sair dela devolve o tamanho anterior, sem encolher o que já estava maximizado', () => {
+  const normal = fakeWindow(); normal.minimized = true;
+  fitWindow(normal, 'maximize'); assert.deepEqual([normal.maximized, normal.minimized], [true, false]);
+  fitWindow(normal, 'restore'); assert.equal(normal.maximized, false);
+  const already = fakeWindow(true);
+  fitWindow(already, 'maximize'); fitWindow(already, 'restore'); assert.equal(already.maximized, true);
+  fitWindow(normal, 'restore'); assert.equal(normal.maximized, false);
+});
+
+test('Runner.window só aceita maximize e restore e não passa pelo depurador', () => {
+  const window = fakeWindow(); const answers = [];
+  const run = params => handleWebCommand(command('Runner.window', params), { open: () => window, core: { postMessage: answer => answers.push(answer) } });
+  assert.equal(run({ mode: 'maximize' }), true); assert.equal(window.maximized, true);
+  run({ mode: 'restore' }); assert.equal(window.maximized, false);
+  run({ mode: 'fullscreen' });
+  assert.deepEqual(answers.map(answer => answer.ok), [true, true, false]);
+  assert.equal(answers[2].error.code, 'WEB_COMMAND_DENIED');
+});
+
+test('ler o histórico da página não abre a janela da sessão; qualquer outro comando abre', async () => {
+  const opened = [], peeked = [];
+  const answers = [];
+  const window = { webContents: { debugger: { isAttached: () => true, sendCommand: async () => ({ currentIndex: 0, entries: [] }) } } };
+  const run = (method, peek) => handleWebCommand({ id: 'c1', channel: 'web.command', payload: { sessionId: SESSION, method, ...(peek ? { peek } : {}) } },
+    { open: id => { opened.push(id); return window; }, peek: id => { peeked.push(id); return null; }, core: { postMessage: answer => answers.push(answer) } });
+  run('Page.getNavigationHistory', true);
+  assert.deepEqual([opened.length, peeked.length, answers.at(-1).error?.code], [0, 1, 'WEB_CONTROL_UNAVAILABLE']);
+  run('Page.reload', true);
+  assert.deepEqual([opened.length, peeked.length], [1, 1]);
+});
+
+test('ler um valor da página (a posição, o endereço) também não abre a janela da sessão', () => {
+  const opened = [];
+  const answers = [];
+  handleWebCommand({ id: 'c2', channel: 'web.command', payload: { sessionId: SESSION, method: 'Runtime.evaluate', params: { expression: '1' }, peek: true } },
+    { open: id => { opened.push(id); return null; }, peek: () => null, core: { postMessage: answer => answers.push(answer) } });
+  assert.deepEqual([opened.length, answers[0].error.code], [0, 'WEB_CONTROL_UNAVAILABLE']);
+});

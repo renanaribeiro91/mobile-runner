@@ -1,0 +1,39 @@
+.runner/
+node_modules/
+dist/
+coverage/
+tests/demo/__screens__/
+test-results/
+playwright-report/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+_bmad-output
+
+# Snapshots gerados pelo executor BMAD; o runtime oficial os recria
+_bmad/render/
+.claude-flow
+ruvector.db
+.swarm
+agentdb.rvf
+agentdb.rvf.lock
+
+# Estado local de ferramentas de agente (só da máquina do dev)
+.omc/
+release/
+
+# Claude/ruflo tooling auto-updated by hooks
+.claude/helpers/
+
+# Configuração de ferramentas de agente e de IDE de cada pessoa (fica na máquina, fora do repositório)
+.claude/
+.serena/
+_bmad/
+.hubstack/
+.godmode/
+.github/
+
+# Cache de dependências do Vite (gerado na máquina)
+.vite/

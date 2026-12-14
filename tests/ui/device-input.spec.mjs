@@ -1,0 +1,121 @@
+import { test, expect, _electron as electron } from '@playwright/test';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { crc32, deflateSync } from 'node:zlib';
+import os from 'node:os';
+import path from 'node:path';
+import { createServer } from './renderer.mjs';
+
+const ANDROID = '33333333-3333-4333-8333-333333333333';
+const WIDTH = 270, HEIGHT = 585;
+
+function phonePng() {
+  const rows = Buffer.alloc((WIDTH * 3 + 1) * HEIGHT, 90);
+  for (let y = 0; y < HEIGHT; y++) rows[y * (WIDTH * 3 + 1)] = 0;
+  const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(8 + data.length + 4); out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), 8 + data.length); return out; };
+  const header = Buffer.alloc(13); header.writeUInt32BE(WIDTH, 0); header.writeUInt32BE(HEIGHT, 4); header[8] = 8; header[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const fakeCore = [
+  'import { appendFileSync, readFileSync } from "node:fs";',
+  'const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
+  'process.parentPort.on("message", ({ data: { id, channel, payload } }) => {',
+  '  let result = {};',
+  '  if (channel === "catalog.list") result = [];',
+  '  else if (channel === "settings.get") result = {};',
+  '  else if (channel === "session.list") result = data.sessions;',
+  '  else if (channel === "logs.query") result = [];',
+  '  else if (channel === "device.stream" && payload.action === "start") {',
+  '    const send = body => process.parentPort.postMessage({ event: "device.screen", payload: { sessionId: payload.sessionId, ...body } });',
+  '    appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
+  '    // endFirst: the first stream ends by itself, as when the device drops the picture; the next one answers.',
+  '    if (data.endFirst && !globalThis.ended) { globalThis.ended = true; setTimeout(() => send({ kind: "end", reason: "DEVICE_STREAM_ENDED" }), 100); }',
+  '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); send({ kind: "image", data: Buffer.from(data.png, "base64") }); }, 100);',
+  '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = channel === "device.act" ? { ok: true } : { sent: true }; }',
+  '  process.parentPort.postMessage({ id, ok: true, result });',
+  '});',
+].join('\n');
+
+async function start({ endFirst = false } = {}) {
+  const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-input-')));
+  await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
+  const fixtureFile = path.join(dataDir, 'fixture.json'), calls = path.join(dataDir, 'calls.jsonl');
+  await writeFile(calls, '');
+  await writeFile(fixtureFile, JSON.stringify({ endFirst, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
+    sessions: [{ id: ANDROID, repositoryId: 'banco', state: 'APP_READY', stage: 'dsv', platform: 'android', createdAt: new Date().toISOString(), device: 'Pixel 7 (mobile-runner-36)', screen: 'interactive', emulator: true, readiness: 'APP_LAUNCHED' }] }));
+  const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
+  await server.listen();
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: path.join(dataDir, 'fake-core.mjs'), MR_TEST_FIXTURE: fixtureFile, MR_TEST_CALLS: calls, VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
+  const page = await app.firstWindow();
+  await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+  const all = async () => (await readFile(calls, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line));
+  const received = async () => (await all()).filter(call => call.channel !== 'device.stream');
+  const streams = async () => (await all()).filter(call => call.channel === 'device.stream' && call.payload.action === 'start').length;
+  return { page, received, streams, close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
+}
+
+test('toque e deslize do aparelho chegam ao core como device.act sem checagem, em pixels do aparelho; o botão de energia chama device.powerOff', async () => {
+  test.setTimeout(90000);
+  const runner = await start();
+  const { page } = runner;
+  try {
+    const screen = page.getByTestId('device-screen');
+    await expect(screen).toBeVisible();
+    await page.waitForTimeout(600);
+    const box = await screen.boundingBox();
+    const scale = Math.min(box.width / WIDTH, box.height / HEIGHT);
+    const shown = { w: WIDTH * scale, h: HEIGHT * scale };
+    const origin = { x: box.x + (box.width - shown.w) / 2, y: box.y + (box.height - shown.h) / 2 };
+    const at = (x, y) => ({ x: origin.x + x * scale, y: origin.y + y * scale });
+
+    const tap = at(100, 200);
+    await page.mouse.move(tap.x, tap.y); await page.mouse.down(); await page.mouse.up();
+    const from = at(135, 450), to = at(135, 150);
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up();
+
+    await expect.poll(async () => (await runner.received()).length).toBe(2);
+    const [tapped, swiped] = await runner.received();
+    const near = (value, expected) => Math.abs(value - expected) <= 2;
+    expect(tapped.channel).toBe('device.act');
+    expect(tapped.payload).toMatchObject({ sessionId: ANDROID, action: 'tap', check: false });
+    expect(near(tapped.payload.at.x, 100) && near(tapped.payload.at.y, 200)).toBe(true);
+    expect(swiped.payload).toMatchObject({ sessionId: ANDROID, action: 'swipe', check: false });
+    expect(near(swiped.payload.at.x, 135) && near(swiped.payload.at.y, 450)).toBe(true);
+    expect(near(swiped.payload.to.x, 135) && near(swiped.payload.to.y, 150)).toBe(true);
+    expect(swiped.payload.durationMs).toBeGreaterThanOrEqual(50);
+
+    await page.getByRole('toolbar', { name: 'Ações da sessão' }).getByLabel('Mais ações').click();
+    await page.getByRole('menuitem', { name: 'Desligar o emulador' }).click();
+    await expect.poll(async () => (await runner.received()).at(-1)?.channel).toBe('device.powerOff');
+    expect((await runner.received()).at(-1).payload).toEqual({ sessionId: ANDROID });
+  } finally { await runner.close(); }
+});
+
+test('as teclas Voltar, Início e Apps recentes do aparelho chegam ao core como device.act, sem checagem', async () => {
+  test.setTimeout(60000);
+  const runner = await start();
+  const { page } = runner;
+  try {
+    await expect(page.getByTestId('device-screen')).toBeVisible();
+    const keys = page.getByRole('toolbar', { name: 'Teclas do aparelho' });
+    for (const name of ['Voltar', 'Início', 'Apps recentes']) await keys.getByRole('button', { name }).click();
+    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.act').length).toBe(3);
+    const sent = (await runner.received()).filter(call => call.channel === 'device.act').map(call => call.payload);
+    for (const payload of sent) expect(payload).toMatchObject({ sessionId: ANDROID, check: false });
+    expect(sent.map(payload => JSON.stringify(payload))).toEqual([expect.stringContaining('back'), expect.stringContaining('home'), expect.stringContaining('apps')]);
+  } finally { await runner.close(); }
+});
+
+test('quando a transmissão da tela termina, Reconectar abre a tela de novo', async () => {
+  test.setTimeout(60000);
+  const runner = await start({ endFirst: true });
+  const { page } = runner;
+  try {
+    const again = page.getByRole('button', { name: 'Reconectar' });
+    await expect(again).toBeVisible();
+    await again.click();
+    await expect(page.getByTestId('device-screen')).toBeVisible();
+    await expect(again).toBeHidden();
+    expect(await runner.streams()).toBe(2);
+  } finally { await runner.close(); }
+});

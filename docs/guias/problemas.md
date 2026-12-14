@@ -1,0 +1,147 @@
+# Resolver problemas
+
+## Para que serve
+
+**O que é:** o mapa dos problemas mais comuns. Quando algo dá errado, o Runner diz em que etapa falhou e uma mensagem com o que fazer. Aqui você acha a mensagem, a causa em uma frase e o caminho para resolver.
+
+**Quando usar:** quando uma sessão falhou, quando a verificação em **Nova sessão** pediu algo, ou quando o app não abre no aparelho. Se outro guia já explica o assunto por inteiro, esta página mostra o resumo e o link.
+
+## Antes de começar
+
+Abra o Mobile Runner e tenha a mensagem à mão. Se a falha foi numa sessão, encontre-a em **Sessões**.
+
+### Por onde começar
+
+| O que aconteceu | Olhe primeiro |
+| --- | --- |
+| **Iniciar sessão** não avança | A lista **Verificações**, em **Nova sessão** |
+| A sessão ficou em **Falhou** | A mensagem em vermelho e os logs de **Build**, em **Sessões** |
+| O app abriu em branco | **Ver erros**, e as variáveis vazias na aba **Variáveis** |
+| O aparelho não aparece | **Aparelho** em **Nova sessão** e a página **Agentes** |
+| Nada baixa | **Ajustes** e [Rede e VPN](rede-e-vpn.md) |
+| O Claude não responde | A página **Agentes** ([Usar com o Claude](claude.md)) |
+
+Uma mensagem de erro tem sempre a causa e o que fazer. Leia a frase inteira antes de procurar em outro lugar.
+
+## Passos
+
+1. Abra **Ajustes** e clique em **Verificar de novo**. Resultado esperado: o Runner mostra o estado das ferramentas, com os itens pendentes primeiro em cada grupo.
+2. Leia os avisos do grupo da plataforma que você escolheu: **Para rodar no navegador**, **Para rodar no Android** ou **Rede e segurança**. Resultado esperado: você sabe o que instalar ou corrigir ([Ferramentas deste computador](pre-requisitos.md)).
+3. Em **Projetos**, abra o projeto e veja a aba **Visão geral**. Resultado esperado: o título diz **Pronto para rodar** ou o que falta.
+4. Em **Nova sessão**, clique em **Iniciar sessão**. Resultado esperado: a lista **Verificações** mostra o que impede a sessão e como corrigir.
+5. Se a sessão falhou, abra **Sessões**, selecione-a e leia a mensagem em vermelho. Resultado esperado: a primeira linha de erro nos logs de **Build** mostra a causa real; as seguintes costumam ser consequência.
+6. Depois de corrigir, clique em **Iniciar novamente** na sessão anterior. Resultado esperado: uma nova verificação começa.
+
+### Exemplo real
+
+Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi possível acessar o registro npm.":
+
+- Abra **Sessões** e veja a mensagem em vermelho. Resultado esperado: ela diz a causa.
+- Confira a internet e, se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela; depois clique em **Verificar de novo** em **Ajustes**. Resultado esperado: o item de **Download das dependências (npm)** sai das pendências.
+- Clique em **Iniciar novamente**. Resultado esperado: a sessão passa a **Em execução**.
+
+### O que você vê
+
+- A mensagem em vermelho, abaixo da barra da sessão, com a causa.
+- O botão **Ver erros**, que deixa só os erros nos logs.
+- Um aviso de **Sem resposta do Runner há alguns segundos; tentando de novo.** significa que a tela não conseguiu ler o Runner três vezes seguidas. Não é falha da sessão: a tela continua tentando e o aviso some quando o Runner responde.
+
+## Se der errado
+
+### Rede e VPN
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "Não foi possível acessar o registro npm." | A internet, o proxy ou a rede privada do registro não chega ao registro de onde vêm as dependências. | Confira a conexão com a internet; se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela ([Rede e VPN](rede-e-vpn.md)). |
+| "O registro npm pede acesso. Informe o token em Ajustes." | O registro exige token. | Informe o token em **Ajustes**, em **Download das dependências (npm)**. |
+| "Sem acesso ao repositório remoto" | **Testar uma branch** não alcançou o Git remoto. | Confira a internet e, se o repositório fica numa rede privada (da empresa, por VPN), conecte-se a ela. O Runner usa a cópia local enquanto isso. |
+| "Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance" | O computador não tem endereço que o aparelho alcance. | Conecte o computador e o aparelho na mesma rede, ou use o cabo USB no Android. |
+| "O aparelho não fez nenhuma requisição ao computador em 60 s" | O aparelho não chega ao computador ou o app não abriu. | Confira a rede, o firewall do computador e se o app abriu. |
+| "A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele" | A VPN desvia a rede local. | Use o cabo USB no Android ou outra rede, e inicie de novo. |
+| "Esta rede não traduz o nome público (sslip.io) usado como endereço do aparelho" | A rede do aparelho não resolve nomes públicos. | Use outra rede ou o cabo, e inicie de novo. |
+
+### Disco e espaço
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "O espaço em disco está acabando." | Pouco espaço livre. | Use **Liberar espaço** em **Ajustes** antes de iniciar outra sessão. |
+| "Não há espaço suficiente para preparar a sessão." | O disco não comporta a sessão. | Libere espaço em **Ajustes** e apague sessões antigas em **Sessões**. |
+| "Não há espaço em disco para compilar o app: são necessários pelo menos 3 GB livres." | A compilação precisa de 3 GB livres. | Libere espaço em **Ajustes** e rode de novo. |
+| "O espaço em disco está abaixo de 5 GB" | A gravação de tela precisa de 5 GB livres. | Libere espaço e clique em **Gravar** de novo. |
+
+### Android SDK, Java e emulador
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "Para instalar o Android SDK é preciso aceitar os termos de licença do Android." | Os termos do Google não foram aceitos. | Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos. |
+| "O Android SDK precisa do Java. Instale o Java primeiro." | Falta o Java. | Clique em **Instalar Java** em **Ajustes**. |
+| "Componentes do Android SDK pedidos pelo Gradle não puderam ser instalados." | O Gradle pediu um pacote que falta. | Instale-o pelo SDK Manager ou refaça a instalação do Android SDK em **Ajustes**. |
+| "O aparelho virtual não tem o sistema instalado." | O emulador foi criado sem imagem. | Clique em **Instalar emulador Android** em **Ajustes**. |
+| "O emulador ou simulador demorou demais para ficar pronto." | O emulador não terminou de iniciar. | Ligue o emulador uma vez pela ferramenta que o criou e tente de novo. |
+| "O aparelho continuou bloqueado." | A tela não foi desbloqueada a tempo. | Desbloqueie a tela, mantenha-a ligada e tente de novo. |
+| "O aparelho escolhido não está mais disponível." | O aparelho foi desconectado ou o emulador desligou. | Conecte-o ou ligue o emulador e escolha de novo. |
+
+### Porta ocupada
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "A porta do servidor está ocupada." | Outro programa ou outra sessão usa a porta fixa do projeto. | Na verificação **Porta do servidor**, use **Parar sessão** ou **Encerrar processo**. Veja [Configurar o projeto](arquivo-do-projeto.md). |
+| "A porta do servidor já está encaminhada neste aparelho." | Outra sessão já usa a porta no mesmo aparelho. | Pare a outra sessão e tente de novo. |
+
+### Token e acesso
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "O registro npm pede acesso. Informe o token em Ajustes." | O token não foi informado ou expirou. | Informe o token em **Ajustes**. O token fica no cofre do sistema. |
+| "Faltam variáveis do projeto. Informe os valores em Variáveis." | Uma variável obrigatória está vazia. | Preencha na aba **Variáveis**, no ambiente da sessão ([Escolher ambiente](ambientes.md)). |
+
+### O app não abre no aparelho
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "O aparelho recusou a instalação do app." | O aparelho está bloqueado, desconectado ou a política não deixa instalar. | Desbloqueie, confira o cabo e tente de novo. |
+| "O Android recusou o app na verificação de segurança" | A política da empresa ou o Play Protect bloqueou o app. | Peça liberação à TI. |
+| "O app foi instalado, mas não abriu no aparelho." | O app foi instalado e não abriu. | Desbloqueie o aparelho, abra o app uma vez pela mão e tente de novo. |
+| "O app fechou logo depois de abrir no aparelho." | O app caiu logo na abertura. | Abra o app pelo aparelho para ver o erro e confira os logs da sessão. |
+| "A sessão parou antes de o app ficar pronto." | Uma etapa falhou antes da primeira tela. | Leia as linhas anteriores do log para ver em que etapa ela parou. |
+
+### Projeto e versão
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "O Node que o projeto usa não está instalado." | O projeto pede uma versão de Node que falta. | Clique em **Instalar Node** em **Ajustes**. |
+| "O projeto não informa uma versão do Node que o Runner reconheça." | Nenhum lugar do projeto declara a versão. | Declare `node` no arquivo do projeto ou crie um `.nvmrc`. |
+| "Não foi possível instalar as dependências." | A instalação falhou; a causa está no log. | Selecione a sessão e leia a primeira falha em **Build**. |
+| "O projeto mudou depois da verificação." | O arquivo do projeto ou a versão mudou depois da verificação. | Clique em **Iniciar sessão** de novo. |
+| "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](arquivo-do-projeto.md)). |
+| "Falta uma ferramenta necessária." | Uma ferramenta da plataforma não está instalada. | Instale o item indicado em **Ajustes**. |
+| "Não foi possível concluir a operação." | Falha sem causa específica. | Tente de novo; se continuar, use **Salvar logs** em **Sessões** e envie o arquivo ao suporte. |
+
+<!--mac-->
+### Xcode e iPhone
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente." | O Xcode ainda não terminou a primeira execução. | Abra o Xcode, aceite os termos e verifique de novo. |
+| "O Xcode não conseguiu listar os iPhones conectados." | O Xcode não enxerga o aparelho. | Confira o iPhone em Dispositivos e Simuladores no Xcode e tente de novo. |
+| "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**. |
+| "O iPhone não confia neste computador." | A conexão não foi autorizada. | Desbloqueie o aparelho e toque em **Confiar**. |
+| "O iPhone não confia no desenvolvedor do app." | O perfil de desenvolvedor não foi confiado. | Em Ajustes, Geral, VPN e Gerenciamento de Dispositivo, escolha **Confiar**. |
+<!--/mac-->
+
+### O Runner parou
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "O Runner parou de responder e as sessões foram encerradas." | O núcleo do Runner parou. | Clique em **Reabrir o Runner** e inicie as sessões de novo. |
+| "Há uma sessão em andamento." ao fechar | Você fechou o Runner com sessão rodando. | **Cancelar** mantém tudo; **Fechar e parar** encerra as sessões e o app que roda nelas. |
+
+### Relacionados
+
+- [Ferramentas deste computador](pre-requisitos.md): o que o Runner instala e o que você informa.
+- [Rede e VPN](rede-e-vpn.md): quando a rede da empresa importa.
+- [Gerenciar sessões](sessoes-e-aparelhos.md): logs, erros e como parar uma sessão.
+- [Usar com o Claude](claude.md): o que fazer quando o Claude não acha o Runner.
+<!--mac-->
+- [Executar no iPhone e simulador](iphone-e-simulator.md): o passo a passo no Mac.
+<!--/mac-->

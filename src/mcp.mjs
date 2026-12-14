@@ -1,0 +1,530 @@
+// @ts-check
+import { interpretEnvironment, interpretLogs, interpretSources, interpretStorage, optionsText } from './domain/phrases.mjs';
+import { spawn } from './infrastructure/process/child.mjs';
+import { access, readFile } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { errorMessages } from './domain/error-messages.mjs';
+import { kindLabel, sessionCode } from './domain/version-label.mjs';
+import { APP_STATUS_NOTICES, APP_STATUS_OPS } from './domain/app-status.mjs';
+import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from './domain/device-ops.mjs';
+import { timeouts } from './domain/ipc-timeouts.mjs';
+import { LIVE_STATES } from './domain/session-states.mjs';
+import { dataDir } from './infrastructure/paths.mjs';
+import { agentSocketPath } from './infrastructure/agent-socket.mjs';
+import { resolveBinary } from './infrastructure/process/resolve-binary.mjs';
+import { runSession } from './mcp-run.mjs';
+
+const PROTOCOL_VERSION = '2025-06-18';
+const INSTRUCTIONS = `Mobile Runner roda, controla e observa os apps cadastrados da pessoa em navegador, Android e iPhone, com logs, rede e evidências. Para rodar, testar ou depurar um app dele, use só estas ferramentas, do começo ao fim: session_run com as palavras da pessoa (projeto e projetos ligados pelo nome; "físico", "emulador" ou "simulador"; sem ref vale o que está em checkout, com Live Reload). Depois device_observe, device_act e device_wait para usar o app (digite as credenciais que a pessoa passou e não as guarde), session_capture para provar, session_logs e session_request para erros e rede.
+
+Não edite arquivos dos projetos nem troque endereços (localhost, IP, remotes): o Runner liga o aparelho físico pela rede e sobe os projetos ligados. Se uma ferramenta recusar, siga a causa e a ação da mensagem. Pergunte só o que as ferramentas não dizem.`;
+const CALL_TIMEOUT_MS = 5 * 60 * 1000;
+/** A call waits at least 5 min and as long as the window waits for the same channel. */
+export const callTimeout = channel => Math.max(CALL_TIMEOUT_MS, timeouts[channel] ?? 0);
+const LAUNCH_DEADLINE_MS = 30000;
+const LAUNCH_POLL_MS = 250;
+const APP_NAME = 'Mobile Runner.app';
+const agentMessages = {
+  RUNNER_NOT_OPEN: 'O Mobile Runner não respondeu. Abra o Mobile Runner e peça de novo.',
+  RUNNER_NOT_INSTALLED: 'O Mobile Runner não está instalado neste computador, então não foi possível abri-lo sozinho. Instale-o com scripts/install.sh e peça de novo.',
+  RUNNER_DID_NOT_START: 'O Mobile Runner não abriu a tempo. Abra o Mobile Runner à mão, espere a janela aparecer e peça de novo.',
+  SESSION_NOT_LIVE: 'A sessão não está em execução. Veja o estado com sessions_list.',
+  CAPTURE_UNSUPPORTED: 'Este aparelho não permite essa captura pelo Runner (na web, e gravação no iPhone físico). Para print use device_observe com screenshot; para vídeo do iPhone, Gravar na janela do Runner.',
+  RECORDING_ALREADY_RUNNING: 'Já há uma gravação nesta sessão. Use session_record_stop para encerrar.',
+  RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
+  RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',
+  DISK_SPACE_CRITICAL: 'Menos de 5 GB livres: a gravação não começou, porque o vídeo ficaria incompleto se o disco enchesse. Peça à pessoa para liberar espaço em Ajustes (Liberar espaço) e chame session_record_start de novo.',
+  RERUN_UNAVAILABLE: 'Essa sessão não guardou as escolhas para rodar de novo. Use session_plan e session_start.',
+  REQUEST_NOT_FOUND: 'Essa requisição não está mais disponível. Veja os ids em session_logs.',
+  STALE_REF: 'Esse elemento não está mais na tela. Observe a tela de novo com device_observe e use as referências novas.',
+  DEVICE_OPERATION_FAILED: 'O aparelho ou o navegador recusou a mudança. Veja o motivo, confira com device_capabilities se esta operação existe aqui e tente de novo.',
+  WEB_COMMAND_DENIED: 'O Runner recusou um comando do navegador que não está na lista permitida. Use as ações de device_act.',
+  TARGET_COVERED: 'O elemento está coberto pelo teclado ou fora da tela, e o Runner não conseguiu liberá-lo. Nada foi tocado. Role até o elemento (device_act scroll) ou feche o teclado e leia a tela de novo com device_observe.',
+  OPERATION_UNSUPPORTED: 'Esta operação não existe neste aparelho ou navegador. Use device_capabilities para saber o que funciona.',
+  CONFIRMATION_REQUIRED: 'Esta ação precisa da aprovação da pessoa no Mobile Runner, que mostra o pedido na janela. Espere a pessoa permitir e repita a ação com o código recebido; se ela cancelar, não insista.',
+  ARGUMENT_INVALID: 'Argumentos inválidos para a ferramenta. Confira os campos e os formatos.',
+  INSPECTOR_UNAVAILABLE: 'O inspetor não lê esta página neste aparelho (veja o motivo): repetir não muda nada. As outras ferramentas do inspetor continuam valendo.',
+  INSPECTOR_FAILED: 'A página do app não respondeu ao inspetor. Chame a ferramenta de novo; se repetir, abra o app de novo.',
+  VIEW_UNAVAILABLE: 'Este aparelho não mostra a tela sem uma sessão (veja o motivo em devices_list, campo view). Rode uma sessão nele para ver a tela.',
+};
+
+class ToolError extends Error {
+  /** @param {string} code */
+  constructor(code) { super(code); this.code = code; }
+}
+
+/**
+ * One request to the Runner core, no recovery. Rejects with `unreachable` when nothing listens on the socket.
+ * @param {string} channel @param {object} payload @param {string} root
+ */
+function connectOnce(channel, payload, root) {
+  return new Promise((resolve, reject) => {
+    const connection = net.createConnection(agentSocketPath(root));
+    let buffer = '';
+    let connected = false;
+    const finish = (/** @type {(value: any) => void} */ settle, /** @type {any} */ value) => { clearTimeout(timer); connection.destroy(); settle(value); };
+    const timer = setTimeout(() => finish(reject, new ToolError('RUNNER_NOT_OPEN')), callTimeout(channel));
+    connection.setEncoding('utf8');
+    connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload }) + '\n'); });
+    connection.on('error', (/** @type {any} */ error) => finish(reject, Object.assign(new ToolError('RUNNER_NOT_OPEN'), { unreachable: !connected && (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') })));
+    connection.on('close', () => finish(reject, new ToolError('RUNNER_NOT_OPEN')));
+    connection.on('data', chunk => {
+      buffer += chunk;
+      const end = buffer.indexOf('\n');
+      if (end < 0) return;
+      try {
+        const response = JSON.parse(buffer.slice(0, end));
+        if (response.ok) finish(resolve, response.result); else finish(reject, Object.assign(new ToolError(response.error?.code ?? 'RUNNER_IO_FAILURE'), typeof response.error?.reason === 'string' ? { reason: response.error.reason } : {}));
+      } catch { finish(reject, new ToolError('RUNNER_IO_FAILURE')); }
+    });
+  });
+}
+
+/** The app opens with the same data folder the agent was configured with, so both talk through the same socket. */
+export const openArguments = (bundle, env = process.env) => ['-g', ...(env.MR_DATA_DIR ? ['--env', `MR_DATA_DIR=${env.MR_DATA_DIR}`] : []), bundle];
+
+/** Opens the installed app in the background; the app's single-instance lock keeps it from starting a second core. Only macOS has the bundle this opens: elsewhere the person opens the app. */
+export async function openApp(appsDir = process.env.MR_APPS_DIR ?? path.join(os.homedir(), 'Applications'), platform = process.platform) {
+  if (platform !== 'darwin') throw new ToolError('RUNNER_NOT_OPEN');
+  const bundle = path.join(appsDir, APP_NAME);
+  const open = await resolveBinary('open').catch(() => null);
+  if (!open || !(await access(bundle).then(() => true, () => false))) throw new ToolError('RUNNER_NOT_INSTALLED');
+  const code = await new Promise(resolve => { const child = spawn(open, openArguments(bundle), { shell: false, stdio: 'ignore' }); child.on('error', () => resolve(1)); child.on('exit', resolve); });
+  if (code !== 0) throw new ToolError('RUNNER_DID_NOT_START');
+}
+
+/** @param {string} root @param {{ deadlineMs?: number, pollMs?: number }} [options] */
+export async function waitForRunner(root, { deadlineMs = LAUNCH_DEADLINE_MS, pollMs = LAUNCH_POLL_MS } = {}) {
+  const listening = () => new Promise(resolve => { const probe = net.createConnection(agentSocketPath(root)); probe.once('connect', () => { probe.destroy(); resolve(true); }); probe.once('error', () => resolve(false)); });
+  for (const end = Date.now() + deadlineMs; ; await new Promise(resolve => setTimeout(resolve, pollMs))) {
+    if (await listening()) return;
+    if (Date.now() >= end) throw new ToolError('RUNNER_DID_NOT_START');
+  }
+}
+
+/**
+ * Builds the caller: when the Runner is closed it opens the app once (concurrent calls share the launch), waits for the socket and repeats the call.
+ * @param {{ connect?: typeof connectOnce, launch?: () => Promise<void>, waitReady?: (root: string) => Promise<void> }} [deps]
+ */
+export function createRunnerCaller({ connect = connectOnce, launch = openApp, waitReady = waitForRunner } = {}) {
+  /** @type {Promise<void> | null} */
+  let launching = null;
+  const ensureOpen = (/** @type {string} */ root) => launching ??= launch().then(() => waitReady(root)).finally(() => { launching = null; });
+  return async (/** @type {string} */ channel, /** @type {object} */ payload, /** @type {string} */ root = dataDir) => {
+    try { return await connect(channel, payload, root); }
+    catch (error) {
+      if (!/** @type {any} */ (error).unreachable) throw error;
+      await ensureOpen(root);
+      return connect(channel, payload, root);
+    }
+  };
+}
+
+/** Sends one request to the Runner core and resolves with its result; a closed Runner is opened first. */
+export const callRunner = createRunnerCaller();
+
+/** MCP tool annotations; every tool is closed-world (only the Runner). @param {string} title @param {boolean} readOnly */
+const hints = (title, readOnly, destructive = false, idempotent = readOnly) => ({ title, readOnlyHint: readOnly, destructiveHint: destructive, idempotentHint: idempotent, openWorldHint: false });
+const text = (/** @type {unknown} */ value) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] });
+const compact = (/** @type {Record<string, unknown>} */ object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined && value !== null && value !== ''));
+const string = (/** @type {string} */ description) => ({ type: 'string', description });
+const intent = { project: string('Id do projeto (projects_list).'), environment: string('Id do ambiente do projeto (projects_list).'), platform: { enum: ['web', 'android', 'ios'] }, variant: string('Variante do projeto, quando ele declara variantes (projects_list).'),
+  ref: string('Branch, tag ou SHA a rodar. Sem ele, usa a pasta do projeto (Live Reload).'), device: string('Id do aparelho (devices_list).'),
+  linkTo: { type: 'array', maxItems: 16, items: { type: 'object', required: ['project'], properties: { project: string('Id do projeto cadastrado (projects_list).'), ref: string('Branch ou tag do projeto. Sem ele, usa a pasta dele.') } },
+    description: 'Projetos cadastrados que esta sessão usa, um para cada item de requires. O Runner reaproveita a sessão dele na mesma versão ou inicia o projeto junto.' } };
+
+/** @param {any} args */
+function buildIntent(args) {
+  return { repositoryId: args.project, stage: args.environment, platform: args.platform, variant: args.variant ?? '',
+    ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }),
+    ...(args.device ? { device: args.device } : {}), ...(Array.isArray(args.linkTo) && args.linkTo.length ? { links: args.linkTo.map(({ project, ref }) => ref ? { repositoryId: project, sourceMode: 'ref', ref } : { repositoryId: project, sourceMode: 'local' }) } : {}) };
+}
+
+/** @param {any} detail */
+const originLines = detail => (detail?.stack?.length ? detail.stack.map(frame => `${frame.function || '(anônima)'} (${frame.url}:${frame.line}:${frame.column})`) : detail?.url ? [`${detail.url}:${detail.line ?? ''}`] : []).map(item => `\n    em ${item}`).join('');
+/** @param {number} bytes */
+const sizeText = bytes => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+/** A value the page logged, as plain JSON: the collector's tagged nodes become objects, arrays and text for what has no JSON form. @param {any} node @returns {any} */
+const plainValue = node => node === null || typeof node !== 'object' ? node : '$' in node ? node.$ : '$a' in node ? node.p.map(plainValue) : Object.fromEntries(node.p.map((/** @type {[string, any]} */ [key, value]) => [key, plainValue(value)]));
+/** @param {any} detail */
+const requestMark = detail => detail?.host ? ` · ${detail.host}${detail.size ? ` · ${sizeText(detail.size)}` : ''}` : '';
+/** With `full`, the objects the page logged come whole under the line. @param {any} event @param {boolean} [full] */
+const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail)}`
+  + (full && event.detail?.args?.length ? `\n    objetos: ${JSON.stringify(event.detail.args.map(plainValue))}` : '');
+/** @param {Record<string, string>} headers */
+const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';
+/** @param {any} body */
+const bodyText = body => body.kind === 'empty' ? '(vazio)' : body.kind === 'unavailable' ? `(conteúdo não disponível: o aparelho informou ${sizeText(body.announced ?? 0)} e não entregou o conteúdo)` : body.kind === 'binary' ? `${body.contentType ?? 'binário'} · ${sizeText(body.size)} · arquivo: ${body.path}` : body.text;
+/** @param {any} detail */
+const requestText = detail => [`${detail.method} ${detail.url}`, detail.failed ? `Falhou${detail.errorText ? `: ${detail.errorText}` : ''}` : `Status: ${detail.status ?? 'sem resposta'}`,
+  detail.durationMs === undefined ? '' : `Duração: ${Math.round(detail.durationMs)} ms`, detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
+  '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
+  '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+/** @param {any} session @param {any} summary */
+function summaryText(session, summary) {
+  const url = session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined);
+  const { phase, navigations } = summary;
+  return [`Sessão ${session.id}: ${session.state}${session.reason ? ` (${session.reason})` : ''}`, codeView(session).code ? `Código: ${codeView(session).code}` : '', phase ? `Etapa: ${phase.message}` : '',
+    session.liveReload ? `Live Reload: ${session.liveReload.state}${session.liveReload.code ? ` (${errorMessages[session.liveReload.code] ?? session.liveReload.code})` : ''}` : '',
+    `App: ${session.state === 'APP_READY' ? `pronto${url ? ` em ${url}` : ''}` : url ? `ainda não confirmado em ${url}` : 'sem endereço'}`,
+    `Eventos no período: ${summary.total}${summary.from ? ` (de ${summary.from.slice(11, 19)} a ${summary.to.slice(11, 19)})` : ''}`, `Por origem: ${JSON.stringify(summary.byChannel)}`, `Por nível: ${JSON.stringify(summary.bySeverity)}`,
+    navigations.count ? `O app carregou página ${navigations.count} ${navigations.count === 1 ? 'vez' : 'vezes'} no período (recarga incluída). Última: ${logLine(navigations.last)}` : 'O app não carregou página nova no período.',
+    '', 'Últimos erros do console:', ...(summary.consoleErrors.length ? summary.consoleErrors.map((/** @type {any} */ event) => logLine(event)) : ['(nenhum)']),
+    '', 'Requisições com erro (status 400 ou mais, ou que falharam):', ...(summary.failedRequests.length ? summary.failedRequests.map((/** @type {any} */ event) => logLine(event)) : ['(nenhuma)']),
+    ...(summary.lastId ? ['', `Último id: ${summary.lastId} (use em since para ler só o que vier depois)`] : [])].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+}
+
+const installView = (/** @type {any} */ operation) => compact({ id: operation.id, state: operation.state, device: operation.device?.name, platform: operation.platform, source: operation.source, error: operation.error,
+  message: [errorMessages[operation.error ?? operation.warning ?? ''], operation.cleanupFailed && errorMessages.INSTALL_CLEANUP_FAILED].filter(Boolean).join(' ') || undefined, warning: operation.warning, cleanupFailed: operation.cleanupFailed, appId: operation.installed?.appId, log: operation.log?.slice(-8).map((/** @type {any} */ entry) => entry.message), at: operation.updatedAt });
+/** @param {{ state: string, code?: string, action?: string } | undefined} live */
+const liveReloadView = live => live && compact({ state: live.state, reason: live.code, message: errorMessages[live.code ?? ''], action: live.action });
+/** What is wrong with the app on the device, with the op that fixes it: the same notice the window shows. @param {any} session */
+const appView = session => {
+  const [, code] = (['RUNNING', 'APP_READY'].includes(session.state) && session.appStatus !== 'OPEN' && APP_STATUS_NOTICES[session.appStatus]) || [];
+  return code && compact({ status: session.appStatus, message: errorMessages[code], action: APP_STATUS_OPS[session.appStatus] && `device_app ${APP_STATUS_OPS[session.appStatus]}` });
+};
+/** The code a session runs, in the one format every screen uses; the same for `sessions_list` and `session_summary`. @param {any} session */
+const codeView = session => ({ version: session.appVersion ? `v${session.appVersion}` : undefined, code: sessionCode(session) || undefined });
+const sessionView = (/** @type {any} */ session) => compact({ id: session.id, project: session.repositoryId, environment: session.stage, platform: session.platform, variant: session.variant, state: session.state, kind: kindLabel(session),
+  reason: session.reason, branch: session.commit?.branch, ...codeView(session), commit: session.commitSha, url: session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined), port: session.port, remoteUrl: session.remoteUrl,
+  device: session.device, deviceId: session.deviceId, artifact: session.artifact, links: session.links, liveReload: liveReloadView(session.liveReload), app: appView(session), startedAt: session.createdAt });
+
+const opLine = (/** @type {string} */ op, /** @type {any} */ info) => info.via ? `${op}: ${info.via}${info.degraded ? ` (limitado: ${info.reason})` : ''}` : `${op}: indisponível (${info.reason})`;
+/** @param {any} report */
+const capabilitiesText = report => [`Plataforma ${report.platform} · estado ${report.state}${report.mode ? ` · modo ${report.mode}${report.modeReason ? ` (agente do iPhone indisponível: ${report.modeReason})` : ''}` : ''}`,
+  ...(report.code ? [`Controle: ${errorMessages[report.code] ?? report.code}${report.reason ? ` Motivo: ${report.reason}.` : ''}${report.action ? ' Chame device_capabilities com retry para tentar de novo.' : ''}`] : []), ...Object.entries(report.ops).map(([op, info]) => opLine(op, info)),
+  ...(report.operations ? ['Mudanças no aparelho (device_app, device_environment):', ...Object.entries(report.operations).map(([op, info]) => opLine(op, info))] : [])].join('\n');
+/** @param {any} done */
+const operationText = done => `${done.resumo}.${done.resultado === undefined ? '' : ` ${JSON.stringify(done.resultado)}`}${done.limite ? ` Limite: ${done.limite}` : ''}`;
+/** @param {any} done */
+const actText = done => `${done.resumo}. ${done.mudou === undefined ? '' : done.mudou ? 'A tela mudou. ' : 'A tela não mudou. '}${done.motivo ? `Motivo: ${done.motivo}. ` : ''}obs ${done.obs}`;
+const png = (/** @type {string} */ data) => ({ type: 'image', data, mimeType: 'image/png' });
+const elementRef = string('Referência do elemento (ex.: e12), de device_observe.');
+const screenPoint = { type: 'object', required: ['x', 'y'], properties: { x: { type: 'integer', minimum: 0 }, y: { type: 'integer', minimum: 0 } }, additionalProperties: false, description: 'Ponto da tela em pixels da captura.' };
+
+const logFilters = {
+  channel: { type: 'array', items: { enum: ['runner', 'build', 'console', 'http', 'android', 'ios', 'activity'] }, description: 'Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela.' },
+  severity: { enum: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'], description: 'Nível mínimo (padrão: todos).' }, search: string('Texto a procurar na mensagem. "carregou" acha as vezes que o app carregou uma página.'),
+  since: string('Horário ISO ou id do último evento já lido. Só os eventos depois dele.'), until: string('Horário ISO ou id de um evento. Só os eventos até ele (inclusive). Com since, delimita um período para comparar dois momentos.'),
+  method: { enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'], description: 'Só requisições com este método.' }, host: string('Só requisições cujo servidor contém este texto (ex.: "api.").'),
+  statusMin: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status a partir deste.' }, statusMax: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status até este.' },
+  failed: { type: 'boolean', description: 'true: só requisições que falharam sem resposta; false: só as que responderam. Os filtros de requisição (method, host, status, failed) deixam de fora tudo que não é requisição.' } };
+/** @param {any} args */
+const filterPayload = args => compact({ ...(args.channel?.length ? { channels: args.channel } : {}), minSeverity: args.severity, search: args.search, since: args.since, until: args.until,
+  method: args.method, host: args.host, statusMin: args.statusMin, statusMax: args.statusMax, failed: args.failed });
+
+/** @type {{ name: string, annotations: object, description: string, inputSchema: object, run: (args: any, call: (channel: string, payload: object) => Promise<any>, version: string) => Promise<any> }[]} */
+export const tools = [
+  { name: 'session_run', annotations: hints('Rodar app', false), description: 'Roda um app cadastrado do começo ao fim com as palavras da pessoa: acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho, instala o que falta, planeja, inicia e espera o app ficar pronto. Diz o que escolheu e por quê. Para e diz o que fazer quando algo é da pessoa (valores, aprovação na janela do Runner, aparelho a conectar ou desbloquear) ou quando há mais de uma opção. Sem ref, roda a pasta do projeto com Live Reload. Se ainda estiver subindo, chame de novo com session para continuar esperando.',
+    inputSchema: { type: 'object', properties: { project: string('Id, nome ou pasta do projeto, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores). Obrigatório, menos com session.'), platform: { enum: ['web', 'android', 'ios'], description: 'Obrigatório, menos com session.' },
+      environment: string('Id ou nome do ambiente. Sem ele, o único ou o de desenvolvimento.'), ref: string('Branch, tag ou SHA. Sem ele, a pasta do projeto (Live Reload).'),
+      device: string('Id do aparelho, parte do nome, ou "físico", "emulador", "simulador". Sem ele, o Runner escolhe.'),
+      linkTo: { type: 'array', maxItems: 16, items: { type: 'object', required: ['project'], properties: { project: string('Id ou parte do nome do projeto ligado.'), ref: string('Branch ou tag do projeto ligado. Sem ele, a pasta dele.') }, additionalProperties: false }, description: 'Projetos ligados que esta sessão usa.' },
+      variant: string('Id ou nome da variante, quando o projeto declara mais de uma (ex.: o app de qual marca).'), session: string('Id de uma sessão que esta ferramenta iniciou, para continuar esperando.'),
+      waitSeconds: { type: 'integer', minimum: 0, maximum: 240, description: 'Quanto esperar o app ficar pronto (padrão 120, máximo 240; 0 não espera).' } }, additionalProperties: false },
+    async run(args, call) { return text(await runSession(args, call, { buildIntent })); } },
+  { name: 'runner_status', annotations: hints('Estado do Runner', true), description: 'Diz se o Mobile Runner está aberto e quantos projetos e sessões ativas ele tem.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, call, version) {
+      const [projects, sessions] = await Promise.all([call('catalog.list', {}), call('session.list', {})]);
+      return text({ open: true, version, projects: projects.length, activeSessions: sessions.filter((/** @type {any} */ session) => LIVE_STATES.has(session.state)).length });
+    } },
+  { name: 'projects_list', annotations: hints('Projetos cadastrados', true), description: 'Lista os projetos cadastrados, com ambientes (id e descrição) e plataformas.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, call) {
+      const projects = await call('catalog.list', {});
+      return text(projects.map((/** @type {any} */ project) => ({ id: project.id, name: project.manifest?.displayName,
+        environments: Object.entries(project.manifest?.stages ?? {}).map(([id, stage]) => compact({ id, description: /** @type {any} */ (stage).description })),
+        ...(project.manifest?.variants?.length ? { variants: project.manifest.variants } : {}),
+        platforms: Object.entries(project.manifest?.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name) })));
+    } },
+  { name: 'project_options', annotations: hints('Opções do projeto', true), description: 'O que dá para escolher em um projeto antes de planejar: branches e tags (com a atual e se há alterações na pasta), ambientes, plataformas e variantes da versão escolhida, o que ele exige (requires) e quais projetos ligados podem atendê-lo, com as sessões deles já rodando (versão, porta, quem usa) para reaproveitar, subir ao lado ou parar. Sem ref, vale a pasta do projeto. Com find (início do SHA), devolve o commit.',
+    inputSchema: { type: 'object', properties: { project: string('Id do projeto (projects_list).'), ref: string('Branch, tag ou SHA da versão a consultar. Sem ele, a pasta do projeto.'), find: string('Início do SHA (7 a 64 hex) de um commit a localizar.') }, required: ['project'], additionalProperties: false },
+    async run(args, call) {
+      if (args.find) return text(await call('git.branches', { repositoryId: args.project, find: args.find }));
+      const selection = { repositoryId: args.project, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }) };
+      const [refs, options, linkable] = await Promise.all([call('git.branches', { repositoryId: args.project }), call('session.options', selection), call('session.linkable', selection)]);
+      if (!options) throw new ToolError('ADAPTER_NOT_INSTALLED');
+      const named = (/** @type {Record<string, string> | undefined} */ names, /** @type {string} */ id) => names?.[id];
+      return text(compact({ current: refs.current, changes: refs.changes, branches: refs.branches.slice(0, 100).map((/** @type {any} */ branch) => compact({ name: branch.name, subject: branch.subject, unpushed: branch.unpushed || undefined })),
+        tags: refs.tags.slice(0, 50).map((/** @type {any} */ tag) => tag.name),
+        environments: Object.entries(options.stages ?? {}).map(([id, stage]) => compact({ id, name: named(options.contract?.names.environments, id), description: /** @type {any} */ (stage).description })),
+        platforms: Object.entries(options.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name),
+        variants: options.contract?.names.variants && Object.keys(options.contract.names.variants).length ? options.contract.names.variants : options.variants?.length ? options.variants : undefined,
+        availability: options.contract?.availability, requires: options.contract?.requires?.length ? options.contract.requires : undefined, provides: options.contract?.provides ?? undefined,
+        linkable: linkable.length ? linkable : undefined, noConfiguration: options.noConfiguration, unreadable: options.unreadable }));
+    } },
+  { name: 'prerequisites_check', annotations: hints('Conferir ferramentas', true), description: 'Confere as ferramentas da máquina (Git, Java, Android SDK e emulador, Xcode, CocoaPods, simulador do iPhone, disco, rede) e devolve só o que falta ou pede atenção, com a causa e a ação. install diz o id para prerequisite_install quando o Runner instala sozinho. O Node de cada projeto aparece em session_plan.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, call) {
+      const { prerequisites } = await call('doctor.run', {});
+      const pending = prerequisites.filter((/** @type {any} */ item) => item.status !== 'ok');
+      return text({ ready: pending.every((/** @type {any} */ item) => item.status === 'warn'), pending: pending.map((/** @type {any} */ item) => compact({ id: item.id, status: item.status, message: item.message, what: item.what, action: item.action, install: item.prerequisite?.installId, link: item.prerequisite?.url })) });
+    } },
+  { name: 'prerequisite_install', annotations: hints('Instalar ferramenta', false, false, true), description: 'Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk, android-sdk, android-emulator (cria o aparelho virtual), cocoapods, ios-simulator-runtime, git. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java e de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. No Mac o Git abre o instalador da Apple: a pessoa conclui nele. Depois confira com prerequisites_check ou session_plan.',
+    inputSchema: { type: 'object', properties: { id: { enum: ['node', 'jdk', 'android-sdk', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] }, version: string('Versão: do Node (ex.: 20.11.1) ou do Java (21).'),
+      confirm: string('Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk e android-emulator).'), cancel: { type: 'boolean', description: 'true cancela a instalação em andamento.' } }, required: ['id'], additionalProperties: false },
+    async run(args, call) {
+      const done = await call('doctor.install', { id: args.id, ...(args.version ? { version: args.version } : {}), ...(args.confirm ? { confirm: args.confirm } : {}), ...(args.cancel ? { action: 'cancel' } : { wait: true }) });
+      if (done.status === 'failed') throw new ToolError(done.code ?? 'TOOLCHAIN_INSTALL_FAILED');
+      const said = { installed: 'Instalado.', started: 'Ainda instalando. Chame de novo com os mesmos argumentos para continuar esperando.', waiting: 'Conclua no instalador do sistema que o Runner abriu; depois confira com prerequisites_check.', cancelled: 'Instalação cancelada.',
+        cancelling: 'Cancelando a instalação.', 'not-running': 'Nada estava sendo instalado.' };
+      return text(`${args.id}: ${/** @type {Record<string, string>} */ (said)[done.status] ?? done.status}`);
+    } },
+  { name: 'devices_list', annotations: hints('Aparelhos', true), description: 'Lista os aparelhos de uma plataforma: conectados (ATTACHED), emuladores e simuladores que dá para ligar (BOOTABLE, use devices_boot) e emulador sem imagem instalada (IMAGE_MISSING). Cada aparelho traz view: available, ou o motivo de a tela não aparecer sem sessão (device_view). Um celular que o adb vê mas não pode usar aparece como UNAUTHORIZED (a pessoa autoriza a depuração USB no aparelho) ou OFFLINE (sem conexão). Aparelho físico só é usado quando o id dele é escolhido. O id vai em device de session_plan e session_start.',
+    inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] } }, required: ['platform'], additionalProperties: false },
+    async run(args, call) { return text(await call('devices.list', { platform: args.platform })); } },
+  { name: 'device_view', annotations: hints('Ver a tela do aparelho', true), description: 'Uma captura da tela do aparelho (PNG) sem abrir sessão: emulador ou aparelho Android conectado e Simulador do iPhone ligado. Onde não dá (iPhone físico, aparelho desligado, sem conexão), devolve VIEW_UNAVAILABLE com o motivo, o mesmo que devices_list traz no campo view de cada aparelho. Com sessão, use device_observe com screenshot.',
+    inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] }, device: string('Id do aparelho (devices_list).') }, required: ['platform', 'device'], additionalProperties: false },
+    async run(args, call) {
+      const { dataUrl } = await call('device.view', { platform: args.platform, device: args.device, action: 'screenshot' });
+      return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }] };
+    } },
+  { name: 'devices_boot', annotations: hints('Ligar aparelho virtual', false, false, true), description: 'Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O emulador continua ligado depois da sessão. Sem aparelho virtual, use prerequisite_install android-emulator.',
+    inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] }, device: string('Id do aparelho (devices_list).') }, required: ['platform', 'device'], additionalProperties: false },
+    async run(args, call) { return text(await call('devices.boot', { platform: args.platform, device: args.device })); } },
+  { name: 'session_plan', annotations: hints('Planejar sessão', true), description: 'Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível: action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão; open-variables é com a pessoa (valores ficam fora do agente). pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.',
+    inputSchema: { type: 'object', properties: intent, required: ['project', 'environment', 'platform'], additionalProperties: false },
+    async run(args, call) {
+      const report = await call('session.plan', buildIntent(args));
+      return text(compact({ status: report.status, planDigest: report.planDigest,
+        pending: report.items.filter((/** @type {any} */ item) => item.status !== 'ok').map((/** @type {any} */ item) => compact({ id: item.id, status: item.status, code: item.code, message: item.message, what: item.what, action: item.action })),
+        missingConfig: report.missingConfig?.length ? report.missingConfig : undefined, pipeline: report.pipeline ?? undefined }));
+    } },
+  { name: 'session_start', annotations: hints('Iniciar sessão', false, false, false), description: 'Inicia a sessão com o planDigest de session_plan.',
+    inputSchema: { type: 'object', properties: { ...intent, planDigest: string('planDigest devolvido por session_plan.') }, required: ['project', 'environment', 'platform', 'planDigest'], additionalProperties: false },
+    async run(args, call) { return text(await call('session.start', { intent: buildIntent(args), planDigest: args.planDigest })); } },
+  { name: 'sessions_list', annotations: hints('Sessões', true), description: 'Lista as sessões com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) para usar Playwright ou Appium.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, call) { return text((await call('session.list', {})).map(sessionView)); } },
+  { name: 'app_install', annotations: hints('Instalar app', false, false, true), description: 'Começa a instalar um app no aparelho sem abrir sessão e devolve na hora o id da instalação: o app fica completo e funciona sem o Runner, sem observador e sem Live Reload. Acompanhe com app_install_status. Duas formas: uma Branch (project, environment, platform android ou ios e ref: o Runner compila e instala) ou um arquivo (file: caminho de um .apk, .ipa ou .app, mais device). Sem device na Branch, o Runner escolhe um e diz qual. Um arquivo só é instalado com o sim da pessoa: a primeira chamada devolve CONFIRMATION_REQUIRED; o Runner pergunta na janela e, depois do sim, repita a chamada com confirm igual ao código. Pedir de novo a mesma instalação para o mesmo aparelho devolve a que já está em andamento; aparelhos diferentes instalam juntos. Antes de instalar, confere plataforma, processador e versão do sistema com o aparelho e diz o motivo exato quando não serve. Use devices_list para escolher o aparelho.',
+    inputSchema: { type: 'object', properties: { project: intent.project, environment: intent.environment, platform: { enum: ['android', 'ios'] }, variant: intent.variant, ref: string('Branch, tag ou SHA a instalar (obrigatório com project).'), device: intent.device,
+      file: string('Caminho absoluto de um .apk, .ipa ou .app, no lugar de project.'), confirm: string('Código que a pessoa aprovou na janela para instalar o arquivo.') }, additionalProperties: false },
+    async run(args, call) {
+      if (args.file) {
+        if (!args.device) throw Object.assign(new Error(), { code: 'DEVICE_SELECTION_REQUIRED' });
+        return text(installView((await call('install.run', { path: args.file, device: args.device, ...(args.confirm ? { confirm: args.confirm } : {}) })).operation));
+      }
+      if (!args.project || !args.environment || !args.platform || !args.ref) throw Object.assign(new Error(), { code: 'COMMAND_INVALID' });
+      return text(installView((await call('install.run', { intent: buildIntent(args) })).operation));
+    } },
+  { name: 'app_install_status', annotations: hints('Andamento da instalação', false, false, true), description: 'Mostra as instalações de app: com operation, só aquela; sem ela, todas, da mais nova para a mais antiga. state diz a etapa (QUEUED aguardando, PREPARING, BUILDING gerando, INSTALLING, VALIDATING) ou o fim (DONE, FAILED, CANCELLED, UNKNOWN quando o Runner foi fechado no meio). DONE com warning quer dizer instalado, mas o app não ficou aberto. Com cancel true, cancela a instalação indicada se ela ainda não chegou ao aparelho.',
+    inputSchema: { type: 'object', properties: { operation: string('Id devolvido por app_install.'), cancel: { type: 'boolean', description: 'Cancela a instalação indicada em operation.' } }, additionalProperties: false },
+    async run(args, call) {
+      if (args.cancel) {
+        if (!args.operation) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' });
+        return text(installView((await call('install.cancel', { operationId: args.operation })).operation));
+      }
+      const { operations } = await call('install.list', args.operation ? { operationId: args.operation } : {});
+      return text(operations.map(installView));
+    } },
+  { name: 'session_stop', annotations: hints('Parar sessão', false, true, true), description: 'Para a sessão e limpa o workspace.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('session.stop', { sessionId: args.session })); } },
+  { name: 'session_verify', annotations: hints('Conferir processos', false, false, true), description: 'Confere agora se os processos de uma sessão que não confirmou a parada já terminaram (estado STOP_FAILED ou falha com motivo de processo incerto). Se terminaram, a sessão passa a parada e pode ser excluída; senão devolve uncertain true e nada é encerrado. Para encerrar de novo, use session_stop.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('session.verify', { sessionId: args.session })); } },
+  { name: 'session_rerun', annotations: hints('Rodar de novo', false, false, false), description: 'Roda de novo uma sessão que terminou, com as mesmas escolhas e uma verificação nova. Devolve a nova sessão ou, se algo bloqueia, o que bloqueia. Se já houver uma sessão igual em andamento (mesmo código, ambiente, plataforma e aparelho), devolve ela com existing: true e uma nota, em vez de abrir outra.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão que terminou.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const result = await call('session.rerun', { sessionId: args.session });
+      return text(result?.started?.existing ? { ...result, note: 'Já havia uma sessão igual em andamento: devolvi ela em vez de abrir outra.' } : result);
+    } },
+  { name: 'session_artifact', annotations: hints('App compilado', true), description: 'O app que a sessão compilou e instalou: caminho do arquivo (.apk, .app), tipo, id do app, tamanho e sha256. Use o caminho em device_app install para pôr a mesma versão em outro aparelho.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const [sessions, { file }] = await Promise.all([call('session.list', {}), call('artifact.reveal', { sessionId: args.session })]);
+      return text({ file, ...sessions.find((/** @type {any} */ item) => item.id === args.session)?.artifact });
+    } },
+  { name: 'session_logs', annotations: hints('Logs da sessão', true), description: 'Eventos de log da sessão, um por linha: "id hora origem nível mensagem". Requisições aparecem como "GET 200 /caminho?query · 120 ms · servidor · tamanho"; use session_request com o id para ver cabeçalhos e corpos. Passe since com o último id para ler só o que veio depois; since e until delimitam um período. Com detail, os objetos do console vêm inteiros sob a linha. Veja se o app recarregou com search "carregou" na origem runner.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), say: string('O pedido nas palavras da pessoa: "o que deu erro", "as chamadas que falharam", "os avisos", "o log nativo"; os filtros abaixo, se vierem, valem por cima.'), ...logFilters,
+      detail: { type: 'boolean', description: 'Inclui, sob cada linha do console, os objetos completos que o app registrou (a pilha já vem sempre).' },
+      limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Quantidade de eventos (padrão 50). Com since, os mais antigos depois dele; sem, os mais recentes.' } }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const heard = args.say === undefined ? { filters: {} } : interpretLogs(args.say);
+      if ('options' in heard) return text(optionsText(args.say, heard.options));
+      const events = await call('logs.query', { sessionId: args.session, ...filterPayload({ ...heard.filters, ...compact(args) }), limit: Math.min(args.limit ?? 50, 200) });
+      return text(events.length ? `${events.map((/** @type {any} */ event) => logLine(event, args.detail === true)).join('\n')}\nÚltimo id: ${events[events.length - 1].id}` : 'Sem eventos.');
+    } },
+  { name: 'session_request', annotations: hints('Requisição HTTP', true), description: 'Uma requisição HTTP da sessão Web, completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. O id vem de session_logs.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), id: string('Id do evento http em session_logs.') }, required: ['session', 'id'], additionalProperties: false },
+    async run(args, call) {
+      const detail = await call('session.request', { sessionId: args.session, id: args.id });
+      if (!detail) throw new ToolError('REQUEST_NOT_FOUND');
+      return text(requestText(detail));
+    } },
+  { name: 'inspector_dom', annotations: hints('Elementos e CSS', true), description: 'Lê a página da sessão pelo inspetor: os elementos que casam com um seletor CSS (tag, id, classes, texto, posição e tamanho) e o valor calculado das propriedades CSS pedidas. Em navegador, Android e iPhone (iPhone só com Live Reload).',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), selector: string('Seletor CSS, ex.: #alvo.'), properties: { type: 'array', items: { type: 'string' }, description: 'Propriedades CSS, ex.: color, font-size (até 40).' }, limit: { type: 'integer', minimum: 1, maximum: 50 } }, required: ['session', 'selector'], additionalProperties: false },
+    async run(args, call) { return text(await call('inspector.dom', { sessionId: args.session, selector: args.selector, ...compact({ properties: args.properties, limit: args.limit }) })); } },
+  { name: 'inspector_storage', annotations: hints('Armazenamento do app', true), description: 'O que o app guarda (diga em palavras com say: "mostra o localStorage", "o que tem no banco", "os cookies"): localStorage, sessionStorage e cookies da página (kind) e os bancos, somente leitura e sobre uma cópia: indexeddb (na página) e sqlite (arquivos do Android debug, do Simulador ou do iPhone com assinatura de desenvolvedor). Nos bancos, action databases lista, schema traz tabelas e colunas e query lê uma tabela (table) ou um SELECT (sql, só sqlite), em páginas de até 500 linhas.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), kind: { enum: ['local', 'session', 'cookies', 'indexeddb', 'sqlite'] }, say: string('O pedido nas palavras da pessoa (em vez de kind).'), action: { enum: ['databases', 'schema', 'query'] }, database: string('Nome do banco.'), table: string('Tabela (ou object store).'), sql: string('Uma consulta SELECT.'), limit: { type: 'integer', minimum: 1, maximum: 500 }, offset: { type: 'integer', minimum: 0 } }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const heard = args.kind === undefined && args.say !== undefined ? interpretStorage(args.say) : { kind: args.kind, action: undefined };
+      if ('options' in heard) return text(optionsText(args.say ?? 'sem kind', heard.options));
+      const ask = (/** @type {string} */ kind) => call('inspector.storage', { sessionId: args.session, kind, ...compact({ action: args.action ?? heard.action, database: args.database, table: args.table, sql: args.sql, limit: args.limit, offset: args.offset }) });
+      const found = await ask(heard.kind);
+      // "o que tem no banco" in a browser session means the page's IndexedDB: a session without SQLite files answers with that instead of an empty list.
+      if (args.say !== undefined && heard.kind === 'sqlite' && found.databases?.length === 0) return text({ sqlite: found, indexeddb: await ask('indexeddb').catch(() => ({ databases: [] })) });
+      return text(found); } },
+  { name: 'inspector_sources', annotations: hints('Fontes: depurador', false, false, false), description: 'O depurador da página, o mesmo da aba Fontes: lista os scripts, lê o código de um arquivo, põe e tira breakpoint por arquivo e linha, pausa, continua, anda passo a passo (step_over, step_into, step_out) e roda uma expressão na página (evaluate). Pausa e passos devolvem a pilha. Em palavras: say "põe um breakpoint na linha 40 do app.js", "continua", "roda isso no app: document.title". No iPhone lido pelo agente do Live Reload não há depurador e a resposta diz isso.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), say: string('O pedido nas palavras da pessoa (em vez de action).'), action: { enum: ['scripts', 'source', 'breakpoint_set', 'breakpoint_remove', 'pause', 'resume', 'step_over', 'step_into', 'step_out', 'evaluate'] },
+      url: string('Arquivo (nome ou trecho do endereço).'), scriptId: string('Id de um script de scripts.'), line: { type: 'integer', minimum: 1 }, condition: string('Condição do breakpoint.'), breakpointId: string('Id devolvido ao pôr um breakpoint.'), expression: string('Expressão a rodar na página.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const heard = args.action === undefined && args.say !== undefined ? interpretSources(args.say) : { request: { action: args.action } };
+      if ('options' in heard) return text(optionsText(args.say ?? 'sem action', heard.options));
+      if (heard.request.action === undefined) throw new ToolError('ARGUMENT_INVALID');
+      return text(await call('inspector.sources', { sessionId: args.session, ...heard.request, ...compact({ url: args.url, scriptId: args.scriptId, line: args.line, condition: args.condition, breakpointId: args.breakpointId, expression: args.expression }) }));
+    } },
+  { name: 'inspector_performance', annotations: hints('Desempenho e memória', true), description: 'Como a página está agora: memória (heap usado e total), nós do DOM, listeners, quantas vezes o layout e o estilo foram refeitos e o tempo gasto em scripts e layout. Use antes e depois de uma ação para ver se a memória cresce; gc coleta o lixo antes, para a memória ser a que a página realmente guarda.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), gc: { type: 'boolean', description: 'Coletar o lixo antes de medir.' } }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('inspector.performance', { sessionId: args.session, ...compact({ gc: args.gc }) })); } },
+  { name: 'inspector_store', annotations: hints('Store do app', true), description: 'Ações e estados do store do app (NgRx ou Redux, pelo protocolo do Redux DevTools): sem state, lista as ações a partir de since; com state (número da ação), devolve o estado depois dela e, com previous, o que mudou.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), since: { type: 'integer', minimum: 0 }, state: { type: 'integer', minimum: 0 }, previous: { type: 'integer', minimum: 0 } }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('inspector.store', { sessionId: args.session, ...compact({ since: args.since, state: args.state, previous: args.previous }) })); } },
+  { name: 'session_summary', annotations: hints('Resumo da sessão', true), description: 'Resumo para decidir o próximo passo: estado e etapa da sessão, se o app está pronto (endereço), contagem de eventos por origem e nível, quantas vezes o app carregou uma página (recarga incluída) e a última, últimos erros do console e requisições com erro (com id para session_request). Aceita os mesmos filtros de session_logs; com since e until, compara dois momentos (resumo antes e depois de uma mudança). Termina com o último id, a marca para since.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), ...logFilters }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const [sessions, summary] = await Promise.all([call('session.list', {}), call('logs.summary', { sessionId: args.session, ...filterPayload(args) })]);
+      const session = sessions.find((/** @type {any} */ item) => item.id === args.session);
+      if (!session) throw new ToolError('SESSION_NOT_FOUND');
+      return text(summaryText(session, summary));
+    } },
+  { name: 'session_screenshot', annotations: hints('Última captura', true), description: 'Última captura de tela da sessão (PNG).',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const { dataUrl } = await call('artifact.screenshot', { sessionId: args.session });
+      return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }] };
+    } },
+  { name: 'device_capabilities', annotations: hints('O que o aparelho permite', false, false, true), description: 'O que o Claude pode fazer na sessão (observar, tocar, digitar, rolar...), por operação, e o que é limitado ou indisponível, com o motivo. Web, Android, Simulador e iPhone têm controle; no iPhone o modo diz se é o agente (wda) ou o iPhone Mirroring (mirroring). O estado do controle é preparing, ready, failed (não ficou pronto em 60 s), blocked (permissão, confiança, cabo ou rede), notfound ou busy; com retry o controle recomeça e o aparelho é verificado de novo.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), retry: { type: 'boolean', description: 'true: recomeça o controle do aparelho (tentar de novo / verificar de novo).' } }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(capabilitiesText(await call('device.capabilities', { sessionId: args.session, ...(args.retry ? { retry: true } : {}) }))); } },
+  { name: 'device_observe', annotations: hints('Ler a tela', true), description: 'Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button "Entrar" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem podada (300 elementos); o cabeçalho diz o que ficou de fora.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), scope: { enum: ['viewport', 'all'], description: 'viewport (padrão) só o que está visível; all inclui o que está fora da tela.' },
+      root: elementRef, query: { type: 'object', properties: { text: string('Texto contido no nome ou valor.'), role: string('Papel exato, ex.: button, textbox, link.') }, additionalProperties: false, description: 'Devolve só os elementos que combinam, sem hierarquia.' },
+      source: { type: 'array', items: { enum: ['native', 'web', 'ocr'] }, description: 'Origens a incluir (padrão: todas).' }, format: { enum: ['text', 'json'] },
+      maxNodes: { type: 'integer', minimum: 1, maximum: 1000, description: 'Padrão 300.' }, screenshot: { type: 'boolean', description: 'Anexa a captura da tela.' } }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const { session, ...options } = args;
+      const seen = await call('device.observe', { sessionId: session, ...options });
+      return { content: [{ type: 'text', text: args.format === 'json' ? JSON.stringify({ obs: seen.obs, screen: seen.screen, header: seen.header, omitted: seen.omitted, missing: seen.missing, nodes: seen.nodes }) : seen.text }, ...(seen.screenshot ? [png(seen.screenshot)] : [])] };
+    } },
+  { name: 'device_act', annotations: hints('Agir na tela', false, false, false), description: 'Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), action: { enum: ['tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate'] }, ref: elementRef, at: screenPoint,
+      obs: { type: 'integer', minimum: 0, description: 'Número da observação em que o ref foi lido; recusa se a tela foi lida de novo.' }, text: string('Texto a digitar.'),
+      direction: { enum: ['up', 'down', 'left', 'right'] }, amount: { type: 'number', minimum: 0, maximum: 1, description: 'Fração da tela (padrão 0.5).' },
+      to: { anyOf: [{ type: 'string', description: 'ref de destino.' }, screenPoint] }, key: { enum: ['home', 'back', 'apps', 'enter', 'delete', 'tab', 'escape', 'forward', 'reload'] }, url: string('Endereço http ou https.'),
+      durationMs: { type: 'integer', minimum: 50, maximum: 5000 }, until: { type: 'object', required: ['text'], properties: { text: string('Texto a achar.'), gone: { type: 'boolean', description: 'Rola até o texto sumir.' } }, additionalProperties: false },
+      maxScrolls: { type: 'integer', minimum: 1, maximum: 30 }, confirm: string('Código de aprovação de uma ação que apaga dados.') }, required: ['session', 'action'], additionalProperties: false },
+    async run(args, call) {
+      const { session, ...rest } = args;
+      return text(actText(await call('device.act', { sessionId: session, ...compact(rest) })));
+    } },
+  { name: 'device_app', annotations: hints('Ciclo de vida do app', false, true, false), description: 'Ciclo de vida do app na sessão: launch, terminate, relaunch (fecha e abre de novo: recria a tela do app quando a página parou), install (.apk no Android, .app no Simulador do iOS, .ipa ou .app no iPhone), uninstall, clear_data, state, list, open_url. Sem app, vale o app da sessão. uninstall e clear_data apagam dados: a primeira chamada devolve CONFIRMATION_REQUIRED; peça a aprovação da pessoa no Runner e repita com o código em confirm. Veja device_capabilities para o que existe em cada aparelho.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), op: { enum: Object.keys(DEVICE_OPS.app) }, app: DEVICE_OPS.app.launch.props.app, path: DEVICE_OPS.app.install.props.path, url: DEVICE_OPS.app.open_url.props.url,
+      confirm: string('Código de aprovação de uma ação que apaga dados.') }, required: ['session', 'op'], additionalProperties: false },
+    async run(args, call) {
+      const { session, op, confirm, ...params } = args;
+      return text(operationText(await call('device.operate', { sessionId: session, kind: 'app', op, params: compact(params), ...(confirm ? { confirm } : {}) })));
+    } },
+  { name: 'device_environment', annotations: hints('Mudar estado do aparelho', false, true, false), description: 'Muda o estado do aparelho ou do navegador. Em palavras da pessoa, use say ("deixa sem internet", "fonte grande", "gira a tela", "abre o link https://…", "limpa os dados do app"): se o pedido for ambíguo, a resposta lista o que dá para pedir. Ou, com precisão, kind e op: location (set, clear), permissions (grant, revoke, reset), network (offline, wifi, data, throttle, reset), environment (font_scale, display, display_reset, viewport, viewport_reset: só na web; viewport troca o tamanho, a densidade, o toque e o user agent da página por um aparelho do catálogo, ex.: preset iphone-17, sem recarregar), system (rotation, notification, biometric). Cada kind+op tem os próprios params. Nem tudo existe em todo aparelho (emulador, aparelho real, web): device_capabilities lista o que vale e o motivo do que não. permissions.reset apaga permissões e pede confirm.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), kind: { enum: ENVIRONMENT_KINDS }, op: { type: 'string' }, params: { type: 'object' }, say: string('O pedido nas palavras da pessoa, em português ou inglês (em vez de kind e op).'), confirm: string('Código de aprovação de uma ação que apaga dados.') },
+      required: ['session'], additionalProperties: false,
+      oneOf: [{ required: ['say'] }, ...ENVIRONMENT_KINDS.flatMap(kind => Object.keys(/** @type {any} */ (DEVICE_OPS)[kind]).map(op => ({ required: ['kind', 'op'], properties: { kind: { const: kind }, op: { const: op }, params: paramsSchema(kind, op) } })))] },
+    async run(args, call) {
+      const { session, kind, op, params, confirm, say } = args;
+      if (say !== undefined && kind === undefined) {
+        const heard = interpretEnvironment(say);
+        if ('options' in heard) return text(optionsText(heard.said, heard.options));
+        if (heard.steps.length === 1) return text(operationText(await call('device.operate', { sessionId: session, kind: heard.steps[0].kind, op: heard.steps[0].op, params: heard.steps[0].params ?? {}, ...(confirm ? { confirm } : {}) })));
+        // Several things at once: each runs, and the answer says which were applied and which failed and why.
+        const applied = [], failed = [];
+        for (const step of heard.steps) {
+          try { applied.push(operationText(await call('device.operate', { sessionId: session, kind: step.kind, op: step.op, params: step.params ?? {}, ...(confirm ? { confirm } : {}) }))); }
+          catch (error) { failed.push(`${step.kind}.${step.op}: ${/** @type {any} */ (error)?.code ?? /** @type {any} */ (error)?.message ?? 'falhou'}`); }
+        }
+        return text([...(applied.length ? [`Aplicado:\n${applied.join('\n')}`] : []), ...(failed.length ? [`Falhou:\n${failed.join('\n')}`] : [])].join('\n'));
+      }
+      if (kind === undefined || op === undefined) throw new ToolError('ARGUMENT_INVALID');
+      return text(operationText(await call('device.operate', { sessionId: session, kind, op, params: params ?? {}, ...(confirm ? { confirm } : {}) })));
+    } },
+  { name: 'device_wait', annotations: hints('Esperar a tela', true), description: 'Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Sem o resultado no tempo, devolve TIMEOUT com um resumo da última leitura.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), for: { type: 'object', minProperties: 1, properties: { text: string('Texto contido no nome ou valor.'), ref: elementRef, role: string('Papel exato.'), name: string('Texto contido no nome.'),
+      gone: { type: 'boolean', description: 'Espera o elemento sumir.' }, idle: { type: 'boolean' }, url: string('Trecho do endereço da página.') }, additionalProperties: false },
+      timeoutMs: { type: 'integer', minimum: 1, maximum: 60000, description: 'Padrão 10000.' }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000, description: 'Padrão 500.' } }, required: ['session', 'for'], additionalProperties: false },
+    async run(args, call) {
+      const { session, ...rest } = args;
+      const done = await call('device.wait', { sessionId: session, ...compact(rest) });
+      return text(done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}` : `TIMEOUT. Última leitura:\n${done.resumo}`);
+    } },
+  { name: 'session_capture', annotations: hints('Capturar a tela', false, false, false), description: 'Tira um print da tela do aparelho agora, salva na pasta de dados do Runner e devolve a imagem e o caminho.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const { file, dataUrl } = await call('session.capture', { sessionId: args.session });
+      return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }, { type: 'text', text: file }] };
+    } },
+  { name: 'session_record_start', annotations: hints('Começar gravação', false, false, false), description: 'Começa a gravar o vídeo da tela (Android e Simulator). Uma gravação por sessão.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) { await call('session.record', { sessionId: args.session, action: 'start' }); return text('Gravando.'); } },
+  { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação e devolve o caminho do .mp4.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('session.record', { sessionId: args.session, action: 'stop' })); } },
+  { name: 'session_evidence', annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão (resumo.md, logs.txt sem segredos, capturas e vídeos), pronta para anexar no Jira.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), title: string('Título do resumo.'), notes: string('Notas livres, por exemplo os passos para reproduzir.') }, required: ['session'], additionalProperties: false },
+    async run(args, call) { return text(await call('session.evidence', { sessionId: args.session, ...(args.title ? { title: args.title } : {}), ...(args.notes ? { notes: args.notes } : {}) })); } },
+];
+
+/** @param {unknown} error */
+function toolFailure(error) {
+  const code = /** @type {any} */ (error)?.code;
+  const known = typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,100}$/.test(code) ? code : 'RUNNER_IO_FAILURE';
+  const message = agentMessages[/** @type {keyof typeof agentMessages} */ (known)] ?? /** @type {Record<string, string>} */ (errorMessages)[known] ?? 'O Runner não conseguiu concluir a operação.';
+  const reason = typeof /** @type {any} */ (error)?.reason === 'string' ? /** @type {any} */ (error).reason : '';
+  return { isError: true, content: [{ type: 'text', text: `${known}: ${message}${reason ? ` Motivo: ${reason}` : ''}` }] };
+}
+
+/**
+ * One JSON-RPC message in, the reply out (null for notifications).
+ * @param {any} message @param {(channel: string, payload: object) => Promise<any>} call @param {string} version
+ */
+export async function handleMessage(message, call, version) {
+  const id = message?.id;
+  const reply = (/** @type {object} */ body) => ({ jsonrpc: '2.0', id, ...body });
+  if (id === undefined || id === null) return null;
+  if (message.method === 'initialize') return reply({ result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'mobile-runner', version }, instructions: INSTRUCTIONS } });
+  if (message.method === 'ping') return reply({ result: {} });
+  if (message.method === 'tools/list') return reply({ result: { tools: tools.map(({ name, annotations, description, inputSchema }) => ({ name, annotations, description, inputSchema })) } });
+  if (message.method === 'tools/call') {
+    const tool = tools.find(entry => entry.name === message.params?.name);
+    if (!tool) return reply({ error: { code: -32602, message: 'Ferramenta desconhecida.' } });
+    const args = message.params.arguments ?? {};
+    const accepted = Object.keys(tool.inputSchema.properties);
+    // A misspelled field would otherwise be dropped silently and the tool would run without it.
+    const unknown = Object.keys(args).filter(key => !accepted.includes(key));
+    if (unknown.length) return reply({ result: toolFailure(Object.assign(new ToolError('ARGUMENT_INVALID'), { reason: `campo desconhecido ${unknown.join(', ')}; aceitos: ${accepted.join(', ') || 'nenhum'}.` })) });
+    try { return reply({ result: await tool.run(args, call, version) }); }
+    catch (error) { return reply({ result: toolFailure(error) }); }
+  }
+  return reply({ error: { code: -32601, message: 'Método não suportado.' } });
+}
+
+/** Serves MCP over stdio: one JSON-RPC message per line. */
+export async function serveMcp({ input = process.stdin, output = process.stdout, call = callRunner } = {}) {
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const pending = new Set();
+  const lines = readline.createInterface({ input });
+  lines.on('line', line => {
+    if (!line.trim()) return;
+    const work = (async () => {
+      let message;
+      try { message = JSON.parse(line); } catch { output.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } }) + '\n'); return; }
+      const response = await handleMessage(message, call, version);
+      if (response) output.write(JSON.stringify(response) + '\n');
+    })().finally(() => pending.delete(work));
+    pending.add(work);
+  });
+  await new Promise(resolve => lines.once('close', resolve));
+  await Promise.all(pending);
+}

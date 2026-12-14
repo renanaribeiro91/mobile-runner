@@ -1,0 +1,79 @@
+# Executar no iPhone e simulador
+
+## Para que serve
+
+**O que é:** roda o projeto no simulador, um iPhone de mentira que funciona dentro do Mac, ou num iPhone de verdade. O app é instalado de verdade, então câmera, permissões e notificações funcionam como no aparelho.
+
+**Quando usar:** quando o navegador e o Android não bastam, por exemplo para testar um app que depende de recursos do iOS. Este guia vale só para Mac.
+
+O Runner prepara o código, instala as bibliotecas nativas com o CocoaPods, compila com o Xcode, instala e abre. Você não digita esses comandos. O que o Runner assume nesse caminho está em [O que o Runner faz](o-que-o-runner-faz.md).
+
+Num iPhone de verdade, a instalação depende da assinatura. A Apple só abre o app assinado com um perfil de desenvolvimento, e esse perfil vem do seu Xcode, não do Runner.
+
+### Simulador ou iPhone de verdade
+
+| | Simulador | iPhone de verdade |
+| --- | --- | --- |
+| O que é | iPhone virtual dentro do Mac | Seu iPhone, ligado por cabo |
+| Aparece em **Aparelho** como | O nome com a versão, como "(iOS 17.5)" | O nome do aparelho, com "(USB)" ou "(Wi-Fi)" |
+| Escolhido sozinho em **Automático** | Sim | Nunca |
+| Assinatura do app | Não precisa | Precisa do perfil de desenvolvimento do seu Xcode |
+| Caminho até o Mac (Live Reload) | O próprio Mac, sem rede | A rede local, na mesma Wi-Fi do Mac |
+
+Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar no arquivo `.mobile-runner.json`.
+
+## Antes de começar
+
+- Um Mac com o Xcode instalado, aberto ao menos uma vez, com os termos aceitos. O Runner não instala o Xcode.
+- Projeto cadastrado com **iPhone** configurado para o ambiente ([Configurar o projeto](arquivo-do-projeto.md)).
+- Em **Ajustes**, o grupo **Para rodar no iPhone** em ordem. O Runner instala o simulador com **Instalar simulador do iPhone** e o CocoaPods com **Instalar CocoaPods** ([Ferramentas deste computador](pre-requisitos.md)).
+- Os valores das variáveis do ambiente ([Escolher ambiente](ambientes.md)).
+- Para um iPhone de verdade: o aparelho conectado por cabo, desbloqueado, com a confiança neste computador aceita e o Modo Desenvolvedor ligado.
+
+## Passos
+
+1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **iPhone**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Resultado esperado: o campo **Aparelho** aparece.
+2. Abra **Aparelho**. Resultado esperado: a lista traz os simuladores com a versão do iOS, como "(iOS 17.5)", e os iPhones conectados, com "(USB)" ou "(Wi-Fi)". Cada item termina em "(conectado)" quando está ligado ou em "(liga sozinho)" quando é um simulador desligado.
+3. Escolha um item ou deixe **Automático**. Resultado esperado: o Runner usa o primeiro simulador ligado ou liga o primeiro disponível. Ele nunca escolhe um iPhone de verdade sozinho.
+4. Clique em **Iniciar sessão** e resolva as pendências em **Verificações**, se houver. Resultado esperado: a sessão aparece em **Sessões**.
+5. Em **Sessões**, acompanhe **Build**. Resultado esperado: o Runner prepara o CocoaPods, compila, liga o simulador se preciso e abre o app. A primeira compilação é a mais demorada; na seguinte, o log diz "App nativo igual ao da sessão anterior: reaproveitado", a menos que o código nativo tenha mudado.
+6. Para um iPhone de verdade, conecte o aparelho por cabo, desbloqueie-o e toque em **Confiar** se ele perguntar. Resultado esperado: o aparelho aparece em **Aparelho** e, ao iniciar, o Runner compila, instala e abre o app.
+
+### Exemplo real
+
+Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
+
+- Escolha **Desenvolver** e deixe **Aparelho** em **Automático**. Resultado esperado: o Runner liga o primeiro simulador da lista.
+- Inicie `loja-app`. Resultado esperado: em **Sessões**, o estado chega a **Em execução** e o painel mostra o simulador **Ao vivo**.
+- Salve um arquivo de tela na pasta. Resultado esperado: a mudança aparece no simulador sem reinstalar.
+- Para repetir no seu iPhone, conecte o cabo, desbloqueie, toque em **Confiar** e escolha o iPhone pelo nome em **Aparelho**. Resultado esperado: o selo passa de **Live Reload · aguardando** a **Live Reload · conectado** quando o app faz o primeiro pedido ao Mac.
+
+### O que você vê
+
+- No simulador, o painel da sessão mostra **Preparando a tela** enquanto o controle do aparelho é preparado (na primeira vez, leva alguns minutos) e depois **Ao vivo**.
+- Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch**, o app não fala com o Mac e o selo não aparece.
+- O pedido para permitir a rede local só aparece nesse modo, com iPhone de verdade e Live Reload.
+- O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.
+
+## Se der errado
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente." | O Xcode ainda não terminou a primeira execução. | Abra o Xcode, aceite os termos e verifique de novo em **Ajustes**. |
+| "Não foi possível preparar as dependências do iOS; confira os logs da sessão." | O CocoaPods não instalou as dependências. | Selecione a sessão e procure a falha na etapa **Build**. Confira a VPN. |
+| "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**. Num iPhone de verdade, confira a assinatura. |
+| "Escolha o scheme deste ambiente no arquivo do projeto (.mobile-runner.json)" | O projeto não diz qual scheme compilar. | Declare `scheme` no ambiente ([Configurar o projeto](arquivo-do-projeto.md)). |
+| "Não há perfil de desenvolvimento do Xcode para este app." | Falta o perfil de assinatura. | Abra o projeto no Xcode uma vez, com a sua conta Apple, para criar o perfil. |
+| "O Modo Desenvolvedor está desligado no iPhone." | A opção está desligada no aparelho. | Ative em Ajustes, Privacidade e Segurança, Modo Desenvolvedor, reinicie o aparelho. Se a opção não aparece, a TI pode ter bloqueado. |
+| "O iPhone não confia no desenvolvedor do app." | O aparelho ainda não confiou no perfil. | Em Ajustes, Geral, VPN e Gerenciamento de Dispositivo, escolha **Confiar**. |
+| "O iPhone não confia neste computador." | A conexão não foi autorizada. | Desbloqueie o aparelho, toque em **Confiar** e tente de novo. |
+| "O iPhone continuou bloqueado. Desbloqueie a tela, mantenha-a ligada e tente de novo." | A tela travou durante a instalação. | Desbloqueie e mantenha a tela ligada. O Runner tenta de novo a cada 3 segundos, por até 5 minutos. |
+
+Para outros erros, veja [Resolver problemas](problemas.md). Para o Claude controlar o iPhone de verdade, veja [Usar com o Claude](claude.md).
+
+### Relacionados
+
+- [Executar no Android](android.md), o caminho equivalente para celular Android.
+- [Live Reload e Branch](live-reload.md), o que fica no aparelho em cada modo.
+- [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md), a imagem e os controles no painel.
+- [Rede e VPN](rede-e-vpn.md), como o Runner escolhe o endereço para o aparelho.

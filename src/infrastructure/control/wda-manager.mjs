@@ -1,0 +1,284 @@
+// @ts-check
+import { spawn } from '../process/child.mjs';
+import { createServer } from 'node:net';
+import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { RunnerError } from '../../domain/errors.mjs';
+import { killTree } from '../process/kill-tree.mjs';
+import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../process/idle-deadline.mjs';
+import { resolveBinary } from '../process/resolve-binary.mjs';
+import { installWebDriverAgent, WDA_VERSION } from '../toolchain-install.mjs';
+import { managedWdaDir } from '../toolchains.mjs';
+import { createWdaClient } from './wda-client.mjs';
+import { deviceAvailability, iosDeviceFailure } from '../native/device-failures.mjs';
+
+/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
+
+/** The build waits while xcodebuild keeps writing; this much silence (never less than the old 20-minute total) means it is stuck, and 60 minutes in all is the ceiling. */
+export const BUILD_IDLE_MS = 20 * 60 * 1000;
+export const LAUNCH_TIMEOUT_MS = 120 * 1000;
+const WAIT_MS = 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = 30 * 1000;
+const POLL_MS = 500;
+const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
+const TAIL_LINES = 40;
+const SESSION_CLOSE_MS = 3000;
+const DEVICE_PORT = 8100;
+// WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
+const DEVICE_MJPEG_PORT = 9100;
+const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 70, mjpegServerFramerate: 30, mjpegScalingFactor: 100 };
+const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered/i;
+const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
+/** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */
+const LOOPBACK = '127.0.0.1';
+
+/** One `xcodebuild` or `xcrun` run: the process (own group, no shell) and the last lines it printed. */
+export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof spawn }} */ options) {
+  const child = options.spawnImpl(file, args, { shell: false, detached: true, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  /** @type {string[]} */
+  const tail = [];
+  let partial = '';
+  /** @type {{ touch(): void, clear(): void } | undefined} */
+  let idle;
+  const feed = (/** @type {Buffer} */ chunk) => {
+    idle?.touch();
+    const lines = (partial + chunk.toString('utf8')).split(/\r?\n/);
+    partial = lines.pop() ?? '';
+    for (const line of lines) { tail.push(line); if (tail.length > TAIL_LINES) tail.shift(); }
+  };
+  child.stdout?.on('data', feed); child.stderr?.on('data', feed);
+  const done = new Promise(resolve => {
+    const kill = () => { void killTree(/** @type {number} */ (child.pid)).catch(() => {}); };
+    // A short command has a total limit; a long one (the build) only a limit of silence.
+    const timer = options.idleMs ? undefined : setTimeout(kill, options.timeoutMs);
+    idle = options.idleMs ? createIdleDeadline(options.idleMs, kill, { ceilingMs: options.ceilingMs ?? LONG_OPERATION_CEILING_MS, onCeiling: kill }) : undefined;
+    const stop = () => { clearTimeout(timer); idle?.clear(); };
+    child.once('error', () => { stop(); resolve(-1); });
+    child.once('close', code => { stop(); resolve(code ?? -1); });
+  });
+  return { child, tail: () => [...tail, ...(partial ? [partial] : [])], done: /** @type {Promise<number>} */ (done) };
+}
+
+/** The first line that says what went wrong, without the path of the machine it happened on. @param {string[]} lines */
+export function reasonOf(lines) {
+  const line = [...lines].reverse().find(item => /error:|fatal|failed|unable|no such|not found/i.test(item)) ?? lines.filter(Boolean).at(-1) ?? '';
+  return line.replace(/\/[^\s:]+\//g, '').trim().slice(0, 200);
+}
+
+/**
+ * What a physical iPhone's `xcodebuild` output says went wrong, as a code that tells the person what to do on the phone or in Xcode: Developer Mode off,
+ * the developer not trusted yet, the phone locked, or signing that Xcode could not do. Anything else is `fallback` with the line that explains it.
+ * @param {string[]} lines @param {'WDA_UNAVAILABLE' | 'WDA_BUILD_FAILED'} fallback
+ */
+export function deviceFailure(lines, fallback) {
+  const text = lines.join('\n');
+  const known = iosDeviceFailure({ message: text }, 'NONE');
+  if (known.code !== 'NONE') return known;
+  const reason = reasonOf(lines);
+  return new RunnerError(SIGNING_LINE.test(text) ? 'WDA_SIGNING_FAILED' : fallback, { reason: reason || 'o xcodebuild não disse o motivo' });
+}
+
+async function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, LOOPBACK, () => { const { port } = /** @type {import('node:net').AddressInfo} */ (server.address()); server.close(() => resolve(port)); });
+  });
+}
+
+const builds = new Map();
+
+/**
+ * Builds, starts and stops the WebDriverAgent that drives one iOS Simulator, or with `device` one physical iPhone (built signed with the person's team and
+ * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone), and nothing is left running when `stop()` returns.
+ * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
+ * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
+ * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
+ *   clientOf?: typeof createWdaClient, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
+ */
+export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient,
+  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, now = Date.now, onAutomation, terminateOnDevice }) {
+  /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
+  let phase = 'idle';
+  /** @type {Promise<any> | undefined} */
+  let starting;
+  /** @type {any} */
+  let failure;
+  let failedAt = 0;
+  /** @type {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any } | undefined} */
+  let running;
+  let stopped = false;
+  let device = typeof deviceSpec === 'function' ? undefined : deviceSpec;
+  /** @type {{ port: number, failure?: () => any, close: () => Promise<void> } | undefined} */
+  let forwarded;
+  /** @type {{ port: number, failure?: () => any, close: () => Promise<void> } | undefined} */
+  let forwardedScreen;
+  let screenPort = 0;
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', LANG: 'en_US.UTF-8' };
+
+  async function tool(/** @type {string | undefined} */ given, /** @type {string} */ name) {
+    if (given) return given;
+    try { return await resolveBinary(name, { extraDirs: ['/usr/bin'] }); } catch { throw new RunnerError('TOOLCHAIN_MISSING', { tool: name }); }
+  }
+
+  /** `Build version 17F42` of the selected Xcode: the build is cached per Xcode, so an update rebuilds. */
+  async function xcodeBuild() {
+    const program = await tool(xcodebuild, 'xcodebuild');
+    const run = runLogged(program, ['-version'], { env, timeoutMs: 60000, spawnImpl });
+    const code = await run.done, lines = run.tail();
+    const build = /Build version (\S+)/.exec(lines.join('\n'))?.[1];
+    if (code !== 0 || !build) throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'xcode' });
+    return { program, build };
+  }
+
+  /** The xctestrun of a finished build: the marker is written last, so a build cut short is never reused. */
+  async function built(/** @type {string} */ derived) {
+    return await access(path.join(derived, 'built')).then(() => true, () => false) ? locate(derived) : undefined;
+  }
+
+  async function ensureBuilt() {
+    const { program, build } = await xcodeBuild();
+    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}` : `build-${build}`);
+    const existing = await built(derived);
+    if (existing) return { program, xctestrun: existing };
+    // Two sessions on two Simulators share one build: the second waits for the first.
+    if (!builds.has(derived)) {
+      phase = 'building';
+      builds.set(derived, (async () => {
+        const { source } = await install({ root });
+        await rm(derived, { recursive: true, force: true });
+        await mkdir(derived, { recursive: true, mode: 0o700 });
+        const common = ['-derivedDataPath', derived];
+        const tail = ['GCC_TREAT_WARNINGS_AS_ERRORS=0', 'COMPILER_INDEX_STORE_ENABLE=NO'];
+        const args = ['build-for-testing', '-project', path.join(source, 'WebDriverAgent.xcodeproj'), '-scheme', 'WebDriverAgentRunner',
+          ...(device
+            ? ['-destination', `id=${device.hardwareUdid}`, ...common, '-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration', 'CODE_SIGN_STYLE=Automatic',
+              `DEVELOPMENT_TEAM=${device.team}`, `PRODUCT_BUNDLE_IDENTIFIER=${device.bundleId}`, ...tail]
+            : ['-destination', 'generic/platform=iOS Simulator', ...common, 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=', ...tail])];
+        const run = runLogged(program, args, { env, idleMs: buildIdleMs, spawnImpl });
+        const code = await run.done, lines = run.tail();
+        const text = lines.join('\n');
+        if (/license|first launch|agree/i.test(text) && code !== 0) throw new RunnerError('NATIVE_XCODE_FIRST_LAUNCH');
+        const xctestrun = code === 0 ? await locate(derived) : undefined;
+        if (!xctestrun) throw device ? deviceFailure(lines, 'WDA_BUILD_FAILED') : new RunnerError('WDA_BUILD_FAILED', { reason: reasonOf(lines) || `o xcodebuild terminou com código ${code}` });
+        await writeFile(path.join(derived, 'built'), `${WDA_VERSION}\n`);
+        return xctestrun;
+      })().finally(() => builds.delete(derived)));
+    }
+    return { program, xctestrun: await builds.get(derived) };
+  }
+
+  async function locate(/** @type {string} */ derived) {
+    const products = path.join(derived, 'Build', 'Products');
+    const found = (await readdir(products).catch(() => /** @type {string[]} */ ([]))).find(name => name.endsWith('.xctestrun'));
+    return found ? path.join(products, found) : undefined;
+  }
+
+  async function launch(/** @type {string} */ program, /** @type {string} */ xctestrun) {
+    phase = 'launching';
+    forwarded = device ? await device.forward(DEVICE_PORT) : undefined;
+    forwardedScreen = device ? await device.forward(DEVICE_MJPEG_PORT) : undefined;
+    const port = device ? DEVICE_PORT : /** @type {number} */ (await freePort());
+    const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
+    screenPort = forwardedScreen?.port ?? mjpegPort;
+    const run = runLogged(program, ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${device?.hardwareUdid ?? udid}`],
+      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? {} : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl });
+    const client = clientOf({ port: forwarded?.port ?? port });
+    let exited = false;
+    const [mine, mineScreen] = [forwarded, forwardedScreen];
+    void run.done.then(() => {
+      exited = true;
+      // The agent that ran behind these forwards is gone: they are not reused by the next start, which opens its own.
+      void mine?.close().catch(() => {}); void mineScreen?.close().catch(() => {});
+      if (forwarded === mine) forwarded = undefined;
+      if (forwardedScreen === mineScreen) forwardedScreen = undefined;
+      if (running?.child === run.child) { running = undefined; starting = undefined; if (phase === 'ready') phase = 'idle'; }
+    });
+    const deadline = now() + launchTimeoutMs;
+    for (;;) {
+      if (stopped) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
+      if (exited && device && /UI Automation/i.test(run.tail().join('\n'))) onAutomation?.(device.hardwareUdid, 'missing');
+      if (exited) throw device ? deviceFailure(run.tail(), 'WDA_UNAVAILABLE') : deviceAvailability({ message: run.tail().join('\n') }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(run.tail()) || 'o agente do iOS fechou ao abrir' });
+      const status = await client.status().catch(() => undefined);
+      if (status?.ready === true) break;
+      const unreachable = forwarded?.failure?.()?.message;
+      if (unreachable === 'DEVICE_NOT_CONNECTED') {
+        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
+        throw new RunnerError('IOS_DEVICE_USB_REQUIRED');
+      }
+      if (now() >= deadline) {
+        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
+        const known = device ? iosDeviceFailure({ message: run.tail().join('\n') }, 'NONE') : undefined;
+        throw known && known.code !== 'NONE' ? known : new RunnerError('WDA_UNAVAILABLE', { reason: `o agente do iOS não abriu em ${Math.round(launchTimeoutMs / 1000)} s` });
+      }
+      await delay(POLL_MS);
+    }
+    running = { child: run.child, done: run.done, client };
+    phase = 'ready';
+    // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
+    if (device) onAutomation?.(device.hardwareUdid, 'ok');
+    return client;
+  }
+
+  function begin() {
+    phase = 'building';
+    starting = (async () => {
+      if (typeof deviceSpec === 'function' && !device) device = await deviceSpec();
+      const { program, xctestrun } = await ensureBuilt();
+      return launch(program, /** @type {string} */ (xctestrun));
+    })().catch(error => {
+      phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
+      void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
+      throw error;
+    });
+    void starting.catch(() => {});
+    return starting;
+  }
+
+  return {
+    /** idle, building, launching, ready or failed. */
+    state: () => phase,
+    /** The error that made it fail, while it is failed. */
+    failure: () => phase === 'failed' ? failure : undefined,
+    /** Why it is not ready, in words for the person. */
+    reason: () => failure?.details?.reason ?? REASONS[/** @type {keyof typeof REASONS} */ (phase)] ?? '',
+    /** Starts preparing without waiting. */
+    warm() { if (!stopped && !starting && !(phase === 'failed' && now() - failedAt < retryAfterMs)) begin(); },
+    /** The client of a running WDA; starts one if needed and waits up to `waitMs`. */
+    async ready() {
+      if (stopped) throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou' });
+      if (running) return running.client;
+      if (phase === 'failed' && now() - failedAt < retryAfterMs) throw failure;
+      const pending = starting ?? begin();
+      const outcome = await Promise.race([pending, delay(waitMs, 'late')]);
+      // `pending`: still building or opening, not failed; whoever waits may simply ask again.
+      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true });
+      return outcome;
+    },
+    /**
+     * Where the live screen streams and its size in pixels (what taps are measured in); starts WDA if needed.
+     * The stream settings are best effort: an older WDA keeps its defaults and still streams.
+     */
+    async screen() {
+      const client = await this.ready();
+      await client.settings(SCREEN_SETTINGS).catch(() => {});
+      const { scale, w, h } = await client.screen();
+      return { url: `http://${LOOPBACK}:${screenPort}`, size: { width: Math.round(w * scale), height: Math.round(h * scale) } };
+    },
+    /** Ends this session's WDA and the runner app it left on the device; the build stays cached. The session and the runner app close before the xcodebuild that hosts them is killed: killed under a live session, the agent takes SpringBoard down with it. */
+    async stop() {
+      stopped = true;
+      const current = running;
+      running = undefined; starting = undefined; phase = 'idle';
+      await Promise.race([current?.client.close?.().catch(() => {}), delay(SESSION_CLOSE_MS)]);
+      if (deviceSpec) { if (device) await terminateOnDevice?.(`${device.bundleId}.xctrunner`).catch(() => {}); }
+      else {
+        const program = await tool(xcrun, 'xcrun').catch(() => undefined);
+        if (program) await runLogged(program, ['simctl', 'terminate', udid, RUNNER_BUNDLE_ID], { env, timeoutMs: 15000, spawnImpl }).done;
+      }
+      if (current?.child.pid) await killTree(current.child.pid).catch(() => {});
+      await forwarded?.close().catch(() => {}); forwarded = undefined; await forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
+    },
+  };
+}

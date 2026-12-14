@@ -1,0 +1,268 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdir, writeFile, readFile, readdir, symlink, link, rm, realpath, access } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
+import path from 'node:path';
+import { fixture } from '../helpers.mjs';
+import { ensureDependencies } from '../../src/infrastructure/deps-cache.mjs';
+import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+
+test('cache instala sem scripts, remove npmrc, reutiliza e isola cópia nativa', async t => {
+  const root = await fixture(t), script = path.join(root, 'fake-npm.cjs'), calls = path.join(root, 'calls');
+  await writeFile(script, `const fs=require('node:fs');if(!process.argv.includes('--ignore-scripts')||process.env.HUSKY!=='0')process.exit(2);fs.appendFileSync(${JSON.stringify(calls)},'x');fs.mkdirSync('node_modules/fake',{recursive:true});fs.writeFileSync('node_modules/fake/index.js','original');`);
+  const workspaces = [];
+  for (const name of ['web1', 'web2', 'native']) {
+    const workspace = path.join(root, name); await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{"name":"fixture"}'); workspaces.push(workspace);
+  }
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  const options = { root, mode: 'web', token: 'SENTINEL-1234567890' };
+  const first = await ensureDependencies(workspaces[0], node, 'https://registry.example/', { npmConfig: { 'legacy-peer-deps': true } }, options);
+  const second = await ensureDependencies(workspaces[1], node, 'https://registry.example/', { npmConfig: { 'legacy-peer-deps': true } }, options);
+  const native = await ensureDependencies(workspaces[2], node, 'https://registry.example/', { npmConfig: { 'legacy-peer-deps': true } }, { ...options, mode: 'native' });
+  assert.equal(first.key, second.key); assert.equal(first.key, native.key); assert(first.lockfileAbsent);
+  assert.equal(await readFile(calls, 'utf8'), 'x');
+  await writeFile(path.join(native.nodeModulesPath, 'fake/index.js'), 'changed');
+  assert.equal(await readFile(path.join(root, 'deps', first.key, 'node_modules/fake/index.js'), 'utf8'), 'original');
+  assert(!(await readdir(path.join(root, 'deps', first.key))).includes('.npmrc'));
+});
+
+test('falha de instalação apaga configuração temporária e não deixa cache completo', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace);
+  await writeFile(path.join(workspace, 'package.json'), '{}');
+  // npm echoes credentials in some failures; the diagnostic log must still never hold the token.
+  const script = path.join(root, 'fail.cjs'); await writeFile(script, 'console.error("npm error code E401 _authToken=SENTINEL-1234567890"); process.exit(1)');
+  await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web', token: 'SENTINEL-1234567890' }), { code: 'REGISTRY_AUTH_MISSING' });
+  const left = await readdir(path.join(root, 'deps'));
+  assert.equal(left.length, 1); assert.match(left[0], /^[a-f0-9]{64}\.install-error\.log$/);
+  const log = await readFile(path.join(root, 'deps', left[0]), 'utf8');
+  assert.match(log, /E401/); assert.doesNotMatch(log, /SENTINEL-1234567890/);
+});
+
+test('cancelar instalação encerra npm e remove credencial e cache temporário', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace);
+  await writeFile(path.join(workspace, 'package.json'), '{}');
+  const script = path.join(root, 'wait.cjs'), started = path.join(root, 'started');
+  await writeFile(script, `require('node:fs').writeFileSync(${JSON.stringify(started)},'yes');setInterval(()=>{},1000)`);
+  const controller = new AbortController();
+  const install = ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web', token: 'SENTINEL-1234567890', signal: controller.signal });
+  t.after(() => controller.abort());
+  let ready = false;
+  for (let i = 0; i < 100 && !ready; i++) {
+    ready = await access(started).then(() => true, () => false);
+    if (!ready) await delay(50);
+  }
+  assert.ok(ready, 'npm fixture did not start');
+  controller.abort();
+  await assert.rejects(install, { name: 'AbortError' });
+  assert.deepEqual(await readdir(path.join(root, 'deps')), []);
+});
+
+test('trava deixada por processo que caiu não trava toda instalação; cancelar encerra também o que o npm abriu', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace); await mkdir(path.join(root, 'deps'));
+  await writeFile(path.join(workspace, 'package.json'), '{}');
+  await writeFile(path.join(root, 'deps', '.lock'), '999999');
+  const script = path.join(root, 'wait.cjs'), grandchild = path.join(root, 'grandchild');
+  await writeFile(script, `const { spawn } = require('node:child_process');
+const child = spawn(process.execPath, ['-e', 'require("node:fs").writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)', ${JSON.stringify(grandchild)}], { stdio: 'ignore' });
+setInterval(() => {}, 1000)`);
+  const controller = new AbortController();
+  const install = ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web', token: 'SENTINEL-1234567890', signal: controller.signal });
+  t.after(() => controller.abort());
+  let pid = 0;
+  for (let i = 0; i < 100 && !pid; i++) { pid = Number(await readFile(grandchild, 'utf8').catch(() => 0)); if (!pid) await delay(50); }
+  assert.ok(pid, 'o npm não abriu o processo filho');
+  controller.abort();
+  await assert.rejects(install, { name: 'AbortError' });
+  let alive = true;
+  for (let i = 0; i < 100 && alive; i++) { try { process.kill(pid, 0); await delay(50); } catch { alive = false; } }
+  assert.equal(alive, false, 'o processo aberto pelo npm continuou rodando');
+});
+
+test('cancelamento na fila não espera outra instalação nem interrompe seu processo', async t => {
+  const root = await fixture(t), workspaces = [path.join(root, 'one'), path.join(root, 'two')];
+  for (const workspace of workspaces) { await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{}'); }
+  const script = path.join(root, 'wait.cjs'), started = path.join(root, 'started');
+  await writeFile(script, `require('node:fs').writeFileSync(${JSON.stringify(started)},'yes');setInterval(()=>{},1000)`);
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  const firstController = new AbortController(), secondController = new AbortController();
+  t.after(() => { firstController.abort(); secondController.abort(); });
+  let firstFinished = false;
+  const first = ensureDependencies(workspaces[0], node, 'https://registry.example/', {}, { root, mode: 'web', signal: firstController.signal });
+  first.then(() => { firstFinished = true; }, () => { firstFinished = true; });
+  let ready = false;
+  for (let i = 0; i < 100 && !ready; i++) {
+    ready = await access(started).then(() => true, () => false);
+    if (!ready) await delay(50);
+  }
+  assert.ok(ready, 'first npm fixture did not start');
+  const second = ensureDependencies(workspaces[1], node, 'https://registry.example/', {}, { root, mode: 'web', signal: secondController.signal });
+  await delay(100);
+  secondController.abort();
+  await Promise.race([assert.rejects(second, { name: 'AbortError' }), delay(2000).then(() => { throw new Error('cancelamento ficou preso na fila'); })]);
+  assert.equal(firstFinished, false);
+  firstController.abort();
+  await assert.rejects(first, { name: 'AbortError' });
+});
+
+test('mudança de package durante instalação invalida o plano antes do link', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'); await mkdir(workspace);
+  const packageFile = path.join(workspace, 'package.json'); await writeFile(packageFile, '{}');
+  const script = path.join(root, 'change.cjs');
+  await writeFile(script, `const fs=require('node:fs');fs.mkdirSync('node_modules',{recursive:true});fs.writeFileSync(${JSON.stringify(packageFile)},'{"dependencies":{"injetada":"1.0.0"}}');`);
+  await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web' }), { code: 'PREFLIGHT_STALE' });
+  await assert.rejects(readFile(path.join(workspace, 'node_modules/fake')), { code: 'ENOENT' });
+});
+
+test('dependência file: é copiada antes do npm, isolada e invalidada por alteração no conteúdo', async t => {
+  const root = await fixture(t);
+  const script = path.join(root, 'local-npm.cjs');
+  const calls = path.join(root, 'calls');
+  await writeFile(script, `const fs=require('node:fs');const path=require('node:path');const local=path.join('__mocks__','@idwall');if(!['sdk v1','sdk v2'].includes(fs.readFileSync(path.join(local,'index.js'),'utf8')) || !fs.existsSync(path.join(local,'package.json')))process.exit(2);fs.appendFileSync(${JSON.stringify(calls)},'x');fs.mkdirSync('node_modules/@idwall/sdk-capacitor',{recursive:true});fs.copyFileSync(path.join(local,'index.js'),'node_modules/@idwall/sdk-capacitor/index.js');`);
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  const setup = async name => {
+    const workspace = path.join(root, name);
+    const local = path.join(workspace, '__mocks__/@idwall');
+    await mkdir(local, { recursive: true });
+    await writeFile(path.join(workspace, 'package.json'), JSON.stringify({ dependencies: { '@idwall/sdk-capacitor': 'file:__mocks__/@idwall' } }));
+    await writeFile(path.join(local, 'package.json'), JSON.stringify({ name: '@idwall/sdk-capacitor', version: '1.0.0' }));
+    await writeFile(path.join(local, 'index.js'), 'sdk v1');
+    return { workspace, local };
+  };
+  const first = await setup('first');
+  const second = await setup('second');
+  const installed = await ensureDependencies(first.workspace, node, 'https://registry.example/', {}, { root, mode: 'web' });
+  const reused = await ensureDependencies(second.workspace, node, 'https://registry.example/', {}, { root, mode: 'web' });
+  assert.equal(installed.key, reused.key);
+  assert.equal(await readFile(calls, 'utf8'), 'x');
+  assert.equal(await readFile(path.join(root, 'deps', installed.key, '__mocks__/@idwall/index.js'), 'utf8'), 'sdk v1');
+  assert.equal(await readFile(path.join(reused.nodeModulesPath, '@idwall/sdk-capacitor/index.js'), 'utf8'), 'sdk v1');
+  await writeFile(path.join(second.local, 'index.js'), 'sdk v2');
+  const third = await setup('third');
+  await writeFile(path.join(third.local, 'index.js'), 'sdk v2');
+  const updated = await ensureDependencies(third.workspace, node, 'https://registry.example/', {}, { root, mode: 'web' });
+  assert.notEqual(installed.key, updated.key);
+  assert.equal(await readFile(calls, 'utf8'), 'xx');
+  assert.equal(await readFile(path.join(root, 'deps', installed.key, '__mocks__/@idwall/index.js'), 'utf8'), 'sdk v1');
+  assert.equal(await readFile(path.join(updated.nodeModulesPath, '@idwall/sdk-capacitor/index.js'), 'utf8'), 'sdk v2');
+});
+
+test('alteração concorrente em file: falha antes de criar o link', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace');
+  const local = path.join(workspace, 'mock');
+  await mkdir(local, { recursive: true });
+  await writeFile(path.join(workspace, 'package.json'), '{"dependencies":{"mock":"file:mock"}}');
+  const localFile = path.join(local, 'index.js'); await writeFile(localFile, 'before');
+  const script = path.join(root, 'change-local.cjs');
+  await writeFile(script, `const fs=require('node:fs');fs.mkdirSync('node_modules',{recursive:true});fs.writeFileSync(${JSON.stringify(localFile)},'after');`);
+  await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web' }), { code: 'PREFLIGHT_STALE' });
+  assert(!(await readdir(workspace)).includes('node_modules'));
+});
+
+test('npm não pode modificar o snapshot local durante a instalação', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace');
+  const local = path.join(workspace, 'mock');
+  await mkdir(local, { recursive: true });
+  await writeFile(path.join(workspace, 'package.json'), '{"dependencies":{"mock":"file:mock"}}');
+  await writeFile(path.join(local, 'index.js'), 'before');
+  const script = path.join(root, 'mutate-cache.cjs');
+  await writeFile(script, "const fs=require('node:fs');fs.mkdirSync('node_modules',{recursive:true});fs.writeFileSync('mock/index.js','after');");
+  await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web' }), { code: 'PREFLIGHT_STALE' });
+  assert(!(await readdir(workspace)).includes('node_modules'));
+});
+
+test('file: com symlink, hardlink ou arquivo secreto falha fechado', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace');
+  const local = path.join(workspace, 'mock');
+  await mkdir(local, { recursive: true });
+  const manifest = path.join(workspace, 'package.json');
+  await writeFile(manifest, '{"dependencies":{"mock":"file:mock"}}');
+  const external = path.join(root, 'outside'); await writeFile(external, 'sensitive');
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: path.join(root, 'unused-npm.js') };
+  const attempt = () => ensureDependencies(workspace, node, 'https://registry.example/', {}, { root, mode: 'web' });
+  await symlink(external, path.join(local, 'escaped'));
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  await rm(path.join(local, 'escaped'));
+  await link(external, path.join(local, 'hardlinked'));
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  await rm(path.join(local, 'hardlinked'));
+  await writeFile(path.join(local, '.env.local'), 'sensitive');
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  await rm(path.join(local, '.env.local'));
+  await writeFile(path.join(local, 'service-account.json'), 'sensitive');
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  await rm(path.join(local, 'service-account.json'));
+  await writeFile(path.join(local, 'package.json'), '{"dependencies":{"escape":"file:../../../../outside"}}');
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  await rm(path.join(local, 'package.json'));
+  await writeFile(manifest, '{"dependencies":{"mock":"file:../outside"}}');
+  await assert.rejects(attempt(), { code: 'PATH_ESCAPE' });
+  assert(!(await readdir(workspace)).includes('node_modules'));
+});
+
+test('npm instalado resolve file: local sem rede', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace');
+  const local = path.join(workspace, '__mocks__/@idwall');
+  await mkdir(local, { recursive: true });
+  await writeFile(path.join(workspace, 'package.json'), '{"name":"offline-host","version":"1.0.0","dependencies":{"@idwall/sdk-capacitor":"file:__mocks__/@idwall"}}');
+  await writeFile(path.join(local, 'package.json'), '{"name":"@idwall/sdk-capacitor","version":"1.0.0","main":"index.js"}');
+  await writeFile(path.join(local, 'index.js'), 'module.exports = 42;');
+  const npmCli = process.env.npm_execpath ?? (process.platform === 'win32'
+    ? path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
+    : await realpath(await resolveBinary('npm')));
+  const offlineCli = path.join(root, 'offline-npm.cjs');
+  await writeFile(offlineCli, `process.argv.push('--offline');require(${JSON.stringify(npmCli)});`);
+  const installed = await ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: offlineCli }, 'https://registry.example/', {}, { root, mode: 'web' });
+  assert.equal(await readFile(path.join(installed.nodeModulesPath, '@idwall/sdk-capacitor/index.js'), 'utf8'), 'module.exports = 42;');
+});
+
+test('cache de pacotes corrompido é apagado e a instalação repetida uma vez', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'), script = path.join(root, 'flaky.cjs'), seen = path.join(root, 'seen');
+  await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{}');
+  await mkdir(path.join(root, 'yarn-cache'), { recursive: true }); await writeFile(path.join(root, 'yarn-cache/keep'), 'x');
+  await writeFile(script, `const fs=require('node:fs');
+if(!fs.existsSync(${JSON.stringify(seen)})){fs.writeFileSync(${JSON.stringify(seen)},process.env.npm_config_cache);fs.writeFileSync(require('node:path').join(process.env.npm_config_cache,'stale'),'x');console.error('npm error code EINTEGRITY\\nnpm error sha512-AAAA integrity checksum failed when using sha512: wanted sha512-AAAA but got sha512-BBBB. (1024 bytes)');process.exit(1)}
+if(fs.existsSync(require('node:path').join(process.env.npm_config_cache,'stale')))process.exit(3);
+fs.mkdirSync('node_modules/fake',{recursive:true});`);
+  const result = await ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web', token: 'SENTINEL-1234567890' });
+  assert.ok(result.key);
+  assert.equal(await readFile(seen, 'utf8'), path.join(root, 'npm-cache'));
+  assert.equal(await readFile(path.join(root, 'yarn-cache/keep'), 'utf8'), 'x');
+});
+
+const corruptCacheCases = [
+  { name: 'yarn clássico', install: { manager: 'yarn', version: '1.22.22', berry: false }, pkg: 'yarn', caches: ['yarn-cache'], variables: ['YARN_CACHE_FOLDER'],
+    message: 'error Integrity check failed for "left-pad" (computed integrity doesn\'t match our records)' },
+  { name: 'yarn Berry', install: { manager: 'yarn', version: '4.9.2', berry: true }, pkg: '@yarnpkg/cli-dist', caches: ['yarn-berry'], variables: ['YARN_GLOBAL_FOLDER'],
+    message: '➤ YN0018: │ left-pad@npm:1.3.0: The remote archive doesn\'t match the expected checksum' },
+  { name: 'pnpm', install: { manager: 'pnpm', version: '10.34.9', berry: false }, pkg: 'pnpm', caches: ['pnpm-store', 'pnpm-cache'], variables: ['npm_config_store_dir', 'npm_config_cache_dir'],
+    message: 'ERR_PNPM_TARBALL_INTEGRITY Got unexpected checksum for "https://registry.example/left-pad.tgz"' },
+];
+
+for (const { name, install, pkg, caches, variables, message } of corruptCacheCases) {
+  test(`cache corrompido de ${name} é apagado e a instalação repetida uma vez`, async t => {
+    const root = await fixture(t), workspace = path.join(root, 'workspace'), seen = path.join(root, 'seen');
+    await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{}');
+    const bin = path.join(root, 'runtimes/package-managers', `${install.manager}@${install.version}`);
+    await mkdir(path.join(bin, 'node_modules', pkg), { recursive: true });
+    await writeFile(path.join(bin, 'node_modules', pkg, 'package.json'), JSON.stringify({ name: pkg, bin: { [install.manager]: 'cli.js' } }));
+    await writeFile(path.join(bin, '.complete'), '');
+    await writeFile(path.join(bin, 'node_modules', pkg, 'cli.js'), `const fs=require('node:fs'),path=require('node:path');
+const dirs=${JSON.stringify(variables)}.map(name=>process.env[name]);
+if(!fs.existsSync(${JSON.stringify(seen)})){fs.writeFileSync(${JSON.stringify(seen)},dirs.join('\\n'));for(const dir of dirs){fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'stale'),'x')}console.error(${JSON.stringify(message)});process.exit(1)}
+if(dirs.some(dir=>fs.existsSync(path.join(dir,'stale'))))process.exit(3);
+fs.mkdirSync('node_modules/fake',{recursive:true});`);
+    await mkdir(path.join(root, 'npm-cache'), { recursive: true }); await writeFile(path.join(root, 'npm-cache/keep'), 'x');
+    const result = await ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: path.join(root, 'unused.cjs') },
+      'https://registry.example/', {}, { root, mode: 'web', install });
+    assert.ok(result.key);
+    assert.equal(await readFile(seen, 'utf8'), caches.map(cache => path.join(root, cache)).join('\n'));
+    assert.equal(await readFile(path.join(root, 'npm-cache/keep'), 'utf8'), 'x');
+  });
+}
+
+test('cache corrompido que persiste depois da nova tentativa falha com a causa própria', async t => {
+  const root = await fixture(t), workspace = path.join(root, 'workspace'), script = path.join(root, 'broken.cjs');
+  await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{}');
+  await writeFile(script, "console.error('npm error code EINTEGRITY');process.exit(1)");
+  await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', {}, { root, mode: 'web' }), { code: 'DEPENDENCY_CACHE_CORRUPT' });
+});

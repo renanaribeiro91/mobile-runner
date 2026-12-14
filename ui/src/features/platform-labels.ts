@@ -1,0 +1,12 @@
+export const platformLabels: Record<string, string> = { web: 'Navegador', android: 'Android', ios: 'iPhone' };
+
+export const hostIsMac = navigator.userAgent.includes('Macintosh');
+
+/** Host tools that only exist for iPhone builds; they never show outside a Mac. */
+export const iosToolIds = new Set(['xcode', 'cocoapods', 'simctl']);
+
+/** iPhone builds need Xcode, so the choice only exists on a Mac. */
+export const platformsForHost = (names: string[]) => names.filter(name => name !== 'ios' || hostIsMac);
+
+/** Platforms a project runs on, as far as this computer can offer them. */
+export const hostPlatforms = (platforms: Record<string, unknown>) => platformsForHost(Object.entries(platforms).filter(([, value]) => value).map(([name]) => name));

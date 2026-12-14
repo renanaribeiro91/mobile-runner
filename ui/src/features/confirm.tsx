@@ -1,0 +1,20 @@
+import { X } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+
+/** Native modal for a destructive action: Esc or Cancelar closes it; focus returns to whatever opened it. */
+export function ConfirmDialog({ open, title, children, confirmLabel, confirmTone = 'danger', onConfirm, onCancel }: { open: boolean; confirmTone?: 'danger' | 'primary'; title: string; children: ReactNode; confirmLabel: string; onConfirm: () => void; onCancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return <dialog ref={ref} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onCancel(); }}>
+    <h3 id={titleId}>{title}</h3>
+    {children}
+    <div className="actions"><button type="button" onClick={onCancel}><X size={16} aria-hidden="true" />Cancelar</button>
+      <button type="button" className={confirmTone} onClick={onConfirm}>{confirmLabel}</button></div>
+  </dialog>;
+}

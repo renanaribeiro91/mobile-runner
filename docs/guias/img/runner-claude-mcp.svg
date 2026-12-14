@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" role="img" aria-label="Como o Claude usa o Runner pelo MCP" font-family="Inter, system-ui, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#65ddc5"/></marker></defs>
+<rect width="640" height="380" rx="16" fill="#14233a"/>
+<text x="24" y="42" font-size="24" font-weight="700" fill="#f3f7ff">O Claude usa o Runner pelo MCP</text>
+<rect x="24" y="72" width="168" height="72" rx="12" fill="#1d3250" stroke="#3e5879" stroke-width="2"/><text x="108" y="104" text-anchor="middle" font-size="17" font-weight="700" fill="#f3f7ff">Claude</text><text x="108" y="128" text-anchor="middle" font-size="14" fill="#c3d2e6">você pede em texto</text>
+<line x1="192" y1="108" x2="226" y2="108" stroke="#65ddc5" stroke-width="3" marker-end="url(#a)"/>
+<rect x="226" y="72" width="188" height="72" rx="12" fill="#1d3250" stroke="#3e5879" stroke-width="2"/><text x="320" y="104" text-anchor="middle" font-size="17" font-weight="700" fill="#f3f7ff">Servidor MCP</text><text x="320" y="128" text-anchor="middle" font-size="14" fill="#c3d2e6">ferramentas mobile-runner</text>
+<line x1="414" y1="108" x2="448" y2="108" stroke="#65ddc5" stroke-width="3" marker-end="url(#a)"/>
+<rect x="448" y="72" width="168" height="72" rx="12" fill="#1d3250" stroke="#3e5879" stroke-width="2"/><text x="532" y="104" text-anchor="middle" font-size="17" font-weight="700" fill="#f3f7ff">Núcleo</text><text x="532" y="128" text-anchor="middle" font-size="14" fill="#c3d2e6">o mesmo da janela</text>
+<text x="24" y="184" font-size="19" font-weight="700" fill="#65ddc5">O que o Claude alcança</text>
+<text x="24" y="212" font-size="16" fill="#f3f7ff">Sessões: iniciar, parar, ler logs e requisições</text>
+<text x="24" y="238" font-size="16" fill="#f3f7ff">Aparelhos: ver a tela, tocar, digitar e capturar</text>
+<text x="24" y="264" font-size="16" fill="#f3f7ff">Inspetor e Ambiente: DOM, armazenamento, rede</text>
+<text x="24" y="290" font-size="16" fill="#f3f7ff">Projetos: verificar, instalar o app, ver os nomes das variáveis</text>
+<line x1="24" y1="312" x2="616" y2="312" stroke="#3e5879" stroke-width="1.5"/>
+<text x="24" y="340" font-size="15" fill="#c3d2e6">Os valores das variáveis e os segredos não passam pelo Claude.</text>
+<text x="24" y="362" font-size="15" fill="#c3d2e6">Só funciona com o Runner aberto.</text>
+</svg>

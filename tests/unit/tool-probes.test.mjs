@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FOUND_TTL_MS, SLOW_TTL_MS, forgetToolProbes, javaProbe, xcodeProbe } from '../../src/infrastructure/tool-probes.mjs';
+
+test('Java e Xcode achados são perguntados uma vez; o que não foi achado é perguntado de novo; "Verificar de novo" e instalar esquecem', async () => {
+  forgetToolProbes();
+  let asked = 0;
+  const java = async () => { asked += 1; const found = { home: '/j', major: 21, source: 'PATH' }; return { answers: [found], picked: found }; };
+  await Promise.all([javaProbe(java), javaProbe(java), javaProbe(java)]);
+  await javaProbe(java);
+  assert.equal(asked, 1);
+  forgetToolProbes();
+  await javaProbe(java);
+  assert.equal(asked, 2);
+  forgetToolProbes();
+  let misses = 0;
+  const missing = async () => { misses += 1; return { answers: [null], picked: null }; };
+  await javaProbe(missing); await javaProbe(missing);
+  assert.equal(misses, 1, 'o que não foi achado vale por um minuto (e nunca é perguntado duas vezes na mesma verificação)');
+  forgetToolProbes();
+  await javaProbe(missing);
+  assert.equal(misses, 2, 'e Verificar de novo pergunta de novo');
+  forgetToolProbes();
+  let xcodes = 0;
+  const xcode = async () => { xcodes += 1; return { ok: true, version: '16' }; };
+  await xcodeProbe(xcode); await xcodeProbe(xcode);
+  assert.equal(xcodes, 1);
+  forgetToolProbes();
+});
+
+test('as respostas vencem: Xcode e Java achados em 5 minutos, Java lento em 1; Xcode sem termos não fica guardado', async () => {
+  forgetToolProbes();
+  let clock = 1000, xcodes = 0, slows = 0;
+  const now = () => clock;
+  const xcode = async () => { xcodes += 1; return { ok: true, version: '16' }; };
+  await xcodeProbe(xcode, now); await xcodeProbe(xcode, now);
+  assert.equal(xcodes, 1);
+  clock += FOUND_TTL_MS + 1;
+  await xcodeProbe(xcode, now);
+  assert.equal(xcodes, 2, 'uma atualização do Xcode (termos novos) é pega depois do prazo');
+  const slow = async () => { slows += 1; return { answers: [{ timedOut: true, source: 'PATH' }], picked: { slow: true } }; };
+  await javaProbe(slow, now); await javaProbe(slow, now);
+  assert.equal(slows, 1, 'a segunda pergunta usa a resposta guardada');
+  clock += SLOW_TTL_MS - 1;
+  await javaProbe(slow, now);
+  assert.equal(slows, 1, 'o Java lento vale por um minuto: replanejar ao voltar o foco não espera de novo');
+  clock += 2;
+  await javaProbe(slow, now);
+  assert.equal(slows, 2);
+  forgetToolProbes();
+  let refused = 0;
+  const noTerms = async () => { refused += 1; return { ok: false, reason: 'LICENSE' }; };
+  await xcodeProbe(noTerms, now); await xcodeProbe(noTerms, now);
+  assert.equal(refused, 2);
+  forgetToolProbes();
+});
+
+test('sem Java de 17 em diante, a segunda escolha usa as mesmas respostas: nada é executado de novo; um Java abaixo do mínimo vale por um minuto', async () => {
+  forgetToolProbes();
+  let clock = 1000, runs = 0;
+  const old = { home: '/j11', major: 11, source: 'PATH' };
+  const ask = async ({ minMajor }) => { runs += 1; return { answers: [old], picked: minMajor <= 11 ? old : null }; };
+  const found = await javaProbe(ask, () => clock);
+  assert.equal(found.major, 11);
+  assert.equal(runs, 1, 'uma rodada só, mesmo escolhendo duas vezes');
+  await javaProbe(ask, () => clock);
+  assert.equal(runs, 1);
+  clock += SLOW_TTL_MS + 1;
+  await javaProbe(ask, () => clock);
+  assert.equal(runs, 2, 'abaixo do mínimo, só um minuto');
+  forgetToolProbes();
+});

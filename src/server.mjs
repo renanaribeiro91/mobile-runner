@@ -1,0 +1,758 @@
+import { execute } from './cli.mjs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { findRepository, listRepositories, addRepository, removeRepository } from './application/catalog.mjs';
+import { createInstaller } from './application/install-app.mjs';
+import { isActive as isActiveInstall } from './domain/install-operation.mjs';
+import { readInstallable } from './infrastructure/native/package-info.mjs';
+import * as nativeDevices from './infrastructure/native/devices.mjs';
+import { adbRunner, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, startSimulatorView, captureScreen } from './infrastructure/native/devices.mjs';
+import { readReceipt } from './infrastructure/artifacts/collect.mjs';
+import { ownedPath } from './infrastructure/security/paths.mjs';
+import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { freeBytesOf } from './infrastructure/disk-free.mjs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createSecretBridge } from './infrastructure/secret-bridge.mjs';
+import { installNodeRuntime } from './infrastructure/node-runtime.mjs';
+import { installStatus, installAndroidEmulator, installAndroidSdk, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk } from './infrastructure/toolchain-install.mjs';
+import { getSettings, onSettingsChanged, setSettings } from './infrastructure/settings.mjs';
+import { loadConfigurationContract, loadRepositoryManifest } from './infrastructure/config-contracts.mjs';
+import { exportEnvText, importEnvFile, resolveConfiguration } from './application/configuration.mjs';
+import { listSessions, readSession, stopSession, verifySession, reconcileOrphanSessions, checkedAlsoStop, withLinkUsers } from './application/session.mjs';
+import { exportBody, readRequest } from './infrastructure/observation/request-store.mjs';
+import { watchSessionLogs } from './infrastructure/observation/log-watch.mjs';
+import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes } from './infrastructure/observation/log-store.mjs';
+import { filterLogs, isFiltered, summarizeLogs } from './application/log-query.mjs';
+import { dataDir } from './infrastructure/paths.mjs';
+import { createSessionCoordinator } from './application/start-session.mjs';
+import { navigatePage, readPage } from './application/page-navigation.mjs';
+import { currentLocation } from './application/device-location.mjs';
+import { createShares } from './application/share.mjs';
+import { stopPortOwner } from './application/port-conflict.mjs';
+import { randomUUID } from 'node:crypto';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { acquireRunnerLock } from './infrastructure/runner-lock.mjs';
+import { inspectRepositoryPath } from './application/inspect-projects.mjs';
+import { PROJECT_CONTRACT_FILE, contractProblemText, draftProjectContract, withProjectFields } from './application/project-contract.mjs';
+import { createProjectWatch } from './infrastructure/project-watch.mjs';
+import { RunnerError, requireCondition } from './domain/errors.mjs';
+import { viewOf } from './domain/device-view.mjs';
+import { migrateDataDir } from './infrastructure/data-migrations.mjs';
+import { startAgentSocket } from './infrastructure/agent-socket.mjs';
+import { createEvidence, evidencePayloads } from './application/evidence.mjs';
+import { agentValidators, controlValidators, validators } from '../electron/ipc-schemas.mjs';
+import { OPS, createDeviceControl } from './application/device-control.mjs';
+import { createApprovals } from './application/approvals.mjs';
+import { CONTROL_STATES, createControlRegistry } from './application/device-controls.mjs';
+import { startControlScreen } from './application/control-screen.mjs';
+import { liveReloadOf } from './domain/live-reload.mjs';
+import { LIVE_STATES, isUncertain } from './domain/session-states.mjs';
+import { createAndroidNative } from './infrastructure/control/android-native.mjs';
+import { createCdpPage } from './infrastructure/control/cdp-page.mjs';
+import { createIosNative, withNativeGestures } from './infrastructure/control/ios-native.mjs';
+import { createSimctlOps } from './infrastructure/control/ops-simctl.mjs';
+import { createWdaManager } from './infrastructure/control/wda-manager.mjs';
+import { recordAutomation } from './infrastructure/native/device-evidence.mjs';
+import { chooseTeam, signingTeams } from './infrastructure/control/signing-team.mjs';
+import { createPortForward } from './infrastructure/control/usbmux-forward.mjs';
+import { startMjpegStream } from './infrastructure/control/mjpeg-stream.mjs';
+import { openDeviceStream, openNetworkPort } from './infrastructure/control/device-network.mjs';
+import { openDevicePort } from './infrastructure/observation/ios-device-socket.mjs';
+import { createDevicectlOps } from './infrastructure/control/ops-devicectl.mjs';
+import { createMirroring } from './infrastructure/control/mirroring.mjs';
+import { createIosDevice } from './infrastructure/control/ios-device.mjs';
+import { createAndroidOps } from './infrastructure/control/ops-android.mjs';
+import { createWebOps } from './infrastructure/control/ops-web.mjs';
+import { createWebCommandBridge } from './infrastructure/control/web-command-bridge.mjs';
+import { createInspector } from './application/inspector.mjs';
+import { createInspectorHub } from './infrastructure/inspector/hub.mjs';
+import { databasesFor } from './infrastructure/inspector/databases.mjs';
+import { openCopy, sweepCopies } from './infrastructure/inspector/sqlite.mjs';
+
+export const secretBridge = createSecretBridge(process.parentPort);
+const webBridge = createWebCommandBridge(process.parentPort);
+const installations = new Map();
+const recordingFiles = new Map();
+/** "projeto-branch-captura-2026-12-12_14-30-05.png": what it is, then when; a second one in the same second gets a number. */
+async function newRecordingFile({ sessionId, name, extension }) {
+  const now = new Date(), two = value => String(value).padStart(2, '0');
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
+  const base = (name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|-+$/g, '').slice(0, 100) || sessionId.slice(0, 8);
+  for (let copy = 1; ; copy += 1) {
+    const file = await ownedPath(dataDir, `recordings/${base}-${stamp}${copy > 1 ? `-${copy}` : ''}.${extension}`);
+    if (await access(file).then(() => false, () => true)) return file;
+  }
+}
+const INSTALL_WAIT_MS = 4 * 60 * 1000;
+/** What an agent gets back: the end of the install, or `started` when it is still running after the wait (ask again to keep waiting). */
+async function installOutcome(key, identity) {
+  const { outcome } = installations.get(key);
+  let timer;
+  const done = await Promise.race([outcome, new Promise(resolve => { timer = setTimeout(resolve, INSTALL_WAIT_MS, { status: 'started' }); })]);
+  clearTimeout(timer);
+  return { ...identity, ...done };
+}
+const installers = {
+  node: ({ version }, options) => installNodeRuntime(version, options),
+  jdk: ({ version }, options) => installJdk(Number(version ?? 21), options),
+  'android-sdk': ({ acceptLicenses, apiLevel, buildTools }, options) => installAndroidSdk({ acceptLicenses, apiLevel, buildTools, ...options }),
+  'android-emulator': ({ acceptLicenses, apiLevel }, options) => installAndroidEmulator({ acceptLicenses, apiLevel, ...options }),
+  cocoapods: ({ version }, options) => installCocoaPods({ version, ...options }),
+  'ios-simulator-runtime': (_payload, options) => installIosSimulatorRuntime(options),
+  git: (_payload, options) => installGit(options),
+};
+// A project a session links is started like any other session, so it is listed and announces its changes.
+const inspectorDir = fileURLToPath(new URL('../dist/inspector/', import.meta.url));
+const coordinator = createSessionCoordinator({ secretBridge, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
+  startLinked: async intent => {
+    const report = await planSessionIntent(intent);
+    if (report.status !== 'READY') throw Object.assign(new Error(), { code: report.items.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY' });
+    return launchSession(intent, report.planDigest);
+  } });
+const installer = createInstaller({ root: dataDir, devices: nativeDevices, readPackage: readInstallable, coordinator, plan: planSessionIntent, emit: message => process.parentPort.postMessage(message) });
+const shares = createShares();
+const evidence = createEvidence({ dataDir, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: id => controlOf(id).screenshot(), startRecording });
+const starts = new Map();
+// One live screen per session; frames go to the window as events, never through a request/response.
+const screens = new Map();
+// A checkout, pull or edit of the project file reaches the open screens at once: they read the project again on this event.
+const projectWatch = createProjectWatch({ notify: repositoryId => process.parentPort.postMessage({ event: 'project.changed', payload: { repositoryId } }) });
+const watchProject = async repositoryId => {
+  if (!repositoryId || projectWatch.has(repositoryId)) return;
+  const registered = await findRepository(dataDir, repositoryId, { optional: true }).catch(() => null);
+  if (registered) await projectWatch.add(registered.id, registered.checkoutPath, path.join(registered.manifest?.packageRoot ?? '.', PROJECT_CONTRACT_FILE));
+};
+// What the agent sees and does on a live session's device; one queue and one set of element refs per session.
+const controls = createControlRegistry({ open: sessionId => {
+  const live = coordinator.get(sessionId);
+  const adapters = live.platform === 'web' ? webAdapters(sessionId)
+    : live.platform === 'android' && live.device?.id ? androidAdapters(sessionId, live.device.id, live.artifact?.appId)
+    : live.platform === 'ios' && live.device?.id ? (isPhysicalIos(live.device.id) ? physicalIosAdapters(sessionId, live.device.id, live.artifact?.appId) : iosSimulatorAdapters(sessionId, live.device.id, live.artifact?.appId)) : {};
+  // A destructive op the agent asks for reaches the person here; only their answer (`device.approve`) lets it run.
+  const ask = request => process.parentPort.postMessage({ event: 'device.confirmation', payload: { sessionId, ...request, ...(live.device?.name ? { device: live.device.name } : {}) } });
+  return { close: () => adapters.close?.(), screen: adapters.screen, control: createDeviceControl({ platform: live.platform, log: event => activityLog(sessionId, event), ask, ...adapters }) };
+} });
+// The Android SDK terms are Google's: the window shows the request and only the person's yes lets an agent's install run sdkmanager --licenses.
+const licenseApprovals = createApprovals({ ask: request => process.parentPort.postMessage({ event: 'device.confirmation', payload: request }) });
+void sweepCopies();
+const inspector = createInspector({ hub: createInspectorHub({ assetsDir: path.join(inspectorDir, 'ui') }), linkOf: inspectorLink,
+  databasesOf: async sessionId => { const live = coordinator.get(sessionId); return live ? databasesFor({ platform: live.platform, device: live.device?.id, appId: live.artifact?.appId }) : undefined; }, openCopy });
+/** The page the inspector looks at: the session's own browser window, the Android WebView's DevTools socket, or the agent the Live Reload route injects (always the case on an iPhone). */
+const watchedAgents = new WeakSet();
+const watchedPages = new Map();
+async function inspectorLink(sessionId) {
+  const live = coordinator.get(sessionId);
+  if (!CONTROL_STATES.has(live?.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+  if (live.platform === 'web') return { via: 'web', link: { command: (method, params) => webBridge.command(sessionId, method, params, true), subscribe: handler => webBridge.subscribe(sessionId, handler) } };
+  const page = live.platform === 'android' ? coordinator.pageOf(sessionId) : undefined;
+  if (page) {
+    if (!watchedPages.has(sessionId)) watchedPages.set(sessionId, coordinator.watchPage(sessionId, attached => process.parentPort.postMessage({ event: 'inspector.state', payload: { sessionId, state: attached ? 'ready' : 'restarting' } })));
+    return { via: 'cdp', link: page };
+  }
+  const agent = coordinator.agentOf(sessionId);
+  if (agent && !watchedAgents.has(agent)) {
+    watchedAgents.add(agent);
+    agent.observe(state => process.parentPort.postMessage({ event: 'inspector.state', payload: { sessionId, state: state === 'lost' ? 'restarting' : 'ready' } }));
+  }
+  const reason = 'Este app foi instalado sem Live Reload: o inspetor lê a página pela rota do Live Reload. Rode a sessão com Live Reload.';
+  if (!agent) throw new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
+  const link = await agent.want(10000);
+  if (!link) throw new RunnerError('INSPECTOR_FAILED', { reason: 'O app não abriu a página que o inspetor lê. Abra o app no aparelho e tente de novo.' });
+  return { via: 'agent', link };
+}
+function assertControllable(sessionId) {
+  if (!CONTROL_STATES.has(coordinator.get(sessionId)?.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+}
+function controlOf(sessionId) {
+  assertControllable(sessionId);
+  return controls.of(sessionId);
+}
+/** The command line of the page the app shows: the session's browser window, or the WebView the recorder already holds; none for a native screen. */
+function pageCommand(sessionId) {
+  if (coordinator.get(sessionId)?.platform === 'web') return (/** @type {string} */ method, /** @type {object} */ params) => webBridge.command(sessionId, method, params, false, method === 'Page.getNavigationHistory');
+  const page = coordinator.pageOf(sessionId);
+  return page ? (/** @type {string} */ method, /** @type {object} */ params) => page.command(method, params) : null;
+}
+/** Where the app is, for the address bar. */
+async function pageState(sessionId) {
+  assertControllable(sessionId);
+  const live = coordinator.get(sessionId);
+  return readPage({ run: pageCommand(sessionId), platform: live?.platform, url: coordinator.pageUrl(sessionId), serverUrl: live?.serverUrl });
+}
+/** Back, forward, reload or a typed address. */
+async function navigateSession({ sessionId, action, url }) {
+  const control = controlOf(sessionId);
+  return navigatePage({ run: pageCommand(sessionId), platform: coordinator.get(sessionId)?.platform, control, action, url });
+}
+// The page of the app's WebView is the connection the recorder already holds: the controller rides on it, never opens another.
+function webAdapters(sessionId) {
+  const command = (method, params) => webBridge.command(sessionId, method, params);
+  return { web: createCdpPage({ command }), operations: createWebOps({ command }) };
+}
+function androidAdapters(sessionId, device, appId) {
+  const web = createCdpPage({ command: (method, params) => {
+    const page = coordinator.pageOf(sessionId);
+    return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+  } });
+  return { native: createAndroidNative({ adb: adbRunner(device), input: action => sendInput('android', device, action), web,
+    capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb: adbRunner(device), emulator: device.startsWith('emulator-'), appId }) };
+}
+// A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
+function iosSimulatorAdapters(sessionId, device, appId) {
+  const wda = createWdaManager({ udid: device });
+  wda.warm();
+  const reader = createCdpPage({ command: (method, params) => {
+    const page = coordinator.pageOf(sessionId);
+    return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+  } });
+  const native = createIosNative({ wda, web: reader, capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
+  return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId, rotate: native.rotate }), close: () => wda.stop(), screen: () => wda.screen() };
+}
+// A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
+function physicalIosAdapters(sessionId, device, appId) {
+  const wda = createWdaManager({ udid: device, device: async () => {
+    const hardware = await physicalHardware(device);
+    const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
+    return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
+      forward: port => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }), network: () => openNetworkPort({ hostname: hardware.hostname, port, extra: () => coordinator.peersOf(sessionId) }) }) }) };
+  }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
+  wda.warm();
+  const reader = createCdpPage({ command: (method, params) => {
+    const page = coordinator.pageOf(sessionId);
+    return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+  } });
+  const native = createIosNative({ wda, web: reader, physical: true, capture: async () => (await (await wda.ready()).screenshot()) });
+  const pair = createIosDevice({ wda, native, web: withNativeGestures(reader, native), mirroring: createMirroring(), ops: OPS });
+  return { ...pair, close: () => wda.stop(), screen: () => wda.screen(),
+    operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, rotate: pair.native.rotate, terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };
+}
+// What the agent changes on a session leaves one `activity` line in its log, through the session's shared store.
+const activityLog = async (sessionId, event) => {
+  const { root } = await readSession(dataDir, sessionId);
+  if (!isLive(sessionId)) return;
+  await sessionLogStore({ sessionRoot: root, sessionId }).append(event);
+  // The window outlines what the agent touched on the picture while the line is still news.
+  if (event.channel === 'activity') process.parentPort.postMessage({ event: 'device.activity', payload: { sessionId, message: event.message, ...event.detail } });
+};
+const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
+const stopScreen = sessionId => { screens.get(sessionId)?.stop(); screens.delete(sessionId); };
+/** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
+const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
+// Holding the lock makes this core the only owner, so live sessions on disk are orphans.
+let agentSocket = null;
+let preparedUpdate = null;
+const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf }).catch(() => null); })
+  .then(() => null, error => error);
+const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : fallback;
+// The window learns the core is usable again (first start or after a crash restart).
+void lock.then(error => process.parentPort.postMessage({ event: 'core.ready', payload: error ? { code: codeOf(error, 'RUNNER_IO_FAILURE') } : {} }));
+// Housekeeping runs once the core is usable and never delays a session: what was unused for 30 days can be rebuilt.
+void lock.then(error => { if (!error) setTimeout(() => import('./application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(cleanAutomatically), 60000).unref(); });
+const cleanAutomatically = () => import('./application/cache-prune.mjs').then(({ autoClean }) => autoClean({ root: dataDir }));
+/** A session this core still runs: a released one never gets its log writer back. */
+const isLive = sessionId => LIVE_STATES.has(coordinator.get(sessionId)?.state);
+
+// An open log view reads again when told its session wrote something, never on a clock: a burst of lines is one notice per window, a quiet session sends none.
+const LOGS_NOTICE_MS = 500;
+const logNotices = new Map();
+const noticeLogs = sessionId => {
+  if (logNotices.has(sessionId)) return;
+  logNotices.set(sessionId, setTimeout(() => { logNotices.delete(sessionId); process.parentPort.postMessage({ event: 'logs.appended', payload: { sessionId } }); }, LOGS_NOTICE_MS).unref());
+};
+onLogAppended(noticeLogs);
+// A session started by the CLI is written by another process: the file system tells this core, the same notice and the same window.
+void mkdir(path.join(dataDir, 'sessions'), { recursive: true, mode: 0o700 }).then(() => watchSessionLogs({ sessionsDir: path.join(dataDir, 'sessions'), onChange: noticeLogs, owned: sessionId => isLive(sessionId) })).catch(() => {});
+
+const loopLagLimitMs = 1000;
+const loopDelay = monitorEventLoopDelay({ resolution: 20 });
+loopDelay.enable();
+setInterval(() => {
+  const lagMs = Math.round(loopDelay.percentile(99) / 1e6);
+  loopDelay.reset();
+  if (lagMs <= loopLagLimitMs) return;
+  void listSessions(dataDir).then(sessions => Promise.all(sessions.filter(session => LIVE_STATES.has(session.state)).map(async session => {
+    const { root } = await readSession(dataDir, session.id);
+    if (!isLive(session.id)) return;
+    await sessionLogStore({ sessionRoot: root, sessionId: session.id })
+      .append({ channel: 'runner', severity: 'warn', code: 'CORE_EVENT_LOOP_LAG', message: 'O Runner ficou um tempo sem responder; a máquina pode estar sobrecarregada.', ts: new Date().toISOString() });
+  }))).catch(() => {});
+}, 10000).unref();
+const writes = new Set(['install.run', 'install.cancel', 'install.remove', 'devices.boot', 'update.prepare', 'update.apply', 'session.rerun', 'session.relink', 'session.verify', 'cache.prune', 'session.remove', 'doctor.install', 'catalog.add', 'catalog.remove', 'contract.save', 'session.plan', 'session.start', 'session.stop', 'process.stopPortOwner', 'settings.set', 'secrets.set', 'secrets.importEnv', 'secrets.exportEnv']);
+// A session that is no longer live gives its device back: the helper agent on it stops with the session, however the session ended.
+// An estimate is read once for a few seconds and asked again by whoever needs it: the screen measures every group, and a session change makes all of them stale.
+const estimates = new Map();
+/** An app install or a tool install is running: the toolchain folders and the leftovers are in use. */
+const installWorking = async () => installations.size > 0 || (await installer.list()).some(operation => isActiveInstall(operation));
+/** Deletes ended sessions the one way everywhere: a session this core holds uncertain is read again by the core itself first, and a start refused in memory goes too. */
+async function removeSessionRecords(sessionIds) {
+  for (const id of sessionIds) if (isUncertain(coordinator.get(id) ?? {})) await coordinator.verify(id).catch(() => {});
+  estimates.clear();
+  const result = await (await import('./application/cache-prune.mjs')).removeSessions({ sessionIds });
+  const listed = new Set([...result.removed, ...result.kept.map(item => item.id)]);
+  for (const id of sessionIds) if (!starts.has(id) && starting.delete(id) && !listed.has(id)) result.removed.push(id);
+  return result;
+}
+const ESTIMATE_TTL_MS = 15000;
+const estimateCache = groups => {
+  const key = JSON.stringify(groups ?? null), hit = estimates.get(key);
+  if (hit && Date.now() - hit.at < ESTIMATE_TTL_MS) return hit.result;
+  const result = import('./application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ groups, dryRun: true, working: installWorking }));
+  estimates.set(key, { at: Date.now(), result });
+  result.catch(() => estimates.delete(key));
+  return result;
+};
+const emitSession = payload => {
+  estimates.clear();
+  if (payload?.state === 'STOPPED') void cleanAutomatically();
+  if (payload?.state && !CONTROL_STATES.has(payload.state)) { stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
+  process.parentPort.postMessage({ event: 'session.changed', payload });
+};
+const publicSession = session => ({ ...Object.fromEntries(
+  ['id', 'state', 'status', 'sequence', 'deviceRequests', 'deviceLastRequestAt', 'remoteRequests', 'createdAt', 'repositoryId', 'stage', 'stageName', 'emptyVariables', 'platform', 'variant', 'commitSha', 'commit', 'readiness', 'appReady', 'appInspector', 'appStatus', 'cleanup', 'port', 'pid', 'planDigest', 'links', 'sourceMode', 'ref', 'appVersion']
+    .filter(key => session[key] !== undefined).map(key => [key, session[key]]),
+), ...(/^[A-Z][A-Z0-9_]{2,100}$/.test(session.reason ?? '') ? { reason: session.reason } : {}),
+  ...(liveReloadOf(session) ? { liveReload: liveReloadOf(session) } : {}),
+  ...(Array.isArray(session.appWarnings) ? { appWarnings: session.appWarnings.length } : {}),
+  ...(session.artifact ? { artifact: { name: path.basename(session.artifact.file), kind: session.artifact.kind, sha256: session.artifact.sha256,
+    bytes: session.artifact.bytes, appId: session.artifact.appId, signature: session.artifact.signature } } : {}),
+  ...(session.device?.name ? { device: session.device.name } : {}), ...(session.device?.os ? { deviceOs: session.device.os } : {}), ...(session.screenshot ? { hasScreenshot: true } : {}),
+  // Every device is shown and touched inside the window: Android through adb, iPhone and Simulator through WebDriverAgent.
+  ...(session.device?.id ? { screen: 'interactive' } : {}),
+  ...(session.device?.id?.startsWith('emulator-') ? { emulator: true } : {}),
+  ...(session.platform === 'ios' && session.device?.id && !isPhysicalIos(session.device.id) ? { simulator: true } : {}),
+  // Only loopback dev-server URLs reach the renderer.
+  ...Object.fromEntries(['serverUrl', 'remoteUrl'].filter(key => /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}(\/[\w.~%/-]*)?$/.test(session[key] ?? ''))
+    .map(key => [key, session[key]])) });
+
+/** Starts in the background and answers at once; progress arrives as session.changed events. */
+// Accepted sessions are listed from the moment they are accepted, before their first state reaches disk.
+const starting = new Map();
+
+/** The intents of the sessions still being accepted, so a second start sees them before they reach the disk. */
+const startingIntents = new Map();
+/** Identical starts in the same instant share one answer: the check and the launch of a key are one step. */
+const pendingStarts = new Map();
+
+/** A session identical to one in progress is not started again: the one in progress is the answer, and `existing` says so. */
+async function startSession(intent, planDigest) {
+  const { findIdenticalSession, intentKey } = await import('./application/plan-session.mjs');
+  const key = intentKey(intent);
+  const pending = pendingStarts.get(key);
+  if (pending) return pending.then(started => ({ ...started, existing: true }));
+  const attempt = (async () => {
+    const existing = await findIdenticalSession(dataDir, intent, identityContext()).catch(() => null);
+    if (existing) return { ...existing, existing: true };
+    const { id } = launchSession(intent, planDigest);
+    return { id, state: 'STARTING' };
+  })().finally(() => pendingStarts.delete(key));
+  pendingStarts.set(key, attempt);
+  return attempt;
+}
+
+/** What an identical-session check also looks at: the accepted sessions the disk does not list yet, and the state a live one holds now. */
+const identityContext = () => ({ also: [...starting.values()].flatMap(accepted => startingIntents.has(accepted.id)
+  ? [{ ...accepted, intent: startingIntents.get(accepted.id) }] : []), liveState: id => coordinator.get(id)?.state });
+
+/** `ready` settles when the session is up (or its start failed); the window follows the same outcome through session.changed. */
+function launchSession(intent, planDigest) {
+  const sessionId = randomUUID();
+  const controller = new AbortController();
+  starts.set(sessionId, controller);
+  const accepted = { id: sessionId, state: 'STARTING', repositoryId: intent.repositoryId, stage: intent.stage, platform: intent.platform,
+    variant: intent.variant ?? '', sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}), createdAt: new Date().toISOString() };
+  starting.set(sessionId, accepted);
+  startingIntents.set(sessionId, intent);
+  emitSession(accepted);
+  const ready = new Promise(resolve => setImmediate(resolve)).then(() => coordinator.start(intent, { id: sessionId, planDigest, signal: controller.signal }));
+  void ready.then(
+    session => { starting.delete(sessionId); emitSession(publicSession(session)); },
+    error => {
+      const failed = { ...accepted, state: coordinator.get(sessionId)?.state ?? (controller.signal.aborted ? 'STOPPED' : 'FAILED'),
+        reason: /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED' };
+      // A start refused before anything was saved stays listed with its reason; a saved session is listed from disk instead.
+      starting.set(sessionId, failed);
+      emitSession(failed);
+    },
+  ).finally(() => { starts.delete(sessionId); startingIntents.delete(sessionId); });
+  return { id: sessionId, ready };
+}
+
+async function planSessionIntent(intent) {
+  // The planner is supplied by the application layer; load it when used so
+  // an independent planner change does not prevent the core from starting.
+  const { planSession } = await import('./application/plan-session.mjs');
+  if (typeof planSession !== 'function') throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
+  const report = await planSession(intent, { secretBridge });
+  if (!report || !['READY', 'BLOCKED', 'INCOMPLETE'].includes(report.status) ||
+      !Array.isArray(report.items) || (report.status === 'READY'
+        ? typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)
+        : report.planDigest !== null && (typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)))) {
+    throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
+  }
+  const commitSha = report.evidence?.commitSha;
+  // Config key names only; values never leave the core.
+  const missingConfig = (report.missingConfig ?? []).filter(key => /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key ?? ''));
+  return { status: report.status, items: report.items, planDigest: report.planDigest, missingConfig, pipeline: report.pipeline ?? null, ...(report.running ? { running: report.running } : {}),
+    ...(typeof commitSha === 'string' && /^[a-f0-9]{40}([a-f0-9]{24})?$/.test(commitSha) ? { commitSha } : {}) };
+}
+
+let logLimitRead = false;
+onSettingsChanged(value => { if (Number.isSafeInteger(value.logMaxBytes)) setLogMaxBytes(value.logMaxBytes); });
+/** The session's events the query keeps, oldest first; an accepted session with no folder yet has none. */
+async function selectLogs(query) {
+  const { sessionId, channel, channels, severity, limit } = query;
+  // A session this core runs has its folder under the data dir by construction: no need to read its state just to find it.
+  const session = isLive(sessionId) ? { root: path.join(dataDir, 'sessions', sessionId) }
+    : await readSession(dataDir, sessionId).catch(error => { if (error?.code === 'SESSION_NOT_FOUND' && starting.has(sessionId)) return null; throw error; });
+  if (!session) return [];
+  // settings.set keeps the limit current afterwards: the file is read once, not on every poll.
+  if (!logLimitRead) { setLogMaxBytes((await getSettings()).logMaxBytes); logLimitRead = true; }
+  const wanted = channels ?? (channel ? [channel] : undefined);
+  // An event id as `since` or `until` is a place in append order, which the store resolves; a time stays a filter.
+  const isMark = (/** @type {string | undefined} */ value) => value !== undefined && Number.isNaN(Date.parse(value));
+  const marks = { ...(isMark(query.since) ? { after: query.since } : {}), ...(isMark(query.until) ? { until: query.until } : {}) };
+  // With a filter, the limit applies to what matches (what an export of the filtered view contains), not to what is stored.
+  const events = await sessionLogStore({ sessionRoot: session.root, sessionId, reader: true })
+    .query({ channel: wanted?.length === 1 ? wanted[0] : undefined, severity, ...(isFiltered(query) ? {} : { limit }), ...marks });
+  return filterLogs(events.map(event => ({ ...event, id: eventId(event) })), { ...query, ...(marks.after ? { since: undefined } : {}), ...(marks.until ? { until: undefined } : {}) });
+}
+async function queryLogs(query) {
+  const matches = await selectLogs(query);
+  if (!query.limit) return matches;
+  // After a mark the agent reads forward: the oldest events after it come first.
+  return query.since ? matches.slice(0, query.limit) : matches.slice(-query.limit);
+}
+async function summarizeSessionLogs(query) { return summarizeLogs(await selectLogs({ ...query, limit: undefined })); }
+
+// Agents reach the core over the local socket: same handlers, same payload schemas as the window.
+async function handleAgentRequest(channel, payload) {
+  if (!(agentValidators[channel] ?? validators[channel] ?? evidencePayloads[channel] ?? controlValidators[channel])?.(payload)) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' });
+  const [verb, text] = channel === 'session.record' ? (payload.action === 'start' ? ['record_start', 'Começou a gravar o vídeo da tela'] : ['record_stop', 'Parou a gravação do vídeo']) : AGENT_ACTIVITY[channel] ?? [];
+  const started = Date.now();
+  const note = ok => verb && activityLog(payload.sessionId, { channel: 'activity', severity: ok ? 'info' : 'warn', message: text, ts: new Date().toISOString(),
+    detail: { verb, ok, ms: Date.now() - started } }).catch(() => {});
+  // Stopping closes the session's log, so its line goes in first.
+  if (verb === 'stop') await note(true);
+  let result;
+  try { result = await handleRequest(channel, payload, 'agent'); } catch (error) { if (verb !== 'stop') await note(false); throw error; }
+  if (verb && verb !== 'stop') await note(true);
+  // Agents need the device id (Appium, adb) that the window never sees.
+  return channel === 'session.list' ? result.map(session => ({ ...session, deviceId: coordinator.get(session.id)?.device?.id })) : result;
+}
+
+function failureOf(error) {
+  const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{2,100}$/.test(error.code)
+    ? error.code : 'RUNNER_IO_FAILURE';
+  const prerequisites = Array.isArray(error.details?.prerequisites) ? error.details.prerequisites.map(item => item.code).filter(value => /^[A-Z][A-Z0-9_]{2,79}$/.test(value)) : [];
+  return { code, ...(typeof error.details?.reason === 'string' ? { reason: error.details.reason.slice(0, 300) } : {}), ...(prerequisites.length ? { prerequisites } : {}), ...(code === 'PROJECT_CONTRACT_INVALID' && error.details?.problem ? { problem: contractProblemText(error.details) } : {}) };
+}
+
+process.parentPort.on('message', async ({ data }) => {
+  if (secretBridge.receive(data) || webBridge.receive(data)) return;
+  const { id, channel, payload } = data;
+  try {
+    process.parentPort.postMessage({ id, ok: true, result: await handleRequest(channel, payload) });
+  } catch (error) {
+    process.parentPort.postMessage({ id, ok: false, error: failureOf(error) });
+  }
+});
+
+async function handleRequest(channel, payload, by = 'person') {
+    if (writes.has(channel)) {
+      const error = await lock;
+      if (error) throw error;
+    }
+    let result;
+    if (channel === 'doctor.run') result = await execute('doctor', payload);
+    else if (channel === 'session.remove') {
+      result = await removeSessionRecords(payload.sessionIds);
+    }
+    else if (channel === 'cache.prune') { estimates.clear(); result = await (await import('./application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: installWorking, removeRecords: removeSessionRecords }); }
+    else if (channel === 'cache.estimate') result = await estimateCache(payload.groups);
+    else if (channel === 'files.reveal') result = { path: await (await import('./application/reveal-path.mjs')).revealablePath(payload.path) };
+    else if (channel === 'prerequisites.catalog') result = { prerequisites: await import('./application/prerequisite-catalog.mjs').then(({ prerequisiteCatalog, prerequisiteLink }) => prerequisiteCatalog.map(item => ({ ...item, installId: prerequisiteLink(item).installId }))) };
+    else if (channel === 'doctor.install' && Object.hasOwn(installers, payload?.id)) {
+      const { id, version } = payload, key = `${id}:${version ?? ''}`, identity = { id, ...(version ? { version } : {}) };
+      if (payload.action === 'cancel') {
+        const running = installations.get(key);
+        if (running) running.controller.abort();
+        result = { ...identity, status: running ? 'cancelling' : 'not-running' };
+      } else if (payload.wait && installations.has(key)) result = await installOutcome(key, identity);
+      else {
+      let acceptLicenses = payload.acceptLicenses === true;
+      if (id.startsWith('android-')) {
+        // The license is the person's to accept: an agent gets it only with the code they granted in the window.
+        if (by === 'agent') { licenseApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' }); acceptLicenses = true; }
+        else if (!acceptLicenses) throw Object.assign(new Error(), { code: 'ANDROID_LICENSE_NOT_ACCEPTED' });
+      }
+      // One sdkmanager at a time on the managed SDK.
+      if (installations.has(key) || (id.startsWith('android-') && [...installations.keys()].some(running => running.startsWith('android-')))) throw Object.assign(new Error(), { code: 'RUNNER_BUSY' });
+      const controller = new AbortController();
+      const emit = event => process.parentPort.postMessage({ event: 'doctor.install', payload: { ...identity, ...event } });
+      // Progress keeps status 'started'; step and byte counts (or percent) let the window show how far it is.
+      const onProgress = ({ step, receivedBytes, totalBytes, percent, detail }) => emit({ status: 'started', step, receivedBytes, totalBytes, percent, detail });
+      const outcome = installers[id]({ ...payload, acceptLicenses }, { onProgress, signal: AbortSignal.any([controller.signal, AbortSignal.timeout((id === 'node' ? 10 : 30) * 60 * 1000)]) }).then(
+        done => ({ status: installStatus(done) }),
+        error => ({ status: controller.signal.aborted ? 'cancelled' : 'failed', code: error.code ?? 'TOOLCHAIN_INSTALL_FAILED' }),
+      ).then(done => { emit(done); return done; }).finally(() => installations.delete(key));
+      installations.set(key, { controller, outcome });
+      result = payload.wait ? await installOutcome(key, identity) : { ...identity, status: 'started' };
+      }
+    }
+    else if (channel === 'catalog.list') result = await listRepositories(undefined, { withBroken: true });
+    else if (channel === 'projects.inspect') result = await inspectRepositoryPath(payload.path, payload.ref ?? 'HEAD');
+    else if (channel === 'projects.draft') result = await draftProjectContract(payload.path, { app: payload.app });
+    else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./application/plan-session.mjs')).sessionOptions(dataDir, payload); }
+    else if (channel === 'session.linkable') result = await (await import('./application/plan-session.mjs')).linkableProjects(dataDir, payload);
+    else if (channel === 'catalog.add') result = await addRepository(payload.path, dataDir, payload.app);
+    else if (channel === 'catalog.remove') { projectWatch.remove(payload.id); result = await removeRepository(payload.id); }
+    else if (channel === 'contract.read') { await watchProject(payload.repositoryId); result = await (await import('./application/contract-file.mjs')).readProjectContract(payload); }
+    else if (channel === 'contract.save') result = await (await import('./application/contract-file.mjs')).saveProjectContract(payload);
+    else if (channel === 'git.branches') {
+      const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);
+      await watchProject(payload.repositoryId);
+      const { findCommit, listGitRefs, resolveBranchSource } = await import('./infrastructure/git-sources.mjs');
+      // The version a Branch session would run, resolved as the plan does (the remote is asked first), so the screen shows that commit and not a stale local reference.
+      if (payload.resolve) {
+        const { lastCommit, unpushed, offline } = await resolveBranchSource(payload.repositoryId, checkoutPath, payload.resolve, { fetch: true });
+        result = { resolved: { ...lastCommit, unpushed, offline } };
+      } else result = payload.find ? { commit: await findCommit(checkoutPath, payload.find) } : await listGitRefs(checkoutPath);
+    }
+    else if (channel === 'devices.list') result = (await listTargets(payload.platform)).map(device => ({ ...device, view: viewOf({ platform: payload.platform, state: device.state, physical: device.physical }) }));
+    // A device's screen with no session: the device is read from the list again (never from the window's say) and offers the screen only when its adapter does.
+    else if (channel === 'device.view') {
+      const key = `view:${payload.device}`;
+      if (payload.action === 'stop') { stopScreen(key); result = { streaming: false }; }
+      else {
+        const target = (await listTargets(payload.platform)).find(device => device.id === payload.device);
+        const view = target ? viewOf({ platform: payload.platform, state: target.state, physical: target.physical }) : { available: false, reason: 'O aparelho não aparece mais na lista.' };
+        if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
+        if (payload.action === 'screenshot') result = { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
+        else {
+          stopScreen(key);
+          const emit = frame => {
+            if (frame.kind === 'end') screens.delete(key);
+            process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId: key, ...(frame.kind === 'meta' ? { ...frame, interactive: false } : frame) } });
+          };
+          screens.set(key, payload.platform === 'ios' ? await startSimulatorView(payload.device, emit) : await startScreenStream('android', payload.device, emit));
+          result = { streaming: true };
+        }
+      }
+    }
+    else if (channel === 'session.match') result = { running: await (await import('./application/plan-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
+    else if (channel === 'install.check') result = await installer.check(payload);
+    else if (channel === 'install.match') result = await installer.match(payload.intent ? { intent: payload.intent } : { path: payload.path, device: payload.device, androidUser: payload.androidUser });
+    else if (channel === 'install.list') result = { operations: (await installer.list()).filter(item => !payload?.operationId || item.id === payload.operationId) };
+    else if (channel === 'install.cancel') result = { operation: await installer.cancel(payload.operationId) };
+    else if (channel === 'install.remove') result = await installer.remove(payload.operationIds);
+    else if (channel === 'install.run') {
+      // A file an agent names is the person's to allow: an app lands on the device only with the code they granted in the window.
+      if (by === 'agent' && payload.path) licenseApprovals.require(`install_file:${payload.device}:${payload.path}`, payload.confirm, { op: 'install_file', app: path.basename(payload.path), device: payload.device });
+      const operation = await installer.create(payload.intent ? { intent: payload.intent } : { path: payload.path, device: payload.device, androidUser: payload.androidUser });
+      result = { operationId: operation.id, operation };
+    }
+    else if (channel === 'devices.boot') result = await coordinator.bootDevice(payload.platform, payload.device);
+    else if (channel === 'artifact.reveal') result = { file: (await readReceipt(dataDir, payload.sessionId)).file };
+    else if (channel === 'artifact.screenshot') {
+      const png = await readFile(await ownedPath(dataDir, `artifacts/${payload.sessionId}/screen.png`, { existing: true }));
+      result = { dataUrl: `data:image/png;base64,${png.toString('base64')}` };
+    }
+    else if (channel === 'device.stream' || channel === 'device.powerOff') {
+      // The device comes from the live session, never from the renderer.
+      const live = coordinator.get(payload.sessionId);
+      if (!live?.device?.id || !['RUNNING', 'APP_READY'].includes(live.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+      if (channel === 'device.powerOff') { await powerOffEmulator(live.device.id); result = { sent: true }; }
+      else if (payload.action === 'stop') { stopScreen(payload.sessionId); result = { streaming: false }; }
+      else {
+        stopScreen(payload.sessionId);
+        const { sessionId } = payload;
+        const emit = frame => {
+          if (frame.kind === 'end') screens.delete(sessionId);
+          process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
+        };
+        // iPhone and Simulator stream through the session's WebDriverAgent, which also takes the taps; Android streams from adb.
+        const stream = live.platform === 'ios' ? startIosScreen(sessionId, emit) : await startScreenStream(live.platform, live.device.id, emit);
+        screens.set(sessionId, stream);
+        result = { streaming: true };
+      }
+    }
+    // The window only looks: it never starts the iPhone agent, which the agent's own first call does.
+    else if (channel === 'device.capabilities') {
+      // `retry` starts the control again from nothing (the build the device agent needs is kept), so a stuck or refused control never needs the session to be rerun.
+      if (payload.retry) { assertControllable(payload.sessionId); await controls.drop(payload.sessionId); }
+      result = by === 'agent' || payload.open || payload.retry ? controlOf(payload.sessionId).capabilities() : controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
+    }
+    else if (channel === 'device.observe') {
+      const { sessionId, screenshot, ...options } = payload;
+      const control = controlOf(sessionId);
+      result = { ...await control.observe(options), ...(screenshot ? { screenshot: await control.screenshot() } : {}) };
+    }
+    else if (channel === 'device.act') { const { sessionId, action, ...args } = payload; result = await controlOf(sessionId).send(action, args, { by }); }
+    else if (channel === 'device.operate') { const { sessionId, kind, op, ...args } = payload; result = await controlOf(sessionId).operate(kind, op, args, { by, confirmed: by === 'person' }); }
+    else if (channel === 'inspector.open') result = await inspector.open(payload.sessionId);
+    else if (channel === 'inspector.close') { await inspector.close(payload.sessionId); result = { closed: true }; }
+    else if (channel === 'inspector.dom') result = await inspector.dom(payload);
+    else if (channel === 'inspector.storage') result = await inspector.storage(payload);
+    else if (channel === 'inspector.store') result = await inspector.store(payload);
+    else if (channel === 'inspector.sources') result = await inspector.sources(payload);
+    else if (channel === 'inspector.pause') result = inspector.pause(payload);
+    else if (channel === 'inspector.pick') result = await inspector.pick(payload);
+    else if (channel === 'inspector.performance') result = await inspector.performance(payload);
+    else if (channel === 'device.location') {
+      assertControllable(payload.sessionId);
+      const live = coordinator.get(payload.sessionId);
+      result = await currentLocation({ platform: live?.platform, ...(live?.platform === 'android' && live.device?.id ? { adb: adbRunner(live.device.id) } : {}),
+        ...(live?.platform === 'web' ? { evaluate: expression => webBridge.command(payload.sessionId, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, false, true) } : {}) });
+    }
+    else if (channel === 'session.page') result = await pageState(payload.sessionId);
+    else if (channel === 'session.navigate') result = await navigateSession(payload);
+    else if (channel === 'device.viewport') {
+      // "Janela inteira" (and only it) fills the monitor's work area; any other size gives the window back before the page is sized, so "fit" reads the real room.
+      if (payload.window) await webBridge.command(payload.sessionId, 'Runner.window', { mode: payload.window });
+      result = await controlOf(payload.sessionId).operate('environment', payload.reset ? 'viewport_reset' : 'viewport', { params: payload.params }, { by }); }
+    else if (channel === 'device.approve') {
+      const approvals = payload.sessionId ? controls.peek(payload.sessionId) : licenseApprovals;
+      if (!approvals) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+      result = payload.allow ? approvals.grant(payload.id) : approvals.deny(payload.id);
+    }
+    else if (channel === 'device.wait') { const { sessionId, ...args } = payload; result = await controlOf(sessionId).wait(args); }
+    else if (channel === 'recording.check' || channel === 'recording.append' || channel === 'recording.save') {
+      const directory = await ownedPath(dataDir, 'recordings');
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' }); }
+      else {
+        // Recordings never take the disk below what builds and the system need.
+        if (await freeBytesOf(directory) - (payload.bytes?.byteLength ?? 0) < 5 * 1024 ** 3) throw Object.assign(new Error(), { code: 'DISK_SPACE_CRITICAL' });
+        if (channel === 'recording.check') result = { ok: true };
+        else {
+          if (!recordingFiles.has(payload.id)) recordingFiles.set(payload.id, await newRecordingFile(payload));
+          await appendFile(recordingFiles.get(payload.id), payload.bytes, { mode: 0o600 });
+          result = { ok: true };
+        }
+      }
+    }
+    else if (channel === 'session.plan') result = await planSessionIntent(payload);
+    else if (channel === 'session.verify') {
+      if (isUncertain(coordinator.get(payload.sessionId) ?? {})) await coordinator.verify(payload.sessionId);
+      result = await verifySession(dataDir, payload.sessionId);
+      emitSession(result);
+    }
+    else if (channel === 'session.rerun') {
+      // Same choices as the finished session, through a fresh plan: nothing stale is reused.
+      const { state } = await readSession(dataDir, payload.sessionId);
+      if (!state?.intent) throw Object.assign(new Error(), { code: 'RERUN_UNAVAILABLE' });
+      const plan = await planSessionIntent(state.intent);
+      result = plan.status === 'READY' ? { started: await startSession(state.intent, plan.planDigest) }
+        : { started: null, status: plan.status, blockers: [...new Set(plan.items.filter(item => !['ok', 'warn'].includes(item.status)).map(item => item.message).filter(Boolean))].slice(0, 5) };
+    }
+    else if (channel === 'session.start') {
+      result = await startSession(payload.intent, payload.planDigest);
+    }
+    else if (channel === 'session.list') {
+      // The saved counters date from when the app opened; the live route knows what the device asked since.
+      const stored = (await listSessions(dataDir)).filter(session => !session.install).map(session => publicSession({ ...session, ...Object.fromEntries(['deviceRequests', 'deviceLastRequestAt', 'remoteRequests'].map(key => [key, coordinator.get(session.id)?.[key] ?? session[key]])) }));
+      result = [...[...starting.values()].filter(accepted => !stored.some(session => session.id === accepted.id)), ...withLinkUsers(stored)];
+    }
+    else if (channel === 'session.share') {
+      if (!payload.enabled) { await shares.stop(payload.sessionId); result = { sessionId: payload.sessionId, enabled: false }; }
+      else result = { sessionId: payload.sessionId, enabled: true, ...await shares.start(coordinator.get(payload.sessionId), () => ['RUNNING', 'APP_READY'].includes(coordinator.get(payload.sessionId)?.state)) };
+    }
+    else if (channel === 'process.stopPortOwner') result = await stopPortOwner(payload.port, payload.pid);
+    else if (channel === 'session.relink') {
+      await coordinator.relink(payload.sessionId, payload.repositoryId);
+      result = publicSession(coordinator.get(payload.sessionId));
+      emitSession(result);
+    }
+    else if (channel === 'session.stop') {
+      // Providers stop only when asked, and only the ones this session links and nobody else still uses.
+      const alsoStop = await checkedAlsoStop(dataDir, payload.sessionId, payload.alsoStop ?? []);
+      stopScreen(payload.sessionId);
+      await controls.drop(payload.sessionId);
+      await evidence.stopAll(payload.sessionId);
+      await shares.stop(payload.sessionId);
+      const controller = starts.get(payload.sessionId);
+      if (controller) controller.abort();
+      if (controller) result = { id: payload.sessionId, state: 'STOPPING' };
+      else if (coordinator.get(payload.sessionId)) {
+        void coordinator.stop(payload.sessionId).then(
+          session => emitSession(publicSession(session)),
+          () => emitSession({ id: payload.sessionId, state: coordinator.get(payload.sessionId)?.state ?? 'STOPPING', reason: 'PROCESS_STOP_FAILED' }),
+        );
+        result = { id: payload.sessionId, state: 'STOPPING' };
+      }
+      else result = publicSession(await stopSession(dataDir, payload.sessionId));
+      emitSession(result);
+      for (const id of alsoStop) await handleRequest('session.stop', { sessionId: id });
+    }
+    else if (channel === 'session.appReady') {
+      // Internal: sent by Electron main after its browser probe, never exposed to the renderer.
+      result = publicSession(await coordinator.markAppReady(payload.sessionId, payload));
+      emitSession(result);
+    }
+    else if (channel === 'session.observe') {
+      // Internal: sent by Electron main from the Runner's browser window, never exposed to the renderer.
+      await coordinator.recordObserved(payload.sessionId, payload.events);
+      result = { recorded: true };
+    }
+    else if (channel === 'logs.query') result = await queryLogs(payload);
+    else if (channel === 'logs.summary') result = await summarizeSessionLogs(payload);
+    else if (channel === 'session.request') result = await readRequest((await readSession(dataDir, payload.sessionId)).root, payload.id);
+    else if (channel === 'session.requestExport') await exportBody((await readSession(dataDir, payload.sessionId)).root, payload.id, payload.part, payload.path);
+    else if (channel === 'agents.activity') result = { active: agentSocket?.active() ?? 0 };
+    else if (channel === 'session.capture') result = await evidence.capture(payload.sessionId);
+    else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId) : await evidence.recordStop(payload.sessionId);
+    else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
+    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await closeLogStores(); result = { stopped: true }; }
+    else if (channel === 'settings.get') result = { ...await getSettings(), ...(payload?.signingTeams ? { signingTeams: await signingTeams().catch(() => []) } : {}) };
+    else if (channel === 'settings.set') result = await setSettings(payload);
+    else if (channel === 'secrets.set') { await secretBridge.set(payload.scope, payload.key, payload.value); result = { saved: true }; }
+    else if (['secrets.importEnv', 'secrets.exportEnv'].includes(channel)) {
+      // The variables of the version on screen, exactly as a session of that version would see them.
+      const { repositoryId, stage, path: file, ...selection } = payload;
+      const { contract: document, version } = await (await import('./application/contract-file.mjs')).readProjectContract({ repositoryId, ...selection });
+      requireCondition(document, 'CONFIG_INVALID');
+      const contract = withProjectFields(await loadConfigurationContract(repositoryId), document, { owns: true });
+      if (channel === 'secrets.importEnv') result = await importEnvFile({ contract, stage, secretBridge, file });
+      else {
+        const { text, count, skipped } = await exportEnvText({ contract, stage, secretBridge });
+        await mkdir(await ownedPath(dataDir, 'exports'), { recursive: true, mode: 0o700 });
+        const target = await ownedPath(dataDir, `exports/${[repositoryId, version.branch ?? version.sha?.slice(0, 12), stage].filter(Boolean).join('-').replace(/[^\w.-]/g, '-')}.env`);
+        await writeFile(target, text, { mode: 0o600 });
+        result = { file: target, count, skipped };
+      }
+    }
+    else if (channel === 'secrets.reveal') result = { value: await secretBridge.get(payload.scope, payload.key) ?? '' };
+    else if (channel === 'update.check') {
+      const updates = await import('./application/updates.mjs');
+      result = await updates.checkForUpdate({ install: await updates.readInstall() });
+    }
+    else if (channel === 'update.prepare') {
+      // Builds in the background; progress and the outcome arrive as update.progress events.
+      const updates = await import('./application/updates.mjs');
+      const install = await updates.readInstall(), { version } = payload;
+      const progress = value => process.parentPort.postMessage({ event: 'update.progress', payload: { version, ...value } });
+      void updates.prepareUpdate({ install, version, onProgress: value => { if (value.step !== 'ready') progress(value); } }).then(
+        prepared => { preparedUpdate = prepared; progress({ step: 'ready' }); },
+        error => progress({ step: 'failed', code: codeOf(error, 'UPDATE_PREPARE_FAILED') }));
+      result = { version, status: 'started' };
+    }
+    else if (channel === 'update.apply') {
+      // Swaps in the background, like prepare: the outcome arrives as update.progress ('applied' or 'failed'), so no deadline can turn a slow disk into a false error.
+      const updates = await import('./application/updates.mjs');
+      const install = await updates.readInstall();
+      const running = starts.size > 0 || (await listSessions(dataDir)).some(session => LIVE_STATES.has(session.state));
+      const progress = value => process.parentPort.postMessage({ event: 'update.progress', payload: value });
+      void updates.applyUpdate({ preparedApp: preparedUpdate?.preparedApp, install, running }).then(
+        done => { preparedUpdate = null; progress({ step: 'applied', installedVersion: done.installedVersion }); },
+        error => progress({ step: 'failed', code: codeOf(error, 'UPDATE_APPLY_FAILED') }));
+      result = { status: 'started' };
+    }
+    else if (channel === 'secrets.status' && payload?.repositoryId) {
+      const manifest = await loadRepositoryManifest(payload.repositoryId);
+      const contract = await loadConfigurationContract(payload.repositoryId);
+      const { status } = await resolveConfiguration({ manifest, contract, selection: payload, secretBridge, env: {} });
+      result = { fields: status };
+    }
+    else throw Object.assign(new Error(), { code: 'COMMAND_INVALID' });
+    return result;
+}

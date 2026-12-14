@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { scanSource, thrownCodes } from './error-catalog-scan.mjs';
+import { usesCode, usesName } from './forbidden-names.mjs';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+
+// Linha de base: códigos lançados que ainda não têm frase. Meta: zero. Nunca cresce; um código
+// novo precisa de frase no mesmo commit. Remova daqui ao escrever a frase (o teste cobra).
+const BASELINE_WITHOUT_PHRASE = [];
+// Frases sem origem conhecida: não pode crescer e deve ser reduzida quando corrigida.
+const BASELINE_ORPHANS = [];
+const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOENT|EACCES|EADDRINUSE|hash|digest|checksum|SHA|appId|adaptador|workspace|manifesto|exposes)\b|\b(?:engines\.node|exit-zero|http\.ready|artifact\.format|identificador\s+da\s+sessão)\b|\[object|\$\{|src\/|\.mjs\b/i;
+
+// Frases cujo código chega ao usuário sem passar por RunnerError/requireCondition literal (mapas,
+// tabelas, `reason`, códigos montados). O teste exige que cada um ainda exista no código de produção.
+const INDIRECT_CODES = [
+  'CONNECTION_REFUSED', 'DNS_FAILURE', 'TLS_FAILURE', // federation/probe.mjs
+  'CORE_EXITED', 'CORE_FAILURE', // electron/main.mjs
+  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', // infrastructure/deps-cache.mjs
+  'DISK_LOW', 'BRANCH_REMOTE_UNREACHABLE', 'BRANCH_REMOTE_ACCESS_DENIED', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // application/plan-session.mjs
+  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-runtime.mjs e toolchain-install.mjs
+  'SESSION_START_FAILED', // motivo de falha em application/start-session.mjs
+  'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em application/session.mjs
+  'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', // aviso do plano e do log em application/start-session.mjs
+  'NATIVE_BUILD_FAILED', 'NATIVE_UNRECOVERED_CAP_COPY', 'NATIVE_UNRECOVERED_DERIVED_DATA', 'NATIVE_UNRECOVERED_GRADLE',
+  'NATIVE_UNRECOVERED_JDK', 'NATIVE_REPAIR_PODS_INCOMPLETE', 'NATIVE_REPAIR_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS', 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', 'NATIVE_UNRECOVERED_PODS_REPO', 'NATIVE_UNRECOVERED_SDK_LICENSES',
+  'NATIVE_UNRECOVERED_SDK_PACKAGES', // domain/native-repair.mjs
+  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // infrastructure/registry.mjs
+  'REGISTRATION_INVALID', // application/catalog.mjs
+  'UPDATE_PREPARE_FAILED', // server.mjs
+  'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
+  'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em infrastructure/native/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
+  'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', // aviso do log de application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
+  'INSTALL_PLATFORM_MISMATCH', 'INSTALL_ARCH_INCOMPATIBLE', 'INSTALL_OS_TOO_OLD', 'INSTALL_IPA_ON_SIMULATOR', 'INSTALL_SIMULATOR_BUILD_ON_DEVICE', 'INSTALL_DEVICE_BUILD_ON_SIMULATOR', 'INSTALL_DEVICE_NOT_IN_PROFILE', // domain/install-compat.mjs (código devolvido por installProblem)
+  'INSTALL_FAILED', 'INSTALL_UNKNOWN', 'INSTALL_OPENED_AND_CLOSED', 'INSTALL_NOT_OPENED', 'INSTALL_OPEN_CANCELLED', 'INSTALL_CLEANUP_FAILED', // application/install-app.mjs e domain/install-operation.mjs (código gravado na operação, não lançado)
+  'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
+  'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em server.mjs
+  'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
+  'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs
+];
+
+async function productionSource() {
+  const files = [];
+  const walk = async (directory) => {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const name = path.join(directory, entry.name);
+      if (entry.isDirectory()) await walk(name);
+      else if (/\.(mjs|cjs|js)$/.test(entry.name) && !/\.test\.(mjs|cjs|js)$/.test(entry.name) && name !== path.join(root, 'src/domain/error-messages.mjs')) files.push(name);
+    }
+  };
+  await walk(path.join(root, 'src'));
+  await walk(path.join(root, 'electron'));
+  const literals = new Set();
+  for (const file of files) {
+    for (const code of scanSource(await readFile(file, 'utf8'), path.relative(root, file)).literals) literals.add(code);
+  }
+  return literals;
+}
+
+test('todo código lançado tem frase no catálogo (linha de base só diminui)', async () => {
+  const thrown = await thrownCodes(root);
+  const withoutPhrase = [...thrown.keys()].filter((code) => !Object.hasOwn(errorMessages, code)).sort();
+  assert.deepEqual(withoutPhrase, [...BASELINE_WITHOUT_PHRASE].sort(),
+    'Código lançado sem frase em src/domain/error-messages.mjs (ou frase nova ainda listada na linha de base).');
+});
+
+test('toda frase do catálogo tem quem a lance; códigos indiretos existem no código', async () => {
+  const thrown = await thrownCodes(root);
+  const source = await productionSource();
+  const orphans = Object.keys(errorMessages).filter((code) => !thrown.has(code) && !INDIRECT_CODES.includes(code)).sort();
+  assert.deepEqual(orphans, [...BASELINE_ORPHANS].sort(), 'Frase órfã nova ou já corrigida na linha de base.');
+  for (const code of INDIRECT_CODES) {
+    assert.ok(Object.hasOwn(errorMessages, code), `${code} está na lista de indiretos mas não tem frase`);
+    assert.ok(!thrown.has(code), `${code} agora é lançado direto: tire-o de INDIRECT_CODES`);
+    assert.ok(source.has(code), `${code} não aparece mais como literal no código de produção`);
+  }
+});
+
+test('scanner considera valores de erro, não comentários, condições ou chamadas homônimas', () => {
+  const source = `
+    // new RunnerError('COMMENT_FAKE')
+    const text = "new RunnerError('STRING_FAKE')";
+    new RunnerError (flag === 'CONDITION_FAKE' ? 'FIRST_ERROR' : (other ?? 'SECOND_ERROR'));
+    requireCondition(check('ARGUMENT_FAKE'), 'THIRD_ERROR');
+    invalid('UNRELATED_ERROR');
+    obj.requireCondition(false, 'METHOD_FAKE');
+    failure = 'UNRELATED_FAILURE';
+  `;
+  const result = scanSource(source, 'src/example.mjs');
+  assert.deepEqual([...result.thrown].sort(), ['FIRST_ERROR', 'SECOND_ERROR', 'THIRD_ERROR']);
+  assert.ok(!result.literals.has('COMMENT_FAKE'));
+  assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/infrastructure/process/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
+  assert.throws(() => scanSource('new RunnerError(', 'broken.mjs'), /Não foi possível analisar/);
+});
+
+test('o scanner enxerga os lançadores (guarda contra um teste que passa sem varrer nada)', async () => {
+  const thrown = await thrownCodes(root);
+  assert.ok(thrown.size > 200, `esperava mais de 200 códigos lançados, achei ${thrown.size}`);
+  for (const code of ['NATIVE_BUILD_TIMEOUT', 'GIT_ARCHIVE_UNSAFE', 'PRD_AUTHORIZATION_REQUIRED', 'DEVICE_BOOT_FAILED', 'LIVE_HASH_MISMATCH', 'STEP_TIMEOUT']) {
+    assert.ok(thrown.has(code), `${code} deveria ser detectado como lançado`);
+  }
+});
+
+test('frases seguem o padrão do produto: PT-BR, frase completa, sem jargão interno nem nome de cliente', () => {
+  for (const [code, message] of Object.entries(errorMessages)) {
+    assert.match(code, /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/, `chave inválida: ${code}`);
+    assert.equal(typeof message, 'string', code);
+    assert.match(message, /^[A-ZÀ-Ý]/, `${code}: comece com maiúscula`);
+    assert.match(message, /[.!]$/, `${code}: termine a frase com ponto`);
+    assert.ok(message.split(/\s+/).length >= 6, `${code}: frase curta demais para dizer o que fazer`);
+    assert.ok(message.length <= 360, `${code}: frase longa demais (${message.length})`);
+    assert.doesNotMatch(message, FORBIDDEN, `${code}: jargão interno na frase`);
+    assert.ok(!usesName(message) && !usesCode(message), `${code}: nome de cliente ou de projeto na frase`);
+  }
+});
+
+test('guardião de voz detecta cada termo e valor de schema solicitado', () => {
+  for (const term of ['hash', 'digest', 'checksum', 'SHA', 'appId', 'engines.node', 'adaptador', 'workspace', 'manifesto', 'exposes', 'identificador da sessão', 'exit-zero', 'http.ready', 'artifact.format']) {
+    assert.match(`Confira ${term}.`, FORBIDDEN, term);
+  }
+  assert.doesNotMatch('Confira o aplicativo e inicie a sessão de novo.', FORBIDDEN);
+});

@@ -1,0 +1,67 @@
+import { useState } from 'react';
+
+export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
+export type Frame = { function: string; url: string; line: number; column: number };
+export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number };
+
+const OPEN_DEPTH = 2;
+const PREVIEW_KEYS = 4;
+const PAGE = 100;
+type Structure = Extract<Node, { p: unknown }>;
+const isStructure = (node: Node): node is Structure => node !== null && typeof node === 'object' && !('$' in node);
+const title = (node: Structure) => '$a' in node ? `${node.$a}(${node.n})` : node.$o || 'Object';
+const preview = (node: Structure) => '$a' in node ? title(node) : `${title(node)} { ${node.p.slice(0, PREVIEW_KEYS).map(([key]) => key).join(', ')}${node.p.length > PREVIEW_KEYS ? ', …' : ''} }`;
+
+function Leaf({ node }: { node: Node }) {
+  if (node !== null && typeof node === 'object') return <span className="tree-atom">{(node as { $: string }).$}</span>;
+  return <span className="tree-value" data-type={node === null ? 'null' : typeof node}>{typeof node === 'string' ? JSON.stringify(node) : String(node)}</span>;
+}
+
+function Branch({ node, depth }: { node: Node; depth: number }) {
+  const [open, setOpen] = useState(depth < OPEN_DEPTH);
+  const [shown, setShown] = useState(PAGE);
+  if (!isStructure(node)) return <Leaf node={node} />;
+  const entries: [string, Node][] = '$a' in node ? node.p.map((item, at) => [String(at), item]) : node.p;
+  if (!entries.length) return <span className="tree-atom">{'$a' in node ? `${title(node)} []` : `${title(node)} {}`}</span>;
+  return <details className="tree" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{preview(node)}</summary>
+    {open && <ul>
+      {entries.slice(0, shown).map(([key, value], at) => <li key={`${key}-${at}`}><span className="tree-key">{key}</span>: <Branch node={value} depth={depth + 1} /></li>)}
+      {entries.length > shown && <li><button type="button" className="link" onClick={() => setShown(count => count + PAGE)}>Mostrar mais {Math.min(PAGE, entries.length - shown)} de {entries.length - shown}</button></li>}
+    </ul>}
+  </details>;
+}
+
+/** The console values as DevTools shows them: each object opens to its keys, and a limit that cut a value says so in the value. */
+export function ValueTree({ args }: { args: Node[] }) {
+  return <div className="value-tree" data-testid="value-tree">{args.map((node, at) => <div key={at}>{typeof node === 'string' ? node : <Branch node={node} depth={0} />}</div>)}</div>;
+}
+
+const toNode = (value: unknown): Node => Array.isArray(value) ? { $a: 'Array', n: value.length, p: value.map(toNode) }
+  : value !== null && typeof value === 'object' ? { $o: '', p: Object.entries(value).map(([key, item]) => [key, toNode(item)]) }
+  : value as Node;
+
+export function parseJsonNode(text: string): Node | null {
+  try { return toNode(JSON.parse(text)); } catch { return null; }
+}
+
+const toValue = (node: Node): unknown => node === null || typeof node !== 'object' ? node : '$' in node ? node.$ : '$a' in node ? node.p.map(toValue) : Object.fromEntries(node.p.map(([key, item]) => [key, toValue(item)]));
+
+export const argsAsJson = (args: Node[]) => JSON.stringify(args.length === 1 ? toValue(args[0]) : args.map(toValue), null, 2);
+
+export function JsonTree({ node }: { node: Node }) {
+  return <div className="value-tree" data-testid="json-tree">{typeof node === 'object' && node !== null ? <Branch node={node} depth={0} /> : <Leaf node={node} />}</div>;
+}
+
+export function StackTrace({ detail }: { detail: LogDetail }) {
+  const frames = detail.stack ?? [];
+  if (!frames.length && !detail.url) return null;
+  return <details className="stack-trace">
+    <summary>{frames.length ? 'Pilha de chamadas' : 'Origem'}{detail.url ? ` · ${detail.url}${detail.line ? `:${detail.line}` : ''}` : ''}</summary>
+    {frames.length > 0 && <ol>{frames.map((frame, at) => <li key={at}>{frame.function || '(anônima)'} <span className="tree-atom">{frame.url}:{frame.line}:{frame.column}</span></li>)}</ol>}
+  </details>;
+}
+
+/** The detail as plain text for Salvar logs: the call stack under the line. */
+export const detailAsText = (detail?: LogDetail) => (detail?.stack ?? []).map(frame => `    em ${frame.function || '(anônima)'} (${frame.url}:${frame.line}:${frame.column})`).join('\n')
+  || (detail?.url ? `    em ${detail.url}${detail.line ? `:${detail.line}` : ''}` : '');

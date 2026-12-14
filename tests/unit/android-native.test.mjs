@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createAndroidNative } from '../../src/infrastructure/control/android-native.mjs';
+import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { fuseWebView } from '../../src/domain/device-tree.mjs';
+
+const fixture = name => readFileSync(new URL(`../fixtures/uiautomator/${name}`, import.meta.url), 'utf8');
+const noSleep = async () => {};
+const webNode = (key, name, rect) => ({ key, role: 'button', name, rect, source: 'web', actions: ['tap'], children: [] });
+
+function device({ dump = fixture('webview.xml'), web, clock = { t: 0 } } = {}) {
+  const adbCalls = [], inputs = [];
+  const state = { dump };
+  const adb = async args => { adbCalls.push(args); if (args[0] === 'exec-out') return state.dump; if (args.includes('size')) return 'Physical size: 1080x2400\n'; return ''; };
+  const page = web ?? { observe: async () => ({ screen: { w: 1080, h: 2000, scale: 2.625 }, nodes: [webNode('7', 'Entrar', { x: 100, y: 120, w: 400, h: 100 })], loading: false }), calls: [],
+    async tap(entry) { this.calls.push(['tap', entry.key]); } };
+  const native = createAndroidNative({ adb, input: async action => { inputs.push(action); }, web: page, now: () => clock.t, sleep: noSleep });
+  return { adbCalls, inputs, state, page, native, clock, control: createDeviceControl({ native, web: page, platform: 'android', sleep: noSleep }) };
+}
+const refOf = (text, name) => text.match(new RegExp(`\\[(e\\d+)\\] \\w+ "${name}"`))[1];
+
+test('a página entra dentro do nó da WebView, na posição da tela, e o nativo que estava ali sai', async () => {
+  const { control } = device();
+  const seen = await control.observe();
+  assert.match(seen.text, /\[e\d+\] webview "Página" 0,296 1080x2000 native/);
+  assert.match(seen.text, /\n {2}\[e\d+\] button "Entrar" 100,416 400x100 web/);
+  assert.equal(seen.text.match(/"Entrar"/g).length, 1, 'sem duplicata do botão nativo de dentro da WebView');
+  assert.match(seen.text, /\[e\d+\] button "Menu"/);
+  assert.doesNotMatch(seen.text, /sem:/);
+});
+
+test('matemática web para tela: origem da WebView mais o retângulo da página, sem escala extra; sem WebView a página não é ancorada', () => {
+  const native = [{ role: 'webview', rect: { x: 40, y: 300, w: 1000, h: 1900 }, source: 'native', children: [{ role: 'button', rect: { x: 0, y: 0, w: 1, h: 1 }, children: [] }] }];
+  const web = [{ role: 'generic', rect: { x: 0, y: 0, w: 1000, h: 400 }, children: [{ role: 'link', rect: { x: 10, y: 20, w: 30, h: 40 }, children: [] }] }];
+  const fused = fuseWebView(native, web);
+  assert.deepEqual(fused.nodes[0].children[0].rect, { x: 40, y: 300, w: 1000, h: 400 });
+  assert.deepEqual(fused.nodes[0].children[0].children[0].rect, { x: 50, y: 320, w: 30, h: 40 });
+  assert.equal(fused.nodes[0].children.length, 1);
+  assert.deepEqual(fuseWebView([{ role: 'text', rect: { x: 0, y: 0, w: 1, h: 1 }, children: [] }], web).webview, false);
+  assert.deepEqual(fuseWebView(undefined, web), { nodes: web, placed: false, webview: false });
+  const two = [{ role: 'webview', rect: { x: 0, y: 0, w: 10, h: 10 }, children: [] }, { role: 'webview', rect: { x: 0, y: 100, w: 500, h: 500 }, children: [] }];
+  assert.equal(fuseWebView(two, web).nodes[1].children.length, 1, 'a maior WebView recebe a página');
+});
+
+test('refs ficam estáveis entre leituras e cada ação vai ao dono do ref', async () => {
+  const { control, inputs, page } = device();
+  const first = await control.observe();
+  const second = await control.observe();
+  assert.equal(refOf(first.text, 'Entrar'), refOf(second.text, 'Entrar'));
+  assert.equal(refOf(first.text, 'Menu'), refOf(second.text, 'Menu'));
+  await control.send('tap', { ref: refOf(second.text, 'Menu') });
+  assert.deepEqual(inputs, [{ action: 'tap', x: 540, y: 196 }]);
+  await control.send('tap', { ref: refOf(second.text, 'Entrar') });
+  assert.deepEqual(page.calls, [['tap', '7']]);
+  assert.equal(inputs.length, 1);
+});
+
+test('árvore nativa que não sai (tela nunca ociosa): a página segue, o motivo vai no cabeçalho e o adb não é chamado de novo logo em seguida', async () => {
+  const { control, adbCalls, clock, state } = device({ dump: fixture('idle.txt') });
+  const seen = await control.observe();
+  assert.match(seen.text, /sem: native\.tree \(a tela nunca fica parada/);
+  assert.match(seen.text, /web\.position/);
+  assert.match(seen.text, /\[e\d+\] button "Entrar" 100,120 400x100 web/);
+  const dumps = () => adbCalls.filter(args => args[0] === 'exec-out').length;
+  assert.equal(dumps(), 1);
+  await control.observe();
+  assert.equal(dumps(), 1, 'dentro da janela de espera não repete');
+  clock.t = 6000;
+  state.dump = fixture('webview.xml');
+  assert.doesNotMatch((await control.observe()).text, /native\.tree/);
+  assert.equal(dumps(), 2);
+});
+
+test('saída vazia tenta o segundo destino do dump; erro do adb vira NATIVE_TREE_UNAVAILABLE', async () => {
+  const targets = [];
+  const native = createAndroidNative({ adb: async args => { targets.push(args.at(-1)); return args.at(-1) === '/dev/stdout' ? fixture('home.xml') : ''; }, input: async () => {} });
+  assert.equal((await native.observe()).nodes.length, 1);
+  assert.deepEqual(targets.filter(target => target.startsWith('/dev/')), ['/dev/tty', '/dev/stdout']);
+  const dead = createAndroidNative({ adb: async () => { throw new Error('offline'); }, input: async () => {} });
+  await assert.rejects(dead.observe(), error => error.code === 'NATIVE_TREE_UNAVAILABLE');
+});
+
+test('WebView sem DOM legível: o nó diz o motivo e a página aparece como faltando', async () => {
+  const { control } = device({ web: { observe: async () => { throw Object.assign(new Error(), { code: 'WEBVIEW_NOT_DEBUGGABLE' }); } } });
+  const seen = await control.observe();
+  assert.match(seen.text, /webview "Página" .* opaque:sem DOM/);
+  assert.match(seen.text, /sem: web\.tree \(WEBVIEW_NOT_DEBUGGABLE\)/);
+});
+
+test('tela sem WebView não reclama de página que ela não tem', async () => {
+  const { control } = device({ dump: fixture('home.xml'), web: { observe: async () => { throw Object.assign(new Error(), { code: 'WEBVIEW_NOT_DEBUGGABLE' }); } } });
+  assert.doesNotMatch((await control.observe()).text, /sem:/);
+});
+
+test('source web lê só a página, sem pedir a árvore ao aparelho', async () => {
+  const { control, adbCalls } = device();
+  const seen = await control.observe({ source: ['web'], format: 'json' });
+  assert.equal(adbCalls.length, 0);
+  assert.deepEqual(seen.nodes.map(node => node.name), ['Entrar']);
+});
+
+test('rolar mostra o que está abaixo (dedo sobe, sem arremesso); deslizar segue o dedo; arrastar vai ao destino', async () => {
+  const { control, inputs } = device({ dump: fixture('home.xml') });
+  await control.observe();
+  await control.send('scroll', { direction: 'down', check: false });
+  await control.send('swipe', { direction: 'down', amount: 0.25, check: false });
+  await control.send('swipe', { at: { x: 5, y: 6 }, to: { x: 7, y: 8 }, durationMs: 90, check: false });
+  await control.send('drag', { at: { x: 100, y: 200 }, to: { x: 300, y: 400 }, check: false });
+  assert.deepEqual(inputs, [
+    { action: 'drag', x: 540, y: 1800, x2: 540, y2: 600 },
+    { action: 'swipe', x: 540, y: 900, x2: 540, y2: 1500 },
+    { action: 'swipe', x: 5, y: 6, x2: 7, y2: 8, durationMs: 90 },
+    { action: 'drag', x: 100, y: 200, x2: 300, y2: 400, durationMs: undefined },
+  ]);
+});
+
+test('digitar com ref foca o campo antes; campo já focado não leva toque; teclas vão como tecla', async () => {
+  const { control, inputs } = device({ dump: fixture('home.xml') });
+  const seen = await control.observe();
+  await control.send('type', { ref: refOf(seen.text, 'CPF'), text: '123', check: false });
+  assert.deepEqual(inputs, [{ action: 'text', text: '123' }]);
+  const senha = seen.text.match(/\[(e\d+)\] textbox "senha"/)[1];
+  await control.send('type', { ref: senha, text: 'x', check: false });
+  assert.deepEqual(inputs.slice(1), [{ action: 'tap', x: 540, y: 500 }, { action: 'text', text: 'x' }]);
+  await control.send('press', { key: 'home', check: false });
+  assert.deepEqual(inputs.at(-1), { action: 'key', key: 'home' });
+});
+
+test('capacidades do Android refletem o que existe', () => {
+  const { control } = device();
+  const { ops } = control.capabilities();
+  assert.equal(ops.tap.via, 'native+web');
+  assert.equal(ops.drag.via, 'native');
+  assert.match(ops.navigate.reason, /WebView/);
+  assert.equal(ops.screenshot.via, null);
+  assert.deepEqual([ops.observe.via, ops.observe.degraded], ['native+web', true]);
+});
+
+test('limpar apaga o tamanho do texto que o campo tem agora, lido na árvore, e não um número fixo', async () => {
+  const { control, inputs, state } = device({ dump: fixture('home.xml') });
+  const seen = await control.observe();
+  const senha = seen.text.match(/\[(e\d+)\] textbox "senha"/)[1];
+  await control.send('clear', { ref: senha, check: false });
+  assert.deepEqual(inputs.at(-1), { action: 'clear', length: 'segredo'.length });
+  state.dump = fixture('home.xml').replace('text="segredo"', 'text="uma frase bem mais longa que a lida antes"');
+  await control.send('clear', { ref: senha, check: false });
+  assert.deepEqual(inputs.at(-1), { action: 'clear', length: 'uma frase bem mais longa que a lida antes'.length });
+  state.dump = fixture('idle.txt');
+  await control.send('clear', { ref: senha, check: false });
+  assert.deepEqual(inputs.at(-1), { action: 'clear', length: 'segredo'.length }, 'sem a árvore agora, vale o que a última leitura viu');
+});
+
+test('digitar sem elemento vai ao campo da página que está em foco (acentos); sem campo da página vai ao teclado do aparelho', async () => {
+  const typed = [];
+  const page = { observe: async () => ({ screen: { w: 1, h: 1, scale: 1 }, nodes: [], loading: false }), editable: async () => page.focused, focused: true,
+    type: async (entry, args) => { typed.push([entry, args.text]); } };
+  const { control, inputs } = device({ web: page });
+  await control.send('type', { text: 'ação', check: false });
+  assert.deepEqual(typed, [[undefined, 'ação']]);
+  assert.equal(inputs.length, 0);
+  page.focused = false;
+  await control.send('type', { text: 'abc', check: false });
+  assert.deepEqual(inputs, [{ action: 'text', text: 'abc' }]);
+  page.editable = async () => { throw new Error('página fechada'); };
+  await control.send('type', { text: 'def', check: false });
+  assert.deepEqual(inputs.at(-1), { action: 'text', text: 'def' });
+});
+
+test('com o teclado na tela, a observação traz o nó do teclado (a árvore não o lista) e fechar o teclado manda Voltar', async () => {
+  const inputs = [];
+  const shown = 'InsetsSource id=3 type=ime frame=[0,1624][1080,2400] visibleFrame=[0,1624][1080,2400] visible=true';
+  const adb = async args => args.at(-1).startsWith('dumpsys') ? shown : fixture('home.xml');
+  const native = createAndroidNative({ adb, input: async action => { inputs.push(action); } });
+  const seen = await native.observe();
+  const keyboard = seen.nodes.find(node => node.role === 'keyboard');
+  assert.deepEqual(keyboard.rect, { x: 0, y: 1624, w: 1080, h: 776 });
+  await native.dismissKeyboard();
+  assert.deepEqual(inputs, [{ action: 'key', key: 'back' }]);
+  const down = createAndroidNative({ adb: async args => args.at(-1).startsWith('dumpsys') ? 'InsetsSource id=3 type=ime frame=[0,1624][1080,2400] visible=false' : fixture('home.xml'), input: async () => {} });
+  assert.equal((await down.observe()).nodes.some(node => node.role === 'keyboard'), false);
+});

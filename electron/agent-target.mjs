@@ -1,0 +1,78 @@
+// @ts-check
+import { randomUUID } from 'node:crypto';
+import { access, constants, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { GUI_PATH_DIRS } from '../src/infrastructure/adapters/angular-mfe-web.mjs';
+import { RunnerError } from '../src/domain/errors.mjs';
+import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
+import { resolveEngineEntry } from '../src/infrastructure/process/engine-entry.mjs';
+import { ownedPath, privateDirectory } from '../src/infrastructure/security/paths.mjs';
+import { managedBinDirs } from '../src/infrastructure/toolchains.mjs';
+
+const STALE_STAGE_MS = 60 * 60 * 1000;
+const launcherSource = entry => `const { main } = await import(${JSON.stringify(pathToFileURL(entry).href)});\nawait main(process.argv.slice(2));\n`;
+
+async function runtimeFolderOf(dataDir, entry) {
+  try {
+    const relative = path.relative(await realpath(path.join(dataDir, 'runtime')), await realpath(entry));
+    return relative.startsWith('..') || path.isAbsolute(relative) ? null : relative.split(path.sep)[0];
+  } catch { return null; }
+}
+
+
+/** Keeps the runtime this launcher serves and the one it served before (a running MCP may still load from it); removes the rest. */
+async function keepRuntimes(dataDir, current) {
+  const marker = await ownedPath(dataDir, 'bin/mcp-runtime');
+  const previous = (await readFile(marker, 'utf8').catch(() => '')).trim();
+  if (previous === current) return;
+  await writeFile(marker, current, { mode: 0o600 });
+  await pruneRuntimes(dataDir, new Set([current, previous].filter(Boolean)));
+}
+
+async function pruneRuntimes(dataDir, keep) {
+  const runtime = path.join(dataDir, 'runtime');
+  for (const name of await readdir(runtime).catch(() => [])) {
+    if (keep.has(name)) continue;
+    try {
+      const folder = await ownedPath(dataDir, `runtime/${name}`, { existing: true });
+      if (name.startsWith('.stage-') && Date.now() - (await stat(folder)).mtimeMs < STALE_STAGE_MS) continue;
+      await rm(folder, { recursive: true, force: true });
+    } catch { /* a folder in use or unreadable stays for the next update */ }
+  }
+}
+
+/** The newest Node the Runner itself downloaded: a computer with no Node of its own still has one for the agent. */
+export async function managedNode(dataDir, platform = process.platform) {
+  const versions = (await readdir(path.join(dataDir, 'runtimes')).catch(() => [])).filter(name => /^v\d+\.\d+\.\d+$/.test(name))
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+  for (const version of versions) {
+    const file = platform === 'win32' ? path.join(dataDir, 'runtimes', version, 'node.exe') : path.join(dataDir, 'runtimes', version, 'bin/node');
+    if (await access(file, platform === 'win32' ? constants.F_OK : constants.X_OK).then(() => true, () => false)) return file;
+  }
+  return null;
+}
+
+/**
+ * The command an agent runs for the Runner's MCP server: a real Node binary and a launcher at a path that never
+ * changes; the launcher forwards to the current CLI entry, so the registration survives every update.
+ */
+export async function resolveAgentTarget({ dataDir, resolveNode = resolveBinary, resolveEntry = resolveEngineEntry }) {
+  const command = await resolveNode('node', { extraDirs: [...GUI_PATH_DIRS, ...managedBinDirs] }).catch(async () => {
+    const managed = await managedNode(dataDir);
+    if (!managed) throw new RunnerError('AGENT_NODE_MISSING');
+    return managed;
+  });
+  const entry = await resolveEntry(new URL('../src/cli.mjs', import.meta.url), { root: dataDir });
+  await privateDirectory(dataDir, 'bin');
+  const launcher = await ownedPath(dataDir, 'bin/mcp.mjs');
+  const source = launcherSource(entry);
+  if (await readFile(launcher, 'utf8').catch(() => null) !== source) {
+    const temporary = await ownedPath(dataDir, `bin/.mcp-${randomUUID()}.tmp`);
+    try { await writeFile(temporary, source, { flag: 'wx', mode: 0o600 }); await rename(temporary, launcher); }
+    finally { await rm(temporary, { force: true }); }
+  }
+  const current = await runtimeFolderOf(dataDir, entry);
+  if (current) await keepRuntimes(dataDir, current).catch(() => {});
+  return { command, args: [launcher, 'mcp'], env: { MR_DATA_DIR: dataDir } };
+}

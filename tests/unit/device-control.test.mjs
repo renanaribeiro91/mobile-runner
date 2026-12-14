@@ -1,0 +1,301 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
+import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { fixture } from '../helpers.mjs';
+
+const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });
+const screen = { w: 400, h: 800, scale: 1 };
+const node = (key, role, name, at, extra = {}) => ({ key, role, name, rect: at, source: 'web', actions: ['tap'], ...extra });
+const noSleep = async () => {};
+
+/** A page that records what it was asked to do; `scene` is what observe returns and may change between calls. */
+function fakeAdapter(scene, extra = {}) {
+  const calls = [];
+  const adapter = { calls, scene, observe: async () => ({ screen, nodes: adapter.scene(), loading: adapter.loading }), ...extra };
+  for (const op of ['tap', 'type', 'scroll', 'navigate', 'press']) adapter[op] ??= async (entry, args) => { calls.push([op, entry?.key, args]); };
+  return adapter;
+}
+const login = () => [node('1', 'button', 'Entrar', rect(10, 100)), node('2', 'textbox', 'CPF', rect(10, 200), { actions: ['type'], state: { secure: false } })];
+
+test('capacidades saem dos métodos que o adaptador tem, com o motivo do que falta e do que é limitado', () => {
+  const web = fakeAdapter(login, { degraded: { press: 'Início não existe no navegador.' }, unsupported: { swipe: 'Gestos de dedo não existem aqui.' } });
+  const { ops, platform, state } = createDeviceControl({ web, platform: 'web' }).capabilities();
+  assert.deepEqual([platform, state], ['web', 'ready']);
+  assert.deepEqual(ops.tap, { via: 'web' });
+  assert.deepEqual(ops.press, { via: 'web', degraded: true, reason: 'Início não existe no navegador.' });
+  assert.deepEqual(ops.swipe, { via: null, reason: 'Gestos de dedo não existem aqui.' });
+  assert.equal(ops.drag.via, null);
+  const both = createDeviceControl({ native: fakeAdapter(login), web }).capabilities();
+  assert.equal(both.ops.tap.via, 'native+web');
+});
+
+test('operação sem método é Unsupported com o motivo, nunca emulada', async () => {
+  const control = createDeviceControl({ web: fakeAdapter(login, { unsupported: { swipe: 'Gestos de dedo não existem aqui.' } }), sleep: noSleep });
+  await control.observe();
+  await assert.rejects(control.send('swipe', { direction: 'up' }), error => error.code === 'OPERATION_UNSUPPORTED' && error.details.reason === 'Gestos de dedo não existem aqui.');
+  const bare = createDeviceControl({});
+  await assert.rejects(bare.observe(), error => error.code === 'OPERATION_UNSUPPORTED');
+});
+
+test('observe devolve o texto compacto com o cabeçalho e age pelo ref, na fonte dona dele', async () => {
+  const web = fakeAdapter(login);
+  const native = fakeAdapter(() => [{ ...node(undefined, 'button', 'Voltar', rect(0, 0)), source: 'native', id: 'back', cls: 'Button' }]);
+  const control = createDeviceControl({ native, web, platform: 'android', sleep: noSleep });
+  const seen = await control.observe();
+  assert.match(seen.text, /^obs 1 · android · 400x800 · 3 nós\n/);
+  assert.match(seen.text, /\[e\d+\] button "Entrar" 10,100 100x40 web/);
+  const entrar = seen.text.match(/\[(e\d+)\] button "Entrar"/)[1];
+  const voltar = seen.text.match(/\[(e\d+)\] button "Voltar"/)[1];
+  await control.send('tap', { ref: entrar });
+  await control.send('tap', { ref: voltar });
+  assert.deepEqual(web.calls.map(call => call[0]), ['tap']);
+  assert.deepEqual(native.calls.map(call => call[0]), ['tap']);
+  const only = await control.observe({ source: ['web'], format: 'json' });
+  assert.deepEqual(only.nodes.map(item => item.name), ['Entrar', 'CPF']);
+});
+
+test('ref morto ou de outra leitura vira STALE_REF', async () => {
+  let page = login;
+  const web = fakeAdapter(() => page());
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  await assert.rejects(control.send('tap', { ref: 'e99' }), { code: 'STALE_REF' });
+  page = () => [node('2', 'textbox', 'CPF', rect(10, 200), { actions: ['type'] })];
+  await control.observe();
+  await assert.rejects(control.send('tap', { ref: 'e1' }), { code: 'STALE_REF' });
+  await assert.rejects(control.send('type', { ref: 'e2', obs: 1, text: 'x' }), { code: 'STALE_REF' });
+  assert.equal((await control.send('type', { ref: 'e2', obs: 2, text: 'x' })).ok, true);
+  await assert.rejects(control.observe({ root: 'e1' }), { code: 'STALE_REF' });
+});
+
+test('ações de um mesmo aparelho andam em fila, uma de cada vez', async () => {
+  const order = [];
+  const web = fakeAdapter(login, {
+    tap: async (_entry, args) => { order.push(`começa ${args.n}`); await new Promise(resolve => setTimeout(resolve, 20)); order.push(`termina ${args.n}`); },
+  });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  await Promise.all([control.send('tap', { ref: 'e1', n: 1 }), control.send('tap', { ref: 'e1', n: 2 })]);
+  assert.deepEqual(order, ['começa 1', 'termina 1', 'começa 2', 'termina 2']);
+});
+
+test('digitar em campo seguro de tela do sistema é proibido; em campo seguro do app é permitido', async () => {
+  const typed = [];
+  const web = fakeAdapter(() => [node('1', 'textbox', 'Senha do aparelho', rect(0, 0), { state: { secure: true, system: true } }), node('2', 'textbox', 'Senha', rect(0, 50), { state: { secure: true } })], { type: async (_entry, args) => { typed.push(args.text); } });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  await assert.rejects(control.send('type', { ref: 'e1', text: '1234' }), { code: 'FORBIDDEN_TARGET' });
+  await control.send('type', { ref: 'e2', text: 'login-de-teste' });
+  assert.deepEqual(typed, ['login-de-teste']);
+});
+
+test('cada mudança deixa uma linha de atividade; digitado e parâmetros de endereço não entram', async () => {
+  const events = [];
+  const web = fakeAdapter(login);
+  const clock = (() => { let t = 1000; return () => (t += 5); })();
+  const control = createDeviceControl({ web, log: async event => { events.push(event); }, sleep: noSleep, now: clock });
+  await control.observe();
+  await control.send('tap', { ref: 'e1' });
+  await control.send('type', { ref: 'e2', text: '12345678900' });
+  await control.send('navigate', { url: 'https://app.test/consultas?token=abc' });
+  await control.send('scroll', { direction: 'down' });
+  assert.deepEqual(events.map(event => event.message), ['Tocou em "Entrar"', 'Digitou no campo CPF', 'Abriu /consultas', 'Rolou para baixo']);
+  assert.deepEqual(events[0].detail.target, { ref: 'e1', role: 'button', label: 'Entrar', rect: rect(10, 100) });
+  assert.deepEqual(events[0].detail.screen, { w: 400, h: 800 });
+  assert.equal(events[2].detail.url, 'https://app.test/consultas');
+  assert.ok(events.every(event => event.channel === 'activity' && event.detail.ok === true && Number.isInteger(event.detail.ms)));
+  assert.doesNotMatch(JSON.stringify(events), /12345678900|token=abc/);
+  const failing = createDeviceControl({ web: fakeAdapter(login, { tap: async () => { throw Object.assign(new Error(), { code: 'ELEMENT_NOT_ACTIONABLE' }); } }), log: async event => { events.push(event); }, sleep: noSleep });
+  await failing.observe();
+  await assert.rejects(failing.send('tap', { ref: 'e1' }), { code: 'ELEMENT_NOT_ACTIONABLE' });
+  assert.deepEqual([events.at(-1).severity, events.at(-1).detail.ok], ['warn', false]);
+  const before = events.length;
+  await control.observe();
+  assert.equal(events.length, before, 'observar não muda nada e não vira atividade');
+});
+
+test('a linha de atividade passa pelo esquema real do log da sessão', async t => {
+  const root = await fixture(t);
+  const store = createLogStore({ sessionRoot: root, sessionId: 'sessao-1' });
+  const control = createDeviceControl({ web: fakeAdapter(login), log: event => store.append(event), sleep: noSleep });
+  await control.observe();
+  await control.send('tap', { ref: 'e1' });
+  await control.send('navigate', { url: 'https://app.test/a?b=1' });
+  const [tap, navigate] = await store.query({ channel: 'activity' });
+  assert.equal(tap.message, 'Tocou em "Entrar"');
+  assert.equal(navigate.detail.url, 'https://app.test/a');
+  await assert.rejects(store.append({ channel: 'activity', severity: 'info', message: 'x', ts: new Date().toISOString() }), { code: 'LOG_RECORD_INVALID' });
+  await assert.rejects(store.append({ channel: 'activity', severity: 'info', message: 'x', ts: new Date().toISOString(), detail: { verb: 'tap', ok: true, ms: 1, text: 'vazou' } }), { code: 'LOG_RECORD_INVALID' });
+  await store.close();
+});
+
+test('rolar até o texto: acha, para no fim do conteúdo ou no limite', async () => {
+  const pages = ['Início', 'Meio', 'Fim'];
+  const make = (reach) => {
+    let at = 0;
+    const adapter = fakeAdapter(() => [node('t', 'text', reach(at), rect(10, 400))], { scroll: async () => { at = Math.min(at + 1, pages.length - 1); } });
+    return createDeviceControl({ web: adapter, sleep: noSleep });
+  };
+  assert.deepEqual(await make(at => pages[at]).send('scroll', { direction: 'down', until: { text: 'fim' } }).then(({ motivo, rolagens }) => ({ motivo, rolagens })), { motivo: 'ACHADO', rolagens: 2 });
+  assert.equal((await make(at => pages[at]).send('scroll', { direction: 'down', until: { text: 'inexistente' }, maxScrolls: 20 })).motivo, 'FIM_DO_CONTEUDO');
+  let n = 0;
+  const endless = createDeviceControl({ web: fakeAdapter(() => [node('t', 'text', `linha ${n}`, rect(10, 400))], { scroll: async () => { n++; } }), sleep: noSleep });
+  assert.equal((await endless.send('scroll', { direction: 'down', until: { text: 'x' }, maxScrolls: 3 })).motivo, 'LIMITE');
+});
+
+test('esperar: acha o texto, espera sumir, exige tela parada e carregada, e no tempo esgotado devolve a última leitura', async () => {
+  let t = 0; let step = 0;
+  const clock = { now: () => t, sleep: async ms => { t += ms; step++; } };
+  const web = fakeAdapter(() => step >= 2 ? [node('1', 'button', 'Pronto', rect(0, 100))] : [node('9', 'text', 'Carregando', rect(0, 100))]);
+  const control = createDeviceControl({ web, ...clock });
+  assert.deepEqual(await control.wait({ for: { text: 'pronto' }, timeoutMs: 5000, intervalMs: 500 }), { ok: true, achado: 'button "Pronto"' });
+  step = 0;
+  assert.equal((await control.wait({ for: { text: 'Carregando', gone: true }, intervalMs: 500 })).ok, true);
+  const late = await control.wait({ for: { text: 'nunca' }, timeoutMs: 1000, intervalMs: 500 });
+  assert.deepEqual([late.ok, late.motivo], [false, 'TIMEOUT']);
+  assert.match(late.resumo, /Pronto/);
+  step = 5; web.loading = true;
+  assert.equal((await control.wait({ for: { idle: true }, timeoutMs: 1500, intervalMs: 500 })).ok, false, 'página ainda carregando não é parada');
+  web.loading = false;
+  assert.equal((await control.wait({ for: { idle: true }, timeoutMs: 1500, intervalMs: 500 })).ok, true);
+  assert.throws(() => control.wait({ for: {} }), { code: 'ARGUMENT_INVALID' });
+});
+
+test('pedido destrutivo do agente chega à pessoa: o código só vale depois do sim, nunca depois do não, vale uma vez, expira e o mesmo pedido não vira dois', async () => {
+  const removed = [], asked = [];
+  let clock = 0;
+  const operations = { via: 'adb', appId: 'app.exemplo', 'app.uninstall': { run: async params => { removed.push(params.app); } } };
+  const control = createDeviceControl({ web: fakeAdapter(login), operations, sleep: noSleep, now: () => clock, ask: request => asked.push(request), newToken: (() => { let n = 0; return () => `cod-${++n}`; })() });
+  const uninstall = (/** @type {any} */ extra = {}) => control.operate('app', 'uninstall', { params: {}, ...extra });
+  const first = await uninstall().catch(error => error);
+  assert.equal(first.code, 'CONFIRMATION_REQUIRED');
+  assert.match(first.details.reason, /cod-1/);
+  await uninstall().catch(() => {});
+  assert.deepEqual(asked, [{ id: 'cod-1', op: 'uninstall', app: 'app.exemplo' }, { id: 'cod-1', op: 'uninstall', app: 'app.exemplo' }], 'a mesma pergunta volta à janela com o mesmo código');
+  await assert.rejects(uninstall({ confirm: 'cod-1' }), { code: 'CONFIRMATION_REQUIRED' }, 'sem o sim da pessoa o código não vale');
+  assert.equal(removed.length, 0);
+  assert.deepEqual(control.deny('cod-1'), { granted: false });
+  assert.throws(() => control.grant('cod-1'), { code: 'ARGUMENT_INVALID' });
+  await uninstall().catch(() => {});
+  assert.equal(asked.at(-1).id, 'cod-2');
+  assert.deepEqual(control.grant('cod-2'), { granted: true });
+  await assert.rejects(uninstall({ params: { app: 'outro.app' }, confirm: 'cod-2' }), { code: 'CONFIRMATION_REQUIRED' });
+  await uninstall({ confirm: 'cod-2' });
+  assert.deepEqual(removed, ['app.exemplo']);
+  await assert.rejects(uninstall({ confirm: 'cod-2' }), { code: 'CONFIRMATION_REQUIRED' }, 'o código vale uma vez');
+  await uninstall().catch(() => {});
+  control.grant(asked.at(-1).id);
+  clock += 2 * 60 * 1000 + 1;
+  await assert.rejects(uninstall({ confirm: asked.at(-1).id }), { code: 'CONFIRMATION_REQUIRED' }, 'depois de dois minutos o sim não vale mais');
+  assert.equal(removed.length, 1);
+});
+
+test('operação do aparelho que apaga dados pede à pessoa pelo app da sessão; o que a pessoa faz na tela não entra na atividade do agente', async () => {
+  const asked = [], events = [], cleared = [];
+  const operations = { via: 'adb', appId: 'br.com.banco', 'app.clear_data': { run: async params => { cleared.push(params.app); } } };
+  const control = createDeviceControl({ web: fakeAdapter(login), operations, sleep: noSleep, ask: request => asked.push(request), log: async event => { events.push(event); }, newToken: () => 'cod-9' });
+  await assert.rejects(control.operate('app', 'clear_data', { params: {} }), { code: 'CONFIRMATION_REQUIRED' });
+  assert.deepEqual(asked, [{ id: 'cod-9', op: 'clear_data', app: 'br.com.banco' }]);
+  control.grant('cod-9');
+  await control.operate('app', 'clear_data', { params: {}, confirm: 'cod-9' });
+  assert.deepEqual(cleared, ['br.com.banco']);
+  assert.equal(events.length, 1);
+  await assert.rejects(control.operate('app', 'clear_data', { params: {} }, { by: 'person' }), { code: 'CONFIRMATION_REQUIRED' });
+  control.grant(asked.at(-1).id);
+  await control.operate('app', 'clear_data', { params: {}, confirm: asked.at(-1).id }, { by: 'person' });
+  await control.observe();
+  await control.send('tap', { at: { x: 5, y: 6 } }, { by: 'person' });
+  assert.equal(events.length, 1, 'toque e operação da pessoa não viram linha do agente');
+});
+
+test('o toque do agente por ponto leva o ponto na atividade para a tela realçar; o toque num elemento leva o retângulo dele', async () => {
+  const events = [];
+  const control = createDeviceControl({ web: fakeAdapter(login), sleep: noSleep, log: async event => { events.push(event); } });
+  await control.observe();
+  await control.send('tap', { at: { x: 40, y: 50 }, check: false });
+  await control.send('tap', { ref: 'e1', check: false });
+  assert.deepEqual(events[0].detail.at, { x: 40, y: 50 });
+  assert.equal(events[0].detail.target, undefined);
+  assert.deepEqual(events[1].detail.target.rect, rect(10, 100));
+  assert.equal(events[1].detail.at, undefined);
+});
+
+test('capacidades dizem por que o controle não está pronto, o que o modo limitado perde e quando ele está aberto na rede', () => {
+  const native = { ...fakeAdapter(login), state: () => 'blocked', problem: () => 'IOS_DEVICE_USB_REQUIRED', reason: () => 'iPhone fora do alcance', fallbackCode: () => 'WDA_NO_SIGNING_TEAM', openOnNetwork: () => true, mode: () => 'mirroring' };
+  const seen = createDeviceControl({ native, platform: 'ios' }).capabilities();
+  assert.deepEqual([seen.state, seen.code, seen.reason, seen.modeCode, seen.openOnNetwork, seen.mode], ['blocked', 'IOS_DEVICE_USB_REQUIRED', 'iPhone fora do alcance', 'WDA_NO_SIGNING_TEAM', true, 'mirroring']);
+  const ready = createDeviceControl({ native: { ...fakeAdapter(login), state: () => 'ready' }, platform: 'ios' }).capabilities();
+  assert.deepEqual(['code', 'reason', 'modeCode', 'openOnNetwork'].map(key => key in ready), [false, false, false, false]);
+});
+
+test('digitar sem a árvore mudar não afirma "não mudou" (o texto pode estar onde a leitura não alcança); tocar sem mudar afirma', async () => {
+  const web = fakeAdapter(login);
+  const control = createDeviceControl({ web, platform: 'android', sleep: noSleep });
+  const seen = await control.observe();
+  const cpf = seen.text.match(/\[(e\d+)\] textbox "CPF"/)[1];
+  const entrar = seen.text.match(/\[(e\d+)\] button "Entrar"/)[1];
+  assert.equal('mudou' in await control.send('type', { ref: cpf, text: '1' }), false);
+  assert.equal((await control.send('tap', { ref: entrar })).mudou, false);
+});
+
+/** A login screen with the keyboard up over the bottom: `open` is whether the keyboard is on screen now, and the button sits under it until it goes away. */
+function keyboardScene(state) {
+  const scene = () => [node('f', 'textbox', 'Senha', rect(10, 300, 300, 40), { actions: ['type'], source: 'native' }), node('t', 'text', 'Bem-vindo', rect(10, 20, 200, 30), { actions: [], source: 'native' }),
+    node('b', 'button', 'Acessar', state.open ? rect(10, 520, 300, 40) : rect(10, 400, 300, 40), { source: 'native' }),
+    ...(state.open ? [node('k', 'keyboard', 'Teclado', rect(0, 500, 400, 300), { actions: [], source: 'native' })] : [])];
+  return scene;
+}
+
+test('o toque no que o teclado cobre fecha o teclado, lê o elemento de novo e toca onde ele está agora', async () => {
+  const state = { open: true, dismissed: 0 };
+  const native = fakeAdapter(keyboardScene(state), { dismissKeyboard: async () => { state.dismissed++; state.open = false; } });
+  const control = createDeviceControl({ native, platform: 'ios', sleep: noSleep });
+  const seen = await control.observe({ format: 'json' });
+  const button = seen.nodes.find(item => item.name === 'Acessar');
+  await control.send('tap', { ref: button.ref, obs: seen.obs });
+  assert.equal(state.dismissed, 1);
+  const [, key, args] = native.calls.at(-1);
+  assert.equal(key, 'b');
+  assert.equal(native.calls.filter(call => call[0] === 'tap').length, 1, 'um toque só, no botão');
+});
+
+test('sem jeito de fechar o teclado pela plataforma, toca num ponto inerte da página; se o elemento segue coberto, recusa e não toca em nada', async () => {
+  const state = { open: true };
+  const inertTapped = [];
+  const native = fakeAdapter(keyboardScene(state), { tap: async (entry) => { if (entry.key === 't') { inertTapped.push(entry.key); state.open = false; } else inertTapped.push(`outro:${entry.key}`); } });
+  const control = createDeviceControl({ native, platform: 'ios', sleep: noSleep });
+  const seen = await control.observe({ format: 'json' });
+  await control.send('tap', { ref: seen.nodes.find(item => item.name === 'Acessar').ref, obs: seen.obs });
+  assert.deepEqual(inertTapped, ['t', 'outro:b']);
+  const stuck = { open: true };
+  const calls = [];
+  const never = fakeAdapter(keyboardScene(stuck), { tap: async entry => { calls.push(entry.key); } });
+  const refused = createDeviceControl({ native: never, platform: 'ios', sleep: noSleep });
+  const view = await refused.observe({ format: 'json' });
+  await assert.rejects(refused.send('tap', { ref: view.nodes.find(item => item.name === 'Acessar').ref, obs: view.obs }), { code: 'TARGET_COVERED' });
+  assert.ok(!calls.includes('b'), 'o botão não foi tocado');
+});
+
+test('elemento que o teclado não cobre é tocado direto, sem fechar nada', async () => {
+  const state = { open: true, dismissed: 0 };
+  const native = fakeAdapter(keyboardScene(state), { dismissKeyboard: async () => { state.dismissed++; } });
+  const control = createDeviceControl({ native, platform: 'ios', sleep: noSleep });
+  const seen = await control.observe({ format: 'json' });
+  await control.send('tap', { ref: seen.nodes.find(item => item.name === 'Bem-vindo').ref, obs: seen.obs });
+  assert.equal(state.dismissed, 0);
+});
+
+test('a página que se move quando o teclado abre: o toque vai para onde o elemento está agora, não para onde estava na última leitura', async () => {
+  const state = { open: false };
+  const scene = () => [node('b', 'button', 'Acessar', state.open ? rect(10, 200, 300, 40) : rect(10, 400, 300, 40), { source: 'native' }),
+    node('o', 'button', 'Outro', state.open ? rect(10, 400, 300, 40) : rect(10, 600, 300, 40), { source: 'native' }),
+    ...(state.open ? [node('k', 'keyboard', 'Teclado', rect(0, 600, 400, 200), { actions: [], source: 'native' })] : [])];
+  const placesTapped = [];
+  const native = fakeAdapter(scene, { tap: async entry => { placesTapped.push([entry.key, entry.rect.y]); } });
+  const control = createDeviceControl({ native, platform: 'android', sleep: noSleep });
+  const seen = await control.observe({ format: 'json' });
+  state.open = true;
+  await control.send('tap', { ref: seen.nodes.find(item => item.name === 'Acessar').ref, obs: seen.obs });
+  assert.deepEqual(placesTapped, [['b', 200]]);
+});

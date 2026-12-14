@@ -1,0 +1,18 @@
+import { labels as L } from '../lib/labels.mjs';
+import { runScene } from '../lib/scene.mjs';
+import { requireAndroid } from '../lib/env.mjs';
+import { addProject, waitForSession, planAndStart, registerProject, startSession } from '../lib/flows.mjs';
+
+export default {
+  id: '04', name: 'aparelho', title: 'Rodar no aparelho',
+  run: async opts => {
+    const devices = await requireAndroid(); // PULADA se não houver adb/dispositivo
+    return runScene({ ...opts, id: '04', name: 'aparelho', title: 'Rodar no aparelho' }, async ctx => {
+      ctx.report.androidDevices = devices.length;
+      await ctx.step('Preparação: cadastrar o projeto público', async page => { await registerProject(ctx); await addProject(page); });
+      await ctx.step(L.captions.s4a + ' / ' + L.captions.s4b, page => planAndStart(page, { platform: L.newSession.platformAndroid }));
+      await ctx.step(L.captions.s4b, page => startSession(page, { platform: L.newSession.platformAndroid }));
+      await ctx.step(L.captions.s4c, page => waitForSession(page, page.getByText(L.sessions.running), 900000));
+    });
+  },
+};

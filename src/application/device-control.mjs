@@ -1,0 +1,288 @@
+// @ts-check
+import { randomUUID } from 'node:crypto';
+import { RunnerError } from '../domain/errors.mjs';
+import { createApprovals } from './approvals.mjs';
+import { CONTROL_PREPARE_MS, PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
+import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
+import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
+
+/** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
+export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
+const CHANGING = new Set(OPS.filter(op => !['observe', 'screenshot'].includes(op)));
+// Typed text often lives where the tree cannot read it (closed shadow roots, secure fields): an unchanged tree does not prove nothing happened.
+const TEXT_OPS = new Set(['type', 'clear']);
+const SESSION_SOURCES = { web: 'web', native: 'native', ocr: 'native' };
+const MAX_SCROLLS = 30;
+const SIGNATURE_SCOPE = { scope: 'viewport' };
+// A touch lands at the centre of its element: when the on-screen keyboard is drawn over that point the touch would press a key instead.
+const TOUCHES = new Set(['tap', 'long_press', 'type', 'clear']);
+const KEYBOARD_SETTLE_MS = 500;
+const INERT_ROLES = new Set(['img', 'heading', 'text']);
+const centreOf = (/** @type {{ x: number, y: number, w: number, h: number }} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+const within = (/** @type {{ x: number, y: number }} */ point, /** @type {{ x: number, y: number, w: number, h: number }} */ rect) => point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
+const keyboardOf = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => node.role === 'keyboard' && node.rect);
+
+/** Opening the app again is closing it and opening it, on every platform: the tables have no op of their own for it, and a table that cannot close the app says why for it too. */
+const operationOf = (/** @type {any} */ operations, /** @type {string} */ key) => key !== 'app.relaunch' ? operations?.[key]
+  : typeof operations?.['app.terminate']?.run === 'function' && typeof operations?.['app.launch']?.run === 'function'
+    ? { run: async (/** @type {any} */ params) => { await operations['app.terminate'].run(params); await operations['app.launch'].run(params); } }
+    : operations?.['app.terminate'];
+
+const unsupported = (/** @type {string} */ reason) => new RunnerError('OPERATION_UNSUPPORTED', { reason });
+
+/**
+ * The port an agent and the window share to see and drive one session's device: one queue so gestures never interleave, stable refs, what is supported
+ * and why not, the person's approval of destructive ops and the activity line each change leaves in the session log.
+ * An adapter is `{ [op](entry, args), observe(options) → { screen, nodes, loading? }, unsupported?, degraded?, state?(), url?() }`; `entry` is what the last observation recorded for `args.ref`.
+ * `operations` changes the device's own state: `{ via, appId?, [kind.op]: { run(params), degraded? } | { unsupported } }`.
+ * A destructive op waits for the person: `ask({ id, op, app })` tells the window, `grant(id)` is their yes (the code the agent repeats the op with) and `deny(id)` the no.
+ * @param {{ native?: any, web?: any, operations?: any, log?: (event: any) => Promise<any>, ask?: (request: { id: string, op: string, app?: string }) => void, platform?: string, prepareMs?: number, now?: () => number, sleep?: (ms: number) => Promise<void>, newToken?: () => string }} deps
+ */
+export function createDeviceControl({ native, web, operations, log, ask, platform = web && !native ? 'web' : 'device', prepareMs = CONTROL_PREPARE_MS, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), newToken = randomUUID }) {
+  const adapters = { native, web };
+  const table = createRefTable();
+  /** @type {Promise<unknown>} */
+  let queue = Promise.resolve();
+  const approvals = createApprovals({ ask, now, newToken });
+  /** @type {{ w: number, h: number } | undefined} */
+  let lastScreen;
+  /** @type {number | undefined} */
+  let preparingSince;
+
+  const enqueue = (/** @type {() => Promise<any>} */ work) => {
+    const run = queue.then(work, work);
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  const present = () => /** @type {[string, any][]} */ (Object.entries(adapters).filter(([, adapter]) => adapter));
+
+  function capabilities() {
+    /** @type {Record<string, any>} */
+    const ops = {};
+    for (const op of OPS) {
+      const via = present().filter(([, adapter]) => typeof adapter[op] === 'function');
+      if (!via.length) {
+        const reason = present().map(([, adapter]) => adapter.unsupported?.[op]).find(Boolean) ?? 'Nenhuma das fontes desta sessão implementa esta operação.';
+        ops[op] = { via: null, reason };
+        continue;
+      }
+      const degraded = via.map(([, adapter]) => adapter.degraded?.[op]).find(Boolean);
+      ops[op] = { via: via.map(([name]) => name).join('+'), ...(degraded ? { degraded: true, reason: degraded } : {}) };
+    }
+    /** @type {Record<string, any>} */
+    const changes = {};
+    for (const key of allOpKeys()) {
+      const entry = operationOf(operations, key);
+      changes[key] = typeof entry?.run === 'function' ? { via: operations.via, ...(entry.degraded ? { degraded: true, reason: entry.degraded } : {}) }
+        : { via: null, reason: entry?.unsupported ?? 'Nenhuma das fontes desta sessão implementa esta operação.' };
+    }
+    let state = present().map(([, adapter]) => adapter.state?.()).find(Boolean) ?? 'ready';
+    if (state === 'preparing') {
+      preparingSince ??= now();
+      if (now() - preparingSince >= prepareMs) state = 'failed';
+    } else preparingSince = undefined;
+    const mode = present().map(([, adapter]) => adapter.mode?.()).find(Boolean);
+    const fallback = present().map(([, adapter]) => adapter.fallback?.()).find(Boolean);
+    const problem = PROBLEM_STATES.has(state);
+    const code = state === 'failed' ? 'CONTROL_NOT_READY' : problem ? present().map(([, adapter]) => adapter.problem?.()).find(Boolean) : undefined;
+    const reason = problem || state === 'failed' ? present().map(([, adapter]) => adapter.reason?.()).find(Boolean) : undefined;
+    const action = controlAction(state);
+    const modeCode = present().map(([, adapter]) => adapter.fallbackCode?.()).find(Boolean);
+    const openOnNetwork = present().some(([, adapter]) => adapter.openOnNetwork?.() === true);
+    return { platform, state, ...(code ? { code } : {}), ...(reason ? { reason } : {}), ...(action ? { action } : {}), ...(mode ? { mode } : {}), ...(fallback ? { modeReason: fallback } : {}), ...(modeCode ? { modeCode } : {}), ...(openOnNetwork ? { openOnNetwork } : {}), ops, operations: changes };
+  }
+
+  /** The adapter that handles an op: the one that owns the ref, else the page for navigation, else the device first. */
+  function route(/** @type {string} */ op, /** @type {any} */ entry) {
+    const named = entry ? SESSION_SOURCES[/** @type {keyof typeof SESSION_SOURCES} */ (entry.source)] : undefined;
+    const order = named ? [named] : op === 'navigate' ? ['web', 'native'] : ['native', 'web'];
+    const chosen = order.map(name => /** @type {any} */ (adapters)[name]).find(adapter => adapter && typeof adapter[op] === 'function');
+    if (chosen) return chosen;
+    const reason = order.map(name => /** @type {any} */ (adapters)[name]?.unsupported?.[op]).find(Boolean) ?? 'Esta sessão não tem uma fonte que faça esta operação.';
+    throw unsupported(reason);
+  }
+
+  async function gather(/** @type {any} */ options) {
+    const wants = (/** @type {string} */ name) => !options.source || options.source.some((/** @type {string} */ wanted) => SESSION_SOURCES[/** @type {keyof typeof SESSION_SOURCES} */ (wanted)] === name);
+    // A device adapter that reads the page itself hands back one fused tree: the page is not observed a second time.
+    const fused = native?.observesWeb === true;
+    const sources = present().filter(([name]) => fused ? name === 'native' && (wants('native') || wants('web')) : wants(name));
+    const results = await Promise.all(sources.map(async ([name, adapter]) => {
+      if (typeof adapter.observe !== 'function') return { name, missing: { part: `${name}.tree`, reason: adapter.unsupported?.observe ?? 'não implementado' } };
+      try { return { name, ...(await adapter.observe(options)) }; }
+      catch (error) { return { name, missing: { part: `${name}.tree`, reason: /** @type {any} */ (error)?.details?.reason ?? /** @type {any} */ (error)?.code ?? 'falhou' } }; }
+    }));
+    const seen = results.filter(result => !result.missing);
+    if (!seen.length) throw unsupported(results.map(result => result.missing?.reason).filter(Boolean).join('; ') || 'Esta sessão não tem fonte de árvore.');
+    const screen = seen.find(result => result.screen)?.screen;
+    if (screen) lastScreen = screen;
+    return { nodes: seen.flatMap(result => result.nodes ?? []), screen, loading: seen.some(result => result.loading),
+      missing: [...results.flatMap(result => result.missing ? [result.missing] : []), ...seen.flatMap(result => result.partial ?? [])] };
+  }
+
+  /** Reads the screen as the agent will act on it: refs assigned, tree pruned, text compact. */
+  async function observe(/** @type {any} */ options = {}) {
+    const { nodes, screen, missing } = await gather({ scope: 'viewport', ...options });
+    const withRefs = assignRefs(table, nodes);
+    const scoped = options.root ? [findSubtree(withRefs, options.root)].filter(Boolean) : withRefs;
+    if (options.root && !scoped.length) throw new RunnerError('STALE_REF');
+    const shown = options.query ? filterNodes(scoped, options.query) : scoped;
+    const { nodes: pruned, omitted } = pruneTree(shown, { maxNodes: options.maxNodes ?? LIMITS.maxNodes });
+    const header = observationHeader({ obs: table.obs, platform, screen, count: flatten(pruned).filter(node => !node.note).length, omitted, missing });
+    const result = { obs: table.obs, screen, omitted, missing };
+    return options.format === 'json' ? { ...result, header, nodes: pruned } : { ...result, text: compactText(pruned, header) };
+  }
+
+  const glance = async () => { const seen = await gather({ ...SIGNATURE_SCOPE }); return { ...seen, signature: contentSignature(seen.nodes, seen.screen) }; };
+
+  function entryOf(/** @type {any} */ args) {
+    if (args.ref === undefined) return undefined;
+    const entry = resolveRef(table, args.ref);
+    if (!entry || (args.obs !== undefined && args.obs !== table.obs)) throw new RunnerError('STALE_REF');
+    return entry;
+  }
+
+  async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by) {
+    if (!log || !CHANGING.has(op) || by === 'person') return;
+    const target = entry ? { ref: entry.ref, ...(entry.role ? { role: entry.role } : {}), ...(entry.name ? { label: entry.name } : {}), rect: entry.rect } : undefined;
+    const page = op === 'navigate' && typeof args.url === 'string' ? safeUrl(args.url) : null;
+    const screen = lastScreen ? { w: lastScreen.w, h: lastScreen.h } : undefined;
+    const extra = { direction: args.direction, key: args.key, url: args.url, at: !entry };
+    await log({ channel: 'activity', severity: ok ? 'info' : 'warn', message: activityText(op, entry, extra), ts: new Date(now()).toISOString(),
+      detail: { verb: op, ...(target ? { target } : {}), ...(!entry && args.at ? { at: { x: args.at.x, y: args.at.y } } : {}), ...(screen ? { screen } : {}), ...(page ? { url: page.url } : {}), ok, ms: Math.max(0, Math.round(now() - started)) } }).catch(() => {});
+  }
+
+  async function scrollUntil(/** @type {any} */ adapter, /** @type {any} */ entry, /** @type {any} */ args) {
+    const needle = args.until.text?.toLowerCase();
+    const limit = Math.min(args.maxScrolls ?? 10, MAX_SCROLLS);
+    const reached = (/** @type {any[]} */ nodes) => needle !== undefined && flatten(nodes).some(node => `${node.name ?? ''}\n${node.value ?? ''}`.toLowerCase().includes(needle)) !== (args.until.gone === true);
+    let previous = '';
+    let still = 0;
+    for (let turn = 0; turn < limit; turn++) {
+      const seen = await glance();
+      if (reached(seen.nodes)) return { motivo: 'ACHADO', rolagens: turn };
+      still = seen.signature === previous ? still + 1 : 0;
+      if (still >= 2) return { motivo: 'FIM_DO_CONTEUDO', rolagens: turn };
+      previous = seen.signature;
+      await adapter.scroll(entry, args);
+    }
+    return { motivo: reached((await glance()).nodes) ? 'ACHADO' : 'LIMITE', rolagens: limit };
+  }
+
+  /**
+   * The element a touch is about to press, made safe to press: when the keyboard covers its centre (or the centre is off the screen) the keyboard is dismissed (the platform's own way, else a tap on
+   * an inert spot of the page), the element is found again where it is now and its fresh place is used. If it is still not reachable the touch is refused, never sent to another element.
+   */
+  async function reachable(/** @type {any} */ adapter, /** @type {any} */ entry, /** @type {any} */ seen) {
+    const covered = (/** @type {any} */ view, /** @type {any} */ rect) => {
+      const point = centreOf(rect), keyboard = keyboardOf(view?.nodes ?? []), screen = view?.screen ?? lastScreen;
+      return Boolean(keyboard && within(point, keyboard.rect)) || Boolean(screen && (point.x < 0 || point.y < 0 || point.x > screen.w || point.y > screen.h));
+    };
+    const same = (/** @type {any} */ node) => entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name;
+    // The page moves when the keyboard opens or closes: the element is looked up where it is now, nearest to where it was.
+    const placed = (/** @type {any} */ view) => {
+      const was = centreOf(entry.rect), found = flatten(view?.nodes ?? []).filter(same).filter(node => node.rect);
+      return found.sort((a, b) => Math.hypot(centreOf(a.rect).x - was.x, centreOf(a.rect).y - was.y) - Math.hypot(centreOf(b.rect).x - was.x, centreOf(b.rect).y - was.y))[0];
+    };
+    const here = placed(seen);
+    const current = here ? { ...entry, rect: here.rect } : entry;
+    if (!covered(seen, current.rect)) return current;
+    await native?.dismissKeyboard?.().catch(() => {});
+    await sleep(KEYBOARD_SETTLE_MS);
+    let view = await glance().catch(() => undefined);
+    const keyboard = keyboardOf(view?.nodes ?? []);
+    if (keyboard) {
+      const inert = flatten(view.nodes).find(node => INERT_ROLES.has(node.role) && node.rect?.w > 0 && node.rect?.h > 0 && !node.actions?.length && !within(centreOf(node.rect), keyboard.rect));
+      if (inert) { await adapter.tap({ ...inert }, {}); await sleep(KEYBOARD_SETTLE_MS); view = await glance().catch(() => undefined); }
+    }
+    const now = placed(view);
+    if (!now || covered(view, now.rect)) throw new RunnerError('TARGET_COVERED');
+    return { ...entry, rect: now.rect };
+  }
+
+  /** `by` is who asks: what the agent does is told in the session's activity, what the person does on the screen is not. */
+  function send(/** @type {string} */ op, /** @type {any} */ args = {}, { by = 'agent' } = {}) {
+    return enqueue(async () => {
+      const entry = entryOf(args);
+      if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
+      const toEntry = typeof args.to === 'string' ? entryOf({ ref: args.to }) : undefined;
+      const adapter = route(op, entry);
+      const started = now();
+      const words = { direction: args.direction, key: args.key, url: args.url, at: !entry };
+      try {
+        const before = args.check === false ? undefined : await glance().catch(() => undefined);
+        let extra = {};
+        // The page scrolls an element into view itself; only a device screen has a keyboard that can cover it.
+        const target = entry && TOUCHES.has(op) && !entry.state?.focused && adapter !== web ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
+        if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
+        else await adapter[op](target, { ...args, toEntry });
+        const after = before && await glance().catch(() => undefined);
+        await record(op, args, entry, true, started, by);
+        return { ok: true, resumo: activityText(op, entry, words), ...(after && (after.signature !== before?.signature || !TEXT_OPS.has(op)) ? { mudou: after.signature !== before?.signature } : {}), obs: table.obs, ...extra };
+      } catch (error) {
+        await record(op, args, entry, false, started, by);
+        throw error;
+      }
+    });
+  }
+
+  /** Changes the device's own state: `kind` and `op` name it, `params` are checked against the catalog, a destructive one needs the approval token (the window passes `confirmed`: the person already confirmed on the screen). */
+  async function operate(/** @type {string} */ kind, /** @type {string} */ name, /** @type {any} */ args = {}, { by = 'agent', confirmed = false } = {}) {
+    const spec = /** @type {any} */ (DEVICE_OPS)[kind]?.[name];
+    const params = validateParams(kind, name, args.params ?? {});
+    const key = opKey(kind, name);
+    return enqueue(async () => {
+      const entry = operationOf(operations, key);
+      if (typeof entry?.run !== 'function') throw unsupported(entry?.unsupported ?? 'Nenhuma das fontes desta sessão implementa esta operação.');
+      const app = spec.props.app ? params.app ?? operations.appId : undefined;
+      if (spec.guard && spec.props.app && !app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' });
+      if (spec.guard && !confirmed) approvals.require(`${spec.guard}|${app ?? ''}`, args.confirm, { op: spec.guard, ...(app ? { app } : {}) });
+      const started = now();
+      const note = async (/** @type {boolean} */ ok) => by === 'person' ? undefined : log?.({ channel: 'activity', severity: ok ? 'info' : 'warn', message: spec.label, ts: new Date(now()).toISOString(),
+        detail: { verb: 'operate', op: key, ok, ms: Math.max(0, Math.round(now() - started)) } }).catch(() => {});
+      try {
+        const result = await entry.run({ ...params, ...(app ? { app } : {}) });
+        await note(true);
+        return { ok: true, resumo: spec.label, ...(result === undefined ? {} : { resultado: result }), ...(entry.degraded ? { limite: entry.degraded } : {}) };
+      } catch (error) { await note(false); throw error; }
+    });
+  }
+
+  function wait(/** @type {any} */ args) {
+    const { for: want = {}, timeoutMs = 10000, intervalMs = 500 } = args;
+    const selective = Boolean(want.text || want.ref || want.role || want.name);
+    if (!selective && want.url === undefined && !want.idle) throw new RunnerError('ARGUMENT_INVALID');
+    return enqueue(async () => {
+      const entry = want.ref ? entryOf({ ref: want.ref }) : undefined;
+      const limit = now() + Math.min(timeoutMs, 60000);
+      const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
+      const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
+        (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
+      let previous;
+      for (;;) {
+        const seen = await glance();
+        const found = selective ? find(seen.nodes) : undefined;
+        const matched = !selective || (want.gone ? !found : Boolean(found));
+        const there = want.url === undefined || (typeof web?.url === 'function' && has(String(await web.url()), want.url));
+        if (matched && there && (!want.idle || (seen.signature === previous && !seen.loading))) {
+          return { ok: true, ...(found && !want.gone ? { achado: `${found.role}${found.name ? ` "${found.name}"` : ''}` } : {}) };
+        }
+        previous = seen.signature;
+        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: seen.signature.split('\n').slice(0, 12).join('\n') };
+        await sleep(intervalMs);
+      }
+    });
+  }
+
+  const shot = () => enqueue(async () => {
+    const adapter = route('screenshot', undefined);
+    return adapter.screenshot();
+  });
+
+  return {
+    capabilities, observe: (/** @type {any} */ options) => enqueue(() => observe(options)), send, operate, wait, screenshot: shot, table,
+    grant: approvals.grant,
+    deny: approvals.deny,
+  };
+}

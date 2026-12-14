@@ -1,0 +1,51 @@
+# Fluxo do plano à sessão
+
+O plano reúne a seleção, a origem Git, o ambiente e os pré-requisitos. Ele informa pendências e devolve um `planDigest`. O início usa esse digest para evitar executar uma seleção que mudou.
+
+```mermaid
+sequenceDiagram
+    actor Pessoa
+    participant Entrada as UI ou CLI
+    participant App as Application
+    participant Infra as Infrastructure
+    participant Sessao as Estado da sessão
+
+    Pessoa->>Entrada: Selecionar projeto, ambiente e plataforma
+    Entrada->>App: session.plan
+    App->>Infra: Inspecionar origem, configuração e ferramentas
+    Infra-->>App: Resultados de verificação
+    App-->>Entrada: Plano, pendências e planDigest
+    Entrada-->>Pessoa: Exibir resultado
+    Pessoa->>Entrada: Iniciar com planDigest
+    Entrada->>App: session.start
+    App->>Infra: Revalidar seleção e digest
+    alt Plano mudou ou há bloqueio
+        App-->>Entrada: Erro ou novo plano necessário
+    else Plano aceito
+        App->>Infra: Preparar cópia e iniciar processos
+        App->>Sessao: Registrar estado
+        App-->>Entrada: Identificador de sessão
+        Entrada->>App: session.list
+        App-->>Entrada: Estados atuais
+        Pessoa->>Entrada: Parar
+        Entrada->>App: session.stop
+        App->>Infra: Encerrar processos e liberar recursos
+        App->>Sessao: Registrar encerramento
+    end
+```
+
+Estados e indicadores dependem da plataforma e do que foi observado. `REMOTE_HTTP_READY` indica resposta do servidor; `APP_READY` exige comprovação adicional da interface, e `APP_LAUNCHED` indica abertura nativa. Não trate esses indicadores como equivalentes.
+
+A [CLI](../referencia/cli.md) mostra os comandos. A [referência IPC](../referencia/ipc.md) identifica as ações do aplicativo. O [status](../operacao/status.md) diz como conferir cada capacidade em dispositivo real.
+
+## Quando a rede do computador muda
+
+Com Live Reload em um aparelho físico por Wi-Fi, o endereço do computador vai dentro do app. O Runner confere a rede a cada poucos segundos: se o endereço mudou (outra rede, VPN que liga ou desliga), ele religa a rota no endereço novo, compila e instala o app de novo e avisa “A rede do Mac mudou; ajustando o app para o novo endereço”. Sem endereço que o aparelho alcance, avisa e espera. Com projetos ligados, o aviso pede para iniciar de novo. Se o aparelho só for alcançável por um caminho que a VPN do Mac desvia, o Runner diz isso e pede o cabo. Só leitura que respondeu conta: uma sonda de rota que falha ou estoura o tempo (o Mac sob carga de compilação) é desconhecida e a verificação é pulada, nunca vira “fora do túnel”. A mudança precisa se repetir em duas verificações, ser confirmada uma vez mais antes de agir e nunca é tratada enquanto a sessão ainda instala, abre ou ajusta.
+
+## Janela minimizada
+
+Enquanto alguma sessão está iniciando, rodando ou parando, a janela segura um bloqueio de suspensão do macOS (`powerSaveBlocker`, `prevent-app-suspension`, `electron/wake-lock.mjs`) e o libera quando nenhuma sessão trabalha. Sem ele, minimizar ou esconder a janela põe o app e o processo do núcleo (e as ferramentas de compilação que ele inicia) em baixa prioridade, e a compilação fica várias vezes mais lenta. Confira com `pmset -g assertions`: aparece `NoIdleSleepAssertion named: "Electron"` enquanto uma sessão trabalha.
+
+## Duração dos passos
+
+Cada passo do início (`PHASE_*`) termina quando o trabalho dele termina: instalar e abrir termina ao abrir o app; a espera pela primeira tela é o passo seguinte, `PHASE_FIRST_REQUEST`, com limite de 1 minuto. `PHASE_APP_OBSERVE` fala enquanto o app roda e não é passo, então nunca entra numa duração.

@@ -1,0 +1,195 @@
+import { test, expect, _electron as electron } from '@playwright/test';
+import http from 'node:http';
+import path from 'node:path';
+import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { createCdpPage } from '../../src/infrastructure/control/cdp-page.mjs';
+import { flatten } from '../../src/domain/device-tree.mjs';
+import { walkerSource } from '../../src/infrastructure/control/page-walker.mjs';
+
+const items = Array.from({ length: 40 }, (_, index) => `<li><button onclick="log('item-${index + 1}')">Item ${index + 1}</button></li>`).join('');
+const page = `<!doctype html><html><body style="margin:0;height:3200px">
+<script>
+  window.events = [];
+  window.log = (id, event) => window.events.push({ id, trusted: event ? event.isTrusted : null });
+  customElements.define('x-card', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
+    '<button id="go">Entrar</button><input aria-label="CPF"><slot></slot>'; this.shadowRoot.getElementById('go').onclick = event => log('entrar', event); } });
+  customElements.define('x-sealed', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<button>Escondido</button>'; } });
+</script>
+<h1>Consulta</h1>
+<x-card>Texto cru<span>Texto no slot</span></x-card>
+<x-sealed style="display:block;height:30px"></x-sealed>
+<iframe style="width:300px;height:80px" srcdoc="<input aria-label='Nome'><button onclick=&quot;parent.log('enviar', event)&quot;>Enviar</button>"></iframe>
+<iframe style="width:300px;height:60px" src="__OTHER__"></iframe>
+<input type="password" aria-label="Senha" value="segredo123">
+<input aria-label="Busca" value="antes">
+<ul>${items}</ul>
+<div style="position:absolute;top:3000px"><p>Rodapé</p></div>
+</body></html>`;
+
+const smooth = `<!doctype html><html style="scroll-behavior:smooth"><body style="margin:0;height:6000px">
+<script>window.events = []; window.log = id => window.events.push(id);</script>
+<button style="position:absolute;top:4800px;left:40px;width:200px;height:60px" onclick="log('longe')">Longe</button></body></html>`;
+
+let app; let server; let outer; let other;
+test.beforeAll(async () => {
+  server = http.createServer((request, response) => { response.setHeader('content-type', 'text/html; charset=utf-8'); response.end(request.url === '/other' ? '<p>de fora</p>' : request.url === '/smooth' ? smooth : page.replace('__OTHER__', other)); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  outer = `http://127.0.0.1:${port}/`;
+  other = `http://localhost:${port}/other`;
+  app = await electron.launch({ args: ['tests/ui/blank-window-main.cjs'] });
+});
+test.afterAll(async () => { await app?.close(); await new Promise(resolve => server?.close(resolve)); });
+
+async function open() {
+  const tab = await app.firstWindow();
+  await tab.goto(outer);
+  const cdp = await tab.context().newCDPSession(tab);
+  const control = createDeviceControl({ web: createCdpPage({ command: (method, params) => cdp.send(method, params) }), platform: 'web' });
+  return { tab, control, context: { close: () => cdp.detach() } };
+}
+const find = (nodes, role, name) => flatten(nodes).find(node => node.role === role && node.name === name);
+
+test('o leitor atravessa shadow root aberto, slot e iframe da mesma origem, e marca o que não alcança', async () => {
+  const { control, tab, context } = await open();
+  try {
+    const seen = await control.observe({ format: 'json', scope: 'all', maxNodes: 1000 });
+    const view = await tab.evaluate(() => ({ w: innerWidth, dpr: devicePixelRatio }));
+    expect(seen.screen).toMatchObject({ w: Math.round(view.w * view.dpr), scale: view.dpr });
+    expect(find(seen.nodes, 'button', 'Entrar')?.source).toBe('web');
+    expect(find(seen.nodes, 'textbox', 'CPF')).toBeTruthy();
+    expect(find(seen.nodes, 'text', 'Texto no slot')).toBeTruthy();
+    expect(find(seen.nodes, 'text', 'Texto cru')).toBeTruthy();
+    const inside = find(seen.nodes, 'textbox', 'Nome');
+    expect(inside.rect.y).toBeGreaterThan(0);
+    expect(find(seen.nodes, 'button', 'Enviar')).toBeTruthy();
+    expect(flatten(seen.nodes).some(node => node.role === 'frame' && node.opaque === 'iframe de outra origem')).toBe(true);
+    expect(flatten(seen.nodes).some(node => node.opaque === 'sombra fechada')).toBe(true);
+    expect(find(seen.nodes, 'button', 'Escondido')).toBeFalsy();
+    const secret = find(seen.nodes, 'textbox', 'Senha');
+    expect(secret.state.secure).toBe(true);
+    expect(JSON.stringify(seen)).not.toContain('segredo123');
+    expect(find(seen.nodes, 'textbox', 'Busca').value).toBe('antes');
+  } finally { await context.close(); }
+});
+
+test('lista longa vira resumo e o texto compacto cita ref, papel, nome, retângulo e origem', async () => {
+  const { control, context } = await open();
+  try {
+    const seen = await control.observe({ scope: 'all', maxNodes: 1000 });
+    expect(seen.text).toMatch(/^obs 1 · web · \d+x\d+ · \d+ nós · omitidos 22/);
+    expect(seen.text).toContain('… +22 itens parecidos (use scroll ou root)');
+    expect(seen.text).toMatch(/\[e\d+\] button "Entrar" \d+,\d+ \d+x\d+ web/);
+    expect(seen.text).not.toContain('segredo123');
+  } finally { await context.close(); }
+});
+
+test('agir por ref gera eventos confiáveis: toque no shadow DOM, digitação no iframe, limpar e rolar até o texto', async () => {
+  const { control, tab, context } = await open();
+  try {
+    const seen = await control.observe({ format: 'json' });
+    const entrar = find(seen.nodes, 'button', 'Entrar');
+    const tapped = await control.send('tap', { ref: entrar.ref });
+    expect(tapped).toMatchObject({ ok: true, resumo: 'Tocou em "Entrar"' });
+    expect(await tab.evaluate(() => window.events)).toEqual([{ id: 'entrar', trusted: true }]);
+
+    const nome = find(seen.nodes, 'textbox', 'Nome');
+    await control.send('type', { ref: nome.ref, text: 'Ação é ótima' });
+    const frame = tab.frames().find(item => item !== tab.mainFrame() && item.url() === 'about:srcdoc');
+    expect(await frame.evaluate(() => document.querySelector('input').value)).toBe('Ação é ótima');
+    await control.send('tap', { ref: find(seen.nodes, 'button', 'Enviar').ref });
+    expect((await tab.evaluate(() => window.events)).at(-1)).toEqual({ id: 'enviar', trusted: true });
+    await control.send('clear', { ref: nome.ref });
+    expect(await frame.evaluate(() => document.querySelector('input').value)).toBe('');
+
+    const busca = find(seen.nodes, 'textbox', 'Busca');
+    await control.send('clear', { ref: busca.ref });
+    await control.send('type', { ref: busca.ref, text: 'depois' });
+    expect(await tab.evaluate(() => document.querySelector('input[aria-label=Busca]').value)).toBe('depois');
+
+    const found = await control.send('scroll', { direction: 'down', amount: 0.9, until: { text: 'Rodapé' }, maxScrolls: 20 });
+    expect(found.motivo).toBe('ACHADO');
+    expect(await tab.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+
+    const after = await control.observe({ format: 'json' });
+    expect(find(after.nodes, 'button', 'Entrar')).toBeFalsy();
+    await expect(control.send('tap', { ref: entrar.ref })).rejects.toMatchObject({ code: 'STALE_REF' });
+    
+  } finally { await context.close(); }
+});
+
+test('elemento coberto não recebe o toque e a recusa diz isso', async () => {
+  const { control, tab, context } = await open();
+  try {
+    const seen = await control.observe({ format: 'json' });
+    const entrar = find(seen.nodes, 'button', 'Entrar');
+    await tab.evaluate(() => { const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#0003'; document.body.append(veil); });
+    await expect(control.send('tap', { ref: entrar.ref })).rejects.toMatchObject({ code: 'ELEMENT_NOT_ACTIONABLE', details: { reason: 'outro elemento está por cima dele' } });
+    expect(await tab.evaluate(() => window.events)).toEqual([]);
+  } finally { await context.close(); }
+});
+
+test('pelo tratador do main e o depurador da janela: mesmo leitor, ação confiável e método fora da lista recusado', async () => {
+  const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  const file = path.resolve('electron/web-control.mjs');
+  const tab = await app.firstWindow();
+  await tab.goto(outer);
+  await app.evaluate(({ BrowserWindow }) => { const { debugger: inspector } = BrowserWindow.getAllWindows()[0].webContents; if (!inspector.isAttached()) inspector.attach('1.3'); });
+  const command = (method, params) => app.evaluate(({ BrowserWindow }, { file, session, method, params }) => {
+    const { handleWebCommand } = process.mainModule.require(file);
+    const contents = BrowserWindow.getAllWindows()[0].webContents;
+    return new Promise(resolve => handleWebCommand({ id: 'x', channel: 'web.command', payload: { sessionId: session, method, params } }, { open: () => ({ webContents: contents }), core: { postMessage: resolve } }));
+  }, { file, session: SESSION, method, params }).then(answer => { if (!answer.ok) throw Object.assign(new Error(answer.error.message ?? answer.error.code), { code: answer.error.code }); return answer.value; });
+  try {
+    const control = createDeviceControl({ web: createCdpPage({ command }), platform: 'web' });
+    const seen = await control.observe({ format: 'json' });
+    const entrar = find(seen.nodes, 'button', 'Entrar');
+    expect(entrar).toBeTruthy();
+    await control.send('tap', { ref: entrar.ref });
+    expect(await tab.evaluate(() => window.events)).toEqual([{ id: 'entrar', trusted: true }]);
+    await expect(command('Browser.close')).rejects.toMatchObject({ code: 'WEB_COMMAND_DENIED' });
+    expect(await tab.evaluate(() => 1)).toBe(1);
+  } finally { await app.evaluate(({ BrowserWindow }) => { const { debugger: inspector } = BrowserWindow.getAllWindows()[0].webContents; if (inspector.isAttached()) inspector.detach(); }); }
+});
+
+test('com scroll-behavior suave na página, o leitor devolve o retângulo final e o toque acerta o elemento', async () => {
+  const tab = await app.firstWindow();
+  await tab.goto(`${outer}smooth`);
+  const cdp = await tab.context().newCDPSession(tab);
+  try {
+    const control = createDeviceControl({ web: createCdpPage({ command: (method, params) => cdp.send(method, params) }), platform: 'web' });
+    const seen = await control.observe({ format: 'json', scope: 'all' });
+    const far = find(seen.nodes, 'button', 'Longe');
+    const prepared = await tab.evaluate(async source => {
+      const walk = new Function(`return (${source})`)();
+      const key = walk({ op: 'observe', scope: 'all' }).nodes.flatMap(function all(node) { return [node, ...node.children.flatMap(all)]; }).find(node => node.name === 'Longe').key;
+      return walk({ op: 'prepare', key });
+    }, walkerSource);
+    const final = await tab.evaluate(() => { const box = document.querySelector('button').getBoundingClientRect(); return { x: box.left, y: box.top, w: box.width, h: box.height }; });
+    expect(prepared.rect).toEqual(final);
+    expect(await tab.evaluate(() => window.scrollY)).toBeGreaterThan(4000);
+    await tab.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await control.send('tap', { ref: far.ref });
+    expect(await tab.evaluate(() => window.events)).toEqual(['longe']);
+  } finally { await cdp.detach(); }
+});
+
+test('o campo em foco da página diz se aceita texto: campo e área de texto sim, botão, desativado e nada em foco não', async () => {
+  const tab = await app.firstWindow();
+  await tab.goto(outer);
+  const cdp = await tab.context().newCDPSession(tab);
+  try {
+    const page = createCdpPage({ command: (method, params) => cdp.send(method, params) });
+    await tab.evaluate(() => document.activeElement?.blur());
+    expect(await page.editable()).toBe(false);
+    await tab.focus('input[aria-label=Busca]');
+    expect(await page.editable()).toBe(true);
+    await tab.focus('h1', { timeout: 500 }).catch(() => {});
+    await tab.evaluate(() => { document.querySelector('ul button').focus(); });
+    expect(await page.editable()).toBe(false);
+    await tab.evaluate(() => { const area = document.createElement('textarea'); area.id = 'area'; document.body.append(area); area.focus(); });
+    expect(await page.editable()).toBe(true);
+    await tab.evaluate(() => { const area = document.getElementById('area'); area.readOnly = true; });
+    expect(await page.editable()).toBe(false);
+  } finally { await cdp.detach(); }
+});

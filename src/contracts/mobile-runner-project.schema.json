@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mobile-runner/mobile-runner-project.schema.json",
+  "title": "Contrato do projeto para o Mobile Runner",
+  "description": "Arquivo .mobile-runner.json na raiz do app. Diz o que rodar em cada ambiente e plataforma; o Runner orquestra. Só nomes de scripts e de variáveis, nunca valores ou caminhos da máquina. Guia: docs/referencia/contrato-do-projeto.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "environments"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Endereço deste schema, para o editor validar e completar o arquivo."
+    },
+    "schemaVersion": {
+      "const": 3,
+      "description": "Versão do formato deste arquivo."
+    },
+    "node": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+){0,2}$",
+      "description": "Versão do Node do projeto: major (\"22\"), major.minor (\"22.11\") ou exata (\"22.11.0\"). Quando presente, vence .nvmrc, .node-version e engines.node."
+    },
+    "install": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+      "description": "Script do package.json que instala as dependências. Sem ele, o Runner instala pela lista fixa (npm, yarn ou pnpm)."
+    },
+    "environments": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "description": "Ambientes do projeto (ex.: dsv, hml, prd). O id é livre; o Runner não deduz nada dele. Sem variantes, cada ambiente diz o script de cada plataforma.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,30}$",
+        "not": {
+          "enum": [
+            "web",
+            "android",
+            "ios",
+            "default"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Um ambiente do projeto.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Nome exibido para quem escolhe o ambiente."
+          },
+          "web": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scripts"
+            ],
+            "description": "Servidor de desenvolvimento. Também serve o Live Reload no aparelho.",
+            "properties": {
+              "scripts": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                  "description": "Nome de um script do package.json desta versão do código."
+                },
+                "description": "Scripts em ordem. Os primeiros preparam; o último inicia o servidor e fica rodando."
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 65535,
+                "description": "Porta do servidor (padrão: a detectada no angular.json ou no script de início)."
+              },
+              "args": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "description": "Argumentos passados ao último script. ${PORT} e ${HOST} recebem a porta e o endereço da sessão; sem ${PORT} a porta é a fixa."
+              }
+            }
+          },
+          "android": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scripts"
+            ],
+            "description": "Preparação antes do build Android (o Runner compila e instala).",
+            "properties": {
+              "scripts": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                  "description": "Nome de um script do package.json desta versão do código."
+                },
+                "description": "Scripts de preparação, em ordem, antes do build do Runner."
+              },
+              "flavor": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,60}$",
+                "description": "Flavor Android deste ambiente (padrão: o flavor de mesmo nome do ambiente)."
+              }
+            }
+          },
+          "ios": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scripts"
+            ],
+            "description": "Preparação antes do build iOS (o Runner compila e instala).",
+            "properties": {
+              "scripts": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                  "description": "Nome de um script do package.json desta versão do código."
+                },
+                "description": "Scripts de preparação, em ordem, antes do build do Runner."
+              },
+              "scheme": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_ .-]{1,80}$",
+                "description": "Scheme do Xcode deste ambiente (padrão: o único compartilhado, ou App)."
+              }
+            }
+          }
+        }
+      }
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "description": "Variantes do app (ex.: marcas). Com variantes, as plataformas ficam só aqui, por variante e ambiente; em environments fica só o nome.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9-]{0,31}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "environments"
+        ],
+        "description": "Uma variante do app.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Nome exibido para quem escolhe a variante."
+          },
+          "environments": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "O que roda em cada ambiente nesta variante.",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,30}$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "description": "As plataformas desta variante neste ambiente.",
+              "properties": {
+                "web": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scripts"
+                  ],
+                  "description": "Servidor de desenvolvimento. Também serve o Live Reload no aparelho.",
+                  "properties": {
+                    "scripts": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                        "description": "Nome de um script do package.json desta versão do código."
+                      },
+                      "description": "Scripts em ordem. Os primeiros preparam; o último inicia o servidor e fica rodando."
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1024,
+                      "maximum": 65535,
+                      "description": "Porta do servidor (padrão: a detectada no angular.json ou no script de início)."
+                    },
+                    "args": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "description": "Argumentos passados ao último script. ${PORT} e ${HOST} recebem a porta e o endereço da sessão; sem ${PORT} a porta é a fixa."
+                    }
+                  }
+                },
+                "android": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scripts"
+                  ],
+                  "description": "Preparação antes do build Android (o Runner compila e instala).",
+                  "properties": {
+                    "scripts": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                        "description": "Nome de um script do package.json desta versão do código."
+                      },
+                      "description": "Scripts de preparação, em ordem, antes do build do Runner."
+                    },
+                    "flavor": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,60}$",
+                      "description": "Flavor Android deste ambiente (padrão: o flavor de mesmo nome do ambiente)."
+                    }
+                  }
+                },
+                "ios": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scripts"
+                  ],
+                  "description": "Preparação antes do build iOS (o Runner compila e instala).",
+                  "properties": {
+                    "scripts": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9:_.@/-]{0,119}$",
+                        "description": "Nome de um script do package.json desta versão do código."
+                      },
+                      "description": "Scripts de preparação, em ordem, antes do build do Runner."
+                    },
+                    "scheme": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_ .-]{1,80}$",
+                      "description": "Scheme do Xcode deste ambiente (padrão: o único compartilhado, ou App)."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "variables": {
+      "type": "array",
+      "maxItems": 256,
+      "description": "Variáveis que o app precisa, só pelo nome; os valores ficam no cofre do Runner, por ambiente. Cada nome aparece uma vez. Cada variável pode valer só em alguns ambientes, variantes e plataformas: ela vale onde os três filtros se encontram, e esse lugar precisa existir no arquivo.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "description": "Uma variável do app.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,80}$",
+            "description": "Nome da variável, em maiúsculas (ex.: API_KEY). Não pode começar com MR_ nem CI_, que o Runner entrega, nem ser uma variável do sistema (PATH, HOME...)."
+          },
+          "environments": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,30}$"
+            },
+            "description": "Ambientes em que a variável vale. Sem esta lista, vale em todos. Só cita ambientes que existem em environments."
+          },
+          "variants": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,31}$"
+            },
+            "description": "Variantes em que a variável vale. Sem esta lista, vale em todas. Só cita variantes que existem em variants, então só serve em arquivo que tem variants."
+          },
+          "platforms": {
+            "type": "array",
+            "uniqueItems": true,
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "web",
+                "android",
+                "ios"
+              ]
+            },
+            "description": "Plataformas em que a variável vale (web, android, ios). Sem esta lista, vale em todas."
+          },
+          "optional": {
+            "type": "boolean",
+            "description": "true: o app funciona sem a variável, então o Runner nunca avisa quando ela está vazia. Sem isto, uma variável vazia gera um aviso, só nos ambientes, variantes e plataformas em que ela vale."
+          }
+        }
+      }
+    },
+    "provides": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "path"
+      ],
+      "description": "O endereço que este app oferece a outros apps enquanto está rodando. Só vale para app que tem a Web configurada em algum ambiente, porque quem serve o endereço é o servidor web.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/label",
+          "description": "Nome que outros apps pedem em requires (ex.: remote:carrinho)."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/(?!\\.{1,2}(?:/|$))(?!.*/\\.{1,2}(?:/|$))(?!.*%2[eE])[A-Za-z0-9_.~%/-]{0,255}$",
+          "description": "Caminho a partir do endereço do servidor (ex.: /remoteEntry.js)."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nome que aparece na tela quando outro app liga este projeto (ex.: Carrinho). Sem ele, a tela mostra o nome do projeto."
+        }
+      }
+    },
+    "requires": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Outros apps que este pode usar rodando local. Com um provedor rodando, o Runner entrega o endereço dele na variável; sem provedor, nada é entregue e o app usa o padrão dele.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "variable"
+        ],
+        "description": "Um app que este pode usar.",
+        "properties": {
+          "name": {
+            "$ref": "#/$defs/label",
+            "description": "Nome oferecido por outro projeto em provides."
+          },
+          "variable": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{1,62}$",
+            "description": "Variável que recebe o endereço do provedor. Nomes do Runner e do sistema são reservados."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "label": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,30}(:[a-z0-9][a-z0-9-]{0,30})?$"
+    }
+  }
+}

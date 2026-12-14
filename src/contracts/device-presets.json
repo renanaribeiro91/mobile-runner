@@ -1,0 +1,279 @@
+{
+ "devices": [
+  {
+   "id": "iphone-17",
+   "name": "iPhone 17",
+   "group": "iPhone",
+   "width": 402,
+   "height": 874,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-17-pro",
+   "name": "iPhone 17 Pro",
+   "group": "iPhone",
+   "width": 402,
+   "height": 874,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-17-pro-max",
+   "name": "iPhone 17 Pro Max",
+   "group": "iPhone",
+   "width": 440,
+   "height": 956,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-air",
+   "name": "iPhone Air",
+   "group": "iPhone",
+   "width": 420,
+   "height": 912,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-16",
+   "name": "iPhone 16",
+   "group": "iPhone",
+   "width": 393,
+   "height": 852,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-16e",
+   "name": "iPhone 16e",
+   "group": "iPhone",
+   "width": 390,
+   "height": 844,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-16-plus",
+   "name": "iPhone 16 Plus",
+   "group": "iPhone",
+   "width": 430,
+   "height": 932,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-16-pro",
+   "name": "iPhone 16 Pro",
+   "group": "iPhone",
+   "width": 402,
+   "height": 874,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-16-pro-max",
+   "name": "iPhone 16 Pro Max",
+   "group": "iPhone",
+   "width": 440,
+   "height": 956,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-15",
+   "name": "iPhone 15",
+   "group": "iPhone",
+   "width": 393,
+   "height": 852,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-14",
+   "name": "iPhone 14",
+   "group": "iPhone",
+   "width": 390,
+   "height": 844,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "iphone-se",
+   "name": "iPhone SE (3ª geração)",
+   "group": "iPhone",
+   "width": 375,
+   "height": 667,
+   "dpr": 2,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+  },
+  {
+   "id": "pixel-10",
+   "name": "Pixel 10",
+   "group": "Android",
+   "width": 412,
+   "height": 923,
+   "dpr": 2.625,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "galaxy-s25",
+   "name": "Galaxy S25",
+   "group": "Android",
+   "width": 360,
+   "height": 780,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; SM-S931B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "galaxy-s25-ultra",
+   "name": "Galaxy S25 Ultra",
+   "group": "Android",
+   "width": 412,
+   "height": 891,
+   "dpr": 3.5,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "pixel-9",
+   "name": "Pixel 9",
+   "group": "Android",
+   "width": 412,
+   "height": 915,
+   "dpr": 2.625,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "pixel-9-pro-xl",
+   "name": "Pixel 9 Pro XL",
+   "group": "Android",
+   "width": 448,
+   "height": 998,
+   "dpr": 2.625,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 9 Pro XL) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "pixel-8",
+   "name": "Pixel 8",
+   "group": "Android",
+   "width": 412,
+   "height": 915,
+   "dpr": 2.625,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "galaxy-s24",
+   "name": "Galaxy S24",
+   "group": "Android",
+   "width": 360,
+   "height": 780,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "galaxy-s24-ultra",
+   "name": "Galaxy S24 Ultra",
+   "group": "Android",
+   "width": 412,
+   "height": 915,
+   "dpr": 3.5,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "galaxy-a55",
+   "name": "Galaxy A55",
+   "group": "Android",
+   "width": 360,
+   "height": 800,
+   "dpr": 3,
+   "mobile": true,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Linux; Android 16; SM-A556B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
+  },
+  {
+   "id": "ipad-mini",
+   "name": "iPad mini",
+   "group": "Tablet",
+   "width": 744,
+   "height": 1133,
+   "dpr": 2,
+   "mobile": false,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+  },
+  {
+   "id": "ipad-air-11",
+   "name": "iPad Air 11\"",
+   "group": "Tablet",
+   "width": 820,
+   "height": 1180,
+   "dpr": 2,
+   "mobile": false,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+  },
+  {
+   "id": "ipad-pro-11",
+   "name": "iPad Pro 11\"",
+   "group": "Tablet",
+   "width": 834,
+   "height": 1210,
+   "dpr": 2,
+   "mobile": false,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+  },
+  {
+   "id": "ipad-pro-13",
+   "name": "iPad Pro 13\"",
+   "group": "Tablet",
+   "width": 1032,
+   "height": 1376,
+   "dpr": 2,
+   "mobile": false,
+   "touch": true,
+   "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+  }
+ ]
+}

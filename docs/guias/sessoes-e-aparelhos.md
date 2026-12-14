@@ -1,0 +1,178 @@
+# Gerenciar sessões
+
+## Para que serve
+
+Uma sessão é uma execução de um projeto, num ambiente e numa plataforma. A tela **Sessões** existe para você acompanhar essa execução do começo ao fim: ver o andamento, abrir o app, ler os logs, parar, repetir, compartilhar e apagar.
+
+Um log é uma linha que o Runner, o build ou o app escreve sobre o que está acontecendo. Os logs ficam guardados na pasta da sessão, dentro da pasta de dados do Runner, até você excluir a sessão.
+
+## Antes de começar
+
+Tenha ao menos uma sessão iniciada: veja [Executar no navegador](navegador.md) ou [Executar no Android](android.md).
+<!--mac-->
+No Mac, veja também [Executar no iPhone e simulador](iphone-e-simulator.md).
+<!--/mac-->
+
+## Passos
+
+### Conhecer a tela da sessão
+
+A tela de uma sessão em andamento tem três áreas, e cada assunto fica numa só delas. O diagrama completo está em [Como o Runner funciona](como-o-runner-funciona.md).
+
+1. Leia o cabeçalho, no topo. Resultado esperado: ele traz a sessão: projeto, código (branch e commit, ou a branch ou tag testada), o selo **Live Reload** quando existe e o botão **Parar**. **Abrir** e **Iniciar novamente** também ficam ali, conforme o estado.
+2. Olhe o aparelho, ao lado da tela dele. Resultado esperado: ficam o nome, o tipo (**Emulador**, **Simulador** ou **Aparelho físico**), a tela ao vivo e os botões **Capturar** e **Gravar**. Em uma sessão de navegador não há painel de aparelho.
+3. Escolha uma aba de observação, abaixo do aparelho. Resultado esperado: **Logs** mostra tudo numa lista só; **Inspetor** lê elementos, armazenamento e store do app; **Aparelho e rede** muda rede, localização, tema, fonte e tamanho de tela; **Desempenho** mede memória e tempo de tela. As abas de observação só ficam ativas enquanto o app roda.
+
+### Acompanhar uma sessão
+
+1. Abra **Sessões**. Resultado esperado: as sessões em andamento aparecem no topo, com projeto, ambiente, plataforma, estado e horário de início, mais o tempo decorrido. As encerradas ficam em **Sessões anteriores**, com a quantidade entre parênteses. Sem nenhuma sessão, a tela diz “Nenhuma sessão ainda” e oferece **Iniciar sessão**.
+2. Clique numa sessão. Resultado esperado: abre o espaço da sessão: o cabeçalho com a sessão (código, Live Reload e **Parar**), as etapas (enquanto prepara), o aparelho com a tela dele e, ao lado, as abas **Logs**, **Inspetor**, **Aparelho e rede** e **Desempenho**. O seletor **Sessão** troca de sessão, e **Todas as sessões** volta à lista. Quando você inicia uma sessão nova, ela abre sozinha.
+3. Leia o estado. Resultado esperado: o texto principal é um destes.
+
+| Estado | Quer dizer |
+| --- | --- |
+| **Iniciando** | O Runner copia o código, instala e prepara. Com Live Reload num aparelho, ele ainda espera até 60 segundos pelo primeiro pedido do app. |
+| **Em execução** | O servidor está no ar ou, num aparelho, o app está aberto nele. Antes disso o estado mostra a etapa (**Abrindo o app**, **App gerado**). |
+| **Parando** e **Parada** | Você pediu para parar, e depois a parada terminou. |
+| **Falhou** | Algo impediu a sessão. A mensagem da causa aparece em vermelho, abaixo da barra. |
+| **Concluída** | A sessão terminou sozinha, sem erro. |
+
+4. Leia as linhas abaixo do seletor de sessão. Resultado esperado: a primeira mostra a branch e o commit de uma sessão de Live Reload; a segunda conta em que ponto a sessão está. **Abrindo a tela…** quer dizer que o servidor respondeu e o Runner confere a tela. **Pronto no navegador** e **Tela carregada** dizem que a tela carregou, no navegador e no aparelho. **Aberto no** seguido do nome do aparelho diz onde o app abriu. “App gerado — instale ou abra num aparelho” diz que o app foi gerado, mas não abriu. Quando o app avisa algo ao carregar, aparece também a contagem, como "2 avisos do app".
+5. Durante a preparação, olhe a lista de etapas. Resultado esperado: **Copiar código**, **Dependências**, **Preparar** e **Iniciar** avançam em ordem, e a etapa atual fica marcada. A lista some quando a sessão fica pronta.
+
+A lista se atualiza sozinha. **Tentar de novo** aparece se a leitura falhar.
+
+### Usar o cabeçalho e as abas
+
+1. Clique em **Abrir** para abrir o app web numa janela do Runner. Resultado esperado: o app carrega, e o console e as requisições dele entram nos logs ([Executar no navegador](navegador.md)).
+2. Abra **Mais ações** e clique em **Copiar endereço**. Resultado esperado: aparece “Endereço copiado.” e o endereço do app vai para a área de transferência.
+3. Use **Capturar** e **Gravar**, junto da tela do aparelho, quando a sessão tiver aparelho. Resultado esperado: veja [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md).
+4. Para encerrar uma sessão ativa, clique em **Parar**. Ele para direto, e os logs ficam; a pergunta **Parar esta sessão?** só aparece quando outra sessão usa esta, há uma gravação em andamento ou o compartilhamento na rede local está ligado, e diz qual deles: confirme em **Parar sessão**. Resultado esperado: o servidor do projeto para e o estado muda para **Parando** e depois **Parada**. O aparelho continua ligado. Com Live Reload, o app fecha no aparelho, porque roda a partir deste Mac. Com uma Branch, o app continua instalado e funcionando, e só os logs param de chegar.
+5. Num emulador, clique em **Mais ações** e em **Desligar o emulador**. Resultado esperado: o aparelho virtual desliga, e a próxima sessão liga de novo.
+6. Para repetir uma sessão encerrada, clique em **Iniciar novamente**. Resultado esperado: aparece “Verificando as mesmas escolhas…”, o Runner confere tudo de novo e inicia. Se algo impedir, a tela mostra o motivo, e você resolve em **Nova sessão**.
+7. Quando existir um app gerado, clique em **Mais ações** e em **Mostrar o app na pasta**. Resultado esperado: a pasta do arquivo abre.
+
+### Usar as outras abas: Inspetor, Aparelho e rede e Desempenho
+
+Estas três abas só funcionam enquanto o app roda. Com a sessão parada, o Inspetor mostra “O inspetor só lê uma sessão em execução.” e só os logs ficam.
+
+1. Abra **Inspetor**. Resultado esperado: aparecem três painéis. **Elementos** mostra a estrutura da página e o CSS (as regras de aparência) de cada elemento. **Armazenamento** mostra o que o app guarda. **Store** mostra as ações do estado do app (NgRx ou Redux). Com a tela do aparelho ao lado, o botão **Selecionar** deixa você clicar num elemento na imagem para achá-lo em **Elementos**.
+2. Em **Armazenamento**, escolha **localStorage**, **sessionStorage** ou **Cookies**. Resultado esperado: a tabela lista chave e valor (nos cookies, nome, valor, domínio e caminho). Em **IndexedDB** e **SQLite**, abra um banco e escolha uma tabela; em SQLite, escreva um `SELECT` em **Consulta SELECT** e clique em **Executar**. A leitura é só de consulta, sobre uma cópia. Páginas de 100 linhas, com **Anteriores** e **Próximas**, e **Atualizar** lê de novo.
+3. Em **Store**, clique numa ação da lista. Resultado esperado: aparecem **O que mudou** e **Estado depois da ação**. Sem store no app, a aba diz “Nenhum store conectado”.
+4. Abra **Aparelho e rede**. Resultado esperado: a aba lista o que o aparelho aceita, em grupos; um ajuste que a plataforma não tem aparece como **Não disponível** seguido da plataforma, por exemplo **Não disponível no navegador**. Os grupos são **Rede** (**Sem rede**, **Lenta**, que age como 3G, **Normal**, Wi-Fi e dados móveis), **Localização** (**Latitude**, **Longitude**, **Aplicar**, **Remover**; colar "latitude, longitude" no campo **Latitude** preenche os dois), **Texto e giro** (fonte **Pequena**, **Normal**, **Grande**; **Em pé** e **Deitado**), **Simular** (**Notificação**, **Biometria ok**, **Biometria negada**), **App** (**Reiniciar** e a escolha de permissão com **Conceder**, **Retirar** e **Restaurar**) e **Dados do app** (**Limpar dados**, **Desinstalar**). Na web, o grupo **Tela** traz o tamanho da página ([Executar no navegador](navegador.md)). Um botão desabilitado diz o motivo ao passar o mouse.
+5. Para uma ação que apaga, como **Limpar dados**, confirme o diálogo. Resultado esperado: o diálogo avisa “Isto apaga dados do app neste aparelho e não dá para desfazer.” e só executa depois da sua confirmação.
+6. Abra **Desempenho**. Resultado esperado: a aba mede a página a cada 2 segundos e mostra **Memória em uso**, **Nós do DOM**, **Listeners** e o tempo em scripts e em layout, com uma curva da memória. **Coletar lixo** libera a memória que o app não usa mais, para você ver o que ele realmente guarda.
+
+Exemplo: o app fica lento depois de abrir o carrinho dez vezes. Meça **Memória em uso** em **Desempenho**, abra e feche o carrinho dez vezes, clique em **Coletar lixo** e meça de novo. Se o número só sobe, o app guarda memória que não devolve, e vale anexar essas medidas ao ticket.
+
+<!--mac-->
+Num iPhone, o Inspetor lê elementos, armazenamento e store, mas não tem depurador nem as métricas de **Desempenho**: a aba diz isso.
+<!--/mac-->
+
+### Ler e filtrar os logs
+
+Cada evento é uma linha, com hora, origem e gravidade. Erro e aviso ganham um ícone.
+
+- **Runner**: o que o Runner fez, como copiar o código e escolher o endereço do aparelho.
+- **Build**: a saída da instalação das dependências e da compilação.
+- **App**: o console do app.
+- **Rede**: as requisições do app, uma linha por pedido.
+- **Agente**: o que o Claude fez na sessão ([Usar com o Claude](claude.md)).
+- **Analytics** e **Android**: eventos desses tipos, quando existirem.
+<!--mac-->
+- **iPhone**: eventos do iPhone, quando existirem.
+<!--/mac-->
+- **Erros**, **Avisos**, **Info** e **Depuração**: os níveis, do mais grave ao mais detalhado.
+
+1. Olhe as linhas durante a preparação. Resultado esperado: as linhas do Runner e do Build ficam agrupadas por etapa, como **Copiar o código**, **Dependências** e **Compilar**. Cada grupo mostra a quantidade de linhas e quanto a etapa levou. A etapa em andamento e a que falhou ficam abertas; as concluídas ficam fechadas, e um clique abre ou fecha.
+2. Leia uma linha de texto. Resultado esperado: aparece a primeira linha da mensagem e, quando há mais, algo como **+3 linhas**. Mensagens iguais em sequência viram uma linha com o contador, como ×3.
+3. Clique na linha. Resultado esperado: ela abre e mostra a mensagem inteira, o código do problema (se houver) e os botões de copiar. Um objeto do console aparece inteiro, como uma árvore em que cada objeto abre até as suas chaves, com **Mostrar mais** quando é grande. Um erro mostra a **Pilha de chamadas**.
+4. Use os botões de copiar da linha aberta. Resultado esperado: o botão mostra um visto por 2 segundos. Passe o mouse para ver o nome de cada um.
+
+| Botão | Copia |
+| --- | --- |
+| **Copiar linha** | A linha, ou **Copiar linhas** quando são repetidas. |
+| **Copiar objeto** | O objeto do console em JSON. |
+| **Copiar URL** | O endereço da requisição. |
+| **Copiar como cURL** | A requisição como comando cURL. |
+| **Copiar resposta** | A resposta da requisição. |
+| **Copiar requisição** | A requisição enviada. |
+
+5. Filtre pelos botões acima da lista. Resultado esperado: há um botão para cada nível e, quando a sessão tem mais de uma origem, um para cada origem. O número em cada um é o que você veria ao escolhê-lo. Escolha vários para somar, e escolha **Erros** para ver só o que deu errado. **Limpar filtros** volta a tudo. Com filtro ativo, os grupos de etapa ficam abertos.
+6. Digite em **Buscar nos logs**. Resultado esperado: a lista mostra só as linhas que contêm o texto, com o trecho destacado. Quando nada corresponde, aparece “Nenhum log contém esse texto.”
+7. Em uma linha de **Rede**, leia a linha fechada. Resultado esperado: aparecem o método, o endereço, o servidor, o status, a duração e o tamanho. Um pedido sem resposta mostra “sem resposta”, e um que falhou, “falhou”.
+8. Abra a linha de **Rede**. Resultado esperado: o detalhe mostra o método, o endereço, o status, a duração e o tamanho, e quatro blocos: **Cabeçalhos da requisição**, **Cabeçalhos da resposta**, **Enviado** e **Resposta**. Cabeçalhos são informações extras que acompanham o pedido e a resposta. Quando o conteúdo é JSON, **Formatado** mostra a árvore e **Texto** mostra o conteúdo como veio; **Copiar conteúdo** copia o bloco. **Salvar arquivo** grava um conteúdo que não é texto. Quando o aparelho não entrega o conteúdo, o bloco diz “Conteúdo não disponível”.
+9. Role para cima para ler com calma. Resultado esperado: os logs param de seguir o fim, e aparece **Ir para o fim**, ou o número de novas linhas. Ao clicar, eles voltam a seguir o fim sozinhos.
+10. Clique em **Salvar logs**, na barra dos logs. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**; o arquivo de texto se chama projeto, branch, `logs` e a data e hora, com as linhas que estão na lista, respeitando os filtros e a busca. O arquivo começa com projeto, variante, ambiente, plataforma, aparelho e versão do sistema, tipo (Live Reload ou Branch), versão do app, branch pedida, início, branch, autor e mensagem do commit, versão do código (SHA), código do problema (se houver), app gerado e o identificador da sessão: é o arquivo para mandar ao suporte. As linhas de **Rede** vão com cabeçalhos e conteúdo completos.
+
+A tela mostra até as últimas 1.000 linhas e avisa quando chega nesse número; a busca e os filtros valem para essas linhas. **Salvar logs** leva a sessão inteira, desde a primeira linha, com os mesmos filtros.
+
+Se a sessão falhar, a mensagem em vermelho traz o botão **Ver erros**, que deixa só **Erros** nos logs.
+
+### Fechar o Runner com sessão em andamento
+
+Se você fechar o Runner com sessões rodando, uma pergunta aparece: `Há uma sessão em andamento.` (ou `Há N sessões em andamento.`, com a quantidade), com o aviso `Fechar o Runner para as sessões e o app que roda nelas.` **Cancelar** mantém tudo aberto, e **Fechar e parar** encerra as sessões. Se o núcleo do Runner parar de responder, a tela avisa “O Runner parou de responder e as sessões foram encerradas.” e oferece **Reabrir o Runner**.
+
+### Compartilhar uma sessão do navegador
+
+Compartilhar existe para outra pessoa, na mesma rede, ver o seu app sem instalar nada.
+
+1. Numa sessão web em execução, clique em **Compartilhar na rede local**. Resultado esperado: aparecem **Abrir link**, um QR code, que é um quadrado de pontos que o celular lê com a câmera, e **Válido até** o horário em que o link expira.
+2. Envie o link a quem está na mesma rede. Resultado esperado: a pessoa abre o app no navegador dela. Cada aparelho que abre o link fica autorizado. Quem tentar sem o link recebe “Link de compartilhamento inválido ou expirado.”
+3. Clique em **Parar compartilhamento** quando terminar. Resultado esperado: o link deixa de funcionar. Ele também expira em 30 minutos e quando a sessão termina.
+
+Quem tiver o link acessa o aplicativo: compartilhe só com pessoas autorizadas. O endereço do link é escolhido como o do Live Reload: veja [Rede e VPN](rede-e-vpn.md).
+
+### Ver a tela de um aparelho sem abrir sessão
+
+1. Em **Nova sessão**, escolha a plataforma e um aparelho em **Aparelho**. Resultado esperado: aparece **Ver tela** quando o aparelho mostra a tela sem sessão (emulador ou celular Android conectado, Simulador ligado).
+2. Clique em **Ver tela**. Resultado esperado: a imagem do aparelho aparece abaixo; ela só mostra, não aceita toque, e **Fechar tela** encerra a transmissão.
+3. Se aparecer “Ver tela indisponível” com um motivo, siga o motivo. Resultado esperado: com o aparelho ligado, conectado e autorizado a linha some e **Ver tela** aparece; aparelho físico da Apple só mostra a tela dentro de uma sessão.
+
+### Apagar sessões antigas
+
+1. Em **Sessões anteriores**, marque as sessões com as caixas ou use **Selecionar todas**. O campo **Buscar por projeto, branch, versão ou ambiente** filtra a lista. Resultado esperado: aparece o botão **Excluir (N)**, com a quantidade marcada.
+2. Clique em **Excluir** com a quantidade entre parênteses (por exemplo, **Excluir (2)**) e confirme em **Excluir**. Resultado esperado: a pasta e os logs das sessões são apagados. As capturas salvas e o app instalado no aparelho continuam.
+3. Se uma sessão não foi apagada, leia o aviso. Resultado esperado: sessão em andamento fica e a tela diz “Pare a sessão antes de excluir”; sessão que o Runner não conseguiu confirmar que parou também fica, com um aviso e o botão **Verificar de novo**, que lê os processos de verdade e libera a exclusão quando eles já terminaram. Uma sessão em **Não parou** tem **Tentar parar de novo**. Ela encerra o que o Runner ainda reconhece da sessão, mesmo depois de ele ter sido reiniciado, e conclui como **Parada**. No Windows não há grupo de processos: “terminou” quer dizer que o servidor e o supervisor da sessão terminaram, e processos que eles abriram e sobreviveram não são rastreáveis.
+
+As cópias de sessões paradas e os apps antigos o Runner apaga sozinho. Para recuperar mais espaço, como dependências e versões do Node, use **Liberar espaço** em **Ajustes** ([Ferramentas deste computador](pre-requisitos.md)).
+
+## Se der errado
+
+### “Não foi possível instalar as dependências”
+
+Selecione a sessão e procure a falha nos logs de **Build**.
+
+### “Não há espaço suficiente para preparar a sessão.”
+
+Apague sessões antigas ou use **Liberar espaço** em **Ajustes**, e tente de novo.
+
+### “A sessão ainda está sendo parada.”
+
+Aguarde alguns segundos e tente de novo.
+
+### “A consulta de logs é inválida ou a sessão é antiga e não tem logs consultáveis.”
+
+Confira os filtros ou escolha uma sessão recente.
+
+### O aparelho está bloqueado
+
+Desbloqueie a tela: a sessão espera e abre o app sozinha ([O que o Runner faz](o-que-o-runner-faz.md)).
+
+### “O compartilhamento só funciona para uma sessão web em andamento”
+
+Inicie a sessão no navegador e tente de novo.
+
+### “Não há endereço de rede local para compartilhar.”
+
+Conecte o computador à Wi-Fi ou à rede e tente de novo.
+
+### O link não abre no outro aparelho
+
+Confira se os dois estão na mesma rede. Depois de mudar de rede, pare o compartilhamento e inicie outro.
+
+### Os logs não mostram o que eu esperava
+
+Clique em **Limpar filtros** e confira se o campo **Buscar nos logs** está vazio.
+
+Veja também [Resolver problemas](problemas.md).

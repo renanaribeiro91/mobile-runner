@@ -1,0 +1,327 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactElement } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { ArrowLeft, Camera, Circle, Grid2X2, House } from 'lucide-react';
+import { createAnnexBParser } from './annexb';
+import { errorOf, messageFor } from '../../runner-error';
+import { Hint } from '../hint';
+import { AgentMark, useAgentMark } from './AgentMark';
+import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
+
+type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
+type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: number; y: number; x2: number; y2: number; durationMs: number }
+  | { action: 'text'; text: string } | { action: 'key'; key: 'back' | 'home' | 'apps' | 'enter' | 'delete' } | { action: 'power-off' };
+
+const actOf = (input: Exclude<Input, { action: 'power-off' }>) => input.action === 'tap' ? { action: 'tap', at: { x: input.x, y: input.y } }
+  : input.action === 'swipe' ? { action: 'swipe', at: { x: input.x, y: input.y }, to: { x: input.x2, y: input.y2 }, durationMs: input.durationMs }
+    : input.action === 'text' ? { action: 'type', text: input.text } : { action: 'press', key: input.key };
+const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
+/** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
+export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** Records any live picture (canvas or captured window) and saves it through the core into dataDir/recordings. */
+export function useRecorder(sessionId: string, name: string, source: () => MediaStream | null, setNotice: (text: string) => void, setSaved: (saved: Saved) => void) {
+  const [recording, setRecording] = useState<{ recorder: MediaRecorder; started: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const checking = useRef(false);
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - recording.started) / 1000)), 500);
+    return () => clearInterval(timer);
+  }, [recording]);
+  useEffect(() => () => { if (recording?.recorder.state === 'recording') recording.recorder.stop(); }, [recording]);
+  function toggle() {
+    if (recording) { recording.recorder.stop(); return; }
+    const stream = source(); const mimeType = recorderType();
+    if (!stream || !mimeType) { setNotice(messageFor('CORE_FAILURE')); return; }
+    if (checking.current) return;
+    checking.current = true;
+    void window.runner.invoke('recording.check', { sessionId })
+      .then(() => start(stream, mimeType), error => setNotice(messageFor(errorOf(error).code)))
+      .finally(() => { checking.current = false; });
+  }
+  function start(stream: MediaStream, mimeType: string) {
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+    const id = crypto.randomUUID(); const extension = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+    let written: Promise<unknown> = Promise.resolve();
+    // Each chunk goes to the core as it arrives, so a long recording never piles up in the page.
+    let failure: unknown;
+    const fail = (error: unknown) => { failure ??= error; if (recorder.state === 'recording') recorder.stop(); };
+    recorder.ondataavailable = event => {
+      if (!event.data.size) return;
+      written = written.then(() => event.data.arrayBuffer()).then(buffer => window.runner.invoke('recording.append', { sessionId, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
+    };
+    recorder.onstop = () => {
+      setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
+      void written.then(() => { if (failure) throw failure; return window.runner.invoke('recording.save', { sessionId, id, extension, name }); })
+        .then(result => { setNotice(''); setSaved(result as Saved); }, error => setNotice(messageFor(errorOf(error).code)));
+    };
+    recorder.start(1000);
+    setNotice(''); setRecording({ recorder, started: Date.now() });
+  }
+  return { recording, elapsed, toggle };
+}
+
+/** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
+export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = false, kind, emulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; view?: { platform: 'android' | 'ios'; device: string }; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
+  const [status, setStatus] = useState<'connecting' | 'live' | 'ended' | 'unsupported'>('connecting');
+  const [problem, setProblem] = useState('');
+  useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
+  useEffect(() => () => onLive?.(false), [onLive]);
+  const [waiting, setWaiting] = useState('');
+  const [interactive, setInteractive] = useState(false);
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [shown, setShown] = useState(() => !document.hidden);
+  const [attempt, setAttempt] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [saved, setSaved] = useSaved();
+  useEffect(() => { if (!notice || notice.endsWith('…')) return; const timer = setTimeout(() => setNotice(''), 8000); return () => clearTimeout(timer); }, [notice]);
+  const { recording, elapsed, toggle: toggleRecording } = useRecorder(sessionId, `${fileName}-gravacao`, () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved);
+  const capture = () => {
+    if (!canvas.current) return;
+    if (view) { downloadScreenshot(canvas.current, sessionId); return; }
+    setNotice('');
+    void screenshotBytes(canvas.current).then(bytes => saveFile(sessionId, 'png', `${fileName}-captura`, bytes)).then(setSaved, error => setNotice(messageFor(errorOf(error).code)));
+  };
+  const mark = useAgentMark(sessionId);
+  const typed = useRef('');
+  const typingTimer = useRef(0);
+
+  // Streams only while the panel is on screen and the window is visible, or while it records: hidden pages cost no device or CPU time, and a recording never freezes on the last frame.
+  const streaming = (visible && shown) || Boolean(recording);
+  useEffect(() => {
+    const change = () => setShown(!document.hidden);
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
+  useEffect(() => {
+    const node = holder.current; if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-opens the stream when the user clicks Reconectar.
+  useEffect(() => {
+    if (!streaming) return;
+    const target = canvas.current; if (!target) return;
+    const context = target.getContext('2d'); if (!context) return;
+    let decoder: VideoDecoder | null = null;
+    let decoding = false;
+    let configured = '';
+    let idle = 0;
+    let waitingKey = true;
+    const draw = (image: CanvasImageSource & { displayWidth?: number; displayHeight?: number; width?: number; height?: number }) => {
+      const width = image.displayWidth ?? image.width ?? 0; const height = image.displayHeight ?? image.height ?? 0;
+      if (target.width !== width || target.height !== height) { target.width = width; target.height = height; }
+      context.drawImage(image, 0, 0);
+      setStatus(current => current === 'live' ? current : 'live');
+    };
+    const parser = createAnnexBParser(unit => {
+      if (decoder?.state !== 'configured' || (waitingKey && !unit.key)) return;
+      if (!unit.key && decoder.decodeQueueSize > 3) { waitingKey = true; return; }
+      waitingKey = false;
+      decoder.decode(new EncodedVideoChunk({ type: unit.key ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data: unit.data }));
+    }, codec => {
+      if (codec === configured) return;
+      if (typeof VideoDecoder === 'undefined') { setStatus('unsupported'); return; }
+      decoder?.close();
+      decoder = new VideoDecoder({ output: frame => { draw(frame); frame.close(); }, error: () => { waitingKey = true; } });
+      decoder.configure({ codec, optimizeForLatency: true });
+      configured = codec; waitingKey = true;
+    });
+    const unsubscribe = window.runner.on(message => {
+      if (message.event !== 'device.screen') return;
+      const event = message.payload as unknown as ScreenEvent;
+      if (event?.sessionId !== sessionId) return;
+      if (event.kind === 'meta' && typeof event.width === 'number' && typeof event.height === 'number' && Number.isInteger(event.width) && Number.isInteger(event.height) && event.width > 0 && event.height > 0 && event.width <= 8192 && event.height <= 8192) {
+        meta.current = { width: event.width, height: event.height, interactive: event.interactive === true };
+        setDimensions({ width: event.width, height: event.height });
+        setInteractive(event.interactive === true);
+      } else if (event.kind === 'h264' && event.data) {
+        parser.push(event.data);
+        clearTimeout(idle); idle = window.setTimeout(() => parser.flush(), 40);
+      } else if (event.kind === 'image' && event.data) {
+        // A frame that arrives while the previous one is still being decoded is dropped: the screen shows the newest picture, and decoding never queues up behind the page's other work.
+        if (decoding) return;
+        decoding = true;
+        void createImageBitmap(new Blob([event.data as BlobPart])).then(bitmap => { draw(bitmap); bitmap.close(); }, () => {}).finally(() => { decoding = false; });
+      } else if (event.kind === 'wait' && event.text) {
+        setWaiting(event.text);
+      } else if (event.kind === 'end') {
+        setStatus('ended'); setProblem(event.reason ? `${messageFor(event.reason)}${event.detail ? ` Motivo: ${event.detail}.` : ''}` : 'A transmissão da tela terminou. Selecione Reconectar para continuar.');
+      }
+    });
+    setStatus('connecting'); setProblem(''); setWaiting('');
+    const open = () => view ? window.runner.invoke('device.view', { ...view, action: 'start' }) : window.runner.invoke('device.stream', { sessionId, action: 'start' });
+    open().catch(error => {
+      const { code, reason } = errorOf(error);
+      setStatus('ended'); setProblem(reason ?? messageFor(code));
+    });
+    return () => {
+      unsubscribe(); clearTimeout(idle); decoder?.close();
+      void (view ? window.runner.invoke('device.view', { ...view, action: 'stop' }) : window.runner.invoke('device.stream', { sessionId, action: 'stop' })).catch(() => {});
+    };
+  }, [sessionId, view?.device, view?.platform, streaming, attempt]);
+
+  const send = (input: Input) => {
+    const request = input.action === 'power-off' ? window.runner.invoke('device.powerOff', { sessionId }) : window.runner.invoke('device.act', { sessionId, check: false, ...actOf(input) });
+    void request.catch(error => { const { code, reason } = errorOf(error); setNotice(reason ?? messageFor(code)); });
+  };
+
+  const toDevice = (event: { clientX: number; clientY: number }) => {
+    const box = canvas.current?.getBoundingClientRect(); const size = meta.current;
+    if (!box || !size || !canvas.current || !box.width || !box.height) return null;
+    const sourceWidth = canvas.current.width || size.width;
+    const sourceHeight = canvas.current.height || size.height;
+    const scale = Math.min(box.width / sourceWidth, box.height / sourceHeight);
+    const width = sourceWidth * scale; const height = sourceHeight * scale;
+    const x = event.clientX - box.left - (box.width - width) / 2;
+    const y = event.clientY - box.top - (box.height - height) / 2;
+    if (x < 0 || y < 0 || x > width || y > height) return null;
+    const clamp = (value: number, max: number) => Math.min(max - 1, Math.max(0, Math.round(value)));
+    return { x: clamp(x / width * size.width, size.width), y: clamp(y / height * size.height, size.height) };
+  };
+  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  // Picking: one request per frame at most, the latest point only; a point that arrives while one is in flight waits for it and replaces any older one (no queue).
+  const hovered = useRef<{ x: number; y: number } | null>(null);
+  const hoverFrame = useRef(0);
+  const hoverBusy = useRef(false);
+  const failedPick = (error: unknown) => { const { code, reason } = errorOf(error); setNotice(reason ?? messageFor(code)); onPickEnd?.(); };
+  function sendHover() {
+    hoverFrame.current = 0;
+    const point = hovered.current;
+    if (!point || hoverBusy.current) return;
+    hovered.current = null; hoverBusy.current = true;
+    window.runner.invoke('inspector.pick', { sessionId, action: 'hover', ...point }).catch(failedPick).finally(() => {
+      hoverBusy.current = false;
+      if (hovered.current && !hoverFrame.current) hoverFrame.current = requestAnimationFrame(sendHover);
+    });
+  }
+  function pointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!picking) return;
+    const point = toDevice(event); if (!point) return;
+    hovered.current = point;
+    if (!hoverFrame.current) hoverFrame.current = requestAnimationFrame(sendHover);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only turning picking off matters.
+  useEffect(() => {
+    if (!picking) return;
+    return () => { cancelAnimationFrame(hoverFrame.current); hoverFrame.current = 0; hovered.current = null; void window.runner.invoke('inspector.pick', { sessionId, action: 'stop' }).catch(() => {}); };
+  }, [picking]);
+  function pointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (picking) {
+      const spot = toDevice(event); if (!spot) return;
+      event.preventDefault();
+      window.runner.invoke('inspector.pick', { sessionId, action: 'select', ...spot }).catch(failedPick);
+      onPickEnd?.();
+      return;
+    }
+    if (!interactive) return;
+    const point = toDevice(event); if (!point) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    press.current = { ...point, at: performance.now() };
+  }
+  function pointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    const start = press.current; press.current = null;
+    const end = toDevice(event); if (!start || !end) return;
+    const moved = Math.hypot(end.x - start.x, end.y - start.y);
+    // The drag is replayed on the device when the pointer is released: replaying it at the person's own (slow) pace would take as long again, so it plays back quickly.
+    const durationMs = Math.min(350, Math.max(50, Math.round(performance.now() - start.at)));
+    send(moved < 12 ? { action: 'tap', x: start.x, y: start.y } : { action: 'swipe', x: start.x, y: start.y, x2: end.x, y2: end.y, durationMs });
+  }
+  const wheelAt = useRef(0);
+  function wheel(event: React.WheelEvent<HTMLCanvasElement>) {
+    const size = meta.current; const point = toDevice(event);
+    if (!interactive || !size || !point || performance.now() - wheelAt.current < 250) return;
+    wheelAt.current = performance.now();
+    const distance = Math.round(Math.sign(event.deltaY) * size.height * 0.3);
+    send({ action: 'swipe', x: point.x, y: point.y, x2: point.x, y2: Math.min(size.height - 1, Math.max(0, point.y - distance)), durationMs: 200 });
+  }
+  function keyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    if (!interactive || event.metaKey || event.ctrlKey || event.altKey) return;
+    const flushTyped = () => { if (typed.current) send({ action: 'text', text: typed.current }); typed.current = ''; };
+    const keys: Record<string, 'enter' | 'delete' | 'back'> = ios ? { Enter: 'enter', Backspace: 'delete' } : { Enter: 'enter', Backspace: 'delete', Escape: 'back' };
+    if (keys[event.key]) { event.preventDefault(); clearTimeout(typingTimer.current); flushTyped(); send({ action: 'key', key: keys[event.key] }); return; }
+    if (event.key.length !== 1 || /[\x00-\x1F\x7F]/.test(event.key)) return;
+    setNotice('');
+    event.preventDefault();
+    // Letters are batched: one adb call per word instead of one per key keeps typing responsive.
+    typed.current += event.key;
+    clearTimeout(typingTimer.current); typingTimer.current = window.setTimeout(flushTyped, 150);
+  }
+
+// biome-ignore lint/correctness/useExhaustiveDependencies: a tela é remontada por sessão (key); o painel só precisa ser reenviado quando estes valores mudam.
+  useEffect(() => {
+    onControls?.({ canCapture: status === 'live', capture, canRecord: status === 'live' || !!recording,
+      recording: !!recording, elapsed, toggleRecording, ...(emulator ? { powerOff: () => send({ action: 'power-off' }) } : {}) });
+  }, [status, recording, elapsed, emulator]);
+// biome-ignore lint/correctness/useExhaustiveDependencies: limpa os controles só ao desmontar.
+  useEffect(() => () => onControls?.(null), []);
+
+  const label = deviceName ? `Tela de ${deviceName}` : 'Tela do aparelho';
+  return <div className="device-panel" ref={holder}>
+    <DeviceHead name={deviceName ?? 'Aparelho'} kind={[kind, deviceOs].filter(Boolean).join(' · ')}
+      hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
+      badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' ? 'Ao vivo' : status === 'connecting' ? 'Conectando…' : status === 'unsupported' ? 'Sem vídeo' : 'Sem imagem'}</span><span className="device-actions" role="toolbar" aria-label="Ações do aparelho">
+        <button type="button" disabled={status !== 'live'} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
+        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button></span></>} />
+    <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
+      {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
+      <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
+      <canvas ref={canvas} tabIndex={0} role="img" aria-label={interactive ? `${label}. Clique para tocar, arraste para rolar e digite para escrever.` : label}
+        data-testid="device-screen" data-picking={picking || undefined} onPointerMove={pointerMove} onPointerDown={pointerDown} onPointerUp={pointerUp} onWheel={wheel} onKeyDown={keyDown} />
+      {status !== 'live' && <div className="device-overlay">
+        {status === 'connecting' && <p>{waiting ? `Preparando a tela: ${waiting}.` : 'Abrindo a tela do aparelho…'}</p>}
+        {status === 'unsupported' && <p>Não foi possível mostrar a tela aqui. O app continua rodando no aparelho.</p>}
+        {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reconectar</button></>}
+      </div>}
+    </div>
+    {interactive && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Teclas do aparelho">
+        {!ios && <DeviceTooltip label="Voltar (Esc)"><button type="button" aria-label="Voltar" onClick={() => send({ action: 'key', key: 'back' })}><DeviceToolIcon kind="back" /></button></DeviceTooltip>}
+        <DeviceTooltip label="Início"><button type="button" aria-label="Início" onClick={() => send({ action: 'key', key: 'home' })}><DeviceToolIcon kind="home" /></button></DeviceTooltip>
+        {!ios && <DeviceTooltip label="Apps recentes"><button type="button" aria-label="Apps recentes" onClick={() => send({ action: 'key', key: 'apps' })}><DeviceToolIcon kind="apps" /></button></DeviceTooltip>}
+    </div></Tooltip.Provider>}
+    {note}
+    {notice && <p aria-live="polite">{notice}</p>}
+    {saved && <SavedNotice saved={saved} />}
+  </div>;
+}
+
+export function DeviceHead({ name, kind, hint, badge }: { name: string; kind: string; hint?: ReactElement | false; badge?: ReactElement | false }) {
+  return <div className="device-head">
+    <strong className="device-name" title={name}>{name}</strong>
+    <span className="device-kind">{kind}</span>
+    <span className="device-head-end">{badge}{hint}</span>
+  </div>;
+}
+
+export function DeviceToolIcon({ kind }: { kind: 'back' | 'home' | 'apps' }) {
+  const Icon = { back: ArrowLeft, home: House, apps: Grid2X2 }[kind];
+  return <Icon size={18} strokeWidth={1.7} aria-hidden="true" />;
+}
+
+export function DeviceTooltip({ label, children }: { label: string; children: ReactElement }) {
+  return <Tooltip.Root><Tooltip.Trigger asChild>{children}</Tooltip.Trigger><Tooltip.Portal>
+    <Tooltip.Content className="tooltip" sideOffset={6}>{label}</Tooltip.Content>
+  </Tooltip.Portal></Tooltip.Root>;
+}
+
+async function screenshotBytes(source: HTMLCanvasElement) {
+  const blob = await new Promise<Blob | null>(resolve => source.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('CORE_FAILURE');
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/** The pre-session preview has no session to save into: its picture goes to the browser's downloads. */
+function downloadScreenshot(source: HTMLCanvasElement, name: string) {
+  const link = document.createElement('a');
+  link.download = `mobile-runner-${name.replace(/\W+/g, '-')}.png`;
+  link.href = source.toDataURL('image/png');
+  link.click();
+}
