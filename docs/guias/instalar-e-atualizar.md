@@ -53,13 +53,12 @@ Rodar o instalador de novo:
 - não toca nos projetos, nas variáveis e nas sessões, que ficam na pasta de dados `~/.mobile-runner`;
 - aceita variáveis opcionais, listadas no cabeçalho de `scripts/install.sh`.
 
-As variáveis opcionais do instalador são estas:
+As variáveis opcionais do instalador são estas. O cabeçalho de `scripts/install.sh` lista também uma terceira, para baixar as dependências de um espelho npm próprio quando a sua rede exige.
 
 | Variável | Para que serve | Exemplo |
 | --- | --- | --- |
 | `MR_DATA_DIR` | Muda a pasta de dados do app. O padrão é `~/.mobile-runner`. | `MR_DATA_DIR=~/dados-runner scripts/install.sh` |
 | `MR_APPS_DIR` | Muda a pasta onde o app é instalado. O padrão é `/Applications`, ou `~/Applications` sem permissão nela. | `MR_APPS_DIR=~/Apps scripts/install.sh` |
-| `MR_NPM_REGISTRY` | Baixa as dependências de outro registro npm, para redes que só permitem um espelho próprio. | `MR_NPM_REGISTRY=https://seu-espelho/npm/ scripts/install.sh` |
 
 ### Atualizar
 

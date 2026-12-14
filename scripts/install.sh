@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala o Mobile Runner a partir deste checkout: compila o app nesta máquina e o coloca em ~/Applications.
+# Instala o Mobile Runner a partir deste checkout: compila o app nesta máquina e o coloca na pasta Aplicativos.
 # Pode ser executado de novo a qualquer momento (reinstala a versão do checkout).
 #
 # Variáveis opcionais:
@@ -83,10 +83,10 @@ mv "$STAGED" "$TARGET"
 rm -rf "$TARGET.replaced"
 
 # Instalação anterior em outra pasta: sai, para não ficarem dois Mobile Runner no Launchpad e na busca.
-PREVIOUS="$(node -e 'try { process.stdout.write(require(process.argv[1]).appPath || "") } catch {}' "$DATA_DIR/install.json")"
-if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TARGET" ] && [ "$(basename "$PREVIOUS")" = "$APP_NAME" ] && [ -d "$PREVIOUS" ]; then
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PREVIOUS" 2>/dev/null || true
-  rm -rf "$PREVIOUS" && printf 'Removida a instalação anterior em %s\n' "$PREVIOUS"
+OLD_APP="$(node -e 'try { process.stdout.write(require(process.argv[1]).appPath || "") } catch {}' "$DATA_DIR/install.json")"
+if [ -n "$OLD_APP" ] && [ "$OLD_APP" != "$TARGET" ] && [ "$(basename "$OLD_APP")" = "$APP_NAME" ] && [ -d "$OLD_APP" ]; then
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$OLD_APP" 2>/dev/null || true
+  rm -rf "$OLD_APP" && printf 'Removida a instalação anterior em %s\n' "$OLD_APP"
 fi
 
 # Só install.json é escrito no dataDir: configurações, projetos, catálogo e segredos não são tocados.
