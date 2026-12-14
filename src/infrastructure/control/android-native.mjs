@@ -19,11 +19,12 @@ const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
  * Sees and drives an Android device through adb: the tree comes from `uiautomator dump` (nothing is installed on the device),
  * gestures from `adb shell input`. With `web` (the page connection of the app's WebView) the page's tree is placed inside the
  * WebView node and the adapter observes both, so one observation covers the native screen and the page.
- * `adb(args)` runs adb on this device and returns its output; `input(action)` sends one gesture.
- * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, input: (action: any) => Promise<void>, web?: any, capture?: () => Promise<string>,
+ * `adb(args)` runs adb on this device and returns its output; `input(action)` sends one gesture; `touch(phase, x, y)` is one event of a finger that follows the person's,
+ * and `liveTouch()` says whether it can still be had.
+ * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, input: (action: any) => Promise<void>, touch?: (phase: any, x: number, y: number) => Promise<void>, liveTouch?: () => boolean, web?: any, capture?: () => Promise<string>,
  *   now?: () => number, sleep?: (ms: number) => Promise<void> }} deps
  */
-export function createAndroidNative({ adb, input, web, capture, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createAndroidNative({ adb, input, touch, liveTouch, web, capture, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   /** @type {{ w: number, h: number } | undefined} */
   let lastScreen;
   let blockedUntil = 0;
@@ -99,6 +100,7 @@ export function createAndroidNative({ adb, input, web, capture, now = Date.now, 
     unsupported: { navigate: 'Abrir um endereço só funciona dentro de uma WebView que o Runner consegue ler; no resto do aparelho, toque nos elementos.' },
     degraded: { observe: 'A árvore nativa vem do uiautomator do Android, que interrompe testes de instrumentação rodando no mesmo aparelho.' },
     state: () => 'ready',
+    ...(touch ? { touch, liveTouch } : {}),
 
     async observe(/** @type {any} */ options = {}) {
       const missing = /** @type {{ part: string, reason: string }[]} */ ([]);

@@ -180,3 +180,16 @@ test('com o teclado na tela, a observação traz o nó do teclado (a árvore nã
   const down = createAndroidNative({ adb: async args => args.at(-1).startsWith('dumpsys') ? 'InsetsSource id=3 type=ime frame=[0,1624][1080,2400] visible=false' : fixture('home.xml'), input: async () => {} });
   assert.equal((await down.observe()).nodes.some(node => node.role === 'keyboard'), false);
 });
+
+test('o adaptador do Android entrega o dedo ao vivo e a capacidade do injetor só quando recebe os dois', async () => {
+  const events = [];
+  const touch = async (phase, x, y) => { events.push([phase, x, y]); };
+  const native = createAndroidNative({ adb: async () => '', input: async () => {}, touch, liveTouch: () => true });
+  await native.touch('down', 1, 2);
+  assert.deepEqual(events, [['down', 1, 2]]);
+  assert.equal(native.liveTouch(), true);
+  const plain = createAndroidNative({ adb: async () => '', input: async () => {} });
+  assert.equal(plain.touch, undefined);
+  assert.equal(createDeviceControl({ native: plain, platform: 'android' }).capabilities().liveTouch, false);
+  assert.equal(createDeviceControl({ native, platform: 'android' }).capabilities().liveTouch, true);
+});

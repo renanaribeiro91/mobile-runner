@@ -33,6 +33,10 @@ Para o Claude ver e tocar num iPhone de verdade, o Runner compila o WebDriverAge
 
 Sem uma equipe para assinar, nada disso acontece: o Runner controla o iPhone pelo iPhone Mirroring.
 
+## Controle do Android (toque e arrasto)
+
+Para tocar e arrastar sem abrir um `adb shell input` por gesto, o Runner deixa em `/data/local/tmp/mobile-runner-scrcpy.jar` o servidor de toque do scrcpy (Apache-2.0, versão e SHA-256 fixados em `vendor/scrcpy/scrcpy-server.json`; o SHA-256 é conferido antes de cada uso e nada é baixado). Ele roda sem root, só enquanto a sessão controla o aparelho, e escuta num socket local do aparelho que o `adb forward` liga a uma porta de `127.0.0.1` do computador. Ao parar a sessão ou fechar o Runner, o servidor sai, a porta volta ao adb e o arquivo é apagado. Se o servidor não sobe, o Runner usa o toque comum do Android e diz o motivo uma vez nos Logs.
+
 ## Segredos e acesso
 
 Não coloque segredos em manifestos, argumentos, documentação ou logs do Runner (exceção: o tráfego capturado do app, descrito acima). Valores e o token do registro npm ficam no cofre do sistema, acessado pelo processo principal do Electron; informações públicas da sessão continuam visíveis a quem as utiliza. O `.npmrc` do repositório nunca é copiado para a instalação: o Runner gera o dele.

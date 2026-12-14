@@ -90,7 +90,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     const action = controlAction(state);
     const modeCode = present().map(([, adapter]) => adapter.fallbackCode?.()).find(Boolean);
     const openOnNetwork = present().some(([, adapter]) => adapter.openOnNetwork?.() === true);
-    return { platform, state, ...(code ? { code } : {}), ...(reason ? { reason } : {}), ...(action ? { action } : {}), ...(mode ? { mode } : {}), ...(fallback ? { modeReason: fallback } : {}), ...(modeCode ? { modeCode } : {}), ...(openOnNetwork ? { openOnNetwork } : {}), ops, operations: changes };
+    const liveTouch = present().some(([, adapter]) => typeof adapter.touch === 'function' && adapter.liveTouch?.() !== false);
+    return { platform, state, liveTouch, ...(code ? { code } : {}), ...(reason ? { reason } : {}), ...(action ? { action } : {}), ...(mode ? { mode } : {}), ...(fallback ? { modeReason: fallback } : {}), ...(modeCode ? { modeCode } : {}), ...(openOnNetwork ? { openOnNetwork } : {}), ops, operations: changes };
   }
 
   /** The adapter that handles an op: the one that owns the ref, else the page for navigation, else the device first. */
@@ -275,13 +276,20 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     });
   }
 
+  /** One event of a finger or pointer that follows the person's: it goes straight to the device (never behind a queued gesture) and the ones the window sends arrive in order. */
+  function touch(/** @type {{ phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number }} */ { phase, x, y }) {
+    const adapter = present().map(([, candidate]) => candidate).find(candidate => typeof candidate.touch === 'function' && candidate.liveTouch?.() !== false);
+    if (!adapter) throw unsupported('Este aparelho não segue o dedo ao vivo; o gesto acontece ao soltar.');
+    return adapter.touch(phase, x, y);
+  }
+
   const shot = () => enqueue(async () => {
     const adapter = route('screenshot', undefined);
     return adapter.screenshot();
   });
 
   return {
-    capabilities, observe: (/** @type {any} */ options) => enqueue(() => observe(options)), send, operate, wait, screenshot: shot, table,
+    capabilities, observe: (/** @type {any} */ options) => enqueue(() => observe(options)), send, touch, operate, wait, screenshot: shot, table,
     grant: approvals.grant,
     deny: approvals.deny,
   };

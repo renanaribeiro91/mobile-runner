@@ -397,6 +397,8 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .recording-indicator > span { width: 8px; height: 8px; border-radius: 50%; background: var(--rec-dot); }
 .agent-mark { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; animation: agent-mark 1s ease-out forwards; }
 .agent-mark rect, .agent-mark circle { fill: none; vector-effect: non-scaling-stroke; }
+.drag-trail { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.drag-trail polyline { fill: none; stroke: var(--device-mark); stroke-width: 4px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; }
 .agent-mark-halo { stroke: var(--device-screen); stroke-width: 6px; opacity: .55; }
 .agent-mark-line { stroke: var(--device-mark); stroke-width: 2px; }
 @keyframes agent-mark { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }

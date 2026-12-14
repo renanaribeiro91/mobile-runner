@@ -31,18 +31,22 @@ const fakeCore = [
   '    // endFirst: the first stream ends by itself, as when the device drops the picture; the next one answers.',
   '    if (data.endFirst && !globalThis.ended) { globalThis.ended = true; setTimeout(() => send({ kind: "end", reason: "DEVICE_STREAM_ENDED" }), 100); }',
   '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); send({ kind: "image", data: Buffer.from(data.png, "base64") }); }, 100);',
+  '  } else if (channel === "device.capabilities") { result = { state: "ready", liveTouch: data.liveTouch === true };',
+  '  } else if (channel === "device.touch") {',
+  '    appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
+  '    if (data.touchDelay) { setTimeout(() => process.parentPort.postMessage({ id, ok: true, result: {} }), data.touchDelay); return; }',
   '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = channel === "device.act" ? { ok: true } : { sent: true }; }',
   '  process.parentPort.postMessage({ id, ok: true, result });',
   '});',
 ].join('\n');
 
-async function start({ endFirst = false } = {}) {
+async function start({ endFirst = false, liveTouch = false, touchDelay = 0, platform = 'android' } = {}) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-input-')));
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
   const fixtureFile = path.join(dataDir, 'fixture.json'), calls = path.join(dataDir, 'calls.jsonl');
   await writeFile(calls, '');
-  await writeFile(fixtureFile, JSON.stringify({ endFirst, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
-    sessions: [{ id: ANDROID, repositoryId: 'banco', state: 'APP_READY', stage: 'dsv', platform: 'android', createdAt: new Date().toISOString(), device: 'Pixel 7 (mobile-runner-36)', screen: 'interactive', emulator: true, readiness: 'APP_LAUNCHED' }] }));
+  await writeFile(fixtureFile, JSON.stringify({ endFirst, liveTouch, touchDelay, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
+    sessions: [{ id: ANDROID, repositoryId: 'banco', state: 'APP_READY', stage: 'dsv', platform, createdAt: new Date().toISOString(), device: 'Pixel 7 (mobile-runner-36)', screen: 'interactive', emulator: platform === 'android', simulator: platform === 'ios', readiness: 'APP_LAUNCHED' }] }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: path.join(dataDir, 'fake-core.mjs'), MR_TEST_FIXTURE: fixtureFile, MR_TEST_CALLS: calls, VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
@@ -88,6 +92,76 @@ test('toque e deslize do aparelho chegam ao core como device.act sem checagem, e
     await page.getByRole('menuitem', { name: 'Desligar o emulador' }).click();
     await expect.poll(async () => (await runner.received()).at(-1)?.channel).toBe('device.powerOff');
     expect((await runner.received()).at(-1).payload).toEqual({ sessionId: ANDROID });
+  } finally { await runner.close(); }
+});
+
+async function screenPoints(page) {
+  const screen = page.getByTestId('device-screen');
+  await expect(screen).toBeVisible();
+  await page.waitForTimeout(600);
+  const box = await screen.boundingBox();
+  const scale = Math.min(box.width / WIDTH, box.height / HEIGHT);
+  const origin = { x: box.x + (box.width - WIDTH * scale) / 2, y: box.y + (box.height - HEIGHT * scale) / 2 };
+  return (x, y) => ({ x: origin.x + x * scale, y: origin.y + y * scale });
+}
+
+test('com toque ao vivo, o aparelho acompanha o mouse: down, move e up chegam como device.touch e nenhum device.act sai', async () => {
+  test.setTimeout(90000);
+  const runner = await start({ liveTouch: true });
+  const { page } = runner;
+  try {
+    const at = await screenPoints(page);
+    const from = at(135, 450), to = at(135, 150);
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 12 }); await page.mouse.up();
+    await expect.poll(async () => (await runner.received()).at(-1)?.payload.phase).toBe('up');
+    const sent = await runner.received();
+    expect(sent.every(call => call.channel === 'device.touch')).toBe(true);
+    expect(sent[0].payload).toMatchObject({ sessionId: ANDROID, phase: 'down' });
+    expect(sent.slice(1, -1).every(call => call.payload.phase === 'move')).toBe(true);
+    expect(sent.slice(1, -1).length).toBeGreaterThan(0);
+    const near = (value, expected) => Math.abs(value - expected) <= 2;
+    expect(near(sent[0].payload.x, 135) && near(sent[0].payload.y, 450)).toBe(true);
+    expect(near(sent.at(-1).payload.x, 135) && near(sent.at(-1).payload.y, 150)).toBe(true);
+
+    const tap = at(100, 200);
+    await page.mouse.move(tap.x, tap.y); await page.mouse.down(); await page.mouse.up();
+    await expect.poll(async () => (await runner.received()).length).toBe(sent.length + 2);
+    expect((await runner.received()).slice(-2).map(call => call.payload.phase)).toEqual(['down', 'up']);
+  } finally { await runner.close(); }
+});
+
+test('com o aparelho lento para responder, o movimento é coalescido: no máximo um move em voo e só o último ponto espera; o up chega depois, no ponto final', async () => {
+  test.setTimeout(90000);
+  const runner = await start({ liveTouch: true, touchDelay: 300 });
+  const { page } = runner;
+  try {
+    const at = await screenPoints(page);
+    const from = at(135, 500), to = at(135, 100);
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 40 }); await page.mouse.up();
+    await expect.poll(async () => (await runner.received()).at(-1)?.payload.phase, { timeout: 10000 }).toBe('up');
+    const phases = (await runner.received()).map(call => call.payload.phase);
+    expect(phases[0]).toBe('down');
+    expect(phases.filter(phase => phase === 'move').length).toBeLessThanOrEqual(3);
+    expect(phases.filter(phase => phase === 'up').length).toBe(1);
+    expect(Math.abs((await runner.received()).at(-1).payload.y - 100)).toBeLessThanOrEqual(2);
+  } finally { await runner.close(); }
+});
+
+test('no iPhone, que não segue o dedo, o gesto vai ao soltar e a tela desenha o rastro enquanto o ponteiro anda', async () => {
+  test.setTimeout(90000);
+  const runner = await start({ platform: 'ios' });
+  const { page } = runner;
+  try {
+    const at = await screenPoints(page);
+    const from = at(135, 450), to = at(135, 150);
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 8 });
+    const trail = page.locator('.drag-trail polyline');
+    await expect.poll(async () => ((await trail.getAttribute('points')) ?? '').trim().split(' ').length).toBeGreaterThan(2);
+    expect(await runner.received()).toEqual([]);
+    await page.mouse.up();
+    await expect.poll(async () => (await runner.received()).length).toBe(1);
+    expect((await runner.received())[0]).toMatchObject({ channel: 'device.act', payload: { action: 'swipe' } });
+    await expect.poll(async () => await trail.getAttribute('points')).toBe('');
   } finally { await runner.close(); }
 });
 

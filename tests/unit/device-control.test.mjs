@@ -299,3 +299,24 @@ test('a página que se move quando o teclado abre: o toque vai para onde o eleme
   await control.send('tap', { ref: seen.nodes.find(item => item.name === 'Acessar').ref, obs: seen.obs });
   assert.deepEqual(placesTapped, [['b', 200]]);
 });
+
+test('toque ao vivo: a capacidade só existe quando algum adaptador segue o dedo e ainda pode; o evento vai direto ao adaptador, sem esperar a fila', async () => {
+  const seen = [];
+  const live = { value: true };
+  const native = fakeAdapter(login, { touch: async (phase, x, y) => { seen.push([phase, x, y]); }, liveTouch: () => live.value });
+  const control = createDeviceControl({ native, platform: 'android', sleep: noSleep });
+  assert.equal(control.capabilities().liveTouch, true);
+  let release;
+  native.tap = () => new Promise(resolve => { release = resolve; });
+  const slow = control.send('tap', { at: { x: 1, y: 1 }, check: false });
+  await control.touch({ phase: 'down', x: 5, y: 6 });
+  await control.touch({ phase: 'move', x: 7, y: 8 });
+  assert.deepEqual(seen, [['down', 5, 6], ['move', 7, 8]]);
+  release(); await slow;
+  live.value = false;
+  assert.equal(control.capabilities().liveTouch, false);
+  assert.throws(() => control.touch({ phase: 'up', x: 1, y: 1 }), error => error.code === 'OPERATION_UNSUPPORTED' && /ao soltar/.test(error.details.reason));
+  const plain = createDeviceControl({ native: fakeAdapter(login), platform: 'ios', sleep: noSleep });
+  assert.equal(plain.capabilities().liveTouch, false);
+  assert.throws(() => plain.touch({ phase: 'down', x: 1, y: 1 }), error => error.code === 'OPERATION_UNSUPPORTED');
+});

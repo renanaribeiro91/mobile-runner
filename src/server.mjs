@@ -5,7 +5,7 @@ import { createInstaller } from './application/install-app.mjs';
 import { isActive as isActiveInstall } from './domain/install-operation.mjs';
 import { readInstallable } from './infrastructure/native/package-info.mjs';
 import * as nativeDevices from './infrastructure/native/devices.mjs';
-import { adbRunner, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, startSimulatorView, captureScreen } from './infrastructure/native/devices.mjs';
+import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, startSimulatorView, captureScreen } from './infrastructure/native/devices.mjs';
 import { readReceipt } from './infrastructure/artifacts/collect.mjs';
 import { ownedPath } from './infrastructure/security/paths.mjs';
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -48,6 +48,8 @@ import { startControlScreen } from './application/control-screen.mjs';
 import { liveReloadOf } from './domain/live-reload.mjs';
 import { LIVE_STATES, isUncertain } from './domain/session-states.mjs';
 import { createAndroidNative } from './infrastructure/control/android-native.mjs';
+import { createAndroidInput } from './infrastructure/control/android-input.mjs';
+import { createTouchInjector } from './infrastructure/control/touch-injector.mjs';
 import { createCdpPage } from './infrastructure/control/cdp-page.mjs';
 import { createIosNative, withNativeGestures } from './infrastructure/control/ios-native.mjs';
 import { createSimctlOps } from './infrastructure/control/ops-simctl.mjs';
@@ -187,15 +189,21 @@ async function navigateSession({ sessionId, action, url }) {
 // The page of the app's WebView is the connection the recorder already holds: the controller rides on it, never opens another.
 function webAdapters(sessionId) {
   const command = (method, params) => webBridge.command(sessionId, method, params);
-  return { web: createCdpPage({ command }), operations: createWebOps({ command }) };
+  return { web: createCdpPage({ command, live: true }), operations: createWebOps({ command }) };
 }
 function androidAdapters(sessionId, device, appId) {
   const web = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
   } });
-  return { native: createAndroidNative({ adb: adbRunner(device), input: action => sendInput('android', device, action), web,
-    capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb: adbRunner(device), emulator: device.startsWith('emulator-'), appId }) };
+  const adb = adbRunner(device);
+  // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
+  const injector = createTouchInjector({ device, adb: () => androidTool('adb'), exec: adb });
+  const input = createAndroidInput({ injector, sleep: delay, fallback: action => sendInput('android', device, action),
+    report: reason => void noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `O toque rápido não está disponível neste aparelho (${reason}); o Runner usa o toque comum do Android, mais lento.`) });
+  void injector.warm();
+  return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web,
+    capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId }), close: () => injector.stop() };
 }
 // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
 function iosSimulatorAdapters(sessionId, device, appId) {
@@ -234,6 +242,9 @@ const activityLog = async (sessionId, event) => {
   // The window outlines what the agent touched on the picture while the line is still news.
   if (event.channel === 'activity') process.parentPort.postMessage({ event: 'device.activity', payload: { sessionId, message: event.message, ...event.detail } });
 };
+// A fact about the session that is neither a change the agent made nor the app's own: it goes to the session log as a warning of the Runner.
+const noticeInSession = (sessionId, code, message) => readSession(dataDir, sessionId)
+  .then(({ root }) => isLive(sessionId) && sessionLogStore({ sessionRoot: root, sessionId }).append({ channel: 'runner', severity: 'warn', code, message, ts: new Date().toISOString() })).catch(() => {});
 const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
 const stopScreen = sessionId => { screens.get(sessionId)?.stop(); screens.delete(sessionId); };
 /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
@@ -588,6 +599,7 @@ async function handleRequest(channel, payload, by = 'person') {
       result = { ...await control.observe(options), ...(screenshot ? { screenshot: await control.screenshot() } : {}) };
     }
     else if (channel === 'device.act') { const { sessionId, action, ...args } = payload; result = await controlOf(sessionId).send(action, args, { by }); }
+    else if (channel === 'device.touch') { const { sessionId, phase, x, y } = payload; await controlOf(sessionId).touch({ phase, x, y }); result = {}; }
     else if (channel === 'device.operate') { const { sessionId, kind, op, ...args } = payload; result = await controlOf(sessionId).operate(kind, op, args, { by, confirmed: by === 'person' }); }
     else if (channel === 'inspector.open') result = await inspector.open(payload.sessionId);
     else if (channel === 'inspector.close') { await inspector.close(payload.sessionId); result = { closed: true }; }

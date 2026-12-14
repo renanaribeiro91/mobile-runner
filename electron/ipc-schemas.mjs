@@ -115,6 +115,7 @@ validators['inspector.store'] = ajv.compile({ type: 'object', required: ['sessio
 validators['inspector.storage'] = ajv.compile({ type: 'object', required: ['sessionId', 'kind'], additionalProperties: false, properties: { sessionId, kind: { enum: ['local', 'session', 'cookies', 'indexeddb', 'sqlite'] }, action: { enum: ['databases', 'schema', 'query'] },
   database: { type: 'string', minLength: 1, maxLength: 200 }, table: { type: 'string', minLength: 1, maxLength: 200 }, sql: { type: 'string', minLength: 1, maxLength: 4000 }, limit: { type: 'integer', minimum: 1, maximum: 500 }, offset: { type: 'integer', minimum: 0 } } });
 validators['inspector.performance'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, gc: { type: 'boolean' } }, additionalProperties: false });
+validators['device.touch'] = ajv.compile({ type: 'object', required: ['sessionId', 'phase', 'x', 'y'], properties: { sessionId, phase: { enum: ['down', 'move', 'up', 'cancel'] }, x: pixel, y: pixel }, additionalProperties: false });
 validators['device.powerOff'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 // Recordings arrive as bytes, which JSON Schema cannot describe: chunks are checked by hand, capped at 16 MiB each.
 // Files the person saves from a session (recording, capture, logs) go through the same two calls; `name` is what the file is called before the date.

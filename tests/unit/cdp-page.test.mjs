@@ -146,3 +146,28 @@ test('teclas, histórico e endereço: início não existe no navegador, só http
 test('Início e apps recentes aparecem como limite de press nas capacidades', () => {
   assert.match(createCdpPage({ command: async () => ({}) }).degraded.press, /Início e apps recentes/);
 });
+
+test('dedo ao vivo: página de toque recebe eventos de toque; página de mouse recebe mouse; em pixels de captura; sem `live` a página não segue o dedo', async () => {
+  assert.equal(createCdpPage({ command: async () => ({}) }).touch, undefined);
+  const run = async ({ touch }) => {
+    const connection = fakeConnection({ viewport: { dpr: 2, touch } });
+    const page = createCdpPage({ command: connection.command, sleep: noSleep, live: true });
+    await page.touch('down', 200, 400);
+    await page.touch('move', 220, 440);
+    await page.touch('up', 220, 440);
+    return connection.sent.filter(([method]) => method.startsWith('Input.')).map(([method, params]) => [method, params]);
+  };
+  const touched = await run({ touch: true });
+  assert.deepEqual(touched, [
+    ['Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 200, id: 1 }] }],
+    ['Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 110, y: 220, id: 1 }] }],
+    ['Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }]]);
+  const mouse = await run({ touch: false });
+  assert.deepEqual(mouse.map(([method, params]) => [method, params.type, params.x, params.y, params.buttons]), [
+    ['Input.dispatchMouseEvent', 'mouseMoved', 100, 200, 0],
+    ['Input.dispatchMouseEvent', 'mousePressed', 100, 200, 1],
+    ['Input.dispatchMouseEvent', 'mouseMoved', 110, 220, 1],
+    ['Input.dispatchMouseEvent', 'mouseReleased', 110, 220, 0]]);
+  const orphan = createCdpPage({ command: fakeConnection().command, sleep: noSleep, live: true });
+  await assert.rejects(orphan.touch('move', 1, 1), error => error.code === 'ARGUMENT_INVALID');
+});

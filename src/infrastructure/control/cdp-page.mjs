@@ -20,9 +20,10 @@ const SETTLE_MS = 150;
  * Controls one page over a DevTools-protocol `command(method, params)`. Chromium and WebKit pages take the same walker;
  * what differs is only which methods the connection allows (WebKit has no `Input` domain: its adapter will implement gestures natively).
  * Rects leave in capture pixels (CSS pixels times the device pixel ratio); `at` arrives in them.
- * @param {{ command: (method: string, params?: object) => Promise<any>, sleep?: (ms: number) => Promise<void> }} deps
+ * With `live` the page also takes a finger that follows the person's (`touch(phase, x, y)`, capture pixels): touch events on a touch page, mouse events on a desktop one.
+ * @param {{ command: (method: string, params?: object) => Promise<any>, sleep?: (ms: number) => Promise<void>, live?: boolean }} deps
  */
-export function createCdpPage({ command, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createCdpPage({ command, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), live = false }) {
   /** @type {string | undefined} */
   let windowId;
   let scale = 1;
@@ -74,6 +75,25 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
   const mouse = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y, /** @type {object} */ extra = {}) =>
     command('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' || type === 'mouseWheel' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' || type === 'mouseWheel' ? 0 : 1, ...extra });
 
+  /** @type {{ touch: boolean, scale: number } | null} */
+  let held = null;
+  const TOUCH_TYPES = { down: 'touchStart', move: 'touchMove', up: 'touchEnd', cancel: 'touchCancel' };
+  async function follow(/** @type {'down' | 'move' | 'up' | 'cancel'} */ phase, /** @type {number} */ x, /** @type {number} */ y) {
+    if (phase === 'down') {
+      const { result } = await command('Runtime.evaluate', { expression: '({ dpr: devicePixelRatio, touch: matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 })', returnByValue: true });
+      held = { touch: result.value.touch, scale: result.value.dpr };
+      scale = held.scale;
+    }
+    if (!held) throw new RunnerError('ARGUMENT_INVALID');
+    const { touch, scale: pixelRatio } = held;
+    const [left, top] = [x / pixelRatio, y / pixelRatio];
+    const lifting = phase === 'up' || phase === 'cancel';
+    if (lifting) held = null;
+    if (touch) { await command('Input.dispatchTouchEvent', { type: TOUCH_TYPES[phase], touchPoints: lifting ? [] : [{ x: left, y: top, id: 1 }] }); return; }
+    if (phase === 'down') { await mouse('mouseMoved', left, top); await mouse('mousePressed', left, top); return; }
+    await mouse(lifting ? 'mouseReleased' : 'mouseMoved', left, top, lifting ? {} : { button: 'left', buttons: 1 });
+  }
+
   async function press(/** @type {any} */ key) {
     await command('Input.dispatchKeyEvent', { type: 'keyDown', ...key });
     await command('Input.dispatchKeyEvent', { type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.windowsVirtualKeyCode });
@@ -100,6 +120,7 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
     /** Whether the focused element is a field that takes text, so typing with no element can go there. */
     editable: async () => (await callPage({ op: 'active' })).editable === true,
     degraded: { press: NOT_IN_A_BROWSER },
+    ...(live ? { touch: follow } : {}),
 
     async tap(/** @type {any} */ entry, /** @type {any} */ args) {
       const { x, y } = await pointOf(entry, args);

@@ -15,6 +15,10 @@ type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: num
 const actOf = (input: Exclude<Input, { action: 'power-off' }>) => input.action === 'tap' ? { action: 'tap', at: { x: input.x, y: input.y } }
   : input.action === 'swipe' ? { action: 'swipe', at: { x: input.x, y: input.y }, to: { x: input.x2, y: input.y2 }, durationMs: input.durationMs }
     : input.action === 'text' ? { action: 'type', text: input.text } : { action: 'press', key: input.key };
+type Point = { x: number; y: number };
+type Press = { start: Point; last: Point; at: number; live: boolean };
+const TAP_SLOP = 12;
+const TRAIL_POINTS = 240;
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
 /** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
 export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
@@ -187,7 +191,34 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
     const clamp = (value: number, max: number) => Math.min(max - 1, Math.max(0, Math.round(value)));
     return { x: clamp(x / width * size.width, size.width), y: clamp(y / height * size.height, size.height) };
   };
-  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  // A press follows the pointer on the device while the device takes live touch (down, move and up as they happen); otherwise the gesture is sent when the pointer is released, with the path drawn meanwhile.
+  const press = useRef<Press | null>(null);
+  const liveTouch = useRef(false);
+  const touchChain = useRef<Promise<unknown>>(Promise.resolve());
+  const moveFrame = useRef(0);
+  const moveBusy = useRef(false);
+  const moveNext = useRef<Point | null>(null);
+  const trailLine = useRef<SVGPolylineElement>(null);
+  const trailPoints = useRef<Point[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asks again only when the device becomes interactive.
+  useEffect(() => {
+    liveTouch.current = false;
+    if (!interactive || ios || view) return;
+    let current = true;
+    window.runner.invoke('device.capabilities', { sessionId, open: true }).then(result => { if (current) liveTouch.current = (result as { liveTouch?: boolean }).liveTouch === true; }, () => {});
+    return () => { current = false; };
+  }, [interactive, ios, sessionId]);
+  useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
+  const touch = (phase: 'down' | 'move' | 'up' | 'cancel', point: Point) => {
+    const request = touchChain.current.then(() => window.runner.invoke('device.touch', { sessionId, phase, ...point }));
+    touchChain.current = request.catch(() => {});
+    return request;
+  };
+  // A device that stops taking live touch keeps working: the press that was in flight is sent whole when released, and the next ones too.
+  const liveFailed = () => { liveTouch.current = false; if (press.current) press.current.live = false; };
+  const showTrail = () => trailLine.current?.setAttribute('points', trailPoints.current.map(point => `${point.x},${point.y}`).join(' '));
+  const endTrail = () => { trailPoints.current = []; showTrail(); };
+  const stopMoves = () => { cancelAnimationFrame(moveFrame.current); moveFrame.current = 0; moveNext.current = null; };
   // Picking: one request per frame at most, the latest point only; a point that arrives while one is in flight waits for it and replaces any older one (no queue).
   const hovered = useRef<{ x: number; y: number } | null>(null);
   const hoverFrame = useRef(0);
@@ -203,7 +234,31 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
       if (hovered.current && !hoverFrame.current) hoverFrame.current = requestAnimationFrame(sendHover);
     });
   }
+  function flushMove() {
+    moveFrame.current = 0;
+    const point = moveNext.current;
+    if (!point || moveBusy.current) return;
+    moveNext.current = null; moveBusy.current = true;
+    touch('move', point).catch(liveFailed).finally(() => {
+      moveBusy.current = false;
+      if (moveNext.current && !moveFrame.current) moveFrame.current = requestAnimationFrame(flushMove);
+    });
+  }
+  function followPress(gesture: Press, event: React.PointerEvent<HTMLCanvasElement>) {
+    const point = toDevice(event); if (!point) return;
+    gesture.last = point;
+    if (gesture.live) {
+      // One move in flight at most: while it is answered only the newest point waits.
+      moveNext.current = point;
+      if (!moveFrame.current) moveFrame.current = requestAnimationFrame(flushMove);
+      return;
+    }
+    if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < TAP_SLOP) return;
+    trailPoints.current = [...trailPoints.current.slice(-TRAIL_POINTS), point];
+    showTrail();
+  }
   function pointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (press.current) { followPress(press.current, event); return; }
     if (!picking) return;
     const point = toDevice(event); if (!point) return;
     hovered.current = point;
@@ -225,15 +280,29 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
     if (!interactive) return;
     const point = toDevice(event); if (!point) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    press.current = { ...point, at: performance.now() };
+    const live = liveTouch.current;
+    press.current = { start: point, last: point, at: performance.now(), live };
+    trailPoints.current = [point];
+    if (live) touch('down', point).catch(liveFailed);
+  }
+  /** What a released press does on a device that does not follow the pointer: a tap, or the swipe replayed quickly (at the person's own slow pace it would take as long again). */
+  function releaseGesture(gesture: Press, end: Point) {
+    const moved = Math.hypot(end.x - gesture.start.x, end.y - gesture.start.y);
+    const durationMs = Math.min(350, Math.max(50, Math.round(performance.now() - gesture.at)));
+    send(moved < TAP_SLOP ? { action: 'tap', x: gesture.start.x, y: gesture.start.y } : { action: 'swipe', x: gesture.start.x, y: gesture.start.y, x2: end.x, y2: end.y, durationMs });
   }
   function pointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
-    const start = press.current; press.current = null;
-    const end = toDevice(event); if (!start || !end) return;
-    const moved = Math.hypot(end.x - start.x, end.y - start.y);
-    // The drag is replayed on the device when the pointer is released: replaying it at the person's own (slow) pace would take as long again, so it plays back quickly.
-    const durationMs = Math.min(350, Math.max(50, Math.round(performance.now() - start.at)));
-    send(moved < 12 ? { action: 'tap', x: start.x, y: start.y } : { action: 'swipe', x: start.x, y: start.y, x2: end.x, y2: end.y, durationMs });
+    const gesture = press.current; press.current = null;
+    stopMoves(); endTrail();
+    if (!gesture) return;
+    const end = toDevice(event) ?? gesture.last;
+    if (!gesture.live) { releaseGesture(gesture, end); return; }
+    touch('up', end).catch(() => { liveTouch.current = false; releaseGesture(gesture, end); });
+  }
+  function cancelPress() {
+    const gesture = press.current; press.current = null;
+    stopMoves(); endTrail();
+    if (gesture?.live) void touch('cancel', gesture.last).catch(() => {});
   }
   const wheelAt = useRef(0);
   function wheel(event: React.WheelEvent<HTMLCanvasElement>) {
@@ -274,8 +343,9 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
+      {dimensions && <svg className="drag-trail" viewBox={`0 0 ${dimensions.width} ${dimensions.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polyline ref={trailLine} /></svg>}
       <canvas ref={canvas} tabIndex={0} role="img" aria-label={interactive ? `${label}. Clique para tocar, arraste para rolar e digite para escrever.` : label}
-        data-testid="device-screen" data-picking={picking || undefined} onPointerMove={pointerMove} onPointerDown={pointerDown} onPointerUp={pointerUp} onWheel={wheel} onKeyDown={keyDown} />
+        data-testid="device-screen" data-picking={picking || undefined} onPointerMove={pointerMove} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={cancelPress} onLostPointerCapture={cancelPress} onWheel={wheel} onKeyDown={keyDown} />
       {status !== 'live' && <div className="device-overlay">
         {status === 'connecting' && <p>{waiting ? `Preparando a tela: ${waiting}.` : 'Abrindo a tela do aparelho…'}</p>}
         {status === 'unsupported' && <p>Não foi possível mostrar a tela aqui. O app continua rodando no aparelho.</p>}
