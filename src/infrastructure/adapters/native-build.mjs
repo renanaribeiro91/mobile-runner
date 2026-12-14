@@ -52,6 +52,9 @@ export function detectNativeCause(output, step = {}) {
     if (java) return { cause: 'jdk-incompatible', javaMajor: Number(java[1] ?? java[2] ?? Number(java[3]) - 44) };
     if (/Could not read workspace metadata|Corrupted .*cache|Timeout waiting to lock|The daemon .* disappeared unexpectedly|Could not create service of type .*Cache|Could not open .* cache/i.test(output)) return { cause: 'gradle-cache-corrupt' };
   }
+  // Signing is the person's account or the project's keystore: no repair, the message says where to look on each system.
+  if (step.xcode && /No signing certificate|No Account for Team|requires a development team|No profiles for|provisioning profile|certificate.*(?:revoked|expired|not valid|not trusted)|errSecInternalComponent/i.test(output)) return { cause: 'signing' };
+  if (step.gradle && /Keystore was tampered|keystore password was incorrect|Failed to read key .* from store|SigningConfig .* is missing required property|Keystore file .* not found/i.test(output)) return { cause: 'signing' };
   if ((step.gradle || step.xcode) && /Could not find the web assets directory|capacitor\.config\.json.*not found|public\/index\.html.*(?:not found|No such file)|cordova\.variables\.gradle.*(?:not found|does not exist)/i.test(output)) return { cause: 'web-assets-stale' };
   return null;
 }

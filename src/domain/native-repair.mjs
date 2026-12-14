@@ -11,6 +11,7 @@ export const NATIVE_CAUSES = freeze({
   'pods-incomplete': { repairCode: 'NATIVE_REPAIR_PODS_INCOMPLETE', unrecoveredCode: 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', repairable: true },
   'pods-download': { repairCode: 'NATIVE_REPAIR_PODS_DOWNLOAD', unrecoveredCode: 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', repairable: true },
   'xcode-first-launch': { repairCode: null, unrecoveredCode: 'NATIVE_XCODE_FIRST_LAUNCH', repairable: false },
+  signing: { repairCode: null, unrecoveredCode: 'NATIVE_SIGNING_FAILED', repairable: false },
   'derived-data-stale': { repairCode: 'NATIVE_REPAIR_DERIVED_DATA', unrecoveredCode: 'NATIVE_UNRECOVERED_DERIVED_DATA', repairable: true },
   'sdk-licenses': { repairCode: 'NATIVE_REPAIR_SDK_LICENSES', unrecoveredCode: 'NATIVE_UNRECOVERED_SDK_LICENSES', repairable: true },
   'sdk-packages': { repairCode: 'NATIVE_REPAIR_SDK_PACKAGES', unrecoveredCode: 'NATIVE_UNRECOVERED_SDK_PACKAGES', repairable: true },

@@ -327,3 +327,13 @@ test('o sdkmanager do reparo para quando a sessão é parada, sem esperar o fim'
   assert.equal(applied, null);
   assert.ok(Date.now() - started < 10000);
 });
+
+test('assinatura recusada vira causa sem reparo no iPhone e no Android, e só no passo da ferramenta certa', async () => {
+  const { createRepairPolicy, nativeFailureCode } = await import('../../src/domain/native-repair.mjs');
+  const { detectNativeCause } = await import('../../src/infrastructure/adapters/native-build.mjs');
+  assert.deepEqual(detectNativeCause('error: No signing certificate "iOS Development" found\n** BUILD FAILED **', { xcode: true }), { cause: 'signing' });
+  assert.deepEqual(detectNativeCause('Keystore was tampered with, or password was incorrect', { gradle: true }), { cause: 'signing' });
+  assert.equal(detectNativeCause('Keystore was tampered with, or password was incorrect', { xcode: true }), null);
+  assert.equal(nativeFailureCode('signing'), 'NATIVE_SIGNING_FAILED');
+  assert.equal(createRepairPolicy().shouldRepair('signing'), false);
+});

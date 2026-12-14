@@ -14,6 +14,7 @@ export const errorMessages = {
   RECORDING_FAILED: "A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente novamente.",
   RECORDING_NOT_RUNNING: "Não há gravação em andamento nesta sessão. Inicie uma gravação primeiro.",
   SESSION_NOT_LIVE: "A sessão não está em execução. Inicie a sessão novamente para usar o aparelho.",
+  NATIVE_SIGNING_FAILED: 'Não foi possível assinar o app. No iPhone: confira a conta e o certificado em Xcode > Ajustes > Contas > Gerenciar Certificados. No Android: confira o keystore e as senhas de assinatura do projeto. O motivo exato está nos registros da sessão.',
   NATIVE_XCODE_FIRST_LAUNCH: 'Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente.',
   NATIVE_UNRECOVERED_PODS: 'Não foi possível preparar as dependências do iOS; confira os logs da sessão.',
   NATIVE_UNRECOVERED_PODS_REPO: 'Não foi possível encontrar as dependências do iOS; confira a conexão e os logs da sessão.',
