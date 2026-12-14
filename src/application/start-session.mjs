@@ -1,3 +1,4 @@
+import { createReloadWatch } from '../domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, rename, unlink, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -37,7 +38,7 @@ import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
 import { once } from '../domain/once.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { registryFailure } from '../domain/check-copy.mjs';
-import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, osVersion, screenshot, stillRunning, terminateApp, reversePort } from '../infrastructure/native/devices.mjs';
+import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -260,7 +261,7 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, osVersion, screenshot, stillRunning, terminateApp, reversePort },
+  devices = { appStatus, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, stillRunning, terminateApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {},
 } = {}) {
   const sessions = new Map();
@@ -858,7 +859,7 @@ export function createSessionCoordinator({
     const signal = entry.controller.signal;
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
     requireCondition(!entry.linked.length || intent.sourceMode === 'local', 'NATIVE_LOCAL_REMOTE_REQUIRES_LIVE_RELOAD');
-    const liveTarget = intent.sourceMode === 'local' ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
+    let liveTarget = intent.sourceMode === 'local' ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
@@ -997,6 +998,19 @@ export function createSessionCoordinator({
       return { ...entry.state, stop: () => stop(entry.id) };
     };
     const started = await buildAndLaunch(live);
+    // An emulator the Runner started has no window to show: it restarts from the same virtual device with one, and the app is installed again.
+    entry.reopenWithWindow = async () => {
+      entry.recovering = true;
+      try {
+        await phase(entry, 'DEVICE_REOPEN', 'Reiniciando o emulador com janela; o app é instalado de novo.');
+        entry.appMonitor?.stop();
+        await closeControl(entry);
+        const reopened = await devices.reopenEmulatorWithWindow(entry.state.device.id, { signal, dnsServers: await emulatorDns(intent) });
+        if (liveTarget) liveTarget = reopened;
+        await buildAndLaunch(live);
+        await phase(entry, 'DEVICE_REOPEN', 'O emulador abriu com janela e o app voltou.');
+      } finally { entry.recovering = false; }
+    };
     if (live && entry.rebindRoutes) entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs,
       isBusy: () => entry.recovering || !['RUNNING', 'APP_READY'].includes(entry.state.state),
       onLost: () => entry.noteReach('info', 'DEVICE_HOST_LOST', errorMessages.DEVICE_HOST_LOST),
@@ -1160,6 +1174,8 @@ export function createSessionCoordinator({
     for (const event of events.slice(0, 500)) {
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
       if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
+      const reloads = event.kind === 'navigation' ? (entry.reloadWatch ??= createReloadWatch()).load(Date.now()) : null;
+      if (reloads) await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'PAGE_RELOAD_LOOP', message: errorMessages.PAGE_RELOAD_LOOP.replace('{count}', String(reloads)), id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
       const log = observedLog(event);
       if (!log) continue;
       const logId = newEventId();
@@ -1179,7 +1195,29 @@ export function createSessionCoordinator({
     }));
   }
 
-  return { start, installBranch, stop, verify, stopAll, relink, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
+  /**
+   * Opens the session's virtual device outside the Runner. A Simulator opens as it is; an emulator restarts with a window (the app is installed again), so that only happens when `restart` says the person agreed.
+   */
+  async function openDeviceOutside(id, { restart = false } = {}) {
+    const entry = sessions.get(id);
+    const device = entry?.state?.device;
+    requireCondition(device?.id && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_LIVE');
+    if (entry.state.platform === 'ios') {
+      requireCondition(!isPhysicalIos(device.id), 'DEVICE_OPEN_UNSUPPORTED');
+      await devices.openSimulatorWindow(device.id);
+      return { opened: true };
+    }
+    requireCondition(device.id.startsWith('emulator-') && entry.reopenWithWindow, 'DEVICE_OPEN_UNSUPPORTED');
+    // An emulator that already has a window (the person's own, or this one after a restart) has nothing to open.
+    if (await devices.emulatorHasWindow(device.id)) return { opened: true, alreadyOpen: true };
+    requireCondition(restart, 'DEVICE_RESTART_REQUIRED');
+    // A second click while it restarts waits for the same restart instead of starting another.
+    entry.reopening ??= entry.reopenWithWindow().finally(() => { entry.reopening = null; });
+    await entry.reopening;
+    return { opened: true, restarted: true };
+  }
+
+  return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
     /** Hears the app's WebView page attach and drop (it restarts); returns the way to stop listening. */
     watchPage(id, watcher) { const entry = sessions.get(id); if (!entry) return () => {}; (entry.pageWatchers ??= new Set()).add(watcher); return () => entry.pageWatchers.delete(watcher); },
     get(id) {

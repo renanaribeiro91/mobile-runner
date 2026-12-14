@@ -108,6 +108,9 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 | --- | --- | --- |
 | `devices_list` | "Que aparelhos Android eu tenho aí?" | Lista conectados, emuladores que dá para ligar e emuladores sem imagem instalada, e diz se a tela aparece sem sessão. Um celular sem autorização aparece como não autorizado, e você libera no aparelho. |
 | `devices_boot` | "Liga o emulador, mas ainda não abre sessão." | Liga o emulador e espera ficar pronto, sem abrir sessão. Ele continua ligado depois da sessão. |
+| `devices_create` | "Cria um emulador Pixel 8 com Android 15." | Cria o aparelho com o modelo e o sistema que `devices_list` com `models: true` oferece (no iPhone, com o tamanho de tela), e devolve o id dele. Ele aparece na lista com `created: true` e já serve numa sessão. Sem Android instalado, a resposta diz o que instalar. |
+| `devices_delete` | "Apaga o emulador que você criou." | Apaga um aparelho virtual que o Runner criou, desligado; nunca os seus. |
+| `device_open_outside` | "Abre o Simulador numa janela." | Abre o aparelho virtual da sessão numa janela própria, e a imagem no Runner continua. O emulador Android reinicia com janela e o app é instalado de novo, então só com `restart: true`, depois de você concordar. |
 | `device_view` | "Me mostra a tela do celular conectado." | Captura a tela de um aparelho sem sessão (Android conectado ou emulador ligado). Onde não dá, diz o motivo. |
 
 #### Usar o app: ver, tocar, esperar e mudar o aparelho

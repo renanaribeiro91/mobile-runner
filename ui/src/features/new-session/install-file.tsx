@@ -5,9 +5,11 @@ import { errorOf, messageFor } from '../../runner-error';
 import { startInstall } from '../installs';
 import { watchDevices } from '../device-watch';
 import { ViewScreen, type DeviceView } from '../view-screen';
+import type { Installer } from '../install-tool';
+import { CreateDevice, DeleteDevice } from './virtual-devices';
 
 export type DeviceState = 'ATTACHED' | 'BOOTABLE' | 'IMAGE_MISSING' | 'DISCONNECTED' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'OFFLINE' | 'CONNECTING' | 'NO_PERMISSIONS';
-type Device = { id: string; name: string; state: DeviceState; view?: DeviceView };
+type Device = { id: string; name: string; state: DeviceState; created?: boolean; view?: DeviceView };
 type Checked = { platform: 'android' | 'ios'; appId: string | null; name: string; problem: string | null };
 
 type Platform = 'android' | 'ios';
@@ -94,8 +96,12 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
 export type InstallFileState = ReturnType<typeof useInstallFile>;
 
 /** The file and device pickers of the install from a file; the button that installs and the result are the summary's. */
-export function InstallFile({ state }: { state: InstallFileState }) {
+export function InstallFile({ state, installer }: { state: InstallFileState; installer?: Installer }) {
   const { platform, file, name, devices, device, problem, listFailed, over, setOver, pick, drop, selectDevice, readDevices } = state;
+  const chosen = devices?.find(item => item.id === device);
+  const tools = <span className="device-tools-row">
+    <CreateDevice platform={platform} {...(installer ? { installer } : {})} onCreated={(created, { select }) => { void readDevices().then(() => select ? selectDevice(created.id) : undefined); }} />
+    {chosen?.created && <DeleteDevice platform={platform} device={chosen} onDeleted={() => { void selectDevice(''); void readDevices(); }} />}</span>;
   return <fieldset className="install-file" aria-label="Instalar arquivo" data-over={over}
     onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
     <p className="hint">Escolha ou arraste {accepted[platform]} já gerado.</p>
@@ -103,12 +109,13 @@ export function InstallFile({ state }: { state: InstallFileState }) {
       {file && <span className="install-file-name" title={file}>{name}</span>}</div>
     {file && listFailed && <div className="notice" data-tone="warn" role="alert">O Runner não conseguiu listar os aparelhos. <button type="button" className="link" onClick={() => { void readDevices(); }}>Tentar de novo</button></div>}
     {file && devices !== null && !listFailed && (devices.length === 0
-      ? <p className="hint">{noDevice[platform]}</p>
+      ? <p className="hint">{noDevice[platform]} {tools}</p>
       : <div className="field"><label htmlFor="install-file-device">Aparelho</label>
         <select id="install-file-device" value={device} onChange={event => { void selectDevice(event.target.value); }}>
           <option value="">Escolha um aparelho</option>
           {devices.map(item => <option key={item.id} value={item.id} disabled={!deviceUsable(item.state)}>{item.name}{deviceNote(item.state)}</option>)}
         </select>
+        {tools}
         <ViewScreen platform={platform} device={devices.find(item => item.id === device)} /></div>)}
     {problem && <p role="alert">{problem}</p>}
   </fieldset>;

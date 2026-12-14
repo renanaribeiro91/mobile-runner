@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { ArrowLeft, Camera, Circle, Grid2X2, House } from 'lucide-react';
+import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House } from 'lucide-react';
 import { createAnnexBParser } from './annexb';
 import { errorOf, messageFor } from '../../runner-error';
+import { ConfirmDialog } from '../confirm';
 import { Hint } from '../hint';
 import { AgentMark, useAgentMark } from './AgentMark';
 import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
@@ -68,7 +69,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 }
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
-export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = false, kind, emulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; view?: { platform: 'android' | 'ios'; device: string }; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
+export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = false, kind, emulator, simulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; view?: { platform: 'android' | 'ios'; device: string }; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
@@ -172,6 +173,26 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
       void (view ? window.runner.invoke('device.view', { ...view, action: 'stop' }) : window.runner.invoke('device.stream', { sessionId, action: 'stop' })).catch(() => {});
     };
   }, [sessionId, view?.device, view?.platform, streaming, attempt]);
+
+  // An emulator started by the Runner has no window: the core says so (DEVICE_RESTART_REQUIRED) and showing it restarts it with one, after the person agrees; the image reconnects when it is back.
+  const [asking, setAsking] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const reopenBusy = useRef(false);
+  const canOpenOutside = !view && (emulator || simulator);
+  async function openOutside(restart: boolean) {
+    if (reopenBusy.current) return;
+    reopenBusy.current = true; setAsking(false); setReopening(true);
+    if (restart) setNotice('Reiniciando o emulador com janela…');
+    try {
+      const done = await window.runner.invoke('device.openOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; restarted?: boolean };
+      if (done.restarted) { setNotice(''); setAttempt(value => value + 1); }
+      else if (done.alreadyOpen) setNotice('O emulador já tem uma janela própria.');
+    } catch (error) {
+      const { code, reason } = errorOf(error);
+      if (code === 'DEVICE_RESTART_REQUIRED' && !restart) setAsking(true);
+      else setNotice(reason ?? messageFor(code));
+    } finally { reopenBusy.current = false; setReopening(false); }
+  }
 
   const send = (input: Input) => {
     const request = input.action === 'power-off' ? window.runner.invoke('device.powerOff', { sessionId }) : window.runner.invoke('device.act', { sessionId, check: false, ...actOf(input) });
@@ -339,7 +360,8 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
       hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
       badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' ? 'Ao vivo' : status === 'connecting' ? 'Conectando…' : status === 'unsupported' ? 'Sem vídeo' : 'Sem imagem'}</span><span className="device-actions" role="toolbar" aria-label="Ações do aparelho">
         <button type="button" disabled={status !== 'live'} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
-        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button></span></>} />
+        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button>
+        {canOpenOutside && <button type="button" disabled={reopening} aria-busy={reopening} onClick={() => { void openOutside(false); }}><ExternalLink size={16} aria-hidden="true" />Abrir fora do Runner</button>}</span></>} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
@@ -359,6 +381,9 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
     </div></Tooltip.Provider>}
     {note}
     {notice && <p aria-live="polite">{notice}</p>}
+    {canOpenOutside && emulator && <ConfirmDialog open={asking} title="Abrir fora do Runner?" confirmLabel="Reiniciar com janela" confirmTone="primary" onCancel={() => setAsking(false)} onConfirm={() => { void openOutside(true); }}>
+      <p>O emulador vai reiniciar com janela; a sessão reinstala o app.</p>
+    </ConfirmDialog>}
     {saved && <SavedNotice saved={saved} />}
   </div>;
 }

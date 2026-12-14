@@ -6,6 +6,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { RunnerError, requireCondition } from '../../domain/errors.mjs';
+import { isCreatedAvd, isCreatedSimulator } from '../../domain/virtual-devices.mjs';
 import { resolveBinary } from '../process/resolve-binary.mjs';
 import { managedAndroidSdk } from '../toolchains.mjs';
 import { once } from '../../domain/once.mjs';
@@ -113,6 +114,15 @@ export async function compatibleAvd(name, architecture, avdHome = defaultAvdHome
 }
 
 const emulatorProcess = async pid => /qemu|emulator/.test(await run('ps', ['-p', String(pid), '-o', 'comm=']).catch(() => ''));
+
+/** Whether an emulator holds this virtual device now, window or not: its lock names a live emulator process. */
+export async function avdRunning(name, { avdHome = defaultAvdHome(), isEmulator = emulatorProcess, platform = process.platform } = {}) {
+  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
+  const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
+  if (platform === 'win32') return existsSync(lock);
+  const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
+  return Number.isInteger(pid) && await isEmulator(pid);
+}
 
 /** A crashed emulator leaves its lock behind and the pid is reused later: the next boot then refuses to start with "same AVD" while nothing runs. */
 export async function clearStaleAvdLock(name, { avdHome = defaultAvdHome(), isEmulator = emulatorProcess } = {}) {
@@ -238,7 +248,7 @@ export async function listTargets(platform, { strict = false } = {}) {
     const avds = (await Promise.all(names.map(async name => {
       if (!(await compatibleAvd(name, architecture))) return null;
       const sdk = await avdImageSdk(name, sdks);
-      return { id: `avd:${name}`, name, state: sdk ? 'BOOTABLE' : 'IMAGE_MISSING', ...(sdk ? { sdk } : {}) };
+      return { id: `avd:${name}`, name, state: sdk ? 'BOOTABLE' : 'IMAGE_MISSING', ...(sdk ? { sdk } : {}), ...(isCreatedAvd(name) ? { created: true } : {}) };
     }))).filter(Boolean);
     return [...attached, ...avds];
   }
@@ -247,7 +257,7 @@ export async function listTargets(platform, { strict = false } = {}) {
   const physical = await physicalIosTargets({ strict });
   return [...physical, ...Object.entries(parsed.devices ?? {}).filter(([runtime]) => /iOS/.test(runtime)).flatMap(([runtime, devices]) => devices
     .filter(device => device.isAvailable !== false && /^[A-F0-9-]{36}$/i.test(device.udid))
-    .map(device => ({ id: device.udid, name: `${device.name} (${runtime.split('.').pop().replace('-', ' ').replace(/-/g, '.')})`, state: device.state === 'Booted' ? 'ATTACHED' : 'BOOTABLE' })))
+    .map(device => ({ id: device.udid, name: `${device.name} (${runtime.split('.').pop().replace('-', ' ').replace(/-/g, '.')})`, state: device.state === 'Booted' ? 'ATTACHED' : 'BOOTABLE', ...(isCreatedSimulator(device.name) ? { created: true } : {}) })))
     .sort((a, b) => (a.state === 'ATTACHED' ? -1 : 0) - (b.state === 'ATTACHED' ? -1 : 0))];
 }
 
@@ -347,7 +357,7 @@ async function adbDevices(adb, onRepair) {
  * first attached device wins, else the first bootable one is started. The emulator starts without its
  * own window (the Runner shows its screen) and keeps running after the session so the next one is fast.
  */
-export async function ensureTarget(platform, requested, { signal, idleMs = 240000, onRepair, dnsServers = [], list = listTargets } = {}) {
+export async function ensureTarget(platform, requested, { signal, idleMs = 240000, onRepair, dnsServers = [], list = listTargets, window = false } = {}) {
   const targets = await list(platform, { strict: isPhysicalIos(requested) });
   // A physical device (iPhone or Android phone) is only used when picked: nobody should find an unexpected build on their phone.
   let target = chooseTarget(targets, requested);
@@ -383,7 +393,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
     const before = new Set((await adbDevices(adb, onRepair)).map(device => device.id));
     await clearStaleAvdLock(target.name);
     // The emulator must run from the SDK that holds the AVD's image, or it cannot find it.
-    const child = spawn(await androidTool('emulator', process.env, target.sdk), ['-avd', target.name, '-no-boot-anim', '-no-window', '-no-audio', ...(dnsServers.length ? ['-dns-server', dnsServers.join(',')] : [])],
+    const child = spawn(await androidTool('emulator', process.env, target.sdk), ['-avd', target.name, '-no-boot-anim', ...(window ? [] : ['-no-window']), '-no-audio', ...(dnsServers.length ? ['-dns-server', dnsServers.join(',')] : [])],
       { detached: true, stdio: 'ignore', shell: false, env: { ...process.env, ANDROID_SDK_ROOT: target.sdk, ANDROID_HOME: target.sdk } });
     let launchError = false;
     child.once('error', () => { launchError = true; });
@@ -755,6 +765,52 @@ export async function sendInput(platform, device, input, { adb, exec = run, slee
 export async function powerOffEmulator(device, { adb, exec = run } = {}) {
   requireCondition(deviceId.test(device) && device.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
   await exec(adb ?? await androidTool('adb'), ['-s', device, 'emu', 'kill'], 10000);
+}
+
+/**
+ * Whether the emulator that holds this virtual device runs without a window (how the Runner starts them: `-no-window` is a separate `-headless` program).
+ * Where the process cannot be read it counts as without one, so the person is offered the restart rather than nothing.
+ */
+export async function avdHeadless(name, { avdHome = defaultAvdHome(), readArgs = async pid => run('ps', ['-p', String(pid), '-o', 'args=']) } = {}) {
+  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
+  const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
+  const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
+  const args = Number.isInteger(pid) ? await readArgs(pid).catch(() => '') : '';
+  return !args || /-headless|-no-window/.test(args);
+}
+
+/** Whether a running emulator already has a window of its own (one the person started, or this one after it was shown). */
+export async function emulatorHasWindow(serial) {
+  const name = await avdNameOf(await androidTool('adb'), serial);
+  return Boolean(name) && !(await avdHeadless(name));
+}
+
+/**
+ * Turns a running emulator into one with its own window. The emulator has no way to show the window of an instance started with `-no-window` (a different, headless
+ * program, and its console and control API have no such command), so it is shut down and started again from the same virtual device.
+ */
+export async function reopenEmulatorWithWindow(serial, { signal, idleMs, onRepair, dnsServers = [], list = listTargets, patienceMs = 60000, pollMs = 500 } = {}) {
+  requireCondition(deviceId.test(serial) && serial.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
+  const adb = await androidTool('adb');
+  const name = await avdNameOf(adb, serial);
+  requireCondition(name, 'DEVICE_UNREACHABLE');
+  await powerOffEmulator(serial, { adb });
+  // The next start is refused while the old emulator still holds the virtual device: wait for adb to lose it and for its lock to go.
+  const end = Date.now() + patienceMs;
+  const gone = async () => !parseAdbDevices(await run(adb, ['devices'])).some(device => device.id === serial) && !(await avdRunning(name));
+  while (!(await gone())) {
+    signal?.throwIfAborted();
+    requireCondition(Date.now() < end, 'DEVICE_BOOT_TIMEOUT', { stage: 'emulator' });
+    await delay(pollMs);
+  }
+  return ensureTarget('android', `avd:${name}`, { signal, idleMs, onRepair, dnsServers, list, window: true });
+}
+
+/** Opens the Simulator app on a device that is already running, without restarting anything. */
+export async function openSimulatorWindow(udid, { exec = run, platform = process.platform } = {}) {
+  requireCondition(platform === 'darwin', 'DEVICE_OPEN_UNSUPPORTED');
+  requireCondition(/^[A-F0-9-]{36}$/i.test(udid), 'INPUT_UNSUPPORTED');
+  await exec(await resolveBinary('open', { extraDirs: ['/usr/bin'] }), ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid], 15000).catch(() => { throw new RunnerError('DEVICE_OPEN_FAILED'); });
 }
 
 /** Runs adb against one device; the output comes back as text. */

@@ -34,6 +34,8 @@ async function open(url, { repo = repository, check = { platform: 'android', kin
         if (channel === 'session.options') return { stages: { dsv: {} }, platforms: repository.manifest.platforms, variants: [], contract: { names: { environments: {}, variants: {} }, availability: { '': { dsv: Object.fromEntries(Object.keys(repository.manifest.platforms).map(name => [name, { available: true }])) } }, requires: [{ name: 'api' }] } };
         if (channel === 'devices.list') { if (window.__listFails) throw new Error('falhou'); return devices; }
         if (channel === 'files.pick') return { paths: [picked] };
+        if (channel === 'devices.models') return { models: [{ id: 'pixel_9', name: 'Pixel 9', family: 'Pixel', systems: ['img'] }], systems: [{ id: 'img', name: 'Android 15 (API 35) · Google APIs' }] };
+        if (channel === 'devices.create') { devices.push({ id: 'avd:criado', name: 'criado', state: 'BOOTABLE', created: true }); return { id: 'avd:criado', name: 'criado' }; }
         if (channel === 'install.check') {
           const wait = window.__checkDelays?.[payload.device];
           if (wait) await new Promise(resolve => setTimeout(resolve, wait));
@@ -313,6 +315,22 @@ test('Instalar arquivo: confere a compatibilidade com o aparelho antes de oferec
       await expect(section.getByRole('alert').filter({ hasText: 'não tem código para o processador deste aparelho' })).toBeVisible();
       await expect(section.getByRole('button', { name: 'Instalar no aparelho' })).toBeDisabled();
       expect(await page.evaluate(() => window.__calls.some(call => call.channel === 'install.run'))).toBe(false);
+    } finally { await app.close(); }
+  });
+});
+
+test('Instalar arquivo: Criar aparelho cria o aparelho, escolhe e confere o arquivo com ele', async () => {
+  await withServer(async url => {
+    const { app, page, section } = await open(url, { devices: [device, second] });
+    try {
+      await section.getByRole('radio', { name: 'Android' }).check();
+      await installApp(section, 'De um arquivo');
+      await section.getByRole('button', { name: 'Escolher arquivo…' }).click();
+      await section.getByRole('button', { name: 'Criar aparelho' }).click();
+      await page.getByRole('dialog', { name: 'Criar aparelho' }).getByRole('button', { name: 'Criar aparelho' }).click();
+      await expect(section.getByLabel('Aparelho', { exact: true }).last()).toHaveValue('avd:criado');
+      expect(await page.evaluate(() => window.__calls.filter(call => call.channel === 'devices.create').map(call => call.payload))).toEqual([{ platform: 'android', model: 'pixel_9', system: 'img' }]);
+      await expect.poll(() => page.evaluate(() => window.__calls.filter(call => call.channel === 'install.check').at(-1)?.payload.device)).toBe('avd:criado');
     } finally { await app.close(); }
   });
 });

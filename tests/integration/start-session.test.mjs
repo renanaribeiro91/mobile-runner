@@ -1143,3 +1143,83 @@ test('Instalar uma Branch que não serve ao aparelho recusa antes de instalar', 
   await assert.rejects(coordinator.installBranch(branch, { planDigest: digest, id: 'install-arch' }), { code: 'INSTALL_ARCH_INCOMPATIBLE' });
   assert.equal(installed, false);
 });
+
+const reopenable = (t, platform, device, extra = {}, port = 4303) => nativeLive(t, {
+  contract: { environments: { dsv: { web: { scripts: ['start'] }, [platform]: { scripts: ['start'] } } } },
+  reservePort: async () => ({ port, host: '127.0.0.1', release: async () => {} }),
+  nativeBuilder: async () => ({}),
+  devices: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async () => async () => {}, emulatorHasWindow: async () => false,
+    installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN', ...extra },
+  artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+});
+const startReopenable = async (t, context, platform, id) => {
+  const live = { ...intent, platform, sourceMode: 'local' };
+  delete live.ref;
+  const digest = computeSessionPlanDigest(live, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  await coordinator.start(live, { planDigest: digest, id });
+  return coordinator;
+};
+
+test('Abrir fora do Runner no emulador: só reinicia depois do sim, com janela e o app instalado de novo, e dois cliques viram um só', async t => {
+  const installs = [], reopened = [];
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    installAndLaunch: async (platform, device) => { installs.push(device); return { pid: 1 }; },
+    reopenEmulatorWithWindow: async serial => { reopened.push(serial); await new Promise(resolve => setTimeout(resolve, 30)); return { id: 'emulator-5556', name: 'Emulador' }; } }, 4303);
+  const coordinator = await startReopenable(t, context, 'android', 'open-outside-android');
+  assert.deepEqual(installs, ['emulator-5554']);
+  await assert.rejects(coordinator.openDeviceOutside('open-outside-android'), { code: 'DEVICE_RESTART_REQUIRED' });
+  assert.deepEqual(reopened, [], 'sem o sim nada reinicia');
+  const [one, two] = await Promise.all([coordinator.openDeviceOutside('open-outside-android', { restart: true }), coordinator.openDeviceOutside('open-outside-android', { restart: true })]);
+  assert.deepEqual([one, two], [{ opened: true, restarted: true }, { opened: true, restarted: true }]);
+  assert.deepEqual(reopened, ['emulator-5554'], 'um reinício só');
+  assert.deepEqual(installs, ['emulator-5554', 'emulator-5556'], 'o app é instalado de novo no emulador que voltou');
+  assert.equal(coordinator.get('open-outside-android').device.id, 'emulator-5556');
+  assert.equal(coordinator.get('open-outside-android').state, 'RUNNING');
+  const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'open-outside-android'), sessionId: 'open-outside-android', reader: true }).query({ channel: 'runner' });
+  assert.deepEqual(events.filter(event => event.code === 'DEVICE_REOPEN').map(event => event.message), ['Reiniciando o emulador com janela; o app é instalado de novo.', 'O emulador abriu com janela e o app voltou.']);
+  await coordinator.stopAll();
+});
+
+test('Abrir fora do Runner: emulador que já tem janela não reinicia nem pergunta', async t => {
+  const reopened = [];
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, { emulatorHasWindow: async () => true, reopenEmulatorWithWindow: async serial => { reopened.push(serial); return { id: serial, name: 'Emulador' }; } }, 4307);
+  const coordinator = await startReopenable(t, context, 'android', 'open-outside-already');
+  assert.deepEqual(await coordinator.openDeviceOutside('open-outside-already'), { opened: true, alreadyOpen: true });
+  assert.deepEqual(reopened, []);
+  await coordinator.stopAll();
+});
+
+test('Abrir fora do Runner: reinício que falha volta com a causa e a sessão pode tentar de novo', async t => {
+  let attempts = 0;
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    reopenEmulatorWithWindow: async () => { if (++attempts === 1) throw new RunnerError('DEVICE_BOOT_FAILED'); return { id: 'emulator-5554', name: 'Emulador' }; } }, 4304);
+  const coordinator = await startReopenable(t, context, 'android', 'open-outside-retry');
+  await assert.rejects(coordinator.openDeviceOutside('open-outside-retry', { restart: true }), { code: 'DEVICE_BOOT_FAILED' });
+  assert.deepEqual(await coordinator.openDeviceOutside('open-outside-retry', { restart: true }), { opened: true, restarted: true });
+  assert.equal(attempts, 2);
+  await coordinator.stopAll();
+});
+
+test('Abrir fora do Runner: sessão que não está rodando é recusada', async t => {
+  const coordinator = createSessionCoordinator({ ...(await setup(t)).dependencies });
+  await assert.rejects(coordinator.openDeviceOutside('nao-existe', { restart: true }), { code: 'SESSION_NOT_LIVE' });
+});
+
+test('Abrir fora do Runner no Simulador: abre o aparelho da sessão sem reiniciar nada; o iPhone físico recusa', async t => {
+  const opened = [], installs = [];
+  const simulator = { id: 'AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 17 Pro' };
+  const context = await reopenable(t, 'ios', simulator, { installAndLaunch: async (platform, device) => { installs.push(device); return { pid: 1 }; }, openSimulatorWindow: async udid => { opened.push(udid); } }, 4305);
+  const coordinator = await startReopenable(t, context, 'ios', 'open-outside-ios');
+  assert.deepEqual(await coordinator.openDeviceOutside('open-outside-ios'), { opened: true });
+  assert.deepEqual(opened, [simulator.id]);
+  assert.deepEqual(installs, [simulator.id], 'o Simulador não reinstala nada');
+  await coordinator.stopAll();
+  const physical = { id: 'iphone:00008110-001A2B3C4D5E6F78', name: 'iPhone da pessoa', physical: true };
+  const phone = await reopenable(t, 'ios', physical, { openSimulatorWindow: async udid => { opened.push(udid); } }, 4306);
+  const live = await startReopenable(t, phone, 'ios', 'open-outside-phone');
+  await assert.rejects(live.openDeviceOutside('open-outside-phone', { restart: true }), { code: 'DEVICE_OPEN_UNSUPPORTED' });
+  assert.deepEqual(opened, [simulator.id]);
+  await live.stopAll();
+});

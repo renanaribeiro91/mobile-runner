@@ -655,7 +655,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
     <div className={hasDevice ? 'session-work with-device' : 'session-work'}>
       {hasDevice && <div className="session-device">
         <DeviceScreen key={session.id} sessionId={session.id} fileName={fileBase} deviceName={session.device} deviceOs={session.deviceOs} onControls={setControls} onLive={setScreenLive}
-          ios={session.platform === 'ios'} emulator={session.emulator} kind={session.emulator ? 'Emulador' : session.simulator ? 'Simulador' : 'Aparelho físico'}
+          ios={session.platform === 'ios'} emulator={session.emulator} simulator={session.simulator} kind={session.emulator ? 'Emulador' : session.simulator ? 'Simulador' : 'Aparelho físico'}
           badge={false} picking={picking} onPickEnd={() => setPicking(false)}
           note={physicalIphone && liveState === 'ACTIVE' && !session.deviceRequests && <SessionNotice tone="info">Se o iPhone pedir “Permitir encontrar dispositivos na rede local”, toque em <strong>Permitir</strong>. Use o mesmo Wi-Fi do Mac.</SessionNotice>} />
       </div>}

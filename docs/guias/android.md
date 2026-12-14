@@ -48,6 +48,13 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 4. Se o aparelho tem perfil de trabalho, escolha em **Instalar no perfil**: **Trabalho** ou **Pessoal**. O perfil de trabalho é o espaço do celular da empresa onde ficam os apps corporativos, e ele já vem marcado. Resultado esperado: o Runner instala no perfil escolhido, e a verificação **Aparelho** diz em qual perfil.
 5. Clique em **Iniciar sessão** e resolva as pendências da lista **Verificações**, se aparecerem. Resultado esperado: a sessão começa e aparece em **Sessões**.
 
+### Criar um emulador com o modelo e o tamanho que você quer
+
+1. Em **Aparelho**, clique em **Criar aparelho**. Resultado esperado: abre uma janela com **Modelo**, agrupado em Pixel, Tablets, Dobráveis, Nexus e Genéricos, do mais novo ao mais antigo, e **Sistema**, com os Androids já instalados no computador.
+2. Escolha o modelo e o sistema e clique em **Criar aparelho**. Resultado esperado: o aparelho aparece na lista, já escolhido, com o nome `mobile-runner-` mais o modelo e o nível do Android, e liga sozinho quando a sessão precisar.
+3. Se nenhum Android estiver instalado, a janela diz isso e oferece **Instalar emulador Android**; depois de instalar, clique em **Verificar de novo**. Resultado esperado: os modelos e sistemas aparecem.
+4. Para apagar um aparelho que o Runner criou, escolha-o em **Aparelho** e clique em **Apagar aparelho**; confirme. Resultado esperado: ele some da lista. O botão só aparece nos aparelhos criados pelo Runner e fica desabilitado enquanto o emulador está ligado; os seus emuladores nunca são apagados.
+
 ### No emulador
 
 1. Em **Ajustes**, instale o que falta no grupo **Para rodar no Android**. Resultado esperado: os itens saem das pendências e o aparelho virtual `mobile-runner-<api>` é criado, em que `<api>` é a versão do Android.
@@ -56,6 +63,8 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 4. Veja o app no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs ([Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md)).
 
 O emulador não abre janela própria: a tela dele aparece no painel da sessão. Quando a sessão para, ele continua ligado para a próxima começar mais rápido. Para desligá-lo, use **Mais ações**, **Desligar o emulador**.
+
+Para ver o emulador numa janela própria, clique em **Abrir fora do Runner**, ao lado de **Capturar** e **Gravar**. O Android não consegue mostrar a janela de um emulador que já está ligado sem ela (se ele já tem janela própria, o Runner só avisa), então o Runner pergunta antes: “O emulador vai reiniciar com janela; a sessão reinstala o app.” Confirme em **Reiniciar com janela**. Resultado esperado: o emulador desliga, liga de novo com janela, o app é instalado e aberto outra vez, e a imagem volta ao painel da sessão; a janela do emulador fica aberta ao lado.
 
 ### No aparelho de verdade
 

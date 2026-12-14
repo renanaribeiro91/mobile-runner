@@ -10,7 +10,8 @@ const HOOK_WAIT_MS = 3000;
 
 /** `ready()` is true once the window finished loading the session's URL: before that it shows about:blank and takes no agent commands. */
 export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forward = () => {}, notify = () => {}, startProxy = startResolvingProxy }) {
-  const window = new BrowserWindow({ width: 1280, height: 860, title: 'Mobile Runner', webPreferences: {
+  // Hidden until the person opens it: background reads (the panels, the agent) reach the page without putting a window in front of anyone.
+  const window = new BrowserWindow({ width: 1280, height: 860, title: 'Mobile Runner', show: false, paintWhenInitiallyHidden: true, webPreferences: { backgroundThrottling: false,
     partition: `mr-session-${sessionId}`, contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const contents = window.webContents;
   const collector = createCollector({ command: (method, params) => contents.isDestroyed() ? Promise.reject(new Error('page closed')) : contents.debugger.sendCommand(method, params), emit: events => send({ sessionId, events }) });

@@ -21,6 +21,7 @@ async function open(handlers) {
         if (channel === 'catalog.list') return [repository];
         if (channel === 'git.branches') return refs;
         if (channel === 'files.reveal') return {};
+        if (channel === 'contract.read') return { repositoryId: 'app', file: '.mobile-runner.json', version: { branch: 'feat/login', sha: 'abc' }, folderBranch: 'feat/login', editable: true, present: false, contract: null, scripts: [] };
         if (channel === 'catalog.pipeline') return { pipeline: {}, detectedPort: null, contract: null };
         if (channel === 'update.check') {
           if (handlers.updateFails?.length) throw new Error(JSON.stringify({ code: handlers.updateFails.shift(), prerequisites: [] }));

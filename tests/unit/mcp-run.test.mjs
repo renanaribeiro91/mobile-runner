@@ -203,7 +203,7 @@ test('erro do núcleo vira isError na ferramenta e a ferramenta tem texto', asyn
 test('toda ferramenta traz anotações MCP e a classificação de leitura confere', async () => {
   const listed = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
   const readOnly = ['runner_status', 'projects_list', 'project_options', 'prerequisites_check', 'devices_list', 'device_view', 'session_plan', 'sessions_list', 'session_artifact', 'session_logs', 'session_request', 'session_summary', 'session_screenshot', 'device_observe', 'device_wait', 'inspector_dom', 'inspector_storage', 'inspector_performance', 'inspector_store'];
-  const writes = ['device_capabilities', 'session_run', 'session_start', 'session_stop', 'session_verify', 'session_rerun', 'device_act', 'device_app', 'device_environment', 'prerequisite_install', 'devices_boot', 'app_install', 'app_install_status', 'session_capture', 'session_record_start', 'session_record_stop', 'session_evidence', 'inspector_sources'];
+  const writes = ['device_capabilities', 'session_run', 'session_start', 'session_stop', 'session_verify', 'session_rerun', 'device_act', 'device_app', 'device_environment', 'prerequisite_install', 'devices_boot', 'devices_create', 'devices_delete', 'device_open_outside', 'app_install', 'app_install_status', 'session_capture', 'session_record_start', 'session_record_stop', 'session_evidence', 'inspector_sources'];
   assert.deepEqual([...readOnly, ...writes].sort(), listed.map(tool => tool.name).sort());
   for (const tool of listed) {
     const { annotations } = tool;
@@ -213,7 +213,7 @@ test('toda ferramenta traz anotações MCP e a classificação de leitura confer
     assert.equal(annotations.readOnlyHint, readOnly.includes(tool.name), tool.name);
     if (annotations.readOnlyHint) assert.equal(annotations.destructiveHint, false, tool.name);
   }
-  assert.deepEqual(listed.filter(tool => tool.annotations.destructiveHint).map(tool => tool.name).sort(), ['device_app', 'device_environment', 'session_stop']);
+  assert.deepEqual(listed.filter(tool => tool.annotations.destructiveHint).map(tool => tool.name).sort(), ['device_app', 'device_environment', 'devices_delete', 'session_stop']);
   assert.equal(tools.length, listed.length);
 });
 

@@ -20,7 +20,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 37);
+  assert.equal(list.result.tools.length, 40);
   assert.equal(list.result.tools[0].name, 'session_run');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -305,6 +305,20 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
   assert.deepEqual(booted.seen[0], { channel: 'devices.boot', payload: { platform: 'android', device: 'avd:Pixel_8' } });
   assert.deepEqual(JSON.parse(booted.text), { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' });
 
+  const models = await call('devices_list', { platform: 'ios', models: true }, { 'devices.models': { models: [{ id: 'type', name: 'iPhone 17 Pro', family: 'iPhone', size: '402 × 874', systems: ['rt'] }], systems: [{ id: 'rt', name: 'iOS 26.5' }] } });
+  assert.deepEqual(models.seen, [{ channel: 'devices.models', payload: { platform: 'ios' } }]);
+  assert.equal(JSON.parse(models.text).models[0].size, '402 × 874');
+  assert.deepEqual((await call('devices_list', { platform: 'ios' }, { 'devices.list': [] })).seen, [{ channel: 'devices.list', payload: { platform: 'ios' } }]);
+  const made = await call('devices_create', { platform: 'android', model: 'pixel_8', system: 'system-images;android-35;google_apis;arm64-v8a' }, { 'devices.create': { id: 'avd:mobile-runner-pixel_8-api35', name: 'mobile-runner-pixel_8-api35' } });
+  assert.deepEqual(made.seen, [{ channel: 'devices.create', payload: { platform: 'android', model: 'pixel_8', system: 'system-images;android-35;google_apis;arm64-v8a' } }]);
+  assert.deepEqual(JSON.parse(made.text), { id: 'avd:mobile-runner-pixel_8-api35', name: 'mobile-runner-pixel_8-api35' });
+  assert.deepEqual((await call('devices_delete', { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' }, { 'devices.delete': { id: 'avd:mobile-runner-pixel_8-api35' } })).seen, [{ channel: 'devices.delete', payload: { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' } }]);
+  assert.match((await handleMessage(rpc('tools/call', { name: 'devices_delete', arguments: { platform: 'android', device: 'avd:Pixel_8' } }), async () => { throw Object.assign(new Error(), { code: 'DEVICE_NOT_OWN' }); }, '')).result.content[0].text, /^DEVICE_NOT_OWN: O Runner só apaga os aparelhos que ele mesmo criou\./);
+  const outside = await call('device_open_outside', { session: SESSION }, { 'device.openOutside': { opened: true } });
+  assert.deepEqual(outside.seen, [{ channel: 'device.openOutside', payload: { sessionId: SESSION } }]);
+  assert.deepEqual((await call('device_open_outside', { session: SESSION, restart: true }, { 'device.openOutside': { opened: true, restarted: true } })).seen, [{ channel: 'device.openOutside', payload: { sessionId: SESSION, restart: true } }]);
+  assert.match((await handleMessage(rpc('tools/call', { name: 'device_open_outside', arguments: { session: SESSION } }), async () => { throw Object.assign(new Error(), { code: 'DEVICE_RESTART_REQUIRED' }); }, '')).result.content[0].text, /^DEVICE_RESTART_REQUIRED: .*reinicia com janela.*restart: true/);
+
   const rerun = await call('session_rerun', { session: SESSION }, { 'session.rerun': { started: { id: 'n', state: 'STARTING' } } });
   assert.deepEqual(rerun.seen[0], { channel: 'session.rerun', payload: { sessionId: SESSION } });
   const same = await call('session_rerun', { session: SESSION }, { 'session.rerun': { started: { id: 'ja', state: 'RUNNING', existing: true } } });
@@ -314,6 +328,28 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
 
   const artifact = await call('session_artifact', { session: SESSION }, { 'session.list': [{ id: SESSION, artifact: { name: 'app.apk', kind: 'apk', appId: 'br.app', bytes: 10, sha256: 'ab' } }], 'artifact.reveal': { file: '/dados/artifacts/app.apk' } });
   assert.deepEqual(JSON.parse(artifact.text), { file: '/dados/artifacts/app.apk', name: 'app.apk', kind: 'apk', appId: 'br.app', bytes: 10, sha256: 'ab' });
+});
+
+test('paridade: criar, apagar, listar modelos e abrir fora do Runner são os mesmos canais na janela e no agente, com esquema', async () => {
+  const { channels } = await import('../../electron/ipc-channels.mjs');
+  const { validators } = await import('../../electron/ipc-schemas.mjs');
+  for (const channel of ['devices.models', 'devices.create', 'devices.delete', 'device.openOutside']) {
+    assert.ok(agentChannels.has(channel), `${channel} no agente`);
+    assert.ok(channels.includes(channel), `${channel} na janela`);
+    assert.equal(typeof validators[channel], 'function', `${channel} com esquema`);
+  }
+  assert.equal(validators['devices.models']({ platform: 'ios' }), true);
+  assert.equal(validators['devices.create']({ platform: 'android', model: 'Nexus 5X', system: 'system-images;android-35;google_apis;arm64-v8a' }), true);
+  assert.equal(validators['devices.create']({ platform: 'ios', model: 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro', system: 'com.apple.CoreSimulator.SimRuntime.iOS-26-5' }), true);
+  for (const bad of [{ platform: 'web', model: 'a', system: 'b' }, { platform: 'android', model: 'a' }, { platform: 'android', model: 'a|b', system: 'b' }, { platform: 'android', model: 'a', system: 'b', extra: 1 }]) assert.equal(validators['devices.create'](bad), false, JSON.stringify(bad));
+  assert.equal(validators['devices.delete']({ platform: 'ios', device: 'AAAAAAAA-0000-0000-0000-000000000001' }), true);
+  assert.equal(validators['devices.delete']({ platform: 'ios', device: 'a b' }), false);
+  assert.equal(validators['device.openOutside']({ sessionId: SESSION }), true);
+  assert.equal(validators['device.openOutside']({ sessionId: SESSION, restart: true }), true);
+  for (const bad of [{}, { sessionId: 'x' }, { sessionId: SESSION, restart: 'sim' }, { sessionId: SESSION, device: 'emulator-5554' }]) assert.equal(validators['device.openOutside'](bad), false, JSON.stringify(bad));
+  const used = new Set(tools.filter(tool => ['devices_list', 'devices_create', 'devices_delete', 'device_open_outside'].includes(tool.name)).map(tool => tool.name));
+  assert.equal(used.size, 4);
+  assert.equal(tools.find(tool => tool.name === 'devices_delete').annotations.destructiveHint, true);
 });
 
 test('os canais novos do agente existem no socket e os esquemas aceitam o que as ferramentas mandam e recusam o resto', async () => {

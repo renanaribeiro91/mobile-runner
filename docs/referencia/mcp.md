@@ -16,7 +16,7 @@ O inspetor da sessão também é do agente, nas três plataformas (o iPhone lê 
 
 **Palavras da pessoa.** `device_environment`, `inspector_storage`, `inspector_sources` e `session_logs` aceitam `say`, o pedido em português ou inglês, sem acento e sem sintaxe técnica: "deixa sem internet", "internet lenta", "volta a rede", "fonte grande", "gira a tela", "abre o link https://…", "estou em São Paulo", "limpa os dados do app", "mostra o localStorage", "o que tem no banco", "o que deu erro", "as chamadas que falharam", "o log nativo", "põe um breakpoint na linha 40 do app.js", "continua", "roda isso no app: document.title". `evaluate` de `inspector_sources` roda JavaScript na página do app, com o mesmo nível de confiança de `device_act`: o agente já age na página como a pessoa. Vários pedidos num `say` rodam em ordem e a resposta diz o que foi aplicado e o que falhou, com o motivo. Pedido ambíguo ou desconhecido devolve as opções reais, nunca erro mudo. Em sessão de navegador "o que tem no banco" responde com o IndexedDB. O painel **Ambiente** da janela e essas ferramentas usam as mesmas operações do catálogo (`src/domain/device-ops.mjs`); `tests/unit/environment-panel.test.mjs` falha se uma ação do painel não tiver ferramenta.
 
-Toda ferramenta traz as anotações do MCP (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`). Só `device_app`, `device_environment` e `session_stop` são destrutivas, porque apagam dados do aparelho ou a cópia de trabalho da sessão.
+Toda ferramenta traz as anotações do MCP (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`). Só `device_app`, `device_environment`, `devices_delete` e `session_stop` são destrutivas, porque apagam dados do aparelho, o aparelho virtual criado pelo Runner ou a cópia de trabalho da sessão.
 
 Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.summary` existem só para o agente.
 
@@ -29,13 +29,14 @@ Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.sum
 | `devices.list`, `session.plan`, `session.start`, `session.stop`, `session.verify`, `session.rerun`, `session.list` | Aparelhos e sessões. `session.list` traz `liveReload` (`state`, `code`, `action`), o mesmo campo que a janela lê, e `sessions_list` e `session_summary` o mostram. |
 | `logs.query`, `session.request`, `artifact.screenshot`, `artifact.reveal`, `session.capture`, `session.record`, `session.evidence` | Logs, requisições, capturas, o app compilado e evidências. |
 | `device.capabilities`, `device.observe`, `device.act`, `device.operate`, `device.wait` | Controle do aparelho. `device.capabilities` diz o estado (`preparing`, `ready`, `failed`, `blocked`, `notfound`, `busy`) com `code`, `reason` e `action`, e `retry: true` recomeça o controle. |
+| `devices.models`, `devices.create`, `devices.delete`, `device.openOutside` | Modelos e sistemas para criar um aparelho virtual, criar, apagar (só os que o Runner criou) e abrir o aparelho da sessão fora do Runner; os mesmos canais da janela. |
 | `devices.boot` | Só do agente: liga um emulador ou simulador (a mesma função que o início da sessão usa) e devolve `{ id, name, state }`. |
 | `install.check`, `install.run`, `install.list`, `install.cancel` | Instalar sem sessão. `app_install` começa a instalar uma Branch (`project`, `environment`, `platform`, `ref`) ou um arquivo (`file` e `device`) e devolve na hora o id da instalação, sem esperar o fim; o app fica completo e independente do Runner, e a compatibilidade com o aparelho é conferida antes. `app_install_status` consulta uma instalação (`operation`) ou todas e, com `cancel`, cancela a que ainda não chegou ao aparelho. A janela e o agente usam os mesmos canais. |
 | `logs.summary` | Só do agente: contagens e os eventos que decidem o próximo passo sobre todo o período filtrado (mesmos filtros de `logs.query`, sem `limit`). |
 
 As mudanças do agente numa sessão (`device.act`, `device.operate`, `session.capture`, `session.record`, `session.evidence`, `session.stop`) gravam uma linha `activity` no log da sessão.
 
-## Lista das 37 ferramentas
+## Lista das 40 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o Claude](../guias/claude.md).
 
@@ -64,6 +65,9 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `prerequisite_install` | Instala ou conserta uma ferramenta, com confirmação para o Android SDK e o emulador. |
 | `devices_list` | Lista os aparelhos de uma plataforma, com se a tela aparece sem sessão. |
 | `devices_boot` | Liga um emulador ou simulador e espera ficar pronto. |
+| `devices_create` | Cria um emulador ou Simulador com o modelo e o sistema que `devices_list` com `models: true` oferece. |
+| `devices_delete` | Apaga um aparelho virtual que o Runner criou, desligado. |
+| `device_open_outside` | Abre o aparelho virtual da sessão numa janela própria; o emulador Android só com `restart: true`, porque reinicia. |
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
 | `device_capabilities` | Diz o que o Claude pode fazer no aparelho e o que está limitado, com o motivo. |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. |

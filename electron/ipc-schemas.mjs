@@ -117,6 +117,11 @@ validators['inspector.storage'] = ajv.compile({ type: 'object', required: ['sess
 validators['inspector.performance'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, gc: { type: 'boolean' } }, additionalProperties: false });
 validators['device.touch'] = ajv.compile({ type: 'object', required: ['sessionId', 'phase', 'x', 'y'], properties: { sessionId, phase: { enum: ['down', 'move', 'up', 'cancel'] }, x: pixel, y: pixel }, additionalProperties: false });
 validators['device.powerOff'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
+validators['device.openOutside'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, restart: { type: 'boolean' } }, additionalProperties: false });
+const choiceId = { type: 'string', pattern: '^[A-Za-z0-9._;() -]{1,128}$' };
+validators['devices.models'] = validators['devices.list'];
+validators['devices.create'] = ajv.compile({ type: 'object', required: ['platform', 'model', 'system'], properties: { platform: { enum: ['android', 'ios'] }, model: choiceId, system: choiceId }, additionalProperties: false });
+validators['devices.delete'] = ajv.compile({ type: 'object', required: ['platform', 'device'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' } }, additionalProperties: false });
 // Recordings arrive as bytes, which JSON Schema cannot describe: chunks are checked by hand, capped at 16 MiB each.
 // Files the person saves from a session (recording, capture, logs) go through the same two calls; `name` is what the file is called before the date.
 validators['recording.save'] = ajv.compile({ type: 'object', required: ['sessionId', 'id', 'extension'], properties: { sessionId, id: sessionId, extension: { enum: ['mp4', 'webm', 'png', 'txt'] }, name: { type: 'string', maxLength: 160 } }, additionalProperties: false });

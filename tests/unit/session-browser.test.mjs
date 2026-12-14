@@ -24,6 +24,7 @@ test('janela da sessão isolada grava console, exceções e requisições até f
   const { options } = f.BrowserWindow.last;
   assert.equal(options.webPreferences.partition, 'mr-session-s1');
   assert.equal(options.webPreferences.sandbox, true); assert.equal(options.webPreferences.nodeIntegration, false);
+  assert.equal(options.show, false); assert.equal(options.webPreferences.backgroundThrottling, false);
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.deepEqual(f.contents.loads, ['about:blank', 'http://127.0.0.1:4200/']);
   assert.deepEqual(f.commands, ['Network.enable', 'Runtime.enable', 'Log.enable', 'Page.enable', 'Page.addScriptToEvaluateOnNewDocument']);

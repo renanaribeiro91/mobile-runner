@@ -14,6 +14,7 @@ import { PlanAction, planActionsOf } from '../plan-action';
 import { AddProject } from '../projects/AddProject';
 import { RefPicker, since, type CommitInfo, type RefInfo } from './ref-picker';
 import { ViewScreen, type DeviceView } from '../view-screen';
+import { CreateDevice, DeleteDevice } from './virtual-devices';
 import { InstallFile, deviceNote, deviceUsable, useInstallFile, type DeviceState } from './install-file';
 import { askInstall, isActive, metBy, startInstall, useInstalls, type InstallAsk } from '../installs';
 import { watchDevices } from '../device-watch';
@@ -73,7 +74,7 @@ type Action =
 const blankSelection: Selection = {
   repositoryId: '', stage: '', platform: '', variant: '', sourceMode: 'local', ref: '', device: '', androidUser: '', links: [],
 };
-type Device = { id: string; name: string; state: DeviceState; physical?: boolean; view?: DeviceView; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
+type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; view?: DeviceView; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
 const draft: Preflight = { status: 'DRAFT', items: [], planDigest: '' };
 const refPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const codePattern = /^[A-Z][A-Z0-9_]{2,100}$/;
@@ -675,6 +676,10 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const stageShown = options.stages.length > 1 || !selection.stage;
   const configured = !noConfiguration && !loadingOptions;
   const detailed = fromFile || hasRef || Boolean(change) || native || (configured && (stageShown || options.variants.length > 0)) || (canLink && linkRows.length > 0);
+  const selectedDevice = devices?.find(device => device.id === selection.device);
+  const deviceTools = native && !fromFile && (selection.platform === 'android' || selection.platform === 'ios') ? <span className="device-tools-row">
+    <CreateDevice platform={selection.platform} {...(installer ? { installer } : {})} onCreated={(device, { select }) => { if (select) changeField('device', device.id); setDevicesTick(tick => tick + 1); }} />
+    {selectedDevice?.created && <DeleteDevice platform={selection.platform} device={selectedDevice} onDeleted={() => { changeField('device', ''); setDevicesTick(tick => tick + 1); }} />}</span> : null;
   const installBlocked = installing && !fromFile && (!devices?.length);
   // The core resolves this exact install once per choice (it reads the file and the devices); what is in progress or ended with it comes from the list the screen already follows.
   const installRequest = installing ? (fromFile ? (installFile.file && installFile.device && !installFile.problem ? { path: installFile.file, device: installFile.device } : null)
@@ -761,7 +766,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     </div>
     {detailed && <div className="ns-section">
       <h3 className="ns-title">Detalhes</h3>
-      {fromFile ? <InstallFile state={installFile} /> : <>
+      {fromFile ? <InstallFile state={installFile} {...(installer ? { installer } : {})} /> : <>
       {hasRef && <div className="field"><label htmlFor="new-session-ref">Branch ou tag</label>
         <RefPicker id="new-session-ref" key={selection.repositoryId} branches={refs?.branches ?? []} tags={refs?.tags ?? []} value={selection.ref}
           onChange={value => changeField('ref', value)} findCommit={findCommit} />
@@ -787,9 +792,10 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             <option value="">{devices === null ? 'Procurando…' : !selection.device && usedDevice && (devices?.filter(device => deviceUsable(device.state)).length ?? 0) > 1 ? `Automático (${usedDevice.name})` : 'Automático'}</option>
             {devices?.map(device => <option key={device.id} value={device.id} disabled={!deviceUsable(device.state)}>{device.name}{deviceNote(device.state)}</option>)}
           </select>
-          {emulatorMissing && installer && targetFor('android-emulator') && <InstallTool target={targetFor('android-emulator')!} installer={installer} />}</div>
+          {emulatorMissing && installer && targetFor('android-emulator') && <InstallTool target={targetFor('android-emulator')!} installer={installer} />}
+          {deviceTools}</div>
           <ViewScreen platform={selection.platform as 'android' | 'ios'} device={devices?.find(device => device.id === selection.device)} /></>
-        : <p className="hint">{objective === 'branch' ? 'Nenhum aparelho conectado. O Runner só vai gerar o app.' : `Nenhum aparelho disponível. ${selection.platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte um aparelho'}${objective === 'dev' ? ' para usar o Live Reload' : ''}.`}</p>)}
+        : <p className="hint">{objective === 'branch' ? 'Nenhum aparelho conectado. O Runner só vai gerar o app.' : `Nenhum aparelho disponível. ${selection.platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte um aparelho'}${objective === 'dev' ? ' para usar o Live Reload' : ''}.`}{deviceTools && <>{' '}{deviceTools}</>}</p>)}
       {hasWorkProfile && <Segmented name="new-session-android-user" label="Instalar no perfil" value={androidUser} onChange={value => changeField('androidUser', value)}
         options={[{ value: 'work', label: 'Trabalho' }, { value: 'personal', label: 'Pessoal' }]} />}
       {canLink && linkRows.length > 0 && <fieldset className="link-rows" aria-label="Projetos ligados"><legend>Projetos ligados</legend>

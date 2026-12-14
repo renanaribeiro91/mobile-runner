@@ -290,7 +290,7 @@ async function runSdkTool(binary, args, { sdk, javaHome, ...rest }) {
   return runInstaller(binary, args, { env: sdkToolEnv({ sdk, javaHome, trust: await javaTrustOptions({ javaHome }) }), watch: rest.step === 'licenses' ? undefined : ['.sdk', '.downloadIntermediates'].map(name => path.join(sdk, name)), activity: [path.join(sdk, '.temp')], ...rest });
 }
 
-const sdkTool = (sdk, name, platform = process.platform) => path.join(sdk, 'cmdline-tools/latest/bin', platform === 'win32' ? `${name}.bat` : name);
+export const sdkTool = (sdk, name, platform = process.platform) => path.join(sdk, 'cmdline-tools/latest/bin', platform === 'win32' ? `${name}.bat` : name);
 
 /**
  * The SDK the Runner installs into: the one detection and builds already use. When that folder exists but the Runner cannot write to it, it stops
@@ -303,7 +303,7 @@ export async function installTargetSdk(env = process.env) {
   return sdk;
 }
 
-async function sdkJavaHome() {
+export async function sdkJavaHome() {
   const java = await resolveJava({ minMajor: 17 });
   if (java && 'slow' in java && java.slow) throw new RunnerError('JAVA_SLOW');
   if (!java || !('home' in java)) throw new RunnerError('JDK_MISSING');

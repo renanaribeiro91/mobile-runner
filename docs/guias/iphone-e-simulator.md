@@ -35,9 +35,12 @@ Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar
 1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **iPhone**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Resultado esperado: o campo **Aparelho** aparece.
 2. Abra **Aparelho**. Resultado esperado: a lista traz os simuladores com a versão do iOS, como "(iOS 17.5)", e os iPhones conectados, com "(USB)" ou "(Wi-Fi)". Cada item termina em "(conectado)" quando está ligado ou em "(liga sozinho)" quando é um simulador desligado.
 3. Escolha um item ou deixe **Automático**. Resultado esperado: o Runner usa o primeiro simulador ligado ou liga o primeiro disponível. Ele nunca escolhe um iPhone de verdade sozinho.
+   Para outro modelo, clique em **Criar aparelho**, escolha o **Modelo**, que mostra o tamanho da tela em pontos, como iPhone 17 Pro (402 × 874), e o **Sistema** que ele roda, e clique em **Criar aparelho**. Resultado esperado: o Simulador aparece na lista, já escolhido, com o nome “Mobile Runner - ” e o modelo. **Apagar aparelho** remove só os que o Runner criou, desligados. Sem nenhum iOS instalado, a janela oferece **Instalar simulador do iPhone**.
 4. Clique em **Iniciar sessão** e resolva as pendências em **Verificações**, se houver. Resultado esperado: a sessão aparece em **Sessões**.
 5. Em **Sessões**, acompanhe **Build**. Resultado esperado: o Runner prepara o CocoaPods, compila, liga o simulador se preciso e abre o app. A primeira compilação é a mais demorada; na seguinte, o log diz "App nativo igual ao da sessão anterior: reaproveitado", a menos que o código nativo tenha mudado.
 6. Para um iPhone de verdade, conecte o aparelho por cabo, desbloqueie-o e toque em **Confiar** se ele perguntar. Resultado esperado: o aparelho aparece em **Aparelho** e, ao iniciar, o Runner compila, instala e abre o app.
+
+Para ver o Simulador numa janela própria, abra a sessão e clique em **Abrir fora do Runner**, ao lado de **Capturar** e **Gravar**. Resultado esperado: o app Simulator abre nesse aparelho, sem reiniciar nada, e a imagem continua no Runner.
 
 ### Exemplo real
 

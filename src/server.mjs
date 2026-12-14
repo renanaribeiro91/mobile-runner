@@ -6,6 +6,7 @@ import { isActive as isActiveInstall } from './domain/install-operation.mjs';
 import { readInstallable } from './infrastructure/native/package-info.mjs';
 import * as nativeDevices from './infrastructure/native/devices.mjs';
 import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, startSimulatorView, captureScreen } from './infrastructure/native/devices.mjs';
+import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './infrastructure/native/virtual-devices.mjs';
 import { readReceipt } from './infrastructure/artifacts/collect.mjs';
 import { ownedPath } from './infrastructure/security/paths.mjs';
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -288,7 +289,7 @@ setInterval(() => {
       .append({ channel: 'runner', severity: 'warn', code: 'CORE_EVENT_LOOP_LAG', message: 'O Runner ficou um tempo sem responder; a máquina pode estar sobrecarregada.', ts: new Date().toISOString() });
   }))).catch(() => {});
 }, 10000).unref();
-const writes = new Set(['install.run', 'install.cancel', 'install.remove', 'devices.boot', 'update.prepare', 'update.apply', 'session.rerun', 'session.relink', 'session.verify', 'cache.prune', 'session.remove', 'doctor.install', 'catalog.add', 'catalog.remove', 'contract.save', 'session.plan', 'session.start', 'session.stop', 'process.stopPortOwner', 'settings.set', 'secrets.set', 'secrets.importEnv', 'secrets.exportEnv']);
+const writes = new Set(['install.run', 'install.cancel', 'install.remove', 'devices.boot', 'devices.create', 'devices.delete', 'device.openOutside', 'update.prepare', 'update.apply', 'session.rerun', 'session.relink', 'session.verify', 'cache.prune', 'session.remove', 'doctor.install', 'catalog.add', 'catalog.remove', 'contract.save', 'session.plan', 'session.start', 'session.stop', 'process.stopPortOwner', 'settings.set', 'secrets.set', 'secrets.importEnv', 'secrets.exportEnv']);
 // A session that is no longer live gives its device back: the helper agent on it stops with the session, however the session ended.
 // An estimate is read once for a few seconds and asked again by whoever needs it: the screen measures every group, and a session change makes all of them stale.
 const estimates = new Map();
@@ -563,6 +564,11 @@ async function handleRequest(channel, payload, by = 'person') {
       result = { operationId: operation.id, operation };
     }
     else if (channel === 'devices.boot') result = await coordinator.bootDevice(payload.platform, payload.device);
+    else if (channel === 'devices.models') result = await virtualDeviceChoices(payload.platform);
+    else if (channel === 'devices.create') result = await createVirtualDevice(payload.platform, { model: payload.model, system: payload.system });
+    else if (channel === 'devices.delete') result = await deleteVirtualDevice(payload.platform, payload.device);
+    // The device comes from the live session, never from the renderer. An emulator that restarts ends its screen stream by itself; the window connects again when it answers.
+    else if (channel === 'device.openOutside') result = await coordinator.openDeviceOutside(payload.sessionId, { restart: payload.restart });
     else if (channel === 'artifact.reveal') result = { file: (await readReceipt(dataDir, payload.sessionId)).file };
     else if (channel === 'artifact.screenshot') {
       const png = await readFile(await ownedPath(dataDir, `artifacts/${payload.sessionId}/screen.png`, { existing: true }));
