@@ -6,12 +6,12 @@ import { openSessionBrowser } from '../../electron/session-browser.mjs';
 function fixture() {
   const sent = [], commands = [];
   const debuggerEvents = new EventEmitter();
-  const contents = Object.assign(new EventEmitter(), { gone: false, isDestroyed() { return this.gone; }, debugger: Object.assign(debuggerEvents, {
+  const contents = Object.assign(new EventEmitter(), { gone: false, isDestroyed() { return this.gone; }, getURL: () => BrowserWindow.last?.url ?? '', loads: [], debugger: Object.assign(debuggerEvents, {
     attached: false, attaches: 0, attach() { if (contents.gone) throw new Error('attach on destroyed page'); this.attached = true; this.attaches++; }, isAttached() { if (contents.gone) throw new Error('debugger of destroyed page'); return this.attached; }, detach() { this.attached = false; },
     sendCommand: async command => { commands.push(command); return command === 'Network.getResponseBody' ? { body: '{"ok":true}', base64Encoded: false } : undefined; } }) });
   class BrowserWindow extends EventEmitter {
     constructor(options) { super(); this.options = options; this.webContents = contents; BrowserWindow.last = this; }
-    async loadURL(url) { this.url = url; }
+    async loadURL(url) { this.url = url; contents.loads.push(url); }
     isDestroyed() { return Boolean(this.destroyed); }
     destroy() { contents.gone = true; contents.emit('destroyed'); this.destroyed = true; this.emit('closed'); }
   }
@@ -24,6 +24,8 @@ test('janela da sessão isolada grava console, exceções e requisições até f
   const { options } = f.BrowserWindow.last;
   assert.equal(options.webPreferences.partition, 'mr-session-s1');
   assert.equal(options.webPreferences.sandbox, true); assert.equal(options.webPreferences.nodeIntegration, false);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual(f.contents.loads, ['about:blank', 'http://127.0.0.1:4200/']);
   assert.deepEqual(f.commands, ['Network.enable', 'Runtime.enable', 'Log.enable', 'Page.enable', 'Page.addScriptToEvaluateOnNewDocument']);
   f.commands.length = 0;
   f.emit('Runtime.consoleAPICalled', { type: 'warning', args: [{ value: 'olá' }, { description: 'Objeto' }] });
@@ -87,6 +89,11 @@ test('a janela só aceita comando do agente depois de carregar o endereço da se
   const f = fixture();
   const browser = openSessionBrowser({ sessionId: 's2', url: 'http://127.0.0.1:4200/', BrowserWindow: f.BrowserWindow, send: () => {}, startProxy: async () => null });
   assert.equal(browser.ready(), false);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  f.BrowserWindow.last.url = 'about:blank';
+  f.contents.emit('did-finish-load');
+  assert.equal(browser.ready(), false);
+  f.BrowserWindow.last.url = 'http://127.0.0.1:4200/';
   f.contents.emit('did-finish-load');
   assert.equal(browser.ready(), true);
   browser.close();
@@ -104,4 +111,12 @@ test('fechar a janela não religa o debugger nem toca a página destruída', asy
   assert.equal(f.contents.debugger.attaches, attaches);
   assert.doesNotThrow(() => f.BrowserWindow.last.emit('closed'));
   assert.doesNotThrow(() => f.contents.emit('destroyed'));
+});
+
+test('protocolo que não responde nunca impede o app de abrir', async () => {
+  const f = fixture();
+  f.contents.debugger.sendCommand = () => new Promise(() => {});
+  openSessionBrowser({ sessionId: 's10', url: 'http://127.0.0.1:4200/', BrowserWindow: f.BrowserWindow, send: () => {}, startProxy: async () => null });
+  await new Promise(resolve => setTimeout(resolve, 3200));
+  assert.deepEqual(f.contents.loads, ['about:blank', 'http://127.0.0.1:4200/']);
 });

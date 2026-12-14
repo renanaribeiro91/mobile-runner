@@ -5,6 +5,9 @@ import { createCollector } from '../src/infrastructure/observation/cdp-collector
 import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
 import { reduxHookScript } from '../src/infrastructure/inspector/redux-hook.mjs';
 
+/** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
+const HOOK_WAIT_MS = 3000;
+
 /** `ready()` is true once the window finished loading the session's URL: before that it shows about:blank and takes no agent commands. */
 export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forward = () => {}, notify = () => {}, startProxy = startResolvingProxy }) {
   const window = new BrowserWindow({ width: 1280, height: 860, title: 'Mobile Runner', webPreferences: {
@@ -12,7 +15,7 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
   const contents = window.webContents;
   const collector = createCollector({ command: (method, params) => contents.isDestroyed() ? Promise.reject(new Error('page closed')) : contents.debugger.sendCommand(method, params), emit: events => send({ sessionId, events }) });
   let loaded = false;
-  contents.once('did-finish-load', () => { loaded = true; });
+  contents.on('did-finish-load', () => { if (contents.getURL() !== 'about:blank') loaded = true; });
   // The inspector hears the page's protocol events only while it is open: nothing is forwarded otherwise.
   let inspecting = false;
   const onMessage = (_event, method, params) => { collector.onMessage(method, params); if (inspecting) forward({ sessionId, method, params }); };
@@ -34,11 +37,9 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
   contents.once('destroyed', close);
   // The store hook rides on every new document, before the app creates its store: the Store tab reads it the way Redux DevTools' extension would, with no change in the app.
   const prepare = () => { void collector.enable(false); return contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {}); };
-  let hooked = Promise.resolve();
   try {
     contents.debugger.attach('1.3');
     contents.debugger.on('message', onMessage);
-    hooked = prepare();
   } catch { /* without the debugger the window still opens; the session simply has no app logs */ }
   // The debugger can be taken away from under the window (a process swap, DevTools opened on it): it is attached again, and the inspector is told to reconnect.
   // Closing the window also detaches the debugger, while the page is torn down and before the window counts as destroyed: re-attaching
@@ -53,6 +54,18 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
   };
   contents.debugger.on('detach', onDetach);
   // A VPN's DNS may deny public names of its own zone: HTTPS goes through a loopback tunnel that resolves them (the app code is untouched).
-  void proxy.then(item => item && !contents.isDestroyed() && contents.session.setProxy({ proxyRules: `https=http://127.0.0.1:${item.port}` })).catch(() => {}).then(() => hooked).then(() => window.isDestroyed() || contents.isDestroyed() || window.loadURL(url)).catch(() => {});
+  const gone = () => closed || window.isDestroyed() || contents.isDestroyed();
+  const open = async () => {
+    const item = await proxy;
+    if (item && !gone()) await contents.session.setProxy({ proxyRules: `https=http://127.0.0.1:${item.port}` }).catch(() => {});
+    // A page with no document yet has no renderer, and the debugger never answers it (no error, no reply): a blank document comes first.
+    if (gone()) return;
+    await window.loadURL('about:blank').catch(() => {});
+    if (gone()) return;
+    // The store hook must be in place before the app's document, but a protocol that stops answering can never keep the app from opening.
+    if (contents.debugger.isAttached()) await Promise.race([prepare(), new Promise(resolve => setTimeout(resolve, HOOK_WAIT_MS))]);
+    if (!gone()) await window.loadURL(url);
+  };
+  void open().catch(() => {});
   return { window, close, ready: () => loaded, inspect: on => { inspecting = on; } };
 }
