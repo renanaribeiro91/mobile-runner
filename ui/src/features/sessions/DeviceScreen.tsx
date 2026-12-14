@@ -360,8 +360,7 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
       hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
       badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' ? 'Ao vivo' : status === 'connecting' ? 'Conectando…' : status === 'unsupported' ? 'Sem vídeo' : 'Sem imagem'}</span><span className="device-actions" role="toolbar" aria-label="Ações do aparelho">
         <button type="button" disabled={status !== 'live'} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
-        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button>
-        {canOpenOutside && <button type="button" disabled={reopening} aria-busy={reopening} onClick={() => { void openOutside(false); }}><ExternalLink size={16} aria-hidden="true" />Abrir fora do Runner</button>}</span></>} />
+        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button></span></>} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
@@ -378,10 +377,11 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
         {!ios && <DeviceTooltip label="Voltar (Esc)"><button type="button" aria-label="Voltar" onClick={() => send({ action: 'key', key: 'back' })}><DeviceToolIcon kind="back" /></button></DeviceTooltip>}
         <DeviceTooltip label="Início"><button type="button" aria-label="Início" onClick={() => send({ action: 'key', key: 'home' })}><DeviceToolIcon kind="home" /></button></DeviceTooltip>
         {!ios && <DeviceTooltip label="Apps recentes"><button type="button" aria-label="Apps recentes" onClick={() => send({ action: 'key', key: 'apps' })}><DeviceToolIcon kind="apps" /></button></DeviceTooltip>}
+        {canOpenOutside && <DeviceTooltip label="Abrir fora do Runner"><button type="button" aria-label="Abrir fora do Runner" disabled={reopening} aria-busy={reopening} onClick={() => { void openOutside(false); }}><ExternalLink size={16} aria-hidden="true" /></button></DeviceTooltip>}
     </div></Tooltip.Provider>}
     {note}
     {notice && <p aria-live="polite">{notice}</p>}
-    {canOpenOutside && emulator && <ConfirmDialog open={asking} title="Abrir fora do Runner?" confirmLabel="Reiniciar com janela" confirmTone="primary" onCancel={() => setAsking(false)} onConfirm={() => { void openOutside(true); }}>
+    {canOpenOutside && emulator && asking && <ConfirmDialog open={asking} title="Abrir fora do Runner?" confirmLabel="Reiniciar com janela" confirmTone="primary" onCancel={() => setAsking(false)} onConfirm={() => { void openOutside(true); }}>
       <p>O emulador vai reiniciar com janela; a sessão reinstala o app.</p>
     </ConfirmDialog>}
     {saved && <SavedNotice saved={saved} />}

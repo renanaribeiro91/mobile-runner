@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** Native modal for a destructive action: Esc or Cancelar closes it; focus returns to whatever opened it. */
 export function ConfirmDialog({ open, title, children, confirmLabel, confirmTone = 'danger', confirmDisabled = false, onConfirm, onCancel }: { open: boolean; confirmTone?: 'danger' | 'primary'; confirmDisabled?: boolean; title: string; children: ReactNode; confirmLabel: string; onConfirm: () => void; onCancel: () => void }) {
@@ -11,6 +11,8 @@ export function ConfirmDialog({ open, title, children, confirmLabel, confirmTone
     if (open && !dialog.open) dialog.showModal();
     else if (!open && dialog.open) dialog.close();
   }, [open]);
+  // Shown only while asked: leaving the page open would lose the focus the native close hands back to whatever opened it.
+  useLayoutEffect(() => () => { if (ref.current?.open) ref.current.close(); }, []);
   return <dialog ref={ref} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onCancel(); }}>
     <h3 id={titleId}>{title}</h3>
     {children}

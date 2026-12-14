@@ -282,6 +282,8 @@ app.on('before-quit', event => {
   if (!core) { shuttingDown = true; return; }
   shuttingDown = true;
   event.preventDefault();
+  // Stopping every session takes seconds (servers, devices, linked projects): the windows go at once and the stop finishes out of sight, still bounded.
+  for (const open of BrowserWindow.getAllWindows()) if (!open.isDestroyed()) open.hide();
   const id = ++nextId;
   const done = () => { const call = pending.get(id); if (call) clearTimeout(call.timer); pending.delete(id); app.quit(); };
   pending.set(id, { resolve: done, reject: done, timer: setTimeout(done, 20000) });

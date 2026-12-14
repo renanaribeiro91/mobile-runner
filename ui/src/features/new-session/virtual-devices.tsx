@@ -55,7 +55,7 @@ export function CreateDevice({ platform, installer, onCreated }: { platform: Pla
 
   return <>
     <button type="button" className="link" onClick={() => setOpen(true)}><Plus size={iconSize.md} aria-hidden="true" />Criar aparelho</button>
-    <ConfirmDialog open={open} title="Criar aparelho" confirmLabel={creating ? 'Criando…' : 'Criar aparelho'} confirmTone="primary" confirmDisabled={creating || !picked || !chosenSystem}
+    {open && <ConfirmDialog open={open} title="Criar aparelho" confirmLabel={creating ? 'Criando…' : 'Criar aparelho'} confirmTone="primary" confirmDisabled={creating || !picked || !chosenSystem}
       onCancel={() => setOpen(false)} onConfirm={() => { void create(); }}>
       {choices === null && !failure && <Skeleton label="Lendo os modelos…" rows={2} />}
       {choices?.need && <p className="hint">{sayNeed(platform)}{' '}
@@ -73,7 +73,7 @@ export function CreateDevice({ platform, installer, onCreated }: { platform: Pla
             {systems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></div></>}
       {failure && <p role="alert">{failure}{choices === null && <>{' '}<button type="button" className="link" onClick={() => { void read(); }}>Tentar de novo</button></>}</p>}
-    </ConfirmDialog>
+    </ConfirmDialog>}
   </>;
 }
 
@@ -93,8 +93,8 @@ export function DeleteDevice({ platform, device, onDeleted }: { platform: Platfo
   return <>
     <button type="button" className="link" disabled={running} title={running ? 'Desligue o aparelho para apagar.' : undefined} onClick={() => setAsking(true)}><Trash2 size={iconSize.md} aria-hidden="true" />Apagar aparelho</button>
     {failure && <span role="alert">{failure}</span>}
-    <ConfirmDialog open={asking} title={`Apagar ${device.name}?`} confirmLabel="Apagar aparelho" onCancel={() => setAsking(false)} onConfirm={() => { void remove(); }}>
+    {asking && <ConfirmDialog open={asking} title={`Apagar ${device.name}?`} confirmLabel="Apagar aparelho" onCancel={() => setAsking(false)} onConfirm={() => { void remove(); }}>
       <p>O aparelho e os dados dele são removidos. Só os aparelhos que o Runner criou podem ser apagados.</p>
-    </ConfirmDialog>
+    </ConfirmDialog>}
   </>;
 }
