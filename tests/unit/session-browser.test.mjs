@@ -6,14 +6,14 @@ import { openSessionBrowser } from '../../electron/session-browser.mjs';
 function fixture() {
   const sent = [], commands = [];
   const debuggerEvents = new EventEmitter();
-  const contents = Object.assign(new EventEmitter(), { debugger: Object.assign(debuggerEvents, {
-    attached: false, attach() { this.attached = true; }, isAttached() { return this.attached; }, detach() { this.attached = false; },
+  const contents = Object.assign(new EventEmitter(), { gone: false, isDestroyed() { return this.gone; }, debugger: Object.assign(debuggerEvents, {
+    attached: false, attaches: 0, attach() { if (contents.gone) throw new Error('attach on destroyed page'); this.attached = true; this.attaches++; }, isAttached() { if (contents.gone) throw new Error('debugger of destroyed page'); return this.attached; }, detach() { this.attached = false; },
     sendCommand: async command => { commands.push(command); return command === 'Network.getResponseBody' ? { body: '{"ok":true}', base64Encoded: false } : undefined; } }) });
   class BrowserWindow extends EventEmitter {
     constructor(options) { super(); this.options = options; this.webContents = contents; BrowserWindow.last = this; }
     async loadURL(url) { this.url = url; }
     isDestroyed() { return Boolean(this.destroyed); }
-    destroy() { this.destroyed = true; this.emit('closed'); }
+    destroy() { contents.gone = true; contents.emit('destroyed'); this.destroyed = true; this.emit('closed'); }
   }
   return { BrowserWindow, contents, sent, commands, emit: (method, params) => contents.debugger.emit('message', {}, method, params) };
 }
@@ -90,4 +90,18 @@ test('a janela só aceita comando do agente depois de carregar o endereço da se
   f.contents.emit('did-finish-load');
   assert.equal(browser.ready(), true);
   browser.close();
+});
+
+test('fechar a janela não religa o debugger nem toca a página destruída', async () => {
+  const f = fixture();
+  openSessionBrowser({ sessionId: 's9', url: 'http://127.0.0.1:4200/', BrowserWindow: f.BrowserWindow, send: () => {}, startProxy: async () => null });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  const attaches = f.contents.debugger.attaches;
+  f.contents.debugger.attached = false;
+  f.contents.debugger.emit('detach', {}, 'target closed');
+  f.contents.gone = true;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.contents.debugger.attaches, attaches);
+  assert.doesNotThrow(() => f.BrowserWindow.last.emit('closed'));
+  assert.doesNotThrow(() => f.contents.emit('destroyed'));
 });
