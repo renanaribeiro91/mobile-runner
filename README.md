@@ -54,7 +54,7 @@ O script:
 1. Confere macOS, Xcode, Git, Node e a versão exigida pelo projeto.
 2. Instala as dependências com `npm ci`.
 3. Compila o app nesta máquina.
-4. Instala o app em `~/Applications/Mobile Runner.app`.
+4. Instala o app na pasta Aplicativos (`/Applications/Mobile Runner.app`) e o abre. Se o seu usuário não pode gravar ali, usa `~/Applications`, a pasta Aplicativos dentro da sua pasta pessoal.
 5. Guarda a instalação em `~/.mobile-runner`. Só o arquivo `install.json` é escrito ali pela instalação.
 
 Mantenha a pasta do clone. As atualizações vêm dela.
@@ -68,7 +68,7 @@ Opções do instalador:
 | Variável | Para que serve | Padrão |
 | --- | --- | --- |
 | `MR_DATA_DIR` | Pasta de dados do app (projetos, variáveis, sessões). | `~/.mobile-runner` |
-| `MR_APPS_DIR` | Pasta onde o app é instalado. | `~/Applications` |
+| `MR_APPS_DIR` | Pasta onde o app é instalado. | `/Applications` (sem permissão, `~/Applications`) |
 | `MR_NPM_REGISTRY` | Outro registro npm para baixar as dependências. | registro público |
 
 ### Compartilhar com o time

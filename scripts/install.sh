@@ -4,13 +4,16 @@
 #
 # Variáveis opcionais:
 #   MR_DATA_DIR      pasta de dados do app (padrão: ~/.mobile-runner)
-#   MR_APPS_DIR      pasta onde o app é instalado (padrão: ~/Applications)
+#   MR_APPS_DIR      pasta onde o app é instalado (padrão: /Applications; sem permissão nela, ~/Applications)
 #   MR_NPM_REGISTRY  outro registro npm para baixar as dependências (padrão: o do package-lock.json)
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${MR_DATA_DIR:-$HOME/.mobile-runner}"
-APPS_DIR="${MR_APPS_DIR:-$HOME/Applications}"
+# A pasta Aplicativos do Mac; sem permissão de escrita nela (usuário padrão), a do próprio usuário.
+if [ -n "${MR_APPS_DIR:-}" ]; then APPS_DIR="$MR_APPS_DIR"
+elif [ -w /Applications ]; then APPS_DIR=/Applications
+else APPS_DIR="$HOME/Applications"; fi
 APP_NAME="Mobile Runner.app"
 STARTED=$SECONDS
 
@@ -79,6 +82,13 @@ fi
 mv "$STAGED" "$TARGET"
 rm -rf "$TARGET.replaced"
 
+# Instalação anterior em outra pasta: sai, para não ficarem dois Mobile Runner no Launchpad e na busca.
+PREVIOUS="$(node -e 'try { process.stdout.write(require(process.argv[1]).appPath || "") } catch {}' "$DATA_DIR/install.json")"
+if [ -n "$PREVIOUS" ] && [ "$PREVIOUS" != "$TARGET" ] && [ "$(basename "$PREVIOUS")" = "$APP_NAME" ] && [ -d "$PREVIOUS" ]; then
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PREVIOUS" 2>/dev/null || true
+  rm -rf "$PREVIOUS" && printf 'Removida a instalação anterior em %s\n' "$PREVIOUS"
+fi
+
 # Só install.json é escrito no dataDir: configurações, projetos, catálogo e segredos não são tocados.
 node -e '
 const fs = require("fs"), path = require("path");
@@ -97,4 +107,5 @@ fs.renameSync(file + ".tmp", file);
 rm -rf release
 
 printf '\nPronto: Mobile Runner %s instalado em %s (%ss).\n' "$VERSION" "$TARGET" "$((SECONDS - STARTED))"
-printf 'Abra pelo Launchpad ou com: open "%s"\n' "$TARGET"
+printf 'Abra pela pasta Aplicativos, pelo Launchpad ou com: open "%s"\n' "$TARGET"
+open "$TARGET" 2>/dev/null || true

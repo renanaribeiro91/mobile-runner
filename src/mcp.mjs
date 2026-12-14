@@ -87,11 +87,16 @@ function connectOnce(channel, payload, root) {
 export const openArguments = (bundle, env = process.env) => ['-g', ...(env.MR_DATA_DIR ? ['--env', `MR_DATA_DIR=${env.MR_DATA_DIR}`] : []), bundle];
 
 /** Opens the installed app in the background; the app's single-instance lock keeps it from starting a second core. Only macOS has the bundle this opens: elsewhere the person opens the app. */
-export async function openApp(appsDir = process.env.MR_APPS_DIR ?? path.join(os.homedir(), 'Applications'), platform = process.platform) {
+export async function openApp(appsDir = process.env.MR_APPS_DIR, platform = process.platform) {
   if (platform !== 'darwin') throw new ToolError('RUNNER_NOT_OPEN');
-  const bundle = path.join(appsDir, APP_NAME);
+  // Where the installer put it (install.json), then the two folders it can choose.
+  const installed = appsDir ? null : await readFile(path.join(dataDir, 'install.json'), 'utf8').then(text => JSON.parse(text).appPath, () => null);
+  const candidates = appsDir ? [path.join(appsDir, APP_NAME)]
+    : [...(typeof installed === 'string' ? [installed] : []), path.join('/Applications', APP_NAME), path.join(os.homedir(), 'Applications', APP_NAME)];
+  let bundle = null;
+  for (const candidate of candidates) if (await access(candidate).then(() => true, () => false)) { bundle = candidate; break; }
   const open = await resolveBinary('open').catch(() => null);
-  if (!open || !(await access(bundle).then(() => true, () => false))) throw new ToolError('RUNNER_NOT_INSTALLED');
+  if (!open || !bundle) throw new ToolError('RUNNER_NOT_INSTALLED');
   const code = await new Promise(resolve => { const child = spawn(open, openArguments(bundle), { shell: false, stdio: 'ignore' }); child.on('error', () => resolve(1)); child.on('exit', resolve); });
   if (code !== 0) throw new ToolError('RUNNER_DID_NOT_START');
 }

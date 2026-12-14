@@ -36,7 +36,7 @@ O Runner traz um servidor MCP.
 - Ao clicar em **Conectar**, o Runner registra no Claude Code um servidor chamado `mobile-runner`, no escopo do seu usuário, ou seja, para todas as suas conversas.
 - Quando o Claude precisa, ele inicia esse servidor, e o servidor pede tudo ao Mobile Runner. O aplicativo continua sendo quem prepara, executa e guarda as sessões.
 
-Se o Runner estiver fechado, o Claude o abre sozinho em segundo plano, espera até 30 segundos e repete o pedido, sem você precisar fazer nada. Só se o aplicativo não estiver instalado em `~/Applications`, ou não abrir a tempo, o Claude recebe uma mensagem dizendo o que fazer.
+Se o Runner estiver fechado, o Claude o abre sozinho em segundo plano, espera até 30 segundos e repete o pedido, sem você precisar fazer nada. Só se o aplicativo não estiver instalado, ou não abrir a tempo, o Claude recebe uma mensagem dizendo o que fazer.
 
 A conexão é feita uma vez por computador e acompanha cada atualização do Runner sozinha:
 
@@ -213,7 +213,7 @@ Na web, capturar e gravar vídeo não vêm do Runner: o Claude usa `device_obser
 ## Antes de começar
 
 - O Claude Code instalado no computador. Se não estiver, a página **Agentes** mostra **Não instalado** e o link **Ver como instalar**.
-- O Mobile Runner instalado em `~/Applications`. Ele não precisa estar aberto: o Claude o abre quando precisar, mas é bom deixá-lo aberto enquanto o Claude trabalha.
+- O Mobile Runner instalado pelo `scripts/install.sh`. Ele não precisa estar aberto: o Claude o abre quando precisar, mas é bom deixá-lo aberto enquanto o Claude trabalha.
 - Projetos cadastrados e variáveis preenchidas ([Cadastrar projeto](cadastrar-projeto.md) e [Escolher ambiente](ambientes.md)). O Claude usa o que já está configurado.
 - Para aparelho de verdade, a depuração USB ligada e autorizada ([Executar no Android](android.md)).
 

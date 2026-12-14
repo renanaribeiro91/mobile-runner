@@ -33,7 +33,7 @@ O instalador (`scripts/install.sh`) é só para macOS, o único sistema validado
 ### Instalar
 
 1. Abra o Terminal e execute `git clone https://github.com/renanaribeiro91/mobile-runner.git mobile-runner`. Resultado esperado: a pasta `mobile-runner` é criada.
-2. Entre na pasta com `cd mobile-runner` e execute `scripts/install.sh`. Resultado esperado: o script confere as ferramentas, instala as dependências, compila o app e o instala em `~/Applications`. No fim, mostra uma linha como "Pronto: Mobile Runner 0.1.31 instalado em /Users/voce/Applications/Mobile Runner.app (240s)." com a versão, o caminho e o tempo.
+2. Entre na pasta com `cd mobile-runner` e execute `scripts/install.sh`. Resultado esperado: o script confere as ferramentas, instala as dependências, compila o app, o instala na pasta Aplicativos (`/Applications`; se o seu usuário não pode gravar ali, em `~/Applications`) e o abre. No fim, mostra uma linha como "Pronto: Mobile Runner 0.1.34 instalado em /Applications/Mobile Runner.app (240s)." com a versão, o caminho e o tempo. Se havia uma instalação em outra pasta, ela é removida.
 3. Abra o Mobile Runner pelo Launchpad e entre em **Ajustes**. Resultado esperado: a tela mostra as ferramentas encontradas e o contador de itens prontos.
 4. Siga [Primeiros passos](primeiros-passos.md). Resultado esperado: você cadastra um projeto e roda a primeira sessão.
 
@@ -58,7 +58,7 @@ As variáveis opcionais do instalador são estas:
 | Variável | Para que serve | Exemplo |
 | --- | --- | --- |
 | `MR_DATA_DIR` | Muda a pasta de dados do app. O padrão é `~/.mobile-runner`. | `MR_DATA_DIR=~/dados-runner scripts/install.sh` |
-| `MR_APPS_DIR` | Muda a pasta onde o app é instalado. O padrão é `~/Applications`. | `MR_APPS_DIR=~/Apps scripts/install.sh` |
+| `MR_APPS_DIR` | Muda a pasta onde o app é instalado. O padrão é `/Applications`, ou `~/Applications` sem permissão nela. | `MR_APPS_DIR=~/Apps scripts/install.sh` |
 | `MR_NPM_REGISTRY` | Baixa as dependências de outro registro npm, para redes que só permitem um espelho próprio. | `MR_NPM_REGISTRY=https://seu-espelho/npm/ scripts/install.sh` |
 
 ### Atualizar
