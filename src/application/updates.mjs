@@ -1,5 +1,6 @@
 // @ts-check
-// Updates come from version tags (vX.Y.Z) of the Git repository the user cloned; the app is rebuilt locally.
+// Updates come from version tags (vX.Y.Z) of the product's repository; the app is rebuilt locally.
+import { readFileSync } from 'node:fs';
 import { execFile } from '../infrastructure/process/child.mjs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from '../infrastructure/raw-fs.mjs';
 import path from 'node:path';
@@ -71,20 +72,28 @@ export async function defaultGit(args, { install, signal, timeout = MINUTE, idle
   }
 }
 
+/** Where versions are published: the product's own repository, so an install follows it wherever its folder was cloned from (another remote, one off the network). */
+export const UPDATE_SOURCE = (() => {
+  try { return JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).repository?.url || 'origin'; } catch { return 'origin'; }
+})();
+
+/** A test or a private mirror names another source in the install record; everyone else follows the product's repository. @param {any} install */
+const sourceOf = install => (typeof install?.updateSource === 'string' && install.updateSource) || UPDATE_SOURCE;
+
 /**
- * Latest vX.Y.Z tag on origin, with its annotation as release notes.
+ * Latest vX.Y.Z tag on the product's repository, with its annotation as release notes.
  * @param {{ install?: any, git?: typeof defaultGit }} [options]
  */
 export async function checkForUpdate({ install, git = defaultGit } = {}) {
   if (!install?.sourceDir || !install.installedVersion) throw new RunnerError('UPDATE_NOT_INSTALLED');
   const current = install.installedVersion;
-  const refs = await git(['-C', install.sourceDir, 'ls-remote', '--tags', '--refs', 'origin', 'refs/tags/v*'], { install });
+  const refs = await git(['-C', install.sourceDir, 'ls-remote', '--tags', '--refs', sourceOf(install), 'refs/tags/v*'], { install });
   const versions = refs.split('\n').map(line => line.split('refs/tags/v')[1]?.trim()).filter(value => VERSION.test(value ?? ''));
   const latest = versions.sort(compareVersions).at(-1) ?? current;
   const available = compareVersions(latest, current) > 0;
   let notes = '';
   if (available) {
-    await git(['-C', install.sourceDir, 'fetch', '--quiet', '--no-tags', 'origin', `+refs/tags/v${latest}:refs/tags/v${latest}`], { install });
+    await git(['-C', install.sourceDir, 'fetch', '--quiet', '--no-tags', sourceOf(install), `+refs/tags/v${latest}:refs/tags/v${latest}`], { install });
     notes = (await git(['-C', install.sourceDir, 'tag', '-l', '--format=%(contents)', `v${latest}`], { install })).trim();
   }
   return { current, latest, notes, available };
@@ -156,7 +165,7 @@ export async function prepareUpdate({ install, version, signal, onProgress, git 
     await mkdir(directory, { recursive: true, mode: 0o700 });
     onProgress?.({ step: 'download' });
     const tag = `v${version}`;
-    await git(['-C', install.sourceDir, 'fetch', '--progress', '--no-tags', 'origin', `+refs/tags/${tag}:refs/tags/${tag}`], { install, signal, idleMs: DOWNLOAD_IDLE_MS });
+    await git(['-C', install.sourceDir, 'fetch', '--progress', '--no-tags', sourceOf(install), `+refs/tags/${tag}:refs/tags/${tag}`], { install, signal, idleMs: DOWNLOAD_IDLE_MS });
     const sourceDir = path.join(directory, 'source');
     await git(['clone', '--progress', '--depth', '1', '--branch', tag, '--', `file://${install.sourceDir}`, sourceDir], { install, signal, idleMs: DOWNLOAD_IDLE_MS });
     const app = await build({ sourceDir, install, signal, onProgress, logFile: path.join(directory, 'build.log') });

@@ -30,7 +30,7 @@ async function fixture(t) {
   const appPath = path.join(apps, 'Mobile Runner.app');
   await mkdir(appPath, { recursive: true }); await mkdir(root);
   await writeFile(path.join(appPath, 'version'), '0.2.0');
-  const install = { sourceDir: user, remoteUrl: remote, channel: 'stable', installedVersion: '0.2.0', installedAt: new Date().toISOString(), appPath };
+  const install = { sourceDir: user, remoteUrl: remote, updateSource: 'origin', channel: 'stable', installedVersion: '0.2.0', installedAt: new Date().toISOString(), appPath };
   await writeFile(path.join(root, 'install.json'), JSON.stringify(install));
   const push = (version, notes) => { release(version, notes); git(owner, 'push', '--quiet', 'origin', 'main', '--tags'); };
   // Stand-in for npm ci + electron-builder: writes an .app whose content names the tag that was cloned.
@@ -245,4 +245,17 @@ test('atualizar para a versão com outro nome interno e outro identificador de a
   await sweepPrevious({ root });
   assert.deepEqual(await readdir(path.dirname(appPath)), ['Mobile Runner.app'], 'um só app instalado, sem duplicata');
   for (const [name, bytes] of Object.entries(kept)) assert.deepEqual(await readFile(path.join(root, name)), Buffer.from(bytes), name);
+});
+
+test('a atualização segue o repositório do produto, venha de onde vier o clone; um espelho pode ser nomeado na instalação', async () => {
+  const { UPDATE_SOURCE } = await import('../../src/application/updates.mjs');
+  const { readFile } = await import('node:fs/promises');
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(UPDATE_SOURCE, pkg.repository.url);
+  assert.match(UPDATE_SOURCE, /^https:\/\//);
+  const calls = [];
+  const git = async args => { calls.push(args); return ''; };
+  await checkForUpdate({ install: { sourceDir: '/x', installedVersion: '0.1.0' }, git });
+  await checkForUpdate({ install: { sourceDir: '/x', installedVersion: '0.1.0', updateSource: 'espelho' }, git });
+  assert.deepEqual(calls.map(args => args[args.indexOf('--refs') + 1]), [UPDATE_SOURCE, 'espelho']);
 });

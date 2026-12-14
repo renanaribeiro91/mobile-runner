@@ -169,6 +169,8 @@ Antes, escreva `release-notes.md` na raiz com o que muda para quem usa: só os t
 
 Antes de publicar, o script confere se a árvore está limpa e se a branch está igual ao remoto. Roda `typecheck`, `test` e `build`. Depois cria o commit `release: vX.Y.Z`, a tag anotada `vX.Y.Z` e envia o commit e a tag ao remoto, em um único push. É preciso ter permissão de push no repositório. Assim que a tag chega ao GitHub, quem instalou vê o aviso de atualização.
 
+O app instalado procura versões novas no repositório do produto, o `repository.url` do `package.json`, não no remoto da pasta de onde foi instalado. Para mudar o repositório: troque o `repository.url`, publique essa versão no repositório atual e também no novo. Quem estiver em versão anterior recebe essa versão pelo endereço antigo e, a partir dela, passa a seguir o novo.
+
 Guias de desenvolvimento: [Desenvolvimento](docs/desenvolvimento.md). Regras para agentes: [AGENTS.md](AGENTS.md).
 
 ## Documentação
