@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.42 — 2026-12-15
+
+### Correções
+- iPhone físico assina com o perfil certo do app, e o Xcode cria o perfil quando falta.
+- Uma falha de assinatura mostra uma só mensagem, com a causa real.
+
 ## v0.1.41 — 2026-12-15
 
 ### Novidades
