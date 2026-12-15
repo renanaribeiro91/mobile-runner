@@ -31,4 +31,6 @@ test('session.stop aceita alsoStop só com ids de sessão e session.relink exige
   assert.equal(validators['session.stop']({ sessionId, alsoStop: ['x'] }), false);
   assert.equal(validators['session.relink']({ sessionId, repositoryId: 'carrinho' }), true);
   assert.equal(validators['session.relink']({ sessionId }), false);
+  for (const source of ['local', 'published']) assert.equal(validators['session.relink']({ sessionId, repositoryId: 'carrinho', source }), true, source);
+  for (const source of ['remote', '', 1]) assert.equal(validators['session.relink']({ sessionId, repositoryId: 'carrinho', source }), false, String(source));
 });

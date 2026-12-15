@@ -677,7 +677,7 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'process.stopPortOwner') result = await stopPortOwner(payload.port, payload.pid);
     else if (channel === 'session.relink') {
-      await coordinator.relink(payload.sessionId, payload.repositoryId);
+      await coordinator.relink(payload.sessionId, payload.repositoryId, payload.source);
       result = publicSession(coordinator.get(payload.sessionId));
       emitSession(result);
     }

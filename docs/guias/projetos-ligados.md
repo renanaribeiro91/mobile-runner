@@ -133,7 +133,9 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 2. Ligue a chave dos itens que você quer rodar do seu código. Resultado esperado: ao lado do nome aparece **em execução**, quando o projeto já roda nessa versão, ou **inicia com a sessão**. Quando ele roda, a linha mostra **Rodando:** com a versão, a porta e desde quando, e **Vai usar a que já está rodando**. O campo da versão aparece na linha, como `develop · local` ou `feat/X`. Quando mais de um projeto oferece o mesmo item, uma lista **de** seguida do nome do projeto deixa escolher qual.
 3. Clique em **Iniciar sessão**. Resultado esperado: o Runner reaproveita o projeto em execução, ou o inicia e espera ele responder, e só então sobe o app. A sessão do app mostra a etapa **Projetos ligados**.
 4. Na sessão do app, confira a linha **Ligado a** com o nome do projeto. Resultado esperado: clicar no nome abre a sessão do projeto, que mostra **Usado por** com o nome do app.
-5. Clique em **Parar** na sessão do app. Resultado esperado: a confirmação oferece **Parar também** com o nome do projeto, só se este app o iniciou e nenhum outro o usa.
+5. Na sessão do app, em cada projeto ligado, escolha **Seu código** ou **Endereço publicado** e confirme com **Trocar**. Resultado esperado: o servidor só deste app reinicia na mesma sessão (cerca de 1 min, mesmo id, mesmos logs, mesma cópia do código e dependências reaproveitadas); no celular o app não é reinstalado, só reabre. Com **Endereço publicado**, a variável daquela ligação deixa de ser entregue e o app usa o padrão do próprio código. A sessão do projeto ligado continua rodando; pare-a se não for mais usar.
+6. Clique em **Parar** na sessão do app. Resultado esperado: a confirmação oferece **Parar também** com o nome do projeto, só se este app o iniciou e nenhum outro o usa.
+7. Clique em **Parar** na sessão do projeto ligado, usado por um app. Resultado esperado: a confirmação oferece **Parar e <app> usa o endereço publicado** (o app passa ao endereço publicado e então o projeto para; com vários apps, todos são listados) e **Só parar**.
 
 ### O que acontece em cada situação
 
@@ -147,7 +149,13 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 | Projeto parado, chave ligada | A linha mostra **inicia com a sessão**. O Runner o inicia como sessão própria, com a pasta do projeto, e espera responder. |
 | Dois apps pedem o mesmo projeto na mesma versão ao mesmo tempo | Um único início; os dois usam a mesma sessão. |
 | O projeto não sobe | O app não sobe. A mensagem diz qual projeto falhou e por quê. |
-| O projeto para com o app rodando | A sessão do app avisa que o projeto parou e que o app ficou sem ele, com o botão **Iniciar de novo**. |
+| O projeto para com o app rodando | A sessão do app avisa que o projeto parou e que o app ficou sem ele, com os botões **Iniciar de novo** e **Usar o endereço publicado**. |
+| Trocar uma ligação para **Endereço publicado** e voltar | Só o servidor do app reinicia, na mesma sessão e na mesma porta. O projeto ligado não é iniciado nem parado; ao voltar para **Seu código**, ele é reaproveitado ou iniciado como hoje. Pedir o estado em que a ligação já está não faz nada. |
+| Trocar com o projeto parado | Para **Endereço publicado**, nada além do reinício do app. Para **Seu código**, o projeto inicia; se não subir, o app segue como estava e a mensagem diz o motivo. |
+| Duas trocas ao mesmo tempo no mesmo app | Um reinício só; a segunda espera a primeira. Outro destino pedido durante a troca é recusado (`LINK_SWITCH_BUSY`). |
+| O servidor não volta ao trocar | A sessão falha com `LINK_SWITCH_FAILED` e a causa no log; nada fica preso. |
+| App nativo (Android e iPhone) | A ponte daquela ligação no aparelho fecha com **Endereço publicado** e abre de novo com **Seu código**; o app não é compilado nem instalado de novo. |
+| Um projeto usado por dois apps | Quem passou ao endereço publicado deixa de contar como usuário dele (**Usado por** e **Parar também** olham só quem ainda usa). |
 | Parar o app | A confirmação oferece **Parar também** só para o que ele iniciou e que ninguém mais usa. Os outros aparecem com **continua: usado por** e o nome do app. |
 | Parar o projeto ligado | A confirmação diz quais apps ficam sem ele. |
 | Dois projetos oferecem o mesmo `name` | Nada vem ligado; a linha traz uma lista com os projetos para você escolher. |

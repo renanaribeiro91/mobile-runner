@@ -382,7 +382,9 @@ export function createSessionCoordinator({
     return { session: await waitFor(flight, signal), started };
   }
 
-  const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version }) => ({ repositoryId, sessionId, startedHere, ...version }));
+  const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local' }) => ({ repositoryId, sessionId, startedHere, source, ...version }));
+
+  const providerFailure = (name, error) => new RunnerError('LINKED_PROVIDER_FAILED', { provider: name, reason: failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code] });
 
   /** Links of a session: the providers it uses, each with the session serving it and whether this session started it. */
   async function linkProviders(entry, providers) {
@@ -399,7 +401,7 @@ export function createSessionCoordinator({
       } catch (error) {
         if (signal.aborted) throw error;
         if (typeof error?.providerSessionId === 'string') entry.state = { ...entry.state, links: stateLinks([...links, { repositoryId: provider.repository.id, sessionId: error.providerSessionId, startedHere: true, version: provider.version }]) };
-        throw new RunnerError('LINKED_PROVIDER_FAILED', { provider: name, reason: failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code] });
+        throw providerFailure(name, error);
       }
     }
     entry.linked = links;
@@ -408,15 +410,79 @@ export function createSessionCoordinator({
     return links;
   }
 
-  /** A provider that stopped while this session runs starts again (same single start per project) and the link follows it. */
-  async function relink(id, repositoryId) {
+  /**
+   * Restarts only this session's server, in the same session, with the link's variable present (the provider's address: "own code") or absent (the app uses the
+   * default of its own code: "published"). The code copy, dependencies, logs and the app on the device stay; the app on the device only reopens to load it again.
+   * One switch at a time per session: the same request again waits for the one in progress.
+   */
+  async function switchLinkSource(entry, provider, source) {
+    const repositoryId = provider.repository.id, name = provider.repository.manifest.displayName, signal = entry.controller.signal;
+    requireCondition(entry.hostLaunch, 'LINK_SWITCH_UNAVAILABLE');
+    const current = entry.linked.find(item => item.repositoryId === repositoryId);
+    // A provider that cannot start leaves the session exactly as it was.
+    let ensured = null;
+    if (source === 'local') {
+      try { ensured = await ensureProvider(provider, signal); } catch (error) { throw signal.aborted ? error : providerFailure(name, error); }
+    }
+    const next = { ...current, source, ...(ensured ? { sessionId: ensured.session.id, remoteUrl: ensured.session.remoteUrl, startedHere: ensured.started || current.startedHere } : {}) };
+    const { intent, profile, context } = entry.hostLaunch;
+    const holder = entry.devServer ? 'devServer' : 'process';
+    const old = entry[holder];
+    await phase(entry, 'PHASE_LINK_SWITCH', source === 'published' ? `${name}: usando o endereço publicado. Reiniciando só o servidor deste app.` : `${name}: voltando para o seu código. Reiniciando só o servidor deste app.`);
+    try {
+      old.superseded = true;
+      const stopped = await old.stop();
+      requireCondition(stopped?.status !== 'FAILED', 'PROCESS_STOP_FAILED');
+      entry[holder] = null;
+      if (source === 'published') { delete context.env[next.input.variable]; await entry.closeBridge?.(repositoryId); }
+      else context.env[next.input.variable] = entry.openBridge ? await entry.openBridge(next) : next.remoteUrl;
+      signal.throwIfAborted();
+      const launched = await launchDevServer(entry, intent, profile, context, { samePort: old.port });
+      entry[holder] = launched;
+      signal.throwIfAborted();
+      requireCondition(['REMOTE_HTTP_READY', 'HTTP_READY'].includes(launched.readiness) && typeof launched.stop === 'function' && launched.completed && typeof launched.completed.then === 'function', 'MFE_START_FAILED');
+      failOnExit(entry, launched);
+      entry.linked = entry.linked.map(item => item.repositoryId === repositoryId ? next : item);
+      await persistExtra(entry, { links: stateLinks(entry.linked) });
+      await entry.reloadApp?.().catch(error => phase(entry, 'PHASE_LINK_SWITCH', `O servidor reiniciou, mas o app não reabriu sozinho: ${failureMessage(error)} Abra o app no aparelho.`, 'warn'));
+      await phase(entry, 'PHASE_LINK_SWITCH', `${name}: servidor reiniciado.`);
+    } catch (error) {
+      if (signal.aborted || entry.stopRequested) throw error;
+      await phase(entry, 'LINK_SWITCH_FAILED', failureMessage(error), 'error').catch(() => {});
+      failRunning(entry, error?.code === 'PROCESS_STOP_FAILED', 'LINK_SWITCH_FAILED');
+      await entry.exitCleanup;
+      throw error;
+    }
+  }
+
+  /**
+   * The link of a running session to one provider. `local` (default) with the provider stopped starts it again (same single start per project) and the link follows it;
+   * `published` and back restart only this session's server (`switchLinkSource`).
+   */
+  async function relink(id, repositoryId, source = 'local') {
     const entry = sessions.get(id);
     requireCondition(entry?.providers && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_FOUND');
+    requireCondition(['local', 'published'].includes(source), 'ARGUMENT_INVALID');
     const provider = entry.providers.find(item => item.repository.id === repositoryId);
     requireCondition(provider, 'REMOTE_LINK_UNVERIFIED');
-    const { session, started } = await ensureProvider(provider, entry.controller.signal);
-    entry.state = { ...entry.state, links: entry.state.links.map(link => link.repositoryId === repositoryId ? { ...link, sessionId: session.id, startedHere: started || link.startedHere } : link) };
-    await persist(entry);
+    const key = `${repositoryId}|${source}`;
+    if (entry.switching) {
+      requireCondition(entry.switching.key === key, 'LINK_SWITCH_BUSY');
+      await entry.switching.promise;
+      return { ...entry.state };
+    }
+    const link = entry.state.links.find(item => item.repositoryId === repositoryId);
+    const was = link?.source ?? 'local';
+    if (was === 'published' && source === 'published') return { ...entry.state };
+    if (was === 'local' && source === 'local') {
+      const { session, started } = await ensureProvider(provider, entry.controller.signal);
+      entry.state = { ...entry.state, links: entry.state.links.map(item => item.repositoryId === repositoryId ? { ...item, sessionId: session.id, startedHere: started || item.startedHere } : item) };
+      await persist(entry);
+      return { ...entry.state };
+    }
+    const promise = switchLinkSource(entry, provider, source).finally(() => { entry.switching = null; });
+    entry.switching = { key, promise };
+    await promise;
     return { ...entry.state };
   }
 
@@ -576,30 +642,35 @@ export function createSessionCoordinator({
 
   const buildCache = createBuildCache(root);
 
-  // A dev server that exits on its own fails the session and frees everything it held.
+  // A session that cannot go on frees everything it held and says why: the server exited, or a link switch could not restart it.
+  function failRunning(entry, cleanupFailed, reason) {
+    entry.exitCleanup = (async () => {
+      entry.cleanupUncertain = cleanupFailed;
+      try {
+        if (!cleanupFailed) await release(entry);
+        else await closeRoutes(entry);
+        await closeControl(entry);
+      } catch { entry.cleanupUncertain = true; }
+      entry.detach?.();
+      await setState(entry, 'FAILED', { reason: entry.cleanupUncertain ? 'PROCESS_STOP_FAILED' : reason, readiness: 'UNVERIFIED' });
+    })();
+    void entry.exitCleanup.catch(() => {});
+  }
+
+  // A dev server that exits on its own fails the session and frees everything it held. One replaced by a link switch exits on purpose.
   function failOnExit(entry, launched) {
     launched.completed.then(result => {
-      if (entry.stopRequested || entry.closing) return;
+      if (entry.stopRequested || entry.closing || launched.superseded) return;
       // Still starting (the app builds while its server runs): the start fails with the cause where it next checks, instead of reaching RUNNING without an app.
       if (entry.state.state === 'STARTING') { entry.devServerExited = true; return; }
       if (!['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
-      entry.exitCleanup = (async () => {
-        entry.cleanupUncertain = Boolean(result?.cleanupFailed);
-        try {
-          if (!result?.cleanupFailed) await release(entry);
-          else await closeRoutes(entry);
-          await closeControl(entry);
-        } catch { entry.cleanupUncertain = true; }
-        entry.detach?.();
-        await setState(entry, 'FAILED', { reason: entry.cleanupUncertain ? 'PROCESS_STOP_FAILED' : 'MFE_PROCESS_EXITED', readiness: 'UNVERIFIED' });
-      })();
-      void entry.exitCleanup.catch(() => {});
+      failRunning(entry, Boolean(result?.cleanupFailed), 'MFE_PROCESS_EXITED');
     }).catch(() => {});
   }
 
-  async function launchDevServer(entry, intent, runProfile, { workspace, node, env, repository, projectContract }) {
-    const declared = runProfile?.port ?? repository.manifest.devServer?.port;
-    const fixed = hasFixedPort(runProfile?.command);
+  async function launchDevServer(entry, intent, runProfile, { workspace, node, env, repository, projectContract }, { samePort } = {}) {
+    const declared = samePort ?? runProfile?.port ?? repository.manifest.devServer?.port;
+    const fixed = Boolean(samePort) || hasFixedPort(runProfile?.command);
     try { entry.reservation = await reservePort(declared, { fixed }); }
     catch (error) {
       if (!fixed || error.code !== 'PORT_IN_USE') throw error;
@@ -687,16 +758,32 @@ export function createSessionCoordinator({
     const boundPort = proxy => Number(new URL(proxy.url).port);
     const remoteUrls = [];
     entry.remoteProxies = [];
-    for (const { remoteUrl, input } of entry.linked) {
+    // One bridge per link, through which the device reaches that provider; switching a link to the published address closes it and back opens it again.
+    entry.openBridge = async ({ repositoryId, remoteUrl }) => {
       const remote = new URL(remoteUrl);
       const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
         port: routePort(Number(remote.port)), devices: peers, hosts, observe, agent, ...bind });
+      proxy.repositoryId = repositoryId;
+      if (usb) {
+        const undo = await devices.reversePort(target.id, boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
+        const stopProxy = proxy.stop;
+        proxy.stop = async () => { await undo(); await stopProxy(); };
+      }
       entry.remoteProxies.push(proxy);
-      const routed = endpoint(boundPort(proxy), remote.pathname).url;
+      return endpoint(boundPort(proxy), remote.pathname).url;
+    };
+    entry.closeBridge = async repositoryId => {
+      const closing = entry.remoteProxies.filter(proxy => proxy.repositoryId === repositoryId);
+      entry.remoteProxies = entry.remoteProxies.filter(proxy => proxy.repositoryId !== repositoryId);
+      for (const proxy of closing) await proxy.stop().catch(() => {});
+    };
+    for (const link of entry.linked) {
+      const routed = await entry.openBridge(link);
       remoteUrls.push(routed);
-      context.env[input.variable] = routed;
+      context.env[link.input.variable] = routed;
     }
     await startSourceSync(entry, intent, context);
+    entry.hostLaunch = { intent, profile: webProfile, context };
     const launched = await launchDevServer(entry, intent, webProfile, context);
     entry.process = launched; // A later failure must stop the dev server too.
     // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
@@ -706,10 +793,10 @@ export function createSessionCoordinator({
     entry.liveProxy = await shareProxy({ targetPort: launched.port, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
       ...(known?.liveToken ? { token: known.liveToken } : {}) });
     const liveBound = boundPort(entry.liveProxy);
-    if (usb) for (const proxy of [entry.liveProxy, ...entry.remoteProxies]) {
-      const undo = await devices.reversePort(target.id, boundPort(proxy));
-      const stopProxy = proxy.stop;
-      proxy.stop = async () => { await undo(); await stopProxy(); };
+    if (usb) {
+      const undo = await devices.reversePort(target.id, liveBound);
+      const stopProxy = entry.liveProxy.stop;
+      entry.liveProxy.stop = async () => { await undo(); await stopProxy(); };
     }
     if (choice) await watchDeviceReach(entry, choice);
     const address = addressFor(liveBound);
@@ -816,6 +903,7 @@ export function createSessionCoordinator({
       if (native) return await runNative(entry, intent, { ...launchContext, runProfile });
       for (const { remoteUrl, input } of entry.linked) launchContext.env[input.variable] = remoteUrl;
       await startSourceSync(entry, intent, launchContext);
+      entry.hostLaunch = { intent, profile: runProfile, context: launchContext };
       const launched = await launchDevServer(entry, intent, runProfile, launchContext);
       entry.process = launched;
       entry.controller.signal.throwIfAborted();
@@ -940,6 +1028,11 @@ export function createSessionCoordinator({
       const launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
       await endPhase(entry);
       entry.armReachWarning?.();
+      // Live Reload: after the server restarts, the app closes and opens again to load it (nothing is installed again).
+      if (live) entry.reloadApp = async () => {
+        await devices.terminateApp(intent.platform, target.id, receipt.appId);
+        await devices.launchApp(intent.platform, target.id, receipt.appId, { signal: entry.controller.signal, androidUser: intent.androidUser, onLocked });
+      };
       await entry.appObserver?.stop().catch(() => {});
       // The app's console and network go to the session logs for as long as it runs, on every platform (one collector, three transports).
       entry.appObserver = observeApp({ platform: intent.platform, device: target.id, appId: receipt.appId, signal: entry.controller.signal,
@@ -1096,6 +1189,7 @@ export function createSessionCoordinator({
     entry.stopRequested = true;
     entry.controller.abort();
     if (entry.startPromise) await entry.startPromise.catch(() => {});
+    if (entry.switching) await entry.switching.promise.catch(() => {});
     if (entry.exitCleanup) {
       await entry.exitCleanup;
       if (entry.state.state === 'FAILED' && !entry.cleanupUncertain) return entry.state;

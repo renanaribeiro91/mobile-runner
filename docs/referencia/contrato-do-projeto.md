@@ -145,6 +145,9 @@ A tela e o plano mostram o problema com a linha e a propriedade, por exemplo: `L
 | `REMOTE_LINK_DUPLICATE` | Dois projetos ligados atendem o mesmo item de `requires`. | Deixe só um ligado para cada `name`. |
 | `REMOTE_LINK_PROVIDER_ENVIRONMENT` | O projeto ligado tem mais de um ambiente `web`, ou nenhum. | Deixe um ambiente com `web` no arquivo dele. |
 | `LINKED_PROVIDER_FAILED` | O projeto ligado não subiu. | Veja o log da sessão dele. |
+| `LINK_SWITCH_BUSY` | Outra troca de ligação do mesmo app em andamento. | Espere terminar. |
+| `LINK_SWITCH_UNAVAILABLE` | O app não tem servidor do Runner para reiniciar. | Inicie a sessão de novo com a ligação desejada. |
+| `LINK_SWITCH_FAILED` | O servidor do app não voltou ao trocar a ligação. | Veja a causa no log da sessão. |
 | `LINKED_PROVIDER_IN_USE` | Parar junto um projeto que outro app ainda usa. | Pare o outro app antes, ou deixe o projeto rodando. |
 | `NODE_VERSION_UNDECLARED` | Nenhuma versão de Node declarada. | Adicione `"node": "22"` no arquivo ou um `.nvmrc`. |
 | `PROJECT_WEB_UNSUPPORTED` | O app não tem os alvos `serve` e `build` (Angular/Ionic) para rodar na Web. | Confira o app escolhido e o `angular.json`. |

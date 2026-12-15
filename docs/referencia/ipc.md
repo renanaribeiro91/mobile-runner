@@ -69,7 +69,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `session.remove` | `sessionIds` (lista). |
 | `session.verify`, `session.rerun`, `artifact.reveal`, `artifact.screenshot`, `recording.check`, `device.powerOff`, `inspector.open`, `inspector.close`, `inspector.performance` | `sessionId`; em `inspector.performance`, também `gc`. |
 | `session.share` | `sessionId`, `enabled`. |
-| `session.relink` | `sessionId`, `repositoryId`. |
+| `session.relink` | `sessionId`, `repositoryId`; e `source` (`local`, o padrão, ou `published`). Com o projeto parado, `local` o inicia de novo; trocar entre `local` e `published` reinicia só o servidor do app (prazo de 5 min, como `session.rerun`). Canal também do agente (`session_link`). |
 | `session.linkable`, `session.options` | `repositoryId`; e `sourceMode`, `ref`. |
 | `logs.query` | `sessionId`; e `channel`, `channels`, `severity`, `minSeverity`, `search`, `since`, `until`, `method`, `host`, `statusMin`, `statusMax`, `failed` e `limit`. |
 | `session.request` | `sessionId`, `id`. |

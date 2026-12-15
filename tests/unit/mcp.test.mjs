@@ -20,7 +20,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 40);
+  assert.equal(list.result.tools.length, 41);
   assert.equal(list.result.tools[0].name, 'session_run');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -352,9 +352,28 @@ test('paridade: criar, apagar, listar modelos e abrir fora do Runner são os mes
   assert.equal(tools.find(tool => tool.name === 'devices_delete').annotations.destructiveHint, true);
 });
 
+test('paridade: trocar a ligação de um projeto entre o código dele e o endereço publicado é o mesmo canal na janela e no agente, e o pedido informal acha o projeto', async () => {
+  const { channels } = await import('../../electron/ipc-channels.mjs');
+  const { validators } = await import('../../electron/ipc-schemas.mjs');
+  assert.ok(agentChannels.has('session.relink') && channels.includes('session.relink') && typeof validators['session.relink'] === 'function');
+  const answers = { 'session.list': [{ id: SESSION, state: 'RUNNING', links: [{ repositoryId: 'saude-mfe', sessionId: 'p1', source: 'local' }, { repositoryId: 'carrinho', sessionId: 'p2', source: 'local' }] }],
+    'catalog.list': [{ id: 'saude-mfe', checkoutPath: '/x/saude', manifest: { displayName: 'Saúde' } }, { id: 'carrinho', checkoutPath: '/x/carrinho', manifest: { displayName: 'Carrinho' } }],
+    'session.relink': { id: SESSION, links: [{ repositoryId: 'saude-mfe', source: 'published' }] } };
+  const published = await call('session_link', { session: SESSION, project: 'saúde', source: 'published' }, answers);
+  assert.deepEqual(published.seen.at(-1), { channel: 'session.relink', payload: { sessionId: SESSION, repositoryId: 'saude-mfe', source: 'published' } });
+  assert.match(published.text, /endereço publicado.*continua rodando.*session_stop/s);
+  const back = await call('session_link', { session: SESSION, project: 'SAUDE', source: 'local' }, { ...answers, 'session.relink': { id: SESSION, links: [{ repositoryId: 'saude-mfe', source: 'local' }] } });
+  assert.match(back.text, /usa o seu código/);
+  const unknown = await call('session_link', { session: SESSION, project: 'loja', source: 'published' }, answers);
+  assert.match(unknown.text, /Projeto ligado "loja" não existe.*Opções: saude-mfe \(Saúde\); carrinho \(Carrinho\)/);
+  assert.equal(unknown.seen.some(item => item.channel === 'session.relink'), false);
+  assert.equal((await call('session_link', { session: SESSION, project: 'saude', source: 'outro' }, answers)).seen.some(item => item.channel === 'session.relink'), false);
+  assert.match((await call('session_link', { session: 'outra', project: 'saude', source: 'local' }, answers)).text, /não existe/);
+});
+
 test('os canais novos do agente existem no socket e os esquemas aceitam o que as ferramentas mandam e recusam o resto', async () => {
   const { validators } = await import('../../electron/ipc-schemas.mjs');
-  for (const channel of ['logs.summary', 'devices.boot', 'doctor.install', 'session.options', 'git.branches', 'artifact.reveal', 'session.rerun']) assert.ok(agentChannels.has(channel), channel);
+  for (const channel of ['logs.summary', 'devices.boot', 'doctor.install', 'session.options', 'git.branches', 'artifact.reveal', 'session.rerun', 'session.relink']) assert.ok(agentChannels.has(channel), channel);
   assert.equal(validators['logs.query']({ sessionId: SESSION, channels: ['http'], until: '0a1b2c3d9-0', method: 'GET', host: 'api', statusMin: 400, statusMax: 599, failed: true, limit: 50 }), true);
   assert.equal(controlValidators['logs.summary']({ sessionId: SESSION, since: '0a1b2c3d9-0', host: 'api' }), true);
   for (const payload of [{ sessionId: SESSION, method: 'TRACE' }, { sessionId: SESSION, statusMin: 99 }, { sessionId: SESSION, limit: 5 }, { sessionId: SESSION, host: '' }]) assert.equal(controlValidators['logs.summary'](payload), false, JSON.stringify(payload));

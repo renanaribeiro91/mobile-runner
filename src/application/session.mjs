@@ -225,6 +225,9 @@ export async function reconcileOrphanSessions(runnerRoot) {
   return recovered;
 }
 
+// A link switched to the published address no longer uses the provider's session.
+const uses = (consumer, providerId) => consumer.links?.some(link => link.sessionId === providerId && link.source !== 'published');
+
 /**
  * Who uses whom, derived from the live consumers (the only ones that record links): a provider gets `usedBy`,
  * and each link of a consumer carries the state of the session serving it.
@@ -233,7 +236,7 @@ export function withLinkUsers(sessions) {
   const byId = new Map(sessions.map(session => [session.id, session]));
   const live = session => liveV2.has(session.state);
   return sessions.map(session => {
-    const usedBy = sessions.filter(other => live(other) && other.links?.some(link => link.sessionId === session.id)).map(other => ({ id: other.id, repositoryId: other.repositoryId }));
+    const usedBy = sessions.filter(other => live(other) && uses(other, session.id)).map(other => ({ id: other.id, repositoryId: other.repositoryId }));
     const orphan = !usedBy.length && live(session) && sessions.some(other => other.links?.some(link => link.sessionId === session.id));
     return { ...session, ...(session.links?.length ? { links: session.links.map(link => ({ ...link, state: byId.get(link.sessionId)?.state ?? 'STOPPED' })) } : {}), ...(usedBy.length ? { usedBy } : {}), ...(orphan ? { unused: true } : {}) };
   });
@@ -245,7 +248,7 @@ export async function checkedAlsoStop(runnerRoot, consumerId, ids) {
   const consumer = sessions.find(session => session.id === consumerId);
   for (const id of ids) {
     requireCondition(consumer?.links?.some(link => link.sessionId === id), 'ARGUMENT_INVALID');
-    requireCondition(!sessions.some(other => other.id !== consumerId && liveV2.has(other.state) && other.links?.some(link => link.sessionId === id)), 'LINKED_PROVIDER_IN_USE');
+    requireCondition(!sessions.some(other => other.id !== consumerId && liveV2.has(other.state) && uses(other, id)), 'LINKED_PROVIDER_IN_USE');
   }
   return ids;
 }

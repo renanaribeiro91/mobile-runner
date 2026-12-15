@@ -26,7 +26,7 @@ Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.sum
 | --- | --- |
 | `catalog.list`, `session.options`, `session.linkable`, `git.branches` | Projetos, versões e ligações. |
 | `doctor.run`, `doctor.install` | Ferramentas do computador. Com `wait: true`, `doctor.install` espera o fim da instalação (até 4 minutos) e devolve `installed`, `waiting`, `failed` com `code`, `cancelled` ou `started` se ainda roda; repetir a chamada continua esperando. No socket do agente, `android-sdk` e `android-emulator` não aceitam `acceptLicenses`: sem `confirm` o núcleo pede à pessoa na janela e responde `CONFIRMATION_REQUIRED` com o código; só um `confirm` aprovado por ela (uso único, dois minutos) roda a instalação. |
-| `devices.list`, `session.plan`, `session.start`, `session.stop`, `session.verify`, `session.rerun`, `session.list` | Aparelhos e sessões. `session.list` traz `liveReload` (`state`, `code`, `action`), o mesmo campo que a janela lê, e `sessions_list` e `session_summary` o mostram. |
+| `devices.list`, `session.plan`, `session.start`, `session.stop`, `session.verify`, `session.rerun`, `session.relink`, `session.list` | Aparelhos e sessões. `session.list` traz `liveReload` (`state`, `code`, `action`), o mesmo campo que a janela lê, e `sessions_list` e `session_summary` o mostram. |
 | `logs.query`, `session.request`, `artifact.screenshot`, `artifact.reveal`, `session.capture`, `session.record`, `session.evidence` | Logs, requisições, capturas, o app compilado e evidências. |
 | `device.capabilities`, `device.observe`, `device.act`, `device.operate`, `device.wait` | Controle do aparelho. `device.capabilities` diz o estado (`preparing`, `ready`, `failed`, `blocked`, `notfound`, `busy`) com `code`, `reason` e `action`, e `retry: true` recomeça o controle. |
 | `devices.models`, `devices.create`, `devices.delete`, `device.openOutside` | Modelos e sistemas para criar um aparelho virtual, criar, apagar (só os que o Runner criou) e abrir o aparelho da sessão fora do Runner; os mesmos canais da janela. |
@@ -36,7 +36,7 @@ Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.sum
 
 As mudanças do agente numa sessão (`device.act`, `device.operate`, `session.capture`, `session.record`, `session.evidence`, `session.stop`) gravam uma linha `activity` no log da sessão.
 
-## Lista das 40 ferramentas
+## Lista das 41 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o Claude](../guias/claude.md).
 
@@ -47,6 +47,7 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `session_start` | Inicia a sessão com o `planDigest`. |
 | `session_stop` | Para a sessão e limpa a cópia de trabalho. |
 | `session_verify` | Confere se os processos de uma sessão que não confirmou a parada já terminaram. |
+| `session_link` | Troca, numa sessão que roda, a ligação com um projeto entre `local` (o código dele) e `published` (o endereço publicado): só o servidor do app reinicia, na mesma sessão. Acha o projeto pelas palavras da pessoa ("usa o publicado do saúde"). A sessão do projeto ligado continua rodando. |
 | `session_rerun` | Roda de novo uma sessão encerrada, com as mesmas escolhas. Com uma sessão igual já em andamento, devolve ela (`existing: true`, com uma nota), como `session_run`. |
 | `sessions_list` | Lista as sessões, com tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
 | `session_summary` | Resume a sessão: estado, contagens, erros do console e requisições com falha. |

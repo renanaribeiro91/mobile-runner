@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { createSessionCoordinator, computeSessionPlanDigest, failureMessage } from '../../src/application/start-session.mjs';
 import { RunnerError } from '../../src/domain/errors.mjs';
-import { createSession, listSessions, readSession, stopSession, cleanupSession } from '../../src/application/session.mjs';
+import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../src/application/session.mjs';
 import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
 import { dependencyKey } from '../../src/infrastructure/deps-cache.mjs';
 import { addRepository } from '../../src/application/catalog.mjs';
@@ -624,7 +624,7 @@ test('projetos ligados já rodando: cada endereço chega só na variável do seu
   const started = await start([own(first), own(second)], 'both');
   assert.equal(seen[0].FIRST_URL, first.remoteUrl);
   assert.equal(seen[0].SECOND_URL, second.remoteUrl);
-  assert.deepEqual((await stateOf(context.root, 'both')).links, [{ repositoryId: first.repositoryId, sessionId: first.sessionId, startedHere: false, sourceMode: 'local' }, { repositoryId: second.repositoryId, sessionId: second.sessionId, startedHere: false, sourceMode: 'local' }]);
+  assert.deepEqual((await stateOf(context.root, 'both')).links, [{ repositoryId: first.repositoryId, sessionId: first.sessionId, startedHere: false, source: 'local', sourceMode: 'local' }, { repositoryId: second.repositoryId, sessionId: second.sessionId, startedHere: false, source: 'local', sourceMode: 'local' }]);
   await started.stop();
   assert.equal((await readSession(context.root, first.sessionId)).state.state, 'RUNNING');
   await assert.rejects(start([own(first), own(again)], 'twice'), { code: 'REMOTE_LINK_DUPLICATE' });
@@ -1378,4 +1378,183 @@ test('Abrir fora do Runner no Simulador: abre o aparelho da sessão sem reinicia
   await assert.rejects(live.openDeviceOutside('open-outside-phone', { restart: true }), { code: 'DEVICE_OPEN_UNSUPPORTED' });
   assert.deepEqual(opened, [simulator.id]);
   await live.stopAll();
+});
+
+const HOST = 'aaaaaaaa-0000-4000-8000-000000000001', OTHER = 'aaaaaaaa-0000-4000-8000-000000000002';
+
+// Link switch: the host's server restarts in the same session, with the link's variable present (the provider's own code) or absent (the published address).
+const switchSetup = async (t, extra = {}) => {
+  const seen = [], stops = [];
+  let gate = null, failNext = null, startError = null;
+  const context = await setup(t, {
+    contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }, { name: 'remote:second', variable: 'SECOND_URL' }] },
+    reservePort: async preferred => ({ port: preferred ?? 4201, host: '127.0.0.1', release: async () => {} }),
+    adapter: async ({ env, port, portReservation }) => {
+      if (gate) await gate;
+      if (failNext) { const error = failNext; failNext = null; throw error; }
+      seen.push({ ...env, port });
+      await portReservation.release();
+      let complete;
+      const completed = new Promise(resolve => { complete = resolve; });
+      return { port, serverUrl: `http://127.0.0.1:${port}`, readiness: 'HTTP_READY', appReady: 'UNVERIFIED', completed, stop: async () => { stops.push(port); complete({ status: 'STOPPED' }); return { status: 'STOPPED' }; } };
+    },
+    ...extra,
+  });
+  const first = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' }, 4301);
+  const second = await producerSession(context.root, 'second', { name: 'remote:second', path: '/remoteEntry.js' }, 4302);
+  const launched = [];
+  const startLinked = async linkedIntent => {
+    launched.push(linkedIntent);
+    if (startError) return { id: 'broken', ready: Promise.reject(startError) };
+    const { sessionId, remoteUrl } = await runningSession(context.root, linkedIntent.repositoryId, `http://127.0.0.1:${4500 + launched.length}/remoteEntry.js`);
+    return { id: sessionId, ready: Promise.resolve({ id: sessionId, remoteUrl }) };
+  };
+  const linked = { ...intent, links: [first, second].map(project => ({ repositoryId: project.repositoryId, sourceMode: 'local' })) };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  const started = await coordinator.start(linked, { planDigest: digest, id: HOST });
+  return { context, coordinator, started, first, second, seen, stops, launched,
+    hold: () => { let open; gate = new Promise(resolve => { open = () => { gate = null; resolve(); }; }); return open; }, failNext: error => { failNext = error; }, failProvider: error => { startError = error; },
+    stopProvider: async project => {
+      const file = path.join(context.root, 'sessions', project.sessionId, 'session.json');
+      await writeFile(file, JSON.stringify({ ...JSON.parse(await readFile(file, 'utf8')), state: 'STOPPED' }));
+    },
+    sourceOf: async project => (await stateOf(context.root, HOST)).links.find(link => link.repositoryId === project.repositoryId).source };
+};
+
+test('trocar a ligação: só o servidor do app reinicia, na mesma sessão e porta, sem a variável do publicado, e voltar traz o código do projeto de volta', async t => {
+  const it = await switchSetup(t);
+  assert.equal(it.seen.length, 1);
+  assert.equal(it.seen[0].FIRST_URL, it.first.remoteUrl);
+  assert.equal(await it.sourceOf(it.first), 'local');
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  assert.equal(it.seen.length, 2);
+  assert.equal(it.seen[1].FIRST_URL, undefined, 'publicado: a variável some e o app usa o padrão do próprio código');
+  assert.equal(it.seen[1].SECOND_URL, it.second.remoteUrl, 'a outra ligação segue como estava');
+  assert.equal(it.seen[1].port, it.seen[0].port, 'mesma porta: nada a religar do lado de fora');
+  assert.deepEqual(it.stops, [it.seen[0].port]);
+  assert.equal(it.coordinator.get(HOST).state, 'RUNNING');
+  assert.equal(await it.sourceOf(it.first), 'published');
+  assert.equal(await it.sourceOf(it.second), 'local');
+  assert.equal((await readSession(it.context.root, it.first.sessionId)).state.state, 'RUNNING', 'a sessão do projeto ligado continua rodando');
+  assert.equal(it.launched.length, 0, 'publicado não inicia nem para o provedor');
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  assert.equal(it.seen.length, 2, 'pedir o mesmo estado de novo não reinicia nada');
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'local');
+  assert.equal(it.seen.length, 3);
+  assert.equal(it.seen[2].FIRST_URL, it.first.remoteUrl);
+  assert.equal(await it.sourceOf(it.first), 'local');
+  const messages = (await sessionLogStore({ sessionRoot: path.join(it.context.root, 'sessions', HOST), sessionId: HOST, reader: true }).query({ channel: 'runner' })).filter(event => event.code === 'PHASE_LINK_SWITCH').map(event => event.message);
+  assert.equal(messages.length, 4, 'os logs seguem na mesma sessão: um aviso ao começar e outro ao terminar, a cada troca');
+  await it.coordinator.stopAll();
+});
+
+test('trocar com o provedor parado: publicado não o inicia; voltar para o seu código o inicia uma vez', async t => {
+  const it = await switchSetup(t);
+  await it.stopProvider(it.first);
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  assert.equal(it.launched.length, 0);
+  assert.equal(await it.sourceOf(it.first), 'published');
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'local');
+  assert.equal(it.launched.length, 1);
+  assert.equal(it.seen.at(-1).FIRST_URL, 'http://127.0.0.1:4501/remoteEntry.js');
+  const link = (await stateOf(it.context.root, HOST)).links.find(item => item.repositoryId === it.first.repositoryId);
+  assert.notEqual(link.sessionId, it.first.sessionId);
+  assert.equal(link.startedHere, true);
+  await it.coordinator.stopAll();
+});
+
+test('duas trocas ao mesmo tempo: uma operação só para o mesmo pedido; outro destino durante a troca é recusado', async t => {
+  const it = await switchSetup(t);
+  const release = it.hold();
+  const one = it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  const twice = it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  await assert.rejects(it.coordinator.relink(HOST, it.first.repositoryId, 'local'), { code: 'LINK_SWITCH_BUSY' });
+  release();
+  await Promise.all([one, twice]);
+  assert.equal(it.seen.length, 2, 'um reinício só');
+  assert.equal(it.stops.length, 1);
+  assert.equal(await it.sourceOf(it.first), 'published');
+  await it.coordinator.stopAll();
+});
+
+test('erro ao reiniciar o servidor: a sessão mostra a causa e falha de vez, sem ficar presa em RUNNING nem em troca', async t => {
+  const it = await switchSetup(t);
+  it.failNext(new RunnerError('PORT_IN_USE', { port: 4201, conflict: 'ocupada' }));
+  await assert.rejects(it.coordinator.relink(HOST, it.first.repositoryId, 'published'), { code: 'PORT_IN_USE' });
+  const state = it.coordinator.get(HOST);
+  assert.equal(state.state, 'FAILED');
+  assert.equal(state.reason, 'LINK_SWITCH_FAILED');
+  const errors = (await sessionLogStore({ sessionRoot: path.join(it.context.root, 'sessions', HOST), sessionId: HOST, reader: true }).query({ channel: 'runner' })).filter(event => event.severity === 'error').map(event => event.code);
+  assert.ok(errors.includes('LINK_SWITCH_FAILED'));
+  await assert.rejects(it.coordinator.relink(HOST, it.first.repositoryId, 'local'), { code: 'SESSION_NOT_FOUND' });
+  await it.coordinator.stopAll();
+});
+
+test('provedor que não sobe ao voltar para o seu código: a sessão do app segue rodando como estava, publicada, e diz o motivo', async t => {
+  const it = await switchSetup(t);
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  await it.stopProvider(it.first);
+  it.failProvider(new RunnerError('PORT_IN_USE'));
+  const count = it.seen.length;
+  await assert.rejects(it.coordinator.relink(HOST, it.first.repositoryId, 'local'), { code: 'LINKED_PROVIDER_FAILED' });
+  assert.equal(it.coordinator.get(HOST).state, 'RUNNING');
+  assert.equal(it.seen.length, count, 'o servidor do app nem chegou a reiniciar');
+  assert.equal(await it.sourceOf(it.first), 'published');
+  await it.coordinator.stopAll();
+});
+
+test('provedor usado por dois apps: quem passou ao publicado deixa de usá-lo e o outro continua; parar junto só vale quando ninguém usa', async t => {
+  const it = await switchSetup(t);
+  const linked = { ...intent, links: [{ repositoryId: it.first.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(it.context, linked, { startLinked: async () => { throw new Error('um provedor rodando não se inicia de novo'); } });
+  await coordinator.start(linked, { planDigest: digest, id: OTHER });
+  const usedBy = async () => withLinkUsers(await listSessions(it.context.root)).find(session => session.id === it.first.sessionId).usedBy?.map(user => user.id).sort();
+  assert.deepEqual(await usedBy(), [HOST, OTHER]);
+  await assert.rejects(checkedAlsoStop(it.context.root, HOST, [it.first.sessionId]), { code: 'LINKED_PROVIDER_IN_USE' });
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published');
+  assert.deepEqual(await usedBy(), [OTHER]);
+  await coordinator.relink(OTHER, it.first.repositoryId, 'published');
+  assert.equal(await usedBy(), undefined);
+  assert.equal(withLinkUsers(await listSessions(it.context.root)).find(session => session.id === it.first.sessionId).unused, true);
+  await it.coordinator.stopAll();
+  await coordinator.stopAll();
+});
+
+test('app nativo (Android e iPhone): trocar a ligação fecha e abre a ponte do aparelho, reinicia só o servidor e reabre o app, sem compilar nem instalar de novo', async t => {
+  for (const [platform, id] of [['android', 'emulator-5554'], ['ios', 'AAAAAAAA-0000-0000-0000-000000000001']]) {
+    const up = port => new Promise(resolve => createConnection({ port, host: '127.0.0.1' }).once('connect', function () { this.destroy(); resolve(true); }).once('error', () => resolve(false)));
+    const device = { id, name: 'Aparelho', ...(platform === 'ios' ? { physical: false } : {}) };
+    const seen = [], calls = [];
+    let builds = 0, installs = 0;
+    const context = await nativeLive(t, {
+      contract: { environments: { dsv: { web: { scripts: ['start'] }, [platform]: { scripts: ['start'] } } }, requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] },
+      reservePort: async preferred => ({ port: preferred ?? 4303, host: '127.0.0.1', release: async () => {} }),
+      nativeBuilder: async () => { builds++; return {}; },
+      devices: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async () => async () => {}, installAndLaunch: async () => { installs++; return { pid: 1 }; },
+        launchApp: async () => { calls.push('launch'); }, terminateApp: async () => { calls.push('terminate'); }, screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, appStatus: async () => 'OPEN' },
+      artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    });
+    const base = context.dependencies.adapter;
+    const first = await producerSession(context.root, `first-${platform}`, { name: 'remote:first', path: '/remoteEntry.js' }, platform === 'ios' ? 4311 : 4301);
+    const bridge = (platform === 'ios' ? 14311 : 14301);
+    const linked = { ...intent, platform, sourceMode: 'local', links: [{ repositoryId: first.repositoryId, sourceMode: 'local' }] };
+    delete linked.ref;
+    const { digest, coordinator } = linkedCoordinator(context, linked, { firstScreenMs: 50, adapter: async options => { seen.push({ ...options.env, port: options.port }); return base(options); } });
+    await coordinator.start(linked, { planDigest: digest, id: `native-${platform}` });
+    assert.equal(await up(bridge), true, `${platform}: ponte aberta`);
+    assert.ok(seen[0].FIRST_URL.includes(String(bridge)));
+    const builtBefore = builds, installedBefore = installs;
+    await coordinator.relink(`native-${platform}`, first.repositoryId, 'published');
+    assert.equal(await up(bridge), false, `${platform}: ponte fechada no publicado`);
+    assert.equal(seen.at(-1).FIRST_URL, undefined);
+    assert.equal(seen.at(-1).port, seen[0].port, 'o servidor volta na mesma porta: a rota do aparelho segue valendo');
+    assert.deepEqual(calls, ['terminate', 'launch'], `${platform}: o app só reabre`);
+    await coordinator.relink(`native-${platform}`, first.repositoryId, 'local');
+    assert.equal(await up(bridge), true, `${platform}: ponte aberta de novo`);
+    assert.ok(seen.at(-1).FIRST_URL.includes(String(bridge)));
+    assert.deepEqual([builds, installs], [builtBefore, installedBefore], `${platform}: nada compilado nem instalado de novo`);
+    assert.equal(coordinator.get(`native-${platform}`).state, 'RUNNING');
+    await coordinator.stopAll();
+    assert.equal(await up(bridge), false);
+  }
 });

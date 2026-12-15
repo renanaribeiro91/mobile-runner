@@ -15,7 +15,7 @@ import { LIVE_STATES } from './domain/session-states.mjs';
 import { dataDir } from './infrastructure/paths.mjs';
 import { agentSocketPath } from './infrastructure/agent-socket.mjs';
 import { resolveBinary } from './infrastructure/process/resolve-binary.mjs';
-import { runSession } from './mcp-run.mjs';
+import { linkSource, runSession } from './mcp-run.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const INSTRUCTIONS = `Mobile Runner roda, controla e observa os apps cadastrados da pessoa em navegador, Android e iPhone, com logs, rede e evidências. Para rodar, testar ou depurar um app dele, use só estas ferramentas, do começo ao fim: session_run com as palavras da pessoa (projeto e projetos ligados pelo nome; "físico", "emulador" ou "simulador"; sem ref vale o que está em checkout, com Live Reload). Depois device_observe, device_act e device_wait para usar o app (digite as credenciais que a pessoa passou e não as guarde), session_capture para provar, session_logs e session_request para erros e rede.
@@ -339,6 +339,10 @@ export const tools = [
   { name: 'session_stop', annotations: hints('Parar sessão', false, true, true), description: 'Para a sessão e limpa o workspace.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.stop', { sessionId: args.session })); } },
+  { name: 'session_link', annotations: hints('Trocar ligação', false, false, true), description: 'Troca, numa sessão que já roda, a ligação com um projeto entre o código dele ("local") e o endereço publicado ("published"), na mesma sessão: só o servidor do app reinicia (cerca de 1 min), com o mesmo código, dependências e logs; o app no aparelho não é reinstalado, só reabre. A sessão do projeto ligado continua rodando; pare-a com session_stop se não for mais usar. Entenda pedidos como "usa o publicado do saúde" ou "volta para o meu código do carrinho": project é o nome ou parte dele.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão do app que usa o projeto ligado.'), project: string('Id, nome ou pasta do projeto ligado, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores).'),
+      source: { enum: ['local', 'published'], description: '"local": o app usa o código do projeto ligado (inicia ou reaproveita a sessão dele). "published": o app usa o endereço publicado.' } }, required: ['session', 'project', 'source'], additionalProperties: false },
+    async run(args, call) { return text(await linkSource(args, call)); } },
   { name: 'session_verify', annotations: hints('Conferir processos', false, false, true), description: 'Confere agora se os processos de uma sessão que não confirmou a parada já terminaram (estado STOP_FAILED ou falha com motivo de processo incerto). Se terminaram, a sessão passa a parada e pode ser excluída; senão devolve uncertain true e nada é encerrado. Para encerrar de novo, use session_stop.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.verify', { sessionId: args.session })); } },

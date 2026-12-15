@@ -65,7 +65,7 @@ type Session = {
   emulator?: boolean;
   simulator?: boolean;
   artifact?: { name: string; kind: string; sha256: string; bytes: number; appId: string | null; signature: string };
-  links?: { repositoryId: string; sessionId: string; startedHere: boolean; state: string; sourceMode?: string; ref?: string }[];
+  links?: { repositoryId: string; sessionId: string; startedHere: boolean; state: string; source?: 'local' | 'published'; sourceMode?: string; ref?: string }[];
   usedBy?: { id: string; repositoryId: string }[];
   unused?: boolean;
 };
@@ -234,7 +234,8 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
 
   const [confirmStop, setConfirmStop] = useState<{ id: string; label: string; recording: boolean; shared: boolean } | null>(null);
   const [alsoStop, setAlsoStop] = useState<ReadonlySet<string>>(new Set());
-  const [relinking, setRelinking] = useState('');
+  const [relinking, setRelinking] = useState<ReadonlySet<string>>(new Set());
+  const [confirmSwitch, setConfirmSwitch] = useState<{ sessionId: string; repositoryId: string; label: string; source: 'local' | 'published' } | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -266,12 +267,23 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     finally { if (mounted.current) { setKept([]); setVerifying(false); } }
     await refresh();
   }
-  async function relink(sessionId: string, repositoryId: string) {
-    if (relinking) return;
-    setStopFailure(null); setRelinking(repositoryId);
-    try { await window.runner.invoke('session.relink', { sessionId, repositoryId }); await refresh(); }
-    catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: messageFor(errorOf(error).code) }); }
-    finally { if (mounted.current) setRelinking(''); }
+  // One switch per link at a time: the second click on the same link is ignored while the server restarts.
+  async function relink(sessionId: string, repositoryId: string, source: 'local' | 'published' = 'local') {
+    const key = `${sessionId}|${repositoryId}`;
+    if (relinking.has(key)) return false;
+    setStopFailure(null); setRelinking(current => new Set(current).add(key));
+    try { await window.runner.invoke('session.relink', { sessionId, repositoryId, source }); await refresh(); return true; }
+    catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: messageFor(errorOf(error).code) }); return false; }
+    finally { if (mounted.current) setRelinking(current => { const next = new Set(current); next.delete(key); return next; }); }
+  }
+  // The provider's own session stops after every app that used it already runs on the published address.
+  async function stopAndPublish(providerId: string, also: string[]) {
+    const hosts = (sessions.find(item => item.id === providerId)?.usedBy ?? []).flatMap(user => {
+      const link = sessions.find(item => item.id === user.id)?.links?.find(item => item.sessionId === providerId);
+      return link ? [{ sessionId: user.id, repositoryId: link.repositoryId }] : [];
+    });
+    const switched = await Promise.all(hosts.map(host => relink(host.sessionId, host.repositoryId, 'published')));
+    if (switched.every(Boolean)) await stop(providerId, also);
   }
   async function stop(sessionId: string, also: string[] = []) {
     if (stoppingIds.has(sessionId)) return;
@@ -336,8 +348,9 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     setAlsoStop(new Set(also));
     setConfirmStop({ id: session.id, label: nameOf(session), recording, shared });
   };
+  const stoppingUsers = (sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => projectName(user.repositoryId));
   const stageOf = (session: Session) => session.stage ? session.stageName ?? stageLabel(session.repositoryId ? stagesById[session.repositoryId] : undefined, session.stage) : '';
-  const relationOf = (session: Session) => [(session.links?.length ? `Ligado a ${session.links.map(link => `${projectName(link.repositoryId)} (${link.sourceMode === 'ref' && link.ref ? link.ref : 'local'})`).join(', ')}` : ''),
+  const relationOf = (session: Session) => [(session.links?.length ? `Ligado a ${session.links.map(link => `${projectName(link.repositoryId)} (${link.source === 'published' ? 'publicado' : link.sourceMode === 'ref' && link.ref ? link.ref : 'local'})`).join(', ')}` : ''),
     (session.usedBy?.length ? `Usado por ${session.usedBy.map(user => projectName(user.repositoryId)).join(', ')}` : session.unused ? 'Sem app usando' : '')].filter(Boolean).join(' · ');
   const operationName = (operation: InstallOperation) => operation.source.kind === 'branch' ? projectName(operation.source.repositoryId) : operation.source.name || 'Arquivo';
   const rowOfSession = (session: Session): RowView => ({ id: session.id, state: session.state, kind: kindLabel(session), label: nameOf(session), ...sessionCodeParts(session), stage: stageOf(session), variant: session.variant ?? '',
@@ -367,7 +380,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     .map(row => ({ id: row.id, text: [row.label, row.stage, platformName(row.platform), row.status[0]].filter(Boolean).join(' · ') }));
   const workspace = !showAll && (selected && selectedRow ? <SessionWorkspace key={selected.id} row={selectedRow} choices={choices} pick={pickSession} showAll={() => setShowAll(true)} session={selected} label={nameOf(selected)} stage={stageOf(selected)} active={active && visible}
     errorsRequest={errorsRequest === selected.id} onErrorsShown={() => setErrorsRequest('')} stopping={stoppingIds.has(selected.id) || selected.state === 'STOPPING'} rerunning={rerunningId === selected.id} revealing={revealingId === selected.id}
-    askStop={extra => askStop(selected, extra)} retryStop={() => { void stop(selected.id); }} links={linksOf(selected)} usedBy={(selected.usedBy ?? []).map(user => ({ id: user.id, label: projectName(user.repositoryId) }))} openSession={pickSession} relink={repositoryId => { void relink(selected.id, repositoryId); }} relinking={relinking} rerun={() => { void rerun(selected.id); }} revealArtifact={() => { void revealArtifact(selected.id); }} showErrors={() => showErrors(selected.reason === 'LINKED_PROVIDER_FAILED' ? selected.links?.find(link => link.state === 'FAILED')?.sessionId ?? selected.id : selected.id)} />
+    askStop={extra => askStop(selected, extra)} retryStop={() => { void stop(selected.id); }} links={linksOf(selected)} switchLink={(repositoryId, source) => { const link = linksOf(selected).find(item => item.repositoryId === repositoryId); if (link) setConfirmSwitch({ sessionId: selected.id, repositoryId, label: link.label, source }); }} usedBy={(selected.usedBy ?? []).map(user => ({ id: user.id, label: projectName(user.repositoryId) }))} openSession={pickSession} relink={repositoryId => { void relink(selected.id, repositoryId); }} relinking={repositoryId => relinking.has(`${selected.id}|${repositoryId}`)} rerun={() => { void rerun(selected.id); }} revealArtifact={() => { void revealArtifact(selected.id); }} showErrors={() => showErrors(selected.reason === 'LINKED_PROVIDER_FAILED' ? selected.links?.find(link => link.state === 'FAILED')?.sessionId ?? selected.id : selected.id)} />
     : selectedInstall && selectedRow && <InstallWorkspace key={selectedInstall.id} operation={selectedInstall} row={selectedRow} choices={choices} pick={pickSession} showAll={() => setShowAll(true)} active={active && visible} />);
   return <PollHealthSlot value={reportPoll}><section aria-labelledby="sessions-title" className="sessions">
     <span id="sessions-title" className="sr-only">Sessões</span>
@@ -405,7 +418,14 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       {chosenSessions > 0 && <p>Os logs e a pasta {chosenSessions > 1 ? 'dessas sessões' : 'desta sessão'} são apagados. Capturas salvas e o app instalado continuam.</p>}
       {chosenInstalls > 0 && <p>O histórico {chosenInstalls > 1 ? 'dessas instalações' : 'desta instalação'} é apagado. O app instalado no aparelho continua.</p>}
     </ConfirmDialog>
-    <ConfirmDialog open={!!confirmStop} title="Parar esta sessão?" confirmLabel="Parar sessão" onCancel={() => setConfirmStop(null)}
+    <ConfirmDialog open={!!confirmSwitch} title={confirmSwitch?.source === 'published' ? 'Usar o endereço publicado?' : 'Voltar para o seu código?'} confirmLabel="Trocar" confirmTone="primary"
+      onCancel={() => setConfirmSwitch(null)} onConfirm={() => { const target = confirmSwitch; setConfirmSwitch(null); if (target) void relink(target.sessionId, target.repositoryId, target.source); }}>
+      {confirmSwitch?.source === 'published'
+        ? <p>O app vai recarregar com {confirmSwitch.label} publicado (cerca de 1 min, sem reinstalar no aparelho). A sessão de {confirmSwitch.label} continua rodando; pare-a se não for mais usar.</p>
+        : <p>O app vai recarregar com o seu código de {confirmSwitch?.label} (cerca de 1 min, sem reinstalar no aparelho). Se a sessão de {confirmSwitch?.label} estiver parada, ela inicia de novo.</p>}
+    </ConfirmDialog>
+    <ConfirmDialog open={!!confirmStop} title="Parar esta sessão?" confirmLabel={stoppingUsers.length ? 'Só parar' : 'Parar sessão'} onCancel={() => setConfirmStop(null)}
+      alternative={stoppingUsers.length ? { label: `Parar e ${stoppingUsers.join(', ')} ${stoppingUsers.length > 1 ? 'usam' : 'usa'} o endereço publicado`, onClick: () => { const target = confirmStop; setConfirmStop(null); if (target) void stopAndPublish(target.id, [...alsoStop]); } } : undefined}
       onConfirm={() => { const target = confirmStop; setConfirmStop(null); if (target) void stop(target.id, [...alsoStop]); }}>
       <p>{confirmStop?.label}: {stopEffect(sessions.find(session => session.id === confirmStop?.id))}</p>
       {(sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => <p key={user.id} className="hint">{projectName(user.repositoryId)} fica sem {confirmStop?.label}.</p>)}
@@ -439,7 +459,7 @@ function useDuration(row: Pick<RowView, 'createdAt' | 'updatedAt' | 'ended'>, li
 }
 
 /** The list read again is the same list: what a row shows changes only with these fields. */
-const versionOf = (session: Session) => [session.id, session.state, session.updatedAt, session.appStatus, session.readiness, session.links?.map(link => link.state).join(), session.usedBy?.length, session.unused].join('|');
+const versionOf = (session: Session) => [session.id, session.state, session.updatedAt, session.appStatus, session.readiness, session.links?.map(link => `${link.state}${link.source ?? ''}`).join(), session.usedBy?.length, session.unused].join('|');
 const unchanged = (before: Session[], after: Session[]) => before.length === after.length && before.every((session, at) => versionOf(session) === versionOf(after[at]));
 const HISTORY_PAGE = 50;
 const when = (at?: string) => at ? new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -544,7 +564,7 @@ const SessionRow = memo(function SessionRow({ row, live = false, selectedId, set
   && Object.entries(before.row).every(([key, value]) => key === 'status' ? after.row.status[0] === before.row.status[0] && after.row.status[1] === before.row.status[1] : value === after.row[key as keyof RowView]));
 
 type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; session: Session; label: string; stage: string; active: boolean; errorsRequest: boolean; onErrorsShown: () => void; stopping: boolean; rerunning: boolean; revealing: boolean;
-  links: { sessionId: string; repositoryId: string; label: string; alive: boolean }[]; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: string;
+  links: { sessionId: string; repositoryId: string; label: string; alive: boolean; source?: 'local' | 'published' }[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
   askStop: (extra: { recording: boolean }) => void; retryStop: () => void; rerun: () => void; revealArtifact: () => void; showErrors: () => void };
 
 /** The Live Reload seal: it re-reads the clock on its own, so "connected" turns into "quiet" with no other render. */
@@ -583,7 +603,7 @@ const observeTabs: [Observe, string, typeof ScrollText][] = [['logs', 'Logs', Sc
 let lastObserve: Observe = 'logs';
 
 /** The open session: the session in its header (code, Live Reload, Parar), the device beside its screen (its own Capturar and Gravar) and what to watch in tabs. */
-function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, active, errorsRequest, onErrorsShown, stopping, rerunning, revealing, links, usedBy, openSession, relink, relinking, askStop: askToStop, retryStop, rerun, revealArtifact, showErrors }: WorkspaceProps) {
+function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, active, errorsRequest, onErrorsShown, stopping, rerunning, revealing, links, switchLink, usedBy, openSession, relink, relinking, askStop: askToStop, retryStop, rerun, revealArtifact, showErrors }: WorkspaceProps) {
   const [controls, setControls] = useState<DeviceControls | null>(null);
   const askStop = () => askToStop({ recording: Boolean(controls?.recording) });
   const [screenLive, setScreenLive] = useState(false);
@@ -637,8 +657,15 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       {usedBy.length > 0 && <p className="session-relations" data-testid="session-used-by">Usado por {usedBy.map((user, index) => <Fragment key={user.id}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(user.id)}>{user.label}</button></Fragment>)}</p>}
       {session.unused && <p className="session-relations" data-testid="session-unused">Sem app usando. <button type="button" className="link" disabled={stopping} onClick={askStop}>Parar</button></p>}
       {links.length > 0 && <p className="session-relations" data-testid="session-links">Ligado a {links.map((link, index) => <Fragment key={link.sessionId}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></Fragment>)}</p>}
-      {running && links.filter(link => !link.alive).map(link => <SessionNotice key={link.sessionId} alert tone="danger" testId="link-stopped" title={`${link.label} parou`}
-        action={<button type="button" disabled={relinking === link.repositoryId} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>}>O app ficou sem ele.</SessionNotice>)}
+      {running && links.map(link => <fieldset key={link.repositoryId} className="link-source" data-testid="link-source" disabled={relinking(link.repositoryId)}>
+        <legend>{link.label} usa</legend>
+        {([['local', 'Seu código'], ['published', 'Endereço publicado']] as const).map(([value, text]) => <label key={value}>
+          <input type="radio" name={`link-source-${link.repositoryId}`} checked={(link.source ?? 'local') === value} onChange={() => switchLink(link.repositoryId, value)} />{text}</label>)}
+        {relinking(link.repositoryId) && <span className="hint" role="status">Reiniciando o servidor do app…</span>}
+      </fieldset>)}
+      {running && links.filter(link => !link.alive && link.source !== 'published').map(link => <SessionNotice key={link.sessionId} alert tone="danger" testId="link-stopped" title={`${link.label} parou`}
+        action={<><button type="button" disabled={relinking(link.repositoryId)} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>
+          <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'published')}>Usar o endereço publicado</button></>}>O app ficou sem ele.</SessionNotice>)}
       {failureOf(session) && <SessionNotice alert tone="danger" title="A sessão não chegou ao fim" action={session.state === 'FAILED' ? <button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button> : undefined}>{failureOf(session)}</SessionNotice>}
       {running && session.platform !== 'web' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
       {running && liveState === 'FAILED' && <SessionNotice tone="warn" title={session.sourceMode === 'ref' ? 'O app não está recebendo as telas do Runner' : 'O Live Reload não está funcionando'} testId="live-reload-failed"

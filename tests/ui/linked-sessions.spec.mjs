@@ -11,13 +11,18 @@ const name = (id, displayName) => ({ id, defaultBranch: 'main', manifest: { disp
 
 // A throwaway core: it lists the fixture and records what the window asks `session.stop` to do.
 const fakeCore = [
-  'import { readFileSync, writeFileSync } from "node:fs";',
+  'import { appendFileSync, readFileSync, writeFileSync } from "node:fs";',
   'process.parentPort.on("message", ({ data: { id, channel, payload } }) => {',
   '  const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
   '  let result = [];',
   '  if (channel === "catalog.list") result = data.catalog;',
   '  else if (channel === "settings.get") result = {};',
   '  else if (channel === "session.list") result = data.sessions;',
+  '  else if (channel === "session.relink") {',
+  '    appendFileSync(process.env.MR_TEST_FIXTURE + ".relink", JSON.stringify(payload) + "\\n");',
+  '    for (const item of data.sessions) if (item.id === payload.sessionId) for (const each of item.links ?? []) if (each.repositoryId === payload.repositoryId) each.source = payload.source ?? "local";',
+  '    writeFileSync(process.env.MR_TEST_FIXTURE, JSON.stringify(data)); result = {};',
+  '  }',
   '  else if (channel === "session.stop") { writeFileSync(process.env.MR_TEST_FIXTURE + ".stop", JSON.stringify(payload)); result = { id: payload.sessionId, state: "STOPPING" }; }',
   '  process.parentPort.postMessage({ id, ok: true, result });',
   '});',
@@ -39,6 +44,7 @@ async function start(data) {
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
   await page.getByLabel('Sessão', { exact: true }).selectOption({ label: 'Todas as sessões' });
   return { page, stopCall: async () => JSON.parse(await readFile(`${fixturePath}.stop`, 'utf8')),
+    relinkCalls: async () => (await readFile(`${fixturePath}.relink`, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(line => JSON.parse(line)),
     close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
 }
 
@@ -115,7 +121,61 @@ test('parar só pergunta quando outro app usa a sessão: diz quem fica sem ela e
     const dialog = runner.page.getByRole('dialog', { name: 'Parar esta sessão?' });
     await expect(dialog).toContainText('Loja fica sem Portal.');
     await expect(dialog.getByRole('checkbox', { name: 'Parar também Carrinho' })).toBeChecked();
-    await dialog.getByRole('button', { name: 'Parar sessão' }).click();
+    await dialog.getByRole('button', { name: 'Só parar' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: FIRST, alsoStop: [PROVIDER] });
+  } finally { await runner.close(); }
+});
+
+test('cada projeto ligado tem o seletor Seu código / Endereço publicado: trocar pede confirmação com o texto, cancelar não faz nada e confirmar pede a troca', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
+    session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }] }), session(FIRST, 'portal', { links: [{ ...link, source: 'local' }] })] });
+  try {
+    await open(runner.page, 'Ligado a Carrinho');
+    const selector = runner.page.getByTestId('link-source');
+    await expect(selector.getByRole('radio', { name: 'Seu código' })).toBeChecked();
+    await selector.getByRole('radio', { name: 'Endereço publicado' }).click();
+    const dialog = runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' });
+    await expect(dialog).toContainText('O app vai recarregar com Carrinho publicado (cerca de 1 min, sem reinstalar no aparelho). A sessão de Carrinho continua rodando; pare-a se não for mais usar.');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(runner.page.getByRole('dialog')).toHaveCount(0);
+    expect(await runner.relinkCalls()).toEqual([]);
+    await expect(selector.getByRole('radio', { name: 'Seu código' })).toBeChecked();
+    await selector.getByRole('radio', { name: 'Endereço publicado' }).click();
+    await runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' }).getByRole('button', { name: 'Trocar' }).click();
+    await expect.poll(runner.relinkCalls).toEqual([{ sessionId: FIRST, repositoryId: 'carrinho', source: 'published' }]);
+    await expect(selector.getByRole('radio', { name: 'Endereço publicado' })).toBeChecked();
+    await selector.getByRole('radio', { name: 'Seu código' }).click();
+    await expect(runner.page.getByRole('dialog', { name: 'Voltar para o seu código?' })).toContainText('O app vai recarregar com o seu código de Carrinho');
+    await runner.page.getByRole('button', { name: 'Trocar' }).click();
+    await expect.poll(async () => (await runner.relinkCalls()).map(call => call.source)).toEqual(['published', 'local']);
+  } finally { await runner.close(); }
+});
+
+test('parar o projeto usado por apps oferece Parar e o app usa o endereço publicado (todos os apps listados) ou Só parar', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal'), name('loja', 'Loja')], sessions: [
+    session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }, { id: SECOND, repositoryId: 'loja' }] }),
+    session(FIRST, 'portal', { links: [link] }), session(SECOND, 'loja', { links: [link] })] });
+  try {
+    await open(runner.page, 'Usado por');
+    await runner.page.getByTestId('session-stop').click();
+    const dialog = runner.page.getByRole('dialog', { name: 'Parar esta sessão?' });
+    await expect(dialog.getByRole('button', { name: 'Só parar' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Parar e Portal, Loja usam o endereço publicado' }).click();
+    await expect.poll(runner.stopCall).toEqual({ sessionId: PROVIDER });
+    expect((await runner.relinkCalls()).map(call => [call.sessionId, call.repositoryId, call.source]).sort()).toEqual([[FIRST, 'carrinho', 'published'], [SECOND, 'carrinho', 'published']]);
+  } finally { await runner.close(); }
+});
+
+test('o aviso de que o projeto parou oferece Usar o endereço publicado ao lado de Iniciar de novo', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
+    session(PROVIDER, 'carrinho', { state: 'STOPPED' }), session(FIRST, 'portal', { links: [{ ...link, state: 'STOPPED' }] })] });
+  try {
+    await open(runner.page, 'Ligado a Carrinho');
+    const notice = runner.page.getByTestId('link-stopped');
+    await expect(notice.getByRole('button', { name: 'Iniciar de novo' })).toBeVisible();
+    await notice.getByRole('button', { name: 'Usar o endereço publicado' }).click();
+    await runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' }).getByRole('button', { name: 'Trocar' }).click();
+    await expect.poll(runner.relinkCalls).toEqual([{ sessionId: FIRST, repositoryId: 'carrinho', source: 'published' }]);
+    await expect(runner.page.getByTestId('link-stopped')).toHaveCount(0);
   } finally { await runner.close(); }
 });
