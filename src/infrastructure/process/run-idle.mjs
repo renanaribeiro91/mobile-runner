@@ -28,9 +28,9 @@ function tailOf(budget) {
  * generous total `ceilingMs` (a process that prints forever must still end).
  * Resolves `{ stdout, stderr, truncated }`; rejects with the exit code, the last stderr, `idle: true` when the silence ended it and `ceiling: true` when the total did.
  * `truncated` is true when the output went over the byte budget and only its end was kept.
- * @param {string} file @param {string[]} args @param {{ cwd?: string, env?: Record<string, string | undefined>, signal?: AbortSignal, idleMs: number, ceilingMs?: number }} options
+ * @param {string} file @param {string[]} args @param {{ cwd?: string, env?: Record<string, string | undefined>, signal?: AbortSignal, idleMs: number, ceilingMs?: number, onOutput?: (text: string) => void }} options
  */
-export function runIdle(file, args, { cwd, env, signal, idleMs, ceilingMs = LONG_OPERATION_CEILING_MS }) {
+export function runIdle(file, args, { cwd, env, signal, idleMs, ceilingMs = LONG_OPERATION_CEILING_MS, onOutput }) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = spawn(file, args, { cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -39,7 +39,7 @@ export function runIdle(file, args, { cwd, env, signal, idleMs, ceilingMs = LONG
     const kill = () => { if (child.pid) void killTree(child.pid).catch(() => {}); };
     const idle = createIdleDeadline(idleMs, () => { idled = true; kill(); }, { ceilingMs, onCeiling: () => { ceilinged = true; kill(); } });
     const outDecoder = new StringDecoder('utf8'), errDecoder = new StringDecoder('utf8');
-    child.stdout.on('data', chunk => { idle.touch(); out.add(outDecoder.write(chunk)); });
+    child.stdout.on('data', chunk => { idle.touch(); const text = outDecoder.write(chunk); out.add(text); if (text) onOutput?.(text); });
     child.stderr.on('data', chunk => { idle.touch(); err.add(errDecoder.write(chunk)); });
     const onAbort = () => kill();
     signal?.addEventListener('abort', onAbort, { once: true });

@@ -16,7 +16,7 @@ const codeOf = error => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? erro
  * before anything is sent; a Branch goes through the session engine (same plan, build and install) with no observer and no route. Opening the app is a last step of its own:
  * an app that closes by itself does not undo an install that worked.
  */
-export function createInstaller({ root, devices, readPackage, coordinator, plan, emit = () => {}, now = () => new Date(), newId = randomUUID }) {
+export function createInstaller({ confirmReplace = async () => false, root, devices, readPackage, coordinator, plan, emit = () => {}, now = () => new Date(), newId = randomUUID }) {
   const store = createInstallStore({ root, isActive });
   const running = new Map();
   const tails = new Map();
@@ -117,7 +117,10 @@ export function createInstaller({ root, devices, readPackage, coordinator, plan,
     signal.throwIfAborted();
     await change(operation.id, 'INSTALLING', { severity: 'info', message: `Instalando ${app.appId} em ${target.name}.` });
     const onLocked = once(() => note(operation.id, `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn', 'DEVICE_LOCKED'));
-    await devices.installApp(platform, target.id, file, app.appId, { signal, androidUser, onLocked });
+    const put = await devices.installApp(platform, target.id, file, app.appId, { signal, androidUser, onLocked,
+      onProgress: message => note(operation.id, message), confirm: request => confirmReplace({ ...request, deviceName: target.name }, signal) });
+    if (put?.reinstalled) await note(operation.id, 'App reinstalado do zero (dados do app no aparelho apagados).');
+    if (put?.kept) await note(operation.id, `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn', 'APP_KEPT');
     await change(operation.id, 'VALIDATING', { severity: 'info', message: `Abrindo ${app.appId} para conferir.` });
     const warning = await devices.launchApp(platform, target.id, app.appId, { signal, androidUser, onLocked }).then(() => undefined, error => signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code));
     // The app is on the device: a cancel now only stops opening it, and the result says so.

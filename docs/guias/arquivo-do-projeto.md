@@ -227,14 +227,14 @@ Variável, em `variables[]`:
 | `environments` | lista de 1 ou mais | Não | Todos | Ambientes em que a variável vale. Cada um precisa estar em `environments`. | `["hml", "prd"]` |
 | `variants` | lista de 1 ou mais | Não | Todas | Variantes em que a variável vale. Cada uma precisa estar em `variants`, então só serve em arquivo que tem `variants`. | `["pessoal"]` |
 | `platforms` | lista de 1 ou mais | Não | Todas | Plataformas em que a variável vale: `web`, `android` ou `ios`. | `["android", "ios"]` |
-| `optional` | `true` ou `false` | Não | `false` | `true` quando o app funciona sem ela: vazia, nunca gera aviso. | `true` |
+| `optional` | `true` ou `false` | Não | `false` | `true` quando o app funciona sem ela. | `true` |
 
 Onde a variável vale:
 
 - Sem `environments`, `variants` e `platforms`, a variável vale em todo lugar.
 - Cada lista que você escreve fecha o cerco. A variável vale só onde as listas se encontram: no ambiente, na variante e na plataforma ao mesmo tempo.
 - O lugar onde elas se encontram precisa existir no arquivo, isto é, ter uma plataforma escrita. Se não existir nenhum, o Runner recusa o arquivo e diz qual variável está sem lugar.
-- Variável obrigatória e vazia gera um aviso, e a sessão roda mesmo assim. O aviso aparece só onde a variável vale: em **Nova sessão**, na **Visão geral** e para o Claude. A aba **Variáveis** também só lista a variável nos ambientes em que ela vale.
+- Variável sem valor no Runner não é enviada, não gera aviso e a sessão roda: vale o que o projeto já define. A aba **Variáveis** só lista a variável nos ambientes em que ela vale.
 
 Exemplo: o Dynatrace só existe nos apps nativos, e o token da marca `pessoal` só serve para essa marca:
 

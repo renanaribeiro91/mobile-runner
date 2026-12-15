@@ -25,3 +25,10 @@ export async function stopPortOwner(port, pid, { ownerOf = portOwner, kill = pro
   try { kill(pid, 'SIGTERM'); } catch { throw new RunnerError('PROCESS_STOP_FAILED'); }
   return { port, pid };
 }
+
+const RUNNER_OWN = /^(adb|emulator|qemu|electron|mobile runner)/i;
+
+/** What the agent never frees by ending its owner: the Runner itself, the program that started it, and what it talks to devices through (the adb server and the emulators' ports). */
+export function protectedPortOwner(port, owner, { pids = [process.pid, process.ppid] } = {}) {
+  return pids.includes(owner.pid) || port === 5037 || (port >= 5554 && port <= 5585) || RUNNER_OWN.test(owner.name ?? '');
+}

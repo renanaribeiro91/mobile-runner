@@ -1,12 +1,13 @@
 import { angularCliPath } from './angular-cli.mjs';
 import { spawn, execFile } from '../process/child.mjs';
+import { createWriteStream } from 'node:fs';
 import { promisify } from 'node:util';
 import { access, appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { freeBytesOf as freeBytesProbe } from '../disk-free.mjs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../domain/errors.mjs';
-import { NATIVE_CAUSES, createRepairPolicy, nativeFailureCode } from '../../domain/native-repair.mjs';
+import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../domain/native-repair.mjs';
 import { sessionLogStore } from '../observation/log-store.mjs';
 import { propertyCredentialValues, redactValues } from '../observation/sanitize.mjs';
 import { openDownload } from '../process/http-download.mjs';
@@ -14,15 +15,22 @@ import { killTree } from '../process/kill-tree.mjs';
 import { resolveBinary, spawnTarget } from '../process/resolve-binary.mjs';
 import { ownedPath } from '../security/paths.mjs';
 import { androidSdkPath } from '../native/devices.mjs';
+import { findSdkManager } from '../native/sdkmanager.mjs';
+import { withLoginEnv } from '../native/login-env.mjs';
+import { adoptSdkDir, carryLocalFiles } from '../native/local-files.mjs';
 import { patchAdvancedHttpHeaders } from '../native/ios-compat.mjs';
 import { javaProxyOptions } from '../network/system-proxy.mjs';
 import { javaBinary, managedJdkHome } from '../toolchains.mjs';
+import { createBuildPresenter } from '../../domain/build-log.mjs';
 import { createOutputBlocks } from '../process/output-blocks.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../process/idle-deadline.mjs';
 import { createDiagnosticLineReader, GUI_PATH_DIRS, redactableValues, resolveCommand, sessionWorkspace } from './angular-mfe-web.mjs';
 import { commandText, defaultNativeSteps } from '../../domain/pipeline.mjs';
 
 const exists = file => access(file).then(() => true, () => false);
+/** Loaded when needed: the installer imports this module too. */
+const defaultInstallBeautifier = async options => (await import('../toolchain-install.mjs')).installXcbeautify(options);
+const defaultInstallTools = async options => (await import('../toolchain-install.mjs')).installCommandLineTools(options);
 const execFileAsync = promisify(execFile);
 export const DERIVED_DATA = '.runner-derived'; // session-scoped Xcode derived data inside the workspace
 
@@ -43,11 +51,17 @@ export function detectNativeCause(output, step = {}) {
     if (/unable to attach DB|database is locked|build description signature|accessing build database/i.test(output)) return { cause: 'derived-data-stale' };
   }
   if (step.gradle) {
+    // No SDK at all: installing one asks the person to accept its terms, so this is told, not repaired.
+    if (/SDK location not found|sdk\.dir.*(?:does not exist|not (?:set|found))/i.test(output)) return { cause: 'sdk-location' };
     const licenses = /You have not accepted the license agreements of the following SDK components:\s*\[([^\]]+)\]/.exec(output);
-    if (licenses || /licen[cs]es? (?:for|have) not been accepted/i.test(output)) return { cause: 'sdk-licenses', components: (licenses?.[1] ?? '').split(',').map(item => item.trim()).filter(Boolean) };
-    const packages = [...output.matchAll(/Failed to find (?:target with hash string '(android-\d+)'|Build Tools revision ([\d.]+)|Platform SDK with path: platforms;(android-\d+))/g)]
+    if (licenses || /licen[cs]es? (?:for|have) not been accepted|License for package .+ not accepted/i.test(output)) {
+      // AGP lists the packages it wanted installed ("platforms;android-35 Android SDK Platform 35"): the same repair installs them once the terms are applied.
+      const wanted = [...output.matchAll(/^\s+((?:platforms|build-tools|platform-tools|cmake|ndk)(?:;[\w.-]+)?)\s+\S/gm)].map(match => match[1]);
+      return { cause: 'sdk-licenses', components: (licenses?.[1] ?? '').split(',').map(item => item.trim()).filter(Boolean), packages: [...new Set(wanted)] };
+    }
+    const packages = [...output.matchAll(/Failed to find (?:target with hash string '(android-\d+(?:-ext\d+)?)'|Build Tools revision ([\d.]+(?:-rc\d+)?)|Platform SDK with path: platforms;(android-\d+))/gi)]
       .map(match => match[1] ? `platforms;${match[1]}` : match[2] ? `build-tools;${match[2]}` : `platforms;${match[3]}`);
-    if (packages.length) return { cause: 'sdk-packages', packages };
+    if (packages.length) return { cause: 'sdk-packages', packages: [...new Set(packages)] };
     const java = /Android Gradle plugin requires Java (\d+) to run|requires Java (\d+)|Unsupported class file major version (\d+)/.exec(output);
     if (java) return { cause: 'jdk-incompatible', javaMajor: Number(java[1] ?? java[2] ?? Number(java[3]) - 44) };
     if (/Could not read workspace metadata|Corrupted .*cache|Timeout waiting to lock|The daemon .* disappeared unexpectedly|Could not create service of type .*Cache|Could not open .* cache/i.test(output)) return { cause: 'gradle-cache-corrupt' };
@@ -141,7 +155,7 @@ async function pickJdk(needed, env, installed) {
 
 /** What compiles the Android app besides its own files: the JDK actually picked and the SDK's build tools and platforms. Null when no JDK is found. */
 export async function androidToolchain(work, env = {}) {
-  const childEnv = { ...process.env, ...env };
+  const childEnv = { ...await withLoginEnv(), ...env };
   const { home } = await chooseJdk(work, childEnv);
   if (!home) return null;
   const sdk = androidSdkPath(childEnv);
@@ -260,9 +274,9 @@ export async function nativeSteps({ work, platform, profile = {}, physicalDevice
 export const pathKeyOf = env => Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';
 
 // Native toolchains read the user's own configuration (~/.gradle, CocoaPods, Xcode), like the team does.
-export function nativeEnv({ nodePath, env = {} }) {
-  const sdk = androidSdkPath({ ...process.env, ...env });
-  const base = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+export function nativeEnv({ nodePath, env = {}, source = process.env }) {
+  const sdk = androidSdkPath({ ...source, ...env });
+  const base = Object.fromEntries(Object.entries(source).filter(([key]) =>
     !/^(ELECTRON_|NODE_OPTIONS$|NODE_PATH$|MR_|(?:npm|yarn|pnpm)_)/i.test(key)));
   // Gradle's JVM ignores HTTPS_PROXY; hand it the same proxy unless the user already set one.
   const pathKey = pathKeyOf(base);
@@ -275,12 +289,27 @@ export function nativeEnv({ nodePath, env = {} }) {
   };
 }
 
+/** The build tools run as in the person's terminal, which sets no CI: a project that reads it (signing, services, flavors) must not change behavior under the Runner. Its own steps keep it. */
+const withoutCi = (env, given) => { if (given) return env; const { CI, ...rest } = env; return rest; };
+
+/** Points a build environment at another SDK: its variables and the platform-tools folder on the path. */
+function pointAtSdk(env, sdk) {
+  const pathKey = pathKeyOf(env);
+  const old = path.join(env.ANDROID_HOME, 'platform-tools');
+  env[pathKey] = [path.join(sdk, 'platform-tools'), ...(env[pathKey] ?? '').split(path.delimiter).filter(dir => dir !== old)].join(path.delimiter);
+  env.ANDROID_HOME = sdk; env.ANDROID_SDK_ROOT = sdk;
+}
+
 /** A package download or license prompt that prints nothing for this long is stuck. */
 const SDKMANAGER_IDLE_MS = 10 * 60 * 1000;
 const OUTPUT_SLICE_MS = 8;
 const OUTPUT_BACKLOG_BYTES = 1024 * 1024;
 const CAUSE_LINE = /error|No such file|not found|failed|unable|out of sync|sandbox/i;
-export function runStep({ file, args, cwd, env, logStore, secretValues, workspaceRoot, signal, idleMs = 45 * 60000, ceilingMs = LONG_OPERATION_CEILING_MS }) {
+const RAW_LOG_LIMIT_BYTES = 64 * 1024 * 1024;
+const BEAUTIFIER_EXIT_MS = 5000;
+
+/** `beautifier` ({ file, args }) only changes what is shown: the output the causes are read from, and the file `rawPath`, stay the tool's own. */
+export function runStep({ file, args, cwd, env, logStore, secretValues, workspaceRoot, signal, idleMs = 45 * 60000, ceilingMs = LONG_OPERATION_CEILING_MS, beautifier = null, rawPath = null }) {
   return new Promise((resolve, reject) => {
     const target = spawnTarget(file, args, { env });
     const child = spawn(target.file, target.args, { ...target.options, cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -298,18 +327,45 @@ export function runStep({ file, args, cwd, env, logStore, secretValues, workspac
     const readers = { stdout: createDiagnosticLineReader(), stderr: createDiagnosticLineReader() };
     // Gradle's "* What went wrong:" body, up to "* Try:", is the cause whatever its wording.
     let gradleCause = false;
+    const presenter = createBuildPresenter();
+    const show = (stream, items, fallback) => { for (const item of items) blocks.push(item.block ?? stream, item.text, item.severity ?? fallback); };
     const record = (stream, text) => {
       if (/^\s*\* What went wrong:/.test(text)) gradleCause = true;
       else if (/^\s*(?:\* (?:Try|Exception is|Get more help)|BUILD FAILED)/.test(text)) gradleCause = false;
-      blocks.push(stream, text, gradleCause ? 'error' : undefined);
+      show(stream, presenter.push(text), gradleCause ? 'error' : undefined);
     };
+    // The whole raw output, redacted, for the person who needs more than what is shown; bounded so a runaway build cannot fill the disk.
+    let raw = null, rawBytes = 0;
+    if (rawPath) { raw = createWriteStream(rawPath, { mode: 0o600 }); raw.on('error', () => { raw = null; }); }
+    const keepRaw = line => {
+      if (!raw || rawBytes > RAW_LOG_LIMIT_BYTES) return;
+      let text = redactValues(line.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, ''), secretValues);
+      if (workspaceRoot) text = text.split(workspaceRoot + path.sep).join('<workspace>/');
+      rawBytes += text.length + 1;
+      raw.write(rawBytes > RAW_LOG_LIMIT_BYTES ? '... saída cortada aqui (limite de tamanho)\n' : `${text}\n`);
+    };
+    // The beautifier is a courtesy: if it cannot start or dies, the lines go on unformatted.
+    let beautify = null; let beautifyDone = Promise.resolve();
+    if (beautifier) {
+      try {
+        const formatter = spawn(beautifier.file, beautifier.args ?? [], { cwd, env, shell: false, stdio: ['pipe', 'pipe', 'ignore'] });
+        const formatted = createDiagnosticLineReader();
+        beautify = formatter;
+        formatter.stdin.on('error', () => {});
+        formatter.stdout.on('data', chunk => { for (const line of formatted.push(chunk)) record('stdout', line); });
+        beautifyDone = new Promise(done => {
+          const end = () => { if (beautify === formatter) beautify = null; const last = formatted.finish(); if (last) record('stdout', last); done(); };
+          formatter.once('error', end); formatter.once('close', end);
+        });
+      } catch { beautify = null; }
+    }
     const handle = (stream, chunk) => {
       tail = (tail + chunk.toString('utf8')).slice(-65536); // classification only; never logged raw
       // One line per call: buildDiagnostics keeps at most 100 lines per call, and a failure's cause comes last.
       const lines = readers[stream].push(chunk);
       // A failing build can print its environment after the cause, pushing it out of the tail: keep the lines that name a failure.
       for (const line of lines) if (causes.length < 65536 && CAUSE_LINE.test(line)) causes += `${line}\n`;
-      for (const line of lines) record(stream, line);
+      for (const line of lines) { keepRaw(line); if (beautify) beautify.stdin.write(`${line}\n`); else record(stream, line); }
     };
     // A compiler can print hundreds of megabytes: lines are read in short slices between event loop turns, and the pipes pause while the backlog is large.
     const backlog = []; let backlogBytes = 0; let draining = null;
@@ -330,8 +386,16 @@ export function runStep({ file, args, cwd, env, logStore, secretValues, workspac
     child.once('close', async code => {
       idle.clear(); signal?.removeEventListener('abort', onAbort);
       await drain();
-      for (const reader of Object.values(readers)) { const last = reader.finish(); if (last) record('stdout', last); }
+      for (const reader of Object.values(readers)) { const last = reader.finish(); if (last) { keepRaw(last); if (beautify) beautify.stdin.write(`${last}\n`); else record('stdout', last); } }
+      if (beautify) {
+        const formatter = beautify;
+        formatter.stdin.end();
+        const limit = setTimeout(() => formatter.kill(), BEAUTIFIER_EXIT_MS);
+        await beautifyDone; clearTimeout(limit);
+      }
+      show('stdout', presenter.finish());
       blocks.flush();
+      if (raw) await new Promise(done => raw.end(done));
       await writes;
       if (settled) return;
       settled = true;
@@ -368,14 +432,23 @@ export const NATIVE_MIN_FREE_BYTES = 3 * 1024 ** 3;
 /** What xcodebuild, gradle, npm and pod print when the volume fills up under them. */
 const DISK_FULL_OUTPUT = /ENOSPC|No space left on device|There is not enough space on the disk|NSPOSIXErrorDomain Code=28/i;
 
-export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, idleMs = 45 * 60000 }) {
+export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
-  const childEnv = nativeEnv({ nodePath, env });
+  const source = await loginEnv();
+  const childEnv = nativeEnv({ nodePath, env, source });
+  const ciGiven = source.CI !== undefined || env.CI !== undefined;
   if (platform === 'ios') Object.assign(childEnv, await curlStallGuard(path.join(sessionRoot, 'curl-home')));
   // O gradle.properties chega íntegro ao workspace; o que o app versionou como credencial não pode escapar por log, evento ou dump.
-  const projectProperties = await readFile(path.join(work, 'android/gradle.properties'), 'utf8').catch(() => '');
-  const secretValues = [...new Set([...redactableValues(env), ...propertyCredentialValues(projectProperties)])].sort((a, b) => b.length - a.length);
+  const secretValues = [];
+  const learnSecrets = async () => {
+    const texts = await Promise.all(['gradle.properties', 'local.properties', 'keystore.properties', 'key.properties'].map(name => readFile(path.join(work, 'android', name), 'utf8').catch(() => '')));
+    secretValues.splice(0, secretValues.length, ...new Set([...redactableValues(env), ...texts.flatMap(propertyCredentialValues)].sort((a, b) => b.length - a.length)));
+  };
+  await learnSecrets();
   const logStore = sessionLogStore({ sessionRoot, sessionId });
+  // xcbeautify only formats what is shown. It is fetched while the earlier steps run; when it is not there by the time xcodebuild starts (no network, blocked), the log is shown as xcodebuild prints it.
+  let beautifier = null;
+  if (platform === 'ios') installBeautifier({ signal }).then(file => { beautifier = file ? { file, args: ['--disable-colored-output', '--disable-logging', '--preserve-unbeautified'] } : null; }, () => {});
   const cliPath = () => angularCliPath(work, sessionRoot);
   const repairs = [], policy = createRepairPolicy();
   const log = (severity, code, message) => logStore.append({ channel: 'runner', severity, code, message, ts: new Date().toISOString() });
@@ -401,7 +474,19 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
       if (step.gradle && !(await access(path.join(work, 'android/gradlew')).then(() => true, () => false))) throw new RunnerError('NATIVE_PROJECT_MISSING', { platform: 'android' });
       // A compile that runs out of disk dies late and looks like a project failure: refuse before it starts.
       if ((step.gradle || step.xcode) && await freeBytes(work) < NATIVE_MIN_FREE_BYTES) throw new RunnerError('NATIVE_DISK_INSUFFICIENT');
-      if (step.gradle || step.xcode) await beforeCompile?.();
+      if (step.gradle || step.xcode) {
+        // The files the person keeps out of Git (SDK location, Firebase configuration, signing keys) are what makes the build work in their terminal.
+        if (localSource) {
+          const carried = await carryLocalFiles({ from: localSource, to: work }).catch(() => []);
+          if (carried.length) await log('info', 'LOCAL_FILES_CARRIED', `Arquivos locais da sua pasta levados para a sessão: ${carried.join(', ')}.`);
+        }
+        await learnSecrets();
+        if (step.gradle && env.ANDROID_HOME === undefined) {
+          const chosen = await adoptSdkDir({ work, fallback: childEnv.ANDROID_HOME }).catch(() => null);
+          if (chosen && chosen !== childEnv.ANDROID_HOME) pointAtSdk(childEnv, chosen);
+        }
+        await beforeCompile?.();
+      }
       if (step.gradle) argv = [...argv, await gradleTask(work, stage, profile?.flavor, flavorByStage)];
       if (step.xcode) {
         // Plugin sources are regenerated by the project's own steps, so patch right before compiling.
@@ -416,7 +501,9 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
       const cwd = path.join(work, step.cwd ?? '');
       const execute = async (command, directory = cwd) => {
         const { file, args } = await resolveCommand(command, { work, nodePath, npmCliPath, cliPath });
-        return runStep({ file, args, cwd: directory, env: childEnv, logStore, secretValues, workspaceRoot: sessionWorkspace(sessionRoot), signal, idleMs });
+        const compiles = step.gradle || step.xcode;
+        const rawPath = compiles ? await ownedPath(sessionRoot, `native-step-${index + 1}.raw.log`).catch(() => null) : null;
+        return runStep({ file, args, cwd: directory, env: compiles ? withoutCi(childEnv, ciGiven) : childEnv, logStore, secretValues, workspaceRoot: sessionWorkspace(sessionRoot), signal, idleMs, rawPath, beautifier: step.xcode ? beautifier : null });
       };
       let result = await execute(argv);
       while (result.code !== 0) {
@@ -434,7 +521,9 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
           // O log de eventos só guarda linhas reconhecidas; sem o fim da saída crua a causa real se perde.
           const dump = await saveStepOutput(sessionRoot, index + 1, result.output, secretValues, sessionWorkspace(sessionRoot));
           if (dump) await log('info', 'NATIVE_STEP_OUTPUT', `Fim da saída do passo ${index + 1} em ${path.basename(dump)} (dentro da pasta da sessão).`);
-          throw new RunnerError(nativeFailureCode(detected?.cause), { step: index + 1, exitCode: result.code, repairs });
+          // What the tool itself said went wrong goes with the failure, so the person reads the cause and not only that the build failed.
+          const cause = buildFailureCause(result.output, step);
+          throw new RunnerError(nativeFailureCode(detected?.cause), { step: index + 1, exitCode: result.code, repairs, ...(cause ? { cause: redactValues(cause, secretValues).split(sessionWorkspace(sessionRoot) + path.sep).join('') } : {}) });
         }
         const { repairCode } = NATIVE_CAUSES[detected.cause];
         const applied = await repairNativeCause(detected, { work, platform, argv, execute, childEnv, signal });
@@ -509,8 +598,24 @@ export async function recoverPodDownload({ pod, url, directory, env = process.en
   } catch { return false; } finally { await rm(directory, { recursive: true, force: true }); }
 }
 
+/** One sdkmanager run with the answers its prompts need ("y"); its exit code, or 1 when it could not start. */
+function runSdkmanager(sdkmanager, args, { childEnv, hostPlatform, signal }) {
+  return new Promise(resolve => {
+    const target = spawnTarget(sdkmanager, args, { env: childEnv });
+    const child = spawn(target.file, target.args, { ...target.options, env: childEnv, shell: false, detached: hostPlatform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
+    const kill = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
+    const idle = createIdleDeadline(SDKMANAGER_IDLE_MS, kill, { ceilingMs: LONG_OPERATION_CEILING_MS, onCeiling: kill });
+    signal?.addEventListener('abort', kill, { once: true });
+    if (signal?.aborted) kill();
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', () => idle.touch());
+    const finish = result => { idle.clear(); signal?.removeEventListener('abort', kill); resolve(result); };
+    child.stdin.on('error', () => {});
+    child.stdin.end('y\n'.repeat(32)); child.once('error', () => finish(1)); child.once('close', finish);
+  });
+}
+
 /** Idempotent repair for one detected cause, confined to the session workspace or the tool's own user location; null when impossible. */
-export async function repairNativeCause(detected, { work, platform, argv, execute, childEnv, signal, hostPlatform = process.platform }) {
+export async function repairNativeCause(detected, { work, platform, argv, execute, childEnv, signal, hostPlatform = process.platform, installTools = defaultInstallTools }) {
   const podDirectory = async () => path.join(work, path.dirname((await xcodeContainer(work)).path));
   switch (detected.cause) {
     case 'pods-out-of-sync':
@@ -546,23 +651,20 @@ export async function repairNativeCause(detected, { work, platform, argv, execut
     }
     case 'sdk-licenses':
     case 'sdk-packages': {
-      const sdkmanager = path.join(childEnv.ANDROID_HOME, 'cmdline-tools/latest/bin', hostPlatform === 'win32' ? 'sdkmanager.bat' : 'sdkmanager');
-      // Only what the project's Gradle reported: its packages, or the license prompt for its components.
-      const args = detected.cause === 'sdk-packages' ? detected.packages : ['--licenses'];
-      if (!(await exists(sdkmanager)) || args.some(item => item !== '--licenses' && !/^[a-z-]+;[\w.-]+$/.test(item))) return null;
-      const code = await new Promise(resolve => {
-        const target = spawnTarget(sdkmanager, args, { env: childEnv });
-        const child = spawn(target.file, target.args, { ...target.options, env: childEnv, shell: false, detached: hostPlatform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
-        const kill = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
-        const idle = createIdleDeadline(SDKMANAGER_IDLE_MS, kill, { ceilingMs: LONG_OPERATION_CEILING_MS, onCeiling: kill });
-        signal?.addEventListener('abort', kill, { once: true });
-        if (signal?.aborted) kill();
-        for (const stream of [child.stdout, child.stderr]) stream.on('data', () => idle.touch());
-        const finish = result => { idle.clear(); signal?.removeEventListener('abort', kill); resolve(result); };
-        child.stdin.on('error', () => {});
-        child.stdin.end('y\n'.repeat(32)); child.once('error', () => finish(1)); child.once('close', finish);
-      });
-      return code === 0 ? { action: `sdkmanager ${args.join(' ')}` } : null;
+      // Only what the project's Gradle reported: its packages, or the license prompt for its components and then the packages it listed.
+      const runs = detected.cause === 'sdk-packages' ? [detected.packages] : [['--licenses'], ...(detected.packages?.length ? [detected.packages] : [])];
+      if (runs.some(args => !args.length || args.some(item => item !== '--licenses' && !/^[a-z-]+(?:;[\w.-]+)?$/.test(item)))) return null;
+      const sdk = childEnv.ANDROID_HOME;
+      let manager = await findSdkManager(sdk, hostPlatform);
+      let installed = false;
+      // The Android Studio SDK often has no Command-line Tools (or only an old one): they are added to that SDK, and nothing else of it changes.
+      if (!manager || manager.legacy) {
+        const placed = await installTools({ sdk, signal, platform: hostPlatform }).catch(() => null);
+        if (placed) { manager = { file: placed, legacy: false }; installed = true; }
+      }
+      if (!manager) return null;
+      for (const args of runs) if (await runSdkmanager(manager.file, args, { childEnv, hostPlatform, signal }) !== 0) return null;
+      return { action: `${installed ? 'Command-line Tools instalado no Android SDK; ' : ''}sdkmanager ${runs.map(args => args.join(' ')).join(' e ')}` };
     }
     default: return null;
   }

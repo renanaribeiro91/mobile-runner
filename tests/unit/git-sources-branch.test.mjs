@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -97,6 +98,88 @@ test('o fetch usa a configuração Git da pessoa (HOME), como no terminal: crede
     const result = await resolveBranchSource('gitconfig', checkout, 'main', { fetch: true });
     assert.equal(result.offline, false); assert.equal(result.sha, pushed);
   } finally { if (previous === undefined) delete process.env.HOME; else process.env.HOME = previous; }
+});
+
+// Servidor HTTP de Git que exige login, no lugar de um repositório HTTPS privado: só quem apresenta usuário e senha lê.
+async function privateServer(root) {
+  const backend = path.join(execFileSync(gitBin, ['--exec-path']).toString().trim(), 'git-http-backend');
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push(Boolean(request.headers.authorization));
+    if (request.headers.authorization !== `Basic ${Buffer.from('ana:segredo').toString('base64')}`) { response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="git"' }).end(); return; }
+    const [pathname, query = ''] = request.url.split('?');
+    const cgi = spawn(backend, { env: { PATH: process.env.PATH, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1', REQUEST_METHOD: request.method, PATH_INFO: pathname, QUERY_STRING: query, CONTENT_TYPE: request.headers['content-type'] ?? '', REMOTE_USER: 'ana', GIT_HTTP_MAX_REQUEST_BUFFER: '100M' } });
+    request.pipe(cgi.stdin);
+    let output = Buffer.alloc(0);
+    cgi.stdout.on('data', chunk => { output = Buffer.concat([output, chunk]); });
+    cgi.on('close', () => {
+      const split = output.indexOf('\r\n\r\n');
+      const headers = Object.fromEntries(output.subarray(0, split).toString().split('\r\n').map(line => line.split(/:\s*/, 2)));
+      response.writeHead(Number(/^\d+/.exec(headers.Status ?? '200')[0]), Object.fromEntries(Object.entries(headers).filter(([key]) => key !== 'Status')));
+      response.end(output.subarray(split + 4));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return { port: server.address().port, seen, close: () => server.close() };
+}
+
+test('repositório HTTPS privado: o fetch usa o login do Git do sistema (credential helper), como no terminal, e sem ele diz que o login falhou', async () => {
+  const { checkout, other } = await scenario('privado');
+  const pushed = await commit(other, 'remoto'); sh(other, 'push', 'origin', 'main');
+  const server = await privateServer(path.join(temp, 'privado'));
+  const home = path.join(temp, 'pessoa-privada'); await mkdir(home);
+  await writeFile(path.join(home, '.gitconfig'), `[url "http://127.0.0.1:${server.port}/"]\n\tinsteadOf = https://git.exemplo.invalido/\n`);
+  sh(checkout, 'remote', 'set-url', 'origin', 'https://git.exemplo.invalido/remote.git');
+  const system = path.join(temp, 'gitconfig-do-sistema');
+  const previous = { HOME: process.env.HOME, GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM };
+  try {
+    process.env.HOME = home;
+    process.env.GIT_CONFIG_SYSTEM = system;
+    await writeFile(system, '');
+    const refused = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
+    assert.equal(refused.accessDenied, true, 'sem credencial o servidor recusa e o Runner diz que foi o login');
+    await writeFile(system, '[credential]\n\thelper = "!f() { echo username=ana; echo password=segredo; }; f"\n');
+    const result = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
+    assert.equal(result.offline, false); assert.equal(result.sha, pushed); assert.equal(result.resolution, 'remote');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    server.close();
+  }
+});
+
+test('login por pasta (includeIf gitdir) vale: o Git da pessoa o resolve na pasta do projeto, não no cache do Runner', async () => {
+  const { checkout, other } = await scenario('porpasta');
+  const pushed = await commit(other, 'remoto'); sh(other, 'push', 'origin', 'main');
+  const server = await privateServer(path.join(temp, 'porpasta'));
+  const home = path.join(temp, 'pessoa-porpasta'); await mkdir(home);
+  await writeFile(path.join(home, '.gitconfig-trabalho'), '[credential]\n\thelper = "!f() { echo username=ana; echo password=segredo; }; f"\n');
+  await writeFile(path.join(home, '.gitconfig'), `[url "http://127.0.0.1:${server.port}/"]\n\tinsteadOf = https://git.exemplo.invalido/\n[includeIf "gitdir:${realpathSync(checkout)}/"]\n\tpath = ${path.join(home, '.gitconfig-trabalho')}\n`);
+  sh(checkout, 'remote', 'set-url', 'origin', 'https://git.exemplo.invalido/remote.git');
+  const previous = { HOME: process.env.HOME, GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM };
+  try {
+    process.env.HOME = home; process.env.GIT_CONFIG_SYSTEM = path.join(temp, 'vazio');
+    const result = await resolveBranchSource('porpasta', checkout, 'main', { fetch: true });
+    assert.equal(result.offline, false); assert.equal(result.sha, pushed);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    server.close();
+  }
+});
+
+test('endereço SSH no estilo scp, com ou sem .git, é um remoto válido: busca pelo Git da pessoa em vez de contar como sem rede', async () => {
+  for (const [name, address] of [['scp-com-git', 'git@git.exemplo.invalido:time/app.git'], ['scp-sem-git', 'git@git.exemplo.invalido:time/app'], ['scp-outro-usuario', 'deploy-bot@git.exemplo.invalido:time/app']]) {
+    const { checkout, other } = await scenario(name);
+    const pushed = await commit(other, 'remoto'); sh(other, 'push', 'origin', 'main');
+    const home = path.join(temp, `pessoa-${name}`); await mkdir(home);
+    await writeFile(path.join(home, '.gitconfig'), `[url "file://${path.join(temp, name, 'remote.git')}"]\n\tinsteadOf = ${address}\n`);
+    sh(checkout, 'remote', 'set-url', 'origin', address);
+    const previous = process.env.HOME;
+    try {
+      process.env.HOME = home;
+      const result = await resolveBranchSource(name, checkout, 'main', { fetch: true });
+      assert.equal(result.offline, false, address); assert.equal(result.sha, pushed);
+    } finally { if (previous === undefined) delete process.env.HOME; else process.env.HOME = previous; }
+  }
 });
 
 test('branch só local com o remoto respondendo não é "sem acesso": usa a local sem avisar', async () => {

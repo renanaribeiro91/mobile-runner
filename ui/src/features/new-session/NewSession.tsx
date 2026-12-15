@@ -5,6 +5,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppWindow, Code, Download, ExternalLink, FolderGit2, GitBranch, LoaderCircle, Play } from 'lucide-react';
 import { iconSize, platformIcons } from '../icons';
 import { defaultStage, firstRunnable, orderedStages, stageLabel } from '../stages';
+import { LongText } from '../long-text';
 import { CheckRow } from '../check-row';
 import { checkTitles, planCodes, useCatalog, type PrerequisiteLink, type RequirementsFocus } from '../prerequisites';
 import { errorOf, messageFor } from '../../runner-error';
@@ -13,7 +14,6 @@ import { lastChoice, recall, remember, type Memory } from '../last-choice';
 import { PlanAction, planActionsOf } from '../plan-action';
 import { AddProject } from '../projects/AddProject';
 import { RefPicker, since, type CommitInfo, type RefInfo } from './ref-picker';
-import { ViewScreen, type DeviceView } from '../view-screen';
 import { CreateDevice, DeleteDevice } from './virtual-devices';
 import { InstallFile, deviceNote, deviceUsable, useInstallFile, type DeviceState } from './install-file';
 import { askInstall, isActive, metBy, startInstall, useInstalls, type InstallAsk } from '../installs';
@@ -74,7 +74,7 @@ type Action =
 const blankSelection: Selection = {
   repositoryId: '', stage: '', platform: '', variant: '', sourceMode: 'local', ref: '', device: '', androidUser: '', links: [],
 };
-type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; view?: DeviceView; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
+type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
 const draft: Preflight = { status: 'DRAFT', items: [], planDigest: '' };
 const refPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const codePattern = /^[A-Z][A-Z0-9_]{2,100}$/;
@@ -354,6 +354,10 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     else dispatch({ type: 'report', report: draft });
     return () => { ++requestId.current; ++catalogRequestId.current; };
   }, [active]);
+
+  // A project added or removed elsewhere (another window, an agent) reaches the open form at once.
+// biome-ignore lint/correctness/useExhaustiveDependencies: `refreshCatalog` is re-created each render and only reads refs and stable setters.
+  useEffect(() => window.runner.on(message => { if (message.event === 'catalog.changed' && active) void refreshCatalog(); }), [active]);
 
   useEffect(() => {
     const repository = choose && chosen.current !== choose.request ? repositories.find(item => item.id === choose.id) : undefined;
@@ -638,18 +642,16 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const done = visible.filter(check => (check.state === 'ok' || check.state === 'ready') && !check.quiet);
   const open = visible.filter(check => !done.includes(check) && !((check.state === 'ok' || check.state === 'ready') && check.quiet));
   const missing = open.filter(check => check.status === 'Falta').length;
-  const openVariables = (action: { repositoryId: string; environment: string; key?: string }) =>
-    onRequirements?.({ kind: 'project', repositoryId: action.repositoryId, stage: action.environment, tab: 'values', ...(action.key ? { key: action.key } : {}) });
   let settingsShown = false;
   const rowFor = ({ item, index, code, title, status, state, explanation, what }: typeof checks[number]) => {
     const fixes = status === 'Pronto' ? [] : planActionsOf(item);
     const target = status === 'Pronto' ? null : installer ? installTarget(item, catalog) : null;
-    const buttons = fixes.map(fix => <PlanAction key={fix.label} action={fix} onDone={() => { if (fix.kind !== 'start-project') void check(pressed.current); }} onOpenVariables={openVariables}
+    const buttons = fixes.map(fix => <PlanAction key={fix.label} action={fix} onDone={() => { if (fix.kind !== 'start-project') void check(pressed.current); }}
       onStartProject={id => dispatch({ type: 'repository', repository: repositories.find(repo => repo.id === id), memory: recall() })} />);
     const action = buttons.length ? buttons
       : target && installer ? <InstallTool target={target} installer={installer} />
         : status !== 'Pronto' && !settingsShown && opensSettings(code) ? (settingsShown = true, <button type="button" onClick={() => onPrerequisites?.()}>Abrir Ajustes</button>) : null;
-    return <CheckRow key={`${index}-${code}`} state={state === 'ready' ? 'ok' : state} label={status} title={title || 'Verificação do projeto'} action={action}>{what && <span>{what}</span>}{explanation && <span>{explanation}</span>}</CheckRow>;
+    return <CheckRow key={`${index}-${code}`} state={state === 'ready' ? 'ok' : state} label={status} title={title || 'Verificação do projeto'} action={action}>{what && <span><LongText text={what} /></span>}{explanation && <span><LongText text={explanation} /></span>}</CheckRow>;
   };
   const emulatorMissing = selection.platform === 'android' && devices?.some(device => device.state === 'IMAGE_MISSING');
   const native = selection.platform === 'android' || selection.platform === 'ios';
@@ -787,14 +789,13 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
       {native && devicesFailed && <div className="notice" data-tone="warn" role="alert">O Runner não conseguiu listar os aparelhos.{' '}
         <button type="button" className="link" onClick={() => setDevicesTick(tick => tick + 1)}>Tentar de novo</button></div>}
       {native && !devicesFailed && (devices === null || devices.length > 0
-        ? <><div className="field"><label htmlFor="new-session-device">Aparelho</label>
+        ? <div className="field"><label htmlFor="new-session-device">Aparelho</label>
           <select id="new-session-device" value={selection.device} disabled={devices === null} onChange={event => changeField('device', event.target.value)}>
             <option value="">{devices === null ? 'Procurando…' : !selection.device && usedDevice && (devices?.filter(device => deviceUsable(device.state)).length ?? 0) > 1 ? `Automático (${usedDevice.name})` : 'Automático'}</option>
             {devices?.map(device => <option key={device.id} value={device.id} disabled={!deviceUsable(device.state)}>{device.name}{deviceNote(device.state)}</option>)}
           </select>
           {emulatorMissing && installer && targetFor('android-emulator') && <InstallTool target={targetFor('android-emulator')!} installer={installer} />}
           {deviceTools}</div>
-          <ViewScreen platform={selection.platform as 'android' | 'ios'} device={devices?.find(device => device.id === selection.device)} /></>
         : <p className="hint">{objective === 'branch' ? 'Nenhum aparelho conectado. O Runner só vai gerar o app.' : `Nenhum aparelho disponível. ${selection.platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte um aparelho'}${objective === 'dev' ? ' para usar o Live Reload' : ''}.`}{deviceTools && <>{' '}{deviceTools}</>}</p>)}
       {hasWorkProfile && <Segmented name="new-session-android-user" label="Instalar no perfil" value={androidUser} onChange={value => changeField('androidUser', value)}
         options={[{ value: 'work', label: 'Trabalho' }, { value: 'personal', label: 'Pessoal' }]} />}
@@ -858,13 +859,13 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
       </div>
       {lastInstall && <InstallResult operation={lastInstall} app={fromFile ? installFile.appName : selected?.manifest.displayName ?? 'O app'} waiting={waitingBehind} onOpen={onOpen} />}
       <div className="results" aria-live="polite" aria-atomic="true">
-        {preflight.status === 'ERROR' && <p role="alert">{preflight.message ?? messageFor('CORE_FAILURE')}</p>}
+        {preflight.status === 'ERROR' && <p role="alert"><LongText text={preflight.message ?? messageFor('CORE_FAILURE')} /></p>}
         {(preflight.status === 'BLOCKED' || preflight.status === 'INCOMPLETE') && missing > 0 && <p className="summary">{missing === 1 ? 'Falta 1 item' : `Faltam ${missing} itens`}</p>}
         {open.length > 0 && <ul className="checks" aria-label="Verificações">{open.map(rowFor)}</ul>}
         {done.length > 0 && preflight.status !== 'READY' && <details className="ok-checks"><summary>{done.length === 1 ? '1 verificação ok' : `${done.length} verificações ok`}</summary>
           <ul className="checks" aria-label="Verificações ok">{done.map(rowFor)}</ul></details>}
       </div>
-      {startMessage && <p role="alert">{startMessage}</p>}
+      {startMessage && <p role="alert"><LongText text={startMessage} /></p>}
       {opensSettings(startCode) && onPrerequisites && <div className="actions"><button type="button" onClick={() => onPrerequisites()}>Abrir Ajustes</button></div>}
     </aside>
     </div>

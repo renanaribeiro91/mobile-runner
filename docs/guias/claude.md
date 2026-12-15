@@ -84,10 +84,10 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 
 | Ferramenta | Você pede | O que o Claude faz |
 | --- | --- | --- |
-| `session_run` | "Roda a Loja no emulador e me mostra os erros de rede." Ou: "Sobe a Loja de homologação no meu celular, com o Pagamentos local." | Acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho (as palavras "físico" e "emulador" valem), instala o que falta, planeja, inicia e espera o app ficar pronto, por até 120 segundos (no máximo 240). Diz o que escolheu e por quê. Sem branch, roda a sua pasta com Live Reload. Se já há uma sessão igual em andamento, usa essa. Para e diz o que fazer quando precisa de você: um valor de variável, uma aprovação na janela do Runner, um aparelho para conectar ou desbloquear, ou uma escolha entre opções. |
+| `session_run` | "Roda a Loja no emulador e me mostra os erros de rede." Ou: "Sobe a Loja de homologação no meu celular, com o Pagamentos local." | Entende o pedido como a pessoa disse (campo `say`): projeto, "com X ligado" (o projeto ligado, pela pasta dele), plataforma, "físico", "branch Y". Acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho (as palavras "físico" e "emulador" valem), instala o que falta, planeja, inicia e espera o app ficar pronto, por até 120 segundos (no máximo 240). Diz o que escolheu e por quê. Sem branch, roda a sua pasta com Live Reload. Se já há uma sessão igual em andamento, usa essa. Para e diz o que fazer quando precisa de você: um valor de variável, uma aprovação na janela do Runner, um aparelho para conectar ou desbloquear, ou uma escolha entre opções. |
 | `session_plan` | "Vê o que falta para rodar a Loja em desenvolvimento no Android, sem iniciar." | Verifica e devolve só as pendências, cada uma com a ação possível, os passos que a sessão executa e o `planDigest`, o código da verificação que o início exige. |
 | `session_start` | "Pode iniciar." (depois de um plano sem pendências) | Inicia com o `planDigest`. Aceita branch, tag ou SHA, aparelho, variante e `linkTo` (projetos ligados). Sem branch, roda a pasta do projeto como Live Reload; com branch, roda essa versão fixa, sem recarga, pelo mesmo caminho: o app do aparelho carrega as telas pelo Runner, que acompanha console, rede e tela. Para deixar o app no aparelho sem o Runner, use `app_install`. |
-| `session_stop` | "Para a sessão da Loja." | Para a sessão e limpa a cópia de trabalho. O estado em **Sessões** passa por **Parando** e **Parada**. |
+| `session_stop` | "Para a sessão da Loja." | Para a sessão e limpa a cópia de trabalho. O estado em **Sessões** passa por **Parando** e **Parada**. O emulador ou simulador que o Runner ligou para ela é desligado, se nenhuma outra sessão o usa. |
 | `session_verify` | "A sessão da Loja ficou em Não parou. Confere se ela realmente acabou." | Confere agora se os processos da sessão já terminaram. Se terminaram, ela passa a **Parada** e pode ser excluída. Nada é encerrado. |
 | `session_rerun` | "Roda de novo a última sessão, igualzinha." | Repete uma sessão que terminou, com as mesmas escolhas e uma verificação nova. Com uma sessão igual já em andamento, devolve ela. |
 | `sessions_list` | "Que sessões estão rodando?" | Lista as sessões com estado, versão (branch e commit), porta, aparelho, plataforma, app compilado, projetos ligados e o estado do Live Reload. |
@@ -107,7 +107,7 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 | Ferramenta | Você pede | O que o Claude faz |
 | --- | --- | --- |
 | `devices_list` | "Que aparelhos Android eu tenho aí?" | Lista conectados, emuladores que dá para ligar e emuladores sem imagem instalada, e diz se a tela aparece sem sessão. Um celular sem autorização aparece como não autorizado, e você libera no aparelho. |
-| `devices_boot` | "Liga o emulador, mas ainda não abre sessão." | Liga o emulador e espera ficar pronto, sem abrir sessão. Ele continua ligado depois da sessão. |
+| `devices_boot` | "Liga o emulador, mas ainda não abre sessão." | Liga o emulador e espera ficar pronto, sem abrir sessão. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. |
 | `devices_create` | "Cria um emulador Pixel 8 com Android 15." | Cria o aparelho com o modelo e o sistema que `devices_list` com `models: true` oferece (com o tamanho de tela, quando a ferramenta informa), e devolve o id dele. Ele aparece na lista com `created: true` e já serve numa sessão. Sem Android instalado, a resposta diz o que instalar. |
 | `devices_delete` | "Apaga o emulador que você criou." | Apaga um aparelho virtual que o Runner criou, desligado; nunca os seus. |
 | `device_open_outside` | "Abre o Simulador numa janela." | Abre o aparelho virtual da sessão numa janela própria, e a imagem no Runner continua. O emulador Android reinicia com janela e o app é instalado de novo, então só com `restart: true`, depois de você concordar. |
@@ -194,11 +194,28 @@ A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. E
 
 Na web, capturar e gravar vídeo não vêm do Runner: o Claude usa `device_observe` com a captura anexada e `session_screenshot`. No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
 
+#### Pedir de qualquer jeito, liberar espaço e manter o Runner
+
+| Ferramenta | Você pede | O que o Claude faz |
+| --- | --- | --- |
+| `runner_ask` | "Quanto espaço o Runner ocupa?", "Limpa o espaço dos apps antigos.", "Para a sessão da Loja.", "Toca em Entrar.", "A porta 4200 está ocupada, libera.", "Atualiza o Runner." | A entrada única: recebe só o pedido, nas suas palavras (`say`), escolhe a ferramenta certa e executa, dizendo o que entendeu. Se faltar algo ou o pedido couber em duas ferramentas, responde com a pergunta e as opções reais (sessões, projetos, aparelhos, categorias de limpeza) e a resposta seguinte só completa. |
+| `cache_estimate` | "Quanto espaço o Runner ocupa?" | Mostra o que o Runner ocupa por categoria (dependências, Node, Android, registros, cópias do Live Reload e apps antigos) e quanto dá para liberar agora. |
+| `cache_prune` | "Libera o espaço dos apps antigos e das dependências." | Apaga as categorias pedidas, as mesmas de **Ajustes**, **Liberar espaço**. Sem dizer quais, pergunta com a lista. Pede o seu **Permitir** na janela antes. Sessões em andamento e cópias com alterações suas ficam. |
+| `session_remove` | "Apaga a sessão parada." | Tira da lista sessões que já pararam, com logs, capturas e gravações. Nunca uma em execução. Pede o seu **Permitir**. |
+| `port_free` | "A porta 4200 está ocupada, libera." | Encerra o programa que ocupa a porta, dizendo o nome dele na janela. Se a porta é de uma sessão do Runner, diz qual para parar; a do próprio Runner, do adb e dos emuladores ele recusa. Pede o seu **Permitir**. |
+| `project_add` | "Cadastra o projeto da pasta ~/projetos/loja." | Cadastra a pasta, que só é lida. |
+| `project_remove` | "Tira o Pagamentos do Runner." | Tira o projeto da lista; a pasta não é apagada. Pede o seu **Permitir**. |
+| `contract_read` | "Mostra a configuração da Loja." | Lê o `.mobile-runner.json`, o que ele oferece e um rascunho quando o projeto ainda não tem arquivo. |
+| `contract_save` | "Salva essa configuração na Loja." | Grava o `.mobile-runner.json`, validado como a tela valida, só na branch da pasta. Pede o seu **Permitir**. |
+| `project_variables` | "Quais variáveis faltam na Loja em homologação?" | Diz quais variáveis o projeto pede e quais faltam, só os nomes. Quem preenche é você, na aba **Variáveis**. |
+| `runner_update` | "Atualiza o Runner." | Confere, prepara e espera a versão nova ficar pronta, e troca só com o seu **Permitir** e sem sessão em andamento. O Runner reabre sozinho. |
+| `session_share` | "Compartilha a sessão da Loja na rede." | Abre a sessão web para outros aparelhos da sua rede por um link que expira, só com o seu **Permitir**; fecha quando pedir. |
+
 ### O que você vê quando o Claude age
 
 - Em **Logs**, o botão **Agentes** deixa só o que o Claude fez: cada ação que muda algo, em português, como `Tocou em "Entrar"`. A linha marca **falhou** quando não deu certo, e, ao abrir, mostra **Deu certo** ou **Não deu certo** com a duração. Toque e digitação seus na tela do aparelho não entram. O texto que o Claude digita nunca aparece nessa linha.
 - Na imagem do aparelho, o ponto ou o elemento que o Claude tocou ganha um contorno por cerca de 1 segundo.
-- Para desinstalar, limpar dados, restaurar permissões ou aceitar as licenças do Android SDK, o Runner abre um diálogo com o que será feito e onde, e os botões **Permitir** e **Cancelar**. Nada roda antes do seu **Permitir**, e o Claude não tem como responder ao diálogo por conta própria: se você cancela, ele não apaga nem instala nada.
+- Para desinstalar, limpar dados, restaurar permissões, aceitar as licenças do Android SDK, liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner ou compartilhar uma sessão, o Runner abre um diálogo com o que será feito e onde, e os botões **Permitir** e **Cancelar**. Nada roda antes do seu **Permitir**, e o Claude não tem como responder ao diálogo por conta própria: se você cancela, ele não apaga, instala nem muda nada.
 <!--mac-->
 - No iPhone, uma linha sob a barra da sessão diz quando o controle está sendo preparado (na primeira vez leva alguns minutos), quando está limitado, quando usa o iPhone Mirroring (só toca e lê o texto da tela) e, no iPhone de verdade, que o agente aceita comandos de quem estiver na mesma rede Wi-Fi, sem senha, enquanto o controle está ativo. Sem nada a avisar, a linha não aparece. Com mais de uma equipe de assinatura no Mac, **Ajustes** deixa escolher a que o Runner usa para o iPhone.
 - O agente de controle do iPhone para quando a sessão acaba, falha ou o Runner fecha. No aparelho ele aceita comandos de quem alcançar a porta dele, por isso o Runner avisa sempre enquanto o controle do iPhone de verdade está ativo, com cabo ou sem.
@@ -206,7 +223,7 @@ Na web, capturar e gravar vídeo não vêm do Runner: o Claude usa `device_obser
 
 ### O que o Claude não faz
 
-- Decidir o que é seu. Cadastrar ou remover projeto, editar o `.mobile-runner.json`, informar valores de variáveis, token e certificado, liberar espaço, encerrar o processo que ocupa uma porta, remover sessões, compartilhar uma sessão por QR e atualizar o Runner ficam com você, em telas do Runner. Quando um passo do Claude para num deles, a ferramenta diz qual.
+- Decidir o que é seu. Informar valores de variáveis, token e certificado, mudar os **Ajustes** (registro npm, certificado, hosts permitidos) e conectar ou liberar o próprio Claude ficam só com você, em telas do Runner. O que apaga ou muda a máquina (liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner, compartilhar uma sessão) o Claude pede e você libera no diálogo. Quando um passo do Claude para num deles, a ferramenta diz qual.
 - Ler seus segredos. Nenhuma ferramenta entrega os valores das variáveis nem o token do registro npm. Os logs do Runner e do build saem com segredos mascarados.
 - Esconder os dados do app em teste. O console do app e as requisições dele vêm completos, sem máscara, e podem conter tokens, cookies e até a senha que o app enviou num login. O mesmo vale para `logs.txt` e para as requisições dentro da pasta de evidências. Revise antes de compartilhar.
 - Digitar em telas do sistema, como a senha do próprio aparelho. Essa o Claude pede para você digitar.
@@ -414,3 +431,6 @@ No Mac, o Simulator do iPhone também grava e captura.
 - [Instalar o app no aparelho](instalar-no-aparelho.md): a instalação sem sessão que o Claude também faz.
 - [Gerenciar sessões](sessoes-e-aparelhos.md): os logs que o Claude lê.
 - [Exemplos de projetos](exemplos-de-projetos.md): os projetos que o Claude pode rodar.
+
+**Pedido informal.** 
+Qualquer pedido pode ir em `say`, nas suas palavras, em português ou inglês, sem acento e do jeito informal: `runner_ask` aceita tudo e escolhe a ferramenta, e cada ferramenta também lê `say` e diz o que entendeu; campos preenchidos valem por cima da frase e a resposta avisa quando os dois divergem. Nenhuma ferramenta devolve erro por causa de como o pedido foi escrito. Campos em português ou com outro nome (`projeto`, `sessao`, `ligados`, `text`), números e sim ou não escritos como texto, `linkTo` como um nome só, "navegador" no lugar de `web`, projeto e sessão pelo nome ou por parte do id: tudo é entendido, e a resposta diz o que foi lido de outro jeito. Sem `session`, vale a única sessão em execução (a resposta diz qual); com mais de uma, a resposta lista as sessões. Quando falta algo ou há mais de uma opção, a resposta é uma pergunta com as opções reais, guarda o que já foi entendido, e a chamada seguinte só acrescenta o que faltou. Quando o Claude declara que sabe perguntar (`elicitation` do MCP), a pergunta com opções chega a você como uma escolha na própria conversa. Uma ação que apaga nunca roda por palavra solta: sem clareza o Claude pergunta, e mesmo com clareza o Runner pede o seu **Permitir**. Erro continua só para falha de verdade: aparelho desconectado, compilação que quebrou.

@@ -22,7 +22,7 @@ import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { dependenciesCached, dependencyKey } from '../infrastructure/deps-cache.mjs';
 import { withDependencyKeyCache } from '../infrastructure/dependency-key-cache.mjs';
 import { loadConfigurationContract, requiredFields } from '../infrastructure/config-contracts.mjs';
-import { resolveConfiguration, missingRunProfileFields } from './configuration.mjs';
+import { resolveConfiguration } from './configuration.mjs';
 import { cachedIndex, resolveNode } from '../infrastructure/node-runtime.mjs';
 import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, pingRegistry, projectRegistryConfig, vaultTokenApplies } from '../infrastructure/registry.mjs';
 import { resolveCliSecrets } from '../infrastructure/secrets.mjs';
@@ -541,20 +541,10 @@ export async function planSession(input, options = {}) {
     });
     const values = Object.fromEntries(fields.filter(field => Object.hasOwn(configuration.values, field.key))
       .map(field => [field.key, configuration.values[field.key]]));
-    const missingRequired = runProfile
-      ? missingRunProfileFields({ fields, values })
-      : fields.filter(field => !field.optional && !(typeof values[field.key] === 'string' && values[field.key].length)).map(field => field.key);
-    evidence.missingConfig = missingRequired;
     const key = await getPlanDigestKey(root);
     evidence.configDigest = computeConfigDigest(contract, fields, values, runProfile, key);
     evidence.configParts = configDigestParts(contract, fields, values, runProfile, key);
-    const [firstMissing] = missingRequired;
-    // A value without content never stops the session: the app starts without it and the person is told what that means.
-    if (firstMissing) {
-      return { ...issue('CONFIG_MISSING', `${missingRequired.length > 1 ? `Faltam ${missingRequired.length} valores (${missingRequired.join(', ')})` : `Falta o valor de ${firstMissing}`} no ambiente ${selection.stage}: o app sobe sem ${missingRequired.length > 1 ? 'eles' : 'ele'} e o que depende ${missingRequired.length > 1 ? 'deles' : 'dele'} não funciona. Informe em Variáveis.`, 'warn'),
-        action: { kind: 'open-variables', repositoryId: repository.id, environment: selection.stage, key: firstMissing, label: 'Informar valor' } };
-    }
-    // An empty optional variable is the project's declared normal: no warning.
+    // A variable the person did not fill in here is not sent: the project's own definition (scripts, its .env, gradle.properties) stands, so nothing is missing.
     return { status: 'ok', quiet: true, message: 'Configuração do ambiente pronta.' };
   });
 
@@ -809,6 +799,6 @@ export async function planSession(input, options = {}) {
   const ready = items.every(item => ['ok', 'warn'].includes(item.status)) &&
     proven.commitSha && proven.dependencyKey && proven.configDigest;
   if (!ready) return { status: items.some(item => item.status === 'blocked') ? 'BLOCKED' : 'INCOMPLETE',
-    items: described, planDigest: null, evidence: proven, ...shownVersion, running, missingConfig: evidence.missingConfig ?? [], pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
-  return { status: 'READY', items: described, planDigest: computeSessionPlanDigest(input, proven), evidence: proven, ...shownVersion, running, missingConfig: evidence.missingConfig ?? [], pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
+    items: described, planDigest: null, evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
+  return { status: 'READY', items: described, planDigest: computeSessionPlanDigest(input, proven), evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
 }

@@ -118,8 +118,8 @@ test('parar só pergunta quando outro app usa a sessão: diz quem fica sem ela e
   try {
     await open(runner.page, 'Ligado a Carrinho');
     await runner.page.getByTestId('session-stop').click();
-    const dialog = runner.page.getByRole('dialog', { name: 'Parar esta sessão?' });
-    await expect(dialog).toContainText('Loja fica sem Portal.');
+    const dialog = runner.page.getByRole('dialog', { name: /^Parar / });
+    await expect(dialog).toContainText('Loja está usando Portal desta sessão');
     await expect(dialog.getByRole('checkbox', { name: 'Parar também Carrinho' })).toBeChecked();
     await dialog.getByRole('button', { name: 'Só parar' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: FIRST, alsoStop: [PROVIDER] });
@@ -151,16 +151,19 @@ test('cada projeto ligado tem o seletor Seu código / Endereço publicado: troca
   } finally { await runner.close(); }
 });
 
-test('parar o projeto usado por apps oferece Parar e o app usa o endereço publicado (todos os apps listados) ou Só parar', async () => {
+test('parar o projeto usado por apps oferece Parar e o apps passam ao publicado (todos listados) ou Só parar', async () => {
   const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal'), name('loja', 'Loja')], sessions: [
     session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }, { id: SECOND, repositoryId: 'loja' }] }),
     session(FIRST, 'portal', { links: [link] }), session(SECOND, 'loja', { links: [link] })] });
   try {
+    await runner.page.setViewportSize({ width: 420, height: 700 });
     await open(runner.page, 'Usado por');
     await runner.page.getByTestId('session-stop').click();
-    const dialog = runner.page.getByRole('dialog', { name: 'Parar esta sessão?' });
+    const dialog = runner.page.getByRole('dialog', { name: /^Parar / });
     await expect(dialog.getByRole('button', { name: 'Só parar' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Parar e Portal, Loja usam o endereço publicado' }).click();
+    await expect(dialog).toContainText('Portal e Loja estão usando Carrinho desta sessão. Escolha como eles continuam.');
+    expect(await dialog.evaluate(node => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth; })).toBe(true);
+    await dialog.getByRole('button', { name: 'Parar e usar Carrinho publicado' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: PROVIDER });
     expect((await runner.relinkCalls()).map(call => [call.sessionId, call.repositoryId, call.source]).sort()).toEqual([[FIRST, 'carrinho', 'published'], [SECOND, 'carrinho', 'published']]);
   } finally { await runner.close(); }

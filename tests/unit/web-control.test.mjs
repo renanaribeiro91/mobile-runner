@@ -4,11 +4,11 @@ import { fitWindow, handleWebCommand, webMethods } from '../../electron/web-cont
 import { createWebCommandBridge } from '../../src/infrastructure/control/web-command-bridge.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
-const ask = (message, { attached = true, sendCommand = async () => ({ ok: 1 }), present = true } = {}) => {
+const ask = (message, { attached = true, sendCommand = async () => ({ ok: 1 }), present = true, wait = 0 } = {}) => {
   const answers = [];
   const sent = [];
   const debuggerOf = { isAttached: () => attached, sendCommand: async (method, params) => { sent.push([method, params]); return sendCommand(method, params); } };
-  const handled = handleWebCommand(message, { open: () => present ? { webContents: { debugger: debuggerOf } } : null, core: { postMessage: answer => answers.push(answer) } });
+  const handled = handleWebCommand(message, { open: () => present ? { webContents: { debugger: debuggerOf } } : null, core: { postMessage: answer => answers.push(answer) }, controlWaitMs: wait });
   return { handled, answers, sent, settle: () => new Promise(resolve => setImmediate(resolve)) };
 };
 const command = (method, params, extra = {}) => ({ id: 'c1', channel: 'web.command', payload: { sessionId: SESSION, method, ...(params ? { params } : {}), ...extra } });
@@ -48,8 +48,7 @@ test('parâmetros e identificador mal formados são recusados antes de tocar no 
 });
 
 test('sem janela ou sem depurador responde indisponível; falha do navegador vira WEB_COMMAND_FAILED com a mensagem', async () => {
-  assert.equal(ask(command('Page.reload'), { present: false }).answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
-  assert.equal(ask(command('Page.reload'), { attached: false }).answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
+  for (const options of [{ present: false }, { attached: false }]) { const gone = ask(command('Page.reload'), options); await gone.settle(); assert.equal(gone.answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE'); }
   const seen = ask(command('Runtime.evaluate', { expression: '1' }), { sendCommand: async () => { throw new Error('Cannot find context with specified id'); } });
   await seen.settle();
   assert.deepEqual(seen.answers[0], { channel: 'web.result', id: 'c1', ok: false, error: { code: 'WEB_COMMAND_FAILED', message: 'Cannot find context with specified id' } });
@@ -120,4 +119,29 @@ test('ler um valor da página (a posição, o endereço) também não abre a jan
   handleWebCommand({ id: 'c2', channel: 'web.command', payload: { sessionId: SESSION, method: 'Runtime.evaluate', params: { expression: '1' }, peek: true } },
     { open: id => { opened.push(id); return null; }, peek: () => null, core: { postMessage: answer => answers.push(answer) } });
   assert.deepEqual([opened.length, answers[0].error.code], [0, 'WEB_CONTROL_UNAVAILABLE']);
+});
+
+test('janela que ainda carrega ou refaz o depurador ganha um instante antes de o controle ser dado como indisponível', async () => {
+  const answers = [];
+  let attached = false;
+  const debuggerOf = { isAttached: () => attached, sendCommand: async () => ({ ok: 1 }) };
+  handleWebCommand(command('Page.reload'), { open: () => ({ webContents: { debugger: debuggerOf } }), core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 2000 });
+  setTimeout(() => { attached = true; }, 200);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.deepEqual(answers, [{ channel: 'web.result', id: 'c1', ok: true, value: { ok: 1 } }]);
+});
+
+test('Runner.contentSize e Runner.window esperam a janela que acabou de abrir, em vez de seguir para o depurador', async () => {
+  for (const [method, params, check] of [['Runner.contentSize', undefined, answer => answer.value?.width === 1280], ['Runner.window', { mode: 'maximize' }, answer => answer.ok === true]]) {
+    const answers = []; let opened = 0;
+    const open = () => { opened += 1; return opened < 3 ? { webContents: {} } : { ...fakeWindow(), getContentSize: () => [1280, 828], webContents: {} }; };
+    assert.equal(handleWebCommand(command(method, params), { open, core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 2000 }), true);
+    for (let turn = 0; turn < 100 && !answers.length; turn += 1) await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(answers.length, 1, method);
+    assert.ok(check(answers[0]), `${method}: ${JSON.stringify(answers[0])}`);
+  }
+  const answers = [];
+  handleWebCommand(command('Runner.contentSize'), { open: () => ({ webContents: {} }), core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 60 });
+  for (let turn = 0; turn < 50 && !answers.length; turn += 1) await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
 });

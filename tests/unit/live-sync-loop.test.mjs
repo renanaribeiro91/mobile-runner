@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { startLiveSync } from '../../src/infrastructure/live-sync.mjs';
 import { fixture } from '../helpers.mjs';
@@ -62,4 +62,40 @@ test('um diretório removido e recriado igual (troca de branch) volta a ser copi
   await writeFile(path.join(source, 'dir/a.ts'), 'um');
   await live.reconcile('dir/a.ts');
   assert.equal(await readFile(path.join(session, 'workspace/dir/a.ts'), 'utf8'), 'um');
+});
+
+test('o package.json que a pasta já tinha alterado ao começar não pede reinício; só uma edição depois, sim', async t => {
+  const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
+  await mkdir(source, { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
+  await writeFile(path.join(source, 'package.json'), '{"dep":"2.6.2"}');
+  const issues = [];
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
+  t.after(() => live.stop());
+  await live.reconcile('package.json');
+  await writeFile(path.join(source, 'package.json'), '{"dep":"2.6.2"}');
+  await wait(400); await live.flush();
+  assert.deepEqual(issues, []);
+  await writeFile(path.join(source, 'package.json'), '{"dep":"2.7.0"}');
+  await wait(400); await live.flush();
+  assert.deepEqual(issues.map(item => [item.eventCode, item.relative]), [['LIVE_RESTART_REQUIRED', 'package.json']]);
+});
+
+test('pasta ios em symlink não impede o Live Reload de começar, e o config gerado dentro de ios/ e android/ só pede reinício quando muda', async t => {
+  const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
+  await mkdir(path.join(source, 'real-ios/App/App'), { recursive: true }); await mkdir(path.join(source, 'android/app/src/main/assets'), { recursive: true });
+  await symlink(path.join(source, 'real-ios'), path.join(source, 'ios'));
+  await mkdir(path.join(session, 'workspace'), { recursive: true });
+  const nested = 'android/app/src/main/assets/capacitor.config.json';
+  await writeFile(path.join(source, nested), '{"a":1}');
+  const issues = [];
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
+  t.after(() => live.stop());
+  await live.reconcile(nested);
+  assert.deepEqual(issues, [], 'o conteúdo do começo da sessão é a linha de base');
+  await writeFile(path.join(source, nested), '{"a":1}');
+  await live.reconcile(nested);
+  assert.deepEqual(issues, []);
+  await writeFile(path.join(source, nested), '{"a":2}');
+  await live.reconcile(nested);
+  assert.deepEqual(issues.map(item => [item.eventCode, item.relative]), [['LIVE_RESTART_REQUIRED', nested]]);
 });

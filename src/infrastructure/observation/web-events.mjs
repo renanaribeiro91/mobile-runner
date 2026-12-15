@@ -4,8 +4,9 @@ const text = value => typeof value === 'string' ? value : '';
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 
 /** Where the line came from and the structured values, as the page reported them. */
+const SERVICE_WORKER = /(?:^|[\/.-])(?:ngsw(?:-worker)?|service-?worker|sw|workbox[\w.-]*)\.js$|^\s*\[?(?:service ?worker|ngsw|sw)\b/i;
 const detailOf = event => {
-  const detail = { ...(Array.isArray(event.args) && event.args.length ? { args: event.args } : {}), ...(Array.isArray(event.stack) && event.stack.length ? { stack: event.stack } : {}),
+  const detail = { ...(event.kind !== 'http' && (SERVICE_WORKER.test(String(event.url ?? '').split(/[?#]/)[0]) || SERVICE_WORKER.test(text(event.text))) ? { serviceWorker: true } : {}), ...(Array.isArray(event.args) && event.args.length ? { args: event.args } : {}), ...(Array.isArray(event.stack) && event.stack.length ? { stack: event.stack } : {}),
     ...(typeof event.url === 'string' && event.url ? { url: event.url } : {}), ...(Number.isInteger(event.line) ? { line: event.line } : {}) };
   return Object.keys(detail).length ? { detail } : {};
 };
@@ -52,8 +53,8 @@ export function observedLog(event) {
     // The line is a summary: method, status, path with query and time. The full address, headers and bodies live in the request record.
     const size = finite(event.size) ?? bodyBuffer(event.responseBody)?.length;
     return { channel: 'http', severity: failed || (status ?? 0) >= 500 ? 'error' : (status ?? 0) >= 400 ? 'warn' : 'info',
-      message: `${method} ${outcome} ${requestPath(event.url)}${duration === undefined ? '' : ` · ${Math.round(duration)} ms`}`,
-      detail: { method, host: new URL(event.url).host, ...(status === undefined ? {} : { status }), ...(failed ? { failed } : {}), ...(size ? { size } : {}) } };
+      message: `${method} ${outcome} ${requestPath(event.url)}${duration === undefined ? '' : ` · ${Math.round(duration)} ms`}${event.viaServiceWorker ? ' · via service worker' : ''}`,
+      detail: { method, host: new URL(event.url).host, ...(event.viaServiceWorker ? { viaServiceWorker: true } : {}), ...(status === undefined ? {} : { status }), ...(failed ? { failed } : {}), ...(size ? { size } : {}) } };
   }
   if (event.kind === 'navigation') {
     const address = cleanUrl(event.url);
@@ -68,7 +69,7 @@ export function requestRecord(event) {
   return { method: METHODS.has(event.method) ? event.method : 'OTHER', url: String(event.url), status: finite(event.status), durationMs: finite(event.durationMs),
     failed: event.failed === true, errorText: typeof event.errorText === 'string' ? event.errorText : undefined,
     requestHeaders: headers(event.requestHeaders), responseHeaders: headers(event.responseHeaders), mimeType: typeof event.mimeType === 'string' ? event.mimeType : undefined,
-    bodiesNotStored: typeof event.bodiesNotStored === 'string' ? event.bodiesNotStored : undefined };
+    bodiesNotStored: typeof event.bodiesNotStored === 'string' ? event.bodiesNotStored : undefined, ...(event.viaServiceWorker === true ? { viaServiceWorker: true } : {}) };
 }
 
 /** A body as the window sent it: text, or base64 for what is not text. */

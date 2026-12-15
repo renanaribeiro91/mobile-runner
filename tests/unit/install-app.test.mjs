@@ -454,3 +454,33 @@ test('registro antigo sem versão continua sem versão: o arquivo no caminho pod
   assert.deepEqual(events, [], 'e nada é anunciado');
   assert.equal(JSON.parse(await readFile(path.join(root, 'installs.json'), 'utf8'))[0].source.version, undefined);
 });
+
+test('instalação limpa: app de desenvolvimento com o mesmo id é desinstalado; loja e release só com a confirmação; outro ambiente fica', async () => {
+  const { removeDebugInstall } = await import('../../src/infrastructure/native/devices.mjs');
+  const run = (installed, dump) => { const calls = []; return { calls, exec: async (_adb, args) => { calls.push(args.slice(2).join(' ')); if (args.includes('path')) { if (!installed) throw new Error('none'); return 'package:/data/app/base.apk'; } if (args.includes('dumpsys')) return dump; return ''; } }; };
+  const debug = 'Package [br.com.exemplo.app.dsv]\n  installerPackageName=null\n  pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]';
+  const absent = run(false, '');
+  assert.deepEqual(await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: absent.exec }), { reinstalled: false });
+  assert.deepEqual(absent.calls, ['shell pm path br.com.exemplo.app.dsv']);
+  const dev = run(true, debug);
+  assert.deepEqual(await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: dev.exec }), { reinstalled: true });
+  assert.ok(dev.calls.includes('uninstall br.com.exemplo.app.dsv'), 'só o id exato do app gerado');
+  assert.ok(!dev.calls.some(call => /\bbr\.com\.exemplo\.app\b(?!\.dsv)/.test(call)), 'o app de outro ambiente não é tocado');
+  const work = run(true, debug);
+  assert.equal((await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', { id: 10 }, { exec: work.exec })).reinstalled, true);
+  assert.ok(work.calls.includes('shell pm uninstall --user 10 br.com.exemplo.app.dsv'));
+  const store = debug.replace('installerPackageName=null', 'installerPackageName=com.android.vending');
+  const release = 'installerPackageName=null\n  pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]';
+  for (const [dump, source] of [[store, 'store'], [release, 'release']]) {
+    const asked = [];
+    const refused = run(true, dump);
+    assert.deepEqual(await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: refused.exec, confirm: async request => { asked.push(request); return false; } }), { reinstalled: false, kept: source });
+    assert.deepEqual(asked, [{ appId: 'br.com.exemplo.app.dsv', device: 'R58M', source }]);
+    assert.ok(!refused.calls.some(call => /uninstall/.test(call)), 'sem confirmação, os dados reais da pessoa não são apagados');
+    const silent = run(true, dump);
+    assert.equal((await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: silent.exec })).kept, source, 'sem quem confirme, também não apaga');
+    const allowed = run(true, dump);
+    assert.equal((await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: allowed.exec, confirm: async () => true })).reinstalled, true);
+    assert.ok(allowed.calls.includes('uninstall br.com.exemplo.app.dsv'));
+  }
+});

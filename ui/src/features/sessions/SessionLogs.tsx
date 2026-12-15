@@ -81,13 +81,13 @@ function Cells({ log, needle, net, count = log.count ?? 1 }: { log: LogEvent; ne
     <span className="log-origin"><OriginIcon origin={log.channel} />{shortChannelLabels[log.channel]}</span>
     {http ? <>
       <b className="log-method col-method">{http.method}</b>
-      <span className="log-message"><span className="log-text"><Highlight text={http.path} needle={needle} /><span className="log-query"><Highlight text={http.query} needle={needle} /></span></span>{log.detail?.host && <span className="log-host">{log.detail.host}</span>}</span>
+      <span className="log-message"><span className="log-text"><Highlight text={http.path} needle={needle} /><span className="log-query"><Highlight text={http.query} needle={needle} /></span></span>{log.detail?.host && <span className="log-host">{log.detail.host}</span>}{log.detail?.viaServiceWorker && <span className="log-host">via service worker</span>}</span>
       <span className="log-num log-status" data-tone={statusTone(http.status)}>{http.status}</span>
       <span className="log-num col-ms">{http.ms}</span>
       <span className="log-num col-size">{log.detail?.size !== undefined && bytes(log.detail.size)}</span>
     </> : <>
       {net && <span className="col-method" />}
-      <span className={net ? 'log-message log-wide' : 'log-message'}><span className="log-text"><Highlight text={text.first} needle={needle} /></span>{text.more > 0 && <span className="log-more">+{text.more} {text.more === 1 ? 'linha' : 'linhas'}</span>}
+      <span className={net ? 'log-message log-wide' : 'log-message'}><span className="log-text"><Highlight text={text.first} needle={needle} /></span>{text.more > 0 && <span className="log-more">+{text.more} {text.more === 1 ? 'linha' : 'linhas'}</span>}{log.detail?.serviceWorker && <span className="log-host">service worker</span>}
         {net && count > 1 && <span className="log-count">×{count}</span>}{net && log.channel === 'activity' && log.detail?.ok === false && <span className="log-status" data-tone="fail">falhou</span>}</span>
       {!net && <span className="log-meta">{count > 1 && <span className="log-count">×{count}</span>}{log.channel === 'activity' && log.detail?.ok === false && <span className="log-status" data-tone="fail">falhou</span>}</span>}
     </>}
@@ -321,6 +321,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         {first.channel !== 'http' && <pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre>}
         {first.channel === 'http' && first.id && <RequestDetail sessionId={sessionId} id={first.id} onLoad={setLoaded} />}
         {first.channel === 'activity' && first.detail && <span className="log-activity" data-testid="activity-detail">{[first.detail.ok === false ? 'Não deu certo' : 'Deu certo', first.detail.ms !== undefined && `${first.detail.ms} ms`].filter(Boolean).join(' · ')}</span>}
+        {first.detail?.times && <span className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</span>}
         {first.detail?.args && <ValueTree args={first.detail.args} />}
         {first.detail && first.channel !== 'activity' && <StackTrace detail={first.detail} />}
         {members.length > 1 && <ol className="log-occurrences" aria-label={`${members.length} ocorrências`}>{members.map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}

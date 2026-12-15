@@ -2,11 +2,23 @@
 
 O servidor MCP (`src/mcp.mjs`) fala com o núcleo pelo socket local `agent.sock`, que aceita só os canais abaixo (`src/infrastructure/agent-socket.mjs`), validados pelos esquemas da janela (`electron/ipc-schemas.mjs`). Para o uso, veja [Usar com o Claude](../guias/claude.md); para os canais da janela, o [IPC](ipc.md).
 
-O Claude inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho fixo que o Runner reescreve a cada versão; as pastas de `<dataDir>/runtime` ficam só com a versão atual e a anterior. No `initialize`, o servidor devolve `instructions` curtas: usar `session_run` com as palavras da pessoa e seguir com as ferramentas de tela, captura e logs.
+O Claude inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho fixo que o Runner reescreve a cada versão; as pastas de `<dataDir>/runtime` ficam só com a versão atual e a anterior. No `initialize`, o servidor devolve `instructions` curtas: qualquer pedido pode ir em `say`, `runner_ask` aceita tudo, e a pergunta com opções se responde chamando de novo; depois, `session_run` e as ferramentas de tela, captura e logs.
+
+## Entrada única e `say` em toda ferramenta
+
+`runner_ask` recebe só `say` (e `confirm`, para repetir uma ação aprovada) e roteia para a ferramenta certa (`src/mcp-ask.mjs`). As palavras vivem num lugar só, `src/domain/intents.mjs`: a tabela `INTENTS` diz, por ferramenta, as palavras que a pedem (em português e inglês, sem acento) e o que a frase dá a ela (`hears`); `route` escolhe a ferramenta mais específica e devolve `many` quando duas empatam. O roteamento é por palavras, sem modelo: pedido que não casa com nada responde com exemplos, e empate vira pergunta ("limpa o cache" pode ser liberar espaço do Runner ou limpar os dados do app). Os nomes dos projetos só são lidos (`catalog.list`) quando as palavras sozinhas não bastam.
+
+Toda ferramenta traz `say` e o `prepare` de `src/mcp-tolerance.mjs` preenche com ele o que faltou (plataforma, ref, aparelho, ambiente, porta, caminho, endereço e os campos de cada ferramenta), acha projeto e sessão pelas palavras e responde `Entendi da frase: …`. Os campos estruturados valem por cima e, quando divergem da frase, a resposta diz. `session_run`, `session_logs`, `inspector_storage`, `inspector_sources` e `device_environment` leem `say` por conta própria.
+
+Quando falta algo ou há mais de uma opção, a resposta é uma pergunta comum (sem `isError`) com as opções reais. O servidor guarda o que entendeu por conexão (10 minutos): a chamada seguinte de `runner_ask` só com a resposta ("a dos pagamentos", "os apps antigos") completa o pedido; um pedido novo e claro ignora a pergunta aberta. Se o cliente declara `elicitation` no `initialize` (MCP 2025-06-18), a pergunta com 2 a 25 opções vai por `elicitation/create` com um campo `enum` e `enumNames`; quem recusa ou cancela recebe a pergunta como resposta, e o cliente que não declara só recebe a resposta.
+
+Um nome nunca é escolhido por semelhança parcial: sessão, aparelho, variante, projeto ligado e ambiente só valem quando o texto casa com clareza (inteiro, por palavras inteiras ou por uma palavra que só um candidato tem); fora disso a resposta pergunta com as opções reais. Entender um nome não tem efeito colateral: nada liga aparelho. Lista vazia onde falta escolha (`items` de `cache_prune`) é falta, não "tudo", e número fora da faixa de um identificador (porta, linha, status) é pergunta; só durações e contagens são trazidas para a faixa.
+
+Ação que apaga ou muda a máquina sempre passa pelo sim da pessoa na janela (`CONFIRMATION_REQUIRED`, igual a `device_app` e `app_install` com arquivo): a primeira chamada devolve o código, a pessoa permite, e a mesma chamada com `confirm` igual ao código age. O código vale para o mesmo pedido, dura 2 minutos e se gasta no primeiro uso.
 
 ## Ferramentas
 
-`session_run` é a primeira: recebe projeto (id, nome ou pasta, inteiro ou em parte), plataforma e, se a pessoa disse, ambiente, `ref`, aparelho (id, parte do nome, "físico", "emulador" ou "simulador") e projetos ligados (`linkTo`). Resolve cada termo por id, nome inteiro (id, nome ou pasta do checkout), palavras inteiras e, por último, trecho único; com mais de uma opção, devolve os candidatos e para. Ambiente omitido é o único ou o de desenvolvimento. Instala o que o Runner instala, planeja, inicia e espera o app ficar pronto (padrão 120 segundos, até 240; aviso no plano não impede), usando os canais `catalog.list`, `session.options`, `devices.list`, `devices.boot`, `doctor.install`, `session.plan`, `session.start` e `session.list`. Para e diz o que fazer quando o passo é da pessoa (valores, aprovação na janela, aparelho a conectar) ou exige decidir parar outra sessão. Se ainda sobe, `session` sozinho continua a espera; app só compilado, sem aparelho, é dito como tal.
+`session_run` é a primeira: recebe o pedido nas palavras da pessoa em `say` ("loja com pagamentos ligado, iphone físico, branch x"; os campos estruturados valem por cima) ou projeto (id, nome ou pasta, inteiro ou em parte), plataforma e, se a pessoa disse, ambiente, `ref`, aparelho (id, parte do nome, "físico", "emulador" ou "simulador") e projetos ligados (`linkTo`). Resolve cada termo por id, nome inteiro (id, nome ou pasta do checkout), palavras inteiras e, por último, trecho único; com mais de uma opção, devolve os candidatos e para. Ambiente omitido é o único ou o de desenvolvimento. Instala o que o Runner instala, planeja, inicia e espera o app ficar pronto (padrão 120 segundos, até 240; aviso no plano não impede), usando os canais `catalog.list`, `session.options`, `devices.list`, `devices.boot`, `doctor.install`, `session.plan`, `session.start` e `session.list`. Para e diz o que fazer quando o passo é da pessoa (valores, aprovação na janela, aparelho a conectar) ou exige decidir parar outra sessão. Se ainda sobe, `session` sozinho continua a espera; app só compilado, sem aparelho, é dito como tal.
 
 `device_environment` com `kind: environment` e `op: viewport` (só na web) troca o tamanho, a densidade (DPR), o toque e o user agent da página por um aparelho do catálogo (`preset`, ex.: `iphone-17`, `pixel-10`, `ipad-air-11`), por `width` e `height` ou por ambos (o que vier vale por cima do preset), com `scale` ou `fit` para o zoom, sem recarregar; `viewport_reset` volta ao navegador normal. Nenhuma das duas mexe na janela: só a escolha **Janela inteira** da barra de tamanho maximiza a janela do navegador, e sair dela a devolve ao tamanho anterior. O catálogo é `src/contracts/device-presets.json`; a janela usa a mesma operação na barra de tamanho da sessão Web.
 
@@ -16,9 +28,13 @@ O inspetor da sessão também é do agente, nas três plataformas (o iPhone lê 
 
 **Palavras da pessoa.** `device_environment`, `inspector_storage`, `inspector_sources` e `session_logs` aceitam `say`, o pedido em português ou inglês, sem acento e sem sintaxe técnica: "deixa sem internet", "internet lenta", "volta a rede", "fonte grande", "gira a tela", "abre o link https://…", "estou em São Paulo", "limpa os dados do app", "mostra o localStorage", "o que tem no banco", "o que deu erro", "as chamadas que falharam", "o log nativo", "põe um breakpoint na linha 40 do app.js", "continua", "roda isso no app: document.title". `evaluate` de `inspector_sources` roda JavaScript na página do app, com o mesmo nível de confiança de `device_act`: o agente já age na página como a pessoa. Vários pedidos num `say` rodam em ordem e a resposta diz o que foi aplicado e o que falhou, com o motivo. Pedido ambíguo ou desconhecido devolve as opções reais, nunca erro mudo. Em sessão de navegador "o que tem no banco" responde com o IndexedDB. O painel **Ambiente** da janela e essas ferramentas usam as mesmas operações do catálogo (`src/domain/device-ops.mjs`); `tests/unit/environment-panel.test.mjs` falha se uma ação do painel não tiver ferramenta.
 
-Toda ferramenta traz as anotações do MCP (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`). Só `device_app`, `device_environment`, `devices_delete` e `session_stop` são destrutivas, porque apagam dados do aparelho, o aparelho virtual criado pelo Runner ou a cópia de trabalho da sessão.
+Toda ferramenta traz as anotações do MCP (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint: false`). São destrutivas (`destructiveHint`) `device_app`, `device_environment`, `devices_delete`, `session_stop`, `cache_prune`, `session_remove`, `port_free`, `project_remove`, `contract_save` e `runner_ask`, porque apagam dados do aparelho, o aparelho virtual criado pelo Runner, a cópia de trabalho da sessão, dados do Runner, sessões, o programa de uma porta, um projeto da lista ou o arquivo de configuração, ou chegam a elas. `cache_estimate`, `contract_read` e `project_variables` só leem.
 
 Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.summary` existem só para o agente.
+
+## Pedido informal
+
+Antes de qualquer ferramenta rodar (`src/mcp-tolerance.mjs`), os argumentos são lidos com tolerância: nomes de campo em português ou sinônimos (`projeto`, `sessao`, `ligados`, `text` para `say`), tipos coagidos quando o sentido é claro (`"120"`, `"sim"`, `linkTo` como texto ou lista de textos), valores de enum por palavra (`navegador`, `iphone`), projeto por id, nome, pasta ou parte (`src/domain/resolution.mjs`, a mesma regra de `session_run`), aparelho por "físico", "emulador" ou nome, e sessão por id, começo do id ou nome do projeto; sem `session`, a única sessão em execução. O `say` de `session_run` é lido por `src/domain/run-words.mjs`. O que não dá para usar, o que falta e o que tem mais de uma opção voltam como resposta comum (não `isError`) com a pergunta e as opções do Runner; `isError` fica para falhas reais.
 
 ## Canais
 
@@ -33,21 +49,40 @@ Os que a janela também usa têm o mesmo significado; `devices.boot` e `logs.sum
 | `devices.boot` | Só do agente: liga um emulador ou simulador (a mesma função que o início da sessão usa) e devolve `{ id, name, state }`. |
 | `install.check`, `install.run`, `install.list`, `install.cancel` | Instalar sem sessão. `app_install` começa a instalar uma Branch (`project`, `environment`, `platform`, `ref`) ou um arquivo (`file` e `device`) e devolve na hora o id da instalação, sem esperar o fim; o app fica completo e independente do Runner (diferente de `session_start` com `ref`, em que o app carrega as telas pelo Runner e a sessão é acompanhada), e a compatibilidade com o aparelho é conferida antes. `app_install_status` consulta uma instalação (`operation`) ou todas e, com `cancel`, cancela a que ainda não chegou ao aparelho. A janela e o agente usam os mesmos canais. |
 | `logs.summary` | Só do agente: contagens e os eventos que decidem o próximo passo sobre todo o período filtrado (mesmos filtros de `logs.query`, sem `limit`). |
+| `cache.estimate`, `cache.prune` | Liberar espaço, os mesmos canais da tela. `cache_prune` leva `groups` das categorias (`CLEANUP_ITEMS` em `src/domain/disk-groups.mjs`, as mesmas da janela) e pede aprovação (`op: cache_prune`). |
+| `session.remove`, `process.stopPortOwner`, `catalog.remove`, `contract.save`, `session.share`, `update.apply` | Pedem aprovação da pessoa quando vêm do agente (`remove_sessions`, `stop_port`, `remove_project`, `save_contract`, `share_session`, `apply_update`). Do agente, `process.stopPortOwner` leva só `port`: o núcleo acha o programa, mostra o nome na janela e, se a porta é de uma sessão do Runner, devolve o id dela; a porta do próprio Runner, do programa que o abriu, do adb (5037) e dos emuladores (5554 a 5585) responde `PORT_OWNER_PROTECTED`. A aprovação de `remove_sessions` mostra os nomes das sessões. `session.share` só pede aprovação ao abrir. |
+| `catalog.add`, `contract.read`, `secrets.status`, `install.remove` | Cadastrar a pasta de um projeto, ler o contrato, ver os nomes das variáveis (nunca os valores) e tirar uma instalação da lista. |
+| `update.check`, `update.prepare`, `update.apply`, `update.status` | Atualizar o Runner. `update.status` só existe para o agente: devolve a etapa da preparação (`starting`, `download`, …, `ready` ou `failed` com `code`), a mesma que a janela recebe por `update.progress`. |
 
 As mudanças do agente numa sessão (`device.act`, `device.operate`, `session.capture`, `session.record`, `session.evidence`, `session.stop`) gravam uma linha `activity` no log da sessão.
 
-## Lista das 41 ferramentas
+## O que fica só com a pessoa
+
+Canais da janela que o agente não alcança, e por quê:
+
+| Canais | Motivo |
+| --- | --- |
+| `secrets.set`, `secrets.reveal`, `secrets.importEnv`, `secrets.exportEnv` | Valores de variáveis e segredos ficam fora do agente. `project_variables` mostra só o nome e se está preenchida, e a pessoa preenche na aba **Variáveis**. |
+| `settings.get`, `settings.set` | Registro npm, certificado e hosts permitidos mudam o que o Runner baixa e acessa: só a pessoa, em **Ajustes**. |
+| `agents.status`, `agents.connect`, `agents.disconnect`, `agents.access`, `agents.grant`, `agents.watch`, `agents.activity` | É a própria conexão e as permissões do Claude com o Runner: o agente não se autoriza. |
+| `device.approve` | É o sim da pessoa; não existe no socket do agente. |
+| `inspector.open`, `inspector.close`, `inspector.pause`, `inspector.pick` | Estado visual do inspetor e seleção com o ponteiro na janela; o agente usa `inspector_dom`, `inspector_sources` e as outras. |
+| `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
+| `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
+
+## Lista das 53 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o Claude](../guias/claude.md).
 
 | Ferramenta | Para que serve |
 | --- | --- |
+| `runner_ask` | Entrada única: o pedido nas palavras da pessoa vai para a ferramenta certa; faltando algo, responde com a pergunta e as opções reais. |
 | `session_run` | Roda um app pelas palavras da pessoa: acha projeto e ligados, instala o que falta, inicia e espera o app. |
 | `session_plan` | Mostra as pendências e devolve o `planDigest` que o início exige. |
 | `session_start` | Inicia a sessão com o `planDigest`. |
-| `session_stop` | Para a sessão e limpa a cópia de trabalho. |
+| `session_stop` | Para a sessão e limpa a cópia de trabalho. Desliga o emulador ou simulador que o Runner ligou para ela, se nenhuma outra sessão o usa; aparelho que já estava ligado e aparelho físico ficam como estavam. |
 | `session_verify` | Confere se os processos de uma sessão que não confirmou a parada já terminaram. |
-| `session_link` | Troca, numa sessão que roda, a ligação com um projeto entre `local` (o código dele) e `published` (o endereço publicado): só o servidor do app reinicia, na mesma sessão. Acha o projeto pelas palavras da pessoa ("usa o publicado do saúde"). A sessão do projeto ligado continua rodando. |
+| `session_link` | Troca, numa sessão que roda, a ligação com um projeto entre `local` (o código dele) e `published` (o endereço publicado): só o servidor do app reinicia, na mesma sessão. Acha o projeto pelas palavras da pessoa ("usa o publicado do pagamentos"). A sessão do projeto ligado continua rodando. |
 | `session_rerun` | Roda de novo uma sessão encerrada, com as mesmas escolhas. Com uma sessão igual já em andamento, devolve ela (`existing: true`, com uma nota), como `session_run`. |
 | `sessions_list` | Lista as sessões, com tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
 | `session_summary` | Resume a sessão: estado, contagens, erros do console e requisições com falha. |
@@ -83,3 +118,14 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `inspector_sources` | Usa o depurador do DevTools (não há aba Fontes na janela): scripts, breakpoints, passos e avaliação. |
 | `inspector_performance` | Mede memória, DOM, listeners e tempo em scripts e layout. |
 | `inspector_store` | Lê ações e estados do NgRx ou Redux, com o que cada ação mudou. |
+| `cache_estimate` | Quanto o Runner ocupa por categoria e quanto dá para liberar agora. |
+| `cache_prune` | Libera espaço das categorias escolhidas, com aprovação da pessoa. |
+| `session_remove` | Exclui sessões paradas da lista (nunca uma em execução), com aprovação. |
+| `port_free` | Encerra o programa que ocupa uma porta (ou diz qual sessão a usa), com aprovação. |
+| `project_add` | Cadastra a pasta de um projeto; a pasta só é lida. |
+| `project_remove` | Tira um projeto da lista, com aprovação; a pasta fica. |
+| `contract_read` | Lê o `.mobile-runner.json` de uma versão, com o rascunho se ainda não há arquivo. |
+| `contract_save` | Grava o `.mobile-runner.json`, validado como a tela valida, com aprovação. |
+| `project_variables` | Quais variáveis o projeto pede e quais faltam (só nomes). |
+| `runner_update` | Confere, prepara e troca a versão do Runner, com aprovação e sem sessão em andamento. |
+| `session_share` | Abre ou fecha o compartilhamento de uma sessão web na rede, com aprovação ao abrir. |

@@ -1,0 +1,43 @@
+// @ts-check
+/** Finding the thing a person named, the same way for projects, environments, variants, devices and sessions. */
+
+export const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+export const words = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+/** @typedef {{ id: string, name?: string, folder?: string }} Named */
+export const label = (/** @type {Named} */ item) => item.name && item.name !== item.id ? `${item.id} (${item.name})` : item.id;
+export const optionList = (/** @type {Named[]} */ items) => items.map(label).join('; ');
+const aliases = (/** @type {Named} */ item) => [item.id, item.name, item.folder].filter(Boolean);
+const hasWords = (/** @type {string[]} */ haystack, /** @type {string[]} */ needle) => needle.length > 0 && haystack.some((_, start) => needle.every((word, index) => haystack[start + index] === word));
+
+/**
+ * Exact id, whole name (id, display name or checkout folder), whole words, then part of a name.
+ * @param {string} term @param {Named[]} items
+ * @returns {{ item: Named } | { many: Named[] } | { none: true }}
+ */
+export function resolveTerm(term, items) {
+  const key = fold(term);
+  const termWords = words(term);
+  if (!key) return { none: true };
+  const stages = [
+    (/** @type {Named} */ item) => item.id === term,
+    (/** @type {Named} */ item) => aliases(item).some(alias => fold(alias) === key),
+    (/** @type {Named} */ item) => aliases(item).some(alias => hasWords(words(alias), termWords)),
+    (/** @type {Named} */ item) => aliases(item).some(alias => fold(alias).includes(key)),
+  ];
+  for (const matches of stages) {
+    const found = items.filter(matches);
+    if (found.length === 1) return { item: found[0] };
+    if (found.length > 1) return { many: found };
+  }
+  return { none: true };
+}
+
+const GENERIC = new Set(['app', 'apps', 'aplicativo', 'projeto', 'sessao', 'session', 'runner']);
+
+/** The item a longer phrase names by a whole word only that item has ("loja" among "Loja Móvel" and "Pagamentos"); a word two items share, or two items named, finds nothing: asking is better than guessing. @param {string} phrase @param {Named[]} items */
+export function bestMatch(phrase, items) {
+  const said = new Set(words(phrase));
+  const tokens = items.map(item => new Set(aliases(item).flatMap(alias => words(alias)).filter(word => !GENERIC.has(word))));
+  const named = items.filter((_, index) => [...tokens[index]].some(word => said.has(word) && tokens.every((other, again) => again === index || !other.has(word))));
+  return named.length === 1 ? named[0] : null;
+}

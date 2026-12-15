@@ -55,7 +55,7 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
     const request = ++latest.current;
     setFailure('');
     try {
-      const plan = await call<{ items?: PlanItem[]; missingConfig?: string[] }>('session.plan', { repositoryId: repository.id, stage, platform, variant, ...selection, ...(fresh ? { fresh: true } : {}) });
+      const plan = await call<{ items?: PlanItem[] }>('session.plan', { repositoryId: repository.id, stage, platform, variant, ...selection, ...(fresh ? { fresh: true } : {}) });
       if (request !== latest.current) return;
       const items = plan.items ?? [];
       // The Ajustes button shows once, on the first item whose fix lives there; a registry that does not answer needs the network, not Ajustes.
@@ -79,7 +79,6 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
             : item.id === 'stage' ? <button type="button" onClick={() => onConfigure({ tab: 'config' })}>{targetLabels.config}</button>
             : undefined };
       });
-      for (const key of plan.missingConfig ?? []) next.push({ key: `config-${key}`, title: `Falta a variável ${key}`, status: 'warn', detail: '', action: <button type="button" onClick={() => onConfigure({ tab: 'values', stage, key })}>Informar valor</button> });
       setUnverified(items.filter(item => item.status === 'pending').length);
       setRows(next);
     } catch (error) { if (request === latest.current) setFailure(messageFor(errorOf(error).code)); }

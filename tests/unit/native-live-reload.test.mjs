@@ -47,7 +47,16 @@ test('iPhone por IPv6 navega do link de entrada para o app sem abrir o Safari', 
 test('build de Live Reload manda o console do app para o log nativo, lido sem o Inspetor Web', async t => {
   const work = await project(t, { 'ios/App/App/capacitor.config.json': '{"ios":{"loggingBehavior":"none","scheme":"App"}}', 'ios/App/App/Info.plist': '<plist><dict></dict>\n</plist>\n' });
   await pointAppAtDevServer({ work, platform: 'ios', url: 'http://192.168.0.5:14200/__share/abc' });
-  assert.deepEqual(JSON.parse(await readFile(path.join(work, 'ios/App/App/capacitor.config.json'), 'utf8')).ios, { loggingBehavior: 'debug', scheme: 'App' });
+  assert.deepEqual(JSON.parse(await readFile(path.join(work, 'ios/App/App/capacitor.config.json'), 'utf8')).ios, { loggingBehavior: 'debug', scheme: 'App', webContentsDebuggingEnabled: true });
+});
+
+test('a tela do app aceita depuração na cópia da sessão mesmo que o projeto a desligue', async t => {
+  for (const platform of ['android', 'ios']) {
+    const file = platform === 'android' ? 'android/app/src/main/assets/capacitor.config.json' : 'ios/App/App/capacitor.config.json';
+    const work = await project(t, { [file]: JSON.stringify({ [platform]: { webContentsDebuggingEnabled: false, scheme: 'App' } }), ...(platform === 'ios' ? { 'ios/App/App/Info.plist': '<plist><dict></dict>\n</plist>\n' } : { 'android/app/src/main/AndroidManifest.xml': '<manifest><application></application></manifest>' }) });
+    await pointAppAtDevServer({ work, platform, url: 'http://192.168.0.5:14200/__share/abc' });
+    assert.equal(JSON.parse(await readFile(path.join(work, file), 'utf8'))[platform].webContentsDebuggingEnabled, true, platform);
+  }
 });
 
 test('endereço público nunca entra no app', async t => {

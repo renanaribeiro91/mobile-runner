@@ -6,11 +6,11 @@ import { PassThrough } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { writeFileSync } from 'node:fs';
+import { constants, writeFileSync } from 'node:fs';
 import { access, chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { androidAbi, installAndroidEmulator, installAndroidSdk, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk, installStatus, installWebDriverAgent, wdaSourceDir, WDA_VERSION } from '../../src/infrastructure/toolchain-install.mjs';
+import { androidAbi, installAndroidEmulator, installAndroidSdk, updateCommandLineTools, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk, installStatus, installWebDriverAgent, wdaSourceDir, WDA_VERSION } from '../../src/infrastructure/toolchain-install.mjs';
 import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
 
 const sha = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
@@ -130,6 +130,33 @@ test('Android SDK: cmdline-tools já instaladas não baixam de novo; parâmetros
   assert.equal(archives(), before);
   await assert.rejects(installAndroidSdk(sdkOptions(root, { buildTools: '../36' })), { code: 'CONFIG_INVALID' });
   await assert.rejects(installAndroidSdk(sdkOptions(root, { apiLevel: '36' })), { code: 'CONFIG_INVALID' });
+});
+
+test('Atualizar as ferramentas de linha de comando: só elas entram no SDK da pessoa, sem termos, sem pacotes, e as que ela já tem em pasta numerada bastam para o resto', async t => {
+  const root = await fixture(t);
+  const requested = serve(t, await sdkRoutes(root));
+  const sdk = path.join(root, 'sdk');
+  await mkdir(path.join(sdk, 'platform-tools'), { recursive: true });
+  await writeFile(path.join(sdk, 'platform-tools/adb'), 'adb');
+  const result = await updateCommandLineTools(sdkOptions(root, { acceptLicenses: undefined, sdk }));
+  assert.deepEqual(result, { id: 'android-cmdline-tools', home: sdk });
+  assert.ok(await exists(path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager')));
+  assert.equal(await exists(path.join(sdk, 'sdkmanager-calls')), false, 'nenhum pacote foi pedido nem licença aceita');
+  assert.equal(await readFile(path.join(sdk, 'platform-tools/adb'), 'utf8'), 'adb', 'o resto do SDK fica como estava');
+  assert.equal(requested.filter(name => name.endsWith('.zip')).length, 1);
+});
+
+test('Android SDK: o sdkmanager numerado do Android Studio é usado e as Command-line Tools não são baixadas de novo', async t => {
+  const root = await fixture(t);
+  const requested = serve(t, await sdkRoutes(root));
+  const sdk = path.join(root, 'sdk');
+  const manager = path.join(sdk, 'cmdline-tools/16.0/bin/sdkmanager');
+  await mkdir(path.dirname(manager), { recursive: true });
+  await writeFile(manager, script('for arg in "$@"; do case "$arg" in --sdk_root=*) sdk="${arg#--sdk_root=}";; esac; done\necho "$*" >> "$sdk/numbered-calls"\nfor arg in "$@"; do case "$arg" in --*) ;; *) mkdir -p "$sdk/$(echo "$arg" | tr ";" "/")";; esac; done'));
+  await chmod(manager, 0o755);
+  await installAndroidSdk(sdkOptions(root));
+  assert.equal(requested.filter(name => name.endsWith('.zip')).length, 0);
+  assert.match(await readFile(path.join(sdk, 'numbered-calls'), 'utf8'), /platform-tools/);
 });
 
 async function fakeBundle(root, body) {
@@ -667,4 +694,32 @@ test('sdkmanager antigo baixa em .temp: os .zip de lá contam no progresso, a c�
   await installAndroidSdk(sdkOptions(root, { pollMs: 20, onProgress: event => { events.push(event); if (event.step === 'packages' && event.receivedBytes >= 3000) release(sdk); } }));
   const received = events.filter(event => event.step === 'packages' && event.receivedBytes !== undefined).map(event => event.receivedBytes);
   assert.equal(Math.max(...received), 3000, 'o .zip conta uma vez; o descompactado não');
+});
+
+const xcbeautifyOptions = (root, extra = {}) => ({ root: path.join(root, 'toolchains'), dir: path.join(root, 'toolchains/xcbeautify'), platform: 'darwin', allowLoopbackHttp: true, env: {}, retryDelayMs: 1, url: 'http://127.0.0.1/xcbeautify.zip', ...extra });
+
+test('xcbeautify: baixa a versão fixada, confere o SHA-256, instala em toolchains e não baixa de novo', async t => {
+  const { installXcbeautify } = await import('../../src/infrastructure/toolchain-install.mjs');
+  const root = await fixture(t);
+  await pack(root, 'xcb', { 'release/xcbeautify': script('cat') });
+  // The release zip lists only the file, no folder entry.
+  await promisify(execFile)(await resolveBinary('tar'), ['-cf', path.join(root, 'xcb-file.tar'), '-C', path.join(root, 'src-xcb'), 'release/xcbeautify']);
+  const archive = await readFile(path.join(root, 'xcb-file.tar'));
+  const requested = serve(t, { '/xcbeautify.zip': archive });
+  const binary = await installXcbeautify(xcbeautifyOptions(root, { sha256: sha('sha256', archive) }));
+  assert.match(binary, /xcbeautify\/3\.2\.1\/xcbeautify$/);
+  await access(binary, constants.X_OK);
+  assert.equal(await installXcbeautify(xcbeautifyOptions(root, { sha256: sha('sha256', archive) })), binary);
+  assert.equal(requested.length, 1);
+});
+
+test('xcbeautify: sem rede, pacote adulterado ou fora do Mac resolve nulo, sem erro e sem nada instalado', async t => {
+  const { installXcbeautify } = await import('../../src/infrastructure/toolchain-install.mjs');
+  const root = await fixture(t);
+  const archive = await pack(root, 'xcb', { 'release/xcbeautify': script('cat') });
+  serve(t, { '/xcbeautify.zip': archive });
+  assert.equal(await installXcbeautify(xcbeautifyOptions(root)), null, 'o SHA-256 fixado não confere');
+  assert.equal(await installXcbeautify(xcbeautifyOptions(root, { url: 'http://127.0.0.1/ausente.zip' })), null);
+  assert.equal(await installXcbeautify(xcbeautifyOptions(root, { platform: 'linux' })), null);
+  assert.equal(await exists(path.join(root, 'toolchains/xcbeautify')), false);
 });

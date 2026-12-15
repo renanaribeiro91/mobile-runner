@@ -55,7 +55,7 @@ Qual modo escolher:
 ### Iniciar e conferir
 
 1. Clique em **Iniciar sessão**. Resultado esperado: o botão mostra **Verificando…**. Sem pendências, a sessão começa e **Sessões** abre.
-2. Se a lista **Verificações** aparecer, leia cada linha. Resultado esperado: **Falta** impede a sessão, e **Atenção** avisa e deixa iniciar. Os botões da linha resolvem o problema: **Informar valor** abre a variável, **Abrir Ajustes** leva às ferramentas e **Parar sessão** ou **Encerrar processo** libera uma porta ocupada. As verificações sem problema ficam recolhidas em "1 verificação ok" ou, com mais de uma, em "N verificações ok", onde N é a quantidade.
+2. Se a lista **Verificações** aparecer, leia cada linha. Resultado esperado: **Falta** impede a sessão, e **Atenção** avisa e deixa iniciar. Os botões da linha resolvem o problema: **Abrir Ajustes** leva às ferramentas e **Parar sessão** ou **Encerrar processo** libera uma porta ocupada. As verificações sem problema ficam recolhidas em "1 verificação ok" ou, com mais de uma, em "N verificações ok", onde N é a quantidade.
 
 ### Acompanhar e usar
 
@@ -119,7 +119,7 @@ Algo mudou no projeto entre a verificação e o início, por exemplo o arquivo `
 
 ### A tela abre em branco ou com erro
 
-O estado mostra “A tela do app deu erro ao carregar.” com o botão **Ver erros**, que deixa só os erros nos logs. Se houver variáveis vazias, a mensagem lista quais. Preencha-as na aba **Variáveis** do projeto, no mesmo ambiente da sessão, e inicie de novo.
+O estado mostra “A tela do app deu erro ao carregar.” com o botão **Ver erros**, que deixa só os erros nos logs.
 
 ### A porta está ocupada
 

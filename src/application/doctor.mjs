@@ -23,6 +23,8 @@ import { nodeMirror } from '../infrastructure/node-runtime.mjs';
 import { hasIosRuntime, javaBinary, refreshToolSearchDirs, toolSearchDirs, windowsChildEnv } from '../infrastructure/toolchains.mjs';
 import { detectSystemProxy } from '../infrastructure/network/system-proxy.mjs';
 import { caFile } from '../infrastructure/tls/corporate-ca.mjs';
+import { findSdkManager } from '../infrastructure/native/sdkmanager.mjs';
+import { withLoginEnv } from '../infrastructure/native/login-env.mjs';
 import { diskVerdict, isPublicRegistryHost, registryFailure, registryWhat, whatOf } from '../domain/check-copy.mjs';
 
 const exec = promisify(execFile);
@@ -42,6 +44,7 @@ const macFixes = {
   git: 'Use o botão desta linha: o Mac abre o instalador da Apple e o Runner confere de novo ao terminar.',
   jdk: 'Use o botão desta linha: o Runner instala o Java que o projeto pede.',
   sdk: 'Use o botão desta linha: o Runner instala o Android SDK.',
+  'sdk-tools': 'Use o botão Atualizar: o Runner adiciona as ferramentas de linha de comando ao seu Android SDK, sem mexer no resto.',
   adb: 'Use o botão desta linha: o Runner instala o Android SDK com a ferramenta de aparelhos.',
   emulator: 'Use o botão desta linha: o Runner instala o emulador e cria o aparelho virtual.',
   xcode: 'Instale o Xcode pela App Store, abra-o uma vez e aceite os termos.',
@@ -115,12 +118,20 @@ export async function detectXcode(probe = probeXcode) {
   return { id: 'xcode', status: 'missing', code: 'PREREQ_MISSING', message: errorMessages[XCODE_PROBLEMS[/** @type {{ reason: 'MISSING' | 'NOT_SELECTED' | 'LICENSE' }} */ (result).reason]], fix: macFix('xcode') };
 }
 
+/**
+ * The Android SDK check from what each SDK the Runner uses (the person's own and the one it installs) has: adb and an sdkmanager of any kind. An SDK with adb
+ * and no Command-line Tools (Android Studio does not always install them) is usable: it only gets a notice and an update, never a block.
+ * @param {{ adb: boolean, manager: boolean, home: boolean }[]} sdks
+ */
+export function sdkItem(sdks) {
+  if (sdks.some(sdk => sdk.adb && sdk.manager)) return { id: 'sdk', status: 'ok', message: 'Android SDK encontrado.', fix: macFix('sdk') };
+  if (sdks.some(sdk => sdk.adb)) return { id: 'sdk', status: 'warn', code: 'SDK_TOOLS_OUTDATED', message: 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.', fix: macFix('sdk-tools') };
+  return { id: 'sdk', status: 'missing', code: 'PREREQ_MISSING', message: sdks.some(sdk => sdk.home) ? 'O Android SDK está incompleto.' : 'O Android SDK não foi encontrado.', fix: macFix('sdk') };
+}
+
 async function macSdk() {
-  // Every SDK the Runner uses (the person's own and the one it installs), as native builds and devices do.
-  const complete = await Promise.all(androidSdks().map(home => Promise.all(['platform-tools/adb', 'cmdline-tools/latest/bin/sdkmanager'].map(file => access(path.join(home, file)))).then(() => true, () => false)));
-  if (complete.some(Boolean)) return { id: 'sdk', status: 'ok', message: 'Android SDK encontrado.', fix: macFix('sdk') };
-  const any = await Promise.all(androidSdks().map(home => access(home).then(() => true, () => false)));
-  return { id: 'sdk', status: 'missing', code: 'PREREQ_MISSING', message: any.some(Boolean) ? 'O Android SDK está incompleto.' : 'O Android SDK não foi encontrado.', fix: macFix('sdk') };
+  const has = file => access(file).then(() => true, () => false);
+  return sdkItem(await Promise.all(androidSdks(await withLoginEnv()).map(async home => ({ home: await has(home), adb: await has(path.join(home, 'platform-tools/adb')), manager: Boolean(await findSdkManager(home)) }))));
 }
 
 export function firewallItem({ state, blockAll = '', apps = '', execPath }) {
@@ -345,10 +356,10 @@ export function corporateProxyItem({ source, proxy, pac }) {
 /** What the screen shows for one check: its install link (none for a Java that is only slow) and the action text of this system. */
 export function presentItem(item) {
     // A Java that is only slow to answer is not missing: no install is offered for it, only checking again.
-    const link = item.code === 'JAVA_SLOW' ? null : prerequisiteLink(prerequisiteFor(item.id));
+    const link = item.code === 'JAVA_SLOW' ? null : prerequisiteLink(prerequisiteFor(item.code === 'SDK_TOOLS_OUTDATED' ? 'sdk-tools' : item.id));
     const withLink = link ? { ...item, prerequisite: link } : item;
     if (process.platform !== 'darwin') return { ...withLink, action: item.fix?.[process.platform] ?? '' };
-    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy'].includes(item.id) || item.code === 'JAVA_SLOW') && item.fix ? item.fix : macFix(item.id) };
+    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy'].includes(item.id) || ['JAVA_SLOW', 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
     return { ...adjusted, action: adjusted.fix.darwin };
 }
 

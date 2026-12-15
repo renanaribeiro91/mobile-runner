@@ -5,7 +5,7 @@ import { createInstaller } from './application/install-app.mjs';
 import { isActive as isActiveInstall } from './domain/install-operation.mjs';
 import { readInstallable } from './infrastructure/native/package-info.mjs';
 import * as nativeDevices from './infrastructure/native/devices.mjs';
-import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, startSimulatorView, captureScreen } from './infrastructure/native/devices.mjs';
+import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './infrastructure/native/devices.mjs';
 import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './infrastructure/native/virtual-devices.mjs';
 import { readReceipt } from './infrastructure/artifacts/collect.mjs';
 import { ownedPath } from './infrastructure/security/paths.mjs';
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSecretBridge } from './infrastructure/secret-bridge.mjs';
 import { installNodeRuntime } from './infrastructure/node-runtime.mjs';
-import { installStatus, installAndroidEmulator, installAndroidSdk, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk } from './infrastructure/toolchain-install.mjs';
+import { installStatus, installAndroidEmulator, installAndroidSdk, updateCommandLineTools, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk } from './infrastructure/toolchain-install.mjs';
 import { getSettings, onSettingsChanged, setSettings } from './infrastructure/settings.mjs';
 import { loadConfigurationContract, loadRepositoryManifest } from './infrastructure/config-contracts.mjs';
 import { exportEnvText, importEnvFile, resolveConfiguration } from './application/configuration.mjs';
@@ -29,8 +29,9 @@ import { createSessionCoordinator } from './application/start-session.mjs';
 import { navigatePage, readPage } from './application/page-navigation.mjs';
 import { currentLocation } from './application/device-location.mjs';
 import { createShares } from './application/share.mjs';
-import { stopPortOwner } from './application/port-conflict.mjs';
-import { randomUUID } from 'node:crypto';
+import { fixedPortConflict, protectedPortOwner, stopPortOwner } from './application/port-conflict.mjs';
+import { portOwner } from './infrastructure/process/port-owner.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { acquireRunnerLock } from './infrastructure/runner-lock.mjs';
 import { inspectRepositoryPath } from './application/inspect-projects.mjs';
@@ -60,6 +61,7 @@ import { chooseTeam, signingTeams } from './infrastructure/control/signing-team.
 import { createPortForward } from './infrastructure/control/usbmux-forward.mjs';
 import { startMjpegStream } from './infrastructure/control/mjpeg-stream.mjs';
 import { openDeviceStream, openNetworkPort } from './infrastructure/control/device-network.mjs';
+import { withLoginEnv } from './infrastructure/native/login-env.mjs';
 import { openDevicePort } from './infrastructure/observation/ios-device-socket.mjs';
 import { createDevicectlOps } from './infrastructure/control/ops-devicectl.mjs';
 import { createMirroring } from './infrastructure/control/mirroring.mjs';
@@ -98,6 +100,7 @@ async function installOutcome(key, identity) {
 const installers = {
   node: ({ version }, options) => installNodeRuntime(version, options),
   jdk: ({ version }, options) => installJdk(Number(version ?? 21), options),
+  'android-cmdline-tools': (_payload, options) => updateCommandLineTools(options),
   'android-sdk': ({ acceptLicenses, apiLevel, buildTools }, options) => installAndroidSdk({ acceptLicenses, apiLevel, buildTools, ...options }),
   'android-emulator': ({ acceptLicenses, apiLevel }, options) => installAndroidEmulator({ acceptLicenses, apiLevel, ...options }),
   cocoapods: ({ version }, options) => installCocoaPods({ version, ...options }),
@@ -106,13 +109,14 @@ const installers = {
 };
 // A project a session links is started like any other session, so it is listed and announces its changes.
 const inspectorDir = fileURLToPath(new URL('../dist/inspector/', import.meta.url));
-const coordinator = createSessionCoordinator({ secretBridge, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
+const confirmReplace = (request, signal) => actionApprovals.confirm({ op: 'replace_app', app: request.appId, device: request.deviceName ?? request.device, source: request.source }, { signal });
+const coordinator = createSessionCoordinator({ secretBridge, confirmReplace, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
     const report = await planSessionIntent(intent);
     if (report.status !== 'READY') throw Object.assign(new Error(), { code: report.items.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY' });
     return launchSession(intent, report.planDigest);
   } });
-const installer = createInstaller({ root: dataDir, devices: nativeDevices, readPackage: readInstallable, coordinator, plan: planSessionIntent, emit: message => process.parentPort.postMessage(message) });
+const installer = createInstaller({ confirmReplace, root: dataDir, devices: nativeDevices, readPackage: readInstallable, coordinator, plan: planSessionIntent, emit: message => process.parentPort.postMessage(message) });
 const shares = createShares();
 const evidence = createEvidence({ dataDir, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: id => controlOf(id).screenshot(), startRecording });
 const starts = new Map();
@@ -136,7 +140,7 @@ const controls = createControlRegistry({ open: sessionId => {
   return { close: () => adapters.close?.(), screen: adapters.screen, control: createDeviceControl({ platform: live.platform, log: event => activityLog(sessionId, event), ask, ...adapters }) };
 } });
 // The Android SDK terms are Google's: the window shows the request and only the person's yes lets an agent's install run sdkmanager --licenses.
-const licenseApprovals = createApprovals({ ask: request => process.parentPort.postMessage({ event: 'device.confirmation', payload: request }) });
+const actionApprovals = createApprovals({ ask: request => process.parentPort.postMessage({ event: 'device.confirmation', payload: request }) });
 void sweepCopies();
 const inspector = createInspector({ hub: createInspectorHub({ assetsDir: path.join(inspectorDir, 'ui') }), linkOf: inspectorLink,
   databasesOf: async sessionId => { const live = coordinator.get(sessionId); return live ? databasesFor({ platform: live.platform, device: live.device?.id, appId: live.artifact?.appId }) : undefined; }, openCopy });
@@ -253,6 +257,10 @@ const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => c
 // Holding the lock makes this core the only owner, so live sessions on disk are orphans.
 let agentSocket = null;
 let preparedUpdate = null;
+let updateState = { step: 'idle' };
+const sortedKey = list => [...list].sort().join(',');
+/** The name the window shows for a project, read without failing: a broken registration is still named, by its id. */
+const projectName = async id => (await listRepositories(dataDir, { withBroken: true }).catch(() => [])).find(entry => entry.id === id)?.manifest?.displayName ?? id;
 const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf }).catch(() => null); })
   .then(() => null, error => error);
 const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : fallback;
@@ -320,9 +328,10 @@ const emitSession = payload => {
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };
 const publicSession = session => ({ ...Object.fromEntries(
-  ['id', 'state', 'status', 'sequence', 'deviceRequests', 'deviceLastRequestAt', 'remoteRequests', 'createdAt', 'repositoryId', 'stage', 'stageName', 'emptyVariables', 'platform', 'variant', 'commitSha', 'commit', 'readiness', 'appReady', 'appInspector', 'appStatus', 'cleanup', 'port', 'pid', 'planDigest', 'links', 'sourceMode', 'ref', 'appVersion']
+  ['id', 'state', 'status', 'sequence', 'deviceRequests', 'deviceLastRequestAt', 'remoteRequests', 'createdAt', 'repositoryId', 'stage', 'stageName', 'platform', 'variant', 'commitSha', 'commit', 'readiness', 'appReady', 'appInspector', 'appStatus', 'cleanup', 'port', 'pid', 'planDigest', 'links', 'sourceMode', 'ref', 'appVersion']
     .filter(key => session[key] !== undefined).map(key => [key, session[key]]),
 ), ...(/^[A-Z][A-Z0-9_]{2,100}$/.test(session.reason ?? '') ? { reason: session.reason } : {}),
+  ...(typeof session.reasonDetail === 'string' ? { reasonDetail: session.reasonDetail.slice(0, 200) } : {}),
   ...(liveReloadOf(session) ? { liveReload: liveReloadOf(session) } : {}),
   ...(Array.isArray(session.appWarnings) ? { appWarnings: session.appWarnings.length } : {}),
   ...(session.artifact ? { artifact: { name: path.basename(session.artifact.file), kind: session.artifact.kind, sha256: session.artifact.sha256,
@@ -402,9 +411,7 @@ async function planSessionIntent(intent, options = {}) {
     throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
   }
   const commitSha = report.evidence?.commitSha;
-  // Config key names only; values never leave the core.
-  const missingConfig = (report.missingConfig ?? []).filter(key => /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key ?? ''));
-  return { status: report.status, items: report.items, planDigest: report.planDigest, missingConfig, pipeline: report.pipeline ?? null, ...(report.running ? { running: report.running } : {}),
+  return { status: report.status, items: report.items, planDigest: report.planDigest, pipeline: report.pipeline ?? null, ...(report.running ? { running: report.running } : {}),
     ...(typeof commitSha === 'string' && /^[a-f0-9]{40}([a-f0-9]{24})?$/.test(commitSha) ? { commitSha } : {}) };
 }
 
@@ -459,6 +466,9 @@ function failureOf(error) {
   return { code, ...(typeof error.details?.reason === 'string' ? { reason: error.details.reason.slice(0, 300) } : {}), ...(prerequisites.length ? { prerequisites } : {}), ...(code === 'PROJECT_CONTRACT_INVALID' && error.details?.problem ? { problem: contractProblemText(error.details) } : {}) };
 }
 
+// The terminal's own environment is read in the background once, so the first build or fetch finds it ready.
+void withLoginEnv();
+
 process.parentPort.on('message', async ({ data }) => {
   if (secretBridge.receive(data) || webBridge.receive(data)) return;
   const { id, channel, payload } = data;
@@ -477,9 +487,16 @@ async function handleRequest(channel, payload, by = 'person') {
     let result;
     if (channel === 'doctor.run') result = await execute('doctor', payload);
     else if (channel === 'session.remove') {
+      if (by === 'agent') {
+        const known = await listSessions(dataDir);
+        const sessions = await Promise.all(payload.sessionIds.map(async id => { const item = known.find(session => session.id === id); return item?.repositoryId ? `${await projectName(item.repositoryId)} (${item.platform})` : id; }));
+        actionApprovals.require(`remove_sessions:${sortedKey(payload.sessionIds)}`, payload.confirm, { op: 'remove_sessions', count: payload.sessionIds.length, sessions: sessions.slice(0, 8) });
+      }
       result = await removeSessionRecords(payload.sessionIds);
     }
-    else if (channel === 'cache.prune') { estimates.clear(); result = await (await import('./application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: installWorking, removeRecords: removeSessionRecords }); }
+    else if (channel === 'cache.prune') {
+      if (by === 'agent') actionApprovals.require(`cache_prune:${sortedKey(payload.groups)}`, payload.confirm, { op: 'cache_prune', groups: payload.groups });
+      estimates.clear(); result = await (await import('./application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: installWorking, removeRecords: removeSessionRecords }); }
     else if (channel === 'cache.estimate') result = await estimateCache(payload.groups);
     else if (channel === 'files.reveal') result = { path: await (await import('./application/reveal-path.mjs')).revealablePath(payload.path) };
     else if (channel === 'prerequisites.catalog') result = { prerequisites: await import('./application/prerequisite-catalog.mjs').then(({ prerequisiteCatalog, prerequisiteLink }) => prerequisiteCatalog.map(item => ({ ...item, installId: prerequisiteLink(item).installId }))) };
@@ -492,9 +509,9 @@ async function handleRequest(channel, payload, by = 'person') {
       } else if (payload.wait && installations.has(key)) result = await installOutcome(key, identity);
       else {
       let acceptLicenses = payload.acceptLicenses === true;
-      if (id.startsWith('android-')) {
+      if (id === 'android-sdk' || id === 'android-emulator') {
         // The license is the person's to accept: an agent gets it only with the code they granted in the window.
-        if (by === 'agent') { licenseApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' }); acceptLicenses = true; }
+        if (by === 'agent') { actionApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' }); acceptLicenses = true; }
         else if (!acceptLicenses) throw Object.assign(new Error(), { code: 'ANDROID_LICENSE_NOT_ACCEPTED' });
       }
       // One sdkmanager at a time on the managed SDK.
@@ -516,10 +533,16 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'projects.draft') result = await draftProjectContract(payload.path, { app: payload.app });
     else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./application/plan-session.mjs')).sessionOptions(dataDir, payload); }
     else if (channel === 'session.linkable') result = await (await import('./application/plan-session.mjs')).linkableProjects(dataDir, payload);
-    else if (channel === 'catalog.add') result = await addRepository(payload.path, dataDir, payload.app);
-    else if (channel === 'catalog.remove') { projectWatch.remove(payload.id); result = await removeRepository(payload.id); }
+    else if (channel === 'catalog.add') { result = await addRepository(payload.path, dataDir, payload.app); process.parentPort.postMessage({ event: 'catalog.changed', payload: { repositoryId: result.id } }); }
+    else if (channel === 'catalog.remove') {
+      if (by === 'agent') actionApprovals.require(`remove_project:${payload.id}`, payload.confirm, { op: 'remove_project', project: await projectName(payload.id) });
+      projectWatch.remove(payload.id); result = await removeRepository(payload.id);
+      if (result.removed) process.parentPort.postMessage({ event: 'catalog.changed', payload: { repositoryId: payload.id } }); }
     else if (channel === 'contract.read') { await watchProject(payload.repositoryId); result = await (await import('./application/contract-file.mjs')).readProjectContract(payload); }
-    else if (channel === 'contract.save') result = await (await import('./application/contract-file.mjs')).saveProjectContract(payload);
+    else if (channel === 'contract.save') {
+      if (by === 'agent') actionApprovals.require(`save_contract:${payload.repositoryId}:${createHash('sha256').update(JSON.stringify(payload.contract)).digest('hex')}`, payload.confirm, { op: 'save_contract', project: await projectName(payload.repositoryId) });
+      result = await (await import('./application/contract-file.mjs')).saveProjectContract(payload);
+    }
     else if (channel === 'git.branches') {
       const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);
       await watchProject(payload.repositoryId);
@@ -533,23 +556,10 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'devices.list') result = (await listTargets(payload.platform)).map(device => ({ ...device, view: viewOf({ platform: payload.platform, state: device.state, physical: device.physical }) }));
     // A device's screen with no session: the device is read from the list again (never from the window's say) and offers the screen only when its adapter does.
     else if (channel === 'device.view') {
-      const key = `view:${payload.device}`;
-      if (payload.action === 'stop') { stopScreen(key); result = { streaming: false }; }
-      else {
-        const target = (await listTargets(payload.platform)).find(device => device.id === payload.device);
-        const view = target ? viewOf({ platform: payload.platform, state: target.state, physical: target.physical }) : { available: false, reason: 'O aparelho não aparece mais na lista.' };
-        if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
-        if (payload.action === 'screenshot') result = { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
-        else {
-          stopScreen(key);
-          const emit = frame => {
-            if (frame.kind === 'end') screens.delete(key);
-            process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId: key, ...(frame.kind === 'meta' ? { ...frame, interactive: false } : frame) } });
-          };
-          screens.set(key, payload.platform === 'ios' ? await startSimulatorView(payload.device, emit) : await startScreenStream('android', payload.device, emit));
-          result = { streaming: true };
-        }
-      }
+      const target = (await listTargets(payload.platform)).find(device => device.id === payload.device);
+      const view = target ? viewOf({ platform: payload.platform, state: target.state, physical: target.physical }) : { available: false, reason: 'O aparelho não aparece mais na lista.' };
+      if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
+      result = { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
     }
     else if (channel === 'session.match') result = { running: await (await import('./application/plan-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
     else if (channel === 'install.check') result = await installer.check(payload);
@@ -559,7 +569,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'install.remove') result = await installer.remove(payload.operationIds);
     else if (channel === 'install.run') {
       // A file an agent names is the person's to allow: an app lands on the device only with the code they granted in the window.
-      if (by === 'agent' && payload.path) licenseApprovals.require(`install_file:${payload.device}:${payload.path}`, payload.confirm, { op: 'install_file', app: path.basename(payload.path), device: payload.device });
+      if (by === 'agent' && payload.path) actionApprovals.require(`install_file:${payload.device}:${payload.path}`, payload.confirm, { op: 'install_file', app: path.basename(payload.path), device: payload.device });
       const operation = await installer.create(payload.intent ? { intent: payload.intent } : { path: payload.path, device: payload.device, androidUser: payload.androidUser });
       result = { operationId: operation.id, operation };
     }
@@ -629,7 +639,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (payload.window) await webBridge.command(payload.sessionId, 'Runner.window', { mode: payload.window });
       result = await controlOf(payload.sessionId).operate('environment', payload.reset ? 'viewport_reset' : 'viewport', { params: payload.params }, { by }); }
     else if (channel === 'device.approve') {
-      const approvals = payload.sessionId ? controls.peek(payload.sessionId) : licenseApprovals;
+      const approvals = payload.sessionId ? controls.peek(payload.sessionId) : actionApprovals;
       if (!approvals) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
       result = payload.allow ? approvals.grant(payload.id) : approvals.deny(payload.id);
     }
@@ -672,8 +682,21 @@ async function handleRequest(channel, payload, by = 'person') {
       result = [...[...starting.values()].filter(accepted => !stored.some(session => session.id === accepted.id)), ...withLinkUsers(stored)];
     }
     else if (channel === 'session.share') {
+      if (by === 'agent' && payload.enabled) requireCondition(['RUNNING', 'APP_READY'].includes(coordinator.get(payload.sessionId)?.state), 'SESSION_NOT_LIVE');
+      if (by === 'agent' && payload.enabled) actionApprovals.require(`share_session:${payload.sessionId}`, payload.confirm, { op: 'share_session', project: await projectName(coordinator.get(payload.sessionId)?.repositoryId) });
       if (!payload.enabled) { await shares.stop(payload.sessionId); result = { sessionId: payload.sessionId, enabled: false }; }
       else result = { sessionId: payload.sessionId, enabled: true, ...await shares.start(coordinator.get(payload.sessionId), () => ['RUNNING', 'APP_READY'].includes(coordinator.get(payload.sessionId)?.state)) };
+    }
+    else if (channel === 'process.stopPortOwner' && by === 'agent') {
+      const owner = await portOwner(payload.port);
+      const conflict = owner ? await fixedPortConflict(dataDir, payload.port) : null;
+      if (!owner) result = { port: payload.port, free: true };
+      else if (conflict?.action?.kind === 'stop-session') result = { port: payload.port, session: conflict.action.sessionId, message: conflict.message };
+      else if (protectedPortOwner(payload.port, owner)) throw new RunnerError('PORT_OWNER_PROTECTED');
+      else {
+        actionApprovals.require(`stop_port:${payload.port}:${owner.pid}`, payload.confirm, { op: 'stop_port', port: payload.port, program: owner.name });
+        result = await stopPortOwner(payload.port, owner.pid);
+      }
     }
     else if (channel === 'process.stopPortOwner') result = await stopPortOwner(payload.port, payload.pid);
     else if (channel === 'session.relink') {
@@ -744,11 +767,15 @@ async function handleRequest(channel, payload, by = 'person') {
       const updates = await import('./application/updates.mjs');
       result = await updates.checkForUpdate({ install: await updates.readInstall() });
     }
+    else if (channel === 'update.status') result = updateState;
     else if (channel === 'update.prepare') {
       // Builds in the background; progress and the outcome arrive as update.progress events.
       const updates = await import('./application/updates.mjs');
       const install = await updates.readInstall(), { version } = payload;
-      const progress = value => process.parentPort.postMessage({ event: 'update.progress', payload: { version, ...value } });
+      // The same version already being prepared keeps going: asking again changes nothing and must not read as a busy failure.
+      if (updates.preparingNow(updateState, version)) return { version, status: 'started' };
+      updateState = { version, step: 'starting' };
+      const progress = value => { updateState = { version, ...value }; process.parentPort.postMessage({ event: 'update.progress', payload: { version, ...value } }); };
       void updates.prepareUpdate({ install, version, onProgress: value => { if (value.step !== 'ready') progress(value); } }).then(
         prepared => { preparedUpdate = prepared; progress({ step: 'ready' }); },
         error => progress({ step: 'failed', code: codeOf(error, 'UPDATE_PREPARE_FAILED') }));
@@ -759,7 +786,11 @@ async function handleRequest(channel, payload, by = 'person') {
       const updates = await import('./application/updates.mjs');
       const install = await updates.readInstall();
       const running = starts.size > 0 || (await listSessions(dataDir)).some(session => LIVE_STATES.has(session.state));
-      const progress = value => process.parentPort.postMessage({ event: 'update.progress', payload: value });
+      if (by === 'agent') {
+        requireCondition(preparedUpdate, 'UPDATE_NOT_PREPARED');
+        actionApprovals.require('apply_update', payload.confirm, { op: 'apply_update', version: updateState.version });
+      }
+      const progress = value => { updateState = { version: updateState.version, ...value }; process.parentPort.postMessage({ event: 'update.progress', payload: value }); };
       void updates.applyUpdate({ preparedApp: preparedUpdate?.preparedApp, install, running }).then(
         done => { preparedUpdate = null; progress({ step: 'applied', installedVersion: done.installedVersion }); },
         error => progress({ step: 'failed', code: codeOf(error, 'UPDATE_APPLY_FAILED') }));

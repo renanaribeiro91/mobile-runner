@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
 export type Frame = { function: string; url: string; line: number; column: number };
-export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number };
+export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number; viaServiceWorker?: boolean; serviceWorker?: boolean; times?: string[] };
 
 const OPEN_DEPTH = 2;
 const PREVIEW_KEYS = 4;

@@ -131,12 +131,12 @@ Os logs de sessão também são texto técnico por natureza, mas pertencem a uma
 Tudo que o projeto precisa para rodar e **não está no Git** é configuração, e mora num lugar só: a aba **Variáveis** da página do projeto. Não existe conceito solto de "arquivo que só existe no seu computador" numa caixa de texto à parte.
 
 A aba mostra o ambiente escolhido e, para ele:
-- **Variáveis que faltam** e **Variáveis configuradas** (recolhidas como "N configuradas"): a lista vem do que o projeto declara. **Informar valor** (ou **Trocar valor**) abre um campo de senha, limpo após salvar; o valor vai para o cofre do sistema.
+- **Variáveis sem valor** e **Variáveis configuradas** (recolhidas como "N configuradas"): a lista vem do que o projeto declara. Preencher no Runner sobrescreve o que o projeto define; sem valor, vale o do projeto. **Informar valor** (ou **Trocar valor**) abre um campo de senha, limpo após salvar; o valor vai para o cofre do sistema.
 
 Regras:
 1. **O Runner descobre, a pessoa confirma.** As variáveis exigidas vêm do arquivo do projeto e do que os comandos pedem; a pessoa só informa o valor.
 2. **Apontar é com seletor nativo.** Caminho absoluto digitado à mão não é aceitável em produto desktop.
-3. **Esperado e ausente é informação, não falha tardia.** O que falta aparece na hora, com a ação (**Informar valor**), e na Visão geral e na Nova sessão como "Falta a variável X".
+3. **O Runner só sobrescreve o que a pessoa preencheu.** Variável sem valor no Runner não é enviada, não aparece como falta e não bloqueia: vale a definição do projeto.
 4. **O conteúdo nunca vai para a tela nem para o log.** A tela mostra o nome da variável e se está configurada. Valor de segredo e conteúdo de arquivo são redigidos em qualquer saída.
 5. **O projeto da pessoa não é escrito.** A cópia do projeto é somente leitura; a configuração vive no armazenamento do próprio Runner e o arquivo é copiado para a cópia da sessão na hora de rodar.
 
@@ -215,7 +215,6 @@ Vale igual para Android (emulador e aparelho), iPhone (Simulador e aparelho), Br
 - **Versão sempre visível:** a de uma instalação por arquivo é a que o pacote declara (`versionName`, `CFBundleShortVersionString`); um registro antigo sem versão continua sem ela: o arquivo no caminho pode ter mudado, e a versão lida dele seria falsa.
 - **Resultado na Nova sessão:** vem da lista, só para a mesma escolha (projeto, plataforma, ambiente e versão); trocar de projeto ou de escolha não mostra o resultado de outra.
 - **Abrir o app é a última etapa:** se o app fecha sozinho ou não abre, a instalação continua **Concluída**, com o aviso e o **Ver etapas**.
-- **Ver tela:** ao escolher um aparelho (Nova sessão e Instalar arquivo) aparece **Ver tela** quando o aparelho a entrega sem sessão, igual para Android, Simulador e aparelhos físicos; quando não entrega, uma linha neutra diz "Ver tela indisponível:" com o motivo (iPhone físico, aparelho desligado, sem conexão). A tela só olha: sem toque, e fecha em **Fechar tela**.
 - **Aparelhos:** a lista muda quando um aparelho entra ou sai; erro ao listar aparece como erro com **Tentar de novo**, nunca como "nenhum aparelho".
 - **Os três modos na Nova sessão:** cada opção diz, na hora de escolher, em uma linha curta e igual na Web, no Android e no iPhone: o que roda (a sua pasta com recarga, uma branch fixa, o app completo), se precisa do Runner aberto (sim, sim, não: o app funciona sozinho), se a sessão é acompanhada em logs, rede e tela (sim, sim, não) e quais projetos ligados valem (local ou de uma branch, local ou de uma branch, endereço publicado). O resumo antes de iniciar diz o mesmo da escolha feita; com projetos ligados, em **Instalar o app**, a tela não oferece a seção.
 

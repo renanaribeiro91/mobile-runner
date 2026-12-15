@@ -1558,3 +1558,51 @@ test('app nativo (Android e iPhone): trocar a ligação fecha e abre a ponte do 
     assert.equal(await up(bridge), false);
   }
 });
+
+for (const platform of ['android', 'ios']) {
+  test(`Parar a sessão desliga o ${platform === 'android' ? 'emulador' : 'Simulador'} que o Runner ligou, só quando nenhuma outra sessão o usa, uma única vez`, async t => {
+    const shut = [], device = installPlatforms[platform].device;
+    const gate = Promise.withResolvers(), entered = Promise.withResolvers();
+    let installs = 0, power = true;
+    const context = await installContext(t, platform, {
+      ensureTarget: async () => ({ ...device, ...(power ? { booted: true } : {}) }), shutdownTarget: async (...call) => { shut.push(call); },
+      installApp: async () => { if (++installs === 1) { entered.resolve(); await gate.promise; } }, launchApp: async () => ({}) });
+    const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async given => ({ ...context.plan(), planDigest: computeSessionPlanDigest(given, context.plan().evidence) }) });
+    t.after(() => coordinator.stopAll());
+    const [first, second] = [{ ...intent, platform }, { ...intent, platform, device: device.id }];
+    const ask = (given, id) => coordinator.installBranch(given, { planDigest: computeSessionPlanDigest(given, context.plan().evidence), id });
+    const running = ask(first, `share-a-${platform}`);
+    await entered.promise;
+    power = false;
+    await ask(second, `share-b-${platform}`);
+    assert.deepEqual(shut, [], 'a primeira sessão ainda usa o aparelho');
+    gate.resolve();
+    await running;
+    await coordinator.stop(`share-a-${platform}`);
+    assert.deepEqual(shut, [[platform, device.id]], 'desligou uma vez, quando a última sessão parou');
+  });
+
+  test(`Parar a sessão não desliga o aparelho que já estava ligado antes dela, nem um aparelho físico (${platform})`, async t => {
+    const shut = [];
+    const { coordinator, begin } = await testingOnPhone(t, platform, { deviceExtra: { shutdownTarget: async (...call) => { shut.push(call); } } });
+    const started = await begin('main', 'device-own');
+    await coordinator.stop(started.id);
+    assert.deepEqual(shut, []);
+  });
+}
+
+test('Sessão que falha ao preparar o aparelho não deixa o emulador ligado pelo Runner para trás', async t => {
+  const shut = [];
+  const context = await setup(t, {
+    contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } } },
+    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador', booted: true }), listTargets: async () => [], shutdownTarget: async (...call) => { shut.push(call); } },
+    nativeBuilder: async () => { throw new RunnerError('NATIVE_BUILD_FAILED'); },
+  });
+  const native = { ...intent, platform: 'android', sourceMode: 'local' };
+  delete native.ref;
+  const digest = computeSessionPlanDigest(native, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  await assert.rejects(coordinator.start(native, { planDigest: digest, id: 'device-failed' }), { code: 'NATIVE_BUILD_FAILED' });
+  assert.deepEqual(shut, [['android', 'emulator-5554']]);
+});

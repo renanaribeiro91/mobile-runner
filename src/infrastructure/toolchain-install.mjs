@@ -21,7 +21,8 @@ import { forgetToolProbes } from './tool-probes.mjs';
 import { forgetJdkChoices } from './adapters/native-build.mjs';
 import { resolveJava } from './java-runtime.mjs';
 import { androidSdkPath, hostAvdArchitecture, runnerAvdName } from './native/devices.mjs';
-import { JDK_MAJORS, hasIosRuntime, javaBinary, managedAndroidSdk, managedCocoaPodsDir, managedJdkDir, managedJdkHome, managedWdaDir, toolchainRoot, windowsChildEnv } from './toolchains.mjs';
+import { findSdkManager } from './native/sdkmanager.mjs';
+import { JDK_MAJORS, hasIosRuntime, javaBinary, managedAndroidSdk, managedCocoaPodsDir, managedJdkDir, managedJdkHome, managedWdaDir, managedXcbeautifyDir, toolchainRoot, windowsChildEnv } from './toolchains.mjs';
 import { caFile } from './tls/corporate-ca.mjs';
 import { javaTrustOptions } from './tls/java-truststore.mjs';
 
@@ -311,6 +312,39 @@ export async function sdkJavaHome() {
 }
 
 /**
+ * Puts the Command-line Tools in `cmdline-tools/latest` of the SDK, and nothing else of it: the platforms, build-tools and licenses stay as the person has them.
+ * Returns the sdkmanager it placed.
+ */
+export async function installCommandLineTools({ sdk, root = toolchainRoot, ...options }) {
+  const requestOptions = await requestContext(options);
+  const repository = options.repositoryUrl ?? ANDROID_REPOSITORY;
+  const archive = androidArchive(await fetchText(new URL(options.manifestName ?? ANDROID_MANIFEST, repository).href, requestOptions), { platform: options.platform ?? process.platform, arch: options.arch ?? await hostAvdArchitecture() });
+  requireCondition(archive && /^[\w.-]+\.zip$/.test(archive.file ?? '') && /^[a-f0-9]{40}$/.test(archive.sha1 ?? ''), 'PLATFORM_UNSUPPORTED');
+  await installArchive({ url: new URL(archive.file, repository).href, expectedHex: archive.sha1, algorithm: 'sha1', root, entry: 'cmdline-tools', lock: 'android-sdk', options,
+    async place(extracted) {
+      await ownedRoot(path.join(sdk, 'cmdline-tools'), sdk);
+      await swapInFolder(extracted, path.join(sdk, 'cmdline-tools/latest'));
+    } });
+  return sdkTool(sdk, 'sdkmanager', options.platform);
+}
+
+/** Adds the Command-line Tools to the SDK the person already has, and touches nothing else of it. */
+export async function updateCommandLineTools(options = {}) {
+  const sdk = options.sdk ?? await installTargetSdk();
+  await installCommandLineTools({ sdk, ...options });
+  done(options);
+  return { id: 'android-cmdline-tools', home: sdk };
+}
+
+/** The sdkmanager to use on this SDK: one it already has (the old `tools/bin` one only runs on an old Java, so a current one is installed beside it), or the Command-line Tools installed now. */
+export async function sdkManagerFor(sdk, options = {}) {
+  const found = await findSdkManager(sdk, options.platform);
+  if (found && !found.legacy) return found.file;
+  try { return await installCommandLineTools({ sdk, ...options }); }
+  catch (error) { if (found) return found.file; throw error; }
+}
+
+/**
  * Installs the Android command-line tools into dataDir, then the platform-tools, one platform and one build-tools
  * through sdkmanager. Licenses are accepted only when the caller passes `acceptLicenses: true` after showing them.
  */
@@ -319,19 +353,7 @@ export async function installAndroidSdk({ acceptLicenses, apiLevel = 36, buildTo
   requireCondition(Number.isInteger(apiLevel) && apiLevel >= 21 && apiLevel <= 99 && /^\d+\.\d+\.\d+(?:-rc\d+)?$/.test(buildTools), 'CONFIG_INVALID');
   const javaHome = options.javaHome ?? await sdkJavaHome();
   const root = options.root ?? toolchainRoot, sdk = options.sdk ?? await installTargetSdk();
-  const sdkmanager = sdkTool(sdk, 'sdkmanager', options.platform);
-  const installed = await access(sdkmanager).then(() => true, () => false);
-  if (!installed) {
-    const requestOptions = await requestContext(options);
-    const repository = options.repositoryUrl ?? ANDROID_REPOSITORY;
-    const archive = androidArchive(await fetchText(new URL(options.manifestName ?? ANDROID_MANIFEST, repository).href, requestOptions), { platform: options.platform ?? process.platform, arch: options.arch ?? await hostAvdArchitecture() });
-    requireCondition(archive && /^[\w.-]+\.zip$/.test(archive.file ?? '') && /^[a-f0-9]{40}$/.test(archive.sha1 ?? ''), 'PLATFORM_UNSUPPORTED');
-    await installArchive({ url: new URL(archive.file, repository).href, expectedHex: archive.sha1, algorithm: 'sha1', root, entry: 'cmdline-tools', lock: 'android-sdk', options,
-      async place(extracted) {
-        await ownedRoot(path.join(sdk, 'cmdline-tools'), sdk);
-        await swapInFolder(extracted, path.join(sdk, 'cmdline-tools/latest'));
-      } });
-  }
+  const sdkmanager = await sdkManagerFor(sdk, { root, ...options });
   const run = (args, step, totalBytes, pollMs) => runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, ...args], { sdk, javaHome, signal: options.signal, onProgress: options.onProgress, step, acceptPrompts: true, idle: true, idleMs: options.idleMs, totalBytes, pollMs });
   try { options.onProgress?.({ step: 'licenses' }); } catch {}
   await run(['--licenses'], 'licenses');
@@ -379,17 +401,19 @@ export async function installAndroidEmulator({ acceptLicenses, apiLevel = 36, ..
   await installAndroidSdk({ acceptLicenses, apiLevel, ...options, sdk, javaHome, onProgress });
   const image = `system-images;android-${apiLevel};google_apis;${abi}`, avd = runnerAvdName(apiLevel);
   const tool = { sdk, javaHome, signal: options.signal, onProgress, pollMs: options.pollMs };
+  const sdkmanager = await sdkManagerFor(sdk, { ...options, platform });
+  const avdmanager = path.join(path.dirname(sdkmanager), platform === 'win32' ? 'avdmanager.bat' : 'avdmanager');
   const emulator = path.join(sdk, 'emulator', platform === 'win32' ? 'emulator.exe' : 'emulator');
   const avds = () => exec(emulator, ['-list-avds'], { timeout: 60000, signal: options.signal, env: emulatorEnv(sdk, platform) })
     .then(({ stdout }) => stdout.split(/\r?\n/).map(line => line.trim()), error => { throw options.signal?.aborted ? cancelledOr(error, options.signal) : new RunnerError('TOOLCHAIN_INSTALL_FAILED'); });
   try { options.onProgress?.({ step: 'emulator' }); } catch {}
   const sized = async packages => ({ totalBytes: await downloadTotal(packages, { ...options, platform, arch: options.arch }, sdk) });
   // The small emulator package comes first: with no acceleration the large system image is never downloaded.
-  await runSdkTool(sdkTool(sdk, 'sdkmanager', platform), [`--sdk_root=${sdk}`, 'emulator'], { ...tool, step: 'emulator', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized(['emulator']) });
+  await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, 'emulator'], { ...tool, step: 'emulator', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized(['emulator']) });
   await assertEmulatorAcceleration({ platform, emulator, env: emulatorEnv(sdk, platform), signal: options.signal, probe: options.accelerationProbe, kvm: options.kvm });
   try { options.onProgress?.({ step: 'system-image' }); } catch {}
-  await runSdkTool(sdkTool(sdk, 'sdkmanager', platform), [`--sdk_root=${sdk}`, image], { ...tool, step: 'system-image', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized([image]) });
-  if (!(await avds()).includes(avd)) await runSdkTool(sdkTool(sdk, 'avdmanager', platform), ['create', 'avd', '--name', avd, '--package', image], { ...tool, step: 'avd', answers: 'no\n' });
+  await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, image], { ...tool, step: 'system-image', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized([image]) });
+  if (!(await avds()).includes(avd)) await runSdkTool(avdmanager, ['create', 'avd', '--name', avd, '--package', image], { ...tool, step: 'avd', answers: 'no\n' });
   requireCondition((await avds()).includes(avd), 'TOOLCHAIN_INSTALL_FAILED');
   done(options);
   return { id: 'android-emulator', avd, apiLevel, abi };
@@ -436,6 +460,30 @@ export async function installGit(options = {}) {
     if (!/already (?:requested|installed)|install requested/i.test(`${error.stderr ?? ''}${error.stdout ?? ''}`)) throw new RunnerError('TOOLCHAIN_INSTALL_FAILED');
   });
   return { id: 'git', pending: true };
+}
+
+/** xcbeautify (MIT, github.com/cpisciotta/xcbeautify) 3.2.1, checked 2026-12-15: the universal macOS zip's sha256 matches the one GitHub publishes for the release. */
+const XCBEAUTIFY_VERSION = '3.2.1';
+const XCBEAUTIFY_SHA256 = '87fdbe786f71d7b2ee28c5c1ca97087587292f2c5c6f9e721cf02db8b2a3c241';
+const XCBEAUTIFY_URL = `https://github.com/cpisciotta/xcbeautify/releases/download/${XCBEAUTIFY_VERSION}/xcbeautify-${XCBEAUTIFY_VERSION}-universal-apple-macosx.zip`;
+
+/** The formatter for the iPhone build log: the pinned release, in the Runner's toolchains, no Homebrew. Resolves to its path, or null when it is not available (not a Mac, no network): the log is then shown as xcodebuild prints it. */
+export async function installXcbeautify({ dir = managedXcbeautifyDir, root = toolchainRoot, ...options } = {}) {
+  if ((options.platform ?? process.platform) !== 'darwin') return null;
+  const binary = path.join(dir, `${XCBEAUTIFY_VERSION}/xcbeautify`);
+  if (await access(binary, constants.X_OK).then(() => true, () => false)) return binary;
+  try {
+    await installArchive({ url: options.url ?? XCBEAUTIFY_URL, expectedHex: options.sha256 ?? XCBEAUTIFY_SHA256, root, entry: 'release/xcbeautify', lock: 'xcbeautify', options: { retryDelayMs: 200, ...options },
+      async place(extracted) {
+        await ownedRoot(dir, root);
+        await mkdir(path.dirname(binary), { recursive: true, mode: 0o700 });
+        const staged = `${binary}.new-${randomUUID()}`;
+        await cp(extracted, staged);
+        await chmod(staged, 0o755);
+        await rename(staged, binary);
+      } });
+    return binary;
+  } catch { return null; }
 }
 
 const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;

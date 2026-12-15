@@ -122,7 +122,7 @@ export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log
   return items;
 }
 
-const httpShape = /^(\S+) (\d{3}|falhou|sem resposta) (.*?)(?: · (\d+) ms)?$/;
+const httpShape = /^(\S+) (\d{3}|falhou|sem resposta) (.*?)(?: · (\d+) ms)?(?: · via service worker)?$/;
 export type Http = { method: string; status: string; path: string; query: string; ms?: string };
 export function httpParts(log: LogEvent): Http | null {
   if (log.channel !== 'http') return null;

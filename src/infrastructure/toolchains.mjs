@@ -13,6 +13,7 @@ export const PACKAGE_MANAGER_VERSIONS = { yarn: '1.22.22', pnpm: '10.34.9' };
 /** Toolchains the Runner installs for the user live here, inside dataDir; nothing touches the shell profile. */
 export const toolchainRoot = path.join(dataDir, 'toolchains');
 export const managedAndroidSdk = path.join(toolchainRoot, 'android-sdk');
+export const managedXcbeautifyDir = path.join(toolchainRoot, 'xcbeautify');
 export const managedCocoaPodsDir = path.join(toolchainRoot, 'cocoapods');
 /** WebDriverAgent: the pinned source and, beside it, one build per Xcode (see `wda-manager.mjs`). */
 export const managedWdaDir = path.join(toolchainRoot, 'wda');

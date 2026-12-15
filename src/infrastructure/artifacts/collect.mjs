@@ -54,9 +54,23 @@ async function treeHash(root) {
 
 export const artifactDigest = async (file, kind) => kind === 'app' ? treeHash(file) : { sha256: await fileHash(file), bytes: (await stat(file)).size };
 
-async function appIdOf(file, ext) {
+const APP_ID = /^[A-Za-z][\w]*(?:\.[A-Za-z][\w]*)+$/;
+
+/** The id Gradle itself recorded for the APK it wrote (flavor and applicationIdSuffix already applied), for when aapt2 cannot read the file. */
+async function builtAppId(source) {
   try {
-    if (ext === '.apk') return (await exec(await androidTool('aapt2'), ['dump', 'packagename', file], { timeout: 30000 })).stdout.trim();
+    const metadata = JSON.parse(await readFile(path.join(path.dirname(source), 'output-metadata.json'), 'utf8'));
+    const wrote = (metadata.elements ?? []).some(element => element?.outputFile === path.basename(source)) || (metadata.elements ?? []).length === 1;
+    return wrote && typeof metadata.applicationId === 'string' && APP_ID.test(metadata.applicationId) ? metadata.applicationId : null;
+  } catch { return null; }
+}
+
+async function appIdOf(file, ext, source = file) {
+  try {
+    if (ext === '.apk') {
+      const read = await exec(await androidTool('aapt2'), ['dump', 'packagename', file], { timeout: 30000 }).then(({ stdout }) => stdout.trim(), () => '');
+      return APP_ID.test(read) ? read : await builtAppId(source);
+    }
     if (ext === '.app') {
       const out = await exec(await resolveBinary('plutil'), ['-extract', 'CFBundleIdentifier', 'raw', path.join(file, 'Info.plist')], { timeout: 10000 });
       return out.stdout.trim();
@@ -106,7 +120,7 @@ export async function collectArtifact({ root, sessionId, work, platform, since, 
     artifact.ext === '.app' ? treeHash(artifact.file).then(tree => tree.sha256) : fileHash(artifact.file)]);
   if (sourceDigest !== digest.sha256) throw new RunnerError('NATIVE_ARTIFACT_MISMATCH');
   const receipt = { schemaVersion: 1, sessionId, platform, file: destination, kind: artifact.ext.slice(1), ...digest,
-    appId: await appIdOf(destination, artifact.ext), signature: await signatureOf(destination, artifact.ext),
+    appId: await appIdOf(destination, artifact.ext, artifact.file), signature: await signatureOf(destination, artifact.ext),
     builtAt: new Date(artifact.mtimeMs).toISOString(), ...provenance };
   await rm(await ownedPath(root, `artifacts/${sessionId}/receipt.json`), { force: true });
   await writePrivate(root, `artifacts/${sessionId}/receipt.json`, JSON.stringify(receipt, null, 2));

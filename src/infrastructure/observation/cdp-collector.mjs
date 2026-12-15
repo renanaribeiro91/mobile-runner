@@ -178,7 +178,7 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
     requests.delete(requestId);
     if (!request || params.canceled) return;
     const event = { kind: 'http', method: request.method, url: request.url, status: request.status, failed, errorText: failed ? params.errorText : undefined,
-      durationMs: lasted(request, params.timestamp), requestHeaders: request.requestHeaders, responseHeaders: request.responseHeaders, mimeType: request.mimeType,
+      durationMs: lasted(request, params.timestamp), requestHeaders: request.requestHeaders, responseHeaders: request.responseHeaders, mimeType: request.mimeType, ...(request.viaServiceWorker ? { viaServiceWorker: true } : {}),
       ...(params.encodedDataLength > 0 ? { size: params.encodedDataLength } : {}) };
     if (STREAM_TYPES.has(request.type)) { event.bodiesNotStored = request.type; ordered(async () => push(event)); return; }
     ordered(async () => {
@@ -218,7 +218,7 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
     } else if (method === 'Network.requestWillBeSentExtraInfo') { const request = requests.get(params.requestId); if (request) Object.assign(request.requestHeaders, params.headers); }
     else if (method === 'Network.responseReceived') {
       const request = requests.get(params.requestId);
-      if (request) Object.assign(request, { status: params.response?.status, mimeType: params.response?.mimeType, responseHeaders: { ...params.response?.headers } });
+      if (request) Object.assign(request, { ...(params.response?.fromServiceWorker ? { viaServiceWorker: true } : {}), status: params.response?.status, mimeType: params.response?.mimeType, responseHeaders: { ...params.response?.headers } });
     } else if (method === 'Network.responseReceivedExtraInfo') { const request = requests.get(params.requestId); if (request) Object.assign(request.responseHeaders ??= {}, params.headers); }
     else if (method === 'Network.loadingFinished') finish(params.requestId, false, params);
     else if (method === 'Network.loadingFailed') finish(params.requestId, true, params);

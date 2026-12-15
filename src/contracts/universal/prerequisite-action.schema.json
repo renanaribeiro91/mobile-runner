@@ -16,7 +16,7 @@
     "installUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
     "configureUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
     "runnerInstall": { "type": "object", "additionalProperties": false, "required": ["id", "hostOS"], "properties": {
-      "id": { "enum": ["node", "jdk", "android-sdk", "android-emulator", "cocoapods", "ios-simulator-runtime", "git"] },
+      "id": { "enum": ["node", "jdk", "android-sdk", "android-cmdline-tools", "android-emulator", "cocoapods", "ios-simulator-runtime", "git"] },
       "hostOS": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["darwin", "linux", "win32"] } } } },
     "instructions": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
     "recheckUseCase": { "type": "string", "pattern": "^[a-z][a-z0-9.-]{1,99}$" },

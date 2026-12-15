@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseAndroidUser, parseAndroidUsers } from '../../src/infrastructure/native/android-profiles.mjs';
+import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from '../../src/infrastructure/native/android-profiles.mjs';
 import { androidInstallFailure } from '../../src/infrastructure/native/device-failures.mjs';
 
 const listing = 'Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Trabalho:1030} running\n\tUserInfo{11:Parado:1020}\n\tUserInfo{12:Pausado:10b0} running\n';
@@ -58,4 +58,16 @@ test('adb install leva -d: reinstalar uma versão mais antiga do app de teste n�
   t.after(() => { if (saved === undefined) delete process.env.ANDROID_HOME; else process.env.ANDROID_HOME = saved; });
   await installApp('android', 'R58M123', '/x/app.apk', 'br.com.exemplo.app');
   assert.match(await readFile(log, 'utf8'), /-s R58M123 install -r -t -d \/x\/app\.apk/);
+});
+
+test('Android 15: clone e espaço privado não são o perfil de trabalho nem o pessoal; nome com dois-pontos é lido inteiro', () => {
+  const output = 'Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Trabalho: Empresa:1030} running\n\tUserInfo{11:Clone:1010} running\n\tUserInfo{12:Espaço privado:1090}\n';
+  const users = parseAndroidUsers(output);
+  assert.deepEqual(users.map(user => [user.id, user.name, user.managed, user.paused]), [[0, 'Owner', false, false], [10, 'Trabalho: Empresa', true, false], [11, 'Clone', false, false], [12, 'Espaço privado', false, true]]);
+  assert.equal(chooseAndroidUser(users).id, 10, 'com perfil de trabalho, é ele');
+  assert.equal(chooseAndroidUser(users, 'personal').id, 0);
+  const noWork = users.filter(user => !user.managed);
+  assert.equal(chooseAndroidUser(noWork).id, 0, 'sem perfil de trabalho, o clone e o espaço privado nunca são escolhidos sozinhos');
+  assert.throws(() => chooseAndroidUser(noWork, 'work'), { code: 'ANDROID_PROFILE_NOT_FOUND' });
+  assert.deepEqual(androidProfiles(users).map(profile => profile.id), [0, 10]);
 });

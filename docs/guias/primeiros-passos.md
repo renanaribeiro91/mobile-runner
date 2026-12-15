@@ -162,10 +162,6 @@ Se algo falhar, a etapa e a causa aparecem em **Sessões**, como descrito em [Re
 
 ## Se der errado
 
-### A verificação pede uma variável
-
-Clique em **Informar valor** na linha da verificação, ou abra a aba **Variáveis** do projeto. Escolha o mesmo ambiente da sessão e preencha o valor. Variável obrigatória sem valor gera só um aviso, e a sessão roda sem ela. Variável opcional vazia não avisa.
-
 ### “O projeto mudou depois da verificação”
 
 Alguma coisa do projeto mudou entre a verificação e o início, por exemplo o arquivo `.mobile-runner.json`. Clique em **Iniciar sessão** de novo.

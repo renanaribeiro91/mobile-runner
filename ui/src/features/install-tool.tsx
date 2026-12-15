@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { ConfirmDialog } from './confirm';
 
 export type ToolInstall = { status: string; step?: string; percent?: number; receivedBytes?: number; totalBytes?: number; message?: string; stage?: string };
-export type InstallTarget = { id: 'node' | 'jdk' | 'android-sdk' | 'android-emulator' | 'cocoapods' | 'ios-simulator-runtime' | 'git'; label: string; payload: object; needsLicense?: boolean; before?: InstallTarget };
+export type InstallTarget = { id: 'node' | 'jdk' | 'android-sdk' | 'android-cmdline-tools' | 'android-emulator' | 'cocoapods' | 'ios-simulator-runtime' | 'git'; label: string; payload: object; needsLicense?: boolean; before?: InstallTarget };
 export type Installer = { blocked?: boolean; state(target: InstallTarget): ToolInstall | undefined; start(target: InstallTarget): void; cancel(target: InstallTarget): void };
 
 const steps: Record<string, string> = { download: 'Baixando…', verify: 'Verificando…', extract: 'Instalando…', licenses: 'Aplicando os termos…', packages: 'Instalando…', install: 'Instalando…', emulator: 'Instalando o emulador…', 'system-image': 'Baixando a imagem do sistema…', avd: 'Criando o aparelho virtual…', 'system-installer': 'Instalador do sistema aberto…', done: 'Finalizando…' };
@@ -21,6 +21,7 @@ export function targetFor(installId?: string | null, version?: string, jdkMissin
     const sdk: InstallTarget = { id: 'android-sdk', label: 'Instalar Android SDK', payload: { id: 'android-sdk', acceptLicenses: true }, needsLicense: true };
     return jdkMissing ? { ...sdk, label: 'Instalar Java e Android SDK', before: jdk } : sdk;
   }
+  if (installId === 'android-cmdline-tools') return { id: 'android-cmdline-tools', label: 'Atualizar', payload: { id: 'android-cmdline-tools' } };
   if (installId === 'android-emulator') {
     const emulator: InstallTarget = { id: 'android-emulator', label: 'Instalar emulador Android', payload: { id: 'android-emulator', acceptLicenses: true }, needsLicense: true };
     return jdkMissing ? { ...emulator, label: 'Instalar Java e emulador Android', before: jdk } : emulator;

@@ -46,7 +46,7 @@ O Live Reload não se instala: ele só existe durante uma sessão ([Live Reload 
 2. Escolha o **Aparelho**. Resultado esperado: o Runner lê o arquivo e o aparelho antes de enviar nada. Se o app não serve, a tela mostra o motivo; senão o botão **Instalar no aparelho** fica disponível.
 3. Clique em **Instalar no aparelho**. Resultado esperado: o botão mostra **Instalando…** e aparece o aviso com o nome do arquivo e do aparelho, terminado em “Funciona sem o Runner.”
 
-Sem aparelho da plataforma, a tela diz que nenhum está disponível e o que fazer. Se o app já estiver no aparelho, ele é substituído, seja de Live Reload ou de uma branch.
+Sem aparelho da plataforma, a tela diz que nenhum está disponível e o que fazer. Se o app já estiver no aparelho, ele é reinstalado do zero; veja **Instalação sempre limpa**, abaixo.
 
 ### Instalar pelo Claude
 
@@ -75,6 +75,22 @@ No Mac, o Runner confere também o tipo do arquivo, a plataforma e as versões p
 - “Este app foi gerado para iPhone de verdade e não roda no Simulador. Escolha um iPhone conectado ou use um app gerado para o Simulador.”
 - “O perfil de assinatura deste app não inclui este iPhone, então o iOS vai recusar a instalação. Escolha um iPhone do perfil ou peça um app assinado para ele.”
 <!--/mac-->
+
+### Instalação sempre limpa
+
+Cada instalação começa do zero, no Android, no Simulador e no iPhone:
+
+- O Runner desinstala o app com a mesma identificação e instala de novo. Os dados do app no aparelho são apagados, e o log diz: “App reinstalado do zero (dados do app no aparelho apagados)”.
+- Um app de outro ambiente, com outra identificação, convive no aparelho e não é tocado.
+- Dois ambientes com a mesma identificação: o segundo substitui o primeiro, e o aviso diz qual foi substituído.
+- App da loja, ou que não é de desenvolvimento, só é removido com a sua confirmação na janela. Sem ela, nada é apagado.
+
+### Progresso e conexão do iPhone
+
+- O aviso mostra o andamento do envio, como **Enviando o app ao iPhone… 42%**.
+- Um envio parado pelo Wi-Fi é detectado em segundos, e o Runner tenta de novo uma vez. Se parar de novo, o aviso diz que a conexão sem fio está lenta.
+- Se o iPhone também está ligado ao cabo, o Runner usa o cabo.
+- A falha mostra uma única mensagem com a causa: aparelho bloqueado, Modo Desenvolvedor desligado, computador não confiável no aparelho, perfil de assinatura sem este iPhone, espaço insuficiente no aparelho ou conexão que caiu. O que fazer em cada caso está em [Executar no iPhone e simulador](iphone-e-simulator.md).
 
 ### Instalações
 

@@ -35,7 +35,7 @@ Um exemplo de como o `.mobile-runner.json` descreve esses ambientes, e quais var
 }
 ```
 
-Aqui `API_URL` e `AUTH_CLIENT_ID` valem nos três ambientes. `SENTRY_DSN` vale só em `prd` e é opcional: vazia, não gera aviso.
+Aqui `API_URL` e `AUTH_CLIENT_ID` valem nos três ambientes. `SENTRY_DSN` vale só em `prd` e é opcional.
 
 ## Antes de começar
 
@@ -86,9 +86,8 @@ Para saber o que declarar, procure no projeto os nomes que os scripts leem do am
 
 ### Regras das variáveis
 
-- O valor salvo na aba **Variáveis** é o que o projeto recebe. O `.env` da pasta do projeto não é lido.
+- Com valor na aba **Variáveis**, o Runner sobrescreve o que o projeto já define (scripts do `package.json`, `.env` e `gradle.properties` dele, variáveis do seu terminal). Sem valor, o Runner não envia nada e não bloqueia: vale a definição do projeto. O Runner não avisa variável vazia: a saída dos scripts do projeto aparece como é. A pasta do seu computador não é lida: o `.env` dela só chega se estiver no Git.
 - A sessão recebe só as variáveis que o arquivo declara em `variables`. Uma variável com `environments` existe só nos ambientes listados.
-- Variável obrigatória sem valor gera um aviso, e a sessão roda mesmo assim. Variável opcional vazia não gera aviso.
 - As ferramentas do Claude ([Usar com o Claude](claude.md)) não leem nem gravam os valores.
 
 ### Exemplo real
@@ -100,10 +99,6 @@ Projeto `loja-web`, para testar uma correção em `hml` com a API de homologaç�
 - Em **Nova sessão**, escolha o mesmo **Ambiente**, `hml`, e inicie. Resultado esperado: a sessão recebe os valores de homologação, sem nenhuma alteração no arquivo do projeto.
 
 ## Se der errado
-
-### A verificação pede uma variável
-
-Clique em **Informar valor** na linha da verificação, ou preencha o valor na aba **Variáveis**, no mesmo ambiente da sessão. Depois clique em **Iniciar sessão** de novo.
 
 ### “Este ambiente não é compatível com o projeto”
 

@@ -228,6 +228,20 @@ test('Pedido que apaga dados: um diálogo diz o quê e onde; Permitir manda o si
     await licenses.getByRole('button', { name: 'Permitir' }).click();
     await expect(licenses).toBeHidden();
     expect((await runner.received()).slice(3)).toEqual([{ channel: 'device.approve', payload: { id: terms.id, allow: true } }]);
+
+    const asks = [
+      { id: '55555555-5555-4555-8555-555555555555', op: 'cache_prune', groups: ['sessions', 'artifacts', 'oldVersions'], title: 'Liberar espaço?', text: 'Apps compilados e restos de versões antigas' },
+      { id: '66666666-6666-4666-8666-666666666666', op: 'remove_sessions', count: 2, sessions: ['Loja (android)', 'Pagamentos (web)'], title: 'Excluir as sessões?', text: '2 sessões paradas: Loja (android), Pagamentos (web)' },
+      { id: '77777777-7777-4777-8777-777777777777', op: 'stop_port', port: 4200, program: 'node', title: 'Encerrar o programa da porta?', text: 'node que ocupa a porta 4200' },
+      { id: '88888888-8888-4888-8888-888888888888', op: 'apply_update', version: '1.2.0', title: 'Atualizar o Runner?', text: 'versão 1.2.0' },
+    ];
+    for (const { title, text, ...request } of asks) {
+      await runner.emit([{ event: 'device.confirmation', payload: request }]);
+      const asked = page.getByRole('dialog', { name: title });
+      await expect(asked).toContainText(text);
+      await asked.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(asked).toBeHidden();
+    }
   } finally { await runner.close(); }
 });
 

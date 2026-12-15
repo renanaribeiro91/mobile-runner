@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipCounts, passesFilter } from '../../ui/src/features/sessions/log-model.ts';
+import { chipCounts, httpParts, passesFilter } from '../../ui/src/features/sessions/log-model.ts';
 
 const log = (channel, severity, message, code) => ({ sessionId: 's', ts: '2026-01-01T00:00:00Z', channel, severity, message, ...(code ? { code } : {}) });
 const events = [log('console', 'error', 'falha ao salvar'), log('http', 'error', 'GET 500 /salvar'), log('console', 'info', 'salvo'), log('runner', 'warn', 'falha ao abrir'), log('build', 'info', 'compilou')];
@@ -22,4 +22,10 @@ test('cada chip conta sob o outro filtro, sem contar o próprio grupo', () => {
   assert.equal(counts.levels.error, 1);
   assert.equal(counts.origins.http, 1, 'sob o nível Erro, Rede tem uma linha');
   assert.equal(counts.origins.runner, 0);
+});
+
+test('requisição via service worker mantém caminho, query e tempo limpos na lista', () => {
+  const parts = httpParts(log('http', 'info', 'GET 200 /v1/items?page=2 · 12 ms · via service worker'));
+  assert.deepEqual([parts.path, parts.query, parts.ms, parts.status], ['/v1/items', '?page=2', '12', '200']);
+  assert.equal(httpParts(log('http', 'info', 'GET 200 /v1/items · 12 ms')).path, '/v1/items');
 });

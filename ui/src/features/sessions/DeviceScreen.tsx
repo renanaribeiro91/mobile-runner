@@ -69,7 +69,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 }
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
-export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = false, kind, emulator, simulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; view?: { platform: 'android' | 'ios'; device: string }; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
+export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
@@ -89,7 +89,6 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
   const { recording, elapsed, toggle: toggleRecording } = useRecorder(sessionId, `${fileName}-gravacao`, () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved);
   const capture = () => {
     if (!canvas.current) return;
-    if (view) { downloadScreenshot(canvas.current, sessionId); return; }
     setNotice('');
     void screenshotBytes(canvas.current).then(bytes => saveFile(sessionId, 'png', `${fileName}-captura`, bytes)).then(setSaved, error => setNotice(messageFor(errorOf(error).code)));
   };
@@ -163,22 +162,21 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
       }
     });
     setStatus('connecting'); setProblem(''); setWaiting('');
-    const open = () => view ? window.runner.invoke('device.view', { ...view, action: 'start' }) : window.runner.invoke('device.stream', { sessionId, action: 'start' });
-    open().catch(error => {
+    window.runner.invoke('device.stream', { sessionId, action: 'start' }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
     return () => {
       unsubscribe(); clearTimeout(idle); decoder?.close();
-      void (view ? window.runner.invoke('device.view', { ...view, action: 'stop' }) : window.runner.invoke('device.stream', { sessionId, action: 'stop' })).catch(() => {});
+      void window.runner.invoke('device.stream', { sessionId, action: 'stop' }).catch(() => {});
     };
-  }, [sessionId, view?.device, view?.platform, streaming, attempt]);
+  }, [sessionId, streaming, attempt]);
 
   // An emulator started by the Runner has no window: the core says so (DEVICE_RESTART_REQUIRED) and showing it restarts it with one, after the person agrees; the image reconnects when it is back.
   const [asking, setAsking] = useState(false);
   const [reopening, setReopening] = useState(false);
   const reopenBusy = useRef(false);
-  const canOpenOutside = !view && (emulator || simulator);
+  const canOpenOutside = emulator || simulator;
   async function openOutside(restart: boolean) {
     if (reopenBusy.current) return;
     reopenBusy.current = true; setAsking(false); setReopening(true);
@@ -224,7 +222,7 @@ export function DeviceScreen({ sessionId, view, deviceName, deviceOs, ios = fals
   // biome-ignore lint/correctness/useExhaustiveDependencies: asks again only when the device becomes interactive.
   useEffect(() => {
     liveTouch.current = false;
-    if (!interactive || ios || view) return;
+    if (!interactive || ios) return;
     let current = true;
     window.runner.invoke('device.capabilities', { sessionId, open: true }).then(result => { if (current) liveTouch.current = (result as { liveTouch?: boolean }).liveTouch === true; }, () => {});
     return () => { current = false; };
@@ -411,12 +409,4 @@ async function screenshotBytes(source: HTMLCanvasElement) {
   const blob = await new Promise<Blob | null>(resolve => source.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('CORE_FAILURE');
   return new Uint8Array(await blob.arrayBuffer());
-}
-
-/** The pre-session preview has no session to save into: its picture goes to the browser's downloads. */
-function downloadScreenshot(source: HTMLCanvasElement, name: string) {
-  const link = document.createElement('a');
-  link.download = `mobile-runner-${name.replace(/\W+/g, '-')}.png`;
-  link.href = source.toDataURL('image/png');
-  link.click();
 }

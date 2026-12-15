@@ -36,9 +36,35 @@ esac`);
   t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });
   const target = await ensureTarget('android', 'avd:mobile-runner-36', { idleMs: 20000 });
   assert.equal(target.id, 'emulator-5554');
+  assert.equal(target.booted, true, 'foi o Runner que ligou');
   const [argv, sdk] = (await readFile(record, 'utf8')).trim().split('\n');
   assert.match(argv, /^-avd mobile-runner-36 /);
   assert.equal(sdk, managedAndroidSdk);
+});
+
+test('parar no meio do boot desliga o emulador que o Runner ligou, e o aparelho que já estava ligado nunca é marcado como do Runner', async t => {
+  const root = await fixture(t), own = path.join(root, 'own'), avdHome = path.join(root, 'avd'), calls = path.join(root, 'calls'), launched = path.join(root, 'launched');
+  await mkdir(avdHome, { recursive: true });
+  await script(path.join(own, 'platform-tools/adb'), `echo "$*" >> ${calls}
+case "$*" in
+  devices*) echo "List of devices attached"; [ -f ${launched} ] && printf 'emulator-5554\\tdevice\\n';;
+  *getprop*qemu.avd_name*) echo meu-aparelho;;
+  *getprop*sys.boot_completed*) echo 0;;
+esac
+exit 0`);
+  await script(path.join(own, 'emulator/emulator'), `touch ${launched}; exec sleep 30`);
+  const saved = { ANDROID_HOME: process.env.ANDROID_HOME, ANDROID_AVD_HOME: process.env.ANDROID_AVD_HOME };
+  process.env.ANDROID_HOME = own; process.env.ANDROID_AVD_HOME = avdHome;
+  t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  const virtual = { id: 'avd:meu-aparelho', name: 'meu-aparelho', state: 'BOOTABLE', physical: false, sdk: own };
+  const stop = new AbortController();
+  const booting = ensureTarget('android', 'avd:meu-aparelho', { list: async () => [virtual], signal: stop.signal, idleMs: 20000 });
+  for (let tries = 0; tries < 100 && !(await readFile(calls, 'utf8').catch(() => '')).includes('getprop sys.boot_completed'); tries++) await new Promise(resolve => setTimeout(resolve, 100));
+  stop.abort();
+  await assert.rejects(booting);
+  assert.match(await readFile(calls, 'utf8'), /-s emulator-5554 emu kill/, 'o emulador que o Runner ligou foi desligado');
+  const running = await ensureTarget('android', 'emulator-5554', { list: async () => [{ ...virtual, state: 'ATTACHED', id: 'emulator-5554' }] });
+  assert.equal(running.booted, undefined, 'o que já estava ligado fica como estava');
 });
 
 test('um aparelho virtual sem imagem em nenhum SDK não liga', async t => {

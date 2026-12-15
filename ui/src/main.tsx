@@ -54,7 +54,7 @@ function App() {
   // A screen is loaded the first time it is opened, then stays mounted so its state survives navigation.
   useEffect(() => { if (page === 'help' || page === 'repos' || page === 'sessions') setOpened(current => current[page] ? current : { ...current, [page]: true }); }, [page]);
   const [projectsVersion, setProjectsVersion] = useState(0);
-  useEffect(() => window.runner.on(message => { if (message.event === 'project.changed') setProjectsVersion(version => version + 1); }), []);
+  useEffect(() => window.runner.on(message => { if (message.event === 'project.changed' || message.event === 'catalog.changed') setProjectsVersion(version => version + 1); }), []);
   const editingProjects = page === 'repos';
   // Platforms some registered project runs on, as the contract of the version in its folder declares them: the others do not count as pending in the menu.
   // Read again when a project changes and when the projects screen is left (where projects are added, removed and edited), never on plain navigation.
@@ -140,7 +140,7 @@ function App() {
 // biome-ignore lint/correctness/useExhaustiveDependencies: assina os eventos uma vez; check e installTool só usam refs e atualizações funcionais.
   useEffect(() => window.runner.on(message => {
     const payload = message.payload;
-    if (message.event !== 'doctor.install' || !payload?.id || !payload.status || !['node', 'jdk', 'android-sdk', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'].includes(payload.id)) return;
+    if (message.event !== 'doctor.install' || !payload?.id || !payload.status || !['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'].includes(payload.id)) return;
     const { id, status, step, code } = payload as { id: string; status: string; step?: string; code?: string; percent?: number };
     const percent = (payload as { percent?: number }).percent ?? (step === 'download' && payload.totalBytes && payload.receivedBytes !== undefined ? Math.min(100, Math.floor(payload.receivedBytes / payload.totalBytes * 100)) : undefined);
     setToolInstalls(current => current[id]?.status === 'cancelling' && status === 'started' ? current : { ...current, [id]: { status, step, percent, receivedBytes: step === 'download' ? undefined : payload.receivedBytes, totalBytes: step === 'download' ? undefined : payload.totalBytes, message: status === 'failed' ? messageFor(code ?? 'TOOLCHAIN_INSTALL_FAILED') : undefined } });

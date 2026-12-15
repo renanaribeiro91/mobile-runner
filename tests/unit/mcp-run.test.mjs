@@ -44,16 +44,16 @@ test('ambiente citado casa por nome e ambiente sem regra para escolher devolve a
   await run({ project: 'loja', environment: 'homolog' }, fake);
   assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].environment, 'hml');
   const none = runner({ 'session.options': () => ({ ...options, stages: { qa: {}, hml: {} }, contract: undefined }) });
-  assert.match(await run({ project: 'loja' }, none), /escolha um entre qa; hml/);
+  assert.match(await run({ project: 'loja' }, none), /Falta o ambiente\. Ambientes: qa; hml/);
   assert.equal(none.channels().includes('session.plan'), false);
 });
 
 test('projeto com várias combinações devolve os candidatos, nenhum diz os nomes e o id exato vence', async () => {
   const tie = runner();
   const many = await run({ project: 'pag' }, tie);
-  assert.match(many, /mais de um: pagamentos \(Pagamentos\); pagamentos-web \(Pagamentos Web\)/);
+  assert.match(many, /mais de um projeto: pagamentos \(Pagamentos\); pagamentos-web \(Pagamentos Web\)/);
   assert.equal(tie.channels().includes('session.start'), false);
-  assert.match(await run({ project: 'xyz' }, runner()), /não existe\. Opções: loja-app \(Loja Móvel\); pagamentos/);
+  assert.match(await run({ project: 'xyz' }, runner()), /Não achei o projeto "xyz"\. Projetos: loja-app \(Loja Móvel\); pagamentos/);
   assert.match(await run({ project: 'pagamentos' }, runner()), /projeto pagamentos \(Pagamentos\)/);
 });
 
@@ -62,7 +62,7 @@ test('linkTo resolve pelo nome e leva o ref; projeto ligado ambíguo para', asyn
   const out = await run({ project: 'loja', linkTo: [{ project: 'pagamentos', ref: 'develop' }] }, fake);
   assert.match(out, /ligado a pagamentos \(Pagamentos\)/);
   assert.deepEqual(fake.calls.find(([channel]) => channel === 'session.plan')[1].linkTo, [{ project: 'pagamentos', ref: 'develop' }]);
-  assert.match(await run({ project: 'loja', linkTo: [{ project: 'pag' }] }, runner()), /Projeto ligado "pag" combina com mais de um/);
+  assert.match(await run({ project: 'loja', linkTo: [{ project: 'pag' }] }, runner()), /"pag" combina com mais de um projeto/);
 });
 
 test('plataforma que o projeto não tem para antes de planejar', async () => {
@@ -141,10 +141,6 @@ test('confirmação pendente, variáveis, outra sessão e instalação a conclui
   assert.match(needsPerson, /android-sdk precisa da aprovação da pessoa na janela do Runner\. Repita com confirm igual a abc\. Depois use prerequisite_install/);
   assert.equal(confirm.channels().includes('session.start'), false);
 
-  const variables = runner({ 'session.plan': () => ({ status: 'INCOMPLETE', items: [{ id: 'env', status: 'pending', message: 'Falta valor.', action: { kind: 'open-variables', key: 'API_URL', environment: 'dev' } }] }) });
-  assert.match(await run({ project: 'loja' }, variables), /informar o valor de API_URL na aba Variáveis/);
-  assert.equal(variables.channels().includes('doctor.install'), false);
-
   const busy = runner({ 'session.plan': () => ({ status: 'BLOCKED', items: [{ id: 'port', status: 'blocked', message: 'Porta ocupada.', action: { kind: 'stop-session', sessionId: 'outra' } }] }) });
   assert.match(await run({ project: 'loja' }, busy), /session_stop session="outra" só se ela não for mais necessária/);
   assert.equal(busy.channels().includes('session.stop'), false);
@@ -202,8 +198,8 @@ test('erro do núcleo vira isError na ferramenta e a ferramenta tem texto', asyn
 
 test('toda ferramenta traz anotações MCP e a classificação de leitura confere', async () => {
   const listed = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
-  const readOnly = ['runner_status', 'projects_list', 'project_options', 'prerequisites_check', 'devices_list', 'device_view', 'session_plan', 'sessions_list', 'session_artifact', 'session_logs', 'session_request', 'session_summary', 'session_screenshot', 'device_observe', 'device_wait', 'inspector_dom', 'inspector_storage', 'inspector_performance', 'inspector_store'];
-  const writes = ['device_capabilities', 'session_run', 'session_start', 'session_stop', 'session_verify', 'session_rerun', 'session_link', 'device_act', 'device_app', 'device_environment', 'prerequisite_install', 'devices_boot', 'devices_create', 'devices_delete', 'device_open_outside', 'app_install', 'app_install_status', 'session_capture', 'session_record_start', 'session_record_stop', 'session_evidence', 'inspector_sources'];
+  const readOnly = ['cache_estimate', 'contract_read', 'project_variables', 'runner_status', 'projects_list', 'project_options', 'prerequisites_check', 'devices_list', 'device_view', 'session_plan', 'sessions_list', 'session_artifact', 'session_logs', 'session_request', 'session_summary', 'session_screenshot', 'device_observe', 'device_wait', 'inspector_dom', 'inspector_storage', 'inspector_performance', 'inspector_store'];
+  const writes = ['runner_ask', 'cache_prune', 'session_remove', 'port_free', 'project_add', 'project_remove', 'contract_save', 'runner_update', 'session_share', 'device_capabilities', 'session_run', 'session_start', 'session_stop', 'session_verify', 'session_rerun', 'session_link', 'device_act', 'device_app', 'device_environment', 'prerequisite_install', 'devices_boot', 'devices_create', 'devices_delete', 'device_open_outside', 'app_install', 'app_install_status', 'session_capture', 'session_record_start', 'session_record_stop', 'session_evidence', 'inspector_sources'];
   assert.deepEqual([...readOnly, ...writes].sort(), listed.map(tool => tool.name).sort());
   for (const tool of listed) {
     const { annotations } = tool;
@@ -213,13 +209,14 @@ test('toda ferramenta traz anotações MCP e a classificação de leitura confer
     assert.equal(annotations.readOnlyHint, readOnly.includes(tool.name), tool.name);
     if (annotations.readOnlyHint) assert.equal(annotations.destructiveHint, false, tool.name);
   }
-  assert.deepEqual(listed.filter(tool => tool.annotations.destructiveHint).map(tool => tool.name).sort(), ['device_app', 'device_environment', 'devices_delete', 'session_stop']);
+  assert.deepEqual(listed.filter(tool => tool.annotations.destructiveHint).map(tool => tool.name).sort(), ['cache_prune', 'contract_save', 'device_app', 'device_environment', 'devices_delete', 'port_free', 'project_remove', 'runner_ask', 'session_remove', 'session_stop']);
   assert.equal(tools.length, listed.length);
 });
 
-test('session_run é a primeira ferramenta e não exige campos, para retomar só com session', async () => {
-  const [first] = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
-  assert.equal(first.name, 'session_run');
+test('runner_ask é a primeira ferramenta e session_run não exige campos, para retomar só com session', async () => {
+  const listed = (await handleMessage(rpc('tools/list'), async () => null, '')).result.tools;
+  assert.equal(listed[0].name, 'runner_ask');
+  const first = listed.find(tool => tool.name === 'session_run');
   assert.equal(first.inputSchema.required, undefined);
   assert.equal(first.inputSchema.properties.waitSeconds.maximum, 240);
 });
@@ -234,7 +231,7 @@ test('projeto pela pasta do checkout e por palavra inteira antes de parte do nom
 
 test('session sozinho continua esperando; sem session, project e platform são obrigatórios', async () => {
   assert.match(await runSession({ session: 's1' }, runner().call, { buildIntent: intent => intent, pollMs: 5 }), /Sessão s1: pronta/);
-  assert.match(await runSession({ project: 'loja' }, runner().call, { buildIntent: intent => intent, pollMs: 5 }), /Informe project e platform/);
+  assert.match(await runSession({ project: 'loja' }, runner().call, { buildIntent: intent => intent, pollMs: 5 }), /Falta a plataforma\. Plataformas do projeto: web, android, ios/);
 });
 
 test('aviso no plano não impede instalar e iniciar', async () => {
@@ -256,7 +253,7 @@ test('variante pelo nome, única por regra e várias sem nome devolvem as opçõ
   await run({ project: 'loja', variant: 'Loja Verde' }, named);
   assert.equal(named.calls.find(([channel]) => channel === 'session.plan')[1].variant, 'verde');
   const tie = runner({ 'session.options': () => withVariants });
-  assert.match(await run({ project: 'loja' }, tie), /tem variantes: azul \(Loja Azul\); verde \(Loja Verde\)\. Repita com variant/);
+  assert.match(await run({ project: 'loja' }, tie), /Falta a variante\. Variantes de loja-app \(Loja Móvel\): azul \(Loja Azul\); verde \(Loja Verde\)/);
   assert.equal(tie.channels().includes('session.plan'), false);
   const single = runner({ 'session.options': () => ({ ...options, variants: ['azul'] }) });
   assert.match(await run({ project: 'loja' }, single), /variante azul — única/);

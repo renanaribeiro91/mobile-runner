@@ -9,6 +9,7 @@ import { requireCondition, RunnerError } from '../domain/errors.mjs';
 import { ownedPath } from './security/paths.mjs';
 import { resolveBinary } from './process/resolve-binary.mjs';
 import { windowsChildEnv } from './toolchains.mjs';
+import { withLoginEnv } from './native/login-env.mjs';
 
 /** Local files that are not in the version and never go into a session workspace: credentials and keys seeded from the folder or live-synced. */
 export const isSecretPath = relative => /(^|\/)(\.env(\..*)?|secrets\..*|\.npmrc|[^/]*\.(pem|p12|keystore|jks))$/.test(relative);
@@ -21,12 +22,23 @@ const NETWORK_DOWN = /IP allow list|Could not resolve host|Temporary failure in 
 const ACCESS_DENIED = /Authentication failed|Repository not found|could not read Username|Permission denied|terminal prompts disabled|returned error: 40[13]/i;
 /** Why Git could not use the remote, from its own words: 'network' (connecting fixes it) or 'denied' (the login or permission does); undefined when it says neither. The network wins: an IP allow list answers 403 too. */
 export const accessProblemOf = (stderr, killed = false) => NETWORK_DOWN.test(stderr) || (killed && !stderr) ? 'network' : ACCESS_DENIED.test(stderr) ? 'denied' : undefined;
+/** What the person's terminal gives Git to reach a server: their proxy, SSH agent and Git configuration files. */
+const REMOTE_PASSTHROUGH = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy', 'SSH_AUTH_SOCK', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_GLOBAL', 'XDG_CONFIG_HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'ProgramData'];
+/**
+ * The environment of every call that talks to a remote, so it behaves as `git fetch` in the person's terminal: their HOME, their system configuration (where the
+ * macOS and Windows credential helpers are installed, which the local calls deliberately skip) and the PATH their helpers are found on. Prompts stay off.
+ */
+async function remoteGitEnv(extra = {}) {
+  const { PATH } = await withLoginEnv();
+  return { GIT_CONFIG_NOSYSTEM: undefined, ...(PATH ? { PATH } : {}), ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+    ...Object.fromEntries(REMOTE_PASSTHROUGH.filter(name => process.env[name]).map(name => [name, process.env[name]])), ...extra };
+}
 async function git(cwd, args, timeout = 20000, extraEnv = {}) {
   try {
     // Git status honors the developer's global excludes (otherwise harmless ignored files are reported as dirty), and a fetch
     // from the remote runs with the developer's own Git setup (credential helper, SSH config, certificates), exactly as in their terminal.
     // Nothing else gets HOME: prompts stay off and hooks stay disabled.
-    const env = { ...gitEnv, ...(['status', 'ls-files'].includes(args[0]) && process.env.HOME ? { HOME: process.env.HOME } : {}), ...extraEnv };
+    const env = Object.fromEntries(Object.entries({ ...gitEnv, ...(['status', 'ls-files'].includes(args[0]) && process.env.HOME ? { HOME: process.env.HOME } : {}), ...extraEnv }).filter(([, value]) => value !== undefined));
     const { stdout } = await exec(await resolveBinary('git'), ['-C', cwd, ...args], { env, timeout, maxBuffer: 2 ** 20 });
     return stdout.trim();
   } catch (error) {
@@ -102,7 +114,23 @@ function safeUrl(raw) {
   try {
     const parsed = new URL(raw);
     return ['https:', 'ssh:', 'file:'].includes(parsed.protocol) && !parsed.search && !parsed.hash && (!!parsed.hostname || parsed.protocol === 'file:');
-  } catch { return /^git@[a-zA-Z0-9_.-]+:[A-Za-z0-9_./-]+\.git$/.test(raw); }
+  } catch { return /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9_.-]+:[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(raw); }
+}
+/** What reaches a server: logins, address rewrites, proxy and SSH settings. */
+const REMOTE_SETTING = /^(?:credential\.|url\.|https?\.|protocol\.|core\.(?:sshcommand|askpass)$)/i;
+/**
+ * The person's Git settings for the server as Git resolves them in THEIR folder. A `includeIf "gitdir:..."` (one login per folder of work) only matches there, not in the
+ * Runner's own cache, so they are read from the checkout and handed to the fetch by environment (never argv, never the cache's config on disk).
+ */
+async function remoteSettings(root) {
+  const listed = await git(root, ['config', '--list', '-z', '--show-scope'], 10000, await remoteGitEnv()).catch(() => '');
+  // The system files load by themselves in the cache; what the person's own files (global, with their folder-dependent includes, and the checkout's) say needs handing over.
+  const parts = listed.split('\0'), found = [];
+  for (let index = 0; index + 1 < parts.length; index += 2) {
+    const at = parts[index + 1].indexOf('\n');
+    if (at > 0 && ['global', 'local', 'worktree'].includes(parts[index])) found.push([parts[index + 1].slice(0, at), parts[index + 1].slice(at + 1)]);
+  }
+  return found.filter(([key]) => REMOTE_SETTING.test(key));
 }
 /** Brings the remote branch into the Runner's own Git cache (never into the checkout); 'network' when the remote cannot be reached, 'denied' when it refuses this machine's credentials. */
 async function refreshCache(id, root, branch) {
@@ -113,7 +141,8 @@ async function refreshCache(id, root, branch) {
   await mkdir(cache, { recursive: true, mode: 0o700 });
   await git(cache, ['init', '--bare']);
   // The address (which may carry credentials) reaches Git through the environment only: never argv, never the cache's config on disk.
-  const remoteEnv = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.url', GIT_CONFIG_VALUE_0: remote, ...(process.env.HOME ? { HOME: process.env.HOME } : {}) };
+  const settings = [['remote.origin.url', remote], ...await remoteSettings(root)];
+  const remoteEnv = await remoteGitEnv({ GIT_CONFIG_COUNT: String(settings.length), ...Object.fromEntries(settings.flatMap(([key, value], index) => [[`GIT_CONFIG_KEY_${index}`, key], [`GIT_CONFIG_VALUE_${index}`, value]])) });
   try { await git(cache, ['-c', 'core.hooksPath=/dev/null', 'fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${slot(branch, 'remote')}`], 15000, remoteEnv); }
   catch {
     // A branch that only exists on this machine is not a lost connection: if the remote answers, the Runner just reads the local one.

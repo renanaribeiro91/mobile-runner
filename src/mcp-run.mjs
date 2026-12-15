@@ -1,5 +1,9 @@
 // @ts-check
 import { errorMessages } from './domain/error-messages.mjs';
+import { bestMatch, fold, label, optionList, resolveTerm, words } from './domain/resolution.mjs';
+import { interpretRun, variantsIn } from './domain/run-words.mjs';
+
+/** @typedef {import('./domain/resolution.mjs').Named} Named */
 
 const MAX_WAIT_SECONDS = 240;
 const DEFAULT_WAIT_SECONDS = 120;
@@ -9,36 +13,32 @@ const PHYSICAL_TERMS = new Set(['fisico', 'physical']);
 const VIRTUAL_TERMS = new Set(['emulador', 'emulator', 'simulador', 'simulator']);
 const FAILED_STATES = new Set(['FAILED', 'STOPPED', 'STOPPING', 'STOP_FAILED']);
 
-/** The person or the agent must act before the run can go on; `message` says what. */
-class Stop extends Error {}
+/** @typedef {{ field: string, options: Named[] }} Ask */
 
-const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-const label = (/** @type {{ id: string, name?: string }} */ item) => item.name && item.name !== item.id ? `${item.id} (${item.name})` : item.id;
-const options = (/** @type {any[]} */ items) => items.map(label).join('; ');
+/** The person or the agent must act before the run can go on; `message` says what, `ask` names the field and the real options when one choice is enough. */
+class Stop extends Error {
+  /** @param {string} message @param {Ask} [ask] */
+  constructor(message, ask) { super(message); this.ask = ask; }
+}
 
-const words = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-const aliases = (/** @type {{ id: string, name?: string, folder?: string }} */ item) => [item.id, item.name, item.folder].filter(Boolean);
-const hasWords = (/** @type {string[]} */ haystack, /** @type {string[]} */ needle) => needle.length > 0 && haystack.some((_, start) => needle.every((word, index) => haystack[start + index] === word));
+const options = optionList;
 
-/**
- * Exact id, whole name (id, display name or checkout folder), whole words, then part of a name; a tie or no match stops with the candidates.
- * @param {string} kind @param {string} term @param {{ id: string, name?: string, folder?: string }[]} items
- */
-function pick(kind, term, items) {
-  const key = fold(term);
-  const termWords = words(term);
-  const stages = [
-    (/** @type {any} */ item) => item.id === term,
-    (/** @type {any} */ item) => aliases(item).some(alias => fold(alias) === key),
-    (/** @type {any} */ item) => aliases(item).some(alias => hasWords(words(alias), termWords)),
-    (/** @type {any} */ item) => aliases(item).some(alias => fold(alias).includes(key)),
-  ];
-  for (const matches of stages) {
-    const found = items.filter(matches);
-    if (found.length === 1) return found[0];
-    if (found.length > 1) throw new Stop(`${kind} "${term}" combina com mais de um: ${options(found)}. Repita com o id de um deles.`);
-  }
-  throw new Stop(`${kind} "${term}" não existe.${items.length ? ` Opções: ${options(items)}.` : ''}`);
+/** A term the person used that names one item, or the question that names the options; a name that matches nothing clearly is asked, never guessed. @param {string} kind @param {string} term @param {Named[]} items @param {string} field */
+function pick(kind, term, items, field) {
+  const found = resolveTerm(term, items);
+  if ('item' in found) return found.item;
+  if ('many' in found) throw new Stop(`${kind} "${term}" combina com mais de um: ${options(found.many)}. Qual deles?`, { field, options: found.many });
+  throw new Stop(`${kind} "${term}" não existe.${items.length ? ` Opções: ${options(items)}.` : ''}`, items.length > 1 ? { field, options: items } : undefined);
+}
+
+/** The project a term names; with `loose`, the main project of a request, a word only one project has also names it. A linked project must be named for real. @param {string} term @param {Named[]} items @param {boolean} [loose] */
+function findProject(term, items, loose = false) {
+  const found = resolveTerm(term, items);
+  if ('item' in found) return found.item;
+  if ('many' in found) throw new Stop(`"${term}" combina com mais de um projeto: ${options(found.many)}. Qual deles?`, { field: 'project', options: found.many });
+  const near = loose ? bestMatch(term, items) : null;
+  if (near) return near;
+  throw new Stop(`Não achei o projeto "${term}". ${items.length ? `Projetos: ${options(items)}. Qual deles?` : 'Nenhum projeto cadastrado.'}`, items.length > 1 ? { field: 'project', options: items } : undefined);
 }
 
 const isPhysical = (/** @type {any} */ device) => typeof device.physical === 'boolean' ? device.physical : device.state === 'ATTACHED' && !/^emulator-/.test(device.id) && !/^[A-F0-9-]{36}$/i.test(device.id);
@@ -49,14 +49,14 @@ const physicalHelp = platform => platform === 'ios'
   : 'Nenhum aparelho Android físico conectado. A pessoa precisa conectar o cabo, desbloquear e autorizar a depuração USB.';
 
 /** @param {string} term @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<{ id: string, why?: string }>} */
-async function chooseDevice(term, platform, call) {
+async function chooseDevice(term, platform, call, boot = false) {
   /** @type {any[]} */
   const devices = await call('devices.list', { platform });
   const termWords = words(term);
   const exact = devices.find(device => device.id === term);
   if (exact) return { id: exact.id };
   const one = (/** @type {string} */ kind, /** @type {any[]} */ found, /** @type {string} */ why) => {
-    if (found.length > 1) throw new Stop(`Mais de um ${kind}: ${options(found)}. Repita com o id de um deles em device.`);
+    if (found.length > 1) throw new Stop(`Mais de um ${kind}: ${options(found)}. Qual deles? Chame de novo com o id em device.`, { field: 'device', options: found });
     return { id: found[0].id, why: `${found[0].name ?? found[0].id} — ${why}` };
   };
   if (termWords.some(word => PHYSICAL_TERMS.has(word))) {
@@ -69,18 +69,18 @@ async function chooseDevice(term, platform, call) {
     if (running.length) return one('aparelho virtual ligado', running, 'único virtual ligado');
     const bootable = devices.filter(device => device.state === 'BOOTABLE');
     if (!bootable.length) throw new Stop(platform === 'android' ? 'Não há emulador Android. Use prerequisite_install com id android-emulator.' : 'Não há simulador do iPhone. Use prerequisite_install com id ios-simulator-runtime.');
-    const chosen = one('aparelho virtual que dá para ligar', bootable, 'único virtual disponível, ligado agora');
+    const chosen = one('aparelho virtual que dá para ligar', bootable, boot ? 'único virtual disponível, ligado agora' : 'único virtual disponível');
+    if (!boot) return chosen;
     const booted = await call('devices.boot', { platform, device: chosen.id });
     return { id: booted?.id ?? chosen.id, why: chosen.why };
   }
-  return { id: pick('Aparelho', term, devices.filter(device => device.state !== 'IMAGE_MISSING')).id };
+  return { id: pick('Aparelho', term, devices.filter(device => device.state !== 'IMAGE_MISSING'), 'device').id };
 }
 
 /** @param {any} item @returns {string} */
 function pendingText(item) {
   const action = item.action;
   if (action?.kind === 'stop-session') return `${item.message} Outra sessão usa isso: pare-a com session_stop session="${action.sessionId}" só se ela não for mais necessária, e chame session_run de novo.`;
-  if (action?.kind === 'open-variables') return `${item.message} A pessoa precisa informar o valor de ${action.key} na aba Variáveis do Runner (${action.environment}); depois chame session_run de novo.`;
   return item.message ?? item.id;
 }
 
@@ -140,7 +140,7 @@ async function waitFor(id, seconds, pollMs, call) {
   if (isReady(session)) return `Sessão ${id}: pronta${url ? ` em ${url}` : ''}. Use device_observe para ver a tela e session_summary para o estado e os erros.`;
   if (isBuiltOnly(session)) return `Sessão ${id}: app compilado, mas não foi instalado nem aberto num aparelho. Veja session_artifact para o arquivo e devices_list para os aparelhos.`;
   if (FAILED_STATES.has(session.state)) {
-    const reason = session.reason ? ` ${/** @type {Record<string, string>} */ (errorMessages)[session.reason] ?? session.reason}` : '';
+    const reason = session.reason ? ` ${/** @type {Record<string, string>} */ (errorMessages)[session.reason] ?? session.reason}${session.reasonDetail ? ` Causa: ${session.reasonDetail}` : ''}` : '';
     return `Sessão ${id}: ${session.state}.${reason} Veja a causa em session_summary session="${id}".`;
   }
   return `Sessão ${id}: ainda subindo (${session.state}). Chame session_run com session="${id}" para continuar esperando.`;
@@ -163,7 +163,7 @@ export async function linkSource(args, call) {
       return { id: link.repositoryId, name: project?.manifest?.displayName, folder: project?.checkoutPath?.split('/').pop() };
     });
     if (!linked.length) throw new Stop('Esta sessão não usa nenhum projeto ligado.');
-    const project = pick('Projeto ligado', args.project, linked);
+    const project = pick('Projeto ligado', args.project, linked, 'project');
     const result = await call('session.relink', { sessionId: args.session, repositoryId: project.id, source: args.source });
     const now = result?.links?.find((/** @type {any} */ link) => link.repositoryId === project.id)?.source ?? args.source;
     return now === 'published'
@@ -177,56 +177,75 @@ export async function linkSource(args, call) {
 
 /**
  * Resolves a request in the person's words into one running session.
- * @param {any} args @param {(channel: string, payload: object) => Promise<any>} call
- * @param {{ buildIntent: (args: any) => object, pollMs?: number }} deps
+ * @param {any} rawArgs @param {(channel: string, payload: object) => Promise<any>} call
+ * @param {{ buildIntent: (args: any) => object, pollMs?: number, onAsk?: (ask: Ask) => void }} deps
  * @returns {Promise<string>}
  */
-export async function runSession(args, call, { buildIntent, pollMs = 2000 }) {
-  const seconds = Math.max(0, Math.min(args.waitSeconds ?? DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS));
+export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, onAsk }) {
+  const seconds = Math.max(0, Math.min(rawArgs.waitSeconds ?? DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS));
+  /** @type {string[]} */
+  const chosen = [];
+  /** What is already understood stays in the question, so the follow-up only adds the missing piece. @param {string} missing @param {string} help @param {string} field */
+  const ask = (missing, help, field, choices) => new Stop(`${chosen.length ? `Entendi: ${chosen.join('; ')}. ` : ''}Falta ${missing}. ${help} Chame session_run de novo com o mesmo pedido e ${field}.`, choices?.length > 1 ? { field, options: choices } : undefined);
   try {
-    if (args.session) return await waitFor(args.session, seconds, pollMs, call);
-    if (!args.project || !args.platform) throw new Stop('Informe project e platform (ou session para continuar esperando uma sessão).');
+    if (rawArgs.session) return await waitFor(rawArgs.session, seconds, pollMs, call);
+    const heard = rawArgs.say ? interpretRun(String(rawArgs.say)) : null;
+    const args = { ...rawArgs, project: rawArgs.project ?? heard?.project, platform: rawArgs.platform ?? heard?.platform, ref: rawArgs.ref ?? heard?.ref, device: rawArgs.device ?? heard?.device,
+      linkTo: rawArgs.linkTo?.length ? rawArgs.linkTo : heard?.linkTo ?? [] };
     /** @type {any[]} */
     const catalog = await call('catalog.list', {});
     const projects = catalog.map(project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() }));
-    const project = pick('Projeto', args.project, projects);
-    const chosen = [`projeto ${label(project)}`];
+    if (!args.project) throw ask('o projeto', projects.length ? `Projetos: ${options(projects)}.` : 'Nenhum projeto cadastrado.', 'project', projects);
+    const project = findProject(args.project, projects, true);
+    chosen.push(`projeto ${label(project)}`);
     const selection = { repositoryId: project.id, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }) };
     const projectOptions = await call('session.options', selection);
     if (!projectOptions) throw new Stop(`O projeto ${label(project)} não tem configuração para rodar. Use project_options para ver o motivo.`);
 
     const platforms = Object.entries(projectOptions.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name);
+    if (!args.platform) throw ask('a plataforma', `Plataformas do projeto: ${platforms.join(', ') || 'nenhuma'}.`, 'platform', platforms.map(id => ({ id })));
     if (!platforms.includes(args.platform)) throw new Stop(`O projeto ${label(project)} não tem a plataforma ${args.platform}. Plataformas: ${platforms.join(', ') || 'nenhuma'}.`);
+    chosen.push(`plataforma ${args.platform}`);
 
     const names = projectOptions.contract?.names?.environments ?? {};
     const environments = Object.keys(projectOptions.stages ?? {}).map(id => ({ id, name: names[id] }));
     let environment;
-    if (args.environment) environment = pick('Ambiente', args.environment, environments);
+    const environmentTerm = rawArgs.environment ?? heard?.environment;
+    const spoken = environmentTerm ? resolveTerm(environmentTerm, environments) : null;
+    if (spoken && 'item' in spoken) environment = spoken.item;
+    else if (environmentTerm) throw ask('o ambiente', `"${environmentTerm}" ${spoken && 'many' in spoken ? 'combina com mais de um ambiente' : 'não é um ambiente do projeto'}. Ambientes: ${options(environments)}.`, 'environment', environments);
     else {
       const development = environments.filter(item => DEV_NAMES.test(fold(item.id)) || DEV_NAMES.test(fold(item.name)));
       environment = environments.length === 1 ? environments[0] : development.length === 1 ? development[0] : null;
-      if (!environment) throw new Stop(`Ambiente do projeto ${label(project)}: ${environments.length ? `escolha um entre ${options(environments)}` : 'nenhum configurado'}. Repita com environment.`);
+      if (!environment) throw ask('o ambiente', environments.length ? `Ambientes: ${options(environments)}.` : 'Nenhum ambiente configurado.', 'environment', environments);
       chosen.push(`ambiente ${label(environment)} — ${environments.length === 1 ? 'único' : 'o de desenvolvimento'}`);
+    }
+    if (spoken && 'item' in spoken) chosen.push(`ambiente ${label(environment)}`);
+
+    /** @type {{ project: string, ref?: string }[]} */
+    const linkTo = [];
+    for (const link of args.linkTo) {
+      const linked = findProject(link.project, projects.filter(item => item.id !== project.id));
+      linkTo.push({ project: linked.id, ...(link.ref ? { ref: link.ref } : {}) });
+      chosen.push(`ligado a ${label(linked)}${link.ref ? ` (${link.ref})` : ' (pasta dele)'}`);
     }
 
     const variantNames = projectOptions.contract?.names?.variants ?? {};
     const variants = [...new Set([...Object.keys(variantNames), ...(projectOptions.variants ?? [])])].map(id => ({ id, name: variantNames[id] }));
     let variant;
-    if (args.variant) variant = pick('Variante', args.variant, variants);
+    if (args.variant) variant = pick('Variante', args.variant, variants, 'variant');
     else if (variants.length === 1) { variant = variants[0]; chosen.push(`variante ${label(variant)} — única`); }
-    else if (variants.length > 1) throw new Stop(`O projeto ${label(project)} tem variantes: ${options(variants)}. Repita com variant (o nome que a pessoa usou basta).`);
-
-    /** @type {{ project: string, ref?: string }[]} */
-    const linkTo = [];
-    for (const link of args.linkTo ?? []) {
-      const linked = pick('Projeto ligado', link.project, projects);
-      linkTo.push({ project: linked.id, ...(link.ref ? { ref: link.ref } : {}) });
-      chosen.push(`ligado a ${label(linked)}`);
+    else if (variants.length > 1) {
+      const linkedWords = new Set(linkTo.flatMap(link => words(link.project).concat(words(projects.find(item => item.id === link.project)?.folder))));
+      const named = variantsIn((heard?.rest ?? []).filter(word => !linkedWords.has(word)), variants);
+      if (named.length === 1) { variant = named[0]; chosen.push(`variante ${label(variant)}`); }
+      else throw ask('a variante', `Variantes de ${label(project)}: ${options(variants)}.`, 'variant', variants);
     }
+    if (variant && args.variant) chosen.push(`variante ${label(variant)}`);
 
     let device;
     if (args.device && args.platform !== 'web') {
-      device = await chooseDevice(args.device, args.platform, call);
+      device = await chooseDevice(args.device, args.platform, call, true);
       if (device.why) chosen.push(`aparelho ${device.why}`);
     }
 
@@ -236,7 +255,26 @@ export async function runSession(args, call, { buildIntent, pollMs = 2000 }) {
     const head = `Escolhas: ${chosen.join('; ')}.`;
     return `${head}\n${await waitFor(started.id, seconds, pollMs, call)}`;
   } catch (error) {
-    if (error instanceof Stop) return error.message;
+    if (error instanceof Stop) { if (error.ask) onAsk?.(error.ask); return error.message; }
     throw error;
   }
+}
+
+/** @param {(channel: string, payload: object) => Promise<any>} call */
+const registeredProjects = async call => (/** @type {any[]} */ (await call('catalog.list', {}))).map(project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() }));
+
+/** Every tool that takes a project resolves it here: the id, or the question that names the options. @param {string} term @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<{ id: string } | { question: string, ask?: Ask }>} */
+export async function resolveProject(term, call) {
+  const projects = await registeredProjects(call);
+  try { return { id: findProject(term, projects, true).id }; }
+  catch (error) { if (error instanceof Stop) return { question: error.message, ask: error.ask }; throw error; }
+}
+
+/** The registered project a whole phrase names by its words, when exactly one does. @param {string} phrase @param {(channel: string, payload: object) => Promise<any>} call */
+export async function projectInPhrase(phrase, call) { return bestMatch(phrase, await registeredProjects(call))?.id; }
+
+/** The device a phrase names ("físico", "emulador", part of a name, an id) on a native platform: the id, or the question. @param {string} term @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<{ id: string } | { question: string, ask?: Ask }>} */
+export async function resolveDevice(term, platform, call) {
+  try { return { id: (await chooseDevice(term, platform, call)).id }; }
+  catch (error) { if (error instanceof Stop) return { question: error.message, ask: error.ask }; throw error; }
 }

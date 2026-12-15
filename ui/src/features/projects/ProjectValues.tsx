@@ -85,7 +85,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
     } catch (error) { setFailure(messageFor(errorOf(error).code)); }
   }
   return <div className="block">
-    <p className="hint">O valor salvo aqui é o que o projeto recebe ao rodar neste ambiente. O .env da pasta do projeto não é lido.</p>
+    <p className="hint">O que você preencher aqui vale no lugar do que o projeto já define, neste ambiente. Variável sem valor aqui não é enviada: o projeto usa a dele.</p>
     {mine.length > 0 && <div className="inline">
       <button type="button" disabled={importing.busy} aria-busy={importing.busy} onClick={() => { void importing.run(importFile); }}><BusyText busy={importing.busy} idle="Importar .env" working="Importando…" /></button>
       <button type="button" disabled={exporting.busy || (!filled?.size && !unreadable)} aria-busy={exporting.busy} onClick={() => { void exporting.run(exportFile); }}><BusyText busy={exporting.busy} idle="Exportar .env" working="Exportando…" /></button>

@@ -135,7 +135,7 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 4. Na sessão do app, confira a linha **Ligado a** com o nome do projeto. Resultado esperado: clicar no nome abre a sessão do projeto, que mostra **Usado por** com o nome do app.
 5. Na sessão do app, em cada projeto ligado, escolha **Seu código** ou **Endereço publicado** e confirme com **Trocar**. Resultado esperado: o servidor só deste app reinicia na mesma sessão (cerca de 1 min, mesmo id, mesmos logs, mesma cópia do código e dependências reaproveitadas); no celular o app não é reinstalado, só reabre. Com **Endereço publicado**, a variável daquela ligação deixa de ser entregue e o app usa o padrão do próprio código. A sessão do projeto ligado continua rodando; pare-a se não for mais usar.
 6. Clique em **Parar** na sessão do app. Resultado esperado: a confirmação oferece **Parar também** com o nome do projeto, só se este app o iniciou e nenhum outro o usa.
-7. Clique em **Parar** na sessão do projeto ligado, usado por um app. Resultado esperado: a confirmação oferece **Parar e <app> usa o endereço publicado** (o app passa ao endereço publicado e então o projeto para; com vários apps, todos são listados) e **Só parar**.
+7. Clique em **Parar** na sessão do projeto ligado, usado por um app. Resultado esperado: a confirmação é **Parar <projeto>?** e oferece **Parar e usar <projeto> publicado** (cada app que o usa passa ao endereço publicado e então o projeto para; com vários apps, todos são listados), **Só parar** (o projeto para e a confirmação diz quais apps ficam sem ele) e **Cancelar**.
 
 ### O que acontece em cada situação
 
@@ -154,7 +154,7 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 | Trocar com o projeto parado | Para **Endereço publicado**, nada além do reinício do app. Para **Seu código**, o projeto inicia; se não subir, o app segue como estava e a mensagem diz o motivo. |
 | Duas trocas ao mesmo tempo no mesmo app | Um reinício só; a segunda espera a primeira. Outro destino pedido durante a troca é recusado (`LINK_SWITCH_BUSY`). |
 | O servidor não volta ao trocar | A sessão falha com `LINK_SWITCH_FAILED` e a causa no log; nada fica preso. |
-| App nativo (Android e iPhone) | A ponte daquela ligação no aparelho fecha com **Endereço publicado** e abre de novo com **Seu código**; o app não é compilado nem instalado de novo. |
+| App nativo no celular | A ponte daquela ligação no aparelho fecha com **Endereço publicado** e abre de novo com **Seu código**; o app não é compilado nem instalado de novo. |
 | Um projeto usado por dois apps | Quem passou ao endereço publicado deixa de contar como usuário dele (**Usado por** e **Parar também** olham só quem ainda usa). |
 | Parar o app | A confirmação oferece **Parar também** só para o que ele iniciou e que ninguém mais usa. Os outros aparecem com **continua: usado por** e o nome do app. |
 | Parar o projeto ligado | A confirmação diz quais apps ficam sem ele. |

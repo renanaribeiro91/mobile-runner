@@ -227,18 +227,6 @@ test('Sessões: cada etapa vira um bloco com nome e duração, e notas diferente
   } finally { await runner.close(); }
 });
 
-test('Sessões: tela do app que não abriu nomeia as variáveis vazias e aponta onde preencher', async () => {
-  test.setTimeout(90000);
-  const data = fixture();
-  data.sessions[1] = { ...data.sessions[1], appReady: 'FAILED', emptyVariables: ['FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID'] };
-  const runner = await start(data);
-  const { page } = runner;
-  try {
-    await page.getByLabel('Sessão', { exact: true }).selectOption(WEB);
-    await expect(page.getByRole('alert').filter({ hasText: 'Estas variáveis estão vazias e o app pode precisar delas: FIREBASE_API_KEY, FIREBASE_PROJECT_ID.' })).toContainText('Preencha em Projetos, Variáveis.');
-  } finally { await runner.close(); }
-});
-
 test('Sessões: com 60 sessões anteriores a lista aparece inteira depois de Mostrar mais, sem rolagem interna', async () => {
   test.setTimeout(90000);
   const data = fixture();

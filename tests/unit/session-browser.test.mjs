@@ -121,3 +121,45 @@ test('protocolo que não responde nunca impede o app de abrir', async () => {
   await new Promise(resolve => setTimeout(resolve, 3200));
   assert.deepEqual(f.contents.loads, ['about:blank', 'http://127.0.0.1:4200/']);
 });
+
+test('depurador que não pôde ligar na abertura e página que não carregou são refeitos quando o agente pede controle', async () => {
+  const f = fixture();
+  const real = f.contents.debugger.attach.bind(f.contents.debugger);
+  let refused = 1;
+  f.contents.debugger.attach = function attach(...args) { if (refused-- > 0) throw new Error('Another debugger is already attached'); return real(...args); };
+  let failLoad = true;
+  const load = f.BrowserWindow.prototype.loadURL;
+  f.BrowserWindow.prototype.loadURL = async function loadURL(url) { if (url.startsWith('http') && failLoad) throw new Error('ERR_CONNECTION_REFUSED'); return load.call(this, url); };
+  const browser = openSessionBrowser({ sessionId: 's5', url: 'http://127.0.0.1:4200/', BrowserWindow: f.BrowserWindow, send: () => {}, startProxy: async () => null });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(f.contents.debugger.isAttached(), false);
+  assert.equal(browser.ready(), false);
+  failLoad = false;
+  browser.ensureControl();
+  assert.equal(f.contents.debugger.isAttached(), true, 'o pedido de controle liga o depurador na hora');
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(f.BrowserWindow.last.url, 'http://127.0.0.1:4200/', 'e carrega a página de novo');
+  f.contents.emit('did-finish-load');
+  assert.equal(browser.ready(), true);
+  f.emit('Runtime.consoleAPICalled', { type: 'log', args: [{ value: 'ok' }] });
+  browser.close();
+});
+
+test('vários pedidos de controle com o depurador solto abrem uma só reanexação: um restarting, um ready e o gancho do store uma vez', async () => {
+  const f = fixture();
+  const real = f.contents.debugger.attach.bind(f.contents.debugger);
+  let refusing = true, attempts = 0;
+  f.contents.debugger.attach = function attach(...args) { attempts += 1; if (refusing) throw new Error('Another debugger is already attached'); return real(...args); };
+  const states = [];
+  const browser = openSessionBrowser({ sessionId: 's11', url: 'http://127.0.0.1:4200/', BrowserWindow: f.BrowserWindow, send: () => {}, notify: state => states.push(state), startProxy: async () => null });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const before = attempts;
+  for (let call = 0; call < 40; call += 1) browser.ensureControl();
+  assert.equal(attempts - before, 3, 'quarenta pedidos de controle: uma só reanexação (3 tentativas), não quarenta');
+  refusing = false;
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(states.filter(state => state === 'restarting').length, 1);
+  assert.equal(states.filter(state => state === 'ready').length, 1);
+  assert.equal(f.commands.filter(command => command === 'Page.addScriptToEvaluateOnNewDocument').length, 1);
+  browser.close();
+});

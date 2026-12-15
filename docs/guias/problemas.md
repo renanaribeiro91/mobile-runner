@@ -16,7 +16,7 @@ Abra o Mobile Runner e tenha a mensagem à mão. Se a falha foi numa sessão, en
 | --- | --- |
 | **Iniciar sessão** não avança | A lista **Verificações**, em **Nova sessão** |
 | A sessão ficou em **Falhou** | A mensagem em vermelho e os logs de **Build**, em **Sessões** |
-| O app abriu em branco | **Ver erros**, e as variáveis vazias na aba **Variáveis** |
+| O app abriu em branco | **Ver erros** |
 | O aparelho não aparece | **Aparelho** em **Nova sessão** e a página **Agentes** |
 | Nada baixa | **Ajustes** e [Rede e VPN](rede-e-vpn.md) |
 | O Claude não responde | A página **Agentes** ([Usar com o Claude](claude.md)) |
@@ -76,7 +76,10 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | --- | --- | --- |
 | "Para instalar o Android SDK é preciso aceitar os termos de licença do Android." | Os termos do Google não foram aceitos. | Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos. |
 | "O Android SDK precisa do Java. Instale o Java primeiro." | Falta o Java. | Clique em **Instalar Java** em **Ajustes**. |
-| "Componentes do Android SDK pedidos pelo Gradle não puderam ser instalados." | O Gradle pediu um pacote que falta. | Instale-o pelo SDK Manager ou refaça a instalação do Android SDK em **Ajustes**. |
+| "Componentes do Android SDK que o projeto pede não puderam ser instalados. Confira a conexão e o espaço em disco e rode de novo." | O Gradle pediu uma plataforma ou build-tools que o seu SDK não tem e o Runner não conseguiu instalá-los (sem rede, sem espaço ou pasta do SDK sem permissão de escrita). | Confira a conexão, o espaço em disco e a permissão da pasta do SDK, e rode de novo. |
+| "Android SDK encontrado. Falta atualizar as ferramentas de linha de comando." | O seu Android SDK (o do Android Studio, por exemplo) não tem as Command-line Tools, que o Runner usa para instalar o que o projeto pede. Não é um bloqueio. | Em **Ajustes**, clique em **Atualizar**. O Runner adiciona só essas ferramentas ao seu SDK, sem mexer no resto. Se preferir, instale **Android SDK Command-line Tools (latest)** pelo Android Studio. |
+| "O Android SDK não foi encontrado neste computador." (durante a compilação) | O projeto não achou nenhum Android SDK. | Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos. |
+| "Não foi possível gerar o aplicativo para o aparelho." seguido de **Causa:** | A compilação falhou por um motivo que o Runner não sabe consertar sozinho. Depois de **Causa:** vem a primeira razão que a própria ferramenta de compilação deu. | Corrija o que a causa diz no projeto. O restante da saída está nos registros da sessão. |
 | "O aparelho virtual não tem o sistema instalado." | O emulador foi criado sem imagem. | Clique em **Instalar emulador Android** em **Ajustes**. |
 | "O emulador ou simulador demorou demais para ficar pronto." | O emulador não terminou de iniciar. | Ligue o emulador uma vez pela ferramenta que o criou e tente de novo. |
 | "O aparelho continuou bloqueado." | A tela não foi desbloqueada a tempo. | Desbloqueie a tela, mantenha-a ligada e tente de novo. |
@@ -94,7 +97,6 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
 | "O registro npm pede acesso. Informe o token em Ajustes." | O token não foi informado ou expirou. | Informe o token em **Ajustes**. O token fica no cofre do sistema. |
-| "Faltam variáveis do projeto. Informe os valores em Variáveis." | Uma variável obrigatória está vazia. | Preencha na aba **Variáveis**, no ambiente da sessão ([Escolher ambiente](ambientes.md)). |
 
 ### O app não abre no aparelho
 
@@ -116,6 +118,8 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O projeto mudou depois da verificação." | O arquivo do projeto ou a versão mudou depois da verificação. | Clique em **Iniciar sessão** de novo. |
 | "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](arquivo-do-projeto.md)). |
 | "Falta uma ferramenta necessária." | Uma ferramenta da plataforma não está instalada. | Instale o item indicado em **Ajustes**. |
+| "O servidor do repositório recusou o login ou a permissão deste computador." | O Runner busca as versões como o `git fetch` do seu terminal, com o seu Git (credenciais do sistema, SSH, proxy). O servidor recusou esse login. | Rode `git fetch` na pasta do projeto no terminal: se pedir login, entre de novo ou peça acesso ao repositório, e clique em **Verificar**. As versões que já estão no computador continuam na lista. |
+| "O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN." | O servidor não foi alcançado (sem rede, VPN desligada, endereço bloqueado). | Conecte-se à VPN e clique em **Verificar**. As versões locais continuam na lista. |
 | "Não foi possível concluir a operação." | Falha sem causa específica. | Tente de novo; se continuar, use **Salvar logs** em **Sessões** e envie o arquivo ao suporte. |
 
 <!--mac-->

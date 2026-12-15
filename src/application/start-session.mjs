@@ -1,4 +1,4 @@
-import { createReloadWatch } from '../domain/reload-loop.mjs';
+import { createReloadWatch, reloadLoopCause } from '../domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, rename, unlink, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { dirtyPaths, findCommit, inspectGitSource, isSecretPath, stageGitSource 
 import { installNodeRuntime, resolveNode } from '../infrastructure/node-runtime.mjs';
 import { dependenciesCached, dependencyKey, ensureDependencies } from '../infrastructure/deps-cache.mjs';
 import { loadConfigurationContract, requiredFields } from '../infrastructure/config-contracts.mjs';
-import { emptyFields, resolveConfiguration } from './configuration.mjs';
+import { resolveConfiguration } from './configuration.mjs';
 import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, projectRegistryConfig, vaultTokenApplies } from '../infrastructure/registry.mjs';
 import { resolveCliSecrets } from '../infrastructure/secrets.mjs';
 import { getSettings } from '../infrastructure/settings.mjs';
@@ -26,6 +26,7 @@ import { fixedPortConflict } from './port-conflict.mjs';
 import { runProjectSteps } from './project-steps.mjs';
 import { newEventId, releaseLogStore, sessionLogStore } from '../infrastructure/observation/log-store.mjs';
 import { bodyBuffer, observedLog, requestRecord } from '../infrastructure/observation/web-events.mjs';
+import { createServiceWorkerGroup } from '../infrastructure/observation/service-worker-group.mjs';
 import { dnsFailureWarning } from '../infrastructure/observation/dns-failure.mjs';
 import { saveRequest } from '../infrastructure/observation/request-store.mjs';
 import { startAppObserver } from '../infrastructure/observation/app-observer.mjs';
@@ -38,7 +39,7 @@ import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
 import { once } from '../domain/once.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { registryFailure } from '../domain/check-copy.mjs';
-import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
+import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -53,6 +54,7 @@ import { chooseDeviceHost, hostDescription, hostKey, ipv6NameResolves, watchDevi
 import { agentPage, createAgentRegistry } from '../infrastructure/inspector/agent-link.mjs';
 import { bootWarning, consoleCause } from '../domain/boot-failure.mjs';
 import { createPhaseClock } from './phase-clock.mjs';
+import { swapInstalledApp } from '../infrastructure/installed-apps.mjs';
 import { startDnsFallback } from '../infrastructure/network/dns-fallback.mjs';
 import { endpointFor } from '../domain/network-endpoint.mjs';
 import { createBuildCache, nativeBuildKey } from '../infrastructure/artifacts/build-cache.mjs';
@@ -236,7 +238,7 @@ export async function materializeConfig({ manifest, intent, root, env, secretBri
       throw new RunnerError('PREFLIGHT_STALE', { changed: changedConfigParts(expectedConfigParts, configDigestParts(contract, fields, values, runProfile, key)) });
     }
     signal?.throwIfAborted();
-    return { configDigest, env: values, emptyVariables: emptyFields({ fields, values }) };
+    return { configDigest, env: values, applied: Object.keys(values) };
   }
   const configDigest = computeConfigDigest(contract, fields, values, undefined, key);
   if (configDigest !== expectedConfigDigest) {
@@ -261,8 +263,8 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appStatus, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, stillRunning, terminateApp, reversePort },
-  startLinked, packageReader = readInstallable, onLocation = () => {},
+  devices = { appStatus, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort },
+  startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
 } = {}) {
   const sessions = new Map();
   // A linked project starts like any session (plan, then start) unless the host lists and announces it itself.
@@ -301,7 +303,7 @@ export function createSessionCoordinator({
     await persist(entry);
     // Every failure leaves its cause as an error line, so "Ver erros" always shows why it stopped.
     if (entry.state.state === 'FAILED') await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id })
-      .append({ channel: 'runner', severity: 'error', message: errorMessages[entry.state.reason] ?? errorMessages.SESSION_START_FAILED, code: entry.state.reason ?? 'SESSION_START_FAILED', ts: entry.state.updatedAt }).catch(() => {});
+      .append({ channel: 'runner', severity: 'error', message: `${errorMessages[entry.state.reason] ?? errorMessages.SESSION_START_FAILED}${entry.state.reasonDetail ? ` Causa: ${entry.state.reasonDetail}` : ''}`, code: entry.state.reason ?? 'SESSION_START_FAILED', ts: entry.state.updatedAt }).catch(() => {});
     if (entry.state.state === 'STOPPED' || entry.state.state === 'FAILED') await releaseLogStore(entry.root, entry.id);
   }
 
@@ -583,6 +585,36 @@ export function createSessionCoordinator({
     for (const name of ['tool-home', 'tmp']) {
       await removeTree(await ownedPath(root, `sessions/${entry.id}/${name}`));
     }
+    await releaseDevices(entry);
+  }
+
+  /** Virtual devices the Runner turned on, by id: the person's own (already on, or on by their hand) and physical ones never enter. */
+  const poweredByRunner = new Set();
+  const ensureDevice = async (entry, intent, signal) => {
+    const target = await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) });
+    (entry.deviceIds ??= new Map()).set(target.id, intent.platform);
+    if (target.booted) poweredByRunner.add(target.id);
+    return target;
+  };
+  /** A session ending turns off the virtual device the Runner turned on for it, unless another session still runs on it. */
+  async function releaseDevices(entry) {
+    for (const [id, platform] of entry.deviceIds ?? []) {
+      const shared = [...sessions.values()].some(other => other !== entry && !['STOPPED', 'FAILED', 'STOPPING', 'STOP_FAILED'].includes(other.state.state) && other.deviceIds?.has(id));
+      if (shared || !poweredByRunner.delete(id)) continue;
+      await devices.shutdownTarget?.(platform, id).catch(() => {});
+    }
+    entry.deviceIds = null;
+  }
+
+  const installOptions = (entry, target, signal, intent, onLocked) => ({ signal, androidUser: intent.androidUser, onLocked,
+    onProgress: message => phase(entry, 'INSTALL_PROGRESS', message),
+    confirm: request => confirmReplace({ ...request, deviceName: target.name }, signal) });
+  /** What the clean install did, told once: the app reinstalled from scratch, or kept because the person did not allow erasing a store app, or an environment's app replaced by another's with the same id. */
+  async function noteInstall(entry, intent, target, receipt, put) {
+    if (put?.reinstalled) await phase(entry, 'APP_REINSTALLED', 'App reinstalado do zero (dados do app no aparelho apagados).');
+    if (put?.kept) await phase(entry, 'APP_KEPT', `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn');
+    const previous = await swapInstalledApp(root, target.id, receipt.appId, intent.stage);
+    if (previous && previous !== intent.stage) await phase(entry, 'APP_REPLACED_OTHER_ENVIRONMENT', `O app de ${previous} foi substituído pelo de ${intent.stage}: os dois usam a mesma identificação.`, 'warn');
   }
 
   async function finalizeStop(entry) {
@@ -604,7 +636,7 @@ export function createSessionCoordinator({
         entry.cleanupUncertain = false;
         await release(entry);
         await setState(entry, 'STOPPED', { reason: undefined, readiness: 'UNVERIFIED', appReady: 'UNVERIFIED' });
-        await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined;
+        await entry.swGroup?.flush(); await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined;
         entry.detach?.();
         await closeControl(entry);
         return entry.state;
@@ -889,7 +921,7 @@ export function createSessionCoordinator({
       requireCondition(materialized && digest.test(materialized.configDigest) &&
         materialized.configDigest === proof.configDigest && materialized.env &&
         typeof materialized.env === 'object' && !Array.isArray(materialized.env), 'PREFLIGHT_STALE');
-      if (Array.isArray(materialized.emptyVariables) && materialized.emptyVariables.length) entry.state = { ...entry.state, emptyVariables: materialized.emptyVariables.slice(0, 40) };
+      if (materialized.applied?.length) await phase(entry, 'VARIABLES_APPLIED', `Variáveis aplicadas pelo Runner: ${materialized.applied.slice(0, 40).join(', ')}.`);
       const second = validatePlan(await planner(intent, { root, env, secretBridge, install: Boolean(entry.install) }), intent, entry.state.planDigest, proof);
       requireCondition(second.commitSha === proof.commitSha &&
         second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
@@ -935,7 +967,7 @@ export function createSessionCoordinator({
           }
         }
         await release(entry).catch(() => { entry.cleanupUncertain = true; });
-        await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED' });
+        await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED', ...(typeof error?.details?.cause === 'string' ? { reasonDetail: error.details.cause } : {}) });
       }
       throw error;
     }
@@ -947,7 +979,7 @@ export function createSessionCoordinator({
     const signal = entry.controller.signal;
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
     requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
-    let liveTarget = !entry.install ? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }) : null;
+    let liveTarget = !entry.install ? await ensureDevice(entry, intent, signal) : null;
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
@@ -956,7 +988,7 @@ export function createSessionCoordinator({
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
     const live = liveTarget ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
     const observed = !live && !entry.install && (await devices.listTargets(intent.platform).catch(() => [])).length
-      ? await startBranchObserver(entry, intent, await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }), runProfile) : null;
+      ? await startBranchObserver(entry, intent, await ensureDevice(entry, intent, signal), runProfile) : null;
     if (live) { entry.devServer = live.launched; failOnExit(entry, live.launched); }
     // Build, install and open the app for the address the device reaches the Mac at; it runs again when that address changes.
     const requireDevServer = () => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');
@@ -981,9 +1013,11 @@ export function createSessionCoordinator({
         const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
           flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
           profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal,
-          physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device),
-          ...(live ? { beforeCompile: () => pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) }
-            : observed ? { beforeCompile: () => embedObserver({ work: workspace, platform: intent.platform, url: observed.url }) } : {}) });
+          physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device), localSource: context.repository?.checkoutPath,
+          ...(live || observed ? { beforeCompile: async () => {
+            await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
+            await phase(entry, 'PHASE_APP_OBSERVE', 'Depuração da tela do app ligada só nesta cópia da sessão (a pasta do projeto não muda): console, rede e inspetor funcionam mesmo que o projeto a desligue.').catch(() => {});
+          } } : {}) });
         signal.throwIfAborted();
         // Automatic toolchain repairs are part of the session proof (code, step and action only).
         if (built?.repairs?.length) { entry.state = { ...entry.state, nativeRepairs: built.repairs }; await persist(entry); }
@@ -1011,12 +1045,12 @@ export function createSessionCoordinator({
       await phase(entry, 'PHASE_DEVICE', isPhysicalIos(intent.device) ? 'Conectando ao iPhone.'
         : intent.platform === 'ios' ? 'Preparando o simulador (liga o aparelho virtual se estiver desligado).'
           : 'Preparando o aparelho Android (liga o emulador se estiver desligado).');
-      const target = liveTarget ?? await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) });
+      const target = liveTarget ?? await ensureDevice(entry, intent, signal);
       if (entry.install) assertInstallable(await packageReader(receipt.file), await devices.deviceFacts(intent.platform, target.id));
       const onLocked = once(() => phase(entry, 'DEVICE_LOCKED', `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn'));
       if (entry.install) {
         await phase(entry, 'PHASE_INSTALL', `Instalando ${receipt.appId} em ${target.name}.`);
-        await devices.installApp(intent.platform, target.id, receipt.file, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
+        await noteInstall(entry, intent, target, receipt, await devices.installApp(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked)));
         await phase(entry, 'PHASE_VALIDATE', `Abrindo ${receipt.appId} para conferir.`);
         const warning = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked }).then(() => undefined, error => signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code));
         await endPhase(entry);
@@ -1025,7 +1059,8 @@ export function createSessionCoordinator({
         return { ...entry.state, stop: () => stop(entry.id) };
       }
       await phase(entry, 'PHASE_INSTALL', `Instalando e abrindo ${receipt.appId} em ${target.name}.`);
-      const launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
+      const launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked));
+      await noteInstall(entry, intent, target, receipt, launched);
       await endPhase(entry);
       entry.armReachWarning?.();
       // Live Reload: after the server restarts, the app closes and opens again to load it (nothing is installed again).
@@ -1244,7 +1279,7 @@ export function createSessionCoordinator({
   /** An app stuck on its splash says why in its console: a native plugin that the installed app does not have, or a failed bootstrap. Each is explained once, as a warning of the session, with the action. */
   async function explainBootFailure(entry, log) {
     if (log.severity === 'error' || log.severity === 'fatal') { entry.lastConsoleError = String(log.message).slice(0, 240); entry.lastConsoleCause = consoleCause(log); }
-    const warning = bootWarning(log, (entry.bootWarned ??= new Set()));
+    const warning = bootWarning(log, (entry.bootWarned ??= new Set()), (() => { try { return new URL(entry.pageUrl).origin; } catch { return ''; } })());
     if (warning) await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: warning.code, message: warning.message, ts: new Date().toISOString() });
   }
 
@@ -1262,19 +1297,25 @@ export function createSessionCoordinator({
     const entry = sessions.get(id);
     requireCondition(entry, 'SESSION_NOT_FOUND');
     if (!viaRoute && entry.appObserver?.page?.()) (entry.routeHttp ??= createRouteHttp({ ...routeHttpOptions })).inspector(events);
-    if (['STOPPED', 'FAILED'].includes(entry.state.state)) { await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined; return; }
+    if (['STOPPED', 'FAILED'].includes(entry.state.state)) { await entry.swGroup?.flush(); await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined; return; }
     entry.observeStore ??= sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
     const unresolved = new Map();
     for (const event of events.slice(0, 500)) {
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
       if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
-      const reloads = event.kind === 'navigation' ? (entry.reloadWatch ??= createReloadWatch()).load(Date.now()) : null;
-      if (reloads) await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'PAGE_RELOAD_LOOP', message: errorMessages.PAGE_RELOAD_LOOP.replace('{count}', String(reloads)), id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
+      const reloads = event.kind === 'navigation' ? (entry.reloadWatch ??= createReloadWatch()).load(Date.now(), event.url) : null;
+      if (reloads) {
+        const found = reloadLoopCause({ urls: entry.reloadWatch.recent(), lastError: entry.lastConsoleError });
+        await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'PAGE_RELOAD_LOOP', message: errorMessages.PAGE_RELOAD_LOOP.replace('{count}', String(reloads)).replace('{cause}', found.text),
+          detail: { cause: found.cause, addresses: entry.reloadWatch.recent().slice(-10), lastError: entry.lastConsoleError }, id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
+      }
       const log = observedLog(event);
       if (!log) continue;
       const logId = newEventId();
       if (log.channel === 'http') await saveRequest(entry.root, logId, requestRecord(event), { requestBody: bodyBuffer(event.requestBody), responseBody: bodyBuffer(event.responseBody) }).catch(() => {});
-      await entry.observeStore.append({ ...log, id: logId, ts: log.ts ?? new Date().toISOString() }).catch(() => {});
+      const stamped = { ...log, id: logId, ts: log.ts ?? new Date().toISOString() };
+      if ((entry.swGroup ??= createServiceWorkerGroup(item => entry.observeStore?.append(item))).take(stamped)) continue;
+      await entry.observeStore.append(stamped).catch(() => {});
       if (log.channel === 'console') await explainBootFailure(entry, log).catch(() => entry.observeStore?.append({ channel: 'runner', severity: 'warn', code: 'BOOT_EXPLANATION_FAILED', message: 'O Runner não conseguiu analisar o erro do app ao iniciar; o erro continua nos logs do app.', ts: new Date().toISOString() }).catch(() => {}));
       const hostname = event.kind === 'http' && event.failed === true ? (() => { try { return new URL(event.url).hostname; } catch { return ''; } })() : '';
       if (hostname && !(entry.dnsWarned ??= new Set()).has(hostname) && (entry.dnsTries ??= new Map()).get(hostname) !== 2 && unresolved.size < 8) unresolved.set(hostname, event);

@@ -344,3 +344,32 @@ test('Java lento para responder: a linha pede Verificar de novo, não oferece in
     await expect(page.getByRole('button', { name: 'Instalar Android SDK' })).toBeVisible();
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
+
+test('Android SDK sem as ferramentas de linha de comando: aviso com o botão Atualizar, sem pedir termos nem oferecer instalar o SDK', async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-prereq-cmdline-')));
+  const core = path.join(directory, 'core.mjs');
+  await writeFile(core, `import { appendFileSync } from 'node:fs';
+    process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
+    if (channel === 'doctor.install') appendFileSync(${JSON.stringify(path.join(directory, 'installs.jsonl'))}, JSON.stringify(payload) + '\\n');
+    const answers = {
+      'doctor.run': { prerequisites: [
+        { id: 'sdk', status: 'warn', code: 'SDK_TOOLS_OUTDATED', message: 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.', action: 'Use o botão Atualizar.', prerequisite: { code: 'ANDROID_CMDLINE_TOOLS_REQUIRED', title: 'Ferramentas de linha de comando', url: null, instructions: [], installId: 'android-cmdline-tools' } }] },
+      'doctor.install': { id: 'android-cmdline-tools', status: 'started' },
+      'catalog.list': [], 'settings.get': { corporateCaFile: null },
+      'prerequisites.catalog': { prerequisites: [] } };
+    if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
+    process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
+  });`);
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: core } });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole('button', { name: /^Ajustes/ }).click();
+    await expect(page.getByText('Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.')).toBeVisible();
+    await expect(page.getByText('Atenção').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Instalar/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(async () => (await readFile(path.join(directory, 'installs.jsonl'), 'utf8').catch(() => '')).trim()).toContain('"id":"android-cmdline-tools"');
+    expect((await readFile(path.join(directory, 'installs.jsonl'), 'utf8')).includes('acceptLicenses')).toBe(false);
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
+});

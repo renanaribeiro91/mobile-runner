@@ -139,10 +139,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); out
 input:disabled, select:disabled, textarea:disabled { color: var(--muted); border-color: var(--line-strong); cursor: not-allowed; }
 input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; padding: 0; margin: 0; accent-color: var(--accent); flex: none; }
 .check-line { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); font-size: var(--font-md); font-weight: 500; color: var(--text); cursor: pointer; }
-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-6); max-width: 440px; }
+dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-6); width: 440px; max-width: calc(100vw - var(--space-8)); overflow-wrap: anywhere; }
 dialog::backdrop { background: var(--backdrop); }
 dialog h3 { margin-bottom: var(--space-2); }
 dialog .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: var(--space-4); }
+dialog .actions button { max-width: 100%; height: auto; min-height: var(--control-h); white-space: normal; text-align: center; }
+dialog .hint, dialog .check-line { margin: var(--space-2) 0 0; }
 
 /* ---------- Buttons: primary / secondary (default) / ghost / danger. One height, one line. ---------- */
 button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: var(--control-h); padding: 0 var(--space-4); background: var(--surface-hover); color: var(--text); border: 1px solid var(--field-border); border-radius: var(--radius-md); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .12s ease, border-color .12s ease; }
@@ -201,6 +203,7 @@ details > summary h2 { display: inline; margin: 0; font-size: var(--font-md); }
 ul.checks { margin: var(--space-2) 0 0; }
 ul.checks > li { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 ul.checks > li:first-child { border-top: 0; }
+ul.checks > li { overflow-wrap: anywhere; }
 .state { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-sm); font-weight: 600; white-space: nowrap; }
 .state[data-state="ok"] { color: var(--ok); }
 .state[data-state="warn"] { color: var(--warn); }

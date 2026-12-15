@@ -9,7 +9,7 @@ const FLAG_QUIET_MODE = 0x80;
 
 /** `pm list users` → one entry per user: `UserInfo{10:Trabalho:1030} running`. */
 export function parseAndroidUsers(output) {
-  return [...output.matchAll(/UserInfo\{(\d+):([^:}]*):([0-9a-f]+)\}([^\r\n]*)/gi)].map(([, id, name, hex, state]) => {
+  return [...output.matchAll(/UserInfo\{(\d+):(.*?):([0-9a-f]+)\}([^\r\n]*)/gi)].map(([, id, name, hex, state]) => {
     const flags = parseInt(hex, 16);
     return { id: Number(id), name, flags, managed: Boolean(flags & FLAG_MANAGED_PROFILE), primary: Boolean(flags & FLAG_PRIMARY),
       paused: Boolean(flags & (FLAG_QUIET_MODE | FLAG_DISABLED)), running: /\brunning\b/.test(state) };

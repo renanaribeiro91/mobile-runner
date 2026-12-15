@@ -3,10 +3,7 @@ import { ConfirmDialog } from './confirm';
 import { errorOf, messageFor, type PlanItemAction } from '../runner-error';
 
 /** The button that fixes a plan item; stopping anything asks first, and `onDone` is where the screen verifies the plan again. */
-type OpenVariables = Extract<PlanItemAction, { kind: 'open-variables' }>;
-
-export function PlanAction({ action, onDone, onStartProject, onOpenVariables }: { action: PlanItemAction; onDone(): void; onStartProject?(repositoryId: string): void;
-  onOpenVariables?(action: OpenVariables): void }) {
+export function PlanAction({ action, onDone, onStartProject }: { action: PlanItemAction; onDone(): void; onStartProject?(repositoryId: string): void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -19,7 +16,6 @@ export function PlanAction({ action, onDone, onStartProject, onOpenVariables }: 
     } catch (error) { setAsking(false); setFailure(messageFor(errorOf(error).code)); onDone(); }
     finally { setBusy(false); }
   }
-  if (action.kind === 'open-variables') return <button type="button" onClick={() => onOpenVariables?.(action)}>{action.label}</button>;
   if (action.kind === 'start-project') return <button type="button" onClick={() => { onStartProject?.(action.repositoryId); onDone(); }}>{action.label}</button>;
   return <span className="plan-action">
     <button type="button" disabled={busy} onClick={() => setAsking(true)}>{action.label}</button>
@@ -39,8 +35,6 @@ function parse(action: Record<string, unknown> | null | undefined): PlanItemActi
     ...(isText(action.project) ? { project: action.project } : {}), ...(Array.isArray(action.users) ? { users: action.users.filter(isText) } : {}) };
   if (action.kind === 'stop-port-owner' && Number.isInteger(action.port) && Number.isInteger(action.pid))
     return { kind: action.kind, port: action.port as number, pid: action.pid as number, label: action.label };
-  if (action.kind === 'open-variables' && isText(action.repositoryId) && isText(action.environment))
-    return { kind: action.kind, repositoryId: action.repositoryId, environment: action.environment, ...(isText(action.key) ? { key: action.key } : {}), label: action.label };
   return null;
 }
 

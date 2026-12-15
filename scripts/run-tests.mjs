@@ -29,7 +29,7 @@ try {
   // Git/TypeScript fixtures spawn real processes. Bound file concurrency to avoid CPU contention
   // turning the existing preflight latency gate into a machine-load lottery.
   const concurrency = serial ? 1 : Math.min(4, os.availableParallelism());
-  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, MR_DATA_DIR: process.env.MR_DATA_DIR ?? temporaryDataDir, ...noGitHooks, MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
+  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, MR_DATA_DIR: process.env.MR_DATA_DIR ?? temporaryDataDir, ...noGitHooks, SHELL: '/bin/sh', MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
   child.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
   child.on('close', async (code, signal) => { if (temporaryDataDir) await rm(temporaryDataDir, { recursive: true, force: true }); process.exitCode = signal ? 1 : code ?? 1; });
 } catch (error) {

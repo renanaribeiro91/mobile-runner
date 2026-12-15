@@ -110,6 +110,7 @@ const controlWindow = id => {
   const url = webSessionUrls.get(id);
   if (!url) return null;
   const browser = sessionWindows.ensure(id, url);
+  browser.ensureControl();
   return browser.ready() ? browser.window : null;
 };
 function openInSessionBrowser(url) {

@@ -13,9 +13,10 @@ import { once } from '../../domain/once.mjs';
 import { parseAdbDevices } from './android.mjs';
 import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
 import { localHostnameOf } from '../control/device-network.mjs';
-import { androidInstallFailure, iosDeviceFailure } from './device-failures.mjs';
+import { androidInstallFailure, androidProfileInstallRefused, iosDeviceFailure } from './device-failures.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../process/idle-deadline.mjs';
 import { runIdle } from '../process/run-idle.mjs';
+import { killTree } from '../process/kill-tree.mjs';
 
 const exec = promisify(execFile);
 const run = async (file, args, timeout = 30000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
@@ -28,11 +29,12 @@ export const isPhysicalIos = id => typeof id === 'string' && id.startsWith(PHYSI
 export const coreDeviceId = id => id.slice(PHYSICAL_IOS_PREFIX.length);
 
 // devicectl's only supported machine-readable output is a JSON file.
-export async function devicectl(args, timeout = 30000) {
+export async function devicectl(args, timeout = 30000, { idleMs, signal, onOutput, quiet = true } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'mr-devicectl-'));
   try {
     const output = path.join(directory, 'result.json');
-    await run(await xcrun(), ['devicectl', ...args, '--quiet', '--json-output', output], timeout).catch(async error => {
+    const argv = ['devicectl', ...args, ...(quiet ? ['--quiet'] : []), '--json-output', output];
+    await (idleMs ? runIdle(await xcrun(), argv, { idleMs, signal, onOutput }) : run(await xcrun(), argv, timeout)).catch(async error => {
       // CoreDevice writes the causal error to the JSON file too; classify from both.
       error.stdout = `${error.stdout ?? ''}${await readFile(output, 'utf8').catch(() => '')}`;
       throw error;
@@ -355,7 +357,8 @@ async function adbDevices(adb, onRepair) {
 /**
  * Returns an attached device id. Requested AVDs/simulators are booted; without a choice the
  * first attached device wins, else the first bootable one is started. The emulator starts without its
- * own window (the Runner shows its screen) and keeps running after the session so the next one is fast.
+ * own window (the Runner shows its screen). `booted` is true only for a virtual device this call turned on: a device that was already on is never marked, and a boot
+ * that fails or is cancelled turns its device off again, so no half-started emulator is left slowing the computer.
  */
 export async function ensureTarget(platform, requested, { signal, idleMs = 240000, onRepair, dnsServers = [], list = listTargets, window = false } = {}) {
   const targets = await list(platform, { strict: isPhysicalIos(requested) });
@@ -376,11 +379,17 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
   if (target.state === 'ATTACHED') return target;
   if (platform === 'ios') {
     const tool = await xcrun();
-    await run(tool, ['simctl', 'boot', target.id], 120000).catch(error => { if (!/Booted/.test(String(error.stderr))) throw new RunnerError('DEVICE_BOOT_FAILED'); });
-    // bootstatus prints each step it waits on, so the wait renews with every line and only silence ends it.
-    await runIdle(tool, ['simctl', 'bootstatus', target.id, '-b'], { signal, idleMs }).catch(error => { throw error?.idle || error?.ceiling ? new RunnerError('DEVICE_BOOT_TIMEOUT', { stage: 'simulator' }) : error; });
+    let booted = true;
+    await run(tool, ['simctl', 'boot', target.id], 120000).catch(error => { if (!/Booted/.test(String(error.stderr))) throw new RunnerError('DEVICE_BOOT_FAILED'); booted = false; });
+    try {
+      // bootstatus prints each step it waits on, so the wait renews with every line and only silence ends it.
+      await runIdle(tool, ['simctl', 'bootstatus', target.id, '-b'], { signal, idleMs }).catch(error => { throw error?.idle || error?.ceiling ? new RunnerError('DEVICE_BOOT_TIMEOUT', { stage: 'simulator' }) : error; });
+    } catch (error) {
+      if (booted) await run(tool, ['simctl', 'shutdown', target.id], 60000).catch(() => {});
+      throw error;
+    }
     // No Simulator window: the session panel shows and drives the device.
-    return { ...target, state: 'ATTACHED' };
+    return { ...target, state: 'ATTACHED', ...(booted ? { booted } : {}) };
   }
   const adb = await androidTool('adb');
   return oneBootPerAvd(target.name, async () => {
@@ -395,7 +404,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
     // The emulator must run from the SDK that holds the AVD's image, or it cannot find it.
     const child = spawn(await androidTool('emulator', process.env, target.sdk), ['-avd', target.name, '-no-boot-anim', ...(window ? [] : ['-no-window']), '-no-audio', ...(dnsServers.length ? ['-dns-server', dnsServers.join(',')] : [])],
       { detached: true, stdio: 'ignore', shell: false, env: { ...process.env, ANDROID_SDK_ROOT: target.sdk, ANDROID_HOME: target.sdk } });
-    let launchError = false;
+    let launchError = false, ours;
     child.once('error', () => { launchError = true; });
     child.unref();
     const patience = bootPatience(idleMs);
@@ -408,10 +417,14 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
         for (const device of parseAdbDevices(await run(adb, ['devices'])).filter(item => !before.has(item.id) && item.id.startsWith('emulator-'))) {
           if (await avdNameOf(adb, device.id) === target.name) { serial = device.id; break; }
         }
-        if (serial) { patience.progress('listed'); await waitAndroidBoot(adb, serial, signal, patience); if (/^mobile-runner-/.test(target.name)) await validateEmulatorNetwork(adb, serial); return { id: serial, name: target.name, state: 'ATTACHED' }; }
+        if (serial) { ours = serial; patience.progress('listed'); await waitAndroidBoot(adb, serial, signal, patience); if (/^mobile-runner-/.test(target.name)) await validateEmulatorNetwork(adb, serial); return { id: serial, name: target.name, state: 'ATTACHED', booted: true }; }
         await delay(2000);
       }
       throw patience.timeout();
+    } catch (error) {
+      // The emulator this call started is turned off with the boot: listed by adb, by its own command; not yet, by its process.
+      if (ours) await powerOffEmulator(ours, { adb }).catch(() => {}); else if (child.pid) await killTree(child.pid).catch(() => {});
+      throw error;
     } finally { patience.clear(); }
   });
 }
@@ -436,7 +449,11 @@ export async function androidProfile(device, choice, adb) {
 async function androidLauncher(adb, device, userId, appId) {
   const out = await run(adb, ['-s', device, 'shell', 'cmd', 'package', 'resolve-activity', '--brief', '--user', String(userId),
     '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', appId], 10000).catch(() => '');
-  return out.trim().split(/\r?\n/).pop()?.match(/^[\w.$]+\/[\w.$]+$/)?.[0];
+  const found = out.trim().split(/\r?\n/).pop()?.match(/^[\w.$]+\/[\w.$]+$/)?.[0];
+  if (found) return found;
+  // A managed profile can refuse the cross-user query from the shell: the package's own table names its launcher.
+  const dump = await run(adb, ['-s', device, 'shell', 'dumpsys', 'package', appId], 15000).catch(() => '');
+  return dump.match(/android\.intent\.action\.MAIN:\s+\w+ ([\w.$]+\/[\w.$]+) filter/)?.[1];
 }
 
 export async function appPid(adb, device, appId, exec = run) {
@@ -467,7 +484,7 @@ async function retryWhileLocked(call, fallback, { signal, onLocked, timeoutMs = 
   for (const end = Date.now() + timeoutMs; ;) {
     try { return await call(); }
     catch (error) {
-      const failure = iosDeviceFailure(error, fallback);
+      const failure = error instanceof RunnerError ? error : iosDeviceFailure(error, fallback);
       if (failure.code !== 'IOS_DEVICE_LOCKED' || Date.now() > end) throw failure;
       await onLocked?.();
       await delay(3000, undefined, { signal });
@@ -475,10 +492,108 @@ async function retryWhileLocked(call, fallback, { signal, onLocked, timeoutMs = 
   }
 }
 
+const STORE_INSTALLERS = /installerPackageName=(?:com\.android\.vending|com\.sec\.android\.app\.samsungapps|com\.huawei\.appmarket|com\.amazon\.venezia)\b/;
+
+/**
+ * Every install starts clean: the app already on the device with this exact id is uninstalled first, so no old data or cache survives. Another environment's app has another
+ * id and is never touched. An app from a store or a build that is not a development build holds the person's real data: it is only removed when `confirm` says the person
+ * allowed it; otherwise it stays, the install goes over it, and `kept` says why. Returns `{ reinstalled, kept }`.
+ */
+export async function removeDebugInstall(adb, device, appId, profile, { exec = run, confirm } = {}) {
+  const user = profile ? ['--user', String(profile.id)] : [];
+  const present = await exec(adb, ['-s', device, 'shell', 'pm', 'path', ...user, appId], 15000).then(out => /package:/.test(out), () => false);
+  if (!present) return { reinstalled: false };
+  const dump = await exec(adb, ['-s', device, 'shell', 'dumpsys', 'package', appId], 20000).catch(() => '');
+  const kept = STORE_INSTALLERS.test(dump) ? 'store' : /(?:pkgFlags|flags)=\[[^\]]*\bDEBUGGABLE\b/.test(dump) ? undefined : 'release';
+  if (kept && !(await confirm?.({ appId, device, source: kept }))) return { reinstalled: false, kept };
+  await (profile ? exec(adb, ['-s', device, 'shell', 'pm', 'uninstall', '--user', String(profile.id), appId], 60000) : exec(adb, ['-s', device, 'uninstall', appId], 60000)).catch(() => {});
+  return { reinstalled: true };
+}
+
 const checkedApp = (device, appId) => requireCondition(deviceId.test(device) && appIdPattern.test(appId), 'COMMAND_INVALID');
 
-/** Puts the app on the device. The package is there when this returns; opening it is `launchApp`'s own step. */
-export async function installApp(platform, device, artifact, appId, { signal, androidUser, onLocked } = {}) {
+const ADB_INSTALL_IDLE_MS = 120000;
+const IPHONE_PROGRESS_IDLE_MS = 25000;
+const IPHONE_START_IDLE_MS = 120000;
+const wirelessSerial = serial => /:\d+$|_adb-tls-|^adb-/.test(serial);
+
+/** The cable's serial for a device the Runner reaches by Wi-Fi, when the same phone is also plugged in; nothing otherwise. */
+export async function cableSerialFor(adb, device, exec = run) {
+  if (!wirelessSerial(device)) return undefined;
+  const id = (await exec(adb, ['-s', device, 'shell', 'getprop', 'ro.serialno'], 10000).catch(() => '')).trim();
+  if (!id) return undefined;
+  const listed = await exec(adb, ['devices'], 10000).catch(() => '');
+  return listed.split(/\r?\n/).map(line => line.split(/\s+/)).find(([serial, state]) => serial === id && state === 'device')?.[0];
+}
+
+/** `adb install` that ends on silence: a stalled transfer is cut and tried once more (by cable when the phone is also plugged in), then reported as stalled. */
+async function adbInstall(adb, device, args, { signal, idleMs = ADB_INSTALL_IDLE_MS, exec = runIdle, cable = cableSerialFor } = {}) {
+  let serial = device;
+  for (let attempt = 0; ; attempt++) {
+    try { return await exec(adb, ['-s', serial, 'install', ...args], { idleMs, signal }); }
+    catch (error) {
+      if (!error?.idle) throw error;
+      if (attempt >= 1 || signal?.aborted) throw new RunnerError('ANDROID_INSTALL_STALLED');
+      serial = (await cable(adb, device)) ?? device;
+    }
+  }
+}
+
+/** Installs through the owner and then adds the app to the work profile: a managed profile often refuses `install --user` from the shell but accepts `install-existing`. */
+async function installInProfile(adb, device, profile, appId, artifact, { signal, exec = run, install = adbInstall } = {}) {
+  await install(adb, device, ['-r', '-t', '-d', artifact], { signal }).catch(error => { throw error instanceof RunnerError ? error : androidInstallFailure(error, profile); });
+  const added = await exec(adb, ['-s', device, 'shell', 'pm', 'install-existing', '--user', String(profile.id), appId], 60000).catch(error => { throw androidInstallFailure(error, profile); });
+  if (!/installed for user/i.test(added)) throw androidInstallFailure({ stderr: added }, profile);
+}
+
+/** Installs on an iPhone with real progress: devicectl's percentages become `onProgress` messages (every 10%), a transfer silent for seconds is cut, tried once more, and then reported by its cause. */
+export async function installOnIphone(device, artifact, { signal, onProgress, ctl = devicectl, transportOf = iphoneTransport } = {}) {
+  const id = coreDeviceId(device);
+  let announced = -10;
+  for (let attempt = 0; ; attempt++) {
+    const quiet = new AbortController();
+    const forward = () => quiet.abort();
+    signal?.addEventListener('abort', forward, { once: true });
+    let last = Date.now(), seen = false, stalled = false;
+    const watch = setInterval(() => { if (seen && Date.now() - last > IPHONE_PROGRESS_IDLE_MS) { stalled = true; quiet.abort(); } }, 2000);
+    watch.unref?.();
+    try {
+      return await ctl(['device', 'install', 'app', '--device', id, artifact], 300000, { idleMs: IPHONE_START_IDLE_MS, signal: quiet.signal, quiet: false, onOutput: text => {
+        last = Date.now();
+        const percent = [...text.matchAll(/(\d{1,3})\s?%/g)].map(match => Number(match[1])).filter(value => value <= 100).pop();
+        if (percent === undefined) return;
+        seen = true;
+        if (percent >= announced + 10 || percent === 100) { announced = percent; onProgress?.(`Enviando o app ao iPhone… ${percent}%`); }
+      } });
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      const cut = stalled || error?.idle;
+      const wired = (cut || iosDeviceFailure(error, 'APP_INSTALL_FAILED').code === 'IOS_CONNECTION_LOST') ? await transportOf(id).catch(() => undefined) === 'wired' : undefined;
+      if ((cut || wired !== undefined) && attempt < 1) { onProgress?.(wired ? 'A conexão com o iPhone oscilou. Tentando de novo…' : 'O envio ao iPhone parou. Tentando de novo…'); announced = -10; continue; }
+      throw cut ? new RunnerError(wired ? 'IOS_CONNECTION_LOST' : 'IOS_INSTALL_STALLED') : error;
+    } finally { clearInterval(watch); signal?.removeEventListener('abort', forward); }
+  }
+}
+
+/** How the phone reaches this Mac now: `wired` (cable) or `localNetwork` (Wi-Fi), as devicectl lists it. */
+async function iphoneTransport(id) {
+  const { devices = [] } = await devicectl(['list', 'devices']);
+  return devices.find(item => item.identifier === id)?.connectionProperties?.transportType;
+}
+
+/** Removes an app from an iPhone when it is a development build (`builtByDeveloper`) or the person allowed it; `kept` says why it stayed. */
+export async function removeIphoneApp(device, appId, { ctl = devicectl, confirm } = {}) {
+  const id = coreDeviceId(device);
+  const { apps = [] } = await ctl(['device', 'info', 'apps', '--device', id, '--bundle-id', appId]).catch(() => ({}));
+  const app = apps.find(item => item.bundleIdentifier === appId);
+  if (!app) return { reinstalled: false };
+  if (app.builtByDeveloper !== true && !(await confirm?.({ appId, device, source: 'store' }))) return { reinstalled: false, kept: 'store' };
+  await ctl(['device', 'uninstall', 'app', '--device', id, appId]).catch(() => {});
+  return { reinstalled: true };
+}
+
+/** Puts the app on the device, clean (see `removeDebugInstall`). The package is there when this returns; opening it is `launchApp`'s own step. `onProgress(message)` reports the transfer; `confirm({ appId, device, source })` asks the person before anything from a store is removed. */
+export async function installApp(platform, device, artifact, appId, { signal, androidUser, onLocked, onProgress, confirm } = {}) {
   checkedApp(device, appId);
   if (platform === 'android') {
     const adb = await androidTool('adb');
@@ -486,18 +601,28 @@ export async function installApp(platform, device, artifact, appId, { signal, an
     const user = profile ? ['--user', String(profile.id)] : [];
     // A stopped work profile has no storage unlocked yet; -w returns once it is usable.
     if (profile && !profile.running) await run(adb, ['-s', device, 'shell', 'am', 'start-user', '-w', String(profile.id)], 60000).catch(() => { throw new RunnerError('ANDROID_PROFILE_NOT_RUNNING', { profile: profile.kind }); });
-    await run(adb, ['-s', device, 'install', ...user, '-r', '-t', '-d', artifact], 300000).catch(error => { throw androidInstallFailure(error, profile); });
-    return;
+    const { reinstalled, kept } = await removeDebugInstall(adb, device, appId, profile, { confirm });
+    onProgress?.(`Enviando o app ao aparelho…`);
+    await adbInstall(adb, device, [...user, ...(reinstalled ? [] : ['-r']), '-t', '-d', artifact], { signal }).catch(async error => {
+      if (error instanceof RunnerError) throw error;
+      if (profile && androidProfileInstallRefused(error)) return installInProfile(adb, device, profile, appId, artifact, { signal });
+      throw androidInstallFailure(error, profile);
+    });
+    return { reinstalled, ...(kept ? { kept } : {}) };
   }
   if (isPhysicalIos(device)) {
-    await retryWhileLocked(() => devicectl(['device', 'install', 'app', '--device', coreDeviceId(device), artifact], 300000), 'APP_INSTALL_FAILED', { signal, onLocked });
-    return;
+    const { reinstalled, kept } = await removeIphoneApp(device, appId, { confirm });
+    await retryWhileLocked(() => installOnIphone(device, artifact, { signal, onProgress }), 'APP_INSTALL_FAILED', { signal, onLocked });
+    return { reinstalled, ...(kept ? { kept } : {}) };
   }
   const tool = await xcrun();
   // The Simulator can have shut down while the app was building (a long build outlives it): it is switched on again before installing, which costs nothing when it is up.
   await run(tool, ['simctl', 'boot', device], 60000).catch(() => {});
   await run(tool, ['simctl', 'bootstatus', device, '-b'], 240000).catch(() => {});
+  const present = await run(tool, ['simctl', 'get_app_container', device, appId], 15000).then(() => true, () => false);
+  const reinstalled = present && await run(tool, ['simctl', 'uninstall', device, appId], 60000).then(() => true, () => false);
   await run(tool, ['simctl', 'install', device, artifact], 300000).catch(error => { throw new RunnerError('APP_INSTALL_FAILED', { reason: String(error?.stderr ?? error?.message ?? '').trim().split('\n')[0].slice(0, 200) || undefined }); });
+  return { reinstalled };
 }
 
 /** Opens an installed app and proves its process exists; returns the observed pid. */
@@ -549,10 +674,10 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
 }
 
 /** Installs, opens and proves the process exists; the lock is told once per call. */
-export async function installAndLaunch(platform, device, artifact, appId, { signal, androidUser, onLocked: notify } = {}) {
+export async function installAndLaunch(platform, device, artifact, appId, { signal, androidUser, onLocked: notify, onProgress, confirm } = {}) {
   const onLocked = once(notify);
-  await installApp(platform, device, artifact, appId, { signal, androidUser, onLocked });
-  return launchApp(platform, device, appId, { signal, androidUser, onLocked });
+  const installed = await installApp(platform, device, artifact, appId, { signal, androidUser, onLocked, onProgress, confirm });
+  return { ...await launchApp(platform, device, appId, { signal, androidUser, onLocked }), ...(installed?.reinstalled ? { reinstalled: true } : {}), ...(installed?.kept ? { kept: installed.kept } : {}) };
 }
 
 /** The device an install goes to: the one asked for or, with no choice, the first running virtual device, else the first bootable one. A phone is only used when picked. */
@@ -761,6 +886,13 @@ export async function sendInput(platform, device, input, { adb, exec = run, slee
   try { await perform(steps); } catch { await perform(fallback); }
 }
 
+/** Turns off a virtual device the Runner turned on: an emulator by its serial, a Simulator by its id. A physical device is never touched. */
+export async function shutdownTarget(platform, device) {
+  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'INPUT_UNSUPPORTED');
+  if (platform === 'ios') await run(await xcrun(), ['simctl', 'shutdown', device], 60000);
+  else await powerOffEmulator(device);
+}
+
 /** Shuts an emulator down. */
 export async function powerOffEmulator(device, { adb, exec = run } = {}) {
   requireCondition(deviceId.test(device) && device.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
@@ -866,31 +998,6 @@ export async function startScreenStream(platform, device, emit) {
   };
   spawnRecorder();
   return { stop() { stopped = true; child?.kill(); } };
-}
-
-/**
- * The Simulator's screen with no session: a picture every `intervalMs` from simctl (the window decodes any image it is sent as `image`). Three captures in a row that fail end it, so a Simulator that went away is never left as a frozen screen.
- * @param {string} device @param {(frame: any) => void} emit
- */
-export async function startSimulatorView(device, emit, { capture = captureScreen, wait = delay, intervalMs = 1000 } = {}) {
-  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'SCREENSHOT_FAILED');
-  let stopped = false; let failures = 0; let sized = false;
-  void (async () => {
-    while (!stopped) {
-      try {
-        // The first picture is a PNG, whose header gives the size; the rest are JPEG, which the window decodes the same way.
-        const picture = await (sized ? capture('ios', device, 'jpeg') : capture('ios', device));
-        if (stopped) return;
-        failures = 0;
-        if (!sized) { sized = true; emit({ kind: 'meta', width: picture.readUInt32BE(16), height: picture.readUInt32BE(20), interactive: false }); }
-        emit({ kind: 'image', data: picture });
-      } catch {
-        if (++failures >= 3) { stopped = true; emit({ kind: 'end', reason: 'SCREEN_STREAM_FAILED' }); return; }
-      }
-      await wait(intervalMs);
-    }
-  })();
-  return { stop() { stopped = true; } };
 }
 
 const RECORD_PART_SECONDS = 170;

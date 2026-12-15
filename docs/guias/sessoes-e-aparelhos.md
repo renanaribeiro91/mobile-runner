@@ -47,7 +47,7 @@ A lista se atualiza sozinha. **Tentar de novo** aparece se a leitura falhar.
 1. Clique em **Abrir** para abrir o app web numa janela do Runner. Resultado esperado: o app carrega, e o console e as requisições dele entram nos logs ([Executar no navegador](navegador.md)).
 2. Abra **Mais ações** e clique em **Copiar endereço**. Resultado esperado: aparece “Endereço copiado.” e o endereço do app vai para a área de transferência.
 3. Use **Capturar** e **Gravar**, junto da tela do aparelho, quando a sessão tiver aparelho. Resultado esperado: veja [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md).
-4. Para encerrar uma sessão ativa, clique em **Parar**. Ele para direto, e os logs ficam; a pergunta **Parar esta sessão?** só aparece quando outra sessão usa esta, há uma gravação em andamento ou o compartilhamento na rede local está ligado, e diz qual deles: confirme em **Parar sessão**. Resultado esperado: o servidor do projeto para e o estado muda para **Parando** e depois **Parada**. O aparelho continua ligado. Com Live Reload, o app fecha no aparelho, porque roda a partir deste Mac. Com uma Branch, o app continua instalado e funcionando, e só os logs param de chegar.
+4. Para encerrar uma sessão ativa, clique em **Parar**. Ele para direto, os logs ficam e o emulador ou simulador que o Runner ligou para a sessão é desligado, se nenhuma outra sessão o usa; a pergunta **Parar esta sessão?** só aparece quando outra sessão usa esta, há uma gravação em andamento ou o compartilhamento na rede local está ligado, e diz qual deles: confirme em **Parar sessão**. Resultado esperado: o servidor do projeto para e o estado muda para **Parando** e depois **Parada**. O aparelho continua ligado. Com Live Reload, o app fecha no aparelho, porque roda a partir deste Mac. Com uma Branch, o app continua instalado e funcionando, e só os logs param de chegar. Um aparelho que você ligou por conta própria e um celular físico ficam como estão.
 5. Num emulador, clique em **Mais ações** e em **Desligar o emulador**. Resultado esperado: o aparelho virtual desliga, e a próxima sessão liga de novo.
    Para ver o emulador ou o Simulador numa janela própria, clique em **Abrir fora do Runner**, junto de **Capturar** e **Gravar**. No Simulador abre na hora; no emulador o Runner avisa que ele reinicia com janela e que o app é instalado de novo, e só reinicia depois de você confirmar.
 6. Para repetir uma sessão encerrada, clique em **Iniciar novamente**. Resultado esperado: aparece “Verificando as mesmas escolhas…”, o Runner confere tudo de novo e inicia. Se algo impedir, a tela mostra o motivo, e você resolve em **Nova sessão**.
@@ -84,6 +84,10 @@ Cada evento é uma linha, com hora, origem e gravidade. Erro e aviso ganham um �
 - **iPhone**: eventos do iPhone, quando existirem.
 <!--/mac-->
 - **Erros**, **Avisos**, **Info** e **Depuração**: os níveis, do mais grave ao mais detalhado.
+
+Os logs de build mostram uma linha por tarefa do Gradle ou do Xcode: uma tarefa repetida vira contagem, avisos iguais ficam agrupados, o erro aparece em destaque e o tempo total vai ao fim. No iPhone, o Runner baixa o xcbeautify (licença MIT, sem Homebrew) para deixar a saída legível; sem rede, o log sai no formato normal. A saída original completa fica em `native-step-N.raw.log`, na pasta da sessão, com os segredos redigidos.
+
+Uma requisição respondida pelo service worker aparece uma vez, marcada **via service worker**. Mensagens repetidas do service worker viram uma linha com contagem. O registro completo fica na evidência e no MCP.
 
 1. Olhe as linhas durante a preparação. Resultado esperado: as linhas do Runner e do Build ficam agrupadas por etapa, como **Copiar o código**, **Dependências** e **Compilar**. Cada grupo mostra a quantidade de linhas e quanto a etapa levou. A etapa em andamento e a que falhou ficam abertas; as concluídas ficam fechadas, e um clique abre ou fecha.
 2. Leia uma linha de texto. Resultado esperado: aparece a primeira linha da mensagem e, quando há mais, algo como **+3 linhas**. Mensagens iguais em sequência viram uma linha com o contador, como ×3.
@@ -123,12 +127,6 @@ Compartilhar existe para outra pessoa, na mesma rede, ver o seu app sem instalar
 3. Clique em **Parar compartilhamento** quando terminar. Resultado esperado: o link deixa de funcionar. Ele também expira em 30 minutos e quando a sessão termina.
 
 Quem tiver o link acessa o aplicativo: compartilhe só com pessoas autorizadas. O endereço do link é escolhido como o do Live Reload: veja [Rede e VPN](rede-e-vpn.md).
-
-### Ver a tela de um aparelho sem abrir sessão
-
-1. Em **Nova sessão**, escolha a plataforma e um aparelho em **Aparelho**. Resultado esperado: aparece **Ver tela** quando o aparelho mostra a tela sem sessão (emulador ou celular Android conectado, Simulador ligado).
-2. Clique em **Ver tela**. Resultado esperado: a imagem do aparelho aparece abaixo; ela só mostra, não aceita toque, e **Fechar tela** encerra a transmissão.
-3. Se aparecer “Ver tela indisponível” com um motivo, siga o motivo. Resultado esperado: com o aparelho ligado, conectado e autorizado a linha some e **Ver tela** aparece; aparelho físico da Apple só mostra a tela dentro de uma sessão.
 
 ### Apagar sessões antigas
 

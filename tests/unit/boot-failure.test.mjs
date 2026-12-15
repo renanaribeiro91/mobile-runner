@@ -25,3 +25,13 @@ test('a causa do erro de console traz a primeira linha e o arquivo:linha do scri
   assert.equal(consoleCause({ message: '@http://127.0.0.1:14200/lib.js:135273:12\nZoneAwarePromise@http://127.0.0.1:14200/polyfills.js:6015:31' }), 'ZoneAwarePromise@http://127.0.0.1:14200/polyfills.js:6015:31 (lib.js:135273)');
   assert.equal(consoleCause({ message: 'falhou' }), 'falhou');
 });
+
+test('CORS ao abrir: a sessão diz a origem da página e qual modo mantém a origem do app, uma vez só', () => {
+  const seen = new Set();
+  const log = { severity: 'error', message: "Access to fetch at 'https://api.exemplo/x' from origin 'http://192.168.0.5:4200' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header" };
+  const warning = bootWarning(log, seen, 'http://192.168.0.5:4200');
+  assert.equal(warning.code, 'APP_REQUESTS_BLOCKED_BY_ORIGIN');
+  assert.match(warning.message, /http:\/\/192\.168\.0\.5:4200/);
+  assert.match(warning.message, /Instalar \(app independente\)/);
+  assert.equal(bootWarning(log, seen, 'http://192.168.0.5:4200'), null);
+});

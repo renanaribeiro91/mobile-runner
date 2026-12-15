@@ -1,0 +1,58 @@
+// @ts-check
+import { EXAMPLES, hear, route } from './domain/intents.mjs';
+import { words } from './domain/resolution.mjs';
+
+/** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */
+
+const MEMORY_MS = 10 * 60 * 1000;
+/** Phrases that only a project name makes clear ("roda a loja", "para a loja"): the names are fetched only when the words alone do not settle the tool. */
+const NEEDS_NAMES = new Set(['session_run']);
+const text = (/** @type {string} */ value) => ({ content: [{ type: 'text', text: value }] });
+const listing = (/** @type {string[]} */ items) => items.map(item => `- ${item}`).join('\n');
+
+/** @param {string} phrase @param {(channel: string, payload: object) => Promise<any>} call */
+async function routeOf(phrase, call) {
+  const first = route(phrase);
+  if ('tool' in first ? !NEEDS_NAMES.has(first.tool) : 'many' in first && !first.many.some(tool => NEEDS_NAMES.has(tool))) return first;
+  const catalog = /** @type {any[]} */ (await call('catalog.list', {}));
+  return route(phrase, { projectWords: new Set(catalog.flatMap(project => [project.id, project.manifest?.displayName, project.checkoutPath?.split('/').pop()].flatMap(name => words(name))).filter(word => word.length > 3)) });
+}
+
+/** The value an answer gives for the field a question was about: what the tool's words hear in it, or the words themselves. @param {string} tool @param {string} field @param {string} answer */
+function valueFor(tool, field, answer) {
+  const { slots, fields } = hear(tool, answer);
+  const heard = /** @type {Record<string, unknown>} */ ({ ...slots, ...fields })[field];
+  return heard === undefined || (Array.isArray(heard) && !heard.length) ? answer : heard;
+}
+
+/**
+ * @param {{ say?: string, confirm?: string }} args @param {(channel: string, payload: object) => Promise<any>} call
+ * @param {{ invoke: (name: string, given: any) => Promise<{ result: any, ask?: any, args?: Record<string, any> }>, toolOf: (name: string) => any, connection: { memory?: any } }} deps
+ */
+export async function askRunner(args, call, { invoke, toolOf, connection }) {
+  const said = String(args.say ?? '').trim();
+  const memory = connection.memory && Date.now() - connection.memory.at < MEMORY_MS ? connection.memory : null;
+  connection.memory = null;
+  if (!said) return text(`O que a pessoa pediu? Diga com as palavras dela, por exemplo:\n${listing(EXAMPLES)}`);
+  let found = await routeOf(said, call);
+  let spoken = said;
+  /** @type {string} */
+  let tool;
+  /** @type {Record<string, any>} */
+  let given;
+  if (memory?.ask && 'none' in found) { tool = memory.tool; given = { ...memory.given, [memory.ask.field]: valueFor(memory.tool, memory.ask.field, said) }; }
+  else {
+    if (memory?.choices && !('tool' in found)) { spoken = `${memory.say} ${said}`; found = await routeOf(spoken, call); }
+    if ('none' in found) return text(`Não entendi "${said}". Dá para pedir, por exemplo:\n${listing(EXAMPLES)}`);
+    if ('many' in found) {
+      connection.memory = { say: spoken, choices: found.many, at: Date.now() };
+      return text(`"${said}" pode ser mais de uma coisa:\n${listing(found.many.map(name => `${toolOf(name).annotations.title} (${name})`))}\nQual delas? Diga de outro jeito, com mais detalhe, e chame runner_ask de novo.`);
+    }
+    tool = found.tool;
+    given = { say: spoken };
+  }
+  if (args.confirm && 'confirm' in toolOf(tool).inputSchema.properties) given.confirm = args.confirm;
+  const { result, ask, args: understood } = await invoke(tool, given);
+  if (ask) connection.memory = { tool, given: understood ?? given, ask, at: Date.now() };
+  return { ...result, content: [{ type: 'text', text: `Entendi: ${toolOf(tool).annotations.title} (${tool}).` }, ...result.content] };
+}

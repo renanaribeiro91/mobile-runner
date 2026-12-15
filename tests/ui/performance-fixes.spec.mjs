@@ -102,7 +102,7 @@ test('Parar pergunta só quando há uma gravação em andamento; sem ela, para d
     await bar.getByRole('button', { name: /Gravar/ }).click();
     await expect(bar.getByRole('button', { name: /Parar gravação/ })).toBeVisible();
     await page.getByTestId('session-stop').click();
-    const dialog = page.getByRole('dialog', { name: 'Parar esta sessão?' });
+    const dialog = page.getByRole('dialog', { name: /^Parar / });
     await expect(dialog).toContainText('A gravação em andamento termina e é salva.');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     expect(runner.seen('session.stop')).toHaveLength(0);

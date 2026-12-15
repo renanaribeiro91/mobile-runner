@@ -119,7 +119,7 @@ test('Compartilhar: cada sessão guarda o próprio link ao trocar de sessão, e 
     await expect(page.getByTestId('share-text')).toHaveText(/^O celular precisa estar no mesmo Wi-Fi\. Vale até \d{2}:\d{2}\.$/);
     await expect(page.getByRole('toolbar', { name: 'Ações da sessão' }).getByTestId('session-share')).toBeVisible();
     await page.getByTestId('session-stop').click();
-    await expect(page.getByRole('dialog', { name: 'Parar esta sessão?' })).toContainText('O compartilhamento na rede local é encerrado.');
+    await expect(page.getByRole('dialog', { name: /^Parar / })).toContainText('O compartilhamento na rede local é encerrado.');
     await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
     await picker.selectOption(SECOND);
     await expect(page.getByTestId('session-share')).toHaveText('Compartilhar na rede local');

@@ -50,13 +50,12 @@ test('os scripts recebem exatamente as variáveis do contrato com valor no Runne
   const runProfile = { command: ['npm', 'run', 'start'] };
   const key = await getPlanDigestKey(root);
   const resolved = await resolveConfiguration({ manifest, contract, selection, secretBridge, env: {}, root });
-  const { env, emptyVariables } = await materializeConfig({ manifest, intent: selection, root, env: {}, secretBridge, runProfile,
+  const { env, applied } = await materializeConfig({ manifest, intent: selection, root, env: {}, secretBridge, runProfile,
     expectedConfigDigest: computeConfigDigest(contract, fields, resolved.values, runProfile, key),
     expectedConfigParts: configDigestParts(contract, fields, resolved.values, runProfile, key),
     contractLoader: async () => contract, configurationResolver: resolveConfiguration, signal: new AbortController().signal });
   assert.deepEqual({ ...env }, { API_KEY: 'do-cofre' });
-  // Optional ones too: a project may mark as optional a value its screen cannot open without.
-  assert.deepEqual(emptyVariables, ['TOKEN', 'OPCIONAL']);
+  assert.deepEqual(applied, ['API_KEY'], 'só o que o Runner aplicou é citado; o que ficou sem valor não é relatado')
 });
 
 import { exportEnvText, importEnvFile } from '../../src/application/configuration.mjs';

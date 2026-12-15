@@ -24,8 +24,6 @@ const present = value => (typeof value === 'string' && value.length > 0) ||
 export function missingRunProfileFields({ fields, values }) {
   return fields.filter(field => !field.optional && !present(values[field.key])).map(field => field.key);
 }
-/** Every declared variable without a value, optional ones included: when the app fails to open, any of them may be the cause. */
-export const emptyFields = ({ fields, values }) => fields.filter(field => !present(values[field.key])).map(field => field.key);
 
 const stageNames = (contract, stage) => {
   requireCondition(contract.stageProfiles.includes(stage), 'STAGE_UNSUPPORTED');

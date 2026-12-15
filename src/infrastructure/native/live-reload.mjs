@@ -14,9 +14,16 @@ export async function pointAppAtDevServer({ work, platform, url }) {
   const { hostname } = new URL(url);
   const allowNavigation = [...new Set([...(config.server?.allowNavigation ?? []), hostname, hostname.replace(/^\[(.*)\]$/, '$1')])];
   // Live Reload builds are debug builds: the app console goes to the native log, which the Runner reads without Web Inspector.
-  const platformConfig = { [platform]: { ...config[platform], loggingBehavior: 'debug' } };
+  const platformConfig = { [platform]: { ...config[platform], loggingBehavior: 'debug', webContentsDebuggingEnabled: true } };
   await writeFile(file, JSON.stringify({ ...config, ...platformConfig, server: { ...config.server, url, cleartext: true, allowNavigation } }, null, 2), { mode: 0o600 });
   await allowDevServerAccess(work, platform);
+}
+
+/** The session copy's WebView accepts DevTools / Web Inspector even when the project's own config (usually a production hardening) switched it off. Never touches the project or an installed store app. */
+export async function enableWebViewDebugging(work, platform) {
+  const file = path.join(work, CAPACITOR_RUNTIME_CONFIG[platform]);
+  const config = JSON.parse(await readFile(file, 'utf8'));
+  await writeFile(file, JSON.stringify({ ...config, [platform]: { ...config[platform], webContentsDebuggingEnabled: true } }, null, 2), { mode: 0o600 });
 }
 
 // Capacitor's `cleartext` flag is not enough: Android silently blocks HTTP unless the manifest allows it,

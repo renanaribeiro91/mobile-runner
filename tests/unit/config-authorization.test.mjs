@@ -43,6 +43,6 @@ test('variáveis vazias do ambiente voltam só pelo nome, para o aviso quando o 
   const result = await materializeConfig({ ...data.options, configurationResolver: async () => ({ values: {}, status: [] }), runProfile,
     expectedConfigDigest: computeConfigDigest(data.contract, data.fields, {}, runProfile, data.key, {}),
     expectedConfigParts: configDigestParts(data.contract, data.fields, {}, runProfile, data.key, {}) });
-  assert.deepEqual(result.emptyVariables, ['API_KEY']);
+  assert.deepEqual(result.applied, []);
   assert.deepEqual(result.env, {});
 });

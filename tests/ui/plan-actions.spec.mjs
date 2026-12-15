@@ -16,8 +16,7 @@ process.parentPort.on('message', ({data: {id, channel, payload}}) => {
     result = payload.repositoryId === 'provider' || freed ? {status:'READY', items:[], planDigest:'a'.repeat(64), commitSha:'b'.repeat(40)}
       : {status:'BLOCKED', planDigest:null, items:[
         {id:'port', status:'blocked', code:'PORT_IN_USE', message:'A porta 4200 está em uso por node.', action:{kind:'stop-port-owner', port:4200, pid:4242, label:'Encerrar processo'}},
-        {id:'provider', status:'blocked', code:'REQUIRES_PRODUCER_STOPPED', message:'Falta o provider.', action:{kind:'start-project', repositoryId:'provider', label:'Iniciar provider'}},
-        ...(process.env.MR_VARS ? [{id:'config', status:'blocked', code:'CONFIG_MISSING', message:'Falta o valor de API_KEY.', action:{kind:'open-variables', repositoryId:'fixture', environment:'dev', key:'API_KEY', label:'Informar valor'}}] : [])]};
+        {id:'provider', status:'blocked', code:'REQUIRES_PRODUCER_STOPPED', message:'Falta o provider.', action:{kind:'start-project', repositoryId:'provider', label:'Iniciar provider'}}]};
   } else if (channel === 'session.start') result = {id:'d34db33f-0000-4000-8000-000000000000', state:'STARTING'};
   else if (channel === 'git.branches') result = {current:{name:'main', subject:'ajusta', committedAt:new Date().toISOString(), unpushed:false, dirty:false}, branches:[], tags:[]};
   else if (channel === 'contract.read') result = {repositoryId:payload.repositoryId, file:'.mobile-runner.json', version:{branch:'main', sha:'a'}, folderBranch:'main', editable:true, present:false, contract:null, scripts:[]};
@@ -70,27 +69,6 @@ test('Iniciar outro projeto leva a Nova sessão com aquele projeto escolhido', a
     await section.locator('.start-bar button').click();
     await section.getByRole('button', { name: 'Iniciar provider', exact: true }).click();
     await expect(section.getByLabel('Projeto', { exact: true })).toHaveValue('provider');
-  } finally {
-    await app?.close(); await server.close(); await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test('Informar valor, na verificação da Nova sessão, leva às Variáveis do projeto', async () => {
-  test.setTimeout(60_000);
-  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-plan-actions-')));
-  const entry = path.join(directory, 'core.mjs'); const logFile = path.join(directory, 'calls.log');
-  await writeFile(entry, coreSource(logFile)); await writeFile(logFile, '');
-  const server = await createServer({ configFile: 'vite.config.mjs', server: { port: 0 } });
-  let app;
-  try {
-    await server.listen();
-    app = await electron.launch({ args: ['.'], env: { ...process.env, MR_VARS: '1', MR_DATA_DIR: directory, MR_CORE_ENTRY: entry, VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
-    const page = await app.firstWindow();
-    const section = page.getByRole('region', { name: 'Nova sessão' });
-    await section.getByLabel('Projeto', { exact: true }).selectOption('fixture');
-    await section.locator('.start-bar button').click();
-    await section.getByRole('button', { name: 'Informar valor', exact: true }).click();
-    await expect(page.getByRole('tab', { name: 'Variáveis', exact: true })).toHaveAttribute('aria-selected', 'true');
   } finally {
     await app?.close(); await server.close(); await rm(directory, { recursive: true, force: true });
   }

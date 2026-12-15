@@ -16,7 +16,7 @@ validators['files.reveal'] = ajv.compile({ type: 'object', required: ['path'], p
 validators['cache.prune'] = ajv.compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true } }, additionalProperties: false });
 validators['catalog.remove'] = ajv.compile({ type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 120 } }, additionalProperties: false });
 validators['doctor.install'] = ajv.compile({ type: 'object', required: ['id'], properties: {
-  id: { enum: ['node', 'jdk', 'android-sdk', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
+  id: { enum: ['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
   version: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+\\.[0-9]+)?$', maxLength: 30 },
   action: { enum: ['start', 'cancel'] },
   wait: { type: 'boolean' },
@@ -100,7 +100,7 @@ validators['devices.list'] = ajv.compile({ type: 'object', required: ['platform'
 validators['artifact.reveal'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['artifact.screenshot'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['session.rerun'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
-validators['device.view'] = ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { enum: ['start', 'stop', 'screenshot'] } }, additionalProperties: false });
+validators['device.view'] = ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false });
 validators['device.stream'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['start', 'stop'] } }, additionalProperties: false });
 const pixel = { type: 'integer', minimum: 0, maximum: 20000 };
 validators['inspector.pick'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['hover', 'select', 'stop'] }, x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 } }, additionalProperties: false });
@@ -169,6 +169,15 @@ const screenPoint = { type: 'object', required: ['x', 'y'], properties: { x: pix
 const uuid = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };
 /** What an agent may send where the window's own schema is stricter or different: an agent never accepts a license itself, it repeats the code the person granted. */
 export const agentValidators = {
+  'cache.prune': ajv.compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true, minItems: 1 }, confirm: uuid }, additionalProperties: false }),
+  'session.remove': ajv.compile({ type: 'object', required: ['sessionIds'], properties: { sessionIds: { type: 'array', items: sessionId, minItems: 1, maxItems: 1000, uniqueItems: true }, confirm: uuid }, additionalProperties: false }),
+  'catalog.remove': ajv.compile({ type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 120 }, confirm: uuid }, additionalProperties: false }),
+  'contract.save': ajv.compile({ type: 'object', required: ['repositoryId', 'sourceMode', 'contract'], additionalProperties: false,
+    properties: { repositoryId: sessionIntent.properties.repositoryId, sourceMode: sessionIntent.properties.sourceMode, ref: sessionIntent.properties.ref, contract: { type: 'object' }, confirm: uuid }, oneOf: sessionIntent.oneOf }),
+  'process.stopPortOwner': ajv.compile({ type: 'object', required: ['port'], properties: { port: { type: 'integer', minimum: 1, maximum: 65535 }, confirm: uuid }, additionalProperties: false }),
+  'session.share': ajv.compile({ type: 'object', required: ['sessionId', 'enabled'], properties: { sessionId, enabled: { type: 'boolean' }, confirm: uuid }, additionalProperties: false }),
+  'update.apply': ajv.compile({ type: 'object', properties: { confirm: uuid }, additionalProperties: false }),
+  'update.status': ajv.compile({ type: 'object', additionalProperties: false }),
   'device.view': ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false }),
   'inspector.sources': ajv.compile({ type: 'object', required: ['sessionId', 'action'], additionalProperties: false, properties: { sessionId, action: { enum: ['scripts', 'source', 'breakpoint_set', 'breakpoint_remove', 'pause', 'resume', 'step_over', 'step_into', 'step_out', 'evaluate'] },
     url: { type: 'string', minLength: 1, maxLength: 500 }, scriptId: { type: 'string', maxLength: 50 }, line: { type: 'integer', minimum: 1, maximum: 10000000 }, condition: { type: 'string', maxLength: 1000 }, breakpointId: { type: 'string', maxLength: 300 }, expression: { type: 'string', minLength: 1, maxLength: 5000 } } }),
@@ -178,7 +187,7 @@ export const agentValidators = {
     properties: { intent: sessionIntent, path: installPath, device: { type: 'string', pattern: devicePattern }, androidUser: sessionIntent.properties.androidUser, confirm: uuid },
     oneOf: [{ required: ['intent'], not: { anyOf: [{ required: ['path'] }, { required: ['device'] }, { required: ['confirm'] }] } }, { required: ['path', 'device'], not: { required: ['intent'] } }] }),
   'doctor.install': ajv.compile({ type: 'object', required: ['id'], additionalProperties: false, properties: {
-    id: { enum: ['node', 'jdk', 'android-sdk', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
+    id: { enum: ['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
     version: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+\\.[0-9]+)?$', maxLength: 30 }, action: { enum: ['start', 'cancel'] }, wait: { type: 'boolean' }, confirm: uuid } }),
 };
 export const controlValidators = {

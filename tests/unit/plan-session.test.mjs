@@ -320,11 +320,12 @@ test('dois projetos que atendem o mesmo item de requires são recusados com uma 
   assert.equal(group(environments, 'remote').code, 'REMOTE_LINK_PROVIDER_ENVIRONMENT');
 });
 
-test('variável obrigatória ausente diz onde colocá-la, e porta sem saída diz o que liberar', async t => {
+test('variável sem valor no Runner não vira pendência: vale a definição do projeto', async t => {
   const { options, intent } = await setup(t, { secret: undefined });
   const missing = await planSession(intent, { ...options, secretBridge: undefined });
-  assert.match(group(missing, 'config').message, /^Falta o valor de API_KEY no ambiente dev: o app sobe sem ele/);
-  assert.deepEqual(group(missing, 'config').action, { kind: 'open-variables', repositoryId: intent.repositoryId, environment: 'dev', key: 'API_KEY', label: 'Informar valor' });
+  assert.equal(group(missing, 'config').status, 'ok');
+  assert.equal(group(missing, 'config').action, undefined);
+  assert.equal('missingConfig' in missing, false);
   const drift = await setup(t, { secret: undefined });
   await writeFile(path.join(drift.checkout, 'package.json'), JSON.stringify({ name: 'other-app', version: '1.0.0' }));
   drift.commit();
@@ -337,10 +338,11 @@ test('variável obrigatória ausente diz onde colocá-la, e porta sem saída diz
   await writeFile(path.join(dir, manifest.configurationContractRef), JSON.stringify({ ...stored, status: 'VERIFIED',
     fieldDefinitions: [field('STORED_SECRET', 'secret'), field('STORED_PUBLIC', 'public')] }));
   const stored1 = await planSession(drift.intent, { ...drift.options, secretBridge: undefined });
-  assert.match(group(stored1, 'config').message, /^Faltam 2 valores \(STORED_SECRET, STORED_PUBLIC\) no ambiente dev/);
+  assert.equal(group(stored1, 'config').status, 'ok');
   const bridge = { get: async (_scope, key) => key === 'STORED_SECRET' ? 'value' : undefined };
   const stored2 = await planSession(drift.intent, { ...drift.options, secretBridge: bridge });
-  assert.match(group(stored2, 'config').message, /^Falta o valor de STORED_PUBLIC no ambiente dev/);
+  assert.equal(group(stored2, 'config').status, 'ok');
+  assert.notEqual(stored2.evidence.configDigest, stored1.evidence.configDigest);
   const variable = await setup(t, { contract: VARIABLE_PORT, dir: 'variable' });
   const busy = await planSession(variable.intent, { ...variable.options, portProbe: async () => false });
   assert.match(group(busy, 'port').message, /4201.*4221.*ocupadas.*Pare/);
@@ -374,15 +376,11 @@ test('Node não instalado ou versão inválida bloqueia sem acessar a rede', asy
   assert.notEqual(group(missing, 'workspace').status, 'blocked');
 });
 
-test('segredo obrigatório ausente só avisa, com o efeito e a ação; rotação altera digest sem expor valores', async t => {
+test('segredo sem valor no Runner não bloqueia nem avisa; valor novo altera o digest sem expor valores', async t => {
   const { options, intent } = await setup(t, { secret: undefined });
   const missing = await planSession(intent, { ...options, secretBridge: undefined });
   assert.equal(missing.status, 'READY', JSON.stringify(missing.items));
-  assert.equal(group(missing, 'config').status, 'warn');
-  assert.equal(group(missing, 'config').code, 'CONFIG_MISSING');
-  assert.match(group(missing, 'config').message, /o app sobe sem ele/);
-  assert.equal(group(missing, 'config').action.key, 'API_KEY');
-  assert.deepEqual(missing.missingConfig, ['API_KEY']);
+  assert.equal(group(missing, 'config').status, 'ok');
   const plan = value => planSession(intent, { ...options, secretBridge: { get: async (scope, key) => {
     assert.equal(scope, `${intent.repositoryId}/dev`);
     return key === 'API_KEY' ? value : undefined;
@@ -390,7 +388,6 @@ test('segredo obrigatório ausente só avisa, com o efeito e a ação; rotação
   const first = await plan('bridge-value-one'), second = await plan('bridge-value-two');
   assert.equal(first.status, 'READY', JSON.stringify(first.items));
   assert.equal(second.status, 'READY', JSON.stringify(second.items));
-  assert.deepEqual(first.missingConfig, []);
   assert.notEqual(first.evidence.configDigest, second.evidence.configDigest);
   assert.notEqual(first.planDigest, second.planDigest);
   assert.doesNotMatch(JSON.stringify(first) + JSON.stringify(second), /bridge-value/);
@@ -632,14 +629,14 @@ test('sem servidor web para o mesmo ambiente, o Live Reload nativo só avisa: o 
   assert.match(group(report, 'stage').message, /empacotado, sem Live Reload/);
 });
 
-test('variável com escopo de plataforma só avisa na plataforma dela', async t => {
+test('variável com escopo de plataforma sem valor não pesa em nenhuma plataforma', async t => {
   const contract = { schemaVersion: 3, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] } } },
     variables: [{ name: 'DYNATRACE_KEY', platforms: ['android', 'ios'] }] };
   const { intent, options } = await setup(t, { contract });
   const web = await planSession(intent, { ...options, secretBridge: undefined });
-  assert.deepEqual(web.missingConfig, []);
   const android = await planSession({ ...intent, platform: 'android' }, { ...options, secretBridge: undefined });
-  assert.deepEqual(android.missingConfig, ['DYNATRACE_KEY']);
+  assert.equal(group(web, 'config').status, 'ok');
+  assert.equal(group(android, 'config').status, 'ok');
 });
 
 test('cópia do Runner sem Git diz o motivo em vez de uma falha genérica', async t => {

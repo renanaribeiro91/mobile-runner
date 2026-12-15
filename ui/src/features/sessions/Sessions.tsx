@@ -36,12 +36,12 @@ type Session = {
   repositoryId?: string;
   stage?: string;
   stageName?: string;
-  emptyVariables?: string[];
   platform?: string;
   variant?: string;
   createdAt?: string;
   updatedAt?: string;
   reason?: string;
+  reasonDetail?: string;
   commitSha?: string;
   appVersion?: string;
   sourceMode?: 'local' | 'ref';
@@ -81,7 +81,7 @@ function readiness(session: Session) {
 }
 function failureOf(session: Session) {
   if (!isUncertain(session) && session.state !== 'FAILED' && session.state !== 'BLOCKED') return '';
-  return messageFor(session.reason ?? 'CORE_FAILURE');
+  return `${messageFor(session.reason ?? 'CORE_FAILURE')}${session.reasonDetail ? ` Causa: ${session.reasonDetail}` : ''}`;
 }
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
@@ -228,6 +228,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     let pending: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = window.runner.on(message => {
       if (message.event === 'session.changed' && pending === undefined) pending = setTimeout(() => { pending = undefined; void refresh(); }, 1000);
+      else if (message.event === 'catalog.changed') void refreshCatalog();
     });
     return () => { ++request.current; ++catalogRequest.current; clearInterval(timer); clearTimeout(pending); unsubscribe(); };
   }, [active, visible, refresh, refreshCatalog]);
@@ -348,7 +349,9 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     setAlsoStop(new Set(also));
     setConfirmStop({ id: session.id, label: nameOf(session), recording, shared });
   };
+  const namesText = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] ?? '';
   const stoppingUsers = (sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => projectName(user.repositoryId));
+  const usersText = namesText(stoppingUsers);
   const stageOf = (session: Session) => session.stage ? session.stageName ?? stageLabel(session.repositoryId ? stagesById[session.repositoryId] : undefined, session.stage) : '';
   const relationOf = (session: Session) => [(session.links?.length ? `Ligado a ${session.links.map(link => `${projectName(link.repositoryId)} (${link.source === 'published' ? 'publicado' : link.sourceMode === 'ref' && link.ref ? link.ref : 'local'})`).join(', ')}` : ''),
     (session.usedBy?.length ? `Usado por ${session.usedBy.map(user => projectName(user.repositoryId)).join(', ')}` : session.unused ? 'Sem app usando' : '')].filter(Boolean).join(' · ');
@@ -424,11 +427,14 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
         ? <p>O app vai recarregar com {confirmSwitch.label} publicado (cerca de 1 min, sem reinstalar no aparelho). A sessão de {confirmSwitch.label} continua rodando; pare-a se não for mais usar.</p>
         : <p>O app vai recarregar com o seu código de {confirmSwitch?.label} (cerca de 1 min, sem reinstalar no aparelho). Se a sessão de {confirmSwitch?.label} estiver parada, ela inicia de novo.</p>}
     </ConfirmDialog>
-    <ConfirmDialog open={!!confirmStop} title="Parar esta sessão?" confirmLabel={stoppingUsers.length ? 'Só parar' : 'Parar sessão'} onCancel={() => setConfirmStop(null)}
-      alternative={stoppingUsers.length ? { label: `Parar e ${stoppingUsers.join(', ')} ${stoppingUsers.length > 1 ? 'usam' : 'usa'} o endereço publicado`, onClick: () => { const target = confirmStop; setConfirmStop(null); if (target) void stopAndPublish(target.id, [...alsoStop]); } } : undefined}
-      onConfirm={() => { const target = confirmStop; setConfirmStop(null); if (target) void stop(target.id, [...alsoStop]); }}>
+    <ConfirmDialog open={!!confirmStop} title={`Parar ${confirmStop?.label ?? ''}?`} confirmLabel={stoppingUsers.length ? `Parar e usar ${confirmStop?.label} publicado` : 'Parar'} onCancel={() => setConfirmStop(null)}
+      alternative={stoppingUsers.length ? { label: 'Só parar', onClick: () => { const target = confirmStop; setConfirmStop(null); if (target) void stop(target.id, [...alsoStop]); } } : undefined}
+      onConfirm={() => { const target = confirmStop; setConfirmStop(null); if (!target) return; if (stoppingUsers.length) void stopAndPublish(target.id, [...alsoStop]); else void stop(target.id, [...alsoStop]); }}>
       <p>{confirmStop?.label}: {stopEffect(sessions.find(session => session.id === confirmStop?.id))}</p>
-      {(sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => <p key={user.id} className="hint">{projectName(user.repositoryId)} fica sem {confirmStop?.label}.</p>)}
+      {stoppingUsers.length > 0 && <>
+        <p>{usersText} {stoppingUsers.length > 1 ? 'estão usando' : 'está usando'} {confirmStop?.label} desta sessão. Escolha como {stoppingUsers.length > 1 ? 'eles continuam' : 'ele continua'}.</p>
+        <p className="hint">Parar e usar {confirmStop?.label} publicado: {usersText} {stoppingUsers.length > 1 ? 'passam' : 'passa'} a usar a versão publicada, e o app recarrega sem reinstalar no aparelho.</p>
+        <p className="hint">Só parar: {usersText} {stoppingUsers.length > 1 ? 'ficam' : 'fica'} sem {confirmStop?.label} até você rodá-lo de novo.</p></>}
       {confirmStop?.recording && <p className="hint">A gravação em andamento termina e é salva.</p>}
       {confirmStop?.shared && <p className="hint">O compartilhamento na rede local é encerrado.</p>}
       {(() => { const target = sessions.find(session => session.id === confirmStop?.id); return target ? linksOf(target).filter(link => link.alive).map(link => link.others.length
@@ -592,7 +598,7 @@ function stopEffect(session?: Session) {
   if (!session || session.platform === 'web') return 'o app para de rodar no navegador.';
   return session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP'
     ? 'o app continua instalado e funcionando no aparelho. Só os logs param de chegar.'
-    : 'o app fecha no aparelho, porque ele busca as telas neste computador. O aparelho continua ligado.';
+    : 'o app fecha no aparelho, porque ele busca as telas neste computador. O emulador ou simulador que o Runner ligou é desligado, se nenhuma outra sessão o usa.';
 }
 
 type Observe = 'logs' | 'inspector' | 'environment' | 'performance';
@@ -676,7 +682,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       {running && session.appStatus === 'DEVICE_LOST' && <SessionNotice tone="warn" title="Aparelho desconectado">{messageFor('DEVICE_DISCONNECTED')}</SessionNotice>}
       {session.appInspector === 'NOT_LISTED' && <SessionNotice tone="info" title="Console e rede do app">O iPhone não listou este app para leitura. Se o Inspetor Web estiver desligado, ligue em Ajustes → Apps → Safari → Avançado.</SessionNotice>}
       {session.appReady === 'FAILED' && <SessionNotice alert tone="danger" title="A tela do app deu erro ao carregar" action={<button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button>}>
-        {session.emptyVariables?.length ? `Estas variáveis estão vazias e o app pode precisar delas: ${session.emptyVariables.slice(0, 6).join(', ')}${session.emptyVariables.length > 6 ? ` e mais ${session.emptyVariables.length - 6}` : ''}. Preencha em Projetos, Variáveis.` : undefined}</SessionNotice>}
+</SessionNotice>}
     </div>
     {running && (hasDevice || session.platform === 'web') && <NavigationBar key={`navigation-${session.id}`} sessionId={session.id} />}
     <div className={hasDevice ? 'session-work with-device' : 'session-work'}>

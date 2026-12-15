@@ -1,6 +1,6 @@
 // One browser window per session: every action that needs it (Abrir, Inspecionar, Janela inteira, the agent) goes through here,
 // so a second window is never created while one is open, and a window the person closed is forgotten before the next action.
-/** @typedef {{ window: any, close: () => void, ready: () => boolean, inspect: (on: boolean) => void }} SessionBrowser */
+/** @typedef {{ window: any, close: () => void, ready: () => boolean, inspect: (on: boolean) => void, ensureControl: () => void }} SessionBrowser */
 /** @param {{ create: (sessionId: string, url: string) => SessionBrowser }} deps */
 export function createSessionWindows({ create }) {
   /** @type {Map<string, SessionBrowser>} */

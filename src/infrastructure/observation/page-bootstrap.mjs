@@ -180,12 +180,3 @@ export function injectObserver(html) {
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
   return doctype ? html.slice(0, doctype[0].length) + tag + html.slice(doctype[0].length) : tag + html;
 }
-
-/** The HTML with the script inline as the first thing in `<head>`: a packaged app has no route to fetch it from. */
-export function injectInlineScript(html, script) {
-  const tag = `<script>${script.replace(/<\/script/gi, '<\\/script')}</script>`;
-  const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length);
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  return doctype ? html.slice(0, doctype[0].length) + tag + html.slice(doctype[0].length) : tag + html;
-}

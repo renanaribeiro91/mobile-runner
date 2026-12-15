@@ -235,14 +235,14 @@ remotes: {
 }
 ```
 
-- Campos: `variables` lista só os nomes. `environments` numa variável diz em quais ambientes ela vale; sem a lista, ela vale em todos. `optional: true` diz que o app funciona sem ela, então o Runner não avisa quando estiver vazia. Produção é um ambiente como os outros, sem confirmação extra.
+- Campos: `variables` lista só os nomes. `environments` numa variável diz em quais ambientes ela vale; sem a lista, ela vale em todos. `optional: true` diz que o app funciona sem ela. Produção é um ambiente como os outros, sem confirmação extra.
 - Segredos: o contrato não tem campo de segredo. Todo valor fica no cofre do Runner, guardado por projeto e ambiente (no macOS, no Keychain), e nunca no arquivo nem no log. Na aba **Variáveis**, o olho mostra o valor salvo; **Exportar .env** gera um arquivo com os valores só quando a pessoa pede.
 - Scripts chamados: `"env:gerar": "node scripts/gerar-environment.mjs"`, e `"start": "ng serve"`.
 - Em **Nova sessão**: **Ambiente** aparece com `dsv`, `hml` e `prd`. Em **Variáveis**, cada ambiente mostra só as variáveis que valem nele: `API_KEY` não aparece em `dsv`.
 - O que acontece em cada fase:
   - **Copiar código**: o código sai do commit ou da pasta, como nos outros casos.
   - **Dependências**: dependências pelo lockfile.
-  - **Preparar**: o Runner entrega as variáveis do ambiente como variáveis de ambiente do processo, e `env:gerar` lê `process.env`. Se `API_KEY` estiver vazia em `hml`, a sessão avisa, e roda mesmo assim.
+  - **Preparar**: o Runner entrega as variáveis do ambiente como variáveis de ambiente do processo, e `env:gerar` lê `process.env`. Se `API_KEY` não tiver valor no Runner em `hml`, o Runner não a envia e vale o que o projeto já define.
   - **Iniciar**: o `ng serve` sobe com o arquivo gerado.
 
 ### Caso 5: script de preparo que gera o environment.ts
@@ -304,7 +304,6 @@ writeFileSync('src/environments/environment.ts',
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "Faltam variáveis do projeto. Informe os valores em Variáveis." | Uma variável obrigatória está vazia no ambiente escolhido. | Preencha o valor na aba **Variáveis**, no mesmo ambiente da sessão. |
 | O script do contrato não aparece no `package.json` | O nome em `scripts` não existe na versão do código. | Crie o script ou corrija o nome no `.mobile-runner.json`. A verificação lista o nome. |
 | O app abre sem o valor da API | O script de preparo não rodou, ou não lê `process.env`. | Confira a ordem em `scripts`: o script de preparo vem antes do servidor ou do build. |
 | O remote não aparece em **Projetos ligados** | O `name` de `provides` e de `requires` não são iguais, ou o remote não está cadastrado. | Use o mesmo texto nos dois arquivos e cadastre o remote. |

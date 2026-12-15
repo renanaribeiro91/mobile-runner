@@ -66,6 +66,8 @@ Em **Nova sessão**, **O que você quer fazer** define de onde vem o código:
 
 A diferença completa está em [Live Reload](live-reload.md).
 
+A lista de projetos atualiza sozinha ao adicionar ou remover um projeto, na tela, pelo Claude ou em outra janela do Runner.
+
 ### Remover
 
 1. Abra o menu **Mais ações** do projeto e clique em **Remover projeto**. Na lista, o ícone de lixeira faz o mesmo. Resultado esperado: o aviso **Remover este projeto?** pede confirmação.

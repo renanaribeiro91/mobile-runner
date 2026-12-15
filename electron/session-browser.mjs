@@ -7,6 +7,9 @@ import { reduxHookScript } from '../src/infrastructure/inspector/redux-hook.mjs'
 
 /** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
 const HOOK_WAIT_MS = 3000;
+/** A debugger that could not be attached again (the page was mid-swap) is tried again until it works or the window closes. */
+const RETRY_MS = 500;
+const RETRIES = 20;
 
 /** `ready()` is true once the window finished loading the session's URL: before that it shows about:blank and takes no agent commands. */
 export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forward = () => {}, notify = () => {}, startProxy = startResolvingProxy }) {
@@ -39,18 +42,21 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
   // The store hook rides on every new document, before the app creates its store: the Store tab reads it the way Redux DevTools' extension would, with no change in the app.
   const prepare = () => { void collector.enable(false); return contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {}); };
   try {
-    contents.debugger.attach('1.3');
     contents.debugger.on('message', onMessage);
+    contents.debugger.attach('1.3');
   } catch { /* without the debugger the window still opens; the session simply has no app logs */ }
   // The debugger can be taken away from under the window (a process swap, DevTools opened on it): it is attached again, and the inspector is told to reconnect.
   // Closing the window also detaches the debugger, while the page is torn down and before the window counts as destroyed: re-attaching
   // then aborts the app. The re-attach waits one turn, when a closing page is already destroyed and a live one is not.
-  const onDetach = () => setImmediate(reattach);
-  const reattach = () => {
-    if (closed || window.isDestroyed() || contents.isDestroyed()) return;
-    notify('restarting');
+  const onDetach = () => setImmediate(() => reattach());
+  /** One re-attach at a time: a call while one is under way (the page is driven many times a second) starts nothing, so the store hook goes in once and the inspector hears one restarting and one ready. */
+  let reattaching = false;
+  const reattach = (retries = RETRIES) => {
+    if (closed || window.isDestroyed() || contents.isDestroyed()) { reattaching = false; return; }
+    if (retries === RETRIES) { if (reattaching) return; reattaching = true; notify('restarting'); }
     for (let attempt = 0; attempt < 3 && !contents.isDestroyed() && !contents.debugger.isAttached(); attempt++) { try { contents.debugger.attach('1.3'); } catch { /* tried again below */ } }
-    if (contents.isDestroyed() || !contents.debugger.isAttached()) return;
+    if (contents.isDestroyed() || !contents.debugger.isAttached()) { if (retries > 0) setTimeout(() => reattach(retries - 1), RETRY_MS).unref?.(); else reattaching = false; return; }
+    reattaching = false;
     void prepare().then(() => { if (!closed) notify('ready'); });
   };
   contents.debugger.on('detach', onDetach);
@@ -65,8 +71,17 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
     if (gone()) return;
     // The store hook must be in place before the app's document, but a protocol that stops answering can never keep the app from opening.
     if (contents.debugger.isAttached()) await Promise.race([prepare(), new Promise(resolve => setTimeout(resolve, HOOK_WAIT_MS))]);
-    if (!gone()) await window.loadURL(url);
+    if (!gone()) await load();
   };
-  void open().catch(() => {});
-  return { window, close, ready: () => loaded, inspect: on => { inspecting = on; } };
+  let loading = false;
+  const load = async () => { loading = true; try { await window.loadURL(url); } catch { /* ensureControl loads it again */ } finally { loading = false; } };
+  // Asked for before the page is driven: a debugger that did not attach (or lost its attach and could not get it back at that moment) and a page whose load failed are fixed here, not left that way until the window closes.
+  const ensureControl = () => {
+    if (gone()) return;
+    if (!contents.debugger.isAttached()) reattach();
+    if (!loaded && !loading && started) void load();
+  };
+  let started = false;
+  void open().then(() => { started = true; }, () => { started = true; });
+  return { window, close, ready: () => loaded, inspect: on => { inspecting = on; }, ensureControl };
 }

@@ -74,7 +74,7 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
     const reload = () => { void refresh().catch(() => {}); loadRunning(); };
     void refresh().catch(error => setErrorMessage(error));
     window.addEventListener('focus', reload);
-    const unsubscribe = window.runner.on(message => { if (message.event === 'project.changed') void refresh().catch(() => {}); else if (message.event === 'session.changed') loadRunning(); });
+    const unsubscribe = window.runner.on(message => { if (message.event === 'project.changed' || message.event === 'catalog.changed') void refresh().catch(() => {}); else if (message.event === 'session.changed') loadRunning(); });
     return () => { alive.current = false; window.removeEventListener('focus', reload); unsubscribe(); };
   }, []);
 // biome-ignore lint/correctness/useExhaustiveDependencies: reconsulta as sessões quando um projeto abre ou fecha.

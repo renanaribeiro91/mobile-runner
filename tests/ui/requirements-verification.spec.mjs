@@ -100,14 +100,14 @@ test('verificação do projeto: uma causa, um item; ação da rede; nome e "o qu
   } finally { await app.close(); await server.close(); }
 });
 
-test('verificação do projeto: cada pendência leva ao lugar que a resolve (configuração, variáveis, valor que falta)', async () => {
+test('verificação do projeto: cada pendência leva ao lugar que a resolve (configuração e variáveis)', async () => {
   const { app, page, server } = await open([{ items: [
     { id: 'stage', status: 'blocked', code: 'STAGE_UNSUPPORTED', message: 'Este ambiente não existe no projeto. Escolha outro ambiente.', what: 'Como o projeto sobe neste ambiente: os passos e o comando de início.' },
-    { id: 'config', status: 'blocked', code: 'CONFIG_MISSING', message: 'Falta o valor de API_KEY no ambiente dsv.', what: 'As variáveis do projeto neste ambiente.' },
-  ], missingConfig: ['API_KEY'] }]);
+    { id: 'config', status: 'blocked', code: 'CONFIG_INVALID', message: 'A configuração do ambiente dsv é inválida.', what: 'As variáveis do projeto neste ambiente.' },
+  ] }]);
   try {
     const rows = page.locator('.requirements [aria-live="polite"] .checks > li');
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(2);
     const tab = name => page.getByRole('tab', { name, exact: true });
     await rows.filter({ hasText: 'Ambiente' }).getByRole('button', { name: 'Abrir configuração' }).click();
     await expect(tab('Configuração')).toHaveAttribute('aria-selected', 'true');
@@ -115,8 +115,6 @@ test('verificação do projeto: cada pendência leva ao lugar que a resolve (con
     await rows.filter({ hasText: 'Configuração do ambiente' }).getByRole('button', { name: 'Configurar variáveis' }).click();
     await expect(tab('Variáveis')).toHaveAttribute('aria-selected', 'true');
     await tab('Visão geral').click();
-    await rows.filter({ hasText: 'Falta a variável API_KEY' }).getByRole('button', { name: 'Informar valor' }).click();
-    await expect(tab('Variáveis')).toHaveAttribute('aria-selected', 'true');
   } finally { await app.close(); await server.close(); }
 });
 

@@ -277,3 +277,6 @@ export async function applyUpdate({ preparedApp, install, running = false, root 
   await rm(path.dirname(preparedApp), { recursive: true, force: true }).catch(() => {});
   return { installedVersion: next.installedVersion, appPath: install.appPath };
 }
+
+/** The same version is already being prepared: asking again starts nothing, so the window never sees a second preparation fail as busy. @param {{ version?: string, step?: string }} state @param {string} version */
+export const preparingNow = (state, version) => state.version === version && !['idle', 'ready', 'failed', 'applied'].includes(state.step ?? 'idle');

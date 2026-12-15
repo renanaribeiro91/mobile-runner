@@ -99,7 +99,7 @@ Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar
 | Fechar o Runner | A sessão para e o app avisa que perdeu o Runner. | O app continua funcionando. |
 | Trocar de branch | Pare e inicie outra sessão com a nova branch; o app nativo já compilado é reaproveitado quando a pasta nativa é a mesma. | Instale de novo; a instalação substitui o app. |
 | Parar no meio da preparação | O Runner desfaz o que preparou e não deixa sessão nem servidor para trás. | A instalação para antes de chegar ao aparelho; depois que o app é instalado ela termina. |
-| Instalar por cima de um app que já está lá | A sessão substitui o app que estiver no aparelho. | A instalação substitui o app. |
+| Instalar um app que já está lá | A instalação é sempre limpa: o Runner desinstala o app de desenvolvimento com a mesma identificação (os dados do app no aparelho são apagados, e o log diz isso) e instala de novo. O app de outro ambiente, com outra identificação, fica intacto. App que veio da loja ou é uma versão final não é apagado. | A instalação começa do zero. |
 | Rede do computador trocada durante a sessão | O Runner refaz a rota e, se o endereço mudou, compila e instala o app de novo com o endereço novo. | Não se aplica: o app não usa o computador. |
 | Aparelho sem caminho até o computador | O app pode não abrir; o Runner avisa. | O app abre normalmente. |
 | Mais de 12 horas de sessão | O acesso do aparelho ao computador termina; inicie uma nova sessão. | Sem limite: o app é completo. |
@@ -118,6 +118,8 @@ Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no compu
 
 O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e não há outro caminho. Isso depende do sistema: no macOS a medição nunca aponta desvio, e no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
 
+A WebView do app fica depurável só na cópia que a sessão compila, no Android e no iPhone, e o log avisa. O observador de **Testar uma branch** também funciona em páginas com política de segurança estrita (CSP).
+
 ## Se der errado
 
 | O que aparece | Causa | O que fazer |
@@ -131,5 +133,7 @@ O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa p
 | Trocou de branch na pasta e o app não acompanhou | O app continua na branch em que a sessão começou, e o log avisa. | Inicie de novo para usar a nova branch. |
 | "O projeto tem um item que o Live Reload não sincroniza (link ou arquivo especial)" | Há um link simbólico, um atalho que aponta para outro arquivo. | Troque o link pelo arquivo de verdade e reinicie a sessão. |
 | "Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload" (ou "o app abre completo no aparelho e o Runner só o observa", em Testar uma branch) | O ambiente não tem o Navegador configurado. | Configure o **Navegador** do ambiente no [arquivo do projeto](arquivo-do-projeto.md) e inicie de novo. |
+| A recarga da página se repete sem parar, com o aviso **Causa provável: …** | O Runner viu recargas seguidas. A causa provável (CSP, service worker, rede ou CORS, mesmo endereço, alternância entre endereços) vem do que ele observou; os endereços das recargas ficam nos logs. | Confira a causa indicada e os endereços nos logs. Se o app precisa abrir sem o Runner, use **Instalar o app**. |
+| O aviso diz que o servidor recusou a origem do Live Reload por CORS | O servidor do app não aceita o pedido do aparelho por ser de outra origem. | Use **Instalar o app**: o app roda sozinho, sem o Runner. |
 
 Para outros erros, veja [Resolver problemas](problemas.md). Para ligar o app a outro projeto que roda no seu computador, veja [Projetos ligados](projetos-ligados.md).

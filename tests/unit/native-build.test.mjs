@@ -255,9 +255,10 @@ test('a saída do Gradle entra no log inteira e em ordem, num bloco de erro, e o
   const events = (await readFile(path.join(root, 'events.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line)).filter(item => item.channel === 'build');
   const error = events.find(item => item.lines?.includes("> Invalid configuration 'defaultConfig': Invalid value for property 'applicationId'"));
   assert.equal(error?.severity, 'error');
-  assert.deepEqual(error.lines, output.filter(line => line !== ''));
+  assert.deepEqual(error.lines, output.filter(line => line !== '' && line !== 'BUILD FAILED in 18s'));
+  assert.equal(events.find(item => item.lines?.includes('Falhou em 18s'))?.severity, 'error', 'o veredito vem depois, com o tempo total');
   assert.equal(error.source, 'Compilação do app');
-  const warning = events.find(item => item.lines?.includes('⚠️  CHAVE_X não definida — applicationId ficará vazio'));
+  const warning = events.find(item => item.lines?.includes('  1x ⚠️  CHAVE_X não definida — applicationId ficará vazio'));
   assert.equal(warning?.severity, 'warn');
   assert.notEqual(warning, error);
 });
@@ -336,4 +337,29 @@ test('assinatura recusada vira causa sem reparo no iPhone e no Android, e só no
   assert.equal(detectNativeCause('Keystore was tampered with, or password was incorrect', { xcode: true }), null);
   assert.equal(nativeFailureCode('signing'), 'NATIVE_SIGNING_FAILED');
   assert.equal(createRepairPolicy().shouldRepair('signing'), false);
+});
+
+test('build nativo na máquina da pessoa: arquivos locais da pasta, SDK do local.properties, variáveis do terminal e sem CI no Gradle', async t => {
+  const { runNativeBuild } = await import('../../src/infrastructure/adapters/native-build.mjs');
+  const { fixture } = await import('../helpers.mjs');
+  const root = await fixture(t), work = path.join(root, 'workspace'), folder = path.join(root, 'pasta'), sdk = path.join(root, 'studio-sdk');
+  await Promise.all([mkdir(path.join(work, 'android/app'), { recursive: true }), mkdir(path.join(folder, 'android/app/src/dsv'), { recursive: true }), mkdir(path.join(sdk, 'platform-tools'), { recursive: true })]);
+  await writeFile(path.join(work, 'package.json'), '{}');
+  await writeFile(path.join(folder, 'android/local.properties'), `sdk.dir=${sdk}\nstorePassword=segredo-do-keystore\n`);
+  await writeFile(path.join(folder, 'android/app/src/dsv/google-services.json'), '{}');
+  await writeFile(path.join(work, 'android/gradlew'), `#!/bin/bash
+echo "CI=\${CI:-vazio} HOME_SDK=$ANDROID_HOME APP=$APP_ID JAVA=$JAVA_HOME"
+[ -f android/app/src/dsv/google-services.json ] && echo "google-services presente"
+echo "senha segredo-do-keystore"
+`);
+  await chmod(path.join(work, 'android/gradlew'), 0o755);
+  const result = await runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, localSource: folder, platform: 'android', stage: 'dsv',
+    profile: { steps: [['node', '-e', "console.log('CI do script=' + process.env.CI)"]] }, nodePath: process.execPath, npmCliPath: process.execPath,
+    loginEnv: async () => ({ ...process.env, APP_ID: 'com.exemplo.loja', JAVA_HOME: path.join(root, 'jdk-do-terminal'), ANDROID_HOME: path.join(root, 'nao-existe'), CI: undefined }) });
+  assert.equal(result.steps, 2);
+  const log = await readFile(path.join(root, 'events.jsonl'), 'utf8');
+  assert.match(log, /CI do script=true/, 'os passos do projeto seguem com CI');
+  assert.match(log, new RegExp(`CI=vazio HOME_SDK=${sdk} APP=com.exemplo.loja JAVA=${path.join(root, 'jdk-do-terminal')}`), 'o Gradle roda como no terminal da pessoa');
+  assert.match(log, /google-services presente/);
+  assert.doesNotMatch(log, /segredo-do-keystore/);
 });

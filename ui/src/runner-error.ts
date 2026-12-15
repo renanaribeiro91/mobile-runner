@@ -25,8 +25,8 @@ export type PlanItemAction =
   | { kind: 'start-project'; repositoryId: string; label: string }
   | { kind: 'stop-session'; sessionId: string; label: string; project?: string; users?: string[] }
   | { kind: 'stop-port-owner'; port: number; pid: number; label: string }
-  | { kind: 'install-tool'; installId: string; version?: string; label: string }
-  | { kind: 'open-variables'; repositoryId: string; environment: string; key?: string; label: string };
+  | { kind: 'install-tool'; installId: string; version?: string; label: string };
+
 export type Notice = { text: string; action?: PlanItemAction };
 
 /** The text for a code plus the fix the core offered for it, so the screen shows one message with one button. */

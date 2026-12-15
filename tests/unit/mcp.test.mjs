@@ -8,6 +8,7 @@ import { agentChannels, startAgentSocket } from '../../src/infrastructure/agent-
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
 import { errorMessages } from '../../src/domain/error-messages.mjs';
 
+const SID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, params });
 const sessions = [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', repositoryId: 'fed', stage: 'dev', platform: 'web', state: 'RUNNING', port: 4200, remoteUrl: 'http://localhost:4200/remoteEntry.js' }];
 
@@ -20,8 +21,8 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 41);
-  assert.equal(list.result.tools[0].name, 'session_run');
+  assert.equal(list.result.tools.length, 53);
+  assert.equal(list.result.tools[0].name, 'runner_ask');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
   assert.equal((await handleMessage(rpc('nada'), async () => null, '')).error.code, -32601);
@@ -30,20 +31,21 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
 test('session_plan leva linkTo como links de projeto e devolve só as pendências', async () => {
   const calls = [];
   const call = async (channel, payload) => {
+    if (channel === 'catalog.list') return REGISTRY;
     calls.push([channel, payload]);
-    return { status: 'BLOCKED', planDigest: null, items: [{ id: 'git', status: 'ok', message: 'ok' }, { id: 'node', status: 'blocked', message: 'Node ausente' }], missingConfig: ['API_URL'] };
+    return { status: 'BLOCKED', planDigest: null, items: [{ id: 'git', status: 'ok', message: 'ok' }, { id: 'node', status: 'blocked', message: 'Node ausente' }] };
   };
   const response = await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'mob', environment: 'dev', platform: 'android', linkTo: [{ project: 'carrinho', ref: 'develop' }, { project: 'pagamentos' }] } }), call, '');
   assert.equal(calls[0][0], 'session.plan');
   assert.deepEqual(calls[0][1].links, [{ repositoryId: 'carrinho', sourceMode: 'ref', ref: 'develop' }, { repositoryId: 'pagamentos', sourceMode: 'local' }]);
   assert.equal('remoteUrls' in calls[0][1], false);
   assert.equal(calls[0][1].sourceMode, 'local');
-  assert.deepEqual(JSON.parse(response.result.content[0].text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', message: 'Node ausente' }], missingConfig: ['API_URL'] });
+  assert.deepEqual(JSON.parse(response.result.content[0].text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', message: 'Node ausente' }] });
 });
 
 test('session_start envia só intenção e digest e erro do núcleo vira isError', async () => {
   const calls = [];
-  const call = async (channel, payload) => { calls.push([channel, payload]); throw Object.assign(new Error(), { code: 'PREFLIGHT_STALE' }); };
+  const call = async (channel, payload) => { if (channel === 'catalog.list') return REGISTRY; calls.push([channel, payload]); throw Object.assign(new Error(), { code: 'PREFLIGHT_STALE' }); };
   const response = await handleMessage(rpc('tools/call', { name: 'session_start', arguments: { project: 'fed', environment: 'prod', platform: 'web', planDigest: 'a'.repeat(64), ref: 'main' } }), call, '');
   assert.equal('prodConfirmed' in calls[0][1], false);
   assert.deepEqual(calls[0][1].intent, { repositoryId: 'fed', stage: 'prod', platform: 'web', variant: '', sourceMode: 'ref', ref: 'main' });
@@ -75,11 +77,11 @@ test('ferramenta desconhecida e sessions_list', async () => {
 test('session_screenshot devolve imagem MCP e device_input não existe mais', async () => {
   const calls = [];
   const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'artifact.screenshot' ? { dataUrl: 'data:image/png;base64,QUJD' } : { sent: true }; };
-  const shot = await handleMessage(rpc('tools/call', { name: 'session_screenshot', arguments: { session: 's' } }), call, '');
+  const shot = await handleMessage(rpc('tools/call', { name: 'session_screenshot', arguments: { session: SID } }), call, '');
   assert.deepEqual(shot.result.content, [{ type: 'image', data: 'QUJD', mimeType: 'image/png' }]);
   assert.equal(tools.some(tool => tool.name === 'device_input'), false);
   assert.equal(agentChannels.has('device.input'), false);
-  const gone = await handleMessage(rpc('tools/call', { name: 'device_input', arguments: { session: 's', action: 'tap', x: 1, y: 2 } }), call, '');
+  const gone = await handleMessage(rpc('tools/call', { name: 'device_input', arguments: { session: SID, action: 'tap', x: 1, y: 2 } }), call, '');
   assert.ok(gone.error || gone.result?.isError);
   assert.equal(calls.length, 1);
 });
@@ -169,13 +171,13 @@ test('ferramentas de evidência mapeiam para os canais do núcleo', async () => 
   const calls = [];
   const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'session.capture' ? { file: '/d/c.png', dataUrl: 'data:image/png;base64,QUJD' } : { ok: true }; };
   const run = (name, args) => handleMessage(rpc('tools/call', { name, arguments: args }), call, '');
-  const shot = await run('session_capture', { session: 's' });
+  const shot = await run('session_capture', { session: SID });
   assert.deepEqual(shot.result.content, [{ type: 'image', data: 'QUJD', mimeType: 'image/png' }, { type: 'text', text: '/d/c.png' }]);
-  await run('session_record_start', { session: 's' });
-  await run('session_record_stop', { session: 's' });
-  await run('session_evidence', { session: 's', title: 'T', notes: 'N' });
-  assert.deepEqual(calls.slice(1), [['session.record', { sessionId: 's', action: 'start' }], ['session.record', { sessionId: 's', action: 'stop' }], ['session.evidence', { sessionId: 's', title: 'T', notes: 'N' }]]);
-  const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: 's' } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
+  await run('session_record_start', { session: SID });
+  await run('session_record_stop', { session: SID });
+  await run('session_evidence', { session: SID, title: 'T', notes: 'N' });
+  assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start' }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
+  const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: SID } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
   assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: .*device_observe com screenshot/);
 });
 
@@ -183,14 +185,15 @@ test('variante do projeto chega à intenção e aparece em projects_list', async
   const calls = [];
   const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'catalog.list' ? [{ id: 'p', manifest: { variants: ['a', 'b'], stages: {}, platforms: {} } }] : { status: 'READY', planDigest: 'x', items: [] }; };
   await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'p', environment: 'dev', platform: 'ios', variant: 'b' } }), call, '');
-  assert.equal(calls[0][1].variant, 'b');
+  assert.equal(calls.find(([channel]) => channel === 'session.plan')[1].variant, 'b');
   const listed = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), call, '');
   assert.deepEqual(JSON.parse(listed.result.content[0].text)[0].variants, ['a', 'b']);
 });
 
+const REGISTRY = ['p', 'app', 'x', 'fed', 'mob', 'carrinho', 'pagamentos'].map(id => ({ id, manifest: { displayName: id } }));
 const call = async (tool, args, answers) => {
   const seen = [];
-  const reply = await handleMessage(rpc('tools/call', { name: tool, arguments: args }), async (channel, payload) => { seen.push({ channel, payload }); return answers[channel]; }, '');
+  const reply = await handleMessage(rpc('tools/call', { name: tool, arguments: args }), async (channel, payload) => { if (channel === 'catalog.list' && !(channel in answers)) return REGISTRY; seen.push({ channel, payload }); return answers[channel]; }, '');
   return { seen, text: reply.result.content[0].text, error: reply.result.isError };
 };
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -241,7 +244,7 @@ test('session_summary pede ao núcleo o resumo do período filtrado e mostra nav
   const quiet = await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING' }], 'logs.summary': { ...summary, navigations: { count: 0, last: null }, consoleErrors: [], failedRequests: [], lastId: null } });
   assert.match(quiet.text, /O app não carregou página nova no período\./);
   assert.match(quiet.text, /\(nenhum\)/);
-  assert.equal((await call('session_summary', { session: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' }, { 'session.list': [], 'logs.summary': summary })).error, true);
+  assert.equal((await call('session_summary', { session: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' }, { 'session.list': [], 'logs.summary': summary })).error, undefined);
 });
 
 test('session_logs leva os filtros de requisição e de período, mostra servidor e tamanho e, com detail, os objetos inteiros', async () => {
@@ -259,7 +262,7 @@ test('session_logs leva os filtros de requisição e de período, mostra servido
 test('session_plan mostra a ação de cada pendência e os passos que a sessão executa', async () => {
   const action = { kind: 'install-tool', installId: 'node', version: '20.11.1', label: 'Instalar Node' };
   const { text } = await call('session_plan', { project: 'p', environment: 'dev', platform: 'web' }, { 'session.plan': { status: 'BLOCKED', planDigest: null, items: [{ id: 'node', status: 'blocked', code: 'NODE_RUNTIME_MISSING', message: 'Node 20.11.1 não instalado', action }],
-    missingConfig: [], pipeline: { steps: ['npm ci'], start: 'npm run start' } } });
+    pipeline: { steps: ['npm ci'], start: 'npm run start' } } });
   assert.deepEqual(JSON.parse(text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', code: 'NODE_RUNTIME_MISSING', message: 'Node 20.11.1 não instalado', action }], pipeline: { steps: ['npm ci'], start: 'npm run start' } });
 });
 
@@ -299,10 +302,11 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
     environments: [{ id: 'dev', name: 'Dev', description: 'Desenvolvimento' }], platforms: ['web', 'android'], variants: { a: 'A' }, availability: { dev: ['web'] }, requires: [{ name: 'api' }],
     linkable: [{ name: 'api', providers: [{ repositoryId: 'api', running: [{ id: 's', port: 4300 }] }] }] });
   assert.deepEqual((await call('project_options', { project: 'mob', find: 'abc1234' }, { 'git.branches': { commit: null } })).seen, [{ channel: 'git.branches', payload: { repositoryId: 'mob', find: 'abc1234' } }]);
-  assert.match((await call('project_options', { project: 'zzz' }, { 'git.branches': { branches: [], tags: [] }, 'session.options': null, 'session.linkable': [] })).text, /^ADAPTER_NOT_INSTALLED/);
+  assert.match((await call('project_options', { project: 'zzz' }, { 'git.branches': { branches: [], tags: [] }, 'session.options': null, 'session.linkable': [] })).text, /Não achei o projeto "zzz"/);
+  assert.match((await call('project_options', { project: 'mob' }, { 'git.branches': { branches: [], tags: [] }, 'session.options': null, 'session.linkable': [] })).text, /não tem configuração/);
 
-  const booted = await call('devices_boot', { platform: 'android', device: 'avd:Pixel_8' }, { 'devices.boot': { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' } });
-  assert.deepEqual(booted.seen[0], { channel: 'devices.boot', payload: { platform: 'android', device: 'avd:Pixel_8' } });
+  const booted = await call('devices_boot', { platform: 'android', device: 'avd:Pixel_8' }, { 'devices.list': [{ id: 'avd:Pixel_8', name: 'Pixel_8', state: 'BOOTABLE' }], 'devices.boot': { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' } });
+  assert.deepEqual(booted.seen.at(-1), { channel: 'devices.boot', payload: { platform: 'android', device: 'avd:Pixel_8' } });
   assert.deepEqual(JSON.parse(booted.text), { id: 'emulator-5554', name: 'Pixel_8', state: 'ATTACHED' });
 
   const models = await call('devices_list', { platform: 'ios', models: true }, { 'devices.models': { models: [{ id: 'type', name: 'iPhone 17 Pro', family: 'iPhone', size: '402 × 874', systems: ['rt'] }], systems: [{ id: 'rt', name: 'iOS 26.5' }] } });
@@ -312,7 +316,7 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
   const made = await call('devices_create', { platform: 'android', model: 'pixel_8', system: 'system-images;android-35;google_apis;arm64-v8a' }, { 'devices.create': { id: 'avd:mobile-runner-pixel_8-api35', name: 'mobile-runner-pixel_8-api35' } });
   assert.deepEqual(made.seen, [{ channel: 'devices.create', payload: { platform: 'android', model: 'pixel_8', system: 'system-images;android-35;google_apis;arm64-v8a' } }]);
   assert.deepEqual(JSON.parse(made.text), { id: 'avd:mobile-runner-pixel_8-api35', name: 'mobile-runner-pixel_8-api35' });
-  assert.deepEqual((await call('devices_delete', { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' }, { 'devices.delete': { id: 'avd:mobile-runner-pixel_8-api35' } })).seen, [{ channel: 'devices.delete', payload: { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' } }]);
+  assert.deepEqual((await call('devices_delete', { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' }, { 'devices.list': [{ id: 'avd:mobile-runner-pixel_8-api35', name: 'Pixel 8', state: 'BOOTABLE' }], 'devices.delete': { id: 'avd:mobile-runner-pixel_8-api35' } })).seen.slice(-1), [{ channel: 'devices.delete', payload: { platform: 'android', device: 'avd:mobile-runner-pixel_8-api35' } }]);
   assert.match((await handleMessage(rpc('tools/call', { name: 'devices_delete', arguments: { platform: 'android', device: 'avd:Pixel_8' } }), async () => { throw Object.assign(new Error(), { code: 'DEVICE_NOT_OWN' }); }, '')).result.content[0].text, /^DEVICE_NOT_OWN: O Runner só apaga os aparelhos que ele mesmo criou\./);
   const outside = await call('device_open_outside', { session: SESSION }, { 'device.openOutside': { opened: true } });
   assert.deepEqual(outside.seen, [{ channel: 'device.openOutside', payload: { sessionId: SESSION } }]);
@@ -356,19 +360,19 @@ test('paridade: trocar a ligação de um projeto entre o código dele e o endere
   const { channels } = await import('../../electron/ipc-channels.mjs');
   const { validators } = await import('../../electron/ipc-schemas.mjs');
   assert.ok(agentChannels.has('session.relink') && channels.includes('session.relink') && typeof validators['session.relink'] === 'function');
-  const answers = { 'session.list': [{ id: SESSION, state: 'RUNNING', links: [{ repositoryId: 'saude-mfe', sessionId: 'p1', source: 'local' }, { repositoryId: 'carrinho', sessionId: 'p2', source: 'local' }] }],
-    'catalog.list': [{ id: 'saude-mfe', checkoutPath: '/x/saude', manifest: { displayName: 'Saúde' } }, { id: 'carrinho', checkoutPath: '/x/carrinho', manifest: { displayName: 'Carrinho' } }],
-    'session.relink': { id: SESSION, links: [{ repositoryId: 'saude-mfe', source: 'published' }] } };
-  const published = await call('session_link', { session: SESSION, project: 'saúde', source: 'published' }, answers);
-  assert.deepEqual(published.seen.at(-1), { channel: 'session.relink', payload: { sessionId: SESSION, repositoryId: 'saude-mfe', source: 'published' } });
+  const answers = { 'session.list': [{ id: SESSION, state: 'RUNNING', links: [{ repositoryId: 'pagamentos-mfe', sessionId: 'p1', source: 'local' }, { repositoryId: 'carrinho', sessionId: 'p2', source: 'local' }] }],
+    'catalog.list': [{ id: 'pagamentos-mfe', checkoutPath: '/x/pagamentos', manifest: { displayName: 'Pagamentos' } }, { id: 'carrinho', checkoutPath: '/x/carrinho', manifest: { displayName: 'Carrinho' } }],
+    'session.relink': { id: SESSION, links: [{ repositoryId: 'pagamentos-mfe', source: 'published' }] } };
+  const published = await call('session_link', { session: SESSION, project: 'pagamentos', source: 'published' }, answers);
+  assert.deepEqual(published.seen.at(-1), { channel: 'session.relink', payload: { sessionId: SESSION, repositoryId: 'pagamentos-mfe', source: 'published' } });
   assert.match(published.text, /endereço publicado.*continua rodando.*session_stop/s);
-  const back = await call('session_link', { session: SESSION, project: 'SAUDE', source: 'local' }, { ...answers, 'session.relink': { id: SESSION, links: [{ repositoryId: 'saude-mfe', source: 'local' }] } });
+  const back = await call('session_link', { session: SESSION, project: 'PAGAMENTOS', source: 'local' }, { ...answers, 'session.relink': { id: SESSION, links: [{ repositoryId: 'pagamentos-mfe', source: 'local' }] } });
   assert.match(back.text, /usa o seu código/);
   const unknown = await call('session_link', { session: SESSION, project: 'loja', source: 'published' }, answers);
-  assert.match(unknown.text, /Projeto ligado "loja" não existe.*Opções: saude-mfe \(Saúde\); carrinho \(Carrinho\)/);
+  assert.match(unknown.text, /Projeto ligado "loja" não existe.*Opções: pagamentos-mfe \(Pagamentos\); carrinho \(Carrinho\)/);
   assert.equal(unknown.seen.some(item => item.channel === 'session.relink'), false);
-  assert.equal((await call('session_link', { session: SESSION, project: 'saude', source: 'outro' }, answers)).seen.some(item => item.channel === 'session.relink'), false);
-  assert.match((await call('session_link', { session: 'outra', project: 'saude', source: 'local' }, answers)).text, /não existe/);
+  assert.equal((await call('session_link', { session: SESSION, project: 'pagamentos', source: 'outro' }, answers)).seen.some(item => item.channel === 'session.relink'), false);
+  assert.match((await call('session_link', { session: 'outra', project: 'pagamentos', source: 'local' }, answers)).text, /Não achei a sessão "outra"/);
 });
 
 test('os canais novos do agente existem no socket e os esquemas aceitam o que as ferramentas mandam e recusam o resto', async () => {
@@ -465,12 +469,17 @@ test('o agente não aceita as licenças do Android SDK sozinho: o esquema do age
   for (const bad of [{ id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true, confirm: code }, { id: 'android-sdk', confirm: 'qualquer' }, { id: 'android-sdk', apiLevel: 36 }]) assert.equal(valid(bad), false, JSON.stringify(bad));
 });
 
-test('campo com nome errado é recusado com os campos aceitos, sem rodar a ferramenta', async () => {
-  let called = false;
-  const response = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'app', platform: 'ios', links: ['web'] } }), async () => { called = true; return null; }, '9.9.9');
-  assert.equal(called, false);
-  assert.equal(response.result.isError, true);
-  assert.match(response.result.content[0].text, /^ARGUMENT_INVALID: .*campo desconhecido links; aceitos: .*linkTo/);
+test('campo com nome em português ou sinônimo vira o campo certo; campo sem par vira pergunta, sem erro e sem rodar', async () => {
+  const seen = [];
+  const call = async channel => { seen.push(channel); if (channel === 'catalog.list') return REGISTRY; throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' }); };
+  const mapped = await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { projeto: 'app', ambiente: 'dev', plataforma: 'navegador' } }), call, '9.9.9');
+  assert.equal(seen.includes('session.plan'), true);
+  assert.equal(mapped.result.content[0].text.startsWith('RUNNER_IO_FAILURE'), true);
+  seen.length = 0;
+  const unknown = await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'app', environment: 'dev', platform: 'web', cor: 'azul' } }), call, '9.9.9');
+  assert.equal(seen.includes('session.plan'), false);
+  assert.equal(unknown.result.isError, undefined);
+  assert.match(unknown.result.content[0].text, /o campo "cor" não existe aqui.*Campos: project \(obrigatório\)/s);
 });
 
 test('as ferramentas do inspetor levam os argumentos ao núcleo com o id da sessão e devolvem a resposta', async () => {
@@ -517,7 +526,7 @@ test('app_install devolve o id na hora, sem esperar a instalação, e app_instal
   const cancelled = await call('app_install_status', { operation: OPERATION, cancel: true }, { 'install.cancel': { operation: { ...running, state: 'CANCELLED' } } });
   assert.deepEqual(cancelled.seen[0], { channel: 'install.cancel', payload: { operationId: OPERATION } });
   assert.equal(JSON.parse(cancelled.text).state, 'CANCELLED');
-  assert.equal((await call('app_install_status', { cancel: true }, {})).error, true);
+  assert.equal((await call('app_install_status', { cancel: true }, {})).error, undefined);
 });
 
 test('paridade: o que a tela faz com instalações o agente alcança pelas ferramentas, e a janela e o agente usam os mesmos canais', async () => {
@@ -587,6 +596,7 @@ test('device_view pede só a captura ao core e o agente nunca abre transmissão'
   assert.deepEqual(answer.content[0], { type: 'image', data: 'AAAA', mimeType: 'image/png' });
   assert.equal(agentValidators['device.view']({ platform: 'ios', device: 'A1B2', action: 'screenshot' }), true);
   assert.equal(agentValidators['device.view']({ platform: 'ios', device: 'A1B2', action: 'start' }), false);
-  for (const action of ['start', 'stop', 'screenshot']) assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action }), true, action);
+  assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action: 'screenshot' }), true);
+  assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action: 'start' }), false);
   assert.equal(validators['device.view']({ platform: 'web', device: 'x', action: 'start' }), false);
 });

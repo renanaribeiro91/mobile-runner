@@ -4,12 +4,11 @@ import { iconSize } from '../icons';
 import { errorOf, messageFor } from '../../runner-error';
 import { startInstall } from '../installs';
 import { watchDevices } from '../device-watch';
-import { ViewScreen, type DeviceView } from '../view-screen';
 import type { Installer } from '../install-tool';
 import { CreateDevice, DeleteDevice } from './virtual-devices';
 
 export type DeviceState = 'ATTACHED' | 'BOOTABLE' | 'IMAGE_MISSING' | 'DISCONNECTED' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'OFFLINE' | 'CONNECTING' | 'NO_PERMISSIONS';
-type Device = { id: string; name: string; state: DeviceState; created?: boolean; view?: DeviceView };
+type Device = { id: string; name: string; state: DeviceState; created?: boolean };
 type Checked = { platform: 'android' | 'ios'; appId: string | null; name: string; problem: string | null };
 
 type Platform = 'android' | 'ios';
@@ -115,8 +114,7 @@ export function InstallFile({ state, installer }: { state: InstallFileState; ins
           <option value="">Escolha um aparelho</option>
           {devices.map(item => <option key={item.id} value={item.id} disabled={!deviceUsable(item.state)}>{item.name}{deviceNote(item.state)}</option>)}
         </select>
-        {tools}
-        <ViewScreen platform={platform} device={devices.find(item => item.id === device)} /></div>)}
+        {tools}</div>)}
     {problem && <p role="alert">{problem}</p>}
   </fieldset>;
 }
