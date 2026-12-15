@@ -71,7 +71,7 @@ const scenarios = {
       log(ID.running, 42, 'console', 'info', 'Angular is running in development mode.'), log(ID.running, 43, 'http', 'info', 'GET 200 http://10.0.2.2:14200/main.js'), log(ID.running, 44, 'console', 'warn', 'Deprecated API usage detected.')] },
   },
   falhou: {
-    sessions: [{ ...common, id: ID.failed, state: 'FAILED', platform: 'ios', device: 'iPhone 16 (Simulator)', reason: 'IOS_SIGNING_PROFILE_MISSING' }],
+    sessions: [{ ...common, id: ID.failed, state: 'FAILED', platform: 'ios', device: 'iPhone 16 (Simulator)', reason: 'NATIVE_SIGNING_FAILED' }],
     logs: { [ID.failed]: [log(ID.failed, 1, 'runner', 'info', 'Copiando a versão do código'), ...warnings(ID.failed, 8), log(ID.failed, 30, 'build', 'error', 'error: Signing for "App" requires a development team.'),
       log(ID.failed, 31, 'runner', 'error', 'A compilação do iPhone falhou.')] },
   },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, chmod, mkdtemp, mkdir, writeFile, utimes, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { gradleTask, nativeEnv, repairNativeCause } from '../../src/infrastructure/adapters/native-build.mjs';
+import { appSigningSettings, developmentTeamFor, gradleTask, nativeEnv, nativeSteps, repairNativeCause } from '../../src/infrastructure/adapters/native-build.mjs';
 import { findArtifact, safeArtifactName } from '../../src/infrastructure/artifacts/collect.mjs';
 import { compatibleAvd } from '../../src/infrastructure/native/devices.mjs';
 import { captureRendered } from '../../src/application/start-session.mjs';
@@ -362,4 +362,47 @@ echo "senha segredo-do-keystore"
   assert.match(log, new RegExp(`CI=vazio HOME_SDK=${sdk} APP=com.exemplo.loja JAVA=${path.join(root, 'jdk-do-terminal')}`), 'o Gradle roda como no terminal da pessoa');
   assert.match(log, /google-services presente/);
   assert.doesNotMatch(log, /segredo-do-keystore/);
+});
+
+const profile = ({ id, team, prefix = team, expires = '2099-01-01T00:00:00Z' }) => `<plist><dict><key>ExpirationDate</key><date>${expires}</date><key>TeamIdentifier</key><array><string>${team}</string></array><key>Entitlements</key><dict><key>application-identifier</key><string>${prefix}.${id}</string><key>get-task-allow</key><true/></dict></dict></plist>`;
+const profilesIn = async files => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'profiles-'));
+  for (const [name, text] of Object.entries(files)) await writeFile(path.join(dir, `${name}.mobileprovision`), text);
+  return dir;
+};
+const showSettings = targets => async () => ({ stdout: `aviso\n${JSON.stringify(targets)}` });
+
+test('assinatura lê id e time finais do próprio Xcode: vários alvos, id por variável e script que muda o id', async () => {
+  const targets = [
+    { target: 'Pods-App', buildSettings: { PRODUCT_TYPE: 'com.apple.product-type.framework', PRODUCT_BUNDLE_IDENTIFIER: 'org.cocoapods.x' } },
+    { target: 'Extensao', buildSettings: { PRODUCT_TYPE: 'com.apple.product-type.app-extension', PRODUCT_BUNDLE_IDENTIFIER: 'com.exemplo.loja.ext' } },
+    { target: 'App', buildSettings: { PRODUCT_TYPE: 'com.apple.product-type.application', PRODUCT_BUNDLE_IDENTIFIER: 'com.exemplo.loja.prod' } },
+  ];
+  let seen;
+  const run = async (file, args, options) => { seen = { file, args, options }; return showSettings(targets)(); };
+  const argv = ['xcodebuild', '-workspace', 'ios/App/App.xcworkspace', '-scheme', 'App', '-configuration', 'Debug', '-sdk', 'iphoneos', 'build'];
+  assert.deepEqual(await appSigningSettings('/w', argv, { run }), { appId: 'com.exemplo.loja.prod', team: undefined });
+  assert.deepEqual(seen.args, ['-workspace', 'ios/App/App.xcworkspace', '-scheme', 'App', '-configuration', 'Debug', '-sdk', 'iphoneos', '-showBuildSettings', '-json']);
+  assert.deepEqual(await appSigningSettings('/w', argv, { run: async () => { throw new Error('sem xcode'); } }), {});
+});
+
+test('perfil: id exato, prefixo diferente do time, expirado ignorado, curinga de outro time nunca vale', async () => {
+  const dir = await profilesIn({
+    curinga: profile({ id: '*', team: 'OUTROTIME1' }),
+    velho: profile({ id: 'com.exemplo.loja.prod', team: 'VELHOTIME1', expires: '2020-01-01T00:00:00Z' }),
+    outroId: profile({ id: 'com.exemplo.loja.dev', team: 'DEVTEAM001' }),
+    certo: profile({ id: 'com.exemplo.loja.prod', team: 'MEUTIME001', prefix: 'PREFIXO999' }),
+  });
+  assert.equal(await developmentTeamFor({ appId: 'com.exemplo.loja.prod' }, [dir]), 'MEUTIME001');
+  assert.equal(await developmentTeamFor({ appId: 'com.exemplo.loja.prod' }, [await profilesIn({ curinga: profile({ id: '*', team: 'OUTROTIME1' }) })]), null, 'sem perfil exato, o Xcode cria; curinga de outro time não assina');
+  assert.equal(await developmentTeamFor({ appId: 'com.exemplo.loja.prod', team: 'TIMEDOPROJETO' }, [dir]), null, 'o time que o projeto já define é respeitado');
+  assert.equal(await developmentTeamFor({ appId: 'com.exemplo.loja' }, [dir]), null, 'id parcial não casa');
+});
+
+test('iPhone físico compila com assinatura automática e registro do aparelho', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'ios-steps-'));
+  await writeFile(path.join(root, 'package.json'), '{"scripts":{}}');
+  const steps = await nativeSteps({ work: root, platform: 'ios', physicalDevice: true });
+  const xcode = steps.find(step => step.xcode).argv;
+  assert.ok(xcode.includes('-allowProvisioningUpdates') && xcode.includes('-allowProvisioningDeviceRegistration'));
 });

@@ -191,7 +191,6 @@ const failureHints = {
   ANDROID_DEVICE_LOCKED: () => 'O aparelho continuou bloqueado por 5 minutos. Desbloqueie a tela, mantenha-a ligada e tente de novo.',
   IOS_INSTALL_BLOCKED_MDM: () => 'Uma política de MDM ou perfil de configuração bloqueia instalar apps de desenvolvedor neste iPhone. Peça liberação à TI ou use um iPhone sem restrição.',
   APP_CRASHED: () => 'O app fechou logo depois de abrir. Veja os logs do aparelho acima para a causa.',
-  IOS_SIGNING_PROFILE_MISSING: () => 'Não há perfil de desenvolvimento do Xcode para este app. Abra o projeto no Xcode uma vez com sua conta Apple para criar o perfil.',
   NATIVE_PROJECT_MISSING: d => `A pasta ${d.platform === 'ios' ? 'ios/' : 'android/'} não existe nesta versão do código. Escolha uma versão que tenha o projeto nativo ou configure no .mobile-runner.json um script que o gere.`,
   STAGE_UNSUPPORTED: () => 'Nenhuma variante do Android corresponde a este ambiente. Escolha o flavor deste ambiente no .mobile-runner.json.',
   PROJECT_CONTRACT_INVALID: d => `O arquivo do projeto (.mobile-runner.json) é inválido${Number.isInteger(d.line) ? ` na linha ${d.line}` : ''}${/^[\w.[\]-]{1,120}$/.test(d.field) ? ` (${d.field})` : ''}. Corrija-o no repositório do app.`,
@@ -302,7 +301,7 @@ export function createSessionCoordinator({
     entry.state = { ...entry.state, ...extra, state: transition(entry.state.state, state), updatedAt: new Date().toISOString() };
     await persist(entry);
     // Every failure leaves its cause as an error line, so "Ver erros" always shows why it stopped.
-    if (entry.state.state === 'FAILED') await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id })
+    if (entry.state.state === 'FAILED' && !(entry.failureLogged && entry.failureLogged === entry.state.reason)) await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id })
       .append({ channel: 'runner', severity: 'error', message: `${errorMessages[entry.state.reason] ?? errorMessages.SESSION_START_FAILED}${entry.state.reasonDetail ? ` Causa: ${entry.state.reasonDetail}` : ''}`, code: entry.state.reason ?? 'SESSION_START_FAILED', ts: entry.state.updatedAt }).catch(() => {});
     if (entry.state.state === 'STOPPED' || entry.state.state === 'FAILED') await releaseLogStore(entry.root, entry.id);
   }
@@ -948,8 +947,11 @@ export function createSessionCoordinator({
       failOnExit(entry, launched);
       return { ...entry.state, stop: () => stop(entry.id) };
     } catch (error) {
-      if (!entry.stopRequested && !entry.controller.signal.aborted) await phase(entry, /^[A-Z][A-Z0-9_]+$/.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED',
-        failureMessage(error), 'error').catch(() => {});
+      // One failure, one error line: the catalog sentence (with the cause) is written when the session fails, so a code without a specific hint adds nothing here.
+      if (!entry.stopRequested && !entry.controller.signal.aborted && (failureHints[error?.code] || !errorMessages[error?.code])) {
+        entry.failureLogged = error?.code;
+        await phase(entry, /^[A-Z][A-Z0-9_]+$/.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED', failureMessage(error), 'error').catch(() => {});
+      }
       if (entry.state.ownsProcesses && !entry.state.processOwner && !entry.process && !entry.spawned) entry.state = { ...entry.state, ownsProcesses: false };
       if (error?.code === 'PROCESS_STOP_FAILED') {
         entry.cleanupUncertain = true;

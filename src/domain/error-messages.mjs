@@ -165,8 +165,6 @@ export const errorMessages = {
   COMMAND_NOT_STARTED: "Não foi possível iniciar uma ferramenta de geração do app. Verifique as ferramentas e tente de novo.",
   IOS_PRIVATE_HEADER_AMBIGUOUS: "O Runner não conseguiu ajustar um plugin iOS do projeto porque um arquivo aparece mais de uma vez. Atualize o plugin no repositório do app ou escolha outra versão do código.",
   IOS_PUBLIC_INET_HEADER_MISSING: "O Runner não conseguiu ajustar um plugin iOS do projeto porque falta um arquivo de rede esperado. Atualize o plugin no repositório do app ou escolha outra versão do código.",
-  IOS_SIGNING_PROFILE_MISSING: "Não há perfil de assinatura válido para instalar este app no iPhone. Abra o projeto no Xcode, escolha um time de desenvolvimento em Signing e tente de novo.",
-  NATIVE_APP_ID_INVALID: "Não foi possível ler a identificação do app para iPhone no projeto. Abra o projeto no Xcode e confira a configuração do app.",
   NATIVE_APP_ID_MISMATCH: "A identificação do app difere entre o projeto e a configuração gerada. Gere o app de novo e confira a configuração do projeto.",
   NATIVE_ARTIFACT_MISMATCH: "O arquivo do app gerado mudou depois de ser conferido e foi descartado. Gere o app de novo.",
   NATIVE_BUILD_TIMEOUT: "A geração do app ficou muito tempo sem escrever nada, ou passou de uma hora, e foi interrompida, porque parecia travada. Confira nos logs da sessão em que etapa ela parou e tente de novo.",

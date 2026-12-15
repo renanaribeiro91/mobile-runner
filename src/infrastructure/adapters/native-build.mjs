@@ -221,26 +221,39 @@ export async function simulatorArch(podsRoot, hostArch = process.arch) {
   return 'arm64';
 }
 
-/** The team of the installed development profile for this app: signing stays whatever the user's Xcode already has. */
-export async function developmentTeamFor(work, profileDirectories = [path.join(homedir(), 'Library/Developer/Xcode/UserData/Provisioning Profiles'), path.join(homedir(), 'Library/MobileDevice/Provisioning Profiles')]) {
-  const project = await readFile(path.join(work, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
-  const appId = /PRODUCT_BUNDLE_IDENTIFIER = "?([\w.-]+)"?;/.exec(project)?.[1];
-  requireCondition(appId, 'NATIVE_APP_ID_INVALID');
-  // An exact app profile wins over a wildcard one.
-  for (const pattern of [appId.replaceAll('.', '\\.'), '\\*']) {
-    for (const directory of profileDirectories) {
-      for (const name of await readdir(directory).catch(() => [])) {
-        if (!name.endsWith('.mobileprovision')) continue;
-        // A profile is a CMS envelope around a plain-text plist, so its fields are readable without decoding.
-        const text = (await readFile(path.join(directory, name))).toString('latin1');
-        if (new RegExp(`<key>application-identifier</key>\\s*<string>\\w+\\.${pattern}</string>`).test(text) && /<key>get-task-allow<\/key>\s*<true\/>/.test(text)) {
-          const team = /<key>TeamIdentifier<\/key>\s*<array>\s*<string>(\w+)<\/string>/.exec(text)?.[1];
-          if (team) return team;
-        }
+/** The app target's final bundle id and team, read from Xcode itself: the project's scripts, variables and xcconfig files are already applied. {} when Xcode cannot answer. */
+export async function appSigningSettings(work, argv, { env, run = execFileAsync } = {}) {
+  const option = name => { const at = argv.indexOf(name); return at < 0 ? [] : [name, argv[at + 1]]; };
+  const args = [argv[1], argv[2], ...option('-scheme'), ...option('-configuration'), ...option('-sdk'), '-showBuildSettings', '-json'];
+  try {
+    const { stdout } = await run('xcodebuild', args, { cwd: work, env, timeout: 120000, maxBuffer: 64 * 1024 ** 2 });
+    const apps = JSON.parse(stdout.slice(stdout.indexOf('['))).filter(item => item.buildSettings?.PRODUCT_TYPE === 'com.apple.product-type.application');
+    const settings = (apps.find(item => item.target === argv[argv.indexOf('-scheme') + 1]) ?? apps[0])?.buildSettings ?? {};
+    return { appId: settings.PRODUCT_BUNDLE_IDENTIFIER, team: settings.DEVELOPMENT_TEAM };
+  } catch { return {}; }
+}
+
+/**
+ * The team of an installed, unexpired development profile for exactly this app id; null when the project already
+ * names its team (kept as is) or no profile covers the id: Xcode then creates one with -allowProvisioningUpdates.
+ * A wildcard profile is never used, because it may belong to another team.
+ */
+export async function developmentTeamFor({ appId, team }, profileDirectories = [path.join(homedir(), 'Library/Developer/Xcode/UserData/Provisioning Profiles'), path.join(homedir(), 'Library/MobileDevice/Provisioning Profiles')], now = Date.now()) {
+  if (team || !/^[\w.-]+$/.test(appId ?? '')) return null;
+  const identifier = new RegExp(`<key>application-identifier</key>\\s*<string>\\w+\\.${appId.replaceAll('.', '\\.')}</string>`);
+  for (const directory of profileDirectories) {
+    for (const name of await readdir(directory).catch(() => [])) {
+      if (!name.endsWith('.mobileprovision')) continue;
+      // A profile is a CMS envelope around a plain-text plist, so its fields are readable without decoding.
+      const text = (await readFile(path.join(directory, name)).catch(() => Buffer.alloc(0))).toString('latin1');
+      const expires = /<key>ExpirationDate<\/key>\s*<date>([^<]+)<\/date>/.exec(text)?.[1];
+      if (identifier.test(text) && /<key>get-task-allow<\/key>\s*<true\/>/.test(text) && !(expires && Date.parse(expires) <= now)) {
+        const found = /<key>TeamIdentifier<\/key>\s*<array>\s*<string>(\w+)<\/string>/.exec(text)?.[1];
+        if (found) return found;
       }
     }
   }
-  throw new RunnerError('IOS_SIGNING_PROFILE_MISSING');
+  return null;
 }
 
 // Windows runs only the wrapper's .bat; elsewhere bash runs the script whatever its mode.
@@ -264,7 +277,7 @@ export async function nativeSteps({ work, platform, profile = {}, physicalDevice
     steps.push({ argv: ['xcodebuild', '-scheme', profile.scheme ?? 'App', '-configuration', 'Debug', '-sdk', physicalDevice ? 'iphoneos' : 'iphonesimulator',
       '-destination', physicalDevice ? 'generic/platform=iOS' : 'generic/platform=iOS Simulator', '-derivedDataPath', DERIVED_DATA,
       // A generic Simulator destination otherwise compiles every architecture, doubling the build.
-      ...(physicalDevice ? ['-allowProvisioningUpdates'] : ['CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES']),
+      ...(physicalDevice ? ['-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration'] : ['CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES']),
       'build'], xcode: true });
   }
   return steps;
@@ -493,7 +506,11 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
         const patched = await patchAdvancedHttpHeaders(work);
         if (patched.length) await log('info', 'IOS_COMPAT_PATCH', `Compatibilidade Xcode 26: removido netinet6/in6.h privado de ${patched.join(', ')} (só no workspace).`);
         const container = await xcodeContainer(work);
-        argv = ['xcodebuild', container.flag, container.path, ...argv.slice(1), ...(physicalDevice ? [`DEVELOPMENT_TEAM=${await developmentTeamFor(work)}`] : [`ARCHS=${await simulatorArch(path.join(work, path.dirname(container.path), 'Pods'))}`])];
+        argv = ['xcodebuild', container.flag, container.path, ...argv.slice(1)];
+        if (physicalDevice) {
+          const team = await developmentTeamFor(await appSigningSettings(work, argv, { env: childEnv }));
+          if (team) argv.push(`DEVELOPMENT_TEAM=${team}`);
+        } else argv.push(`ARCHS=${await simulatorArch(path.join(work, path.dirname(container.path), 'Pods'))}`);
       }
       const label = commandText(argv);
       await onStep?.({ index, total: steps.length, label });
