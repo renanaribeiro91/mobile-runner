@@ -247,7 +247,7 @@ test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entr
   const secret = { https_proxy: 'http://ana:segredo@proxy:8080', JAVA_HOME: '/jdk' };
   assert.deepEqual(await readLoginEnvCached({ ...options, read: async () => secret }), secret, 'em memória o valor vale');
   assert.equal(await readFile(file, 'utf8').catch(() => null), null, 'com usuário:senha@ nada é gravado');
-  for (const vars of [{ ORG_GRADLE_PROJECT_nexusToken: 'abc' }, { JAVA_TOOL_OPTIONS: '-Dhttp.proxyPassword=x' }]) {
+  for (const vars of [{ ORG_GRADLE_PROJECT_repoToken: 'abc' }, { JAVA_TOOL_OPTIONS: '-Dhttp.proxyPassword=x' }]) {
     await readLoginEnvCached({ ...options, read: async () => vars });
     assert.equal(await readFile(file, 'utf8').catch(() => null), null);
   }

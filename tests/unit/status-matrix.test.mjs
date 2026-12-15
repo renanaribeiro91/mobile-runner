@@ -21,9 +21,9 @@ test('cada célula é real (data, evidência), teste (arquivo que existe), owner
       if (cell === 'owner valida' || cell === '—') continue;
       const real = /^real \((\d{4}-\d{2}-\d{2}|[^)]*sem data registrada)[^)]*\)$/.exec(cell);
       if (real) continue;
-      const proof = /^teste \((tests\/[\w./-]+)\)$/.exec(cell);
+      const proof = /^teste \((tests\/[\w./-]+(?:, tests\/[\w./-]+)*)\)$/.exec(cell);
       assert.ok(proof, `${where}: "${cell}" não é real (data, evidência), teste (arquivo) nem owner valida`);
-      await access(new URL(`../../${proof[1]}`, import.meta.url));
+      for (const file of proof[1].split(', ')) await access(new URL(`../../${file}`, import.meta.url));
     }
   }
 });
