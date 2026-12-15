@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.40 — 2026-12-15
+
+### Novidades
+- Troque um projeto ligado entre o seu código e o endereço publicado na sessão do app: só o servidor reinicia, sem reinstalar no aparelho.
+- Ao parar um projeto ligado, escolha se os apps que o usam passam ao endereço publicado ou esperam ele voltar.
+
 ## v0.1.39 — 2026-12-14
 
 ### Novidades
