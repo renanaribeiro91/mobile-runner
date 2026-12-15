@@ -31,10 +31,6 @@ export const ENVIRONMENT_PANEL = [
       { id: 'font-normal', label: 'Normal', ops: [{ kind: 'environment', op: 'font_scale', params: { scale: 1 } }] },
       { id: 'font-large', label: 'Grande', ops: [{ kind: 'environment', op: 'font_scale', params: { scale: 1.5 } }] },
     ] },
-    { id: 'orientacao', label: 'Orientação', type: 'segments', controls: [
-      { id: 'portrait', label: 'Em pé', ops: [{ kind: 'system', op: 'rotation', params: { orientation: 'portrait' } }] },
-      { id: 'landscape', label: 'Deitado', ops: [{ kind: 'system', op: 'rotation', params: { orientation: 'landscape' } }] },
-    ] },
   ] },
   { id: 'simular', title: 'Simular', rows: [
     { id: 'sistema-acoes', label: 'Simular', type: 'actions', controls: [

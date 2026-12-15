@@ -10,14 +10,19 @@ import { AgentMark, useAgentMark } from './AgentMark';
 import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
 
 type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
-type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: number; y: number; x2: number; y2: number; durationMs: number }
+type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: number; y: number; x2: number; y2: number; durationMs: number; path?: Timed[] }
   | { action: 'text'; text: string } | { action: 'key'; key: 'back' | 'home' | 'apps' | 'enter' | 'delete' } | { action: 'power-off' };
 
 const actOf = (input: Exclude<Input, { action: 'power-off' }>) => input.action === 'tap' ? { action: 'tap', at: { x: input.x, y: input.y } }
-  : input.action === 'swipe' ? { action: 'swipe', at: { x: input.x, y: input.y }, to: { x: input.x2, y: input.y2 }, durationMs: input.durationMs }
+  : input.action === 'swipe' ? { action: 'swipe', at: { x: input.x, y: input.y }, to: { x: input.x2, y: input.y2 }, durationMs: input.durationMs, ...(input.path ? { path: input.path } : {}) }
     : input.action === 'text' ? { action: 'type', text: input.text } : { action: 'press', key: input.key };
 type Point = { x: number; y: number };
-type Press = { start: Point; last: Point; at: number; live: boolean };
+type Timed = Point & { t: number };
+type Press = { start: Point; last: Point; at: number; live: boolean; path: Timed[] };
+/** The path the person drew is replayed whole, as fast as they made it, up to this long and with this many samples. */
+const PATH_MAX_MS = 1500;
+const PATH_SAMPLES = 48;
+const PATH_STEP = 4;
 const TAP_SLOP = 12;
 const TRAIL_POINTS = 240;
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
@@ -266,6 +271,8 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   function followPress(gesture: Press, event: React.PointerEvent<HTMLCanvasElement>) {
     const point = toDevice(event); if (!point) return;
     gesture.last = point;
+    const sampled = gesture.path[gesture.path.length - 1];
+    if (!gesture.live && Math.hypot(point.x - sampled.x, point.y - sampled.y) >= PATH_STEP) gesture.path.push({ ...point, t: Math.round(performance.now() - gesture.at) });
     if (gesture.live) {
       // One move in flight at most: while it is answered only the newest point waits.
       moveNext.current = point;
@@ -300,15 +307,20 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     const point = toDevice(event); if (!point) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const live = liveTouch.current;
-    press.current = { start: point, last: point, at: performance.now(), live };
+    press.current = { start: point, last: point, at: performance.now(), live, path: [{ ...point, t: 0 }] };
     trailPoints.current = [point];
     if (live) touch('down', point).catch(liveFailed);
   }
-  /** What a released press does on a device that does not follow the pointer: a tap, or the swipe replayed quickly (at the person's own slow pace it would take as long again). */
+  /** What a released press does on a device that does not follow the pointer: a tap, or the whole path of the swipe with its own speed (a slower one than PATH_MAX_MS is sped up to it). */
   function releaseGesture(gesture: Press, end: Point) {
     const moved = Math.hypot(end.x - gesture.start.x, end.y - gesture.start.y);
-    const durationMs = Math.min(350, Math.max(50, Math.round(performance.now() - gesture.at)));
-    send(moved < TAP_SLOP ? { action: 'tap', x: gesture.start.x, y: gesture.start.y } : { action: 'swipe', x: gesture.start.x, y: gesture.start.y, x2: end.x, y2: end.y, durationMs });
+    if (moved < TAP_SLOP) { send({ action: 'tap', x: gesture.start.x, y: gesture.start.y }); return; }
+    const elapsed = Math.max(50, Math.round(performance.now() - gesture.at));
+    const squeeze = Math.min(1, PATH_MAX_MS / elapsed);
+    const stride = Math.ceil(gesture.path.length / PATH_SAMPLES);
+    const kept = gesture.path.filter((_, at) => at % stride === 0);
+    const path = [...kept, { ...end, t: elapsed }].map(point => ({ x: point.x, y: point.y, t: Math.round(point.t * squeeze) }));
+    send({ action: 'swipe', x: gesture.start.x, y: gesture.start.y, x2: end.x, y2: end.y, durationMs: Math.max(50, Math.round(elapsed * squeeze)), path });
   }
   function pointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
     const gesture = press.current; press.current = null;

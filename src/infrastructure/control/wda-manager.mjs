@@ -27,6 +27,7 @@ const SESSION_CLOSE_MS = 3000;
 const DEVICE_PORT = 8100;
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
 const DEVICE_MJPEG_PORT = 9100;
+const GESTURE_SETTINGS = { animationCoolOffTimeout: 0.1, waitForIdleTimeout: 0 };
 const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 70, mjpegServerFramerate: 30, mjpegScalingFactor: 100 };
 const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
 const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
@@ -216,6 +217,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       }
       await delay(POLL_MS);
     }
+    // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
+    await client.settings(GESTURE_SETTINGS).catch(() => {});
     running = { child: run.child, done: run.done, client };
     phase = 'ready';
     // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.

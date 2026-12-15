@@ -33,10 +33,10 @@ export function userApps(listing) {
 /**
  * What changes an iOS Simulator's own state, over `xcrun simctl` (nothing is installed on it). Every subcommand was read from `xcrun simctl help <subcommand>`
  * on this Mac; what simctl has no command for says why instead of guessing.
- * `simctl(verb, args, timeoutMs)` runs `xcrun simctl <verb> <this Simulator> ...args` and returns its output; `rotate(orientation)` turns the screen through the agent.
- * @param {{ simctl: (verb: string, args: string[], timeoutMs?: number) => Promise<string>, appId?: string, rotate?: (orientation: 'portrait' | 'landscape') => Promise<void>, root?: string }} deps
+ * `simctl(verb, args, timeoutMs)` runs `xcrun simctl <verb> <this Simulator> ...args` and returns its output.
+ * @param {{ simctl: (verb: string, args: string[], timeoutMs?: number) => Promise<string>, appId?: string, root?: string }} deps
  */
-export function createSimctlOps({ simctl, appId, rotate, root = dataDir }) {
+export function createSimctlOps({ simctl, appId, root = dataDir }) {
   async function call(/** @type {string} */ verb, /** @type {string[]} */ args, timeoutMs = 30000) {
     try { return String(await simctl(verb, args, timeoutMs) ?? ''); } catch (error) { throw simctlFailure(error); }
   }
@@ -88,10 +88,6 @@ export function createSimctlOps({ simctl, appId, rotate, root = dataDir }) {
     'environment.viewport': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
     'environment.viewport_reset': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
 
-    'system.rotation': rotate ? { degraded: 'Gira o app que está aberto; a Tela de Início do iPhone não gira. Depende do agente do iOS.', run: async (/** @type {any} */ { orientation }) => {
-      if (orientation === 'auto') throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'O iOS não tem rotação automática por comando: escolha portrait ou landscape.' });
-      await rotate(orientation);
-    } } : no('A rotação do iOS precisa do agente do iOS, que não está disponível.'),
     'system.notification': { run: async (/** @type {any} */ { app, title, text }) => {
       await installed(needApp(app));
       const directory = await scratchDirectory(root, 'push-');

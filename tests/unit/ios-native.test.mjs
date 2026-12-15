@@ -55,16 +55,29 @@ test('limpar foca o campo e esvazia o que está com o teclado; apagar e enter s�
   assert.deepEqual(wda.state.calls.at(-1).body, { value: ['\n'] });
 });
 
-test('rolar, deslizar e arrastar: o dedo vai do ponto certo ao ponto certo, em pontos; rolar para baixo é o dedo subindo', async t => {
+const finger = call => call.body.actions[0].actions.filter(step => step.type === 'pointerMove').map(step => [step.x, step.y, step.duration]);
+
+test('rolar, deslizar e arrastar: um só gesto do dedo, do ponto certo ao ponto certo, em pontos, com o tempo dele; rolar para baixo é o dedo subindo', async t => {
   const { control, wda } = await device(t);
   await control.send('scroll', { direction: 'down', amount: 0.5 });
-  assert.deepEqual(wda.state.calls.at(-1), { method: 'POST', path: '/wda/dragfromtoforduration', body: { fromX: 201, fromY: 655.67, toX: 201, toY: 218.67, duration: 0 } });
+  assert.equal(wda.state.calls.at(-1).path, '/actions');
+  assert.deepEqual(finger(wda.state.calls.at(-1)), [[201, 655.67, 0], [201, 218.67, 220]]);
   await control.send('swipe', { direction: 'left', amount: 0.5 });
-  assert.deepEqual(wda.state.calls.at(-1).body, { fromX: 301.67, fromY: 437, toX: 100.67, toY: 437, duration: 0 });
+  assert.deepEqual(finger(wda.state.calls.at(-1)), [[301.67, 437, 0], [100.67, 437, 220]]);
   await control.send('drag', { at: { x: 300, y: 600 }, to: { x: 300, y: 1200 } });
-  assert.deepEqual(wda.state.calls.at(-1).body, { fromX: 100, fromY: 200, toX: 100, toY: 400, duration: 0.6 });
+  assert.deepEqual(finger(wda.state.calls.at(-1)), [[100, 200, 0], [100, 200, 600], [100, 400, 400]]);
+  await control.send('swipe', { at: { x: 300, y: 600 }, to: { x: 300, y: 1200 }, path: [{ x: 300, y: 600, t: 0 }, { x: 330, y: 900, t: 40 }, { x: 300, y: 1200, t: 300 }] });
+  assert.deepEqual(finger(wda.state.calls.at(-1)), [[100, 200, 0], [110, 300, 40], [100, 400, 260]]);
   await control.send('long_press', { at: { x: 300, y: 600 }, durationMs: 1500 });
   assert.deepEqual(wda.state.calls.at(-1).body, { x: 100, y: 200, duration: 1.5 });
+});
+
+test('subir da borda de baixo é o gesto de início do iPhone, que a automação não injeta: vira o botão início', async t => {
+  const { control, wda } = await device(t);
+  await control.send('swipe', { at: { x: 600, y: 2610 }, to: { x: 600, y: 1500 }, durationMs: 200 });
+  assert.deepEqual(wda.state.calls.at(-1), { method: 'POST', path: '/wda/pressButton', body: { name: 'home' } });
+  await control.send('swipe', { at: { x: 600, y: 1500 }, to: { x: 600, y: 600 }, durationMs: 200 });
+  assert.equal(wda.state.calls.at(-1).path, '/actions');
 });
 
 test('início é apertado; voltar, apps e volume dizem por que não existem; o que o WDA não tem não vira palpite', async t => {
@@ -81,8 +94,6 @@ test('em paisagem o WDA descreve a tela girada e as contas seguem a escala dela'
   const { control, wda, native } = await device(t);
   wda.state.source = { value: { ...wda.state.source.value, rect: { x: 0, y: 0, width: 874, height: 402 }, children: [] } };
   wda.state.screen = { value: { ...wda.state.screen.value, screenSize: { width: 874, height: 402 } } };
-  await native.rotate('landscape');
-  assert.deepEqual(wda.state.calls.at(-1), { method: 'POST', path: '/orientation', body: { orientation: 'LANDSCAPE' } });
   const seen = await control.observe();
   assert.match(seen.text, /^obs 1 · ios · 2622x1206/);
   await control.send('tap', { at: { x: 1311, y: 603 } });

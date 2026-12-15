@@ -17,18 +17,17 @@ test('cada gesto vai ao endpoint do WDA com as coordenadas em pontos, numa só s
   const client = createWdaClient({ port: wda.port });
   await client.tap(200, 632);
   await client.touchAndHold(10, 20, 1.5);
-  await client.drag({ x: 200, y: 600 }, { x: 200, y: 300 }, 0);
+  await client.gesture([{ x: 200, y: 600, t: 0 }, { x: 200, y: 450, t: 80 }, { x: 200, y: 300, t: 200 }]);
   await client.keys('Olá ação 日本 😀');
   await client.pressButton('home');
-  await client.setOrientation('LANDSCAPE');
   assert.equal(wda.state.sessions, 1);
   assert.deepEqual(wda.state.calls.map(call => [call.path, call.body]), [
     ['/wda/tap', { x: 200, y: 632 }],
     ['/wda/touchAndHold', { x: 10, y: 20, duration: 1.5 }],
-    ['/wda/dragfromtoforduration', { fromX: 200, fromY: 600, toX: 200, toY: 300, duration: 0 }],
+    ['/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, x: 200, y: 600 }, { type: 'pointerDown', button: 0 },
+      { type: 'pointerMove', duration: 80, x: 200, y: 450 }, { type: 'pointerMove', duration: 120, x: 200, y: 300 }, { type: 'pointerUp', button: 0 }] }] }],
     ['/wda/keys', { value: ['Olá ação 日本 😀'] }],
     ['/wda/pressButton', { name: 'home' }],
-    ['/orientation', { orientation: 'LANDSCAPE' }],
   ]);
 });
 

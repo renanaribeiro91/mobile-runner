@@ -17,11 +17,10 @@ export function devicectlFailure(error) {
 /**
  * What changes a real iPhone's own state, over `xcrun devicectl` (read from `xcrun devicectl help device <subcommand>` on this Mac): launch, terminate,
  * install, uninstall, state and the list of apps. iOS gives no command for location, permissions, network, the system theme, notifications or the app's data, so
- * those say why. `devicectl(args, timeoutMs)` returns the `result` of its JSON file; `terminate(app)` and `running(app)` are the Runner's own helpers; `rotate` is the agent's.
- * @param {{ devicectl: (args: string[], timeoutMs?: number) => Promise<any>, deviceId: string, appId?: string, terminate: (app: string) => Promise<void>, running: (app: string) => Promise<boolean | undefined>,
- *   rotate?: (orientation: 'portrait' | 'landscape') => Promise<void> }} deps
+ * those say why. `devicectl(args, timeoutMs)` returns the `result` of its JSON file; `terminate(app)` and `running(app)` are the Runner's own helpers.
+ * @param {{ devicectl: (args: string[], timeoutMs?: number) => Promise<any>, deviceId: string, appId?: string, terminate: (app: string) => Promise<void>, running: (app: string) => Promise<boolean | undefined> }} deps
  */
-export function createDevicectlOps({ devicectl, deviceId, appId, terminate, running, rotate }) {
+export function createDevicectlOps({ devicectl, deviceId, appId, terminate, running }) {
   async function call(/** @type {string[]} */ args, timeoutMs = 30000) {
     try { return await devicectl(args, timeoutMs); } catch (error) { throw devicectlFailure(error); }
   }
@@ -64,10 +63,6 @@ export function createDevicectlOps({ devicectl, deviceId, appId, terminate, runn
     'environment.viewport': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
     'environment.viewport_reset': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
 
-    'system.rotation': rotate ? { degraded: 'Gira o app que está aberto; a Tela de Início do iPhone não gira. Depende do agente do iOS.', run: async (/** @type {any} */ { orientation }) => {
-      if (orientation === 'auto') throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'O iOS não tem rotação automática por comando: escolha portrait ou landscape.' });
-      await rotate(orientation);
-    } } : no('A rotação do iPhone precisa do agente do iOS, que não está disponível.'),
     'system.notification': no('O iPhone não recebe uma notificação de teste por comando: só o Simulador recebe.'),
     'system.status_bar': no('A barra de status de um iPhone de verdade não pode ser alterada.'),
     'system.status_bar_clear': no('A barra de status de um iPhone de verdade não pode ser alterada.'),

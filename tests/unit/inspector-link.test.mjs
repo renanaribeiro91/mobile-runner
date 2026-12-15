@@ -96,6 +96,12 @@ test('mensagem grande demais do app derruba só a ligação do inspetor, não o 
   await link.closed;
 });
 
+test('comando que a página nunca responde termina com PAGE_TIMEOUT em vez de ficar pendurado', async () => {
+  const socket = Object.assign(new EventEmitter(), { sent: [], send(data) { this.sent.push(data); }, terminate() {} });
+  const link = linkFromSocket(socket, 20);
+  await assert.rejects(link.command('Page.metodoQueNaoExiste'), /PAGE_TIMEOUT/);
+});
+
 /** The agent's script run against a page of fakes: what the page's WebSocket carries and what its console warns. */
 async function runAgent() {
   const sent = [], warned = [], sockets = [];

@@ -1,11 +1,14 @@
 // @ts-check
+const COMMAND_TIMEOUT_MS = 20000;
+
 /**
  * A page link over a WebSocket that carries raw protocol messages (the injected agent): commands get ids of their own and are answered by them,
  * everything else is an event.
  * @param {{ send(data: string): void, on(event: string, handler: (...args: any[]) => void): void, close(): void, terminate(): void }} socket
+ * @param {number} [timeoutMs] how long a command may wait for its answer
  * @returns {import('./hub.mjs').PageLink & { closed: Promise<void> }}
  */
-export function linkFromSocket(socket) {
+export function linkFromSocket(socket, timeoutMs = COMMAND_TIMEOUT_MS) {
   /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
   const waiting = new Map();
   const handlers = new Set();
@@ -23,9 +26,12 @@ export function linkFromSocket(socket) {
   });
   return {
     closed,
+    // A page that never answers (a method its agent does not know, a page that froze) ends the call instead of holding the window's request until its own timeout.
     command: (method, params) => new Promise((resolve, reject) => {
-      const id = ++next; waiting.set(id, { resolve, reject });
-      try { socket.send(JSON.stringify({ id, method, ...(params ? { params } : {}) })); } catch (error) { waiting.delete(id); reject(/** @type {Error} */ (error)); }
+      const id = ++next;
+      const timer = setTimeout(() => { waiting.delete(id); reject(new Error('PAGE_TIMEOUT')); }, timeoutMs);
+      waiting.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
+      try { socket.send(JSON.stringify({ id, method, ...(params ? { params } : {}) })); } catch (error) { clearTimeout(timer); waiting.delete(id); reject(/** @type {Error} */ (error)); }
     }),
     subscribe: handler => { handlers.add(handler); return () => { handlers.delete(handler); }; },
   };

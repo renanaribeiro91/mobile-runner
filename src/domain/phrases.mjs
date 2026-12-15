@@ -35,8 +35,6 @@ export function interpretEnvironment(text) {
   if (has(said, /(fonte|letra|texto|font|text) (grande|maior|big|large)|(aumenta|increase) (a )?(fonte|letra|font)/)) found.push([{ kind: 'environment', op: 'font_scale', params: { scale: 1.5 } }]);
   else if (has(said, /(fonte|letra|texto|font|text) (pequena|menor|small)|(diminui|decrease) (a )?(fonte|letra|font)/)) found.push([{ kind: 'environment', op: 'font_scale', params: { scale: 0.85 } }]);
   else if (has(said, /(fonte|letra|texto|font|text) (normal|padrao|default)/)) found.push([{ kind: 'environment', op: 'font_scale', params: { scale: 1 } }]);
-  if (has(said, /gira|girar|rotaciona|rotate|deita|deitado|landscape|horizontal/)) found.push([{ kind: 'system', op: 'rotation', params: { orientation: 'landscape' } }]);
-  else if (has(said, /em pe|portrait|vertical|desgira/)) found.push([{ kind: 'system', op: 'rotation', params: { orientation: 'portrait' } }]);
   if (has(said, /notificacao|notification|push/)) found.push([{ kind: 'system', op: 'notification', params: { text: text.match(/[:"“]\s*([^"”]+)["”]?\s*$/)?.[1]?.trim() || 'Notificação de teste' } }]);
   if (has(said, /biometria|digital|face ?id|touch ?id|fingerprint|biometric/)) found.push([{ kind: 'system', op: 'biometric', params: { action: has(said, /recusa|nega|falha|errad|fail|reject|remove/) ? 'remove' : 'touch' } }]);
   const place = PLACES.find(([pattern]) => has(said, /** @type {RegExp} */ (pattern)));

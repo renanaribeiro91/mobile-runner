@@ -82,9 +82,8 @@ No Live Reload, o selo fica na barra da sessão, ao lado do estado. Ele tem quat
 | Selo | Quer dizer |
 | --- | --- |
 | **Live Reload** | A sessão acompanha a sua pasta. É o que aparece no navegador. |
-| **Live Reload · conectado** | O app do aparelho pediu uma tela ao computador no último minuto. |
+| **Live Reload · conectado** | O app do aparelho já carregou a partir do computador. Continua assim enquanto você usa o app, sem pedidos novos. |
 | **Live Reload · aguardando** | O app abriu, mas ainda não pediu nada ao computador. |
-| **Live Reload · ocioso** | O app já pediu telas antes, mas nenhuma no último minuto. |
 
 Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar a sessão como pronta; nesse tempo o estado fica em **Iniciando**. Sob a barra, a nota diz o que o app depende:
 

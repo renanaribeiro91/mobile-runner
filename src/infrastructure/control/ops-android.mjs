@@ -4,7 +4,6 @@ import { RunnerError } from '../../domain/errors.mjs';
 const PHYSICAL = 'Só existe no emulador: um aparelho de verdade não aceita esse comando.';
 const NO_COMMAND = /Unknown command|unknown command|Can't find service|No shell command implementation|inaccessible or not found/;
 const PROBLEM = /(^|\n)\s*(Error\b|Exception\b|Failure\b|Failed\b|KO\b|Usage:|java\.lang\.\w+|Security exception|No activities found)/i;
-const ROTATION = { portrait: ['lock', '0'], landscape: ['lock', '1'], auto: ['free'] };
 const ANDROID_DEPENDS = 'depende da versão do Android';
 
 /** One argument for the device's shell: adb joins its arguments into one command line, so anything the agent supplied goes in single quotes. */
@@ -75,7 +74,6 @@ export function createAndroidOps({ adb, emulator, appId }) {
     'environment.viewport': { unsupported: 'Só existe no navegador da sessão web; no aparelho use environment.display.' },
     'environment.viewport_reset': { unsupported: 'Só existe no navegador da sessão web; no aparelho use environment.display.' },
 
-    'system.rotation': { run: async (/** @type {any} */ { orientation }) => { await shell(['wm', 'user-rotation', ...ROTATION[/** @type {keyof typeof ROTATION} */ (orientation)]]); }, degraded: `O comando de rotação ${ANDROID_DEPENDS}.` },
     'system.notification': { run: async (/** @type {any} */ { title, text }) => {
       await shell(['cmd', 'notification', 'post', ...(title ? ['-t', quoted(title)] : []), 'mobile-runner', quoted(text)]);
     } },

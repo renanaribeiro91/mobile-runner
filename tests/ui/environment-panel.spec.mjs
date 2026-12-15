@@ -11,10 +11,10 @@ const shots = path.resolve('.godmode/runs/m4/ambiente');
 const fakeCore = [
   'import { readFileSync, appendFileSync } from "node:fs";',
   'const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
-  'const all = ["network.offline","network.throttle","network.reset","network.wifi","network.data","environment.font_scale","environment.viewport","environment.viewport_reset","system.rotation","system.notification","system.biometric","app.terminate","app.launch","app.clear_data","app.uninstall","app.open_url","permissions.grant","permissions.revoke","permissions.reset","location.set","location.clear"];',
+  'const all = ["network.offline","network.throttle","network.reset","network.wifi","network.data","environment.font_scale","environment.viewport","environment.viewport_reset","system.notification","system.biometric","app.terminate","app.launch","app.clear_data","app.uninstall","app.open_url","permissions.grant","permissions.revoke","permissions.reset","location.set","location.clear"];',
   'const only = { web: ["network.offline","network.throttle","network.reset","environment.viewport","environment.viewport_reset","app.open_url","permissions.grant","permissions.revoke","permissions.reset","location.set","location.clear"],',
   '  android: all, ios: all.filter(key => !["network.wifi","network.data","network.throttle","network.offline","environment.font_scale","environment.viewport","environment.viewport_reset"].includes(key)) };',
-  'const reasons = { "network.wifi": "Só no emulador Android.", "environment.font_scale": "O navegador não tem escala de fonte do sistema.", "system.rotation": "O navegador não gira." };',
+  'const reasons = { "network.wifi": "Só no emulador Android.", "environment.font_scale": "O navegador não tem escala de fonte do sistema." };',
   'const supported = only[process.env.MR_TEST_PLATFORM]; let calls = 0; let capCalls = 0;',
   'process.parentPort.on("message", ({ data: { id, channel, payload } }) => {',
   '  let result = {};',
@@ -99,7 +99,7 @@ test('Ambiente, Localização (navegador): latitude e longitude digitadas ou col
   } finally { await close(); }
 });
 
-test('Ambiente: Tema e Idioma não existem; no navegador nem Fonte nem Orientação aparecem', async () => {
+test('Ambiente: Tema e Idioma não existem; no navegador a Fonte não aparece', async () => {
   const { panel, close } = await open();
   try {
     await expect(panel.getByRole('group', { name: 'Tema', exact: true })).toHaveCount(0);
@@ -146,21 +146,20 @@ test('Ambiente, Permissões (navegador): a permissão é uma escolha da lista do
   } finally { await close(); }
 });
 
-test('Ambiente, Android: Wi-Fi, dados, fonte, orientação, simulações, reiniciar e apagar dados, com as permissões do Android', async () => {
+test('Ambiente, Android: Wi-Fi, dados, fonte, simulações, reiniciar e apagar dados, com as permissões do Android', async () => {
   const { page, panel, sent, close } = await open('android');
   try {
     await seg(panel, 'Wi-Fi').getByRole('button', { name: 'Desligar' }).click();
     await seg(panel, 'Fonte').getByRole('button', { name: 'Grande' }).click();
-    await seg(panel, 'Orientação').getByRole('button', { name: 'Deitado' }).click();
     await panel.getByRole('button', { name: 'Notificação', exact: true }).click();
     await panel.getByRole('button', { name: 'Reiniciar' }).click();
     await panel.getByLabel('Permissão', { exact: true }).selectOption({ label: 'Câmera' });
     await panel.getByRole('button', { name: 'Conceder' }).click();
     await panel.getByRole('button', { name: 'Limpar dados' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Limpar dados' }).click();
-    const calls = await sent(8);
-    expect(steps(calls)).toEqual(['network.wifi', 'environment.font_scale', 'system.rotation', 'system.notification', 'app.terminate', 'app.launch', 'permissions.grant', 'app.clear_data']);
-    expect(calls[6].params).toEqual({ permission: 'android.permission.CAMERA' });
+    const calls = await sent(7);
+    expect(steps(calls)).toEqual(['network.wifi', 'environment.font_scale', 'system.notification', 'app.terminate', 'app.launch', 'permissions.grant', 'app.clear_data']);
+    expect(calls[5].params).toEqual({ permission: 'android.permission.CAMERA' });
     await expect(panel.getByLabel('Permissão', { exact: true }).locator('option').first()).toHaveText('Câmera');
   } finally { await close(); }
 });

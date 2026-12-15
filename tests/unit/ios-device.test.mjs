@@ -8,7 +8,7 @@ const noteAs = (calls, name) => Object.fromEntries(WDA_OPS.map(op => [op, async 
 
 function setup({ failure, tapFails } = {}) {
   const calls = [], holder = { failure };
-  const native = { ...noteAs(calls, 'wda'), observesWeb: false, state: () => 'ready', unsupported: { navigate: 'só na página' }, rotate: async () => { calls.push('wda.rotate'); } };
+  const native = { ...noteAs(calls, 'wda'), observesWeb: false, state: () => 'ready', unsupported: { navigate: 'só na página' } };
   if (tapFails) native.tap = async () => { throw tapFails; };
   const mirroring = { ...noteAs(calls, 'mirroring'), mode: () => 'mirroring', state: () => 'ready', probe: async () => { calls.push('probe'); }, unsupported: { navigate: 'sem endereço' },
     degraded: { observe: 'lê por OCR', tap: 'usa a janela' } };
@@ -57,9 +57,8 @@ test('uma op que esbarra na falha de assinatura muda a sessão para o Mirroring 
   assert.equal(locked.control.capabilities().mode, 'wda');
 });
 
-test('no Mirroring, girar a tela diz o motivo', async () => {
-  const { pair, control } = setup({ failure: Object.assign(new Error(), { code: 'WDA_NO_SIGNING_TEAM' }) });
-  assert.throws(() => pair.native.rotate('landscape'), error => error.code === 'OPERATION_UNSUPPORTED' && /agente do iOS/.test(error.details.reason));
+test('sem o agente do iOS o aparelho cai no Mirroring', async () => {
+  const { control } = setup({ failure: Object.assign(new Error(), { code: 'WDA_NO_SIGNING_TEAM' }) });
   assert.equal(control.capabilities().mode, 'mirroring');
 });
 

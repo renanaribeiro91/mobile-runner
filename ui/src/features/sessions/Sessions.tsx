@@ -575,27 +575,15 @@ type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; p
   links: { sessionId: string; repositoryId: string; label: string; alive: boolean; source?: 'local' | 'published' }[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
   askStop: (extra: { recording: boolean }) => void; retryStop: () => void; rerun: () => void; revealArtifact: () => void; showErrors: () => void };
 
-/** The Live Reload seal: it re-reads the clock on its own, so "connected" turns into "quiet" with no other render. */
-function LiveBadge({ requests, lastAt, tested }: { requests?: number; lastAt?: number; tested?: boolean }) {
-  const [now, setNow] = useState(() => Date.now());
-  // Wakes once, at the moment "connected" turns into "quiet"; a new request restarts the wait, and nothing runs while the badge cannot change.
-  useEffect(() => {
-    setNow(Date.now());
-    if (!requests || lastAt === undefined) return;
-    const left = lastAt + DEVICE_RECENT_MS - Date.now();
-    if (left <= 0) return;
-    const timer = setTimeout(() => setNow(Date.now()), left + 50);
-    return () => clearTimeout(timer);
-  }, [requests, lastAt]);
-  const state = requests === undefined ? '' : !requests ? 'waiting' : now - (lastAt ?? 0) < DEVICE_RECENT_MS ? 'connected' : 'quiet';
-  const text = `${tested ? 'Branch no Runner' : 'Live Reload'}${{ '': '', waiting: ' · aguardando', connected: ' · conectado', quiet: ' · ocioso' }[state]}`;
-  const title = { '': undefined, waiting: 'Aguardando o aparelho pedir a primeira tela', connected: 'O aparelho pediu algo no último minuto', quiet: 'O aparelho não pede nada há mais de um minuto' }[state];
+/** The Live Reload seal: waiting until the device asks this Mac for its first screen, then connected for good. A device that is quiet is just an app in use, not one that stopped. */
+function LiveBadge({ requests, tested }: { requests?: number; tested?: boolean }) {
+  const state = requests === undefined ? '' : requests ? 'connected' : 'waiting';
+  const text = `${tested ? 'Branch no Runner' : 'Live Reload'}${{ '': '', waiting: ' · aguardando', connected: ' · conectado' }[state]}`;
+  const title = { '': undefined, waiting: 'Aguardando o aparelho pedir a primeira tela', connected: 'O aparelho carregou o app a partir deste computador' }[state];
   return <span className="badge" title={title} data-tone={state === 'waiting' ? 'warn' : state === 'connected' ? 'ok' : undefined} data-testid="session-live">{text}</span>;
 }
 
 /** What stopping does to the app: a Live Reload app loads from this Mac and closes; a Branch app is installed and stays. */
-/** The device counts as connected while it asked the route for something in the last minute. */
-const DEVICE_RECENT_MS = 60000;
 function stopEffect(session?: Session) {
   if (!session || session.platform === 'web') return 'o app para de rodar no navegador.';
   return session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP'
@@ -638,7 +626,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
   const physicalIphone = session.platform === 'ios' && !session.simulator;
   const note = hasDevice && session.platform !== 'web' && session.readiness === 'APP_LAUNCHED' ? '' : readiness(session);
   const status = [note, session.state === 'APP_READY' && session.appWarnings ? `${session.appWarnings} ${session.appWarnings === 1 ? 'aviso' : 'avisos'} do app` : ''].filter(Boolean).join(' · ');
-  const liveBadge = liveState === 'ACTIVE' && !terminal ? <LiveBadge requests={session.deviceRequests} lastAt={session.deviceLastRequestAt} tested={session.sourceMode === 'ref'} /> : null;
+  const liveBadge = liveState === 'ACTIVE' && !terminal ? <LiveBadge requests={session.deviceRequests} tested={session.sourceMode === 'ref'} /> : null;
   // What the saved files are called: project, then the branch it ran, then what the file is.
   const fileBase = [label, session.sourceMode === 'ref' ? session.ref : session.commit?.branch].filter(Boolean).join('-');
   const logs = <SessionLogs sessionId={session.id} fileName={`${fileBase}-logs`} visible={!running || observe === 'logs'} state={session.state} label={[label, stage].filter(Boolean).join(' · ')} active={active} errorsRequest={errorsRequest} onErrorsShown={onErrorsShown} about={sessionDetails(session, label, stage)} />;

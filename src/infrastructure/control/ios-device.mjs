@@ -49,10 +49,6 @@ export function createIosDevice({ wda, native, web, mirroring, ops, now = Date.n
     get observesWeb() { return !fellBack && native.observesWeb; },
     get unsupported() { return active().unsupported; },
     get degraded() { return active().degraded; },
-    rotate: (/** @type {'portrait' | 'landscape'} */ orientation) => {
-      if (active() !== native) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'Girar a tela precisa do agente do iOS; o iPhone Mirroring não gira o aparelho.' });
-      return native.rotate(orientation);
-    },
   };
   for (const op of ops) Object.defineProperty(device, op, { enumerable: true, get: () => typeof active()[op] === 'function' ? delegate(op) : undefined });
 

@@ -8,7 +8,7 @@ const CLOSE_WAIT_MS = 5000;
 /**
  * The HTTP side of one WebDriverAgent running on this computer (the Simulator shares the host's network). Endpoints are the ones
  * of the pinned version: `/status`, `/source?format=json`, `/wda/screen`, `/wda/activeAppInfo`, and under a session
- * `/wda/tap`, `/wda/touchAndHold`, `/wda/dragfromtoforduration`, `/wda/keys`, `/wda/pressButton`, `/orientation`, `/element/active`, `/element/:id/clear`.
+ * `/wda/tap`, `/wda/touchAndHold`, `/actions`, `/wda/keys`, `/wda/pressButton`, `/orientation`, `/element/active`, `/element/:id/clear`.
  * Every coordinate is in points. A WDA that does not answer is `WDA_UNAVAILABLE`; one that refuses a command is `DEVICE_OPERATION_FAILED` with its own words.
  * @param {{ port: number, fetchImpl?: typeof fetch, timeoutMs?: number }} deps
  */
@@ -80,16 +80,19 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     async activeApp() { const value = await call('GET', '/wda/activeAppInfo'); return { bundleId: String(value?.bundleId ?? ''), name: String(value?.name ?? '') }; },
     tap: (/** @type {number} */ x, /** @type {number} */ y) => inSession('POST', '/wda/tap', { x, y }),
     touchAndHold: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ seconds) => inSession('POST', '/wda/touchAndHold', { x, y, duration: seconds }),
-    /** A finger from one point to another; `holdSeconds` is how long it rests before moving (0 for a swipe or scroll). */
-    drag: (/** @type {{ x: number, y: number }} */ from, /** @type {{ x: number, y: number }} */ to, /** @type {number} */ holdSeconds) =>
-      inSession('POST', '/wda/dragfromtoforduration', { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, duration: holdSeconds }),
+    /** One finger along `points` (`{ x, y, t }`: points of the screen and milliseconds since it touched): one W3C action, so WDA plays the real path, speed and pauses instead of its own default drag. */
+    gesture(/** @type {{ x: number, y: number, t: number }[]} */ points) {
+      const [first, ...rest] = points;
+      const finger = [{ type: 'pointerMove', duration: 0, x: first.x, y: first.y }, { type: 'pointerDown', button: 0 },
+        ...rest.map((point, at) => ({ type: 'pointerMove', duration: Math.max(0, Math.round(point.t - points[at].t)), x: point.x, y: point.y })), { type: 'pointerUp', button: 0 }];
+      return inSession('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: finger }] });
+    },
     /** Hides the keyboard with a key that only closes it (never Return, Go or Search, which send what was typed). */
     dismissKeyboard: () => inSession('POST', '/wda/keyboard/dismiss', { keyNames: ['Hide keyboard', 'Done'] }),
     keys: (/** @type {string} */ text) => inSession('POST', '/wda/keys', { value: [text] }),
     /** WDA's own settings, such as the live screen's quality and frame rate. */
     settings: (/** @type {Record<string, unknown>} */ values) => inSession('POST', '/appium/settings', { settings: values }),
     pressButton: (/** @type {string} */ name) => inSession('POST', '/wda/pressButton', { name }),
-    setOrientation: (/** @type {'PORTRAIT' | 'LANDSCAPE'} */ orientation) => inSession('POST', '/orientation', { orientation }),
     /** Empties the field that has the keyboard. */
     async clearActive() {
       const active = await inSession('GET', '/element/active');

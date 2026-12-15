@@ -67,6 +67,10 @@ function Highlight({ text, needle }: { text: string; needle: string }) {
   return <>{parts}{text.slice(from)}</>;
 }
 
+const MAX_OCCURRENCES = 100;
+/** A drag that selected text in a line is for copying it: it does not open or close the line. */
+const selectedText = () => (getSelection()?.toString() ?? '') !== '';
+
 function LevelIcon({ severity }: { severity: string }) {
   const level = levels.find(([, , members]) => members.includes(severity))?.[0] ?? 'info';
   return <span className="log-level" data-level={level} role="img" aria-label={levelLabels[severity]} title={levelLabels[severity]}><LevelMark level={level} /></span>;
@@ -312,7 +316,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     const expanded = open === key;
     const first = members[0];
     return <>
-      <button type="button" className="log-line" aria-expanded={expanded} onClick={() => { setLoaded(null); setOpen(expanded ? '' : key); }}>
+      <button type="button" className="log-line" aria-expanded={expanded} onClick={() => { if (selectedText()) return; setLoaded(null); setOpen(expanded ? '' : key); }}>
         <Cells log={last} needle={needle} net={net} count={occurrences(members)} />
       </button>
       {expanded && <div className="log-detail">
@@ -324,7 +328,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         {first.detail?.times && <span className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</span>}
         {first.detail?.args && <ValueTree args={first.detail.args} />}
         {first.detail && first.channel !== 'activity' && <StackTrace detail={first.detail} />}
-        {members.length > 1 && <ol className="log-occurrences" aria-label={`${members.length} ocorrências`}>{members.map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}
+        {members.length > 1 && <ol className="log-occurrences" aria-label={`${members.length} ocorrências`}>{members.slice(-MAX_OCCURRENCES).map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}
+        {members.length > MAX_OCCURRENCES && <span className="log-code">Mostrando as últimas {MAX_OCCURRENCES} de {members.length} ocorrências. Copiar linhas leva todas.</span>}
       </div>}
     </>;
   }

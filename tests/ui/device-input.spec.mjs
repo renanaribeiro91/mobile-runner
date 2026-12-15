@@ -87,6 +87,10 @@ test('toque e deslize do aparelho chegam ao core como device.act sem checagem, e
     expect(near(swiped.payload.at.x, 135) && near(swiped.payload.at.y, 450)).toBe(true);
     expect(near(swiped.payload.to.x, 135) && near(swiped.payload.to.y, 150)).toBe(true);
     expect(swiped.payload.durationMs).toBeGreaterThanOrEqual(50);
+    expect(swiped.payload.path.length).toBeGreaterThan(2);
+    expect(swiped.payload.path[0]).toMatchObject({ t: 0 });
+    expect(near(swiped.payload.path[0].y, 450) && near(swiped.payload.path.at(-1).y, 150)).toBe(true);
+    expect(swiped.payload.path.map(point => point.t)).toEqual([...swiped.payload.path.map(point => point.t)].sort((one, other) => one - other));
 
     await page.getByRole('toolbar', { name: 'Ações da sessão' }).getByLabel('Mais ações').click();
     await page.getByRole('menuitem', { name: 'Desligar o emulador' }).click();

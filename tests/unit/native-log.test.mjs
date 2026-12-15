@@ -14,6 +14,8 @@ test('linha do log do sistema da Apple (ndjson) vira hora, nível e texto, e lin
   const line = JSON.stringify({ timestamp: '2026-12-04 10:00:01.123456-0300', messageType: 'Error', subsystem: 'br.com.app', eventMessage: 'falhou ao conectar', processImagePath: '/x/App' });
   assert.deepEqual(appleLine(line), { ts: '2026-12-04T13:00:01.123Z', level: 'error', text: '[br.com.app] falhou ao conectar' });
   assert.equal(appleLine(JSON.stringify({ messageType: 'Fault', eventMessage: 'x' })).level, 'fatal');
+  assert.equal(appleLine(JSON.stringify({ eventType: 'activityCreateEvent', eventMessage: 'send gesture actions' })).text, '');
+  assert.equal(appleLine(JSON.stringify({ eventType: 'logEvent', messageType: 'Default', eventMessage: 'olá' })).text, 'olá');
   assert.equal(appleLine('{quebrado').text, '');
 });
 

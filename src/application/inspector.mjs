@@ -74,7 +74,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
     async open(sessionId) {
       const { link, via } = await linkOf(sessionId);
       // The store hook must exist before the app creates its store: it rides on every new document (an agent link has no such command and reads the page it is in).
-      await link.command('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {});
+      void link.command('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {});
       return { ...(await hub.open(sessionId, link)), via };
     },
     /**

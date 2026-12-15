@@ -340,26 +340,14 @@ test('Sessões: o selo do Live Reload só fala de aparelho quando a sessão tem 
   } finally { await runner.close(); }
 });
 
-test('Sessões: "aparelho conectado" vale só com requisição recente; sem ela o selo diz o que se sabe', async () => {
+test('Sessões: o selo fica "conectado" depois do primeiro pedido do aparelho, mesmo sem pedidos novos', async () => {
   test.setTimeout(90000);
   const data = fixture();
   data.sessions[0] = { ...data.sessions[0], liveReload: { state: 'ACTIVE' }, deviceRequests: 3, deviceLastRequestAt: Date.now() - 5 * 60000 };
   const runner = await start(data);
   const { page } = runner;
   try {
-    await expect(page.getByTestId('session-live')).toHaveText('Live Reload · ocioso');
-  } finally { await runner.close(); }
-});
-
-test('Sessões: o selo "conectado" passa a "ocioso" sozinho, sem nova leitura da lista', async () => {
-  test.setTimeout(90000);
-  const data = fixture();
-  data.sessions[0] = { ...data.sessions[0], liveReload: { state: 'ACTIVE' }, deviceRequests: 3, deviceLastRequestAt: Date.now() - 57000 };
-  const runner = await start(data);
-  const { page } = runner;
-  try {
     await expect(page.getByTestId('session-live')).toHaveText('Live Reload · conectado');
-    await expect(page.getByTestId('session-live')).toHaveText('Live Reload · ocioso', { timeout: 15000 });
   } finally { await runner.close(); }
 });
 
@@ -620,6 +608,32 @@ test('Sessões: os logs têm cabeçalho de colunas fixo e alinhado às células 
     const lefts = await view.evaluate(node => ({ head: [...document.querySelectorAll('.log-head > span')].slice(0, 4).map(item => Math.round(item.getBoundingClientRect().left)),
       row: [...node.querySelector('.log-line').children].slice(0, 4).map(item => Math.round(item.getBoundingClientRect().left)) }));
     expect(lefts.head).toEqual(lefts.row);
+  } finally { await runner.close(); }
+});
+
+test('Sessões: centenas de linhas iguais viram uma só com ×900 alinhada como as outras, e as demais linhas continuam à vista', async () => {
+  test.setTimeout(90000);
+  const data = fixture();
+  data.logs[ANDROID] = [log(ANDROID, 'Compiled successfully', 'build', 'info', 1), ...Array.from({ length: 900 }, (_, at) => log(ANDROID, 'mesma mensagem do app', 'ios', 'info', 10 + at)), log(ANDROID, 'Angular is running', 'console', 'info', 2000)];
+  const runner = await start(data);
+  const view = runner.page.getByTestId('log-view');
+  try {
+    await expect(view.locator('.log-count')).toHaveText('×900');
+    await expect(view).toContainText('Compiled successfully');
+    await expect(view).toContainText('Angular is running');
+    const place = await view.evaluate(node => {
+      const rows = [...node.querySelectorAll('.log-line')];
+      const grouped = rows.find(row => row.querySelector('.log-count')), plain = rows.find(row => !row.querySelector('.log-count'));
+      const box = item => item.getBoundingClientRect();
+      return { messageLeft: Math.round(box(grouped.querySelector('.log-message')).left), plainLeft: Math.round(box(plain.querySelector('.log-message')).left),
+        countRight: Math.round(box(grouped.querySelector('.log-count')).right), rowRight: Math.round(box(grouped).right), timeLeft: Math.round(box(grouped.querySelector('time')).left), plainTime: Math.round(box(plain.querySelector('time')).left) };
+    });
+    expect(place.messageLeft).toBe(place.plainLeft);
+    expect(place.timeLeft).toBe(place.plainTime);
+    expect(place.countRight).toBeLessThanOrEqual(place.rowRight);
+    await view.locator('.log-line', { has: runner.page.locator('.log-count') }).click();
+    await expect(view.locator('.log-occurrence')).toHaveCount(100);
+    await expect(view).toContainText('Mostrando as últimas 100 de 900');
   } finally { await runner.close(); }
 });
 

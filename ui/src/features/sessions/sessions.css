@@ -49,6 +49,7 @@ button.chip[aria-pressed="true"] { background: var(--surface-active); border-col
 .log-row { position: absolute; top: 0; left: 0; width: 100%; }
 .log-row .log-line, .log-occurrence { display: grid; grid-template-columns: var(--log-cols); column-gap: var(--log-gap); align-items: baseline; width: 100%; padding: var(--space-half) var(--log-pad); }
 .log-row .log-line { height: var(--log-row-h); box-sizing: border-box; min-height: 0; justify-content: stretch; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.log-row .log-line { user-select: text; -webkit-user-select: text; cursor: pointer; }
 .log-row .log-line:hover:not(:disabled) { background: var(--surface-hover); }
 .log-row .log-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .log-line time, .log-occurrence time, .log-origin, .log-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -152,7 +153,7 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .inspector-body .session-notice { margin: var(--space-3); }
 .inspector-loading { margin: 0; padding: var(--space-4); color: var(--muted); }
 .storage-panel, .store-panel { display: grid; gap: var(--space-2); min-height: 0; padding: var(--space-2); }
-.storage-panel { grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: var(--space-3); height: 100%; align-content: start; }
+.storage-panel { grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--space-3); height: 100%; }
 .storage-tree { min-height: 0; overflow: auto; }
 .storage-tree ul { margin: 0; padding: 0; list-style: none; }
 .storage-tree ul ul { padding-left: var(--space-3); }
@@ -163,7 +164,9 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .storage-tree .count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .storage-group > span { display: flex; align-items: center; gap: var(--space-2); height: 28px; padding: 0 var(--space-2); color: var(--muted); font-size: var(--font-sm); font-weight: 600; }
 .storage-group .hint { margin: 0; padding: 0 var(--space-2) var(--space-1) calc(var(--space-2) + 22px); font-size: var(--font-sm); }
-.storage-content { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: var(--space-2); min-width: 0; min-height: 0; align-content: start; }
+.storage-content { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 0; }
+.storage-content > * { flex: none; }
+.storage-content > .storage-scroll { flex: 0 1 auto; }
 .storage-query { display: flex; gap: var(--space-2); }
 .storage-query input { flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .storage-query button { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
@@ -189,7 +192,7 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .store-diff { margin: 0; padding: 0; list-style: none; font: var(--font-sm)/20px ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
 .store-diff li[data-kind="added"] code { color: var(--ok); } .store-diff li[data-kind="removed"] code { color: var(--danger); } .store-diff li[data-kind="changed"] code { color: var(--warn); }
 .store-json { margin: 0; padding: var(--space-3); max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--log-bg); color: var(--log-text); font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (max-width: 700px) { .storage-panel, .store-panel { grid-template-columns: minmax(0, 1fr); } .storage-panel { height: auto; } .inspector { height: auto; min-height: 520px; } }
+@media (max-width: 700px) { .storage-panel, .store-panel { grid-template-columns: minmax(0, 1fr); } .storage-panel { height: auto; grid-template-rows: none; } .inspector { height: auto; min-height: 520px; } }
 /* One compact control height across the size bar and the inspector's own panels. */
 
 .viewport-bar, .storage-panel, .store-panel { --control-sm: 28px; }

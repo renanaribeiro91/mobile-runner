@@ -192,7 +192,7 @@ Valem iguais para sessão Web, Android, iPhone, Simulador e emulador.
 - **Excluir:** o que não pode sair fica com a razão dita por sessão: em andamento, "Pare a sessão antes de excluir"; sem confirmação de que parou, "O Runner não conseguiu confirmar que parou" com **Verificar de novo**. A pasta de uma sessão com processo vivo nunca é apagada. Sessão sem processos próprios (nativa, instalação interrompida) sempre pode ser excluída.
 - **Avisos de uma ação** (parar, excluir, iniciar novamente, mostrar o app) pertencem ao estado em que nasceram: somem quando o estado muda, quando a ação é refeita e quando a tela é deixada. Várias paradas podem andar ao mesmo tempo.
 - **Liberar espaço:** mede de novo ao abrir, ao voltar à tela e quando uma sessão muda. Quando algo bloqueia, diz quem (pelo nome do projeto, em andamento ou sem confirmação de que parou), o que fica disponível quando parar e leva a **Ver sessões**.
-- **Selo do Live Reload:** passa de "conectado" a "ocioso" sozinho (o texto completo fica na dica do selo), sem esperar nova leitura da lista.
+- **Selo do Live Reload:** "aguardando" até o aparelho pedir a primeira tela e "conectado" depois, sem voltar atrás por falta de pedidos novos (o app em uso não pede nada).
 1. Fundação
 
 - **Produto:** o Runner faz qualquer projeto Angular/Ionic rodar no navegador, no Android e no iPhone, com Live Reload, sem a pessoa configurar ambiente. Ela cadastra a pasta Git, escolhe onde rodar; o Runner cuida do resto.

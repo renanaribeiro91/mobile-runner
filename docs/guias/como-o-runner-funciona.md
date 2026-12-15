@@ -39,7 +39,7 @@ Tenha um projeto cadastrado e as ferramentas do computador prontas. Se faltar al
 
    - **Cabeçalho:** projeto, ambiente, plataforma e estado numa linha, com as ações (capturar, gravar, inspecionar, parar).
    - **Aparelho:** a imagem ao vivo, com o nome, o tipo e uma única indicação de conexão.
-   - **Ambiente:** rede, localização (latitude e longitude), fonte, orientação, tamanho de tela e ações do app. O endereço do app, com Voltar, Avançar e Recarregar, é uma barra acima da tela. Mostra só o que a plataforma da sessão faz.
+   - **Ambiente:** rede, localização (latitude e longitude), fonte, tamanho de tela e ações do app. O endereço do app, com Voltar, Avançar e Recarregar, é uma barra acima da tela. Mostra só o que a plataforma da sessão faz.
    - **Inspetor:** Elementos, Armazenamento e Store (o Desempenho é uma aba da sessão). Console e rede ficam em Logs.
    - **Logs:** tudo numa lista só: etapas do Runner, scripts do projeto, console do app, rede, log do próprio aparelho (origem Nativo) e o que o Claude fez.
 

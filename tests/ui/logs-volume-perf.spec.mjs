@@ -128,7 +128,7 @@ for (const device of [false, true]) {
   });
 }
 
-test('arrastar a tela do aparelho: um arrasto lento é reproduzido no aparelho em até 350 ms, não no ritmo da mão', async () => {
+test('arrastar a tela do aparelho: o arrasto vai ao aparelho como um gesto só, com o caminho e o ritmo da mão, em até 1,5 s', async () => {
   test.setTimeout(60000);
   const { page, dataDir, close } = await open(true);
   try {
@@ -142,6 +142,8 @@ test('arrastar a tela do aparelho: um arrasto lento é reproduzido no aparelho e
     const sent = JSON.parse((await readFile(path.join(dataDir, 'calls.jsonl'), 'utf8')).trim().split('\n').at(-1));
     console.log(`ARRASTO mão ~1200 ms, reproduzido em ${sent.durationMs} ms`);
     expect(sent.action).toBe('swipe');
-    expect(sent.durationMs).toBeLessThanOrEqual(350);
+    expect(sent.durationMs).toBeLessThanOrEqual(1500);
+    expect(sent.path.length).toBeGreaterThan(5);
+    expect(sent.path.at(-1).t).toBe(sent.durationMs);
   } finally { await close(); }
 });

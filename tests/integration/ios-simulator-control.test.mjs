@@ -44,7 +44,7 @@ test('Simulador do iOS de verdade: WDA compilado e aberto pelo Runner, árvore, 
   let observer;
   const reader = createCdpPage({ command: (method, params) => { const page = observer?.page(); return page ? page.command(method, params) : Promise.reject(new Error('sem página')); } });
   const native = createIosNative({ wda, web: reader });
-  const control = createDeviceControl({ native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl, appId: SAFARI, rotate: native.rotate }), platform: 'ios' });
+  const control = createDeviceControl({ native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl, appId: SAFARI }), platform: 'ios' });
 
   await simctl('launch', ['com.apple.Preferences']);
   let seen = await until(async () => { const view = await control.observe().catch(() => null); return view?.text.includes('Geral') ? view : null; }, 600000);

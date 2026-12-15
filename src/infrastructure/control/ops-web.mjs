@@ -79,7 +79,6 @@ export function createWebOps({ command }) {
     } },
     'environment.viewport_reset': { run: async () => { await Promise.all([command('Emulation.clearDeviceMetricsOverride'), command('Emulation.setTouchEmulationEnabled', { enabled: false }), command('Emulation.setUserAgentOverride', { userAgent: '' })]); } },
 
-    'system.rotation': { unsupported: 'O navegador não gira; troque largura e altura com environment.display.' },
     'system.notification': native, 'system.biometric': native,
     'system.status_bar': { unsupported: 'O navegador não tem barra de status do aparelho.' }, 'system.status_bar_clear': { unsupported: 'O navegador não tem barra de status do aparelho.' },
   };

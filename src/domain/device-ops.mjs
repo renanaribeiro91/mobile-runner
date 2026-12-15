@@ -51,7 +51,6 @@ export const DEVICE_OPS = {
     viewport_reset: op({}, { label: 'Restaurou o tamanho da página' }),
   },
   system: {
-    rotation: op({ orientation: { enum: ['portrait', 'landscape', 'auto'] } }, { required: ['orientation'], label: 'Girou a tela' }),
     notification: op({ app: APP_ID, title: { type: 'string', maxLength: 100 }, text: { type: 'string', minLength: 1, maxLength: 300 } }, { required: ['text'], label: 'Enviou uma notificação' }),
     status_bar: op({ time: { type: 'string', maxLength: 40, description: 'Hora fixa, ex.: 9:41 ou uma data ISO.' }, batteryLevel: { type: 'integer', minimum: 0, maximum: 100 }, batteryState: { enum: ['charging', 'charged', 'discharging'] },
       wifiBars: { type: 'integer', minimum: 0, maximum: 3 }, cellularBars: { type: 'integer', minimum: 0, maximum: 4 }, dataNetwork: { enum: ['hide', 'wifi', '3g', '4g', 'lte', 'lte-a', 'lte+', '5g', '5g+', '5g-uwb', '5g-uc'] },

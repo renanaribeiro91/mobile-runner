@@ -104,15 +104,6 @@ test('barra de status: só as opções dadas viram flags; sem nenhuma é erro; s
   await assert.rejects(control.operate('system', 'status_bar', { params: {} }), { code: 'ARGUMENT_INVALID' });
 });
 
-test('girar a tela usa o agente do iOS; automático e o que o simctl não tem dizem por quê', async () => {
-  const turned = [];
-  const { control } = sim({ rotate: async orientation => { turned.push(orientation); } });
-  await control.operate('system', 'rotation', { params: { orientation: 'landscape' } });
-  assert.deepEqual(turned, ['landscape']);
-  await assert.rejects(control.operate('system', 'rotation', { params: { orientation: 'auto' } }), { code: 'OPERATION_UNSUPPORTED' });
-  assert.match(sim().control.capabilities().operations['system.rotation'].reason, /precisa do agente do iOS/);
-});
-
 test('capacidades do Simulador: o que roda e o que não roda, cada um com motivo, para todas as operações do catálogo', () => {
   const { operations } = sim().control.capabilities();
   assert.deepEqual(Object.keys(operations).sort(), allOpKeys().sort());

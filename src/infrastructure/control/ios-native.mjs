@@ -6,7 +6,12 @@ import { problemState } from '../../domain/device-states.mjs';
 
 const KEYBOARD_MS = 400;
 const LONG_PRESS_S = 1;
-const DRAG_HOLD_S = 0.6;
+const DRAG_HOLD_MS = 600;
+const DRAG_MOVE_MS = 400;
+const SWIPE_MS = 220;
+// The bottom edge of an iPhone: a finger that starts here and rises is the system's Home gesture, which the automation cannot inject, so it is the Home button.
+const EDGE = 0.05;
+const EDGE_RISE = 0.15;
 const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
 const NO_BUTTON = {
   back: 'O iOS não tem botão Voltar: toque no botão Voltar que o app mostra na tela.',
@@ -50,13 +55,25 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
   }
   const pt = (/** @type {{ x: number, y: number }} */ point, /** @type {number} */ scale) => ({ x: toPoints(point.x, scale), y: toPoints(point.y, scale) });
 
-  async function glide(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {number} */ hold) {
+  /** One finger from `from` to `to` (screen pixels) in `moveMs`, after resting `holdMs`; `path` (`{ x, y, t }` in pixels) is the person's own path and replaces the straight line. A rise from the bottom edge is the Home gesture. */
+  async function finger(/** @type {any} */ client, /** @type {{ x: number, y: number }} */ from, /** @type {{ x: number, y: number }} */ to, /** @type {{ holdMs?: number, moveMs: number, path?: any }} */ { holdMs = 0, moveMs, path }) {
+    const scale = await scaleOf(client);
+    const info = screenInfo ?? await geometry(client);
+    const points = Array.isArray(path) && path.length > 1 ? path : [{ ...from, t: 0 }, ...(holdMs ? [{ ...from, t: holdMs }] : []), { ...to, t: holdMs + moveMs }];
+    const [first, last] = [points[0], points[points.length - 1]];
+    const height = info.h * scale;
+    const rise = first.y - last.y;
+    if (first.y >= height * (1 - EDGE) && rise >= height * EDGE_RISE && Math.abs(last.x - first.x) < rise) return client.pressButton('home');
+    return client.gesture(points.map((/** @type {any} */ point) => ({ ...pt(point, scale), t: point.t })));
+  }
+
+  async function glide(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger_) {
     const client = await wda.ready();
     const scale = await scaleOf(client);
     const info = screenInfo ?? await geometry(client);
     const size = entry ? { w: entry.rect.w, h: entry.rect.h } : { w: info.w * scale, h: info.h * scale };
-    const path = glidePoints({ size, middle: await pointOf(client, entry, args), finger, amount: args.amount });
-    await client.drag(pt({ x: path.x, y: path.y }, scale), pt({ x: path.x2, y: path.y2 }, scale), hold);
+    const path = glidePoints({ size, middle: await pointOf(client, entry, args), finger: finger_, amount: args.amount });
+    await finger(client, { x: path.x, y: path.y }, { x: path.x2, y: path.y2 }, { moveMs: args.durationMs ?? SWIPE_MS });
   }
 
   async function focus(/** @type {any} */ client, /** @type {any} */ entry) {
@@ -108,19 +125,17 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
       await focus(client, entry);
       await client.clearActive();
     },
-    scroll: (/** @type {any} */ entry, /** @type {any} */ args) => glide(entry, args, FINGER[/** @type {keyof typeof FINGER} */ (args.direction)], 0),
+    scroll: (/** @type {any} */ entry, /** @type {any} */ args) => glide(entry, args, FINGER[/** @type {keyof typeof FINGER} */ (args.direction)]),
     async swipe(/** @type {any} */ entry, /** @type {any} */ args) {
-      if (!args.to || typeof args.to !== 'object') return glide(entry, args, args.direction, 0);
+      if (!args.to || typeof args.to !== 'object') return glide(entry, args, args.direction);
       const client = await wda.ready();
-      const scale = await scaleOf(client);
-      await client.drag(pt(await pointOf(client, entry, args), scale), pt(args.to, scale), 0);
+      await finger(client, await pointOf(client, entry, args), args.to, { moveMs: args.durationMs ?? SWIPE_MS, path: args.path });
     },
     async drag(/** @type {any} */ entry, /** @type {any} */ args) {
       const client = await wda.ready();
-      const scale = await scaleOf(client);
       const to = args.toEntry ? centerOf(args.toEntry) : args.to && typeof args.to === 'object' ? args.to : null;
       if (!to) throw new RunnerError('ARGUMENT_INVALID');
-      await client.drag(pt(await pointOf(client, entry, args), scale), pt(to, scale), (args.durationMs ?? DRAG_HOLD_S * 1000) / 1000);
+      await finger(client, await pointOf(client, entry, args), to, { holdMs: args.durationMs ?? DRAG_HOLD_MS, moveMs: DRAG_MOVE_MS });
     },
     async press(/** @type {any} */ _entry, /** @type {any} */ args) {
       const client = await wda.ready();
@@ -128,11 +143,6 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
       if (physical && (args.key === 'volumeup' || args.key === 'volumedown')) return client.pressButton(args.key === 'volumeup' ? 'volumeUp' : 'volumeDown');
       if (Object.hasOwn(TYPED_KEYS, args.key)) return client.keys(TYPED_KEYS[/** @type {keyof typeof TYPED_KEYS} */ (args.key)]);
       throw new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_BUTTON[/** @type {keyof typeof NO_BUTTON} */ (args.key)] ?? 'O iOS só aperta início, enter e apagar.' });
-    },
-    async rotate(/** @type {'portrait' | 'landscape'} */ orientation) {
-      const client = await wda.ready();
-      await client.setOrientation(orientation === 'landscape' ? 'LANDSCAPE' : 'PORTRAIT');
-      screenInfo = undefined;
     },
     ...(capture ? { screenshot: capture } : {}),
   };

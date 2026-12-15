@@ -48,8 +48,6 @@ test('Android: argv exato de cada comando, sem shell do computador e com o texto
   await run('environment.font_scale', { scale: 1.3 });
   await run('environment.display', { width: 720, height: 1280, density: 240 });
   await run('environment.display_reset', {});
-  await run('system.rotation', { orientation: 'landscape' });
-  await run('system.rotation', { orientation: 'auto' });
   await run('system.notification', { title: "Ana's", text: 'olá; mundo' });
   await run('system.biometric', { action: 'touch' });
   await run('system.biometric', { action: 'remove' });
@@ -72,8 +70,6 @@ test('Android: argv exato de cada comando, sem shell do computador e com o texto
     ['shell', 'settings', 'put', 'system', 'font_scale', '1.3'],
     ['shell', 'wm', 'size', '720x1280'], ['shell', 'wm', 'density', '240'],
     ['shell', 'wm', 'size', 'reset'], ['shell', 'wm', 'density', 'reset'],
-    ['shell', 'wm', 'user-rotation', 'lock', '1'],
-    ['shell', 'wm', 'user-rotation', 'free'],
     ['shell', 'cmd', 'notification', 'post', '-t', "'Ana'\\''s'", 'mobile-runner', "'olá; mundo'"],
     ['emu', 'finger', 'touch', '1'],
     ['emu', 'finger', 'remove'],
@@ -94,8 +90,8 @@ test('aparelho de verdade: o que só existe no emulador diz isso; o resto contin
 test('comando que o Android não tem vira "não suportado"; recusa do aparelho vira falha com o motivo; sem app conhecido pede o app', async () => {
   const missing = android({}, () => "cmd: Can't find service: connectivity\n");
   await assert.rejects(missing.ops['network.offline'].run({ enabled: true }), { code: 'OPERATION_UNSUPPORTED' });
-  const unknown = android({}, () => 'Unknown command: user-rotation\n');
-  await assert.rejects(unknown.ops['system.rotation'].run({ orientation: 'auto' }), { code: 'OPERATION_UNSUPPORTED' });
+  const unknown = android({}, () => 'Unknown command: wm\n');
+  await assert.rejects(unknown.ops['environment.display'].run({ width: 720, height: 1280, density: 240 }), { code: 'OPERATION_UNSUPPORTED' });
   const denied = android({}, () => "Exception occurred while executing 'grant':\njava.lang.SecurityException: Package br.com.exemplo.loja has not requested permission\n");
   await assert.rejects(denied.ops['permissions.grant'].run({ app: APP, permission: 'android.permission.CAMERA' }), error => error.code === 'DEVICE_OPERATION_FAILED' && /Exception occurred/.test(error.details.reason));
   const thrown = android({}, () => { throw Object.assign(new Error('Command failed'), { stdout: 'Failure [DELETE_FAILED_INTERNAL_ERROR]\n', stderr: '' }); });

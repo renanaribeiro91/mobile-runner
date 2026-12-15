@@ -11,8 +11,6 @@ test('o aparelho entende o pedido em português e em inglês, com e sem acento',
   assert.deepEqual(steps('internet lenta'), ['network.throttle {"profile":"umts"}']);
   assert.deepEqual(steps('slow network 2g'), ['network.throttle {"profile":"edge"}']);
   assert.deepEqual(steps('fonte grande'), ['environment.font_scale {"scale":1.5}']);
-  assert.deepEqual(steps('gira a tela'), ['system.rotation {"orientation":"landscape"}']);
-  assert.deepEqual(steps('deixa em pé'), ['system.rotation {"orientation":"portrait"}']);
   assert.deepEqual(steps('mande uma notificação: promoção chegou'), ['system.notification {"text":"promoção chegou"}']);
   assert.deepEqual(steps('biometria recusada'), ['system.biometric {"action":"remove"}']);
   assert.deepEqual(steps('abre o link https://exemplo.com/oferta?x=1'), ['app.open_url {"url":"https://exemplo.com/oferta?x=1"}']);

@@ -31,7 +31,7 @@ test('iPhone de verdade: o agente assinado com o time local abre pelo usbmux, a 
   let stopped = false;
   t.after(async () => { if (!stopped) await wda.stop(); });
   const native = createIosNative({ wda, physical: true, capture: async () => (await (await wda.ready()).screenshot()) });
-  const operations = createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app), rotate: native.rotate });
+  const operations = createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) });
   const control = createDeviceControl({ native, operations, platform: 'ios' });
 
   await control.operate('app', 'launch', { params: { app: SAFARI } });

@@ -2,7 +2,9 @@ import { useCallback, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
+import { SessionNotice } from './SessionNotice';
 import { useBackoffPoll } from './use-backoff-poll';
+import { useSlow } from './use-slow';
 
 type Metrics = { at: string; collected: boolean; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
 const HISTORY = 30;
@@ -23,13 +25,16 @@ export function PerformancePanel({ sessionId, live }: { sessionId: string; live:
   }, failure => { setProblem(problemOf(failure)); throw failure; }), [sessionId]);
   const readNow = useBackoffPoll(() => read(), live);
 
+  const slow = useSlow(!now && !problem);
   const peak = Math.max(1, ...curve);
   // Only what tells whether the page is healthy: memory, DOM size, listeners and the time spent so far in scripts and layout.
   const rows: [string, string][] = now ? [['Memória em uso', mb(now.heapUsedBytes)], ['Nós do DOM', count(now.domNodes)], ['Listeners', count(now.eventListeners)],
     ['Tempo em scripts, desde que a página abriu', ms(now.scriptSeconds)], ['Tempo em layout, desde que a página abriu', ms(now.layoutSeconds)]] : [];
   return <div className="perf-panel" data-testid="performance-panel">
     {problem && <TabNotice tab="performance" problem={problem} onRetry={readNow} />}
-    {!now && !problem && <p className="inspector-loading" role="status">Medindo a página…</p>}
+    {!now && !problem && !live && <SessionNotice tone="info" title="Desempenho indisponível" testId="inspector-notice-performance">O desempenho só é medido com a sessão em execução e esta aba à frente.</SessionNotice>}
+    {!now && !problem && live && slow && <TabNotice tab="performance" problem={{ kind: 'failed', reason: 'O app demorou para responder à medição.' }} onRetry={readNow} />}
+    {!now && !problem && live && !slow && <p className="inspector-loading" role="status">Medindo a página…</p>}
     {now && <>
       <div className="perf-head">
         {curve.length > 1 ? <svg className="perf-curve" viewBox={`0 0 ${HISTORY} 20`} preserveAspectRatio="none" role="img" aria-label="Memória em uso nas últimas medições">

@@ -27,7 +27,8 @@ export function androidLine(line) {
 export function appleLine(line) {
   try {
     const entry = JSON.parse(line);
-    if (typeof entry.eventMessage !== 'string') return { level: 'info', text: '' };
+    // Activities and signposts (UIKit's "send gesture actions" of the automation) are traces of the system, not lines the app wrote.
+    if (typeof entry.eventMessage !== 'string' || (entry.eventType && entry.eventType !== 'logEvent')) return { level: 'info', text: '' };
     const stamp = String(entry.timestamp ?? '').replace(' ', 'T').replace(/(\.\d{3})\d*/, '$1').replace(/([+-]\d\d)(\d\d)$/, '$1:$2');
     const time = Date.parse(stamp);
     const level = APPLE_LEVELS[/** @type {keyof typeof APPLE_LEVELS} */ (entry.messageType)] ?? 'info';

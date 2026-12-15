@@ -9,7 +9,7 @@ const ID = '64A96948-C9D6-5972-8162-3C38F2C44B98';
 function setup({ fail } = {}) {
   const calls = [], marks = [];
   const devicectl = async args => { calls.push(args); if (fail) throw fail; return args.includes('apps') ? { apps: [{ bundleIdentifier: 'com.b.app' }, { bundleIdentifier: 'com.a.app' }, {}] } : {}; };
-  const operations = createDevicectlOps({ devicectl, deviceId: ID, appId: 'com.x.app', terminate: async app => { marks.push(`terminate ${app}`); }, running: async app => app === 'com.x.app', rotate: async o => { marks.push(`rotate ${o}`); } });
+  const operations = createDevicectlOps({ devicectl, deviceId: ID, appId: 'com.x.app', terminate: async app => { marks.push(`terminate ${app}`); }, running: async app => app === 'com.x.app' });
   return { calls, marks, control: createDeviceControl({ operations, platform: 'ios', newToken: () => 'T' }) };
 }
 
@@ -25,8 +25,6 @@ test('abrir, instalar, desinstalar (com aprovação), estado e lista usam os sub
   assert.deepEqual(calls.at(-1), ['device', 'uninstall', 'app', '--device', ID, 'com.x.app']);
   assert.deepEqual((await control.operate('app', 'state', {})).resultado, { app: 'com.x.app', running: true });
   assert.deepEqual((await control.operate('app', 'list', {})).resultado, { apps: ['com.a.app', 'com.b.app'] });
-  await control.operate('system', 'rotation', { params: { orientation: 'landscape' } });
-  assert.equal(marks.at(-1), 'rotate landscape');
   await assert.rejects(control.operate('app', 'install', { params: { path: '/tmp/App.apk' } }), { code: 'ARGUMENT_INVALID' });
 });
 
@@ -34,8 +32,7 @@ test('o que o iOS não oferece por comando diz o motivo, e capabilities mostra s
   const { control } = setup();
   const report = control.capabilities().operations;
   const offered = allOpKeys().filter(key => report[key].via);
-  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list', 'system.rotation']);
-  assert.equal(report['system.rotation'].degraded, true);
+  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list']);
   for (const key of allOpKeys().filter(item => !report[item].via)) assert.ok(report[key].reason.length > 20, key);
   await assert.rejects(control.operate('location', 'set', { params: { latitude: 1, longitude: 2 } }), error => error.code === 'OPERATION_UNSUPPORTED' && /Simulador/.test(error.details.reason));
   await assert.rejects(control.operate('app', 'clear_data', { }), { code: 'OPERATION_UNSUPPORTED' });

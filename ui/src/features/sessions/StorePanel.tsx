@@ -4,11 +4,15 @@ import { iconSize } from '../icons';
 import { SessionNotice } from './SessionNotice';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { useBackoffPoll } from './use-backoff-poll';
+import { useSlow } from './use-slow';
 
 type Entry = { n: number; type: string; t: number; action: unknown };
 type Diff = { path: string; kind: 'added' | 'removed' | 'changed'; before?: unknown; after?: unknown };
 type Snapshot = { available: boolean; message?: string; reason?: string; actions: Entry[]; last: number; state?: unknown; diff?: Diff[] };
 const text = (value: unknown) => { const json = JSON.stringify(value, null, 2) ?? 'undefined'; return json.length > 20000 ? `${json.slice(0, 20000)}…` : json; };
+/** How long the first reading may take before the tab says so and offers to try again: the person never waits on an endless "Procurando". */
+const STORE_WAIT_MS = 8000;
+const STORE_SLOW: TabProblem = { kind: 'failed', reason: 'O app demorou para responder sobre o store.' };
 const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
 
 /** The actions of the app's store (NgRx or Redux, through the Redux DevTools protocol they already speak), each with the state after it and what it changed. */
@@ -43,7 +47,11 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
 
   const choose = (n: number) => { if (n !== chosen) { setDetail(null); setDetailProblem(null); setChosen(n); } };
 
+  const slow = useSlow(!info && !problem);
+
   if (problem && !info) return <TabNotice tab="store" problem={problem} onRetry={readNow} />;
+  if (!info && !live) return <SessionNotice tone="info" title="Store indisponível" testId="inspector-notice-store">O store só é lido com a sessão em execução e esta aba à frente.</SessionNotice>;
+  if (!info && slow) return <TabNotice tab="store" problem={STORE_SLOW} onRetry={readNow} />;
   if (!info) return <p className="inspector-loading" role="status">Procurando o store do app…</p>;
   if (!info.available && !entries.length) return <SessionNotice tone="info" title="Nenhum store conectado" testId="inspector-notice-store">{info.message}</SessionNotice>;
   return <div className="store-panel">
