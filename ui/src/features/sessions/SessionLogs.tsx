@@ -316,7 +316,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         <Cells log={last} needle={needle} net={net} count={occurrences(members)} />
       </button>
       {expanded && <div className="log-detail">
-        <span className="log-code">{[levelLabels[first.severity], shortChannelLabels[first.channel], first.source, first.code, new Date(first.ts).toLocaleString('pt-BR')].filter(Boolean).join(' · ')}</span>
+        <span className="log-code" title={first.code}>{[levelLabels[first.severity], shortChannelLabels[first.channel], first.source, new Date(first.ts).toLocaleString('pt-BR')].filter(Boolean).join(' · ')}</span>
         <CopyActions onFail={() => setNotice('Não foi possível copiar.')} actions={actionsOf(members)} />
         {first.channel !== 'http' && <pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre>}
         {first.channel === 'http' && first.id && <RequestDetail sessionId={sessionId} id={first.id} onLoad={setLoaded} />}

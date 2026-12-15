@@ -30,3 +30,19 @@ test('fora do macOS a cópia atômica clona quando o disco clona e copia quando 
   await live.reconcile('a.ts');
   assert.equal(await readFile(path.join(session, 'workspace/a.ts'), 'utf8'), 'export const a = 1;');
 });
+
+test('o que os passos do projeto reescreveram no workspace não é alteração da pessoa nem pede reinício', async t => {
+  const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
+  await mkdir(path.join(source, 'src'), { recursive: true }); await mkdir(path.join(session, 'workspace/src'), { recursive: true });
+  await writeFile(path.join(source, 'package.json'), '{"a":1}'); await writeFile(path.join(session, 'workspace/package.json'), '{"a":1}');
+  const issues = [];
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: event => issues.push(event) });
+  t.after(() => live.stop());
+  await new Promise(resolve => setTimeout(resolve, 20));
+  await writeFile(path.join(session, 'workspace/package.json'), '{"a":2}');
+  await writeFile(path.join(session, 'workspace/src/environment.ts'), 'generated');
+  await writeFile(path.join(source, 'package.json'), '{"a":3}'); await writeFile(path.join(source, 'src/environment.ts'), 'folder');
+  await live.reconcile('package.json'); await live.reconcile('src/environment.ts');
+  assert.deepEqual(issues, []);
+  assert.equal(await readFile(path.join(session, 'workspace/src/environment.ts'), 'utf8'), 'generated');
+});

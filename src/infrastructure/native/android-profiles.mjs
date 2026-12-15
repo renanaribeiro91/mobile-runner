@@ -22,17 +22,17 @@ const labels = { work: 'Perfil de trabalho', personal: 'Perfil pessoal' };
 export const androidProfileLabel = (kind, id) => labels[kind] ?? `Usuário ${id}`;
 
 /**
- * Picks where the app goes. Without a choice the work profile wins when the device has one
- * (a managed device only runs company apps there); `'work' | 'personal' | <user id>` overrides it.
+ * Picks where the app goes. Without a choice it is the personal profile (user 0), as Android Studio does: the work profile
+ * receives the app only when it is chosen; `'work' | 'personal' | <user id>` says where.
  */
 export function chooseAndroidUser(users, choice) {
   const work = users.find(user => user.managed);
   const personal = users.find(user => user.primary && !user.managed) ?? users.find(user => user.id === 0);
-  const wanted = choice === undefined || choice === null ? (work ? 'work' : 'personal') : String(choice);
+  const wanted = choice === undefined || choice === null ? 'personal' : String(choice);
   const user = wanted === 'work' ? work : wanted === 'personal' ? personal : users.find(item => item.id === Number(wanted));
   if (!user) throw new RunnerError('ANDROID_PROFILE_NOT_FOUND', { profile: wanted === 'work' || wanted === 'personal' ? wanted : 'user' });
   const kind = user.managed ? 'work' : user === personal ? 'personal' : 'other';
-  const profile = { id: user.id, kind, label: androidProfileLabel(kind, user.id), running: user.running };
+  const profile = { id: user.id, kind, label: androidProfileLabel(kind, user.id), running: user.running, hasWork: Boolean(work) };
   if (user.paused) throw new RunnerError('ANDROID_PROFILE_PAUSED', { profile: kind });
   return profile;
 }

@@ -10,12 +10,18 @@ const FLUSH_MS = 300;
 const BATCH = 500;
 const ANDROID_LEVELS = { V: 'trace', D: 'debug', I: 'info', W: 'warn', E: 'error', F: 'fatal', A: 'fatal' };
 const APPLE_LEVELS = { Debug: 'debug', Info: 'info', Default: 'info', Error: 'error', Fault: 'fatal' };
+/** The operating system's own words in the app's process: a library of the system image (WebKit, Security, CoreFoundation, containers), at info or debug. Kept, as `trace`, below what the logs show by default. */
+const APPLE_SYSTEM_SENDER = /(?:^|\/RuntimeRoot)\/(?:System|usr)\//;
+const ANDROID_SYSTEM_TAG = /^(?:ActivityThread|Choreographer|OpenGLRenderer|HWUI|libEGL|EGL_emulation|Adreno\w*|ViewRootImpl\S*|InputMethodManager|InsetsController|SurfaceView\S*|WindowManager|AssistStructure|ImeTracker|BLASTBufferQueue|Gralloc\S*|Mali\w*|cr_\w+|chromium|WebViewFactory|WebViewChromium\S*|ziparchive|libc|System|zygote\w*|Process|AudioTrack|MediaCodec|SurfaceControl|ProfileInstaller|nativeloader)$/;
 export const PHYSICAL_IPHONE_NOTE = 'O Runner não lê o log do sistema de um iPhone conectado ao Mac. Console e rede do app continuam aparecendo; o log do sistema só existe no Simulador e no Android.';
 
 /** One line of `adb logcat -v epoch` ("1733300000.123  4321  4321 E Tag: message"): time, level and text. @param {string} line @returns {{ ts?: string, level: string, text: string }} */
 export function androidLine(line) {
   const found = line.match(/^(\d{9,}\.\d+)\s+\d+\s+\d+\s+([VDIWEFA])\s+(.*)$/);
-  return found ? { ts: new Date(Number(found[1]) * 1000).toISOString(), level: ANDROID_LEVELS[/** @type {keyof typeof ANDROID_LEVELS} */ (found[2])], text: found[3] } : { level: 'info', text: line };
+  if (!found) return { level: 'info', text: line };
+  const level = ANDROID_LEVELS[/** @type {keyof typeof ANDROID_LEVELS} */ (found[2])];
+  const system = ['trace', 'debug', 'info'].includes(level) && ANDROID_SYSTEM_TAG.test(/^([^:]+?)\s*:/.exec(found[3])?.[1] ?? '');
+  return { ts: new Date(Number(found[1]) * 1000).toISOString(), level: system ? 'trace' : level, text: found[3] };
 }
 /** One line of `log stream --style ndjson` (a JSON object with `timestamp`, `messageType`, `subsystem`, `eventMessage`). @param {string} line @returns {{ ts?: string, level: string, text: string }} */
 export function appleLine(line) {
@@ -24,7 +30,9 @@ export function appleLine(line) {
     if (typeof entry.eventMessage !== 'string') return { level: 'info', text: '' };
     const stamp = String(entry.timestamp ?? '').replace(' ', 'T').replace(/(\.\d{3})\d*/, '$1').replace(/([+-]\d\d)(\d\d)$/, '$1:$2');
     const time = Date.parse(stamp);
-    return { ...(Number.isNaN(time) ? {} : { ts: new Date(time).toISOString() }), level: APPLE_LEVELS[/** @type {keyof typeof APPLE_LEVELS} */ (entry.messageType)] ?? 'info', text: `${entry.subsystem ? `[${entry.subsystem}] ` : ''}${entry.eventMessage}` };
+    const level = APPLE_LEVELS[/** @type {keyof typeof APPLE_LEVELS} */ (entry.messageType)] ?? 'info';
+    const system = ['debug', 'info'].includes(level) && (APPLE_SYSTEM_SENDER.test(String(entry.senderImagePath ?? '')) || /^com\.apple\./.test(String(entry.subsystem ?? '')));
+    return { ...(Number.isNaN(time) ? {} : { ts: new Date(time).toISOString() }), level: system ? 'trace' : level, text: `${entry.subsystem ? `[${entry.subsystem}] ` : ''}${entry.eventMessage}` };
   } catch { return { level: 'info', text: '' }; }
 }
 
@@ -41,7 +49,7 @@ async function simulatorExecutable(xcrun, udid, bundleId) {
 /**
  * The device's own log, filtered to the app, as the "Nativo" origin of the session logs: logcat of the app's process on Android (the pid is looked up again when the app
  * restarts) and the Simulator's unified log for the app's process. A physical iPhone has no such stream in the Runner: it says so once, in the logs.
- * Only what the app writes (its process, never the Apple subsystems), info and above by default (debug only when asked for with `debug`). `stop()` ends the stream.
+ * Only what the app writes (its process, never the Apple subsystems), info and above by default (debug only when asked for with `debug`). What the system's libraries say inside that process is recorded as `trace`: kept, and shown only on request. `stop()` ends the stream.
  * @param {{ platform: 'android' | 'ios', device: string, appId: string, simulator?: boolean, record(events: object[]): void, signal?: AbortSignal,
  *   spawn?: typeof nodeSpawn, adb?: () => Promise<string>, pidOf?: (adb: string, device: string, appId: string) => Promise<string>, xcrun?: () => Promise<string>,
  *   executableOf?: (xcrun: string, udid: string, bundleId: string) => Promise<string | undefined>, retryMs?: number, debug?: boolean }} options
@@ -81,7 +89,7 @@ export function startNativeLog({ platform, device, appId, simulator = false, rec
         const tool = await adb();
         while (!stopped) {
           const pid = await pidOf(tool, device, appId).catch(() => '');
-          if (pid && !stopped) await stream(tool, ['-s', device, 'logcat', '-v', 'epoch', '-T', '1', `--pid=${pid}`, debug ? '*:V' : '*:I'], androidLine);
+          if (pid && !stopped) await stream(tool, ['-s', device, 'logcat', '-v', 'epoch', '-T', '1', ...String(pid).split(/\s+/).map(one => `--pid=${one}`), debug ? '*:V' : '*:I'], androidLine);
           if (!stopped) await wait();
         }
       } else {

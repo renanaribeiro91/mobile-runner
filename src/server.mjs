@@ -336,7 +336,7 @@ const publicSession = session => ({ ...Object.fromEntries(
   ...(Array.isArray(session.appWarnings) ? { appWarnings: session.appWarnings.length } : {}),
   ...(session.artifact ? { artifact: { name: path.basename(session.artifact.file), kind: session.artifact.kind, sha256: session.artifact.sha256,
     bytes: session.artifact.bytes, appId: session.artifact.appId, signature: session.artifact.signature } } : {}),
-  ...(session.device?.name ? { device: session.device.name } : {}), ...(session.device?.os ? { deviceOs: session.device.os } : {}), ...(session.screenshot ? { hasScreenshot: true } : {}),
+  ...(session.device?.name ? { device: session.device.name } : {}), ...(session.device?.os ? { deviceOs: session.device.os } : {}), ...(session.device?.profile ? { deviceProfile: session.device.profile } : {}), ...(session.screenshot ? { hasScreenshot: true } : {}),
   // Every device is shown and touched inside the window: Android through adb, iPhone and Simulator through WebDriverAgent.
   ...(session.device?.id ? { screen: 'interactive' } : {}),
   ...(session.device?.id?.startsWith('emulator-') ? { emulator: true } : {}),

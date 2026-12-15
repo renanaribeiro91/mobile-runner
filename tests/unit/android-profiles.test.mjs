@@ -12,11 +12,12 @@ test('pm list users is parsed into managed, paused and running users', () => {
   assert.deepEqual(parseAndroidUsers('Error: nothing'), []);
 });
 
-test('the work profile is the default; the choice overrides it', () => {
+test('the personal profile is the default, as in Android Studio; the work profile only when chosen', () => {
   const users = parseAndroidUsers(listing.split('\n').slice(0, 3).join('\n'));
-  assert.deepEqual(chooseAndroidUser(users), { id: 10, kind: 'work', label: 'Perfil de trabalho', running: true });
-  assert.equal(chooseAndroidUser(users, 'personal').label, 'Perfil pessoal');
+  assert.deepEqual(chooseAndroidUser(users), { id: 0, kind: 'personal', label: 'Perfil pessoal', running: true, hasWork: true });
   assert.equal(chooseAndroidUser(users, 'personal').id, 0);
+  assert.equal(chooseAndroidUser(parseAndroidUsers('UserInfo{0:Owner:4c13} running')).hasWork, false, 'sem perfil de trabalho, a sessão não mostra perfil');
+  assert.deepEqual(chooseAndroidUser(users, 'work'), { id: 10, kind: 'work', label: 'Perfil de trabalho', running: true, hasWork: true });
   assert.equal(chooseAndroidUser(users, '10').kind, 'work');
   assert.equal(chooseAndroidUser(parseAndroidUsers('UserInfo{0:Owner:4c13} running')).label, 'Perfil pessoal');
 });
@@ -64,7 +65,8 @@ test('Android 15: clone e espaço privado não são o perfil de trabalho nem o p
   const output = 'Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Trabalho: Empresa:1030} running\n\tUserInfo{11:Clone:1010} running\n\tUserInfo{12:Espaço privado:1090}\n';
   const users = parseAndroidUsers(output);
   assert.deepEqual(users.map(user => [user.id, user.name, user.managed, user.paused]), [[0, 'Owner', false, false], [10, 'Trabalho: Empresa', true, false], [11, 'Clone', false, false], [12, 'Espaço privado', false, true]]);
-  assert.equal(chooseAndroidUser(users).id, 10, 'com perfil de trabalho, é ele');
+  assert.equal(chooseAndroidUser(users).id, 0, 'sem escolha, o pessoal, mesmo com perfil de trabalho');
+  assert.equal(chooseAndroidUser(users, 'work').id, 10);
   assert.equal(chooseAndroidUser(users, 'personal').id, 0);
   const noWork = users.filter(user => !user.managed);
   assert.equal(chooseAndroidUser(noWork).id, 0, 'sem perfil de trabalho, o clone e o espaço privado nunca são escolhidos sozinhos');

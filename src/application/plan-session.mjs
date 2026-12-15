@@ -45,6 +45,7 @@ import { commandText, expandArguments, hasFixedPort, nativeChoice } from '../dom
 import { fixedPortConflict } from './port-conflict.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { DEPENDENCY_DOWNLOAD, GIB, diskVerdict, gibText, registryFailure, whatOf } from '../domain/check-copy.mjs';
+const DEVICE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
 // Measured on real builds: Android finished from ~5 GiB free, Xcode failed mid-build below 8.
 const NATIVE_BUILD_MIN_GIB = { android: 5, ios: 8 };
@@ -337,6 +338,7 @@ export async function planSession(input, options = {}) {
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.
   if (input?.fresh === true) forgetToolProbes();
   if (env === process.env) await detectSystemProxy();
+  requireCondition(input?.device === undefined || input.device === null || input.device === '' || (typeof input.device === 'string' && DEVICE_ID.test(input.device)), 'COMMAND_INVALID', { field: 'device', reason: 'o identificador do aparelho tem caracteres que nenhum aparelho usa; escolha-o na lista de aparelhos.' });
   const selection = {
     repositoryId: input?.repositoryId,
     stage: input?.stage,
@@ -345,7 +347,7 @@ export async function planSession(input, options = {}) {
     sourceMode: input?.sourceMode ?? 'local',
     ref: input?.ref,
     ...(input?.branchSide === 'local' || input?.branchSide === 'remote' ? { branchSide: input.branchSide } : {}),
-    ...(typeof input?.device === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(input.device) ? { device: input.device } : {}),
+    ...(typeof input?.device === 'string' && input.device ? { device: input.device } : {}),
     ...(ANDROID_USER_CHOICE.test(String(input?.androidUser)) ? { androidUser: String(input.androidUser) } : {}),
     ...(Array.isArray(input?.links) && input.links.length ? { links: input.links.filter(link => typeof link?.repositoryId === 'string').map(({ repositoryId, sourceMode, ref }) => ({ repositoryId, sourceMode: sourceMode === 'ref' ? 'ref' : 'local', ...(sourceMode === 'ref' && typeof ref === 'string' ? { ref } : {}) })) } : {}),
   };

@@ -126,7 +126,7 @@ test('perfil de trabalho: install --user recusado pelo perfil gerenciado instala
   *"install --user 10"*) echo "Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"; exit 1 ;;
   *"install-existing --user 10 br.com.exemplo.app"*) echo "Package br.com.exemplo.app installed for user: 10" ;;
 esac\n`);
-  const put = await installApp('android', 'R58M123', '/x/app.apk', 'br.com.exemplo.app');
+  const put = await installApp('android', 'R58M123', '/x/app.apk', 'br.com.exemplo.app', { androidUser: 'work' });
   assert.equal(put.reinstalled, false);
   const calls = (await readFile(log, 'utf8')).split('\n');
   assert.ok(calls.some(call => /install --user 10 -r -t -d \/x\/app\.apk/.test(call)));
@@ -140,5 +140,5 @@ test('perfil de trabalho: erro de outra natureza não dispara o desvio nem vira 
   *"pm list users"*) printf "${users}\\n" ;;
   *"install --user 10"*) echo "Failure [INSTALL_FAILED_NO_MATCHING_ABIS: Failed to extract native libraries]"; exit 1 ;;
 esac\n`);
-  await assert.rejects(installApp('android', 'R58M123', '/x/app.apk', 'br.com.exemplo.app'), { code: 'ANDROID_INSTALL_NO_COMPATIBLE_ABI' });
+  await assert.rejects(installApp('android', 'R58M123', '/x/app.apk', 'br.com.exemplo.app', { androidUser: 'work' }), { code: 'ANDROID_INSTALL_NO_COMPATIBLE_ABI' });
 });

@@ -178,3 +178,10 @@ test('texto fora do macOS diz "computador"; "Mac" só aparece em mensagem de iPh
     if (/\bMac\b/.test(message)) assert.match(message, /iPhone|Xcode|Simulador|Apple/, code);
   }
 });
+
+test('macOS: lsof sem ouvinte (código 1) é "ninguém ainda", não falha de verificação', async () => {
+  const runCommand = async name => { if (name === 'lsof') throw Object.assign(new Error('exit 1'), { code: 1, stdout: '' }); return ''; };
+  assert.deepEqual(await portOwnership(4200, 10, { platform: 'darwin', runCommand }), { listeners: [], foreign: [] });
+  const broken = async () => { throw Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }); };
+  await assert.rejects(portOwnership(4200, 10, { platform: 'darwin', runCommand: broken }));
+});

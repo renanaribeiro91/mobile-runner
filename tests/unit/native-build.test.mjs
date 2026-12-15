@@ -81,6 +81,25 @@ test('native collector ignores an APK left by an earlier build', async t => {
   assert.equal((await findArtifact(work, 'android', { since: cutoff })).file, fresh);
 });
 
+test('o APK coletado é o da variante compilada, mesmo que outro mais novo esteja na pasta de saída', async t => {
+  const work = await mkdtemp(path.join(tmpdir(), 'mr-variant-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const make = async (flavor, ageMs) => {
+    const dir = path.join(work, `android/app/build/outputs/apk/${flavor}/debug`);
+    await mkdir(dir, { recursive: true });
+    const file = path.join(dir, `app-${flavor}-debug.apk`);
+    await writeFile(file, flavor);
+    await writeFile(path.join(dir, 'output-metadata.json'), JSON.stringify({ applicationId: `com.exemplo.${flavor}`, variantName: `${flavor}Debug`, elements: [{ outputFile: path.basename(file) }] }));
+    const when = new Date(Date.now() - ageMs);
+    await utimes(file, when, when);
+    return file;
+  };
+  const built = await make('alpha', 5000), other = await make('beta', 0);
+  assert.equal((await findArtifact(work, 'android')).file, other, 'sem variante, o mais novo');
+  assert.equal((await findArtifact(work, 'android', { variant: 'alphaDebug' })).file, built);
+  assert.equal((await findArtifact(work, 'android', { variant: 'gamaDebug' })).file, other, 'variante sem metadados: volta ao mais novo, sem adivinhar');
+});
+
 test('native failures are classified from tool output and repaired at most once per cause', async t => {
   const { detectNativeCause, runNativeBuild } = await import('../../src/infrastructure/adapters/native-build.mjs');
   assert.equal(detectNativeCause("error: The sandbox is not in sync with the Podfile.lock. Run 'pod install'", { xcode: true }).cause, 'pods-out-of-sync');
@@ -189,6 +208,14 @@ test('scheme do iPhone: o do ambiente, senão App; nenhum atalho por variável d
   const scheme = async profile => (await nativeSteps({ work: '/nao-usado', platform: 'ios', profile: { steps: [['npm', 'run', 'build']], ...profile } })).find(step => step.xcode).argv[2];
   assert.equal(await scheme({ scheme: 'App DSV' }), 'App DSV');
   assert.equal(await scheme({}), 'App');
+});
+
+test('Simulador compila com assinatura local ad hoc: sem ela o app perde as entitlements e o Acesso às Chaves falha (-34018)', async () => {
+  const argv = async physicalDevice => (await nativeSteps({ work: '/nao-usado', platform: 'ios', profile: { steps: [['npm', 'run', 'build']] }, physicalDevice })).find(step => step.xcode).argv;
+  const simulator = await argv(false);
+  assert.ok(simulator.includes('CODE_SIGN_IDENTITY=-'));
+  assert.ok(!simulator.some(arg => arg.startsWith('CODE_SIGNING_ALLOWED')));
+  assert.ok(!(await argv(true)).includes('CODE_SIGN_IDENTITY=-'));
 });
 
 test('variáveis do Runner compatíveis com Appflow', async () => {

@@ -281,7 +281,7 @@ if (process.env.MR_MFE_GUARDIAN === '1' && typeof process.send === 'function') {
  */
 export async function startAngularMfeWeb({
   manifest, sessionRoot, workspace, nodePath, npmCliPath, stage, port = manifest?.devServer?.port,
-  portReservation, env = {}, signal, idleMs = 30000, ceilingMs = LONG_OPERATION_CEILING_MS, onEvent, onSpawned, onStarted, command, readyPath = '/', outputPath,
+  portReservation, env = {}, signal, idleMs = 30000, ceilingMs = LONG_OPERATION_CEILING_MS, onEvent, onSpawned, onStarted, command, readyPath = '/', outputPath, checkPortOwner = assertPortOwner,
 }) {
   signal?.throwIfAborted();
   // A user run profile replaces the discovered Angular target; readiness is then plain HTTP.
@@ -462,18 +462,19 @@ export async function startAngularMfeWeb({
     // A cold compile that keeps writing output can take minutes: `idleMs` without a line ends the wait, and so does the generous total ceiling.
     lastActivity = Date.now();
     const waitStarted = lastActivity;
-    let ownerMismatch, pause = READY_POLL_MIN_MS;
+    let ownerMismatch, lastOwnerError, pause = READY_POLL_MIN_MS;
     while (Date.now() - lastActivity < idleMs && Date.now() - waitStarted < ceilingMs) {
       signal?.throwIfAborted();
       // A declared output is only announced once its address answers with the artifact, not with the app's fallback page.
       const ready = command ? httpResponds(port, readyPath).then(up => up && (!outputPath || remoteResponds(remoteUrl))) : remoteResponds(remoteUrl);
       if (await Promise.race([ready, failed])) {
-        try { await Promise.race([assertPortOwner(port, startedPid), failed]); }
+        try { await Promise.race([checkPortOwner(port, startedPid), failed]); }
         catch (error) {
           if (guardianFailure || finished) throw new RunnerError('MFE_START_FAILED', { port });
           // The previous owner of this port may still be closing its listener while it answers: wait for it to
           // leave instead of failing on the first check, but only for a bounded grace period.
-          if (error.code !== 'PORT_OWNER_MISMATCH' || (ownerMismatch ??= Date.now()) + PORT_OWNER_GRACE_MS < Date.now()) throw error;
+          if (!['PORT_OWNER_MISMATCH', 'PORT_OWNER_UNVERIFIED'].includes(error.code) || (ownerMismatch ??= Date.now()) + PORT_OWNER_GRACE_MS < Date.now()) throw error;
+          lastOwnerError = error.code;
           await Promise.race([delay(100), failed]);
           continue;
         }
@@ -484,7 +485,7 @@ export async function startAngularMfeWeb({
       await Promise.race([delay(pause), failed]);
       pause = Math.min(READY_POLL_MAX_MS, Math.round(pause * 1.5));
     }
-    throw new RunnerError(ownerMismatch ? 'PORT_OWNER_MISMATCH' : 'MFE_HTTP_TIMEOUT', { port });
+    throw new RunnerError(ownerMismatch ? lastOwnerError : 'MFE_HTTP_TIMEOUT', { port });
   } catch (error) {
     const result = await stop();
     if (result.cleanupFailed) throw new RunnerError('PROCESS_STOP_FAILED');

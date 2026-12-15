@@ -147,7 +147,7 @@ function reducer(state: State, action: Action): State {
   }
   if (action.type === 'field') {
     if (action.field === 'sourceMode' && !['local', 'ref'].includes(action.value)) return state;
-    return { selection: { ...state.selection, [action.field]: action.value, ...(action.field === 'platform' ? { device: '' } : {}) }, preflight: draft };
+    return { selection: { ...state.selection, [action.field]: action.value, ...(action.field === 'platform' && action.value !== state.selection.platform ? { device: '' } : {}) }, preflight: draft };
   }
   if (action.type === 'links') return { selection: { ...state.selection, links: action.value }, preflight: draft };
   if (action.type === 'checking') return { ...state, preflight: { ...draft, status: 'CHECKING' } };
@@ -471,7 +471,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const androidTarget = selection.platform === 'android' ? devices?.find(device => device.id === selection.device) ??
     (selection.device ? undefined : devices?.find(device => device.state === 'ATTACHED' && !device.physical)) : undefined;
   const hasWorkProfile = Boolean(androidTarget?.profiles?.some(profile => profile.kind === 'work'));
-  const androidUser = hasWorkProfile ? selection.androidUser || 'work' : '';
+  const androidUser = hasWorkProfile ? selection.androidUser || 'personal' : '';
 
   function chooseObjective(value: Objective) {
     setObjective(value);
@@ -531,10 +531,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   }, [pickedIds, active, refsTick]);
 
   // Native targets: running devices first, then emulators/simulators the Runner can boot. The list is read again when the window regains focus
-  // (a phone plugged in or out meanwhile), and a chosen device that is no longer listed is dropped from the plan.
+  // (a phone plugged in or out meanwhile), and a chosen device that is no longer listed stays chosen (shown as unavailable; the plan blocks with its cause): the Runner never swaps it for another.
   const [devicesTick, setDevicesTick] = useState(0);
-  const chosenDevice = useRef('');
-  chosenDevice.current = selection.device;
   useEffect(() => {
     return watchDevices(() => setDevicesTick(tick => tick + 1));
   }, []);
@@ -550,7 +548,6 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
         const found = Array.isArray(list) ? list as Device[] : [];
         setDevices(found);
         setDevicesFailed(false);
-        if (chosenDevice.current && !found.some(device => device.id === chosenDevice.current)) dispatch({ type: 'field', field: 'device', value: '' });
       },
       () => { if (live) { setDevices([]); setDevicesFailed(true); } });
     return () => { live = false; };
@@ -792,6 +789,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
         ? <div className="field"><label htmlFor="new-session-device">Aparelho</label>
           <select id="new-session-device" value={selection.device} disabled={devices === null} onChange={event => changeField('device', event.target.value)}>
             <option value="">{devices === null ? 'Procurando…' : !selection.device && usedDevice && (devices?.filter(device => deviceUsable(device.state)).length ?? 0) > 1 ? `Automático (${usedDevice.name})` : 'Automático'}</option>
+            {devices && selection.device && !devices.some(device => device.id === selection.device) && <option value={selection.device} disabled>Aparelho escolhido (indisponível agora)</option>}
             {devices?.map(device => <option key={device.id} value={device.id} disabled={!deviceUsable(device.state)}>{device.name}{deviceNote(device.state)}</option>)}
           </select>
           {emulatorMissing && installer && targetFor('android-emulator') && <InstallTool target={targetFor('android-emulator')!} installer={installer} />}

@@ -390,7 +390,8 @@ test('logs repetidos viram uma linha, detalhe abre ao clicar e a origem só list
     await expect(view.locator('.log-count')).toHaveText('×3');
     await expect(view).not.toContainText('PORT_IN_USE');
     await view.getByRole('button', { name: /Porta em uso/ }).click();
-    await expect(view).toContainText('PORT_IN_USE');
+    await expect(view).not.toContainText('PORT_IN_USE');
+    await expect(view.locator('.log-detail .log-code').first()).toHaveAttribute('title', 'PORT_IN_USE');
     await expect(view.locator('.log-occurrence')).toHaveCount(3);
     await page.getByRole('button', { name: 'Erros 3', exact: true }).click();
     await expect(view.locator('[data-index]')).toHaveCount(1);
@@ -466,7 +467,7 @@ test('Build e Runner se organizam por etapa: a que falhou vem aberta, a concluí
   try {
     const view = page.getByTestId('log-view');
     const done = view.getByRole('button', { name: /Copiar o código/ });
-    const failed = view.getByRole('button', { name: /Compilar/ });
+    const failed = view.getByRole('button', { name: /Gerar o app/ });
     await expect(done).toHaveAttribute('aria-expanded', 'false');
     await expect(done).toContainText('0,9 s');
     await expect(failed).toHaveAttribute('aria-expanded', 'true');

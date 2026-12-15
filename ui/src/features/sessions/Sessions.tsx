@@ -57,6 +57,7 @@ type Session = {
   remoteUrl?: string;
   device?: string;
   deviceOs?: string;
+  deviceProfile?: string;
   liveReload?: { state: 'CONFIGURED' | 'ACTIVE' | 'UNAVAILABLE' | 'FAILED'; code?: string; action?: 'restart' };
   deviceRequests?: number;
   deviceLastRequestAt?: number;
@@ -479,6 +480,7 @@ function sessionDetails(session: Session, project: string, stage: string): [stri
     ...(session.variant ? [['Variante', session.variant] as [string, string]] : []),
     ['Plataforma', platformName(session.platform ?? '')],
     ...(session.device ? [['Aparelho', [session.device, session.deviceOs].filter(Boolean).join(' · ')] as [string, string]] : []),
+    ...(session.deviceProfile ? [['Perfil do app', session.deviceProfile] as [string, string]] : []),
     ['Tipo', kindLabel(session)],
     ...(session.appVersion ? [['Versão do app', session.appVersion] as [string, string]] : []),
     ...(session.sourceMode === 'ref' && session.ref ? [['Branch pedida', session.ref] as [string, string]] : []),

@@ -217,13 +217,13 @@ const screenPoint = { type: 'object', required: ['x', 'y'], properties: { x: { t
 
 const logFilters = {
   channel: { type: 'array', items: { enum: ['runner', 'build', 'console', 'http', 'android', 'ios', 'activity'] }, description: 'Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela.' },
-  severity: { enum: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'], description: 'Nível mínimo (padrão: todos).' }, search: string('Texto a procurar na mensagem. "carregou" acha as vezes que o app carregou uma página.'),
+  severity: { enum: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'], description: 'Nível mínimo (padrão: debug). O que as bibliotecas do sistema dizem dentro do app (WebKit, Security, framework do Android) fica em trace: guardado, e só vem com severity trace.' }, search: string('Texto a procurar na mensagem. "carregou" acha as vezes que o app carregou uma página.'),
   since: string('Horário ISO ou id do último evento já lido. Só os eventos depois dele.'), until: string('Horário ISO ou id de um evento. Só os eventos até ele (inclusive). Com since, delimita um período para comparar dois momentos.'),
   method: { enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'], description: 'Só requisições com este método.' }, host: string('Só requisições cujo servidor contém este texto (ex.: "api.").'),
   statusMin: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status a partir deste.' }, statusMax: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status até este.' },
   failed: { type: 'boolean', description: 'true: só requisições que falharam sem resposta; false: só as que responderam. Os filtros de requisição (method, host, status, failed) deixam de fora tudo que não é requisição.' } };
 /** @param {any} args */
-const filterPayload = args => compact({ ...(args.channel?.length ? { channels: args.channel } : {}), minSeverity: args.severity, search: args.search, since: args.since, until: args.until,
+const filterPayload = args => compact({ ...(args.channel?.length ? { channels: args.channel } : {}), minSeverity: args.severity ?? 'debug', search: args.search, since: args.since, until: args.until,
   method: args.method, host: args.host, statusMin: args.statusMin, statusMax: args.statusMax, failed: args.failed });
 
 const CONFIRM = 'Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código.';

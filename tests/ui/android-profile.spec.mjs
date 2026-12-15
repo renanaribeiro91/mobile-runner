@@ -41,11 +41,11 @@ test('Nova sessão oferece Trabalho/Pessoal só quando o aparelho tem perfil de 
     const withWork = await openNewSession(url, [{ id: 'emulator-5554', name: 'emulator-5554', state: 'ATTACHED', profiles: [personal, work] }]);
     apps.push(withWork.app);
     const picker = withWork.section.getByRole('group', { name: 'Instalar no perfil' });
-    await expect(picker.getByRole('radio', { name: 'Trabalho' })).toBeChecked();
-    await picker.getByRole('radio', { name: 'Pessoal' }).check();
+    await expect(picker.getByRole('radio', { name: 'Pessoal' })).toBeChecked();
+    await picker.getByRole('radio', { name: 'Trabalho' }).check();
     await withWork.section.locator('.start-bar button').click();
     const plan = await withWork.page.evaluate(() => window.__calls.filter(call => call.channel === 'session.plan').at(-1).payload);
-    expect(plan).toMatchObject({ platform: 'android', androidUser: 'personal' });
+    expect(plan).toMatchObject({ platform: 'android', androidUser: 'work' });
 
     const onlyPersonal = await openNewSession(url, [{ id: 'emulator-5554', name: 'emulator-5554', state: 'ATTACHED', profiles: [personal] }]);
     apps.push(onlyPersonal.app);

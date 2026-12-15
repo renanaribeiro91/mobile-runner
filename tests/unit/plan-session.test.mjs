@@ -945,3 +945,10 @@ test('sessão idêntica: uma ainda sendo aceita (fora do disco) e o estado vivo 
   assert.equal(await findIdenticalSession(root, intent), null, 'parada no disco');
   assert.deepEqual(await findIdenticalSession(root, intent, { liveState: id => id === stopped ? 'RUNNING' : undefined }), { id: stopped, state: 'RUNNING' }, 'o coordinator ainda a tem viva');
 });
+
+test('aparelho com identificador inválido é recusado com motivo, nunca descartado em silêncio', async t => {
+  const { intent, options } = await setup(t);
+  await assert.rejects(planSession({ ...intent, device: 'Pixel 8 (emulador)' }, options), { code: 'COMMAND_INVALID' });
+  await assert.rejects(planSession({ ...intent, device: 'a b' }, options), error => error.code === 'COMMAND_INVALID' && error.details?.field === 'device');
+  for (const device of ['192.168.0.5:5555', '9F2C1E7A-4B3D-4C8E-9A10-0123456789AB', 'emulator-5554', '', null, undefined]) await assert.doesNotReject(planSession({ ...intent, device }, options), String(device));
+});

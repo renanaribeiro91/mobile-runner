@@ -114,7 +114,7 @@ test('runner_ask: os pedidos de exemplo chegam ao canal certo com os parâmetros
 
   const errors = runner({ sessions: [live(LOJA, 'loja-app')] });
   await ask('mostra os erros de rede', errors);
-  assert.deepEqual(errors.channelCalls('logs.query')[0], { sessionId: LOJA, channels: ['http'], statusMin: 400, limit: 50 });
+  assert.deepEqual(errors.channelCalls('logs.query')[0], { sessionId: LOJA, channels: ['http'], statusMin: 400, minSeverity: 'debug', limit: 50 });
 
   const tap = runner({ sessions: [live(LOJA, 'loja-app')] });
   const tapped = await ask('toca em Entrar', tap);

@@ -7,7 +7,7 @@ import { resolveBinary } from './resolve-binary.mjs';
 
 const exec = promisify(execFile);
 // A cold PowerShell on a slow corporate machine takes well over 3 s to start.
-const COMMAND_TIMEOUT_MS = process.platform === 'win32' ? 20000 : 3000;
+const COMMAND_TIMEOUT_MS = process.platform === 'win32' ? 20000 : 10000;
 const run = async (name, args) => (await exec(await resolveBinary(name), args, { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 1024 * 1024, shell: false })).stdout;
 
 export const WINDOWS_PROCESS_TABLE = ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'];
@@ -51,7 +51,8 @@ async function linuxOwnership(port, root, procRoot) {
 }
 
 async function darwinOwnership(port, root, runCommand) {
-  const listeners = (await runCommand('lsof', ['-nP', '-a', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp'])).split('\n')
+  // lsof exits 1 when nothing listens yet: that is an empty answer, not a failure.
+  const listeners = (await runCommand('lsof', ['-nP', '-a', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp']).catch(error => { if (error?.code === 1 && !error.stdout) return ''; throw error; })).split('\n')
     .filter(line => /^p[0-9]+$/.test(line)).map(line => Number(line.slice(1)));
   const foreign = [];
   for (const pid of listeners) if (Number((await runCommand('ps', ['-o', 'pgid=', '-p', String(pid)])).trim()) !== root) foreign.push(pid);

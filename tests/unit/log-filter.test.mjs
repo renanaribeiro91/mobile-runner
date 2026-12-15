@@ -29,3 +29,11 @@ test('requisição via service worker mantém caminho, query e tempo limpos na l
   assert.deepEqual([parts.path, parts.query, parts.ms, parts.status], ['/v1/items', '?page=2', '12', '200']);
   assert.equal(httpParts(log('http', 'info', 'GET 200 /v1/items · 12 ms')).path, '/v1/items');
 });
+
+test('linha de sistema (trace) fica fora da lista por padrão e aparece ao escolher Depuração; os chips contam o que o clique mostra', () => {
+  const rows = [log('ios', 'trace', 'container_query_t'), log('ios', 'info', 'Dynatrace On'), log('ios', 'error', 'falha do sistema que afeta o app')];
+  assert.deepEqual(rows.filter(item => passesFilter(item, filter())).map(item => item.message), ['Dynatrace On', 'falha do sistema que afeta o app']);
+  assert.deepEqual(rows.filter(item => passesFilter(item, filter({ levels: new Set(['debug']) }))).map(item => item.message), ['container_query_t']);
+  assert.equal(chipCounts(rows, filter()).origins.ios, 2);
+  assert.equal(chipCounts(rows, filter()).levels.debug, 1);
+});

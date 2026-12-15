@@ -10,12 +10,22 @@ const LOCAL_NAMES = /^(?:local\.properties|keystore\.properties|key\.properties|
 const FOLDERS = ['android', 'android/app', 'ios/App', 'ios/App/App'];
 
 const exists = (/** @type {string} */ file) => access(file).then(() => true, () => false);
+/** The properties files that name another file (the signing key) by a path the build resolves from its own folder. */
+const KEY_PROPERTIES = /^(?:keystore|key)\.properties$/;
+/** Gradle resolves `storeFile` from the app module (`file(...)`) or from the Android project (`rootProject.file(...)`): both are tried. */
+const STORE_BASES = ['android/app', 'android'];
 
-/** @param {string} root @returns {Promise<string[]>} */
-async function candidates(root) {
+/** The relative `storeFile` a signing properties text names, or null (absolute paths already exist on this computer; ones that climb out are not followed). @param {string} text */
+const storeFileIn = text => {
+  const value = /^\s*storeFile\s*[=:]\s*(.*?)\s*$/m.exec(text)?.[1]?.replace(/\\([:=\\ ])/g, '$1');
+  return value && !path.isAbsolute(value) && !/^[A-Za-z]:/.test(value) && !path.normalize(value).startsWith('..') ? path.normalize(value) : null;
+};
+
+/** @param {string} root @param {string} [platform] @returns {Promise<string[]>} */
+async function candidates(root, platform) {
   const flavors = (await readdir(path.join(root, 'android/app/src'), { withFileTypes: true }).catch(() => [])).filter(entry => entry.isDirectory()).map(entry => `android/app/src/${entry.name}`);
   const found = [];
-  for (const folder of [...FOLDERS, ...flavors]) {
+  for (const folder of [...FOLDERS, ...flavors].filter(item => !platform || item.startsWith(`${platform}/`) || item === platform)) {
     for (const entry of await readdir(path.join(root, folder), { withFileTypes: true }).catch(() => [])) {
       if (entry.isFile() && LOCAL_NAMES.test(entry.name)) found.push(`${folder}/${entry.name}`);
     }
@@ -26,22 +36,31 @@ async function candidates(root) {
 /**
  * Brings the local-only files of the person's folder (the SDK location, Firebase configuration, signing keys) to the session workspace, where the
  * build runs, so it builds as it does in their terminal. A file the workspace already has (the committed one) stays; links and large files are not followed.
- * Returns the relative paths it placed.
- * @param {{ from: string, to: string }} folders @returns {Promise<string[]>}
+ * Only the session's platform folder is carried (`android` or `ios`); with none named, both. Returns the relative paths it placed.
+ * A signing properties file that names its key by a relative `storeFile` brings that file too; a file over the size limit is skipped and reported to `onSkip`.
+ * @param {{ from: string, to: string, platform?: string, onSkip?: (relative: string, bytes: number) => void }} folders @returns {Promise<string[]>}
  */
-export async function carryLocalFiles({ from, to }) {
+export async function carryLocalFiles({ from, to, platform, onSkip }) {
   const origin = await realpath(from).catch(() => null);
   if (!origin) return [];
   const placed = [];
-  for (const relative of await candidates(origin)) {
+  /** @param {string} relative */
+  const carry = async relative => {
     const source = path.join(origin, relative);
     const target = path.join(to, relative);
     const info = await lstat(source).catch(() => null);
-    if (!info?.isFile() || info.size > MAX_BYTES || await exists(target)) continue;
-    if (!inside(origin, await realpath(source).catch(() => ''))) continue;
+    if (!info?.isFile() || await exists(target)) return;
+    if (!inside(origin, await realpath(source).catch(() => ''))) return;
+    if (info.size > MAX_BYTES) { onSkip?.(relative, info.size); return; }
     await mkdir(path.dirname(target), { recursive: true });
     await copyFile(source, target);
     placed.push(relative);
+  };
+  for (const relative of await candidates(origin, platform)) {
+    await carry(relative);
+    if (!KEY_PROPERTIES.test(path.basename(relative))) continue;
+    const named = storeFileIn(await readFile(path.join(origin, relative), 'utf8').catch(() => ''));
+    if (named) for (const base of new Set([path.dirname(relative), ...STORE_BASES])) await carry(path.posix.join(base, named.split(path.sep).join('/')));
   }
   return placed;
 }

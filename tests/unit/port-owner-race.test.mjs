@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
+import { RunnerError } from '../../src/domain/errors.mjs';
 import { startAngularMfeWeb } from '../../src/infrastructure/adapters/angular-mfe-web.mjs';
 
 // A server of the previous session still answers on the port while it closes; the next session's own
@@ -45,3 +46,31 @@ test('espera a liberação efetiva da porta antes de declarar PORT_OWNER_MISMATC
   t.after(() => running.stop());
   assert.equal(await (await fetch(`${running.serverUrl}/health`)).text(), 'own');
 });
+
+// The tool that lists listeners (lsof, netstat) can fail or answer late while the server is already up: only a failure that persists ends the session.
+for (const [name, failures] of [['uma verificação que falha e volta ao normal não derruba a sessão', 2], ['verificação que não fecha dentro da tolerância falha como PORT_OWNER_UNVERIFIED', Infinity]]) {
+  test(name, { skip: process.platform === 'win32' }, async t => {
+    const sessionRoot = await fixture(t);
+    const workspace = path.join(sessionRoot, 'workspaces', 'app');
+    await mkdir(workspace, { recursive: true });
+    await writeFile(path.join(workspace, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }));
+    await writeFile(path.join(workspace, 'server.js'), `require('node:http').createServer((_req, res) => res.end('own')).listen(Number(process.env.MR_PORT), process.env.MR_HOST);`);
+    const reservation = await reserveLoopbackPort();
+    const port = reservation.port;
+    await reservation.release();
+    const manifest = { id: 'example.app', kind: 'mfe', adapterId: 'angular-mfe-web', angularProject: 'app', serveTarget: 'serve',
+      stages: { dsv: { angularConfiguration: 'development' } }, devServer: { port: 4202, servePath: '/' }, provides: { remoteName: 'example', entryArtifact: 'remoteEntry.js' } };
+    let calls = 0;
+    const checkPortOwner = async () => { if (++calls <= failures) throw new RunnerError('PORT_OWNER_UNVERIFIED'); };
+    const starting = startAngularMfeWeb({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
+      command: ['node', 'server.js'], readyPath: '/health', env: {}, timeoutMs: 6000, checkPortOwner });
+    if (failures === Infinity) {
+      await assert.rejects(starting, { code: 'PORT_OWNER_UNVERIFIED' });
+      assert.ok(calls > 2, 'repetiu a verificação antes de desistir');
+    } else {
+      const running = await starting;
+      t.after(() => running.stop());
+      assert.equal(calls, failures + 1);
+    }
+  });
+}

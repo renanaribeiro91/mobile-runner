@@ -45,7 +45,7 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **Android**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Com **Testar uma branch**, escolha também a **Branch ou tag**. Resultado esperado: o campo **Aparelho** aparece.
 2. Abra o campo **Aparelho**. Resultado esperado: a lista mostra os aparelhos ligados com "(conectado)", os emuladores desligados com "(liga sozinho)" e os emuladores sem o sistema instalado com "(emulador não instalado)", que não podem ser escolhidos. O Runner só lista o que detecta: um celular sem depuração USB autorizada não aparece como conectado. Nesse último caso aparece, abaixo, o botão para instalar o emulador.
 3. Escolha um item ou deixe **Automático**; com vários aparelhos usáveis, a opção diz qual vai usar, como **Automático (Pixel 8)**. Resultado esperado: o Runner usa o primeiro aparelho já ligado, seja emulador ou celular, e, se nenhum estiver ligado, liga o primeiro emulador da lista. Com um celular conectado, ele pode ser o escolhido sem você pedir: para usar o emulador, escolha-o pelo nome.
-4. Se o aparelho tem perfil de trabalho, escolha em **Instalar no perfil**: **Trabalho** ou **Pessoal**. O perfil de trabalho é o espaço do celular da empresa onde ficam os apps corporativos, e ele já vem marcado. Resultado esperado: o Runner instala no perfil escolhido, e a verificação **Aparelho** diz em qual perfil. Se o perfil de trabalho recusar a instalação, o app vai para o perfil pessoal e é adicionado ao de trabalho.
+4. Se o aparelho tem perfil de trabalho, escolha em **Instalar no perfil**: **Trabalho** ou **Pessoal**. O perfil de trabalho é o espaço do celular da empresa onde ficam os apps corporativos; **Pessoal** já vem marcado, como no Android Studio, e o app só vai para o de trabalho quando você escolhe. Resultado esperado: o Runner instala no perfil escolhido, e a sessão mostra em **Perfil do app** onde o app foi instalado. Se o perfil de trabalho recusar a instalação, o app vai para o perfil pessoal e é adicionado ao de trabalho.
 5. Clique em **Iniciar sessão** e resolva as pendências da lista **Verificações**, se aparecerem. Resultado esperado: a sessão começa e aparece em **Sessões**.
 
 ### Criar um emulador com o modelo e o tamanho que você quer
@@ -148,7 +148,7 @@ Abra o app pelo aparelho para ver o erro e confira os logs da sessão.
 
 ### “O perfil de trabalho está pausado.”
 
-Ative o perfil de trabalho no aparelho e inicie de novo. Se o aparelho não tem esse perfil, escolha **Pessoal** em **Instalar no perfil**. Esse aviso só aparece com a mensagem exata do Android; outro erro de instalação mostra a causa dele.
+Ative o perfil de trabalho no aparelho e inicie de novo, ou escolha **Pessoal** em **Instalar no perfil**. Esse aviso só aparece com a mensagem exata do Android; outro erro de instalação mostra a causa dele.
 
 ### “A porta do servidor já está encaminhada neste aparelho.”
 

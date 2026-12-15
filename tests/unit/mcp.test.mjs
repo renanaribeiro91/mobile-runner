@@ -228,7 +228,7 @@ test('session_summary pede ao núcleo o resumo do período filtrado e mostra nav
   const navigated = { id: '0a1b2c3d9-0', ts: '2026-11-28T10:00:09.000Z', channel: 'runner', severity: 'info', code: 'APP_NAVIGATED', message: 'O app abriu localhost:4200/home' };
   const summary = { total: 5, from: '2026-11-28T10:00:01.000Z', to: '2026-11-28T10:00:09.000Z', byChannel: { runner: 2, console: 1, http: 2 }, bySeverity: { info: 3, warn: 1, error: 1 }, phase: events[0], consoleErrors: [events[1]], failedRequests: [events[3]], navigations: { count: 2, last: navigated }, lastId: navigated.id };
   const { seen, text } = await call('session_summary', { session: SESSION, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', host: 'api', statusMin: 400 }, { 'session.list': [{ id: SESSION, state: 'APP_READY', serverUrl: 'http://localhost:4200' }], 'logs.summary': summary });
-  assert.deepEqual(seen.find(item => item.channel === 'logs.summary').payload, { sessionId: SESSION, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', host: 'api', statusMin: 400 });
+  assert.deepEqual(seen.find(item => item.channel === 'logs.summary').payload, { sessionId: SESSION, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', host: 'api', statusMin: 400, minSeverity: 'debug' });
   assert.match(text, /^Sessão aaaaaaaa.*: APP_READY/);
   assert.match(text, /Etapa: Instalando o Node 18\.20\.2/);
   assert.match(text, /App: pronto em http:\/\/localhost:4200/);

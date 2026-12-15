@@ -109,3 +109,31 @@ test('parar entrega a última linha, mesmo a que chega no fechamento do fluxo', 
   await native.stop();
   assert.deepEqual(batches.map(event => event.text), ['Tag: ultima']);
 });
+
+test('no Android, vários processos do app viram um --pid cada', async () => {
+  const spawned = [];
+  const spawn = (file, args) => { const child = new EventEmitter(); child.stdout = new PassThrough(); child.kill = () => child.emit('close'); spawned.push({ file, args, child }); return child; };
+  const native = startNativeLog({ platform: 'android', device: 'emulator-5554', appId: 'br.com.app', record() {}, spawn, adb: async () => '/sdk/adb', pidOf: async () => '4321 4400', retryMs: 10 });
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert.deepEqual(spawned[0].args, ['-s', 'emulator-5554', 'logcat', '-v', 'epoch', '-T', '1', '--pid=4321', '--pid=4400', '*:I']);
+  await native.stop();
+});
+
+test('log do Simulador: o que as bibliotecas do sistema dizem dentro do app fica como trace; erros do sistema e o que é do app continuam visíveis', () => {
+  const RUNTIME = '/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot';
+  const line = (eventMessage, senderImagePath, messageType = 'Default', subsystem = '') => JSON.stringify({ timestamp: '2026-12-15 17:21:55.534000-0300', messageType, subsystem, eventMessage, senderImagePath });
+  const system = [
+    ['Loading Preferences From User Session CFPrefsD', `${RUNTIME}/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation`],
+    ['container_query_t', `${RUNTIME}/usr/lib/system/libsystem_containermanager.dylib`],
+    ['SecTrustEvaluateIfNecessary', `${RUNTIME}/System/Library/Frameworks/Security.framework/Security`],
+    ["Successfully created a sandbox extension for '/Users/ana/Library/Developer/CoreSimulator/Devices/788C/data/WebsiteData/ResourceLoadStatistics'", `${RUNTIME}/System/Library/Frameworks/WebKit.framework/WebKit`],
+    ['0x7fe3cd614d58 - WebsiteDataStore::WebsiteDataStore sessionID=1 identifier=null', `${RUNTIME}/System/Library/Frameworks/WebKit.framework/WebKit`],
+  ];
+  for (const [text, sender] of system) assert.equal(appleLine(line(text, sender)).level, 'trace', text);
+  assert.equal(appleLine(line('algo falhou', `${RUNTIME}/System/Library/Frameworks/WebKit.framework/WebKit`, 'Error')).level, 'error', 'erro do sistema continua visível');
+  assert.equal(appleLine(line('[FirebaseCore][I-COR000003] sem configure()', '/Users/ana/Library/Developer/CoreSimulator/Devices/788C/data/Containers/Bundle/Application/55EC/App.app/Frameworks/FirebaseCore.framework/FirebaseCore', 'Error', 'com.google.firebase')).level, 'error');
+  assert.equal(appleLine(line('### Dynatrace On', '/Users/ana/Library/Developer/CoreSimulator/Devices/788C/data/Containers/Bundle/Application/55EC/App.app/App')).level, 'info', 'o que é do app não é rebaixado');
+  assert.deepEqual(androidLine('1733306401.123  4321  4321 I Choreographer: Skipped 31 frames!'), { ts: '2024-12-04T10:00:01.123Z', level: 'trace', text: 'Choreographer: Skipped 31 frames!' });
+  assert.equal(androidLine('1733306401.123  4321  4321 W Choreographer: algo').level, 'warn');
+  assert.equal(androidLine('1733306401.123  4321  4321 I MeuApp: iniciou').level, 'info');
+});

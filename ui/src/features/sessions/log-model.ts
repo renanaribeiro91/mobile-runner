@@ -33,11 +33,11 @@ export const searchable = (log: LogEvent) => {
 export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string };
 /** One rule for what the list shows, what the chip counts promise and what Save exports. */
 export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle }: LogFilter) =>
-  (!levelSel.size || levelSel.has(levelOf(log))) && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle));
+  (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace') && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle));
 
 /** What choosing each chip would show with the other filters (search included) kept, so a number never promises hidden lines. */
 export function chipCounts(events: LogEvent[], filter: LogFilter) {
-  const without = (drop: 'levels' | 'origins') => (log: LogEvent) => passesFilter(log, { ...filter, [drop]: new Set<string>() });
+  const without = (drop: 'levels' | 'origins') => (log: LogEvent) => passesFilter(log, { ...filter, [drop]: drop === 'levels' ? new Set<string>(levels.map(([id]) => id)) : new Set<string>() });
   const byLevel = events.filter(without('levels')), byOrigin = events.filter(without('origins'));
   return {
     levels: Object.fromEntries(levels.map(([id]) => [id, byLevel.filter(log => levelOf(log) === id).length])),
@@ -47,8 +47,8 @@ export function chipCounts(events: LogEvent[], filter: LogFilter) {
 
 const phaseNames: Record<string, string> = {
   PHASE_LINKED_PROVIDER: 'Projeto ligado', PHASE_STAGE_SOURCE: 'Copiar o código', PHASE_NODE_INSTALL: 'Instalar o Node', PHASE_DEPENDENCIES: 'Dependências',
-  PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Compilar',
-  PHASE_ARTIFACT: 'Coletar o app', PHASE_DEVICE: 'Aparelho', PHASE_INSTALL: 'Instalar o app', PHASE_FIRST_REQUEST: 'Primeira tela', PHASE_APP_OBSERVE: 'Observar o app',
+  PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Gerar o app',
+  PHASE_ARTIFACT: 'Guardar o app', PHASE_DEVICE: 'Aparelho', PHASE_INSTALL: 'Instalar o app', PHASE_FIRST_REQUEST: 'Primeira tela', PHASE_APP_OBSERVE: 'Observar o app',
 };
 const timing = /levou (\d+(?:\.\d+)?) s\.$/;
 export const isTiming = (log: LogEvent) => log.code === 'PHASE_TIMING';

@@ -875,7 +875,7 @@ export function createSessionCoordinator({
       entry.controller.signal.throwIfAborted();
       // A Live Reload app is the folder as it is: its branch and last commit say which code it is.
       const where = intent.sourceMode === 'local' ? [source.branch !== 'DETACHED' && source.branch, described?.subject].filter(Boolean).join(' · ') : '';
-      await phase(entry, 'PHASE_STAGE_SOURCE', `Copiando a versão do código ${where ? `${where} (${proof.commitSha.slice(0, 10)})` : proof.commitSha.slice(0, 10)} para uma pasta isolada.`);
+      await phase(entry, 'PHASE_STAGE_SOURCE', `Copiando o código ${where ? `de ${where}` : intent.sourceMode === 'ref' && intent.ref ? `da versão ${intent.ref.replace(/^origin\//, '')}` : 'da versão escolhida'} para esta sessão (a sua pasta não muda).`);
       const workspace = await ownedPath(root, `sessions/${entry.id}/workspace`);
       const staged = await stageSource({ root: sourceRoot, sha: proof.commitSha, destination: workspace });
       requireCondition(staged.sha === proof.commitSha && staged.destination === workspace, 'PREFLIGHT_STALE');
@@ -920,7 +920,7 @@ export function createSessionCoordinator({
       requireCondition(materialized && digest.test(materialized.configDigest) &&
         materialized.configDigest === proof.configDigest && materialized.env &&
         typeof materialized.env === 'object' && !Array.isArray(materialized.env), 'PREFLIGHT_STALE');
-      if (materialized.applied?.length) await phase(entry, 'VARIABLES_APPLIED', `Variáveis aplicadas pelo Runner: ${materialized.applied.slice(0, 40).join(', ')}.`);
+      if (materialized.applied?.length) await phase(entry, 'VARIABLES_APPLIED', `${materialized.applied.length} ${materialized.applied.length === 1 ? 'variável do ambiente aplicada' : 'variáveis do ambiente aplicadas'} pelo Runner.\n${materialized.applied.slice(0, 40).join(', ')}`);
       const second = validatePlan(await planner(intent, { root, env, secretBridge, install: Boolean(entry.install) }), intent, entry.state.planDigest, proof);
       requireCondition(second.commitSha === proof.commitSha &&
         second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
@@ -1006,26 +1006,26 @@ export function createSessionCoordinator({
         // The server.url compiled into the app carries the session token: a recorded build with another token would open a dead address.
         const reused = await buildCache.find(buildKey, { liveToken });
         if (reused) {
-          await phase(entry, 'PHASE_BUILD_REUSED', inputs.byNative ? `App nativo igual ao da sessão anterior: reaproveitado (${path.basename(reused.receipt.file)}; SHA-256 conferido).`
-            : `Reaproveitando ${path.basename(reused.receipt.file)} (mesma versão do código, variáveis e passos da última compilação; SHA-256 conferido).`);
+          await phase(entry, 'PHASE_BUILD_REUSED', inputs.byNative ? `App nativo igual ao da sessão anterior: reaproveitado (${path.basename(reused.receipt.file)}).`
+            : `Reaproveitando ${path.basename(reused.receipt.file)} (mesma versão do código, variáveis e passos da última vez).`);
           return reused.receipt;
         }
         const changed = inputs.byNative && await buildCache.hasScope(scope);
-        await phase(entry, 'PHASE_BUILD', `${changed ? 'Código nativo mudou: compilando' : 'Compilando'} ${intent.platform}${intent.variant ? ` (${intent.variant})` : ''}: passos do projeto e build nativo (a primeira vez baixa dependências do Gradle/CocoaPods).`);
+        await phase(entry, 'PHASE_BUILD', `${changed ? 'O código nativo mudou: gerando' : 'Gerando'} o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}. A primeira vez demora mais, porque baixa as dependências.`);
         const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
           flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
           profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal,
           physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device), localSource: context.repository?.checkoutPath,
           ...(live || observed ? { beforeCompile: async () => {
             await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
-            await phase(entry, 'PHASE_APP_OBSERVE', 'Depuração da tela do app ligada só nesta cópia da sessão (a pasta do projeto não muda): console, rede e inspetor funcionam mesmo que o projeto a desligue.').catch(() => {});
+            await phase(entry, 'PHASE_APP_OBSERVE', 'Console, rede e inspetor ligados só nesta sessão (o seu projeto não muda).').catch(() => {});
           } } : {}) });
         signal.throwIfAborted();
         // Automatic toolchain repairs are part of the session proof (code, step and action only).
         if (built?.repairs?.length) { entry.state = { ...entry.state, nativeRepairs: built.repairs }; await persist(entry); }
-        await phase(entry, 'PHASE_ARTIFACT', 'Coletando o artefato gerado, com SHA-256 e recibo.');
+        await phase(entry, 'PHASE_ARTIFACT', 'Guardando o app gerado.');
         const collected = await artifactCollector({ root, sessionId: entry.id, work: workspace, platform: intent.platform, since,
-          prefer: intent.platform === 'android' ? '.apk' : '.app',
+          prefer: intent.platform === 'android' ? '.apk' : '.app', variant: built?.variant,
           provenance: { repositoryId: intent.repositoryId, commitSha: entry.state.commitSha, planDigest: entry.state.planDigest, stage: intent.stage, variant: intent.variant } });
         await buildCache.save(buildKey, collected, liveToken, scope);
         return collected;

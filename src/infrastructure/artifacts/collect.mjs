@@ -28,12 +28,18 @@ async function walk(dir, kinds, depth, found) {
   }
 }
 
-/** Newest artifact produced at or after `since` (this run), never a stale file from the checkout. */
-export async function findArtifact(work, platform, { since = 0, prefer } = {}) {
+/** Gradle writes `output-metadata.json` beside each APK, naming the variant (and application id) it was built for. */
+const builtVariantOf = async file => {
+  try { return JSON.parse(await readFile(path.join(path.dirname(file), 'output-metadata.json'), 'utf8')).variantName; } catch { return undefined; }
+};
+
+/** Newest artifact produced at or after `since` (this run), never a stale file from the checkout. With `variant` (the Gradle variant the Runner compiled, e.g. `brandDebug`), the APK Gradle recorded for that variant comes before any other, newer or not. */
+export async function findArtifact(work, platform, { since = 0, prefer, variant } = {}) {
   const found = [];
   for (const base of platform === 'android' ? ['android'] : ['ios', DERIVED_DATA]) await walk(path.join(work, base), KINDS[platform], 12, found);
-  const fresh = found.filter(item => item.mtimeMs >= since - 1000)
-    .sort((a, b) => (prefer && a.ext === prefer ? -1 : 0) - (prefer && b.ext === prefer ? -1 : 0) || b.mtimeMs - a.mtimeMs);
+  const fresh = found.filter(item => item.mtimeMs >= since - 1000);
+  if (variant) for (const item of fresh) item.built = item.ext === '.apk' && await builtVariantOf(item.file) === variant;
+  fresh.sort((a, b) => Number(b.built ?? 0) - Number(a.built ?? 0) || (prefer && a.ext === prefer ? -1 : 0) - (prefer && b.ext === prefer ? -1 : 0) || b.mtimeMs - a.mtimeMs);
   requireCondition(fresh.length, 'ARTIFACT_NOT_FOUND');
   return fresh[0];
 }
@@ -81,7 +87,7 @@ async function appIdOf(file, ext, source = file) {
 
 // apksigner says whether the APK is signed and with which certificate; unsigned is a fact, not a failure.
 async function signatureOf(file, ext) {
-  // Simulator .app bundles are built with CODE_SIGNING_ALLOWED=NO; codesign states it as a fact.
+  // Simulator .app bundles are signed ad hoc; codesign states what the bundle really has.
   if (ext === '.app') {
     try { await exec(await resolveBinary('codesign'), ['--verify', '--deep', '--strict', file], { timeout: 60000 }); return { status: 'SIGNED' }; }
     catch (error) { return { status: /not signed at all/.test(String(error.stderr)) ? 'UNSIGNED' : 'UNSIGNED_OR_INVALID' }; }
@@ -107,8 +113,8 @@ export const safeArtifactName = name => /^[\w.@+-](?:[\w.@+ -]{0,198}[\w.@+-])?$
  * Copies the run's artifact out of the (disposable) workspace into
  * <dataDir>/artifacts/<sessionId>/ and writes a receipt binding it to the commit and plan.
  */
-export async function collectArtifact({ root, sessionId, work, platform, since, prefer, provenance }) {
-  const artifact = await findArtifact(work, platform, { since, prefer });
+export async function collectArtifact({ root, sessionId, work, platform, since, prefer, variant, provenance }) {
+  const artifact = await findArtifact(work, platform, { since, prefer, variant });
   const name = path.basename(artifact.file);
   requireCondition(safeArtifactName(name), 'ARTIFACT_NOT_FOUND');
   await privateDirectory(root, `artifacts/${sessionId}`);

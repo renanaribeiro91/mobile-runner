@@ -195,6 +195,8 @@ test('arquivos locais da pasta (SDK, Firebase, chaves) chegam ao workspace; o ve
   assert.equal(await readFile(path.join(to, 'android/app/google-services.json'), 'utf8'), 'versionado');
   assert.equal(await access(path.join(to, 'android/app/build.gradle')).then(() => true, () => false), false);
   assert.deepEqual(await carryLocalFiles({ from: path.join(root, 'nao-existe'), to }), []);
+  assert.deepEqual(await carryLocalFiles({ from, to: path.join(root, 'so-ios'), platform: 'ios' }), ['ios/App/GoogleService-Info.plist'], 'sessão iOS não leva arquivos do Android');
+  assert.deepEqual((await carryLocalFiles({ from, to: path.join(root, 'so-android'), platform: 'android' })).sort(), ['android/app/google-services.json', 'android/app/release.jks', 'android/app/src/dsv/google-services.json', 'android/local.properties'], 'sessão Android não leva arquivos do iOS');
 });
 
 test('sdk.dir do local.properties: o SDK que existe é o que a pessoa usa; o de outro computador é trocado pelo da máquina', async t => {
@@ -209,4 +211,68 @@ test('sdk.dir do local.properties: o SDK que existe é o que a pessoa usa; o de 
   assert.equal(sdkDirIn(await readFile(path.join(work, 'android/local.properties'), 'utf8')), mine);
   assert.match(await readFile(path.join(work, 'android/local.properties'), 'utf8'), /ndk\.dir=\/x/);
   assert.equal(sdkDirIn('sdk.dir=C\\:\\\\Users\\\\ana\\\\Sdk'), 'C:\\Users\\ana\\Sdk');
+});
+
+test('terminal da pessoa: a leitura fica guardada enquanto os arquivos do perfil não mudam; editar o perfil lê de novo', async t => {
+  const { readLoginEnvCached } = await import('../../src/infrastructure/native/login-env.mjs');
+  const home = await fixture(t), file = path.join(home, 'login-env.json');
+  await writeFile(path.join(home, '.zshrc'), 'export JAVA_HOME=/jdk/21\n');
+  let reads = 0;
+  const read = async () => { reads += 1; return { JAVA_HOME: '/jdk/21' }; };
+  const options = { platform: 'darwin', env: { HOME: home, SHELL: '/bin/zsh' }, file, read };
+  assert.deepEqual(await readLoginEnvCached(options), { JAVA_HOME: '/jdk/21' });
+  assert.deepEqual(await readLoginEnvCached(options), { JAVA_HOME: '/jdk/21' });
+  assert.equal(reads, 1, 'a segunda abertura não espera o perfil do terminal');
+  await writeFile(path.join(home, '.zshrc'), 'export JAVA_HOME=/jdk/17 # editado\n');
+  await readLoginEnvCached(options);
+  assert.equal(reads, 2, 'perfil editado: pergunta de novo');
+  await readLoginEnvCached({ ...options, now: () => Date.now() + 25 * 3600000 });
+  assert.equal(reads, 3, 'depois de um dia: pergunta de novo');
+});
+
+test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entram; só o que o Runner não escolheu, e credencial nunca vai para o disco', async t => {
+  const { readLoginEnv, readLoginEnvCached, withLoginEnv } = await import('../../src/infrastructure/native/login-env.mjs');
+  const printed = `@@runner-env@@\0https_proxy=http://proxy.empresa:8080\0NO_PROXY=localhost\0NODE_EXTRA_CA_CERTS=/certs/ca.pem\0JAVA_TOOL_OPTIONS=-Xmx2g\0ORG_GRADLE_PROJECT_cache=/c\0OVERRIDE_JAVA_VERSION=17\0HOME=/h\0OUTRA=1\0`;
+  const read = await readLoginEnv({ platform: 'darwin', env: { SHELL: '/bin/zsh' }, exec: async (file, args) => { assert.match(args.at(-1), /env -0/); return { stdout: printed }; } });
+  assert.deepEqual(Object.keys(read).sort(), ['JAVA_TOOL_OPTIONS', 'NODE_EXTRA_CA_CERTS', 'NO_PROXY', 'ORG_GRADLE_PROJECT_cache', 'OVERRIDE_JAVA_VERSION', 'https_proxy']);
+  const completed = await withLoginEnv({ PATH: '/usr/bin', HTTPS_PROXY: 'http://do-app:1', NO_PROXY: 'do-app' }, { load: async () => read });
+  assert.equal(completed.HTTPS_PROXY, 'http://do-app:1');
+  assert.equal(completed.https_proxy, undefined, 'a mesma configuração em outra caixa não duplica a do Runner');
+  assert.equal(completed.NO_PROXY, 'do-app');
+  assert.equal(completed.NODE_EXTRA_CA_CERTS, '/certs/ca.pem');
+
+  const home = await fixture(t), file = path.join(home, 'login-env.json');
+  await writeFile(path.join(home, '.zshrc'), 'export X=1\n');
+  const options = { platform: 'darwin', env: { HOME: home, SHELL: '/bin/zsh' }, file };
+  const secret = { https_proxy: 'http://ana:segredo@proxy:8080', JAVA_HOME: '/jdk' };
+  assert.deepEqual(await readLoginEnvCached({ ...options, read: async () => secret }), secret, 'em memória o valor vale');
+  assert.equal(await readFile(file, 'utf8').catch(() => null), null, 'com usuário:senha@ nada é gravado');
+  for (const vars of [{ ORG_GRADLE_PROJECT_nexusToken: 'abc' }, { JAVA_TOOL_OPTIONS: '-Dhttp.proxyPassword=x' }]) {
+    await readLoginEnvCached({ ...options, read: async () => vars });
+    assert.equal(await readFile(file, 'utf8').catch(() => null), null);
+  }
+  await readLoginEnvCached({ ...options, read: async () => ({ JAVA_HOME: '/jdk' }) });
+  assert.match(await readFile(file, 'utf8'), /JAVA_HOME/);
+  await readLoginEnvCached({ ...options, now: () => Date.now() + 25 * 3600000, read: async () => secret });
+  assert.equal(await readFile(file, 'utf8').catch(() => null), null, 'uma leitura com credencial apaga a cópia antiga');
+});
+
+test('arquivos locais: a chave que o keystore.properties aponta por caminho relativo vai junto; grande demais é avisado; o versionado vence', async t => {
+  const { carryLocalFiles } = await import('../../src/infrastructure/native/local-files.mjs');
+  const root = await fixture(t), from = path.join(root, 'pasta'), to = path.join(root, 'sessao');
+  await mkdir(path.join(from, 'android/app/keys'), { recursive: true }); await mkdir(path.join(from, 'android/chaves'), { recursive: true }); await mkdir(path.join(to, 'android/app/keys'), { recursive: true });
+  await writeFile(path.join(from, 'android/keystore.properties'), 'storeFile=keys/release.p12\nkeyAlias=a\n');
+  await writeFile(path.join(from, 'android/app/keys/release.p12'), 'chave');
+  await writeFile(path.join(from, 'android/key.properties'), 'storeFile=chaves/grande.p12\n');
+  await writeFile(path.join(from, 'android/chaves/grande.p12'), Buffer.alloc(1024 * 1024 + 1));
+  await writeFile(path.join(from, 'android/app/other.properties'), 'x=1');
+  await writeFile(path.join(to, 'android/app/keys/release.p12'), 'versionada');
+  const skipped = [];
+  const placed = await carryLocalFiles({ from, to, platform: 'android', onSkip: (relative, bytes) => skipped.push([relative, bytes]) });
+  assert.deepEqual(placed.sort(), ['android/key.properties', 'android/keystore.properties']);
+  assert.equal(await readFile(path.join(to, 'android/app/keys/release.p12'), 'utf8'), 'versionada');
+  assert.deepEqual(skipped, [['android/chaves/grande.p12', 1024 * 1024 + 1]]);
+  const fresh = path.join(root, 'outra');
+  await carryLocalFiles({ from, to: fresh, platform: 'android' });
+  assert.equal(await readFile(path.join(fresh, 'android/app/keys/release.p12'), 'utf8'), 'chave');
 });

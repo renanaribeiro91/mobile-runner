@@ -91,14 +91,14 @@ Estes são os trabalhos que você não precisa fazer nem escrever. Cada um apare
 | Reparos no iPhone | Pods fora de sincronia, incompletos ou que não baixaram, e DerivedData antigo, com uma tentativa por compilação. A primeira abertura do Xcode não é reparada: o Runner mostra a ação exata. |
 <!--/mac-->
 <!--mac-->
-| Xcode | Compila o app do iPhone em depuração com o scheme do ambiente. No simulador, não assina o app; no iPhone físico, usa o perfil de desenvolvimento que o seu Xcode já tem. |
+| Xcode | Compila o app do iPhone em depuração com o scheme do ambiente. No simulador, assina o app só neste Mac (assinatura local, sem time nem perfil), para ele manter as entitlements do projeto, como o Xcode faz; no iPhone físico, usa o perfil de desenvolvimento que o seu Xcode já tem. |
 | CocoaPods | Se o projeto tem `Podfile` e os Pods ainda não estão instalados, instala. |
 <!--/mac-->
 | Aparelho ou emulador | Escolhe o aparelho que você indicou ou o primeiro conectado. Um emulador Android desligado é ligado com o `emulator` e o Runner espera terminar de iniciar; ele não abre janela própria. |
 <!--mac-->
 | Simulador do iPhone | Se estiver desligado, o Runner o liga e espera terminar de iniciar. Num iPhone bloqueado, espera você desbloquear por até 5 minutos. |
 <!--/mac-->
-| Instalar e abrir o app | Instala o app compilado no aparelho e o abre. No Android, com perfil de trabalho, instala no perfil que você escolher. |
+| Instalar e abrir o app | Instala o app compilado no aparelho e o abre. No Android, instala no perfil pessoal, como o Android Studio; com perfil de trabalho, só instala nele se você escolher. |
 | Cabo USB | Num Android físico ligado por cabo, o Runner liga o aparelho ao servidor do computador pelo cabo (`adb reverse`). A rede não entra no caminho. |
 | Tela bloqueada | Num Android sem PIN, o Runner destrava a tela. Com PIN, avisa na sessão e espera você desbloquear por até 5 minutos. |
 | Portas | Reserva uma porta livre para o servidor da sessão, ou usa a fixa do arquivo (`port`); se ela está ocupada, a verificação avisa. No Live Reload nativo, o Runner abre rotas próprias até o servidor e até cada projeto ligado, e as fecha ao parar a sessão. |

@@ -73,6 +73,19 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
   /** What was last applied from each source file: the same source content is never applied again, because applying (the clone and the reads) is itself what the file system reports back as a change. */
   const applied = new Map();
   const knownByDirectory = new Map();
+  const startedAt = Date.now();
+  /** The workspace copy as the Runner last wrote it: a different copy later was rewritten by the project's own steps. */
+  const writtenHashes = new Map();
+  /** What the project's steps rewrote in the workspace (an environment file filled from the variables, a package.json they touched) is theirs, not an edit by the person, and the folder's copy never replaces it. */
+  async function rewrittenBySetup(relative) {
+    try {
+      const target = await safeTarget(sessionRoot, workspaceDir, relative);
+      const info = await lstat(target);
+      if (!info.isFile()) return false;
+      const written = writtenHashes.get(relative);
+      return written === undefined ? info.mtimeMs > startedAt : hash(await readFile(target)) !== written;
+    } catch { return false; }
+  }
   /** What each file that only a restart applies held in the source when the session began: edits the folder already had then are not changes, and neither is an event that leaves the content as it was. */
   const restartBaseline = new Map();
   const contentHash = async relative => { try { return hash(await readFile(await sourceFile(source, relative))); } catch { return null; } };
@@ -102,6 +115,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     if (stopped) return;
     relative = normalize(relative);
     if (excluded(relative, excludes)) return;
+    if (!generatedByBuild(relative) && await rewrittenBySetup(relative)) return;
     if (readOnlyOverrides.includes(relative) || generatedByBuild(relative)) {
       if (restartBaseline.has(relative) && restartBaseline.get(relative) === await contentHash(relative)) return;
       state.restartRequired++;
@@ -169,6 +183,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     state.lastSourceHash = hash(sourceData); state.lastDestHash = hash(destData);
     if (!override) requireCondition(state.lastSourceHash === state.lastDestHash, 'LIVE_HASH_MISMATCH');
     applied.set(relative, appliedKey);
+    if (!override?.target) writtenHashes.set(relative, state.lastDestHash);
     remember(relative);
     state.applied++; state.lastChangedPath = relative;
     await onChange({ workspace, relative, kind: 'updated', sourceHash: state.lastSourceHash, destHash: state.lastDestHash });

@@ -430,7 +430,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
 }
 
 /**
- * Android user the app goes to: the work profile when the device has one, unless `choice` says otherwise.
+ * Android user the app goes to: the personal profile, unless `choice` says otherwise.
  * Returns null when the device cannot list users (no multi-user support) and nothing was asked for.
  */
 export async function androidProfile(device, choice, adb) {
@@ -648,7 +648,7 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
       if (/^\d+/.test(pid)) {
         await delay(3000, undefined, { signal });
         const confirmed = await appPid(adb, device, appId);
-        if (confirmed.split(/\s+/).includes(pid.split(/\s+/)[0])) return { pid: Number(pid.split(/\s+/)[0]), ...(profile ? { profile: profile.label } : {}) };
+        if (confirmed.split(/\s+/).includes(pid.split(/\s+/)[0])) return { pid: Number(pid.split(/\s+/)[0]), ...(profile?.hasWork ? { profile: profile.label } : {}) };
         throw new RunnerError('APP_CRASHED');
       }
       await delay(1000);
