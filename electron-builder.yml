@@ -21,6 +21,7 @@ files:
   - electron/**
   - src/**
   - vendor/**
+  - copiloto/**
   - package.json
   - "!node_modules/typescript/{bin,lib/{_*.js,tsc.js,tsserver.js,tsserverlibrary.js,typingsInstaller.js,watchGuard.js,typesMap.json,cs,de,es,fr,it,ja,ko,pl,pt-br,ru,tr,zh-cn,zh-tw}}"
   - "!node_modules/typescript/**/*.d.ts"

@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compareVersions } from '../src/application/updates.mjs';
+import { syncCopiloto } from './sync-copiloto.mjs';
 import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
 
 export const NOTES_FILE = 'release-notes.md';
@@ -98,10 +99,11 @@ async function main(argv) {
   lock.version = version;
   if (lock.packages?.['']) lock.packages[''].version = version;
   writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
+  syncCopiloto({ write: true, base: root });
   writeFileSync(changelogFile, `# Novidades do Mobile Runner\n\n${notes}\n${changelog}`);
   // The notes now live in the CHANGELOG and the tag: the file goes with the release commit, ready for the next version's.
   git('rm', '--quiet', NOTES_FILE);
-  git('add', 'package.json', 'package-lock.json', 'CHANGELOG.md');
+  git('add', 'package.json', 'package-lock.json', 'CHANGELOG.md', 'copiloto/.claude-plugin');
   git('commit', '--quiet', '-m', `release: v${version}`);
   // verbatim: the default cleanup would drop the "###" headings as comments.
   git('tag', '--annotate', '--cleanup=verbatim', '-m', notes, `v${version}`);

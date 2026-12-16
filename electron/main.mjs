@@ -2,7 +2,7 @@
 import { execFile } from '../src/infrastructure/process/child.mjs';
 import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, utilityProcess } from 'electron';
 import path from 'node:path';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dataDir } from '../src/infrastructure/paths.mjs';
 import { timeouts } from '../src/domain/ipc-timeouts.mjs';
@@ -22,6 +22,7 @@ import { prerequisiteCatalog } from '../src/application/prerequisite-catalog.mjs
 import { installAppMenu } from './app-menu.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from './window-state.mjs';
 import { agentInstallUrls, createAgentConnections } from './agent-connections.mjs';
+import { createCopilotoInstall } from './copiloto-install.mjs';
 import { resolveAgentTarget } from './agent-target.mjs';
 import { ANDROID_IDENTITY_COMMAND, accessUrls, androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
 import { createDeviceWatch } from '../src/infrastructure/native/device-watch.mjs';
@@ -36,6 +37,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let agentTargetPromise;
 const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir }).catch(error => { agentTargetPromise = undefined; throw error; });
 const agentConnections = createAgentConnections({ target: agentTarget });
+const copiloto = createCopilotoInstall({ source: path.join(root, 'copiloto'), dataDir, version: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version, target: agentTarget });
 const execFileText = (file, args, timeout = 60_000) => new Promise(resolve => execFile(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => resolve(error ? null : String(stdout).trim())));
 const adbPath = () => androidTool('adb').catch(() => null);
 const deviceWatch = createDeviceWatch({ adb: adbPath,
@@ -212,6 +214,11 @@ app.whenReady().then(async () => {
     if (channel === 'agents.status') return agentConnections.status();
     if (channel === 'agents.connect') return agentConnections.connect(payload.agent);
     if (channel === 'agents.disconnect') return agentConnections.disconnect(payload.agent);
+    if (channel === 'copiloto.status') return copiloto.status();
+    if (channel === 'copiloto.install' || channel === 'copiloto.remove') {
+      // The CLI's own words travel as the reason; the screen shows them under the message for the code.
+      try { return await (channel === 'copiloto.install' ? copiloto.install() : copiloto.remove()); } catch (error) { throw ipcError(error?.code ?? 'CORE_FAILURE', [], undefined, error?.details?.reason); }
+    }
     if (channel === 'agents.access') { if (deviceWatch.watching()) void agentAccess.refresh(); return agentAccess.status(); }
     if (channel === 'agents.grant') return agentAccess.grant(payload.id);
     if (channel === 'devices.watch') {
@@ -268,6 +275,7 @@ app.whenReady().then(async () => {
   else await window.loadURL('runner://app/index.html');
   // The registered command never changes; refresh points the launcher at this version and repairs an outdated registration.
   void agentConnections.refresh().catch(error => console.error(`[runner-agents] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
+  void copiloto.refresh().catch(error => console.error(`[runner-copiloto] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
 });
 app.on('window-all-closed', () => { stopAccessWatch?.(); stopAccessWatch = undefined; stopDevicesWatch?.(); stopDevicesWatch = undefined; app.quit(); });
 /** Closing the Runner stops every session and the app running in it: with one in progress the person confirms once, by the window's X or by quitting. */

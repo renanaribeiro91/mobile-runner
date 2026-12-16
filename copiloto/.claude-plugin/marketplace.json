@@ -1,0 +1,14 @@
+{
+  "name": "mobile-runner",
+  "description": "Plugins que acompanham o Mobile Runner",
+  "owner": { "name": "Mobile Runner" },
+  "plugins": [
+    {
+      "name": "runner-copiloto",
+      "description": "Método e prova para trabalhar com o Mobile Runner: investigar, validar fluxos, depurar, corrigir código e executar specs.",
+      "version": "0.1.49",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

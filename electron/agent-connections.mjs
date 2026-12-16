@@ -16,7 +16,7 @@ export const agentInstallUrls = { claude: 'https://docs.claude.com/en/docs/claud
 export const agentDirs = (/** @type {NodeJS.ProcessEnv} */ env = process.env) => [...GUI_PATH_DIRS, path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.npm-global/bin'), ...(env.APPDATA ? [path.join(env.APPDATA, 'npm')] : [])];
 
 /** npm installs the claude CLI on Windows as a .cmd, which only cmd.exe can run. */
-const runAgent = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout) => {
+export const runAgent = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout) => {
   const target = spawnTarget(file, args);
   return exec(target.file, target.args, { timeout, shell: false, maxBuffer: 1024 * 1024, ...target.options });
 };

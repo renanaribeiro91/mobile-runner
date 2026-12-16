@@ -3,6 +3,7 @@ import { Bot, ExternalLink, Plug, RefreshCw, ShieldCheck, Unplug } from 'lucide-
 import { errorOf, messageFor } from '../../runner-error';
 import { activityText, agentLabels, stateLabels, type AgentName, type AgentState } from './agent-commands';
 import { CheckRow } from '../check-row';
+import { Copiloto } from './Copiloto';
 import { hostIsMac } from '../platform-labels';
 
 type AccessItem = { id: string; title: string; detail: string; state?: 'ok' | 'missing'; label?: string; action?: string; steps?: string[]; url?: string };
@@ -102,6 +103,7 @@ export function Agents() {
       {item.state === 'outdated' && <button type="button" className="primary" disabled={working} onClick={() => { void change(item.agent, 'agents.connect'); }}><RefreshCw size={16} aria-hidden="true" />{working ? 'Atualizando…' : 'Atualizar conexão'}</button>}
       {item.state === 'connected' && <button type="button" disabled={working} onClick={() => { void change(item.agent, 'agents.disconnect'); }}><Unplug size={16} aria-hidden="true" />Desconectar</button>}
     </div>}
+    {item && item.state !== 'not-installed' && <Copiloto />}
     {active > 0 && <p role="status">{activityText(active)}</p>}
     <p className="hint">Deixe o Mobile Runner aberto enquanto o Claude trabalha.</p>
     {access && <div className="agent-access">

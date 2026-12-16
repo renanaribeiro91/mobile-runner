@@ -68,7 +68,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
     createSecretStore: () => ({}), createSessionWindows: (await import('./session-windows.mjs')).createSessionWindows, handleCoreSecrets: () => false, probeAppReady() {},
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
-    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createAgentConnections: () => ({ refresh: async () => {} }), process, URL, setTimeout, clearTimeout, console,
+    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createAgentConnections: () => ({ refresh: async () => {} }), createCopilotoInstall: () => ({ refresh: async () => {} }), readFileSync: () => '{"version":"0.0.0"}', process, URL, setTimeout, clearTimeout, console,
     screen: { getAllDisplays: () => [] }, installAppMenu() {}, minSize: {}, restoreWindowState: () => ({ width: 1280, height: 800 }),
     trackWindowState() {}, windowStateFile: () => '/fake/window.json',
     execFile() {}, resolveAgentTarget: async () => ({}), androidTool: async () => null, ANDROID_IDENTITY_COMMAND: '', androidIdentity: () => null, createIphoneReader: () => async () => [], readDeviceEvidence: async () => ({}),

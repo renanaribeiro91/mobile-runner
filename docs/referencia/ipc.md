@@ -13,6 +13,7 @@ O renderer da janela se comunica com o processo Electron por `window.runner.invo
 | Instalar sem sessão | `install.check`, `install.match`, `install.run`, `install.list`, `install.cancel`, `install.remove` |
 | Atualização do Runner | `update.check`, `update.prepare`, `update.apply`, `app.relaunch` |
 | Agente | `agents.status`, `agents.connect`, `agents.disconnect`, `agents.activity`, `agents.access`, `agents.grant`, `agents.watch` |
+| Runner Copiloto | `copiloto.status`, `copiloto.install`, `copiloto.remove` |
 
 ## Espaço em disco
 
@@ -56,7 +57,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 
 | Canal | Entrada |
 | --- | --- |
-| `doctor.run`, `prerequisites.catalog`, `catalog.list`, `secrets.status`, `session.list`, `update.check`, `update.apply`, `agents.status`, `agents.access`, `agents.activity`, `app.relaunch` | Nenhuma. |
+| `doctor.run`, `prerequisites.catalog`, `catalog.list`, `secrets.status`, `session.list`, `update.check`, `update.apply`, `agents.status`, `agents.access`, `agents.activity`, `copiloto.status`, `copiloto.install`, `copiloto.remove`, `app.relaunch` | Nenhuma. |
 | `doctor.install` | `id` (node, jdk, android-sdk, android-emulator, cocoapods, ios-simulator-runtime ou git); e `version`, `action` (start ou cancel), `wait`, `acceptLicenses`, `apiLevel` e `buildTools`. |
 | `catalog.add`, `projects.inspect`, `projects.draft` | `path`; e `app` (só em `catalog.add` e `projects.draft`) e `ref` (só em `projects.inspect`). |
 | `catalog.remove` | `id`. |

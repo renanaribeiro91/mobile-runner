@@ -1,3 +1,6 @@
+### Novidades
+- Runner Copiloto, opcional na aba Agentes: agente do Claude que investiga, testa, corrige e só diz pronto com prova do Runner. Instala, remove e se atualiza com o Runner.
+
 ### Correções
 - MCP entende o pedido de primeira: palavras como "sessão" não atrapalham o nome do projeto e a plataforma pedida desempata nomes parecidos.
 - Quando o MCP precisa perguntar, mostra uma pergunta curta com as opções pelo nome, sem códigos.
