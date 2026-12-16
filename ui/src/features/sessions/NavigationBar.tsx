@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Circle, RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
 import { errorOf, messageFor } from '../../runner-error';
+import { clock } from './DeviceScreen';
+import { SavedNotice, useSaved, type Saved } from './saved-file';
 
 type Page = { url: string | null; webview: boolean; canGoBack: boolean; canGoForward: boolean; note?: string };
 /** Navigations come in bursts (redirects, route changes): the address is read once they settle. */
 const SETTLE_MS = 120;
 
 /** The address bar above the app's screen: Back, Forward and Reload on the page's own history, and the app's current address, which follows the app and can be typed over. */
-export function NavigationBar({ sessionId }: { sessionId: string }) {
+export function NavigationBar({ sessionId, web = false }: { sessionId: string; web?: boolean }) {
   const [page, setPage] = useState<Page | null>(null);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(false);
@@ -45,6 +47,40 @@ export function NavigationBar({ sessionId }: { sessionId: string }) {
       <input type="text" aria-label="Endereço do app" spellCheck={false} autoComplete="off" placeholder="https:// ou o esquema do app" value={text}
         onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={event => setText(event.target.value)} />
     </form>
+    {web && <WebMedia sessionId={sessionId} onProblem={setProblem} />}
     {problem && <span className="viewport-error" role="alert">{problem}</span>}
   </div>;
+}
+
+const savedAt = (file: string): Saved => { const cut = Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')); return { name: file.slice(cut + 1), folder: file.slice(0, cut), file }; };
+
+/** Capturar and Gravar for a browser session: the core saves the page's picture and the video of the session's own window. */
+function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (text: string) => void }) {
+  const [saved, setSaved] = useSaved();
+  const [since, setSince] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const recordingRef = useRef(false);
+  useEffect(() => {
+    if (since === null) return;
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - since) / 1000)), 500);
+    return () => clearInterval(timer);
+  }, [since]);
+  // Leaving the session ends its recording, keeping what was captured.
+  useEffect(() => () => { if (recordingRef.current) void window.runner.invoke('session.record', { sessionId, action: 'stop' }).catch(() => {}); }, [sessionId]);
+  const run = (work: () => Promise<void>) => { setBusy(true); onProblem(''); void work().catch(error => onProblem(messageFor(errorOf(error).code))).finally(() => setBusy(false)); };
+  const capture = () => run(async () => { const result = await window.runner.invoke('session.capture', { sessionId }) as { file: string }; setSaved(savedAt(result.file)); });
+  const toggle = () => run(async () => {
+    if (since === null) { await window.runner.invoke('session.record', { sessionId, action: 'start' }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }
+    recordingRef.current = false; setSince(null);
+    const result = await window.runner.invoke('session.record', { sessionId, action: 'stop' }) as { file: string };
+    setSaved(savedAt(result.file));
+  });
+  return <>
+    <span className="device-actions">
+      <button type="button" disabled={busy} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
+      <button type="button" aria-pressed={since !== null} disabled={busy} onClick={toggle}><Circle size={16} aria-hidden="true" />{since !== null ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button>
+    </span>
+    {saved && <SavedNotice saved={saved} />}
+  </>;
 }

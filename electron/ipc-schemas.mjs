@@ -129,6 +129,8 @@ validators['recording.append'] = payload => !!payload && typeof payload === 'obj
   validators['recording.save']({ sessionId: payload.sessionId, id: payload.id, extension: payload.extension, ...(payload.name === undefined ? {} : { name: payload.name }) }) &&
   payload.bytes instanceof Uint8Array && payload.bytes.byteLength > 0 && payload.bytes.byteLength <= 2 ** 24;
 validators['recording.check'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
+validators['session.capture'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
+validators['session.record'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['start', 'stop'] } }, additionalProperties: false });
 validators['session.share'] = ajv.compile({ type: 'object', required: ['sessionId', 'enabled'], properties: { sessionId, enabled: { type: 'boolean' } }, additionalProperties: false });
 validators['files.pick'] = ajv.compile({ type: 'object', properties: { kind: { enum: ['file', 'directory'] }, extensions: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string', pattern: '^[a-z0-9]{1,8}$' } } }, additionalProperties: false });
 validators['process.stopPortOwner'] = ajv.compile({ type: 'object', required: ['port', 'pid'], properties: { port: { type: 'integer', minimum: 1, maximum: 65535 }, pid: { type: 'integer', minimum: 2 } }, additionalProperties: false });

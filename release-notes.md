@@ -1,6 +1,6 @@
 ### Novidades
 - Print da sessão no navegador: session_capture salva a tela da web como nas outras plataformas.
-- Vídeo da sessão no navegador: session_record_start e session_record_stop gravam a janela da sessão, mesmo atrás de outras janelas.
+- Capturar e Gravar na sessão de navegador, na barra de endereço; o Claude grava com session_record_start e session_record_stop.
 - Guia do Claude mostra como chamar o agente e as skills do Copiloto, com um exemplo real da resposta de cada uma.
 
 ### Correções

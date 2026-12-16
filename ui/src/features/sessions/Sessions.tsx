@@ -675,7 +675,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       {session.appReady === 'FAILED' && <SessionNotice alert tone="danger" title="A tela do app deu erro ao carregar" action={<button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button>}>
 </SessionNotice>}
     </div>
-    {running && (hasDevice || session.platform === 'web') && <NavigationBar key={`navigation-${session.id}`} sessionId={session.id} />}
+    {running && (hasDevice || session.platform === 'web') && <NavigationBar key={`navigation-${session.id}`} sessionId={session.id} web={session.platform === 'web'} />}
     <div className={hasDevice ? 'session-work with-device' : 'session-work'}>
       {hasDevice && <div className="session-device">
         <DeviceScreen key={session.id} sessionId={session.id} fileName={fileBase} deviceName={session.device} deviceOs={session.deviceOs} onControls={setControls} onLive={setScreenLive}
