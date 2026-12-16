@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.49 — 2026-12-16
+
+### Correções
+- Todo emulador Android da sessão sai com internet, também atrás de VPN ou proxy; se ficar sem rede, a sessão avisa a causa.
+- Store e Armazenamento mostram os dados como o console: objetos recolhíveis, JSON de texto aberto e cores nos dois temas.
+
 ## v0.1.48 — 2026-12-16
 
 ### Correções
