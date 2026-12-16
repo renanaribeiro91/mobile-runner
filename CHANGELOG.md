@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.51 — 2026-12-16
+
+### Correções
+- Runner Copiloto funciona quando a pasta de plugins do Claude é um atalho (symlink).
+
 ## v0.1.50 — 2026-12-16
 
 ### Novidades
