@@ -40,7 +40,7 @@ import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
 import { once } from '../domain/once.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { registryFailure } from '../domain/check-copy.mjs';
-import { appStatus, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
+import { appStatus, crashCause, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -191,7 +191,7 @@ const failureHints = {
   IOS_DEVICE_LOCKED: () => 'O iPhone continuou bloqueado por 5 minutos. Desbloqueie o aparelho, mantenha a tela ligada e tente de novo.',
   ANDROID_DEVICE_LOCKED: () => 'O aparelho continuou bloqueado por 5 minutos. Desbloqueie a tela, mantenha-a ligada e tente de novo.',
   IOS_INSTALL_BLOCKED_MDM: () => 'Uma política de MDM ou perfil de configuração bloqueia instalar apps de desenvolvedor neste iPhone. Peça liberação à TI ou use um iPhone sem restrição.',
-  APP_CRASHED: () => 'O app fechou logo depois de abrir. Veja os logs do aparelho acima para a causa.',
+  APP_CRASHED: d => d.cause ? `O app fechou logo depois de abrir. Causa: ${d.cause}` : 'O app fechou logo depois de abrir e o aparelho não registrou a causa. Abra o app pelo aparelho para ver o erro.',
   NATIVE_PROJECT_MISSING: d => `A pasta ${d.platform === 'ios' ? 'ios/' : 'android/'} não existe nesta versão do código. Escolha uma versão que tenha o projeto nativo ou configure no .mobile-runner.json um script que o gere.`,
   STAGE_UNSUPPORTED: () => 'Nenhuma variante do Android corresponde a este ambiente. Escolha o flavor deste ambiente no .mobile-runner.json.',
   PROJECT_CONTRACT_INVALID: d => `O arquivo do projeto (.mobile-runner.json) é inválido${Number.isInteger(d.line) ? ` na linha ${d.line}` : ''}${/^[\w.[\]-]{1,120}$/.test(d.field) ? ` (${d.field})` : ''}. Corrija-o no repositório do app.`,
@@ -263,7 +263,7 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appStatus, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort },
+  devices = { appStatus, crashCause, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},
@@ -1059,8 +1059,10 @@ export function createSessionCoordinator({
         await phase(entry, 'PHASE_INSTALL', `Instalando ${receipt.appId} em ${target.name}.`);
         await noteInstall(entry, intent, target, receipt, await devices.installApp(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked)));
         await phase(entry, 'PHASE_VALIDATE', `Abrindo ${receipt.appId} para conferir.`);
-        const warning = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked }).then(() => undefined, error => signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code));
+        let crash;
+        const warning = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked }).then(() => undefined, error => { crash = error?.details?.cause; return signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code); });
         await endPhase(entry);
+        if (warning === 'INSTALL_OPENED_AND_CLOSED') await phase(entry, warning, crash ? `O app abriu e fechou logo em seguida. Causa: ${crash}` : 'O app abriu e fechou logo em seguida, e o aparelho não registrou a causa.', 'warn');
         const os = await devices.osVersion?.(intent.platform, target.id);
         await settle({ installed: { at: new Date().toISOString(), appId: receipt.appId, sha256: receipt.sha256, device: { id: target.id, name: target.name, ...(os ? { os } : {}) }, ...(warning ? { warning } : {}) } });
         return { ...entry.state, stop: () => stop(entry.id) };
@@ -1120,7 +1122,7 @@ export function createSessionCoordinator({
         }
         if (!entry.liveProxy.requests()) await phase(entry, 'APP_FIRST_SCREEN_TIMEOUT', `O app não abriu a primeira tela em 1 minuto.${entry.lastConsoleError ? ` Último erro do console: ${entry.lastConsoleError}` : ' O console do app não registrou erro.'}`, 'warn');
       }
-      if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false) throw new RunnerError('APP_CRASHED');
+      if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false) throw new RunnerError('APP_CRASHED', { cause: await devices.crashCause?.(intent.platform, target.id, receipt.appId) });
       const os = await devices.osVersion?.(intent.platform, target.id);
       await settle({ readiness: 'APP_LAUNCHED', appReady: 'UNVERIFIED', appStatus: 'OPEN',
         device: { id: target.id, name: target.name, ...(os ? { os } : {}), ...(launched.profile ? { profile: launched.profile } : {}) }, pid: launched.pid, ...(captured ? { screenshot: screen } : {}),

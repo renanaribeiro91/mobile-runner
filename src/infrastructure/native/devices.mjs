@@ -10,7 +10,7 @@ import { isCreatedAvd, isCreatedSimulator } from '../../domain/virtual-devices.m
 import { resolveBinary } from '../process/resolve-binary.mjs';
 import { managedAndroidSdk } from '../toolchains.mjs';
 import { once } from '../../domain/once.mjs';
-import { parseAdbDevices } from './android.mjs';
+import { androidCrashCause, parseAdbDevices } from './android.mjs';
 import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
 import { localHostnameOf } from '../control/device-network.mjs';
 import { androidInstallFailure, androidProfileInstallRefused, iosDeviceFailure } from './device-failures.mjs';
@@ -629,6 +629,27 @@ export async function installApp(platform, device, artifact, appId, { signal, an
   return { reinstalled };
 }
 
+/** Why the app just closed, as the platform recorded it; undefined when nothing was recorded (an iPhone keeps its crash reports on the device). */
+export async function crashCause(platform, device, appId, { since = Date.now() - 120000, reports = path.join(homedir(), 'Library/Logs/DiagnosticReports') } = {}) {
+  try {
+    if (platform === 'android') return androidCrashCause(await run(await androidTool('adb'), ['-s', device, 'logcat', '-b', 'crash', '-d', '-t', '400'], 10000), appId);
+    if (isPhysicalIos(device)) return undefined;
+    const recent = [];
+    for (const name of (await readdir(reports)).filter(name => name.endsWith('.ips'))) {
+      const [header, ...body] = (await readFile(path.join(reports, name), 'utf8')).split('\n');
+      if (JSON.parse(header).bundleID !== appId) continue;
+      const report = JSON.parse(body.join('\n'));
+      const at = Date.parse(String(report.captureTime ?? '').replace(' ', 'T').replace(/ ([+-]\d{2})(\d{2})$/, '$1:$2'));
+      if (at >= since) recent.push({ at, report });
+    }
+    const report = recent.sort((a, b) => b.at - a.at)[0]?.report;
+    if (!report) return undefined;
+    const said = Object.values(report.asi ?? {}).flat().filter(line => typeof line === 'string');
+    return (said.join(' ') || [report.exception?.type, report.exception?.signal, report.termination?.indicator].filter(Boolean).join(' ')).slice(0, 200) || undefined;
+  } catch { return undefined; }
+}
+const crashed = async (platform, device, appId) => new RunnerError('APP_CRASHED', { cause: await crashCause(platform, device, appId) });
+
 /** Opens an installed app and proves its process exists; returns the observed pid. */
 export async function launchApp(platform, device, appId, { signal, androidUser, onLocked } = {}) {
   checkedApp(device, appId);
@@ -653,7 +674,7 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
         await delay(3000, undefined, { signal });
         const confirmed = await appPid(adb, device, appId);
         if (confirmed.split(/\s+/).includes(pid.split(/\s+/)[0])) return { pid: Number(pid.split(/\s+/)[0]), ...(profile?.hasWork ? { profile: profile.label } : {}) };
-        throw new RunnerError('APP_CRASHED');
+        throw await crashed(platform, device, appId);
       }
       await delay(1000);
     }
@@ -664,7 +685,7 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
     const pid = launched.process?.processIdentifier;
     requireCondition(pid > 0, 'APP_LAUNCH_FAILED');
     await delay(3000, undefined, { signal });
-    if ((await stillRunning(platform, device, appId)) === false) throw new RunnerError('APP_CRASHED');
+    if ((await stillRunning(platform, device, appId)) === false) throw await crashed(platform, device, appId);
     return { pid };
   }
   const tool = await xcrun();
@@ -673,7 +694,7 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
   const pid = Number(out.match(/:\s*(\d+)\s*$/m)?.[1]);
   requireCondition(pid > 0, 'APP_LAUNCH_FAILED');
   await delay(3000, undefined, { signal });
-  if ((await stillRunning(platform, device, appId)) === false) throw new RunnerError('APP_CRASHED');
+  if ((await stillRunning(platform, device, appId)) === false) throw await crashed(platform, device, appId);
   return { pid };
 }
 

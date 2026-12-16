@@ -14,3 +14,14 @@ export function parseAdbDevices(output) {
       return { id, state, attached: state === 'device', status: state === 'device' ? 'ATTACHED' : 'NOT_ATTACHED', ...(model ? { model } : {}) };
     });
 }
+
+/** The reason Android gives for the app's last crash, from `logcat -b crash`: the deepest "Caused by", without the package of the exception class. */
+export function androidCrashCause(/** @type {string} */ logcat, /** @type {string} */ appId) {
+  const lines = logcat.split(/\r?\n/).map(line => line.replace(/^.*?\bAndroidRuntime:\s?/, ''));
+  const start = lines.findLastIndex((line, i) => line.startsWith('FATAL EXCEPTION') && lines[i + 1]?.startsWith(`Process: ${appId}, `));
+  if (start < 0) return undefined;
+  const block = [];
+  for (const line of lines.slice(start + 2)) { if (line.startsWith('FATAL EXCEPTION')) break; block.push(line); }
+  const reason = block.filter(line => line.startsWith('Caused by: ')).at(-1)?.slice('Caused by: '.length) ?? block[0];
+  return reason?.trim().replace(/^(?:[a-z_$][\w$]*\.)+(?=[A-Z])/, '').slice(0, 200) || undefined;
+}
