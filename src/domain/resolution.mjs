@@ -6,6 +6,9 @@ export const words = (/** @type {unknown} */ value) => String(value ?? '').norma
 /** @typedef {{ id: string, name?: string, folder?: string }} Named */
 export const label = (/** @type {Named} */ item) => item.name && item.name !== item.id ? `${item.id} (${item.name})` : item.id;
 export const optionList = (/** @type {Named[]} */ items) => items.map(label).join('; ');
+const GENERIC = new Set(['app', 'apps', 'aplicativo', 'projeto', 'sessao', 'session', 'runner']);
+/** The person's words without the ones that name no project but the act ("sessão", "app"). */
+const meaningful = (/** @type {unknown} */ value) => words(value).filter(word => !GENERIC.has(word));
 const aliases = (/** @type {Named} */ item) => [item.id, item.name, item.folder].filter(Boolean);
 const hasWords = (/** @type {string[]} */ haystack, /** @type {string[]} */ needle) => needle.length > 0 && haystack.some((_, start) => needle.every((word, index) => haystack[start + index] === word));
 
@@ -15,8 +18,8 @@ const hasWords = (/** @type {string[]} */ haystack, /** @type {string[]} */ need
  * @returns {{ item: Named } | { many: Named[] } | { none: true }}
  */
 export function resolveTerm(term, items) {
-  const key = fold(term);
-  const termWords = words(term);
+  const termWords = meaningful(term).length ? meaningful(term) : words(term);
+  const key = termWords.join('');
   if (!key) return { none: true };
   const stages = [
     (/** @type {Named} */ item) => item.id === term,
@@ -32,7 +35,6 @@ export function resolveTerm(term, items) {
   return { none: true };
 }
 
-const GENERIC = new Set(['app', 'apps', 'aplicativo', 'projeto', 'sessao', 'session', 'runner']);
 
 /** The item a longer phrase names by a whole word only that item has ("loja" among "Loja Móvel" and "Pagamentos"); a word two items share, or two items named, finds nothing: asking is better than guessing. @param {string} phrase @param {Named[]} items */
 export function bestMatch(phrase, items) {

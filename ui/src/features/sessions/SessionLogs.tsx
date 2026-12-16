@@ -149,16 +149,20 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const parent = useRef<HTMLDivElement>(null);
   const needle = useDeferredValue(search).trim().toLowerCase();
   const events = useMemo(() => rows.filter(log => !isTiming(log)), [rows]);
-  const origins = useMemo(() => channels.filter(value => events.some(log => log.channel === value)), [events]);
+  // A level or origin that appeared in the session keeps its filter: lines leaving the newest-1000 window must not make it blink out and back.
+  const seen = useRef({ sessionId: '', levels: new Set<string>(), origins: new Set<string>() });
+  const present = useMemo(() => {
+    if (seen.current.sessionId !== sessionId) seen.current = { sessionId, levels: new Set(), origins: new Set() };
+    for (const log of events) { seen.current.levels.add(levelOf(log)); seen.current.origins.add(log.channel); }
+    return { levels: new Set(seen.current.levels), origins: new Set(seen.current.origins) };
+  }, [events, sessionId]);
+  const origins = useMemo(() => channels.filter(value => present.origins.has(value)), [present]);
   const { steps, stepOf } = useMemo(() => deriveSteps(rows, state), [rows, state]);
   const lines = useMemo(() => groupLines(events, stepOf), [events, stepOf]);
   const filter = useMemo(() => ({ levels: levelSel, origins: originSel, needle }), [levelSel, originSel, needle]);
   const passes = useCallback((log: LogEvent) => passesFilter(log, filter), [filter]);
   const filtered = levelSel.size > 0 || originSel.size > 0 || search.trim() !== '';
-  const counts = useMemo(() => ({
-    ...chipCounts(events, filter),
-    levelTotals: Object.fromEntries(levels.map(([id]) => [id, events.some(log => levelOf(log) === id)])),
-  }), [events, filter]);
+  const counts = useMemo(() => chipCounts(events, filter), [events, filter]);
   const net = useMemo(() => events.some(log => log.channel === 'http'), [events]);
   const sorted = sort.key !== 'time' || sort.dir !== 'asc';
   const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, filtered, opened), [sorted, sort, lines, steps, passes, filtered, opened]);
@@ -342,7 +346,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       <button type="button" className="logs-save" onClick={() => { void exportLogs(); }} disabled={saving || !rows.some(passes)}><FileDown size={16} aria-hidden="true" />Salvar logs</button>
     </div>
     {events.length > 0 && <div className="log-chips">
-      <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => counts.levelTotals[id] || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset>
+      <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset>
       {origins.length > 1 && <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset>}
       {filtered && <button type="button" className="link" onClick={clearFilters}><FilterX size={14} aria-hidden="true" />Limpar filtros</button>}
     </div>}

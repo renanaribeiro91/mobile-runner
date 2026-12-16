@@ -195,8 +195,12 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     /** @type {any[]} */
     const catalog = await call('catalog.list', {});
     const projects = catalog.map(project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() }));
+    // Two projects share the name the person said, but only one runs on the platform asked: that one is meant.
+    const runsOn = new Set(catalog.filter(project => !args.platform || project.manifest?.platforms?.[args.platform]).map(project => project.id));
+    const onPlatform = projects.filter(project => runsOn.has(project.id));
     if (!args.project) throw ask('o projeto', projects.length ? `Projetos: ${options(projects)}.` : 'Nenhum projeto cadastrado.', 'project', projects);
-    const project = findProject(args.project, projects, true);
+    const narrowed = args.platform && onPlatform.length < projects.length ? resolveTerm(args.project, onPlatform) : null;
+    const project = narrowed && 'item' in narrowed ? narrowed.item : findProject(args.project, projects, true);
     chosen.push(`projeto ${label(project)}`);
     const selection = { repositoryId: project.id, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }) };
     const projectOptions = await call('session.options', selection);

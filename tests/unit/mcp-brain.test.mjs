@@ -342,7 +342,7 @@ test('elicitação: com cliente que sabe perguntar, a escolha vem da pessoa; sem
   const reply = await use('session_stop', {}, fake, connection);
   assert.equal(asked.length, 1);
   assert.match(asked[0][0], /mais de uma sessão em execução/);
-  assert.deepEqual(asked[0][1], { type: 'object', required: ['session'], properties: { session: { type: 'string', title: 'session', enum: [LOJA, PAGAMENTOS], enumNames: [`Loja Móvel web (${LOJA})`, `Pagamentos web (${PAGAMENTOS})`] } } });
+  assert.deepEqual(asked[0][1], { type: 'object', required: ['session'], properties: { session: { type: 'string', title: 'Sessão', enum: [LOJA, PAGAMENTOS], enumNames: ['Loja Móvel web', 'Pagamentos web'] } } });
   assert.deepEqual(fake.channelCalls('session.stop'), [{ sessionId: PAGAMENTOS }]);
   assert.match(reply.text, /STOPPING/);
 

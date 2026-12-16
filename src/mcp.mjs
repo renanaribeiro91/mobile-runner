@@ -666,12 +666,19 @@ function toolFailure(error) {
 
 const MAX_PICKS = 3;
 const MAX_PICK_OPTIONS = 25;
+/** What the person sees when one choice is missing: a short title and a plain question. @type {Record<string, [string, string]>} */
+const PICK_TEXT = { project: ['Projeto', 'Qual projeto?'], environment: ['Ambiente', 'Em qual ambiente?'], platform: ['Plataforma', 'Em qual plataforma?'], device: ['Aparelho', 'Em qual aparelho?'], variant: ['Variante', 'Qual variante do app?'], ref: ['Versão do código', 'Qual branch ou tag?'], session: ['Sessão', 'Qual sessão?'] };
 /** @typedef {{ memory?: any, request?: (method: string, params: object) => Promise<any>, elicit?: (message: string, schema: object) => Promise<any> }} Connection */
 
-/** The person's pick among real options, asked through the client when it can ask (`elicitation/create`); null when it cannot or the person did not answer. @param {Connection} connection @param {{ field: string, options: { id: string, name?: string }[] }} ask @param {string} question */
+/** The person's pick among real options, asked through the client when it can ask (`elicitation/create`); null when it cannot or the person did not answer. @param {Connection} connection @param {{ field: string, options: { id: string, name?: string, folder?: string }[] }} ask @param {string} question */
 async function pickOne(connection, ask, question) {
   if (!connection.elicit || ask.options.length > MAX_PICK_OPTIONS) return null;
-  const answer = await connection.elicit(question.split('\n')[0].slice(0, 300), { type: 'object', required: [ask.field], properties: { [ask.field]: { type: 'string', title: ask.field, enum: ask.options.map(option => option.id), enumNames: ask.options.map(option => option.name && option.name !== option.id ? `${option.name} (${option.id})` : option.id) } } }).catch(() => null);
+  const understood = /^(?:Entendi: [^.]+\.)/.exec(question)?.[0];
+  const [title, prompt] = PICK_TEXT[ask.field] ?? [ask.field, `Escolha ${ask.field}.`];
+  // The person reads names, never ids: the id goes back to the tool, the name is what the list shows (the id only tells two equal names apart).
+  const named = ask.options.map(option => option.name || option.folder || option.id);
+  const shown = ask.options.map((option, at) => named.filter(name => name === named[at]).length > 1 ? `${named[at]} (${option.id})` : named[at]);
+  const answer = await connection.elicit(/^(Para \S+ falta acertar|Entendi:|Falta )/.test(question) ? (understood ? `${understood} ${prompt}` : prompt) : question.split('\n')[0].slice(0, 300), { type: 'object', required: [ask.field], properties: { [ask.field]: { type: 'string', title, enum: ask.options.map(option => option.id), enumNames: shown } } }).catch(() => null);
   return answer?.action === 'accept' && typeof answer.content?.[ask.field] === 'string' ? answer.content[ask.field] : null;
 }
 

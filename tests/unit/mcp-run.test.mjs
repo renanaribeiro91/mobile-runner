@@ -272,3 +272,14 @@ test('sessão idêntica a uma em andamento: session_run devolve a que existe, se
   assert.equal(different.channels().includes('session.start'), true);
   assert.doesNotMatch(started, /usei ela/);
 });
+
+test('o pedido em palavras acha o projeto: "sessão" não entra no nome e a plataforma pedida desempata nomes parecidos', async () => {
+  const projects = [{ id: 'loja-web', checkoutPath: '/src/acme-web-loja', manifest: { displayName: 'acme-web-loja', platforms: { web: {} } } },
+    { id: 'loja-mobile', checkoutPath: '/src/acme-mob-loja', manifest: { displayName: 'acme-mob-loja', platforms: { android: {}, ios: {} } } }];
+  for (const say of ['abre uma sessão android do mob-loja em produção', 'roda o loja no android']) {
+    const chosen = [];
+    const call = async (channel, payload) => { if (channel === 'catalog.list') return projects; if (channel === 'session.options') { chosen.push(payload.repositoryId); return null; } return []; };
+    await runSession({ say, waitSeconds: 0 }, call, { buildIntent: args => args });
+    assert.deepEqual(chosen, ['loja-mobile'], say);
+  }
+});
