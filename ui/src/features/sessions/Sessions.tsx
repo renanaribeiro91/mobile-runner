@@ -620,7 +620,8 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
     : running && session.platform !== 'web' && session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP' ? `Instalado em ${session.device ?? 'o aparelho'}; funciona sem o Runner.` : '';
   // The inspector, the environment and the measures read a live app: with the session over only the logs remain.
   useEffect(() => { if (!running) setObserve('logs'); }, [running]);
-  const link = running && (session.remoteUrl || session.serverUrl);
+  // Only a web session has an address worth opening or copying; a module served to a host (remoteUrl) is copied, never opened: the host's page is what shows it.
+  const link = running && session.platform === 'web' && (session.remoteUrl || session.serverUrl);
   const address = session.remoteUrl ? session.remoteUrl.replace(/remoteEntry\.m?js$/, '') : `${session.serverUrl}/`;
   const hasDevice = Boolean(session.screen && running);
   const physicalIphone = session.platform === 'ios' && !session.simulator;
@@ -635,7 +636,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       facts={[status && <li key="state"><span data-testid="session-state">{status}</span></li>, sourceNote && <li key="note"><span className="session-note" data-testid="session-source-note">{sourceNote}</span></li>, liveBadge && <li key="live">{liveBadge}</li>].filter(Boolean)}
       actions={<>
         {session.platform === 'web' && session.serverUrl && running && <ShareButton sessionId={session.id} />}
-        {link && <a className="button" href={address} target="_blank" rel="noreferrer" title="Abrir no navegador"><ExternalLink size={16} aria-hidden="true" />Abrir</a>}
+        {link && !session.remoteUrl && <a className="button" href={address} target="_blank" rel="noreferrer" title="Abrir no navegador"><ExternalLink size={16} aria-hidden="true" />Abrir</a>}
         {terminal && !uncertain
           ? <button type="button" className={failureOf(session) ? 'primary' : undefined} aria-label={`Iniciar novamente ${identity}`} disabled={rerunning} aria-busy={rerunning} onClick={rerun}>
             <Play size={iconSize.md} aria-hidden="true" />{rerunning ? 'Verificando…' : 'Iniciar novamente'}</button>

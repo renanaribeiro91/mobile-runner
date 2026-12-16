@@ -10,6 +10,7 @@ export const errorMessages = {
   DEVICE_NO_REQUESTS: 'O aparelho não fez nenhuma requisição ao computador em 60 s. Confira se ele está na mesma rede e se o app abriu; se não, use outra rede ou o cabo e inicie de novo.',
   CAPTURE_UNSUPPORTED: "Este aparelho não permite captura nem gravação pelo Runner. No navegador e no iPhone físico, capture pela própria ferramenta e anexe o arquivo.",
   DISK_SPACE_CRITICAL: "O espaço em disco está abaixo de 5 GB, então a gravação não começou: o vídeo ficaria incompleto se o disco enchesse. Libere espaço em Ajustes (Liberar espaço) e grave de novo.",
+  DISK_FULL: "O disco está cheio e o arquivo não foi salvo. Libere espaço em Ajustes (Liberar espaço) e salve de novo.",
   RECORDING_ALREADY_RUNNING: "Já existe uma gravação em andamento nesta sessão. Pare a gravação atual antes de iniciar outra.",
   RECORDING_FAILED: "A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente novamente.",
   RECORDING_NOT_RUNNING: "Não há gravação em andamento nesta sessão. Inicie uma gravação primeiro.",

@@ -42,6 +42,7 @@ const agentMessages = {
   RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
   RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',
   DISK_SPACE_CRITICAL: 'Menos de 5 GB livres: a gravação não começou, porque o vídeo ficaria incompleto se o disco enchesse. Peça à pessoa para liberar espaço em Ajustes (Liberar espaço) e chame session_record_start de novo.',
+  DISK_FULL: 'O disco está cheio e o arquivo não foi salvo. Peça à pessoa para liberar espaço em Ajustes (Liberar espaço) e tente de novo.',
   RERUN_UNAVAILABLE: 'Essa sessão não guardou as escolhas para rodar de novo. Use session_plan e session_start.',
   REQUEST_NOT_FOUND: 'Essa requisição não está mais disponível. Veja os ids em session_logs.',
   STALE_REF: 'Esse elemento não está mais na tela. Observe a tela de novo com device_observe e use as referências novas.',

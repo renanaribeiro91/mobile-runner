@@ -14,6 +14,7 @@ import { JDK_MAJORS } from '../infrastructure/toolchains.mjs';
 import { hasUnsavedWork } from '../infrastructure/git-sources.mjs';
 import { listRegisteredIds, listWorkingCopies, removeWorkingCopy } from './catalog.mjs';
 import { runnerAvds } from '../infrastructure/native/devices.mjs';
+import { shareIdenticalFiles } from '../infrastructure/share-identical-files.mjs';
 
 // Rebuildable per-session outputs; state, receipts, events, artifacts and reports are evidence and stay.
 const SESSION_OUTPUTS = ['workspace', 'workspaces', 'tool-home', 'tmp'];
@@ -97,6 +98,7 @@ const FOLDER_GROUPS = {
 };
 // Something written in the last hour may still be in use; a stray folder is one nobody touched for a while.
 const STRAY_AGE_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const sum = values => values.reduce((total, value) => total + value, 0);
 
 async function folderBytes(root, folders) { return sum(await Promise.all(folders.map(folder => sizeOf(path.join(root, folder))))); }
@@ -183,8 +185,10 @@ export async function pruneCache({ root = dataDir, groups, maxAgeDays = null, dr
     if (wanted('dependencies')) result.groups.dependencies = { bytes, freed: pruned.dependencyBytes };
   })());
   if (wanted('artifacts') || cutoff !== null) tasks.push((async () => {
+    // While a session runs, an app built in the last day may belong to an install in progress: it waits; the session's own app always stays.
+    const running = new Set(sessions.filter(session => !hasEnded(session)).map(session => session.id));
     const pruned = { bytesFreed: 0, artifactBytes: 0, artifactsPruned: 0 };
-    const [bytes] = await Promise.all([dryRun && wanted('artifacts') ? folderBytes(root, ['artifacts', 'build-cache']) : 0, pruneArtifacts(root, pruned, wanted('artifacts') ? null : cutoff, dryRun)]);
+    const [bytes] = await Promise.all([dryRun && wanted('artifacts') ? folderBytes(root, ['artifacts', 'build-cache']) : 0, pruneArtifacts(root, pruned, wanted('artifacts') ? (running.size ? Date.now() - DAY_MS : null) : cutoff, dryRun, running)]);
     result.bytesFreed += pruned.bytesFreed; result.artifactsPruned = pruned.artifactsPruned;
     if (wanted('artifacts')) result.groups.artifacts = { bytes, freed: pruned.artifactBytes };
   })());
@@ -228,10 +232,22 @@ export async function pruneCache({ root = dataDir, groups, maxAgeDays = null, dr
   return result;
 }
 
+/** The dependency caches of the same project differ by a few packages: what they hold in common is stored once, oldest cache first. @param {string} root */
+export async function shareDependencyFiles(root) {
+  const depsRoot = path.join(root, 'deps');
+  const complete = [];
+  for (const name of await readdir(depsRoot).catch(() => [])) {
+    if (name.startsWith('.') || /\.(tmp-|log)/.test(name)) continue;
+    const marker = await stat(path.join(depsRoot, name, '.complete')).catch(() => null);
+    if (marker) complete.push({ directory: path.join(depsRoot, name), at: marker.mtimeMs });
+  }
+  return shareIdenticalFiles(complete.sort((a, b) => a.at - b.at).map(item => item.directory));
+}
+
 let cleaning = null;
 /**
  * What the Runner looks after on its own: copies of stopped sessions, older apps, update leftovers and folders nobody owns any more. Never touches a running session
- * (app binaries wait until none runs) and never fails the caller: what could not be cleaned is reported to `onFailure` and retried next time.
+ * (app binaries of a running session stay) and never fails the caller: what could not be cleaned is reported to `onFailure` and retried next time.
  * @param {{ root?: string, onFailure?: (error: any) => void }} [options]
  */
 export function autoClean({ root = dataDir, onFailure = error => process.stderr.write(`Limpeza automática: ${error?.code ?? error?.message ?? error}\n`) } = {}) {
@@ -241,8 +257,9 @@ export function autoClean({ root = dataDir, onFailure = error => process.stderr.
     const idle = holding.length === 0;
     if (idle) await sweepStray(root).catch(onFailure);
     await sweepOrphanMirrors(root, new Set(holding.map(session => session.repositoryId))).catch(onFailure);
-    const result = await pruneCache({ root, groups: idle ? ['sessions', 'artifacts', 'oldVersions'] : ['sessions', 'oldVersions'] });
+    const result = await pruneCache({ root, groups: ['sessions', 'artifacts', 'oldVersions'] });
     for (const item of result.failed) onFailure(Object.assign(new Error(item.name), { code: item.code }));
+    if (idle) await shareDependencyFiles(root).catch(onFailure);
   })().catch(onFailure).finally(() => { cleaning = null; });
   return cleaning;
 }
@@ -323,8 +340,8 @@ async function unusedSince(marker, cutoff) {
 const ARTIFACT_EVIDENCE = new Set(['receipt.json', 'screen.png']);
 const readJson = async file => JSON.parse(await readFile(file, 'utf8').catch(() => 'null'));
 
-/** Keeps the newest binary per project and platform and every binary a build reuse still points at; with a cutoff, younger binaries stay too. */
-async function pruneArtifacts(root, result, cutoff = null, dryRun = false) {
+/** Keeps the newest binary per project and platform, every binary a build reuse still points at and the one of every session still running; with a cutoff, younger binaries stay too. */
+async function pruneArtifacts(root, result, cutoff = null, dryRun = false, running = new Set()) {
   const artifacts = path.join(root, 'artifacts'), cache = path.join(root, 'build-cache');
   const receipts = [];
   for (const session of await readdir(artifacts).catch(() => [])) {
@@ -345,7 +362,7 @@ async function pruneArtifacts(root, result, cutoff = null, dryRun = false) {
     else if (!dryRun) await rm(await ownedPath(cache, name, { existing: true }), { force: true });
   }
   for (const item of receipts) {
-    if (keep.has(item) || reused.has(item.receipt.file) || (cutoff !== null && Date.parse(item.receipt.builtAt) >= cutoff)) continue;
+    if (keep.has(item) || running.has(item.session) || reused.has(item.receipt.file) || (cutoff !== null && Date.parse(item.receipt.builtAt) >= cutoff)) continue;
     const directory = await ownedPath(root, `artifacts/${item.session}`, { existing: true });
     let freed = 0;
     for (const name of await readdir(directory)) {

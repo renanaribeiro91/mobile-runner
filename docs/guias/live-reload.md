@@ -117,7 +117,7 @@ Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no compu
 
 O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e não há outro caminho. Isso depende do sistema: no macOS a medição nunca aponta desvio, e no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
 
-A WebView do app fica depurável só na cópia que a sessão compila, no Android e no iPhone, e o log avisa. O observador de **Testar uma branch** também funciona em páginas com política de segurança estrita (CSP).
+A WebView do app fica depurável só na cópia que a sessão compila, em qualquer aparelho, e o log avisa. O observador de **Testar uma branch** também funciona em páginas com política de segurança estrita (CSP).
 
 ## Se der errado
 

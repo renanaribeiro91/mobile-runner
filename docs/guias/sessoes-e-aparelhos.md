@@ -85,7 +85,11 @@ Cada evento é uma linha, com hora, origem e gravidade. Erro e aviso ganham um �
 <!--/mac-->
 - **Erros**, **Avisos**, **Info** e **Depuração**: os níveis, do mais grave ao mais detalhado.
 
-Os logs de build mostram uma linha por tarefa do Gradle ou do Xcode: uma tarefa repetida vira contagem, avisos iguais ficam agrupados, o erro aparece em destaque e o tempo total vai ao fim. No iPhone, o Runner baixa o xcbeautify (licença MIT, sem Homebrew) para deixar a saída legível; sem rede, o log sai no formato normal. A saída original completa fica em `native-step-N.raw.log`, na pasta da sessão, com os segredos redigidos.
+Os logs de build mostram uma linha por tarefa do build nativo: uma tarefa repetida vira contagem, avisos iguais ficam agrupados, o erro aparece em destaque e o tempo total vai ao fim. A saída original completa fica em `native-step-N.raw.log`, na pasta da sessão, com os segredos redigidos.
+
+<!--mac-->
+No iPhone, o Runner baixa o xcbeautify (licença MIT, sem Homebrew) para deixar a saída legível; sem rede, o log sai no formato normal.
+<!--/mac-->
 
 Uma requisição respondida pelo service worker aparece uma vez, marcada **via service worker**. Mensagens repetidas do service worker viram uma linha com contagem. O registro completo fica na evidência e no MCP.
 

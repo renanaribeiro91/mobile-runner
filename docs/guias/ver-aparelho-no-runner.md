@@ -21,7 +21,7 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 <!--mac-->
 - Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
 <!--/mac-->
-- Para gravar, o disco precisa ter pelo menos 5 GB livres. O Runner confere quando você clica em **Gravar**, antes de começar.
+- Para gravar vídeo, o disco precisa ter pelo menos 5 GB livres. O Runner confere quando você clica em **Gravar**, antes de começar. **Capturar** (imagem) e **Salvar logs** só precisam de espaço para o próprio arquivo.
 
 ## Passos
 

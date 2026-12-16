@@ -96,6 +96,23 @@ test('mensagem grande demais do app derruba só a ligação do inspetor, não o 
   await link.closed;
 });
 
+test('ligação cuja página parou de responder não é entregue: é derrubada e o app é chamado de novo', async () => {
+  const registry = createAgentRegistry({ source: async () => 'agent();' });
+  const written = [];
+  registry.ring(Object.assign(new EventEmitter(), { write: chunk => written.push(chunk) }));
+  const dead = Object.assign(new EventEmitter(), { send() {}, close() {}, terminated: false, terminate() { this.terminated = true; this.emit('close'); } });
+  const first = registry.want(50);
+  registry.accept(dead);
+  assert.ok(await first);
+  await new Promise(resolve => setTimeout(resolve, 3100));
+  const fresh = Object.assign(new EventEmitter(), { send() {}, close() {}, terminate() {} });
+  const again = registry.want(6000);
+  setTimeout(() => registry.accept(fresh), 4500);
+  assert.ok(await again);
+  assert.equal(dead.terminated, true);
+  assert.equal(written.at(-1), 'data: load\n\n');
+});
+
 test('comando que a página nunca responde termina com PAGE_TIMEOUT em vez de ficar pendurado', async () => {
   const socket = Object.assign(new EventEmitter(), { sent: [], send(data) { this.sent.push(data); }, terminate() {} });
   const link = linkFromSocket(socket, 20);

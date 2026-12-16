@@ -295,10 +295,13 @@ test('limpeza automática com sessão em andamento não toca a sessão nem os ap
   const live = await session(root, '22222222-2222-4222-8222-222222222222', 'RUNNING');
   const stopped = await session(root, '11111111-1111-4111-8111-111111111111', 'STOPPED');
   await appArtifact(root, 'old', '2026-01-01'); await appArtifact(root, 'new', '2026-01-03');
+  await appArtifact(root, '22222222-2222-4222-8222-222222222222', '2026-01-02'); await appArtifact(root, 'recent', new Date(Date.now() - 3600000).toISOString());
   await leftover(root, 'Runner.app.discard-1');
   await autoClean({ root, onFailure: () => {} });
   assert.equal(await exists(path.join(live, 'workspace', 'build.out')), true);
-  assert.equal(await exists(path.join(root, 'artifacts/old/app.apk')), true);
+  assert.equal(await exists(path.join(root, 'artifacts/old/app.apk')), false, 'o app antigo de outra sessão sai mesmo com sessão rodando');
+  assert.equal(await exists(path.join(root, 'artifacts/22222222-2222-4222-8222-222222222222/app.apk')), true, 'o app da sessão que roda fica');
+  assert.equal(await exists(path.join(root, 'artifacts/recent/app.apk')), true, 'o app feito há pouco pode ser de uma instalação em andamento');
   assert.equal(await exists(path.join(stopped, 'workspace')), false);
   assert.deepEqual(await readdir(path.join(root, 'previous')), []);
 });

@@ -11,6 +11,7 @@ import { readReceipt } from './infrastructure/artifacts/collect.mjs';
 import { ownedPath } from './infrastructure/security/paths.mjs';
 import { access, appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from './infrastructure/disk-free.mjs';
+import { saveRoomError } from './domain/save-room.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSecretBridge } from './infrastructure/secret-bridge.mjs';
@@ -649,8 +650,10 @@ async function handleRequest(channel, payload, by = 'person') {
       await mkdir(directory, { recursive: true, mode: 0o700 });
       if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' }); }
       else {
-        // Recordings never take the disk below what builds and the system need.
-        if (await freeBytesOf(directory) - (payload.bytes?.byteLength ?? 0) < 5 * 1024 ** 3) throw Object.assign(new Error(), { code: 'DISK_SPACE_CRITICAL' });
+        // A video never takes the disk below what builds and the system need; a screenshot or a log file only has to fit.
+        const video = channel === 'recording.check' || ['mp4', 'webm'].includes(payload.extension);
+        const noRoom = saveRoomError({ free: await freeBytesOf(directory), bytes: payload.bytes?.byteLength ?? 0, video });
+        if (noRoom) throw Object.assign(new Error(), { code: noRoom });
         if (channel === 'recording.check') result = { ok: true };
         else {
           if (!recordingFiles.has(payload.id)) recordingFiles.set(payload.id, await newRecordingFile(payload));

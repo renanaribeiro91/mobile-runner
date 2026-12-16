@@ -8,6 +8,9 @@ import { reduxHookScript } from '../infrastructure/inspector/redux-hook.mjs';
 const unavailable = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
 /** A failure: the page should answer and did not; trying again can work. */
 const failed = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_FAILED', { reason });
+const PAGE_WHY = { PAGE_TIMEOUT: 'O app não respondeu a tempo. Abra o app de novo no aparelho e tente outra vez.', CDP_DISCONNECTED: 'O app fechou a conexão com o inspetor. Abra o app de novo no aparelho.', MESSAGE_TOO_LARGE: 'A resposta do app passou do limite de tamanho: peça menos dados.' };
+/** What a page that did not answer says, in the person's words: a protocol code never reaches the screen. @param {unknown} error @param {string} fallback */
+const whyOf = (error, fallback) => { const message = String(/** @type {Error} */ (error)?.message ?? ''); return /** @type {Record<string, string>} */ (PAGE_WHY)[message] ?? (message.slice(0, 200) || fallback); };
 const COPY_FRESH_MS = 10_000;
 const DEFAULT_PROPS = ['display', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'width', 'height', 'margin', 'padding', 'position'];
 const STORAGE_KINDS = ['local', 'session', 'cookies', 'indexeddb', 'sqlite'];
@@ -18,7 +21,7 @@ const NO_STORE = 'Este app não liga o store às ferramentas de desenvolvimento,
 async function evaluate(link, expression) {
   let answer;
   try { answer = await link.command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, timeout: 5000 }); }
-  catch (error) { throw failed(String(/** @type {Error} */ (error)?.message ?? 'A página não respondeu.').slice(0, 200)); }
+  catch (error) { throw failed(whyOf(error, 'A página não respondeu.')); }
   if (answer?.exceptionDetails) throw new RunnerError('ARGUMENT_INVALID', { reason: String(answer.exceptionDetails.exception?.description ?? answer.exceptionDetails.text ?? 'A página recusou o comando.').split('\n')[0].slice(0, 200) });
   const { result } = answer ?? {};
   if (result?.value !== undefined) return result.value;
@@ -161,7 +164,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
         return { value: await evaluate(link, expression) };
       }
       if (via === 'agent') throw unavailable(NO_DEBUGGER);
-      const command = async (/** @type {string} */ method, /** @type {object} */ params = {}) => { try { return await link.command(method, params); } catch (error) { throw failed(String(/** @type {Error} */ (error)?.message ?? 'O depurador não respondeu.').slice(0, 200)); } };
+      const command = async (/** @type {string} */ method, /** @type {object} */ params = {}) => { try { return await link.command(method, params); } catch (error) { throw failed(whyOf(error, 'O depurador não respondeu.')); } };
       // The debugger is enabled once per session and never disabled while the agent works: disabling would drop its breakpoints and resume a paused page.
       let state = debuggers.get(sessionId);
       if (!state || state.link !== link) {
@@ -235,7 +238,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
         return { at: new Date(now()).toISOString(), collected: gc, heapUsedBytes: by.JSHeapUsedSize, heapTotalBytes: by.JSHeapTotalSize, domNodes: by.Nodes, documents: by.Documents, eventListeners: by.JSEventListeners,
           layouts: by.LayoutCount, styleRecalcs: by.RecalcStyleCount, layoutSeconds: by.LayoutDuration, scriptSeconds: by.ScriptDuration, taskSeconds: by.TaskDuration };
       } catch (error) {
-        throw failed(String(/** @type {Error} */ (error)?.message ?? 'A página não respondeu às métricas.').slice(0, 200));
+        throw failed(whyOf(error, 'A página não respondeu às métricas.'));
       }
     },
 

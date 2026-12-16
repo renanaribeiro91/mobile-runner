@@ -14,10 +14,14 @@ export const AGENT_WS_PATH = '/__runner/agent/ws';
 const scriptFor = beaconUrl => `(function () {
   if (window.__runnerObserve) return;
   window.__runnerObserve = 1;
-${beaconUrl ? '' : `  // The inspector's agent loads only when the Runner rings this bell; with nobody inspecting, the cost is one idle connection.
-  if (window.EventSource && document.head) {
+${beaconUrl ? '' : `  // The inspector's agent loads only when the Runner rings this bell; with nobody inspecting, the cost is one idle connection. Only the app's own page answers: a frame inside it would take the inspector's link away from it.
+  if (window.EventSource && document.head && window.top === window) {
     var bell = new EventSource('${AGENT_BELL_PATH}');
-    bell.onmessage = function (event) { if (event.data === 'load') { var tag = document.createElement('script'); tag.src = '${AGENT_SCRIPT_PATH}'; document.head.appendChild(tag); } };
+    bell.onmessage = function (event) {
+      if (event.data !== 'load') return;
+      if (window.__runnerAgent) { window.__runnerAgent.connect(); return; }
+      var tag = document.createElement('script'); tag.src = '${AGENT_SCRIPT_PATH}'; document.head.appendChild(tag);
+    };
   }
 `}  var queue = [], timer = null, sending = false, dropped = 0, post = window.fetch ? window.fetch.bind(window) : null;
   function later(ms) { if (!timer) timer = setTimeout(flush, ms); }

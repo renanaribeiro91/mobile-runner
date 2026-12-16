@@ -78,19 +78,21 @@ No Mac, o Runner confere também o tipo do arquivo, a plataforma e as versões p
 
 ### Instalação sempre limpa
 
-Cada instalação começa do zero, no Android, no Simulador e no iPhone:
+Cada instalação começa do zero, em qualquer aparelho:
 
 - O Runner desinstala o app com a mesma identificação e instala de novo. Os dados do app no aparelho são apagados, e o log diz: “App reinstalado do zero (dados do app no aparelho apagados)”.
 - Um app de outro ambiente, com outra identificação, convive no aparelho e não é tocado.
 - Dois ambientes com a mesma identificação: o segundo substitui o primeiro, e o aviso diz qual foi substituído.
 - App da loja, ou que não é de desenvolvimento, só é removido com a sua confirmação na janela. Sem ela, nada é apagado.
 
+<!--mac-->
 ### Progresso e conexão do iPhone
 
 - O aviso mostra o andamento do envio, como **Enviando o app ao iPhone… 42%**.
 - Um envio parado pelo Wi-Fi é detectado em segundos, e o Runner tenta de novo uma vez. Se parar de novo, o aviso diz que a conexão sem fio está lenta.
 - Se o iPhone também está ligado ao cabo, o Runner usa o cabo.
 - A falha mostra uma única mensagem com a causa: aparelho bloqueado, Modo Desenvolvedor desligado, computador não confiável no aparelho, perfil de assinatura sem este iPhone, espaço insuficiente no aparelho ou conexão que caiu. O que fazer em cada caso está em [Executar no iPhone e simulador](iphone-e-simulator.md).
+<!--/mac-->
 
 ### Instalações
 
