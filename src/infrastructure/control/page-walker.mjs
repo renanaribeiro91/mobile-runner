@@ -161,9 +161,16 @@ export function pageWalker(request) {
     return { screen: { w: px(width), h: px(height), scale: dpr, orientation: width > height ? 'landscape' : 'portrait' }, nodes: roots, loading: document.readyState !== 'complete', url: location.href };
   }
 
+  // Up the tree the way the screen composes it: a slotted child belongs to its slot, a shadow root to its host.
   function composedContains(outer, inner) {
-    for (let node = inner; node; node = node.parentNode || node.host) if (node === outer) return true;
+    for (let node = inner; node; node = node.assignedSlot || node.parentNode || node.host) if (node === outer) return true;
     return false;
+  }
+  // The element really on top at a point, through every shadow root on the way down.
+  function topmostAt(doc, x, y) {
+    let hit = doc.elementFromPoint(x, y);
+    while (hit && hit.shadowRoot) { const inner = hit.shadowRoot.elementFromPoint(x, y); if (!inner || inner === hit) break; hit = inner; }
+    return hit;
   }
   function frame() {
     return new Promise((resolve) => { let done = false; const finish = () => { if (!done) { done = true; resolve(); } }; requestAnimationFrame(finish); setTimeout(finish, 50); });
@@ -185,12 +192,17 @@ export function pageWalker(request) {
     if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') return { error: 'DISABLED' };
     try { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); } catch (_e) { el.scrollIntoView({ block: 'center', inline: 'center' }); }
     await settled(el);
-    const rect = el.getBoundingClientRect();
-    if (!rect.width || !rect.height || getComputedStyle(el).visibility === 'hidden') return { error: 'HIDDEN' };
-    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-    const root = el.getRootNode();
-    const hit = root.elementFromPoint ? root.elementFromPoint(cx, cy) : null;
-    if (!hit || !composedContains(el, hit)) return { error: 'COVERED' };
+    // A loading or toast overlay goes away by itself: what covers the element is waited out for a moment before the tap is refused.
+    let rect, cx, cy;
+    for (const end = Date.now() + 3000; ;) {
+      rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height || getComputedStyle(el).visibility === 'hidden') return { error: 'HIDDEN' };
+      cx = rect.left + rect.width / 2; cy = rect.top + rect.height / 2;
+      const hit = topmostAt(el.ownerDocument, cx, cy);
+      if (hit && composedContains(el, hit)) break;
+      if (Date.now() >= end) return { error: 'COVERED' };
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
     const offset = offsetOf(el.ownerDocument.defaultView);
     return { x: cx + offset.x, y: cy + offset.y, rect: { x: rect.left + offset.x, y: rect.top + offset.y, w: rect.width, h: rect.height }, dpr: window.devicePixelRatio || 1,
       viewport: { w: window.innerWidth, h: window.innerHeight } };

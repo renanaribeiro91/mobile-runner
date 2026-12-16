@@ -138,14 +138,14 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     return entry;
   }
 
-  async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by) {
+  async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by, /** @type {any} */ failure) {
     if (!log || !CHANGING.has(op) || by === 'person') return;
     const target = entry ? { ref: entry.ref, ...(entry.role ? { role: entry.role } : {}), ...(entry.name ? { label: entry.name } : {}), rect: entry.rect } : undefined;
     const page = op === 'navigate' && typeof args.url === 'string' ? safeUrl(args.url) : null;
     const screen = lastScreen ? { w: lastScreen.w, h: lastScreen.h } : undefined;
     const extra = { direction: args.direction, key: args.key, url: args.url, at: !entry };
     await log({ channel: 'activity', severity: ok ? 'info' : 'warn', message: activityText(op, entry, extra), ts: new Date(now()).toISOString(),
-      detail: { verb: op, ...(target ? { target } : {}), ...(!entry && args.at ? { at: { x: args.at.x, y: args.at.y } } : {}), ...(screen ? { screen } : {}), ...(page ? { url: page.url } : {}), ok, ms: Math.max(0, Math.round(now() - started)) } }).catch(() => {});
+      detail: { verb: op, ...(target ? { target } : {}), ...(!entry && args.at ? { at: { x: args.at.x, y: args.at.y } } : {}), ...(screen ? { screen } : {}), ...(page ? { url: page.url } : {}), ok, ...(failure?.code ? { code: failure.code, ...(typeof failure.details?.reason === 'string' ? { reason: failure.details.reason } : {}) } : {}), ms: Math.max(0, Math.round(now() - started)) } }).catch(() => {});
   }
 
   async function scrollUntil(/** @type {any} */ adapter, /** @type {any} */ entry, /** @type {any} */ args) {
@@ -216,7 +216,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         await record(op, args, entry, true, started, by);
         return { ok: true, resumo: activityText(op, entry, words), ...(after && (after.signature !== before?.signature || !TEXT_OPS.has(op)) ? { mudou: after.signature !== before?.signature } : {}), obs: table.obs, ...extra };
       } catch (error) {
-        await record(op, args, entry, false, started, by);
+        await record(op, args, entry, false, started, by, error);
         throw error;
       }
     });
