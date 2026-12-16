@@ -1,5 +1,5 @@
 ### Novidades
-- Runner Copiloto, opcional na aba Agentes: agente do Claude que investiga, testa, corrige e só diz pronto com prova do Runner. Instala, remove e se atualiza com o Runner.
+- Runner Copiloto na aba Agentes: agente opcional do Claude que investiga, testa e corrige, e só diz pronto com prova do Runner.
 
 ### Correções
 - MCP entende o pedido de primeira: palavras como "sessão" não atrapalham o nome do projeto e a plataforma pedida desempata nomes parecidos.
