@@ -1,17 +1,19 @@
-const callbacks = new Set<() => void>();
+type Watched = 'android' | 'ios';
+const callbacks = new Map<() => void, string>();
 let stopListening: (() => void) | undefined;
 
-/** Tells the screen when a device is plugged in or out; the core watches only while some screen asks. @returns the way to stop asking */
-export function watchDevices(callback: () => void) {
-  callbacks.add(callback);
-  if (callbacks.size === 1) {
-    stopListening = window.runner.on(message => { if (message.event === 'devices.changed') for (const item of callbacks) item(); });
-    void window.runner.invoke('devices.watch', { on: true }).catch(() => {});
-  }
+/** The platforms some open screen lists devices for: the core watches those and nothing else. */
+const wanted = () => [...new Set([...callbacks.values()].filter((platform): platform is Watched => platform === 'android' || platform === 'ios'))];
+const tell = () => { void window.runner.invoke('devices.watch', { on: wanted().length > 0, platforms: wanted() }).catch(() => {}); };
+
+/** Tells the screen when a device of its platform is plugged in or out; the core watches only while some screen asks, and only for the platforms asked. @returns the way to stop asking */
+export function watchDevices(callback: () => void, platform: string) {
+  callbacks.set(callback, platform);
+  if (callbacks.size === 1) stopListening = window.runner.on(message => { if (message.event === 'devices.changed') for (const item of callbacks.keys()) item(); });
+  tell();
   return () => {
     callbacks.delete(callback);
-    if (callbacks.size) return;
-    stopListening?.(); stopListening = undefined;
-    void window.runner.invoke('devices.watch', { on: false }).catch(() => {});
+    if (!callbacks.size) { stopListening?.(); stopListening = undefined; }
+    tell();
   };
 }

@@ -216,8 +216,10 @@ app.whenReady().then(async () => {
     if (channel === 'agents.grant') return agentAccess.grant(payload.id);
     if (channel === 'devices.watch') {
       // The screens that list devices are told when a phone is plugged in or out; nothing watches while none is open.
-      if (payload.on) stopDevicesWatch ??= deviceWatch.subscribe(() => toRenderer({ event: 'devices.changed' }));
-      else { stopDevicesWatch?.(); stopDevicesWatch = undefined; }
+      // The new subscription is made before the old one is let go, so a screen that only changes platform does not stop the watching in between.
+      const previous = stopDevicesWatch;
+      stopDevicesWatch = payload.on ? deviceWatch.subscribe(() => toRenderer({ event: 'devices.changed' }), payload.platforms ?? ['android', 'ios']) : undefined;
+      previous?.();
       return { watching: payload.on };
     }
     if (channel === 'agents.watch') {

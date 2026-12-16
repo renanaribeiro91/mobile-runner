@@ -11,6 +11,7 @@ import { resolveBinary } from '../process/resolve-binary.mjs';
 import { installWebDriverAgent, WDA_VERSION } from '../toolchain-install.mjs';
 import { managedWdaDir } from '../toolchains.mjs';
 import { createWdaClient } from './wda-client.mjs';
+import { childRegistry } from '../process/child-registry.mjs';
 import { deviceAvailability, iosDeviceFailure } from '../native/device-failures.mjs';
 
 /** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
@@ -35,8 +36,10 @@ const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira
 const LOOPBACK = '127.0.0.1';
 
 /** One `xcodebuild` or `xcrun` run: the process (own group, no shell) and the last lines it printed. */
-export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof spawn }} */ options) {
+export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof spawn, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> } }} */ options) {
   const child = options.spawnImpl(file, args, { shell: false, detached: true, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // The group outlives this process only if it is killed: the next start finds it recorded and ends it.
+  if (options.registry) { void options.registry.remember(child.pid); child.once('close', () => { void options.registry.forget(child.pid); }); }
   /** @type {string[]} */
   const tail = [];
   let partial = '';
@@ -98,9 +101,9 @@ const builds = new Map();
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
- *   clientOf?: typeof createWdaClient, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
+ *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
  */
-export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient,
+export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, now = Date.now, onAutomation, terminateOnDevice }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
@@ -159,7 +162,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
             ? ['-destination', `id=${device.hardwareUdid}`, ...common, '-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration', 'CODE_SIGN_STYLE=Automatic',
               `DEVELOPMENT_TEAM=${device.team}`, `PRODUCT_BUNDLE_IDENTIFIER=${device.bundleId}`, ...tail]
             : ['-destination', 'generic/platform=iOS Simulator', ...common, 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=', ...tail])];
-        const run = runLogged(program, args, { env, idleMs: buildIdleMs, spawnImpl });
+        const run = runLogged(program, args, { env, idleMs: buildIdleMs, spawnImpl, registry });
         const code = await run.done, lines = run.tail();
         const text = lines.join('\n');
         if (/license|first launch|agree/i.test(text) && code !== 0) throw new RunnerError('NATIVE_XCODE_FIRST_LAUNCH');
@@ -186,7 +189,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
     screenPort = forwardedScreen?.port ?? mjpegPort;
     const run = runLogged(program, ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${device?.hardwareUdid ?? udid}`],
-      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? {} : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl });
+      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? {} : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry });
     const client = clientOf({ port: forwarded?.port ?? port });
     let exited = false;
     const [mine, mineScreen] = [forwarded, forwardedScreen];

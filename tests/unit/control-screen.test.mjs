@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startControlScreen } from '../../src/application/control-screen.mjs';
-import { CONTROL_PREPARE_MS } from '../../src/domain/device-states.mjs';
 
 const pending = reason => Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { pending: true, reason } });
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -20,21 +19,15 @@ for (const device of ['Simulador do iPhone', 'iPhone físico']) {
     assert.deepEqual(streams, ['http://x', 'stop']);
   });
 
-  test(`${device}: sem resposta no prazo a tela termina com o motivo e a causa, em vez de esperar para sempre`, async () => {
-    let at = 0;
+  test(`${device}: segue esperando enquanto o agente abre, sem prazo próprio, e termina com a causa quando ele falha`, async () => {
+    let calls = 0;
     const frames = [];
-    startControlScreen({ source: async () => { throw pending('o agente está abrindo'); }, stream: () => ({ stop() {} }), emit: frame => frames.push(frame),
-      wait: async () => { at += CONTROL_PREPARE_MS; }, now: () => at });
-    await flush(); await flush(); await flush();
-    assert.deepEqual(frames.at(-1), { kind: 'end', reason: 'CONTROL_NOT_READY', detail: 'o agente está abrindo' });
+    startControlScreen({ source: async () => { calls += 1; if (calls > 50) throw Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { reason: 'o agente não abriu em 120 s' } }); throw pending('o agente está abrindo'); },
+      stream: () => ({ stop() {} }), emit: frame => frames.push(frame), wait: async () => {} });
+    for (let i = 0; i < 60; i += 1) await flush();
+    assert.equal(frames.filter(frame => frame.kind === 'wait').length, 50);
+    assert.deepEqual(frames.at(-1), { kind: 'end', reason: 'WDA_UNAVAILABLE', detail: 'o agente não abriu em 120 s' });
     assert.equal(frames.filter(frame => frame.kind === 'end').length, 1);
-  });
-
-  test(`${device}: fonte que nunca responde também termina no prazo, com um só fim`, async () => {
-    const frames = [];
-    startControlScreen({ source: () => new Promise(() => {}), stream: () => ({ stop() {} }), emit: frame => frames.push(frame), prepareMs: 20 });
-    await new Promise(resolve => setTimeout(resolve, 60));
-    assert.deepEqual(frames, [{ kind: 'end', reason: 'CONTROL_NOT_READY', detail: undefined }]);
   });
 
   test(`${device}: uma falha de verdade termina na hora com o código dela`, async () => {

@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../domain/errors.mjs';
 import { createApprovals } from './approvals.mjs';
-import { CONTROL_PREPARE_MS, PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
+import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
 
@@ -36,9 +36,9 @@ const unsupported = (/** @type {string} */ reason) => new RunnerError('OPERATION
  * An adapter is `{ [op](entry, args), observe(options) → { screen, nodes, loading? }, unsupported?, degraded?, state?(), url?() }`; `entry` is what the last observation recorded for `args.ref`.
  * `operations` changes the device's own state: `{ via, appId?, [kind.op]: { run(params), degraded? } | { unsupported } }`.
  * A destructive op waits for the person: `ask({ id, op, app })` tells the window, `grant(id)` is their yes (the code the agent repeats the op with) and `deny(id)` the no.
- * @param {{ native?: any, web?: any, operations?: any, log?: (event: any) => Promise<any>, ask?: (request: { id: string, op: string, app?: string }) => void, platform?: string, prepareMs?: number, now?: () => number, sleep?: (ms: number) => Promise<void>, newToken?: () => string }} deps
+ * @param {{ native?: any, web?: any, operations?: any, log?: (event: any) => Promise<any>, ask?: (request: { id: string, op: string, app?: string }) => void, platform?: string, now?: () => number, sleep?: (ms: number) => Promise<void>, newToken?: () => string }} deps
  */
-export function createDeviceControl({ native, web, operations, log, ask, platform = web && !native ? 'web' : 'device', prepareMs = CONTROL_PREPARE_MS, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), newToken = randomUUID }) {
+export function createDeviceControl({ native, web, operations, log, ask, platform = web && !native ? 'web' : 'device', now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), newToken = randomUUID }) {
   const adapters = { native, web };
   const table = createRefTable();
   /** @type {Promise<unknown>} */
@@ -46,8 +46,6 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   const approvals = createApprovals({ ask, now, newToken });
   /** @type {{ w: number, h: number } | undefined} */
   let lastScreen;
-  /** @type {number | undefined} */
-  let preparingSince;
 
   const enqueue = (/** @type {() => Promise<any>} */ work) => {
     const run = queue.then(work, work);
@@ -77,11 +75,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       changes[key] = typeof entry?.run === 'function' ? { via: operations.via, ...(entry.degraded ? { degraded: true, reason: entry.degraded } : {}) }
         : { via: null, reason: entry?.unsupported ?? 'Nenhuma das fontes desta sessão implementa esta operação.' };
     }
-    let state = present().map(([, adapter]) => adapter.state?.()).find(Boolean) ?? 'ready';
-    if (state === 'preparing') {
-      preparingSince ??= now();
-      if (now() - preparingSince >= prepareMs) state = 'failed';
-    } else preparingSince = undefined;
+    const state = present().map(([, adapter]) => adapter.state?.()).find(Boolean) ?? 'ready';
     const mode = present().map(([, adapter]) => adapter.mode?.()).find(Boolean);
     const fallback = present().map(([, adapter]) => adapter.fallback?.()).find(Boolean);
     const problem = PROBLEM_STATES.has(state);

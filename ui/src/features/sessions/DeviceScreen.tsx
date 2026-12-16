@@ -167,7 +167,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
       }
     });
     setStatus('connecting'); setProblem(''); setWaiting('');
-    window.runner.invoke('device.stream', { sessionId, action: 'start' }).catch(error => {
+    window.runner.invoke('device.stream', { sessionId, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });

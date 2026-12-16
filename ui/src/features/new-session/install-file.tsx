@@ -44,7 +44,7 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
       return list;
     } catch { setDevices([]); setListFailed(true); return []; }
   }, [platform]);
-  useEffect(() => (file && platformOf(file) === platform ? watchDevices(() => { void readDevices(); }) : undefined), [file, platform, readDevices]);
+  useEffect(() => (file && platformOf(file) === platform ? watchDevices(() => { void readDevices(); }, platform) : undefined), [file, platform, readDevices]);
   // A file belongs to one platform: choosing another starts clean.
 // biome-ignore lint/correctness/useExhaustiveDependencies: só a troca de plataforma recomeça; `choose` lê o estado da vez.
   useEffect(() => {

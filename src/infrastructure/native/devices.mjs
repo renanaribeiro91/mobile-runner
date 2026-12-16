@@ -17,6 +17,7 @@ import { androidInstallFailure, androidProfileInstallRefused, iosDeviceFailure }
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../process/idle-deadline.mjs';
 import { runIdle } from '../process/run-idle.mjs';
 import { killTree } from '../process/kill-tree.mjs';
+import { childRegistry } from '../process/child-registry.mjs';
 
 const exec = promisify(execFile);
 const run = async (file, args, timeout = 30000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
@@ -406,6 +407,9 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
       { detached: true, stdio: 'ignore', shell: false, env: { ...process.env, ANDROID_SDK_ROOT: target.sdk, ANDROID_HOME: target.sdk } });
     let launchError = false, ours;
     child.once('error', () => { launchError = true; });
+    // Recorded while it runs: a Runner that dies before turning it off finds it at its next start and ends it.
+    void childRegistry.remember(child.pid);
+    child.once('exit', () => { void childRegistry.forget(child.pid); });
     child.unref();
     const patience = bootPatience(idleMs);
     try {
@@ -730,6 +734,38 @@ export async function stillRunning(platform, device, appId, ctl = devicectl) {
   return simulatorAppRunning(listing, appId);
 }
 
+/** Where an iPhone app's executable lives: it does not change while the app stays installed, so it is asked once. @type {Map<string, string>} */
+const appUrls = new Map();
+
+/**
+ * The status of an app on a physical iPhone with one CoreDevice call per reading (its running processes). Only a reading that failed asks anything else:
+ * whether the iPhone is still reachable, which is what tells 'DEVICE_LOST' from a call that merely did not answer.
+ */
+export function physicalAppStatus(device, appId, ctl = devicectl) {
+  const key = `${coreDeviceId(device)}/${appId}`;
+  if (!asking.has(key)) asking.set(key, readPhysicalAppStatus(device, appId, ctl).finally(() => asking.delete(key)));
+  return asking.get(key);
+}
+/** The reading in progress per app: whoever asks while one runs gets its answer, so a device never has two readings at once. @type {Map<string, Promise<any>>} */
+const asking = new Map();
+async function readPhysicalAppStatus(device, appId, ctl) {
+  const id = coreDeviceId(device), key = `${id}/${appId}`;
+  try {
+    let url = appUrls.get(key);
+    if (!url) {
+      url = (await ctl(['device', 'info', 'apps', '--device', id, '--bundle-id', appId])).apps?.[0]?.url;
+      if (url) appUrls.set(key, url);
+    }
+    const { runningProcesses = [] } = await ctl(['device', 'info', 'processes', '--device', id]);
+    return url && runningProcesses.some(process => process.executable?.startsWith(url)) ? 'OPEN' : 'CLOSED';
+  } catch {
+    const listed = await ctl(['list', 'devices']).catch(() => null);
+    if (!listed) return undefined;
+    const found = (listed.devices ?? []).find(item => item.identifier === id);
+    return !found || found.connectionProperties?.tunnelState === 'unavailable' ? 'DEVICE_LOST' : undefined;
+  }
+}
+
 /**
  * What the device says about the app right now, with the same rule on every platform: 'DEVICE_LOST' when the device is not reachable (adb does not list it as ready,
  * the Simulator is not booted, the iPhone is not listed or devicectl calls it unavailable), else 'OPEN' or 'CLOSED' from `stillRunning`.
@@ -743,10 +779,7 @@ export async function appStatus(platform, device, appId, { ctl = devicectl, read
     if (listing === null) return undefined;
     reachable = parseAdbDevices(listing).some(item => item.id === device && item.state === 'device');
   } else if (isPhysicalIos(device)) {
-    const listed = await ctl(['list', 'devices']).catch(() => null);
-    if (!listed) return undefined;
-    const found = (listed.devices ?? []).find(item => item.identifier === coreDeviceId(device));
-    reachable = Boolean(found) && found.connectionProperties?.tunnelState !== 'unavailable';
+    return physicalAppStatus(device, appId, ctl);
   } else {
     const listing = await read(await xcrun(), ['simctl', 'list', 'devices', '--json', device], 10000).catch(() => null);
     if (listing === null) return undefined;

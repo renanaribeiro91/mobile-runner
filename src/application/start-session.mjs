@@ -265,6 +265,8 @@ export function createSessionCoordinator({
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
   devices = { appStatus, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
+  // The device control starts preparing as soon as the device is known, while the app still builds and installs.
+  prepareControl = () => {},
 } = {}) {
   const sessions = new Map();
   // A linked project starts like any session (plan, then start) unless the host lists and announces it itself.
@@ -983,6 +985,7 @@ export function createSessionCoordinator({
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
     requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
     let liveTarget = !entry.install ? await ensureDevice(entry, intent, signal) : null;
+    if (liveTarget) prepareControl(entry.id, intent.platform, liveTarget.id);
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
@@ -1049,6 +1052,7 @@ export function createSessionCoordinator({
         : intent.platform === 'ios' ? 'Preparando o simulador (liga o aparelho virtual se estiver desligado).'
           : 'Preparando o aparelho Android (liga o emulador se estiver desligado).');
       const target = liveTarget ?? await ensureDevice(entry, intent, signal);
+      if (!entry.install) prepareControl(entry.id, intent.platform, target.id);
       if (entry.install) assertInstallable(await packageReader(receipt.file), await devices.deviceFacts(intent.platform, target.id));
       const onLocked = once(() => phase(entry, 'DEVICE_LOCKED', `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn'));
       if (entry.install) {

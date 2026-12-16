@@ -33,17 +33,8 @@ test('o monitor para quando a sessão deixa de rodar e quando é parado', async 
   monitor.stop();
 });
 
-const iphone = 'iphone:CORE-1';
-const listed = tunnelState => async () => ({ devices: [{ identifier: 'CORE-1', connectionProperties: { tunnelState } }] });
-
 test('a mesma regra em iPhone, Simulador e Android: aparelho inalcançável é "DEVICE_LOST", app parado é "CLOSED", nada perguntado é indefinido', async () => {
   const open = async () => true, closed = async () => false;
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: listed('connected'), running: open }), 'OPEN');
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: listed('disconnected'), running: closed }), 'CLOSED');
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: listed('unavailable'), running: open }), 'DEVICE_LOST');
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: async () => ({ devices: [] }), running: open }), 'DEVICE_LOST');
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: async () => { throw new Error('devicectl'); }, running: open }), undefined);
-  assert.equal(await appStatus('ios', iphone, 'a.b', { ctl: listed('connected'), running: async () => undefined }), undefined);
   const sims = state => async () => JSON.stringify({ devices: { 'iOS-27': [{ udid: 'SIM-1', state }] } });
   assert.equal(await appStatus('ios', 'SIM-1', 'a.b', { read: sims('Booted'), running: closed }), 'CLOSED');
   assert.equal(await appStatus('ios', 'SIM-1', 'a.b', { read: sims('Shutdown'), running: open }), 'DEVICE_LOST');
@@ -65,4 +56,36 @@ test('sem mudança o monitor pergunta cada vez mais devagar, até 2 vezes o ritm
   for (let turn = 0; turn < 20; turn++) await wait();
   monitor.stop();
   assert.deepEqual(pauses.slice(0, 7), [100, 150, 200, 200, 200, 200, 100]);
+});
+
+test('an iPhone app reading is one CoreDevice call, asks where the app lives once and never overlaps', async () => {
+  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const calls = [];
+  let busy = 0, peak = 0;
+  const ctl = async args => {
+    calls.push(args[1] === 'devices' ? 'list' : args[2]); busy += 1; peak = Math.max(peak, busy);
+    await new Promise(resolve => setTimeout(resolve, 5)); busy -= 1;
+    if (args[2] === 'apps') return { apps: [{ url: 'file:///private/App.app/' }] };
+    return { runningProcesses: [{ executable: 'file:///private/App.app/App' }] };
+  };
+  const device = 'iphone:AAAA-1';
+  const [first, second] = await Promise.all([physicalAppStatus(device, 'com.acme.once', ctl), physicalAppStatus(device, 'com.acme.once', ctl)]);
+  assert.deepEqual([first, second], ['OPEN', 'OPEN']);
+  assert.equal(peak, 1);
+  calls.length = 0;
+  assert.equal(await physicalAppStatus(device, 'com.acme.once', ctl), 'OPEN');
+  assert.deepEqual(calls, ['processes']);
+});
+
+test('an iPhone reading that fails asks reachability: unreachable is DEVICE_LOST, a silent call is no change', async () => {
+  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const failing = listing => async args => { if (args[1] === 'devices') return listing; throw new Error('busy'); };
+  assert.equal(await physicalAppStatus('iphone:BBBB-2', 'com.acme.lost', failing({ devices: [{ identifier: 'BBBB-2', connectionProperties: { tunnelState: 'unavailable' } }] })), 'DEVICE_LOST');
+  assert.equal(await physicalAppStatus('iphone:BBBB-2', 'com.acme.lost', failing({ devices: [{ identifier: 'BBBB-2', connectionProperties: { tunnelState: 'connected' } }] })), undefined);
+});
+
+test('an iPhone whose processes do not include the app reads CLOSED', async () => {
+  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const ctl = async args => args[2] === 'apps' ? { apps: [{ url: 'file:///private/Gone.app/' }] } : { runningProcesses: [{ executable: 'file:///other' }] };
+  assert.equal(await physicalAppStatus('iphone:CCCC-3', 'com.acme.gone', ctl), 'CLOSED');
 });

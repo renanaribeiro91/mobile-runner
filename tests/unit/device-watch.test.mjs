@@ -22,24 +22,32 @@ test('o fluxo do adb vem em pedaços: cada mensagem é a lista inteira, mesmo co
   assert.deepEqual(lists, [[{ serial: 'R58M123', state: 'device' }, { serial: 'XM1', state: 'unauthorized' }], []]);
 });
 
-test('o adb reabre com espera crescente quando termina sem entregar nada, volta ao início depois de uma lista, e parar mata o processo e cancela a reabertura', async () => {
-  const children = []; const lists = []; const scheduled = [];
+test('o adb é ouvido pelo socket do servidor (sem processo), reabre com espera crescente, volta ao início depois de uma lista e parar fecha o socket e cancela a reabertura', async () => {
+  const sockets = []; const lists = []; const scheduled = []; const started = [];
+  const fakeSocket = () => { const socket = new EventEmitter(); socket.written = []; socket.write = text => socket.written.push(text); socket.destroy = () => { socket.destroyed = true; socket.emit('close'); }; return socket; };
   const timers = { set: (fn, ms) => { scheduled.push({ fn, ms }); return scheduled.at(-1); }, clear: timer => { timer.cleared = true; } };
-  const watcher = watchAdb({ adb: async () => '/sdk/adb', onList: list => lists.push(list), timers, spawnImpl: (file, args) => { assert.deepEqual([file, args], ['/sdk/adb', ['track-devices']]); const child = fakeChild(); children.push(child); return child; } });
+  const watcher = watchAdb({ adb: async () => '/sdk/adb', onList: list => lists.push(list), timers,
+    connect: options => { assert.deepEqual(options, { host: '127.0.0.1', port: 5037 }); const socket = fakeSocket(); sockets.push(socket); return socket; },
+    spawnImpl: (file, args) => { started.push([file, args]); return new EventEmitter(); } });
   await wait(5);
-  children[0].emit('close');
+  sockets[0].emit('connect');
+  assert.deepEqual(sockets[0].written, ['0012host:track-devices']);
+  const refused = Object.assign(new Error('refused'), { code: 'ECONNREFUSED' });
+  sockets[0].emit('error', refused); sockets[0].emit('close');
+  assert.deepEqual(started, [['/sdk/adb', ['start-server']]]);
   scheduled[0].fn(); await wait(5);
-  children[1].emit('close');
+  sockets[1].emit('close');
   assert.deepEqual(scheduled.map(item => item.ms), [1000, 2000]);
   scheduled[1].fn(); await wait(5);
-  children[2].stdout.emit('data', Buffer.from(frame('A1\tdevice\n')));
+  sockets[2].emit('data', Buffer.from('OKAY' + frame('A1\tdevice\n').slice(0, 5)));
+  sockets[2].emit('data', Buffer.from(frame('A1\tdevice\n').slice(5)));
   assert.deepEqual(lists.at(-1), [{ serial: 'A1', state: 'device' }]);
-  children[2].emit('close');
+  sockets[2].emit('close');
   assert.equal(scheduled[2].ms, 1000);
   watcher.stop();
   assert.equal(scheduled[2].cleared, true);
   scheduled[2].fn(); await wait(5);
-  assert.equal(children.length, 3);
+  assert.equal(sockets.length, 3);
 });
 
 test('usbmuxd avisa cada iPhone que entra e sai, sem ninguém perguntar', async t => {
@@ -257,4 +265,26 @@ test('parar e ligar de novo durante uma leitura lenta não deixa duas correntes 
   // Uma corrente só (a da nova geração): leituras em ~50, ~150 e ~250 ms (+ a imediata do novo início); duas correntes dariam o dobro.
   assert.ok(perChain <= 6, `leituras: ${perChain}`);
   stop();
+});
+
+test('a tela de uma plataforma só observa essa plataforma: Android não lê iOS e iOS não abre o adb', async () => {
+  const spawned = [];
+  const watch = createDeviceWatch({ platform: 'darwin', adb: async () => '/sdk/adb', settleMs: 5, slowMs: 60_000,
+    iphones: async () => { spawned.push('devicectl'); return []; }, simulators: async () => { spawned.push('simctl'); return []; }, identity: async () => null,
+    androidWatch: () => { spawned.push('adb'); return { stop() {} }; }, usbmuxWatch: () => { spawned.push('usbmux'); return { stop() {} }; } });
+  const stopAndroid = watch.subscribe(() => {}, ['android']);
+  await wait(20);
+  assert.deepEqual(spawned, ['adb']);
+  await watch.refresh();
+  assert.deepEqual(spawned, ['adb']);
+  stopAndroid();
+  spawned.length = 0;
+  const stopIos = watch.subscribe(() => {}, ['ios']);
+  await wait(20);
+  assert.deepEqual(spawned.sort(), ['devicectl', 'simctl', 'usbmux']);
+  stopIos();
+  assert.equal(watch.watching(), false);
+  spawned.length = 0;
+  await watch.refresh();
+  assert.deepEqual(spawned, []);
 });

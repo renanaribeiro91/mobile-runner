@@ -27,6 +27,7 @@ import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes
 import { filterLogs, isFiltered, summarizeLogs } from './application/log-query.mjs';
 import { dataDir } from './infrastructure/paths.mjs';
 import { createSessionCoordinator } from './application/start-session.mjs';
+import { childRegistry } from './infrastructure/process/child-registry.mjs';
 import { navigatePage, readPage } from './application/page-navigation.mjs';
 import { currentLocation } from './application/device-location.mjs';
 import { createShares } from './application/share.mjs';
@@ -111,7 +112,15 @@ const installers = {
 // A project a session links is started like any other session, so it is listed and announces its changes.
 const inspectorDir = fileURLToPath(new URL('../dist/inspector/', import.meta.url));
 const confirmReplace = (request, signal) => actionApprovals.confirm({ op: 'replace_app', app: request.appId, device: request.deviceName ?? request.device, source: request.source }, { signal });
-const coordinator = createSessionCoordinator({ secretBridge, confirmReplace, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
+const coordinator = createSessionCoordinator({ secretBridge, confirmReplace,
+  prepareControl: (sessionId, platform, device) => {
+    if (preparedWda.has(sessionId) || preparedInjectors.has(sessionId) || controls.peek(sessionId)) return;
+    if (platform === 'android') { const injector = androidInjector(device); preparedInjectors.set(sessionId, injector); void injector.warm(); return; }
+    if (platform !== 'ios') return;
+    const wda = isPhysicalIos(device) ? physicalWda(sessionId, device) : simulatorWda(device);
+    preparedWda.set(sessionId, wda);
+    wda.warm();
+  }, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
     const report = await planSessionIntent(intent);
     if (report.status !== 'READY') throw Object.assign(new Error(), { code: report.items.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY' });
@@ -129,6 +138,16 @@ const watchProject = async repositoryId => {
   if (!repositoryId || projectWatch.has(repositoryId)) return;
   const registered = await findRepository(dataDir, repositoryId, { optional: true }).catch(() => null);
   if (registered) await projectWatch.add(registered.id, registered.checkoutPath, path.join(registered.manifest?.packageRoot ?? '.', PROJECT_CONTRACT_FILE));
+};
+// The device control a session starts preparing as soon as its device is known, while the app still builds: the iPhone's WebDriverAgent or the Android touch server. The controller adopts it when it opens.
+const preparedWda = new Map();
+const preparedInjectors = new Map();
+const wdaOf = (sessionId, create) => { const held = preparedWda.get(sessionId); preparedWda.delete(sessionId); return held ?? create(); };
+const injectorOf = (sessionId, device) => { const held = preparedInjectors.get(sessionId); preparedInjectors.delete(sessionId); return held ?? androidInjector(device); };
+const androidInjector = device => createTouchInjector({ device, adb: () => androidTool('adb'), exec: adbRunner(device) });
+const releasePrepared = sessionId => {
+  const held = [preparedWda, preparedInjectors].map(prepared => { const one = prepared.get(sessionId); prepared.delete(sessionId); return one; }).filter(Boolean);
+  return held.length ? Promise.all(held.map(one => one.stop())) : undefined;
 };
 // What the agent sees and does on a live session's device; one queue and one set of element refs per session.
 const controls = createControlRegistry({ open: sessionId => {
@@ -204,7 +223,7 @@ function androidAdapters(sessionId, device, appId) {
   } });
   const adb = adbRunner(device);
   // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
-  const injector = createTouchInjector({ device, adb: () => androidTool('adb'), exec: adb });
+  const injector = injectorOf(sessionId, device);
   const input = createAndroidInput({ injector, sleep: delay, fallback: action => sendInput('android', device, action),
     report: reason => void noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `O toque rápido não está disponível neste aparelho (${reason}); o Runner usa o toque comum do Android, mais lento.`) });
   void injector.warm();
@@ -213,7 +232,7 @@ function androidAdapters(sessionId, device, appId) {
 }
 // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
 function iosSimulatorAdapters(sessionId, device, appId) {
-  const wda = createWdaManager({ udid: device });
+  const wda = wdaOf(sessionId, () => simulatorWda(device));
   wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
@@ -223,13 +242,15 @@ function iosSimulatorAdapters(sessionId, device, appId) {
   return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen() };
 }
 // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
-function physicalIosAdapters(sessionId, device, appId) {
-  const wda = createWdaManager({ udid: device, device: async () => {
+const simulatorWda = device => createWdaManager({ udid: device });
+const physicalWda = (sessionId, device) => createWdaManager({ udid: device, device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
       forward: port => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }), network: () => openNetworkPort({ hostname: hardware.hostname, port, extra: () => coordinator.peersOf(sessionId) }) }) }) };
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
+function physicalIosAdapters(sessionId, device, appId) {
+  const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
   wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
@@ -262,7 +283,7 @@ let updateState = { step: 'idle' };
 const sortedKey = list => [...list].sort().join(',');
 /** The name the window shows for a project, read without failing: a broken registration is still named, by its id. */
 const projectName = async id => (await listRepositories(dataDir, { withBroken: true }).catch(() => [])).find(entry => entry.id === id)?.manifest?.displayName ?? id;
-const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf }).catch(() => null); })
+const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await childRegistry.reap(); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf }).catch(() => null); })
   .then(() => null, error => error);
 const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : fallback;
 // The window learns the core is usable again (first start or after a crash restart).
@@ -325,6 +346,7 @@ const estimateCache = groups => {
 const emitSession = payload => {
   estimates.clear();
   if (payload?.state === 'STOPPED') void cleanAutomatically();
+  if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) void releasePrepared(payload.id)?.catch(() => {});
   if (payload?.state && !CONTROL_STATES.has(payload.state)) { stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };
@@ -594,6 +616,8 @@ async function handleRequest(channel, payload, by = 'person') {
       else {
         stopScreen(payload.sessionId);
         const { sessionId } = payload;
+        // Reconectar starts the control again at once: the attempt in progress is let go in the background, never waited for.
+        if (payload.retry) { void releasePrepared(sessionId)?.catch(() => {}); void controls.drop(sessionId); }
         const emit = frame => {
           if (frame.kind === 'end') screens.delete(sessionId);
           process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
@@ -607,7 +631,7 @@ async function handleRequest(channel, payload, by = 'person') {
     // The window only looks: it never starts the iPhone agent, which the agent's own first call does.
     else if (channel === 'device.capabilities') {
       // `retry` starts the control again from nothing (the build the device agent needs is kept), so a stuck or refused control never needs the session to be rerun.
-      if (payload.retry) { assertControllable(payload.sessionId); await controls.drop(payload.sessionId); }
+      if (payload.retry) { assertControllable(payload.sessionId); void releasePrepared(payload.sessionId)?.catch(() => {}); void controls.drop(payload.sessionId); }
       result = by === 'agent' || payload.open || payload.retry ? controlOf(payload.sessionId).capabilities() : controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
     }
     else if (channel === 'device.observe') {
@@ -746,7 +770,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'session.capture') result = await evidence.capture(payload.sessionId);
     else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId) : await evidence.recordStop(payload.sessionId);
     else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
-    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await closeLogStores(); result = { stopped: true }; }
+    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
     else if (channel === 'settings.get') result = { ...await getSettings(), ...(payload?.signingTeams ? { signingTeams: await signingTeams().catch(() => []) } : {}) };
     else if (channel === 'settings.set') result = await setSettings(payload);
     else if (channel === 'secrets.set') { await secretBridge.set(payload.scope, payload.key, payload.value); result = { saved: true }; }

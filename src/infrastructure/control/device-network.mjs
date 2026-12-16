@@ -18,10 +18,21 @@ export function localHostnameOf(device) {
   return name ? name.replace(/\.coredevice\.local$/, '.local') : undefined;
 }
 
-/** IPv4 first (it leaves from the LAN address, see `openNetworkPort`), then global IPv6; a link-local address needs an interface scope the lookup does not give. @param {string} hostname */
-async function addressesOf(hostname, resolve = lookup) {
-  const found = await resolve(hostname, { all: true }).catch(() => []);
-  return found.filter(item => !item.address.toLowerCase().startsWith('fe80')).sort((a, b) => a.family - b.family).map(item => item.address).slice(0, 4);
+/** @typedef {Promise<string[]>} Found */
+/** What each resolver answered per name: one lookup serves every forwarded connection (an mDNS lookup holds a libuv thread for seconds, so one per connection starves the process). @type {WeakMap<Function, Map<string, Found>>} */
+const known = new WeakMap();
+
+/** IPv4 first (it leaves from the LAN address, see `openNetworkPort`), then global IPv6; a link-local address needs an interface scope the lookup does not give. `fresh` asks the network again (the phone changed address). @param {string} hostname */
+function addressesOf(hostname, resolve = lookup, fresh = false) {
+  let book = known.get(resolve);
+  if (!book) known.set(resolve, book = new Map());
+  const cached = book.get(hostname);
+  if (cached && !fresh) return cached;
+  const pending = Promise.resolve(resolve(hostname, { all: true })).catch(() => []).then(found => found.filter(item => !item.address.toLowerCase().startsWith('fe80'))
+    .sort((a, b) => a.family - b.family).map(item => item.address).slice(0, 4));
+  book.set(hostname, pending);
+  void pending.then(list => { if (!list.length && book.get(hostname) === pending) book.delete(hostname); });
+  return pending;
 }
 
 /** @param {string} host @param {number} port @param {number} timeoutMs @param {string} [localAddress] @returns {Promise<import('node:net').Socket>} */
@@ -44,13 +55,22 @@ function tcp(host, port, timeoutMs, localAddress) {
  */
 export async function openNetworkPort({ hostname, port, timeoutMs = 2000, resolve = lookup, connect = tcp, local = lanInterface, extra = () => [] }) {
   const seen = extra().map(address => address.replace(/^::ffff:/i, '')).filter(address => !/^(127\.|::1$|fe80)/i.test(address));
-  const found = [...new Set([...seen, ...(hostname ? await addressesOf(hostname, resolve) : [])])];
-  if (!found.length) throw new Error('DEVICE_NOT_CONNECTED');
   const source = local();
   let reached = false;
-  for (const address of found) {
-    try { return await connect(address, port, timeoutMs, source && net.isIPv4(address) && sameNetwork(address, source) ? source.address : undefined); } catch (error) { reached ||= !NO_ROUTE.has(/** @type {any} */ (error)?.code); }
-  }
+  const reach = async (/** @type {string[]} */ found) => {
+    for (const address of found) {
+      try { return await connect(address, port, timeoutMs, source && net.isIPv4(address) && sameNetwork(address, source) ? source.address : undefined); } catch (error) { reached ||= !NO_ROUTE.has(/** @type {any} */ (error)?.code); }
+    }
+  };
+  const named = hostname ? await addressesOf(hostname, resolve) : [];
+  const tried = [...new Set([...seen, ...named])];
+  const stream = tried.length ? await reach(tried) : undefined;
+  if (stream) return stream;
+  // No route to the remembered addresses (a phone that answers badly keeps its address): it may have a new one, so ask the network once more.
+  const renewed = hostname && !reached ? (await addressesOf(hostname, resolve, true)).filter(address => !tried.includes(address)) : [];
+  const second = renewed.length ? await reach(renewed) : undefined;
+  if (second) return second;
+  if (!tried.length && !renewed.length) throw new Error('DEVICE_NOT_CONNECTED');
   throw new Error(reached ? 'DEVICE_CONNECT_FAILED' : 'DEVICE_NOT_CONNECTED');
 }
 

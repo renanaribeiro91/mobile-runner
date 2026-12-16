@@ -105,7 +105,12 @@ export const AGENT_MESSAGE_LIMIT = 1024 * 1024;
 export const AGENT_FIELD_LIMIT = 64 * 1024;
 
 /** What the page runs once loaded: the CDP agent, connected back to the route that served it. A message over the limit first loses the tail of its long texts (marked with their size), and a list of child nodes the nodes past the limit (one line says how many); one that is still over never leaves the page: a command gets an error that says how big its answer was, an event is dropped, and the session log tells why, once per method. @param {string} agentSource the packaged agent (chobitsu) */
-export const agentPage = agentSource => `${agentSource}
+export const agentPage = agentSource => `;(function () {
+  // The page may define its own module, exports or define (a bundler or AMD loader): the UMD bundle then registers there and the global never appears. It runs with its own.
+  var define = undefined, module = { exports: {} }, exports = module.exports;
+  ${agentSource}
+  if (module.exports && module.exports.setOnMessage) window.chobitsu = module.exports;
+})();
 ;(function () {
   if (window.__runnerAgent) { window.__runnerAgent.connect(); return; }
   var socket, asked = {}, warned = {};

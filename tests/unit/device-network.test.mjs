@@ -101,3 +101,17 @@ test('o endereço em que a rota viu o iPhone vem antes dos do nome', async () =>
   assert.deepEqual(stream, { via: '2804:14d::8a2' });
   assert.deepEqual(tried, ['2804:14d::8a2']);
 });
+
+test('o nome é resolvido uma vez e reaproveitado em todas as conexões encaminhadas; se o aparelho mudou de endereço, pergunta de novo', async () => {
+  let lookups = 0;
+  let current = '192.168.0.5';
+  const resolve = async () => { lookups += 1; return [{ address: current, family: 4 }]; };
+  const connect = async address => { if (address !== current) throw Object.assign(new Error(address), { code: 'EHOSTUNREACH' }); return { via: address }; };
+  const open = () => openNetworkPort({ hostname: 'cache.local', port: 8100, resolve, connect, local: () => null });
+  await Promise.all([open(), open(), open()]);
+  await open();
+  assert.equal(lookups, 1);
+  current = '192.168.0.9';
+  assert.deepEqual(await open(), { via: '192.168.0.9' });
+  assert.equal(lookups, 2);
+});

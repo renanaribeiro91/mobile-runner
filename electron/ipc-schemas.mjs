@@ -62,7 +62,7 @@ const agent = { type: 'object', required: ['agent'], properties: { agent: { enum
 validators['agents.connect'] = ajv.compile(agent);
 validators['agents.disconnect'] = ajv.compile(agent);
 validators['agents.grant'] = ajv.compile({ type: 'object', required: ['id'], properties: { id: { enum: ['developer-tools'] } }, additionalProperties: false });
-validators['agents.watch'] = ajv.compile({ type: 'object', required: ['on'], properties: { on: { type: 'boolean' } }, additionalProperties: false });
+validators['agents.watch'] = ajv.compile({ type: 'object', required: ['on'], properties: { on: { type: 'boolean' }, platforms: { type: 'array', maxItems: 2, items: { enum: ['android', 'ios'] } } }, additionalProperties: false });
 validators['session.plan'] = ajv.compile(sessionIntent);
 validators['session.start'] = ajv.compile({ type: 'object', required: ['intent', 'planDigest'],
   properties: { intent: sessionIntent, planDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' } },
@@ -79,7 +79,7 @@ const operationId = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0
 validators['install.list'] = ajv.compile({ type: 'object', additionalProperties: false, properties: { operationId } });
 validators['install.remove'] = ajv.compile({ type: 'object', required: ['operationIds'], additionalProperties: false, properties: { operationIds: { type: 'array', items: operationId, minItems: 1, maxItems: 100, uniqueItems: true } } });
 validators['install.cancel'] = ajv.compile({ type: 'object', required: ['operationId'], additionalProperties: false, properties: { operationId } });
-validators['devices.watch'] = ajv.compile({ type: 'object', required: ['on'], properties: { on: { type: 'boolean' } }, additionalProperties: false });
+validators['devices.watch'] = ajv.compile({ type: 'object', required: ['on'], properties: { on: { type: 'boolean' }, platforms: { type: 'array', maxItems: 2, items: { enum: ['android', 'ios'] } } }, additionalProperties: false });
 validators['session.linkable'] = ajv.compile({ type: 'object', required: ['repositoryId'], additionalProperties: false,
   properties: { repositoryId: sessionIntent.properties.repositoryId, sourceMode: sessionIntent.properties.sourceMode, ref: sessionIntent.properties.ref } });
 validators['session.options'] = validators['session.linkable'];

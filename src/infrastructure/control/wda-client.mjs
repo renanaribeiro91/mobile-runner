@@ -4,6 +4,8 @@ import { RunnerError } from '../../domain/errors.mjs';
 const REQUEST_TIMEOUT_MS = 30000;
 const LOOPBACK = '127.0.0.1';
 const CLOSE_WAIT_MS = 5000;
+/** A readiness poll is one cheap request: one that has not answered by now is abandoned, so a hung forward never piles up open connections. */
+const STATUS_TIMEOUT_MS = 2000;
 
 /**
  * The HTTP side of one WebDriverAgent running on this computer (the Simulator shares the host's network). Endpoints are the ones
@@ -19,17 +21,17 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
 
   /** What WDA is still answering: its automation session must not be torn down under a query it is in the middle of (the Simulator's SpringBoard can crash on it). @type {Set<Promise<unknown>>} */
   const inflight = new Set();
-  const call = (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body) => {
-    const running = send(method, path, body);
+  const call = (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body, /** @type {number} */ limitMs = timeoutMs) => {
+    const running = send(method, path, body, limitMs);
     inflight.add(running);
     const done = () => { inflight.delete(running); };
     running.then(done, done);
     return running;
   };
-  async function send(/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body) {
+  async function send(/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body, /** @type {number} */ limitMs) {
     let response;
     try {
-      response = await fetchImpl(`${base}${path}`, { method, signal: AbortSignal.timeout(timeoutMs), ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+      response = await fetchImpl(`${base}${path}`, { method, signal: AbortSignal.timeout(limitMs), ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
     } catch { throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS não respondeu' }); }
     /** @type {any} */
     let payload;
@@ -68,7 +70,7 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
       await Promise.race([Promise.allSettled([...inflight]), new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS))]);
       if (id) await call('DELETE', `/session/${id}`);
     },
-    status: () => call('GET', '/status'),
+    status: () => call('GET', '/status', undefined, Math.min(STATUS_TIMEOUT_MS, timeoutMs)),
     /** `{ scale, w, h }`: pixels per point and the screen size in points in the current orientation. */
     async screen() {
       const value = await call('GET', '/wda/screen');

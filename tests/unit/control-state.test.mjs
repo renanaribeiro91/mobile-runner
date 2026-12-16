@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createDeviceControl } from '../../src/application/device-control.mjs';
 import { createIosNative } from '../../src/infrastructure/control/ios-native.mjs';
 import { deviceAvailability, iosDeviceFailure } from '../../src/infrastructure/native/device-failures.mjs';
-import { CONTROL_PREPARE_MS, controlAction, problemState } from '../../src/domain/device-states.mjs';
+import { controlAction, problemState } from '../../src/domain/device-states.mjs';
 import { RunnerError } from '../../src/domain/errors.mjs';
 
 /** Every platform the Runner drives hands the core one adapter shape; only the data of its state differs. */
@@ -16,24 +16,19 @@ const platforms = [
 ];
 const clock = () => { let at = 1000; return { now: () => at, pass: ms => { at += ms; } }; };
 
-test('o prazo vale para toda plataforma: preparando por 60 s vira falha com motivo e ação, e pronto limpa o prazo', () => {
-  assert.equal(CONTROL_PREPARE_MS, 60000);
+test('preparando é preparando enquanto o agente do aparelho trabalha: o prazo é só o dele, que falha com a causa; pronto limpa o estado', () => {
   for (const [name, adapters] of platforms.slice(1)) {
     const time = clock();
     let phase = 'preparing';
     const control = createDeviceControl({ ...adapters({ state: () => phase, reason: () => 'o agente está abrindo' }), platform: 'device', now: time.now });
     assert.equal(control.capabilities().state, 'preparing', name);
-    assert.equal(control.capabilities().action, undefined, name);
-    time.pass(CONTROL_PREPARE_MS - 1);
-    assert.equal(control.capabilities().state, 'preparing', `${name}: ainda no prazo`);
-    time.pass(1);
-    const failed = control.capabilities();
-    assert.deepEqual([failed.state, failed.code, failed.action, failed.reason], ['failed', 'CONTROL_NOT_READY', 'retry', 'o agente está abrindo'], name);
+    time.pass(10 * 60000);
+    const waiting = control.capabilities();
+    assert.deepEqual([waiting.state, waiting.code, waiting.action], ['preparing', undefined, undefined], `${name}: nenhum segundo prazo vira falha`);
+    phase = 'blocked';
+    assert.equal(control.capabilities().state, 'blocked', name);
     phase = 'ready';
-    const ready = control.capabilities();
-    assert.deepEqual([ready.state, ready.code, ready.action], ['ready', undefined, undefined], name);
-    phase = 'preparing';
-    assert.equal(control.capabilities().state, 'preparing', `${name}: o prazo recomeça depois de pronto`);
+    assert.deepEqual([control.capabilities().state, control.capabilities().code], ['ready', undefined], name);
   }
 });
 

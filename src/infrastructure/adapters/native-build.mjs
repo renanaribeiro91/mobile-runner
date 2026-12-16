@@ -11,6 +11,8 @@ import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode
 import { sessionLogStore } from '../observation/log-store.mjs';
 import { propertyCredentialValues, redactValues } from '../observation/sanitize.mjs';
 import { openDownload } from '../process/http-download.mjs';
+import { childRegistry } from '../process/child-registry.mjs';
+import { gradleDaemonPids } from '../process/gradle-daemons.mjs';
 import { killTree } from '../process/kill-tree.mjs';
 import { resolveBinary, spawnTarget } from '../process/resolve-binary.mjs';
 import { ownedPath } from '../security/paths.mjs';
@@ -538,7 +540,10 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
         const { file, args } = await resolveCommand(command, { work, nodePath, npmCliPath, cliPath });
         const compiles = step.gradle || step.xcode;
         const rawPath = compiles ? await ownedPath(sessionRoot, `native-step-${index + 1}.raw.log`).catch(() => null) : null;
-        return runStep({ file, args, cwd: directory, env: compiles ? withoutCi(childEnv, ciGiven) : childEnv, logStore, secretValues, workspaceRoot: sessionWorkspace(sessionRoot), signal, idleMs, rawPath, beautifier: step.xcode ? beautifier : null });
+        const before = step.gradle ? await gradleDaemonPids() : undefined;
+        try { return await runStep({ file, args, cwd: directory, env: compiles ? withoutCi(childEnv, ciGiven) : childEnv, logStore, secretValues, workspaceRoot: sessionWorkspace(sessionRoot), signal, idleMs, rawPath, beautifier: step.xcode ? beautifier : null }); }
+        // The warm daemon this build started outlives it on purpose (the next build is faster); the Runner records it, so it ends with the Runner. One that was already running is not the Runner's and is never touched.
+        finally { if (before) for (const pid of await gradleDaemonPids()) if (!before.has(pid)) await childRegistry.remember(pid); }
       };
       let result = await execute(argv);
       while (result.code !== 0) {

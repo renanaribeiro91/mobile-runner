@@ -93,9 +93,7 @@ button.chip[aria-pressed="true"] { background: var(--surface-active); border-col
 .tree > summary, .stack-trace > summary { min-height: 0; padding: 0; font: inherit; font-weight: 400; }
 .tree[open] > summary, .stack-trace[open] > summary { margin-bottom: 0; }
 .tree ul { margin: 0; padding: 0 0 0 var(--space-4); list-style: none; }
-.tree-key, .tree-atom { color: var(--muted); }
-.tree-value[data-type="string"] { color: var(--text); }
-.tree-value[data-type="number"], .tree-value[data-type="boolean"], .tree-value[data-type="null"] { color: var(--accent); }
+.tree-atom { color: var(--muted); }
 .stack-trace ol { margin: 0; padding: 0 0 0 var(--space-4); list-style: none; }
 .request-detail { display: grid; gap: var(--space-1); color: var(--text); font: var(--font-sm)/20px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .request-detail p { margin: 0; }
@@ -218,6 +216,8 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .log-table[data-net="true"] .log-step-name { grid-column: span 2; }
 .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 3; }
 @container (max-width: 700px) {
+  /* The room kept for the copy buttons shrinks to their width. */
+  .log-detail > :not(.log-occurrences):not(.log-actions) { margin-right: calc(var(--space-8) * 2); }
   /* Method and size give way first, so the message keeps room beside the status and the duration. */
   .log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-status-w) var(--log-ms-w); }
   .log-table[data-net="true"] .col-method, .log-table[data-net="true"] .col-size { display: none; }
@@ -225,6 +225,8 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
   .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 2; }
 }
 @container (max-width: 520px) {
+  /* The detail takes the whole width: indented under the message column it would be a few characters wide. */
+  .log-detail > :not(.log-occurrences):not(.log-actions) { margin-left: var(--log-pad); }
   /* The origin is its icon only here (the chips above name it): the message keeps room for its label and its chevron. */
   .log-table { --log-pad: var(--space-2); --log-origin: 16px !important; --log-level-w: 4ch; --log-status-w: 6ch; }
   .log-table .log-origin { font-size: 0; }
@@ -278,3 +280,13 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .storage-bar { display: flex; justify-content: flex-end; }
 
 
+.tree-key { color: var(--syn-key); }
+.tree-value[data-type="string"] { color: var(--warn); }
+.tree-value[data-type="number"] { color: var(--accent); }
+.tree-value[data-type="boolean"] { color: var(--syn-bool); }
+.tree-value[data-type="null"] { color: var(--muted); font-style: italic; }
+.tree-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tree-value, .tree-atom { overflow-wrap: anywhere; }
+.tree-json { display: flex; gap: var(--space-1); align-items: baseline; }
+.tree > summary { cursor: pointer; }
+.tree-json > .tree-atom { flex: none; white-space: nowrap; }

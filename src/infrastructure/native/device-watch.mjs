@@ -30,26 +30,47 @@ export function createTrackParser(onList) {
   };
 }
 
+const ADB_HOST = '127.0.0.1';
+const TRACK_REQUEST = 'host:track-devices';
+const TRACK_HELLO = TRACK_REQUEST.length.toString(16).padStart(4, '0') + TRACK_REQUEST;
+
 /**
- * Keeps one `adb track-devices` open and reports each new list; reopens with backoff when it ends.
- * @param {{ adb: () => Promise<string | null>, onList: (devices: { serial: string, state: string }[]) => void, spawnImpl?: typeof spawn, timers?: { set: typeof setTimeout, clear: typeof clearTimeout } }} deps
+ * Keeps one `host:track-devices` request open on the adb server and reports each new list; reopens with backoff when it ends.
+ * It speaks to the server over its socket, as `adb track-devices` does, so no process is left behind when the Runner ends without stopping it.
+ * A server that is not running is started once (`adb start-server`) and asked again.
+ * @param {{ adb: () => Promise<string | null>, onList: (devices: { serial: string, state: string }[]) => void, connect?: typeof net.createConnection, spawnImpl?: typeof spawn, timers?: { set: typeof setTimeout, clear: typeof clearTimeout } }} deps
  */
-export function watchAdb({ adb, onList, spawnImpl = spawn, timers = { set: setTimeout, clear: clearTimeout } }) {
+export function watchAdb({ adb, onList, connect = net.createConnection, spawnImpl = spawn, timers = { set: setTimeout, clear: clearTimeout } }) {
   let stopped = false;
-  let child; let timer; let delay = RETRY_MIN_MS;
+  let socket; let timer; let delay = RETRY_MIN_MS;
   const retry = () => { if (!stopped) { timer = timers.set(open, delay); delay = Math.min(delay * 2, RETRY_MAX_MS); } };
   async function open() {
     const file = await adb();
     if (stopped) return;
     if (!file) { onList([]); retry(); return; }
-    child = spawnImpl(file, ['track-devices'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    const port = Number.parseInt(process.env.ANDROID_ADB_SERVER_PORT ?? '', 10) || 5037;
     const parse = createTrackParser(list => { delay = RETRY_MIN_MS; onList(list); });
-    child.stdout.on('data', parse);
-    child.once('error', () => { child = undefined; retry(); });
-    child.once('close', () => { child = undefined; onList([]); retry(); });
+    let answered = false; let head = '';
+    const current = socket = connect({ host: ADB_HOST, port });
+    current.once('connect', () => current.write(TRACK_HELLO));
+    current.on('data', chunk => {
+      if (answered) { parse(chunk); return; }
+      head += chunk.toString('latin1');
+      if (head.length < 4) return;
+      if (!head.startsWith('OKAY')) { current.destroy(); return; }
+      answered = true;
+      const rest = head.slice(4); head = '';
+      if (rest) parse(Buffer.from(rest, 'latin1'));
+    });
+    current.once('error', error => {
+      if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ECONNREFUSED') return;
+      const starter = spawnImpl(file, ['start-server'], { shell: false, stdio: 'ignore' });
+      starter.once('error', () => {});
+    });
+    current.once('close', () => { if (socket === current) socket = undefined; onList([]); retry(); });
   }
   void open();
-  return { stop() { stopped = true; timers.clear(timer); child?.kill(); child = undefined; } };
+  return { stop() { stopped = true; timers.clear(timer); socket?.destroy(); socket = undefined; } };
 }
 
 /** @param {Record<string, unknown>} message */
@@ -104,8 +125,10 @@ export function watchUsbmux({ onChange, socketPath = USBMUXD, connect = net.crea
  *   androidWatch?: typeof watchAdb, usbmuxWatch?: typeof watchUsbmux, slowMs?: number, settleMs?: number, identityRetryMs?: number }} deps
  */
 export function createDeviceWatch({ platform = process.platform, adb, iphones, simulators = async () => null, identity, androidWatch = watchAdb, usbmuxWatch = watchUsbmux, slowMs = 30000, settleMs = 400, identityRetryMs = 30000 }) {
-  /** @type {Set<(view: { android: any[] | null, ios: any[] | null }) => void>} */
-  const listeners = new Set();
+  /** The platforms each listener needs: only those are read. @type {Map<(view: { android: any[] | null, ios: any[] | null }) => void, Set<string>>} */
+  const listeners = new Map();
+  const wanted = () => new Set([...listeners.values()].flatMap(platforms => [...platforms]));
+  /** @type {string} */ let running = '';
   /** @type {{ serial: string, state: string }[] | null} */ let android = null;
   /** @type {any[] | null} */ let ios = null;
   /** @type {string[] | null} */ let booted = null;
@@ -124,12 +147,12 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
     const text = JSON.stringify([now, booted, android?.filter(item => item.serial.startsWith('emulator-')) ?? null]);
     if (text === last) return;
     last = text;
-    for (const listener of listeners) listener(now);
+    for (const listener of listeners.keys()) listener(now);
   };
   let inflight = Promise.resolve();
   /** One read at a time; asking while one runs waits for it and, if something changed meanwhile, reads once more. A result that arrives after stop() is dropped. */
   function readIphones() {
-    if (platform !== 'darwin') return Promise.resolve();
+    if (platform !== 'darwin' || !wanted().has('ios')) return Promise.resolve();
     if (reading) { again = true; return inflight; }
     reading = true;
     const mine = generation;
@@ -153,14 +176,15 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
   }
   function start() {
     generation++; last = '';
-    stats.adbStreams++;
-    adbWatch = androidWatch({ adb, onList: list => {
+    const needs = wanted();
+    running = [...needs].sort().join(',');
+    if (needs.has('android')) { stats.adbStreams++; adbWatch = androidWatch({ adb, onList: list => {
       android = list;
       for (const serial of [...makers.keys()]) if (!list.some(item => item.serial === serial)) { makers.delete(serial); clearTimeout(identityRetries.get(serial)); identityRetries.delete(serial); }
       for (const item of list) if (item.state === 'device' && !item.serial.startsWith('emulator-') && !makers.has(item.serial)) readIdentity(item.serial, 1);
       emit();
-    } });
-    if (platform === 'darwin') {
+    } }); }
+    if (platform === 'darwin' && needs.has('ios')) {
       muxWatch = usbmuxWatch({ onChange: settle });
       void readIphones();
       // Simulators and Xcode devices give no event: they are asked again, less often each time nothing changed (back to `slowMs` once something did).
@@ -184,14 +208,21 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
     for (const timer of identityRetries.values()) clearTimeout(timer);
     identityRetries.clear();
     adbWatch = muxWatch = slowTimer = settleTimer = undefined;
-    android = null; ios = null; booted = null; last = ''; makers.clear();
+    android = null; ios = null; booted = null; last = ''; running = ''; makers.clear();
   }
   return {
     /** The listener gets every change; the first subscriber starts the watching and the last one stops it. @returns {() => void} */
-    subscribe(listener) {
-      listeners.add(listener);
-      if (listeners.size === 1) start(); else listener(snapshot());
-      return () => { if (listeners.delete(listener) && !listeners.size) stop(); };
+    subscribe(listener, platforms = ['android', 'ios']) {
+      const before = wanted();
+      listeners.set(listener, new Set(platforms));
+      if (listeners.size === 1) start();
+      else if (platforms.some(item => !before.has(item))) { stop(); start(); }
+      else listener(snapshot());
+      return () => {
+        if (!listeners.delete(listener)) return;
+        if (!listeners.size) stop();
+        else if ([...wanted()].sort().join(',') !== running) { stop(); start(); }
+      };
     },
     snapshot,
     refresh: readIphones,

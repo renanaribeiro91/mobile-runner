@@ -163,8 +163,18 @@ const plainValue = node => node === null || typeof node !== 'object' ? node : '$
 /** @param {any} detail */
 const requestMark = detail => detail?.host ? ` · ${detail.host}${detail.size ? ` · ${sizeText(detail.size)}` : ''}` : '';
 /** With `full`, the objects the page logged come whole under the line. @param {any} event @param {boolean} [full] */
+/** A string that holds JSON is the JSON itself. @param {any} value */
+const withJsonParsed = value => typeof value === 'string' ? (/^\s*[{[]/.test(value) ? (() => { try { return JSON.parse(value); } catch { return value; } })() : value)
+  : Array.isArray(value) ? value.map(withJsonParsed) : value !== null && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withJsonParsed(item)])) : value;
+/** One logged object: on the line when it is short, else indented one level per nesting under the line. @param {any} value */
+const objectText = value => {
+  const shown = withJsonParsed(value);
+  if (typeof shown === 'string') return shown;
+  const compact = JSON.stringify(shown) ?? String(shown);
+  return compact.length <= 100 ? compact : JSON.stringify(shown, null, 2).replace(/\n/g, '\n    ');
+};
 const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail)}`
-  + (full && event.detail?.args?.length ? `\n    objetos: ${JSON.stringify(event.detail.args.map(plainValue))}` : '');
+  + (full && event.detail?.args?.length ? event.detail.args.map((/** @type {any} */ node, at) => `\n    objeto ${at + 1}: ${objectText(plainValue(node))}`).join('') : '');
 /** @param {Record<string, string>} headers */
 const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';
 /** @param {any} body */

@@ -63,7 +63,7 @@ test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de
   const marked = await tool('session_logs', { session: id, search: 'abriu', limit: 1 });
   assert.match(marked.text, /runner info O app abriu localhost:4200\/home/);
   const objects = await tool('session_logs', { session: id, channel: ['console'], detail: true });
-  assert.match(objects.text, /objetos: \[\{"code":7\}\]/);
+  assert.match(objects.text, /objeto 1: \{"code":7\}/);
 
   const summary = await tool('session_summary', { session: id });
   assert.match(summary.text, /Eventos no período: 6/);

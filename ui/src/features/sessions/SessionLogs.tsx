@@ -271,7 +271,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       const parts: string[] = about.length ? [...about.map(([name, value]) => `${name}: ${value}`), ''] : [];
       for (let at = 0; at < all.length; at += 20) {
         parts.push(...await Promise.all(all.slice(at, at + 20).map(async log => {
-          if (log.channel !== 'http' || !log.id) return line(log);
+          if (log.channel !== 'http' || !log.id) return lineText(log);
           const detail = await window.runner.invoke('session.request', { sessionId, id: log.id }).catch(() => null) as Detail | null;
           return detail ? `${line(log)}\n${requestAsText(detail)}` : line(log);
         })));

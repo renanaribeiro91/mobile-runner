@@ -53,5 +53,5 @@ button.project-open:hover:not(:disabled) { background: var(--surface-hover); bor
 .project-row:not(.is-broken) { display: flex; align-items: center; gap: var(--space-2); padding-right: var(--space-2); }
 .project-row:not(.is-broken) .project-open { flex: 1 1 auto; min-width: 0; }
 button.icon-only { width: var(--control-h); padding: 0; flex: none; }
-.values-bar { justify-content: flex-end; }
-.values-bar > .hint { flex: 1 1 280px; margin: 0; }
+.values-head > .hint { flex: 1 1 320px; }
+.values-head > .inline { flex: 0 1 auto; }

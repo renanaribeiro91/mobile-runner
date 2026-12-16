@@ -1,26 +1,39 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
 export type Frame = { function: string; url: string; line: number; column: number };
 export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number; viaServiceWorker?: boolean; serviceWorker?: boolean; times?: string[] };
 
 const OPEN_DEPTH = 2;
+/** A structure with more entries than this starts closed, as in DevTools: opening it is one click, scrolling past it is not. */
+const LARGE = 8;
 const PREVIEW_KEYS = 4;
 const PAGE = 100;
+const JSON_TEXT_MAX = 1_000_000;
 type Structure = Extract<Node, { p: unknown }>;
 const isStructure = (node: Node): node is Structure => node !== null && typeof node === 'object' && !('$' in node);
 const title = (node: Structure) => '$a' in node ? `${node.$a}(${node.n})` : node.$o || 'Object';
 const preview = (node: Structure) => '$a' in node ? title(node) : `${title(node)} { ${node.p.slice(0, PREVIEW_KEYS).map(([key]) => key).join(', ')}${node.p.length > PREVIEW_KEYS ? ', …' : ''} }`;
 
-function Leaf({ node }: { node: Node }) {
+/** The object or array a string holds as JSON (an API answer logged as text), or null. */
+function jsonValue(text: string): object | undefined {
+  const start = text.trimStart()[0];
+  if ((start !== '{' && start !== '[') || text.length > JSON_TEXT_MAX) return undefined;
+  try { return JSON.parse(text); } catch { return undefined; }
+}
+const jsonIn = (text: string): Node | null => { const value = jsonValue(text); return value === undefined ? null : toNode(value); };
+
+function Leaf({ node, depth = 0 }: { node: Node; depth?: number }) {
+  const parsed = useMemo(() => typeof node === 'string' ? jsonIn(node) : null, [node]);
+  if (parsed) return <span className="tree-json"><span className="tree-atom">JSON </span><Branch node={parsed} depth={depth} /></span>;
   if (node !== null && typeof node === 'object') return <span className="tree-atom">{(node as { $: string }).$}</span>;
   return <span className="tree-value" data-type={node === null ? 'null' : typeof node}>{typeof node === 'string' ? JSON.stringify(node) : String(node)}</span>;
 }
 
 function Branch({ node, depth }: { node: Node; depth: number }) {
-  const [open, setOpen] = useState(depth < OPEN_DEPTH);
+  const [open, setOpen] = useState(() => depth < OPEN_DEPTH && (!isStructure(node) || node.p.length <= LARGE));
   const [shown, setShown] = useState(PAGE);
-  if (!isStructure(node)) return <Leaf node={node} />;
+  if (!isStructure(node)) return <Leaf node={node} depth={depth} />;
   const entries: [string, Node][] = '$a' in node ? node.p.map((item, at) => [String(at), item]) : node.p;
   if (!entries.length) return <span className="tree-atom">{'$a' in node ? `${title(node)} []` : `${title(node)} {}`}</span>;
   return <details className="tree" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
@@ -34,7 +47,7 @@ function Branch({ node, depth }: { node: Node; depth: number }) {
 
 /** The console values as DevTools shows them: each object opens to its keys, and a limit that cut a value says so in the value. */
 export function ValueTree({ args }: { args: Node[] }) {
-  return <div className="value-tree" data-testid="value-tree">{args.map((node, at) => <div key={at}>{typeof node === 'string' ? node : <Branch node={node} depth={0} />}</div>)}</div>;
+  return <div className="value-tree" data-testid="value-tree">{args.map((node, at) => <div key={at}>{typeof node === 'string' && !jsonIn(node) ? <span className="tree-text">{node}</span> : <Branch node={node} depth={0} />}</div>)}</div>;
 }
 
 const toNode = (value: unknown): Node => Array.isArray(value) ? { $a: 'Array', n: value.length, p: value.map(toNode) }
@@ -45,7 +58,8 @@ export function parseJsonNode(text: string): Node | null {
   try { return toNode(JSON.parse(text)); } catch { return null; }
 }
 
-const toValue = (node: Node): unknown => node === null || typeof node !== 'object' ? node : '$' in node ? node.$ : '$a' in node ? node.p.map(toValue) : Object.fromEntries(node.p.map(([key, item]) => [key, toValue(item)]));
+/** What a value is in the saved file and the copied text: a string that holds JSON is the JSON itself. */
+const toValue = (node: Node): unknown => node === null || typeof node !== 'object' ? (typeof node === 'string' ? jsonValue(node) ?? node : node) : '$' in node ? node.$ : '$a' in node ? node.p.map(toValue) : Object.fromEntries(node.p.map(([key, item]) => [key, toValue(item)]));
 
 export const argsAsJson = (args: Node[]) => JSON.stringify(args.length === 1 ? toValue(args[0]) : args.map(toValue), null, 2);
 

@@ -77,3 +77,13 @@ test('fechar a sessão espera a consulta que o WDA ainda responde: a sessão de 
   await reading; await closing;
   assert.deepEqual(order.slice(-2), ['source respondeu', 'DELETE /session/s1']);
 });
+
+test('a consulta de prontidão é curta e abandonada: um encaminhamento travado não acumula conexões abertas por 30 s', async () => {
+  const signals = [];
+  const fetchImpl = (url, { signal }) => new Promise((resolve, reject) => { signals.push(signal); signal.addEventListener('abort', () => reject(signal.reason)); });
+  const client = createWdaClient({ port: 1, fetchImpl });
+  const started = Date.now();
+  await assert.rejects(client.status(), { code: 'WDA_UNAVAILABLE' });
+  assert.ok(Date.now() - started < 4000, 'status must give up within seconds, not the 30 s of a command');
+  assert.equal(signals[0].aborted, true);
+});

@@ -85,12 +85,12 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
     } catch (error) { setFailure(messageFor(errorOf(error).code)); }
   }
   return <div className="block">
-    <div className="inline values-bar">
-      <p className="hint">Cada valor chega aos scripts do projeto como variável de ambiente, como num CI: <code>$NOME</code> no shell, <code>process.env.NOME</code> no Node. Vazio, não é enviado. O Runner não grava o valor em arquivos.</p>
-      {mine.length > 0 && <>
-      <button type="button" title="Lê um arquivo NOME=valor (formato .env) e substitui os valores das variáveis que estão nele." disabled={importing.busy} aria-busy={importing.busy} onClick={() => { void importing.run(importFile); }}><BusyText busy={importing.busy} idle="Importar de arquivo" working="Importando…" /></button>
-      <button type="button" title="Grava os valores preenchidos num arquivo NOME=valor (formato .env)." disabled={exporting.busy || (!filled?.size && !unreadable)} aria-busy={exporting.busy} onClick={() => { void exporting.run(exportFile); }}><BusyText busy={exporting.busy} idle="Exportar para arquivo" working="Exportando…" /></button>
-      </>}
+    <div className="section-head values-head">
+      <p className="hint">Os valores chegam aos scripts do projeto como variáveis de ambiente, como os segredos de um CI, e cada script lê do jeito da sua linguagem: process.env no Node, $NOME no shell, System.getenv no Gradle. Campos vazios não são enviados.</p>
+      {mine.length > 0 && <div className="inline">
+        <button type="button" title="Lê um arquivo NOME=valor (formato .env) e substitui os valores das variáveis que estão nele." disabled={importing.busy} aria-busy={importing.busy} onClick={() => { void importing.run(importFile); }}><BusyText busy={importing.busy} idle="Importar de arquivo" working="Importando…" /></button>
+        <button type="button" title="Grava os valores preenchidos num arquivo NOME=valor (formato .env)." disabled={exporting.busy || (!filled?.size && !unreadable)} aria-busy={exporting.busy} onClick={() => { void exporting.run(exportFile); }}><BusyText busy={exporting.busy} idle="Exportar para arquivo" working="Exportando…" /></button>
+      </div>}
     </div>
     {notice && <p role="status" className="notice" data-tone="ok">{notice}</p>}
     {exported && <p role="status" className="notice" data-tone="ok">{exported}</p>}

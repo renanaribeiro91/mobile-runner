@@ -229,3 +229,14 @@ test('o inspetor não recebe o fluxo de console, rede e log da página (fica nos
   for (const method of ['Network.requestWillBeSent', 'Network.loadingFinished', 'Log.entryAdded', 'Runtime.consoleAPICalled', 'Runtime.exceptionThrown', 'Audits.issueAdded']) assert.equal(forInspector(method), false, method);
   for (const method of ['DOM.childNodeInserted', 'DOM.documentUpdated', 'CSS.styleSheetAdded', 'Overlay.inspectNodeRequested', 'Page.frameNavigated', 'Runtime.executionContextCreated', 'Debugger.scriptParsed']) assert.equal(forInspector(method), true, method);
 });
+
+test('o agente cria o global chobitsu mesmo quando a página já tem module, exports e define (AMD)', async () => {
+  const source = '!function(A,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(A="undefined"!=typeof globalThis?globalThis:A||self).chobitsu=e()}(self,function(){return{setOnMessage(){},sendRawMessage(){}}});';
+  class Socket { constructor() { this.readyState = 0; } }
+  for (const page of [{ define: Object.assign(() => {}, { amd: true }) }, { module: { exports: {} }, exports: {} }]) {
+    const sandbox = { location: { protocol: 'http:', host: 'x' }, WebSocket: Socket, console: { warn() {} }, ...page };
+    sandbox.window = sandbox; sandbox.self = sandbox;
+    vm.runInNewContext(agentPage(source), sandbox);
+    assert.equal(typeof sandbox.chobitsu?.setOnMessage, 'function');
+  }
+});

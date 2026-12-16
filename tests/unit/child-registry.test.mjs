@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createChildRegistry } from '../../src/infrastructure/process/child-registry.mjs';
+
+const fresh = async (identities, ended, signalled = []) => {
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'mr-children-')), 'runtime', 'children.json');
+  return createChildRegistry({ file, identity: async pid => identities.get(pid) ?? null, terminate: async pid => { ended.push(pid); }, signal: pid => { signalled.push(pid); } });
+};
+
+test('o que o Runner iniciou e ficou para trás é encerrado no próximo início; o que terminou normal ou virou outro programa não é tocado', async () => {
+  const identities = new Map([[100, 'a'], [200, 'b'], [300, 'c']]), ended = [];
+  const registry = await fresh(identities, ended);
+  for (const pid of [100, 200, 300]) await registry.remember(pid);
+  await registry.forget(200);
+  identities.set(300, 'outro'); // pid reaproveitado por outro programa
+  assert.equal(await registry.reap(), 2);
+  assert.deepEqual(ended, [100]);
+  assert.equal(await registry.reap(), 0);
+});
+
+test('lembrar de um processo que já não existe não grava nada', async () => {
+  const ended = [], registry = await fresh(new Map(), ended);
+  await registry.remember(999);
+  assert.equal(await registry.reap(), 0);
+  assert.deepEqual(ended, []);
+});
+
+test('um processo que não lidera grupo (daemon do Gradle) sobrevive ao sinal de grupo e é encerrado pelo próprio pid; um que saiu não é sinalizado', async () => {
+  const identities = new Map([[100, 'a'], [200, 'b']]), ended = [], signalled = [];
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'mr-children-')), 'runtime', 'children.json');
+  const registry = createChildRegistry({ file, identity: async pid => identities.get(pid) ?? null,
+    terminate: async pid => { ended.push(pid); if (pid === 200) identities.delete(pid); }, signal: pid => { signalled.push(pid); } });
+  await registry.remember(100); await registry.remember(200);
+  await registry.reap();
+  assert.deepEqual(ended, [100, 200]);
+  assert.deepEqual(signalled, [100]);
+});

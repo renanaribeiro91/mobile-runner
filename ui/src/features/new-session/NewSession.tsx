@@ -536,8 +536,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   // (a phone plugged in or out meanwhile), and a chosen device that is no longer listed stays chosen (shown as unavailable; the plan blocks with its cause): the Runner never swaps it for another.
   const [devicesTick, setDevicesTick] = useState(0);
   useEffect(() => {
-    return watchDevices(() => setDevicesTick(tick => tick + 1));
-  }, []);
+    return watchDevices(() => setDevicesTick(tick => tick + 1), selection.platform);
+  }, [selection.platform]);
   useEffect(() => { setDevices(null); setDevicesFailed(false); }, [selection.platform]);
 // biome-ignore lint/correctness/useExhaustiveDependencies: devicesTick e active são os gatilhos da releitura.
   useEffect(() => {

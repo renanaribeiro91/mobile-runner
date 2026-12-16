@@ -254,9 +254,18 @@ test('session_logs leva os filtros de requisição e de período, mostra servido
   const { seen, text } = await call('session_logs', { session: SESSION, ...filters, detail: true }, { 'logs.query': [request, logged] });
   assert.deepEqual(seen[0].payload, { sessionId: SESSION, channels: ['http'], minSeverity: 'warn', search: 'login', since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', method: 'POST', host: 'api', statusMin: 400, statusMax: 499, failed: false, limit: 50 });
   assert.equal(text.split('\n')[0], '0a1b2c3d8-0 10:00:08 http warn POST 401 /v1/login · 31 ms · api.exemplo.com · 2.0 KB');
-  assert.match(text, /\n {4}objetos: \[\{"a":1,"self":"\[Circular\]","list":\["undefined"\]\}\]\n/);
+  assert.match(text, /\n {4}objeto 1: \{"a":1,"self":"\[Circular\]","list":\["undefined"\]\}\n/);
   const plain = await call('session_logs', { session: SESSION }, { 'logs.query': [logged] });
-  assert.doesNotMatch(plain.text, /objetos:/);
+  assert.doesNotMatch(plain.text, /objeto 1:/);
+});
+
+test('session_logs com detail mostra cada objeto do console à parte, grande em várias linhas, e o JSON que veio como texto já aberto', async () => {
+  const body = JSON.stringify({ items: Array.from({ length: 6 }, (_, at) => ({ id: at, name: `item ${at}` })) });
+  const logged = { id: '0a1b2c3d9-1', ts: '2026-11-28T10:00:09.000Z', channel: 'console', severity: 'info', message: 'resposta', detail: { args: ['resposta', { $o: 'Object', p: [['ok', true], ['body', body]] }] } };
+  const { text } = await call('session_logs', { session: SESSION, detail: true }, { 'logs.query': [logged] });
+  assert.match(text, /\n {4}objeto 1: resposta\n/);
+  assert.match(text, /\n {4}objeto 2: \{\n {6}"ok": true,\n {6}"body": \{\n {8}"items": \[\n/);
+  assert.doesNotMatch(text, /\\"items\\"/);
 });
 
 test('session_plan mostra a ação de cada pendência e os passos que a sessão executa', async () => {

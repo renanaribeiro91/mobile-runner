@@ -374,7 +374,7 @@ export const errorMessages = {
   WEB_COMMAND_DENIED: "O Runner recusou um comando do navegador que não está na lista permitida.",
   NATIVE_TREE_UNAVAILABLE: "O Android não entregou a árvore dos elementos agora. Se a tela tem animação ou vídeo constante, espere parar e observe de novo; a página da WebView continua disponível.",
   WEBVIEW_NOT_DEBUGGABLE: "O Runner não consegue ler a página dentro da WebView deste app (a depuração está desligada nesta versão). Use a árvore nativa ou instale uma versão de teste.",
-  CONTROL_NOT_READY: "O controle do aparelho não ficou pronto em 1 minuto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
+  CONTROL_NOT_READY: "O controle do aparelho não ficou pronto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
   DEVICE_BUSY: "O aparelho está em uso por outro programa e não aceitou o controle. Feche o que usa o aparelho e selecione Verificar de novo.",
   WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja O que liberar na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
   IOS_DEVICE_USB_REQUIRED: "O Runner não encontrou este iPhone pelo cabo USB nem no Wi-Fi do Mac, então não consegue mostrar nem controlar a tela dele. Conecte o cabo ou deixe o iPhone desbloqueado no mesmo Wi-Fi e tente de novo.",
