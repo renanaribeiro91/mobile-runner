@@ -88,7 +88,7 @@ export function interpretLogs(text) {
   else if (has(said, /console|do app|app log/) && !request) filters.channel = ['console'];
   else if (has(said, /build|compil/)) filters.channel = ['build'];
   if (has(said, /agente|o que (o claude|voce) fez|activity/)) filters.channel = ['activity'];
-  if (Object.keys(filters).length) return { filters };
+  if (Object.keys(filters).length || has(said, /\b(logs?|registros?|eventos?)\b/)) return { filters };
   return { options: ['o que deu erro', 'as chamadas que falharam', 'os avisos', 'as requisições', 'o log do app (console)', 'o log nativo do aparelho', 'o que o agente fez'] };
 }
 

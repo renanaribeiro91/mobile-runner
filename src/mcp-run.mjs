@@ -41,7 +41,7 @@ function findProject(term, items, loose = false) {
   throw new Stop(`Não achei o projeto "${term}". ${items.length ? `Projetos: ${options(items)}. Qual deles?` : 'Nenhum projeto cadastrado.'}`, items.length > 1 ? { field: 'project', options: items } : undefined);
 }
 
-const isPhysical = (/** @type {any} */ device) => typeof device.physical === 'boolean' ? device.physical : device.state === 'ATTACHED' && !/^emulator-/.test(device.id) && !/^[A-F0-9-]{36}$/i.test(device.id);
+export const isPhysical = (/** @type {any} */ device) => typeof device.physical === 'boolean' ? device.physical : device.state === 'ATTACHED' && !/^emulator-/.test(device.id) && !/^[A-F0-9-]{36}$/i.test(device.id);
 
 /** @param {string} platform */
 const physicalHelp = platform => platform === 'ios'
@@ -76,6 +76,19 @@ async function chooseDevice(term, platform, call, boot = false) {
   }
   return { id: pick('Aparelho', term, devices.filter(device => device.state !== 'IMAGE_MISSING'), 'device').id };
 }
+
+/** The only platform a project runs on that the field takes, when it has just one. @param {string} project @param {{ enum?: string[] } | undefined} field @param {(channel: string, payload: object) => Promise<any>} call */
+export async function onlyPlatform(project, field, call) {
+  const found = (/** @type {any[]} */ (await call('catalog.list', {}))).find(item => item.id === project);
+  const own = Object.keys(found?.manifest?.platforms ?? {}).filter(name => !field?.enum || field.enum.includes(name));
+  return own.length === 1 ? own[0] : undefined;
+}
+
+/** The environment nobody has to be asked about: the only one, or the only one for development. @param {Named[]} environments */
+export const defaultEnvironment = environments => {
+  const development = environments.filter(item => DEV_NAMES.test(fold(item.id)) || DEV_NAMES.test(fold(item.name)));
+  return environments.length === 1 ? environments[0] : development.length === 1 ? development[0] : null;
+};
 
 /** @param {any} item @returns {string} */
 function pendingText(item) {
@@ -207,9 +220,10 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     if (!projectOptions) throw new Stop(`O projeto ${label(project)} não tem configuração para rodar. Use project_options para ver o motivo.`);
 
     const platforms = Object.entries(projectOptions.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name);
-    if (!args.platform) throw ask('a plataforma', `Plataformas do projeto: ${platforms.join(', ') || 'nenhuma'}.`, 'platform', platforms.map(id => ({ id })));
+    if (!args.platform && platforms.length === 1) { args.platform = platforms[0]; chosen.push(`plataforma ${args.platform} — única do projeto`); }
+    else if (!args.platform) throw ask('a plataforma', `Plataformas do projeto: ${platforms.join(', ') || 'nenhuma'}.`, 'platform', platforms.map(id => ({ id })));
     if (!platforms.includes(args.platform)) throw new Stop(`O projeto ${label(project)} não tem a plataforma ${args.platform}. Plataformas: ${platforms.join(', ') || 'nenhuma'}.`);
-    chosen.push(`plataforma ${args.platform}`);
+    if (heard?.platform || rawArgs.platform) chosen.push(`plataforma ${args.platform}`);
 
     const names = projectOptions.contract?.names?.environments ?? {};
     const environments = Object.keys(projectOptions.stages ?? {}).map(id => ({ id, name: names[id] }));
@@ -219,8 +233,7 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     if (spoken && 'item' in spoken) environment = spoken.item;
     else if (environmentTerm) throw ask('o ambiente', `"${environmentTerm}" ${spoken && 'many' in spoken ? 'combina com mais de um ambiente' : 'não é um ambiente do projeto'}. Ambientes: ${options(environments)}.`, 'environment', environments);
     else {
-      const development = environments.filter(item => DEV_NAMES.test(fold(item.id)) || DEV_NAMES.test(fold(item.name)));
-      environment = environments.length === 1 ? environments[0] : development.length === 1 ? development[0] : null;
+      environment = defaultEnvironment(environments);
       if (!environment) throw ask('o ambiente', environments.length ? `Ambientes: ${options(environments)}.` : 'Nenhum ambiente configurado.', 'environment', environments);
       chosen.push(`ambiente ${label(environment)} — ${environments.length === 1 ? 'único' : 'o de desenvolvimento'}`);
     }

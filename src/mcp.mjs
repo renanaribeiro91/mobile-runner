@@ -13,13 +13,13 @@ import { kindLabel, sessionCode } from './domain/version-label.mjs';
 import { APP_STATUS_NOTICES, APP_STATUS_OPS } from './domain/app-status.mjs';
 import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from './domain/device-ops.mjs';
 import { timeouts } from './domain/ipc-timeouts.mjs';
-import { LIVE_STATES, hasEnded } from './domain/session-states.mjs';
+import { LIVE_STATES, hasEnded, isUncertain } from './domain/session-states.mjs';
 import { dataDir } from './infrastructure/paths.mjs';
 import { agentSocketPath } from './infrastructure/agent-socket.mjs';
 import { resolveBinary } from './infrastructure/process/resolve-binary.mjs';
 import { askRunner } from './mcp-ask.mjs';
 import { linkSource, runSession } from './mcp-run.mjs';
-import { FORM_CODES, formQuestion, prepare } from './mcp-tolerance.mjs';
+import { FORM_CODES, formQuestion, isEnded, isLive, prepare } from './mcp-tolerance.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const INSTRUCTIONS = `Mobile Runner roda, controla e observa os apps cadastrados da pessoa em navegador, Android e iPhone, com logs, rede e evidências. Qualquer pedido pode ir em say, nas palavras da pessoa: runner_ask aceita tudo ("roda a loja no android", "mostra os erros de rede", "toca em Entrar", "libera espaço") e cada ferramenta também lê say. Se faltar algo ou houver dúvida, a resposta é uma pergunta com as opções reais: responda e chame de novo.
@@ -253,7 +253,10 @@ function estimateText(items, result) {
 const findTool = (/** @type {string} */ name) => tools.find(entry => entry.name === name);
 const sleep = (/** @type {number} */ ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-/** @type {{ name: string, annotations: object, description: string, inputSchema: any, choices?: Record<string, { id: string, name?: string }[]>, sessionFits?: (session: any) => boolean, run: (args: any, call: (channel: string, payload: object) => Promise<any>, version: string, connection?: Connection) => Promise<any> }[]} */
+/** What a session tool reads from: the sessions that run, and failing those the ones that ended (their logs, evidence and files stay). */
+const LIVE_THEN_ENDED = [isLive, isEnded];
+
+/** @type {{ name: string, annotations: object, description: string, inputSchema: any, choices?: Record<string, { id: string, name?: string }[]>, sessionPools?: ((session: any) => boolean)[], fillsEnvironment?: boolean, deviceFits?: (device: any) => boolean, requiredWhen?: (args: any) => string[], run: (args: any, call: (channel: string, payload: object) => Promise<any>, version: string, connection?: Connection) => Promise<any> }[]} */
 const definitions = [
   { name: 'runner_ask', annotations: hints('Pedir ao Runner', false, true, false), description: 'Entrada única: diga o pedido da pessoa nas palavras dela, em português ou inglês, e o Runner escolhe a ferramenta certa e executa ("quanto espaço o runner ocupa", "limpa o espaço dos apps antigos", "para a sessão da loja", "mostra os erros de rede", "toca em Entrar", "deixa sem internet", "roda a loja no android com pagamentos ligado", "atualiza o runner", "cadastra o projeto da pasta ~/x", "a porta 4200 está ocupada, libera"). Diz o que entendeu. Se faltar algo ou houver mais de uma possibilidade, responde com a pergunta e as opções reais (sessões, projetos, aparelhos, categorias de limpeza), sem erro: responda chamando runner_ask de novo só com a resposta. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner: repita o mesmo pedido com confirm igual ao código recebido.',
     inputSchema: { type: 'object', properties: { say: string('O pedido, como a pessoa disse, ou a resposta à pergunta anterior.'), confirm: string(CONFIRM) }, required: ['say'], additionalProperties: false },
@@ -327,7 +330,7 @@ const definitions = [
       const { dataUrl } = await call('device.view', { platform: args.platform, device: args.device, action: 'screenshot' });
       return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }] };
     } },
-  { name: 'devices_boot', annotations: hints('Ligar aparelho virtual', false, false, true), description: 'Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. Sem aparelho virtual, use prerequisite_install android-emulator.',
+  { name: 'devices_boot', deviceFits: (/** @type {any} */ device) => device.state === 'BOOTABLE', annotations: hints('Ligar aparelho virtual', false, false, true), description: 'Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. Sem aparelho virtual, use prerequisite_install android-emulator.',
     inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] }, device: string('Id do aparelho (devices_list).') }, required: ['platform', 'device'], additionalProperties: false },
     async run(args, call) { return text(await call('devices.boot', { platform: args.platform, device: args.device })); } },
   { name: 'devices_create', annotations: hints('Criar aparelho virtual', false, false, false), description: 'Cria um emulador Android ou um Simulador do iPhone com o modelo e o sistema que a pessoa escolheu (ids de devices_list com models: true) e devolve o id e o nome dele. O aparelho criado aparece em devices_list como qualquer outro, com created: true, e já serve em session_run e devices_boot. O Android usa só sistemas já instalados; sem nenhum, devices_list com models: true devolve need com a ferramenta a instalar.',
@@ -353,7 +356,7 @@ const definitions = [
   { name: 'sessions_list', annotations: hints('Sessões', true), description: 'Lista as sessões com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) para usar Playwright ou Appium.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(_args, call) { return text((await call('session.list', {})).map(sessionView)); } },
-  { name: 'app_install', annotations: hints('Instalar app', false, false, true), description: 'Começa a instalar um app no aparelho sem abrir sessão e devolve na hora o id da instalação: o app fica completo e funciona sem o Runner, sem observador e sem Live Reload. Acompanhe com app_install_status. Duas formas: uma Branch (project, environment, platform android ou ios e ref: o Runner compila e instala) ou um arquivo (file: caminho de um .apk, .ipa ou .app, mais device). Sem device na Branch, o Runner escolhe um e diz qual. Um arquivo só é instalado com o sim da pessoa: a primeira chamada devolve CONFIRMATION_REQUIRED; o Runner pergunta na janela e, depois do sim, repita a chamada com confirm igual ao código. Pedir de novo a mesma instalação para o mesmo aparelho devolve a que já está em andamento; aparelhos diferentes instalam juntos. Antes de instalar, confere plataforma, processador e versão do sistema com o aparelho e diz o motivo exato quando não serve. Use devices_list para escolher o aparelho.',
+  { name: 'app_install', fillsEnvironment: true, deviceFits: (/** @type {any} */ device) => device.state === 'ATTACHED', requiredWhen: (/** @type {any} */ args) => args.file ? ['device'] : [], annotations: hints('Instalar app', false, false, true), description: 'Começa a instalar um app no aparelho sem abrir sessão e devolve na hora o id da instalação: o app fica completo e funciona sem o Runner, sem observador e sem Live Reload. Acompanhe com app_install_status. Duas formas: uma Branch (project, environment, platform android ou ios e ref: o Runner compila e instala) ou um arquivo (file: caminho de um .apk, .ipa ou .app, mais device). Sem device na Branch, o Runner escolhe um e diz qual. Um arquivo só é instalado com o sim da pessoa: a primeira chamada devolve CONFIRMATION_REQUIRED; o Runner pergunta na janela e, depois do sim, repita a chamada com confirm igual ao código. Pedir de novo a mesma instalação para o mesmo aparelho devolve a que já está em andamento; aparelhos diferentes instalam juntos. Antes de instalar, confere plataforma, processador e versão do sistema com o aparelho e diz o motivo exato quando não serve. Use devices_list para escolher o aparelho.',
     inputSchema: { type: 'object', properties: { project: intent.project, environment: intent.environment, platform: { enum: ['android', 'ios'] }, variant: intent.variant, ref: string('Branch, tag ou SHA a instalar (obrigatório com project).'), device: intent.device,
       file: string('Caminho absoluto de um .apk, .ipa ou .app, no lugar de project.'), confirm: string('Código que a pessoa aprovou na janela para instalar o arquivo.') }, additionalProperties: false },
     async run(args, call) {
@@ -381,26 +384,26 @@ const definitions = [
   { name: 'session_stop', annotations: hints('Parar sessão', false, true, true), description: 'Para a sessão em execução e limpa o workspace dela; os logs, as capturas e as gravações ficam. O emulador ou simulador que o Runner ligou para ela é desligado quando nenhuma outra sessão o usa; um aparelho que já estava ligado e um aparelho físico ficam como estavam. Use quando a pessoa pedir para parar ou quando for rodar outra versão no lugar.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.stop', { sessionId: args.session })); } },
-  { name: 'session_link', sessionFits: (/** @type {any} */ session) => session.links?.length > 0, annotations: hints('Trocar ligação', false, false, true), description: 'Troca, numa sessão que já roda, a ligação com um projeto entre o código dele ("local") e o endereço publicado ("published"), na mesma sessão: só o servidor do app reinicia (cerca de 1 min), com o mesmo código, dependências e logs; o app no aparelho não é reinstalado, só reabre. A sessão do projeto ligado continua rodando; pare-a com session_stop se não for mais usar. Entenda pedidos como "usa o publicado do pagamentos" ou "volta para o meu código do carrinho": project é o nome ou parte dele.',
+  { name: 'session_link', sessionPools: [(/** @type {any} */ session) => isLive(session) && session.links?.length > 0], annotations: hints('Trocar ligação', false, false, true), description: 'Troca, numa sessão que já roda, a ligação com um projeto entre o código dele ("local") e o endereço publicado ("published"), na mesma sessão: só o servidor do app reinicia (cerca de 1 min), com o mesmo código, dependências e logs; o app no aparelho não é reinstalado, só reabre. A sessão do projeto ligado continua rodando; pare-a com session_stop se não for mais usar. Entenda pedidos como "usa o publicado do pagamentos" ou "volta para o meu código do carrinho": project é o nome ou parte dele.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão do app que usa o projeto ligado.'), project: string('Id, nome ou pasta do projeto ligado, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores).'),
       source: { enum: ['local', 'published'], description: '"local": o app usa o código do projeto ligado (inicia ou reaproveita a sessão dele). "published": o app usa o endereço publicado.' } }, required: ['session', 'project', 'source'], additionalProperties: false },
     async run(args, call) { return text(await linkSource(args, call)); } },
-  { name: 'session_verify', annotations: hints('Conferir processos', false, false, true), description: 'Confere agora se os processos de uma sessão que não confirmou a parada já terminaram (estado STOP_FAILED ou falha com motivo de processo incerto). Se terminaram, a sessão passa a parada e pode ser excluída; senão devolve uncertain true e nada é encerrado. Para encerrar de novo, use session_stop.',
+  { name: 'session_verify', sessionPools: [isUncertain], annotations: hints('Conferir processos', false, false, true), description: 'Confere agora se os processos de uma sessão que não confirmou a parada já terminaram (estado STOP_FAILED ou falha com motivo de processo incerto). Se terminaram, a sessão passa a parada e pode ser excluída; senão devolve uncertain true e nada é encerrado. Para encerrar de novo, use session_stop.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.verify', { sessionId: args.session })); } },
-  { name: 'session_rerun', annotations: hints('Rodar de novo', false, false, false), description: 'Roda de novo uma sessão que terminou, com as mesmas escolhas e uma verificação nova. Devolve a nova sessão ou, se algo bloqueia, o que bloqueia. Se já houver uma sessão igual em andamento (mesmo código, ambiente, plataforma e aparelho), devolve ela com existing: true e uma nota, em vez de abrir outra.',
+  { name: 'session_rerun', sessionPools: [isEnded], annotations: hints('Rodar de novo', false, false, false), description: 'Roda de novo uma sessão que terminou, com as mesmas escolhas e uma verificação nova. Devolve a nova sessão ou, se algo bloqueia, o que bloqueia. Se já houver uma sessão igual em andamento (mesmo código, ambiente, plataforma e aparelho), devolve ela com existing: true e uma nota, em vez de abrir outra.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão que terminou.') }, required: ['session'], additionalProperties: false },
     async run(args, call) {
       const result = await call('session.rerun', { sessionId: args.session });
       return text(result?.started?.existing ? { ...result, note: 'Já havia uma sessão igual em andamento: devolvi ela em vez de abrir outra.' } : result);
     } },
-  { name: 'session_artifact', annotations: hints('App compilado', true), description: 'O app que a sessão compilou e instalou: caminho do arquivo (.apk, .app), tipo, id do app, tamanho e sha256. Use o caminho em device_app install para pôr a mesma versão em outro aparelho.',
+  { name: 'session_artifact', sessionPools: LIVE_THEN_ENDED, annotations: hints('App compilado', true), description: 'O app que a sessão compilou e instalou: caminho do arquivo (.apk, .app), tipo, id do app, tamanho e sha256. Use o caminho em device_app install para pôr a mesma versão em outro aparelho.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) {
       const [sessions, { file }] = await Promise.all([call('session.list', {}), call('artifact.reveal', { sessionId: args.session })]);
       return text({ file, ...sessions.find((/** @type {any} */ item) => item.id === args.session)?.artifact });
     } },
-  { name: 'session_logs', annotations: hints('Logs da sessão', true), description: 'Eventos de log da sessão, um por linha: "id hora origem nível mensagem". Requisições aparecem como "GET 200 /caminho?query · 120 ms · servidor · tamanho"; use session_request com o id para ver cabeçalhos e corpos. Passe since com o último id para ler só o que veio depois; since e until delimitam um período. Com detail, os objetos do console vêm inteiros sob a linha. Veja se o app recarregou com search "carregou" na origem runner.',
+  { name: 'session_logs', sessionPools: LIVE_THEN_ENDED, annotations: hints('Logs da sessão', true), description: 'Eventos de log da sessão, um por linha: "id hora origem nível mensagem". Requisições aparecem como "GET 200 /caminho?query · 120 ms · servidor · tamanho"; use session_request com o id para ver cabeçalhos e corpos. Passe since com o último id para ler só o que veio depois; since e until delimitam um período. Com detail, os objetos do console vêm inteiros sob a linha. Veja se o app recarregou com search "carregou" na origem runner.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), say: string('O pedido nas palavras da pessoa: "o que deu erro", "as chamadas que falharam", "os avisos", "o log nativo"; os filtros abaixo, se vierem, valem por cima.'), ...logFilters,
       detail: { type: 'boolean', description: 'Inclui, sob cada linha do console, os objetos completos que o app registrou (a pilha já vem sempre).' },
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Quantidade de eventos (padrão 50). Com since, os mais antigos depois dele; sem, os mais recentes.' } }, required: ['session'], additionalProperties: false },
@@ -410,7 +413,7 @@ const definitions = [
       const events = await call('logs.query', { sessionId: args.session, ...filterPayload({ ...heard.filters, ...compact(args) }), limit: Math.min(args.limit ?? 50, 200) });
       return text(events.length ? `${events.map((/** @type {any} */ event) => logLine(event, args.detail === true)).join('\n')}\nÚltimo id: ${events[events.length - 1].id}` : 'Sem eventos.');
     } },
-  { name: 'session_request', annotations: hints('Requisição HTTP', true), description: 'Uma requisição HTTP da sessão Web, completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. O id vem de session_logs.',
+  { name: 'session_request', sessionPools: LIVE_THEN_ENDED, annotations: hints('Requisição HTTP', true), description: 'Uma requisição HTTP da sessão Web, completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. O id vem de session_logs.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), id: string('Id do evento http em session_logs.') }, required: ['session', 'id'], additionalProperties: false },
     async run(args, call) {
       const detail = await call('session.request', { sessionId: args.session, id: args.id });
@@ -445,7 +448,7 @@ const definitions = [
   { name: 'inspector_store', annotations: hints('Store do app', true), description: 'Ações e estados do store do app (NgRx ou Redux, pelo protocolo do Redux DevTools): sem state, lista as ações a partir de since; com state (número da ação), devolve o estado depois dela e, com previous, o que mudou.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), since: { type: 'integer', minimum: 0 }, state: { type: 'integer', minimum: 0 }, previous: { type: 'integer', minimum: 0 } }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('inspector.store', { sessionId: args.session, ...compact({ since: args.since, state: args.state, previous: args.previous }) })); } },
-  { name: 'session_summary', annotations: hints('Resumo da sessão', true), description: 'Resumo para decidir o próximo passo: estado e etapa da sessão, se o app está pronto (endereço), contagem de eventos por origem e nível, quantas vezes o app carregou uma página (recarga incluída) e a última, últimos erros do console e requisições com erro (com id para session_request). Aceita os mesmos filtros de session_logs; com since e until, compara dois momentos (resumo antes e depois de uma mudança). Termina com o último id, a marca para since.',
+  { name: 'session_summary', sessionPools: LIVE_THEN_ENDED, annotations: hints('Resumo da sessão', true), description: 'Resumo para decidir o próximo passo: estado e etapa da sessão, se o app está pronto (endereço), contagem de eventos por origem e nível, quantas vezes o app carregou uma página (recarga incluída) e a última, últimos erros do console e requisições com erro (com id para session_request). Aceita os mesmos filtros de session_logs; com since e until, compara dois momentos (resumo antes e depois de uma mudança). Termina com o último id, a marca para since.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), ...logFilters }, required: ['session'], additionalProperties: false },
     async run(args, call) {
       const [sessions, summary] = await Promise.all([call('session.list', {}), call('logs.summary', { sessionId: args.session, ...filterPayload(args) })]);
@@ -453,7 +456,7 @@ const definitions = [
       if (!session) throw new ToolError('SESSION_NOT_FOUND');
       return text(summaryText(session, summary));
     } },
-  { name: 'session_screenshot', annotations: hints('Última captura', true), description: 'A última captura de tela que a sessão guardou (PNG), sem tirar uma nova. Para tirar um print agora, use session_capture.',
+  { name: 'session_screenshot', sessionPools: LIVE_THEN_ENDED, annotations: hints('Última captura', true), description: 'A última captura de tela que a sessão guardou (PNG), sem tirar uma nova. Para tirar um print agora, use session_capture.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) {
       const { dataUrl } = await call('artifact.screenshot', { sessionId: args.session });
@@ -544,7 +547,7 @@ const definitions = [
   { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação de vídeo da sessão e devolve o caminho do arquivo .mp4. Use depois de session_record_start.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.record', { sessionId: args.session, action: 'stop' })); } },
-  { name: 'session_evidence', annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão (resumo.md, logs.txt sem segredos, capturas e vídeos), pronta para anexar no Jira.',
+  { name: 'session_evidence', sessionPools: LIVE_THEN_ENDED, annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão (resumo.md, logs.txt sem segredos, capturas e vídeos), pronta para anexar no Jira.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), title: string('Título do resumo.'), notes: string('Notas livres, por exemplo os passos para reproduzir.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.evidence', { sessionId: args.session, ...(args.title ? { title: args.title } : {}), ...(args.notes ? { notes: args.notes } : {}) })); } },
   { name: 'cache_estimate', annotations: hints('Quanto o Runner ocupa', true), description: 'Quanto espaço o Runner ocupa no disco, por categoria (dependências, Node, Android, iPhone, registros, cópias do Live Reload e apps antigos), e quanto dá para liberar agora sem atrapalhar sessões em andamento. Use antes de cache_prune.',
@@ -694,8 +697,13 @@ async function callTool(tool, given, call, version, connection, round = 0) {
   let outcome;
   if ('reply' in prepared) outcome = { result: text(prepared.reply), ask: prepared.ask, args: prepared.args };
   else {
-    const { ask, ...result } = await tool.run(prepared.args, call, version, connection);
-    outcome = { result: prepared.notes.length ? { ...result, content: [{ type: 'text', text: prepared.notes.join(' ') }, ...result.content] } : result, ask, args: prepared.args };
+    try {
+      const { ask, ...result } = await tool.run(prepared.args, call, version, connection);
+      outcome = { result: prepared.notes.length ? { ...result, content: [{ type: 'text', text: prepared.notes.join(' ') }, ...result.content] } : result, ask, args: prepared.args };
+    } catch (error) {
+      if (!FORM_CODES.has(/** @type {any} */ (error)?.code)) throw error;
+      outcome = { result: text(await formQuestion(tool, error, call, given)), args: prepared.args };
+    }
   }
   if (!outcome.ask || round >= MAX_PICKS) return outcome;
   const choice = await pickOne(connection, outcome.ask, outcome.result.content[0]?.text ?? '');

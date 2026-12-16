@@ -5,15 +5,13 @@ import { words } from './domain/resolution.mjs';
 /** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */
 
 const MEMORY_MS = 10 * 60 * 1000;
-/** Phrases that only a project name makes clear ("roda a loja", "para a loja"): the names are fetched only when the words alone do not settle the tool. */
-const NEEDS_NAMES = new Set(['session_run']);
 const text = (/** @type {string} */ value) => ({ content: [{ type: 'text', text: value }] });
 const listing = (/** @type {string[]} */ items) => items.map(item => `- ${item}`).join('\n');
 
-/** @param {string} phrase @param {(channel: string, payload: object) => Promise<any>} call */
+/** Phrases that only a project name makes clear ("roda a loja", "para a loja", "abre o app da loja no iphone"): the names are fetched only when naming a project would change the tool the words alone give. @param {string} phrase @param {(channel: string, payload: object) => Promise<any>} call */
 async function routeOf(phrase, call) {
   const first = route(phrase);
-  if ('tool' in first ? !NEEDS_NAMES.has(first.tool) : 'many' in first && !first.many.some(tool => NEEDS_NAMES.has(tool))) return first;
+  if (JSON.stringify(first) === JSON.stringify(route(phrase, { projectWords: new Set(words(phrase)) }))) return first;
   const catalog = /** @type {any[]} */ (await call('catalog.list', {}));
   return route(phrase, { projectWords: new Set(catalog.flatMap(project => [project.id, project.manifest?.displayName, project.checkoutPath?.split('/').pop()].flatMap(name => words(name))).filter(word => word.length > 3)) });
 }

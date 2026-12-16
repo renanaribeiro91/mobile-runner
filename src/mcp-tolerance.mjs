@@ -1,8 +1,8 @@
 // @ts-check
-import { hear } from './domain/intents.mjs';
-import { bestMatch, fold, optionList, resolveTerm, words as wordsOf } from './domain/resolution.mjs';
+import { hear, slotsOf } from './domain/intents.mjs';
+import { bestMatch, fold, label, optionList, resolveTerm, words as wordsOf } from './domain/resolution.mjs';
 import { LIVE_STATES } from './domain/session-states.mjs';
-import { projectInPhrase, resolveDevice, resolveProject } from './mcp-run.mjs';
+import { defaultEnvironment, isPhysical, projectInPhrase, resolveDevice, resolveProject, onlyPlatform } from './mcp-run.mjs';
 
 /**
  * What an agent may write instead of the exact field names and values of a tool: the request is understood or answered with a question, never an error.
@@ -23,7 +23,7 @@ const ENUM_WORDS = {
 /** The tools that read `say` themselves; every other tool takes what its fields lack from the words in `hear`. */
 export const NATIVE_SAY = new Set(['runner_ask', 'session_run', 'session_logs', 'inspector_storage', 'inspector_sources', 'device_environment']);
 /** Tools whose `device` is what they act on: its name is in the phrase, and "emulador" says only what kind it is. */
-const SUBJECT_DEVICE = new Set(['devices_boot', 'devices_delete', 'device_view']);
+const SUBJECT_DEVICE = new Set(['devices_boot', 'devices_delete', 'device_view', 'app_install']);
 const TRUE = new Set(['true', 'sim', 's', 'yes', 'y', '1', 'verdadeiro', 'ligado']);
 const FALSE = new Set(['false', 'nao', 'n', 'no', '0', 'falso', 'desligado']);
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -102,6 +102,12 @@ export const question = (tool, problems, help = []) => `Para ${tool.name} falta 
 
 /** @typedef {import('./mcp-run.mjs').Ask} Ask */
 
+export const isLive = (/** @type {any} */ session) => LIVE_STATES.has(session.state);
+export const isEnded = (/** @type {any} */ session) => !LIVE_STATES.has(session.state);
+
+/** What a person calls the platform of a session besides its id: "o celular", "o navegador". */
+const PLATFORM_WORDS = { web: 'navegador browser', android: 'celular aparelho', ios: 'iphone celular aparelho' };
+
 /** @param {Record<string, any>} session @param {Map<string, string>} names */
 const sessionName = (session, names) => `${names.get(session.repositoryId) ?? ''} ${session.platform} ${session.variant ?? ''}`.trim();
 
@@ -119,14 +125,14 @@ export async function missingSession(tool, given, call) {
   return absent(key ? String(term) : 'informada', /** @type {any[]} */ (sessions).filter(session => LIVE_STATES.has(session.state)), names);
 }
 
-/** @param {string | undefined} term @param {(channel: string, payload: object) => Promise<any>} call @param {string} [phrase] the whole request, whose words may name the session when `term` does not @param {(session: any) => boolean} [fits] which live sessions the tool can use @returns {Promise<{ id: string, note?: string } | { question: string, ask?: Ask }>} */
-export async function resolveSession(term, call, phrase, fits = () => true) {
+/** @param {string | undefined} term @param {(channel: string, payload: object) => Promise<any>} call @param {string} [phrase] the whole request, whose words may name the session when `term` does not @param {((session: any) => boolean)[]} [pools] which sessions the tool can use, the first group that has any wins @returns {Promise<{ id: string, note?: string } | { question: string, ask?: Ask }>} */
+export async function resolveSession(term, call, phrase, pools = [isLive]) {
   if (term && UUID.test(term)) return { id: term };
   const [sessions, catalog] = await Promise.all([call('session.list', {}), call('catalog.list', {})]);
   const names = new Map(/** @type {any[]} */ (catalog).map(project => [project.id, project.manifest?.displayName ?? project.id]));
-  const active = /** @type {any[]} */ (sessions).filter(session => LIVE_STATES.has(session.state) && fits(session));
+  const active = pools.map(fits => /** @type {any[]} */ (sessions).filter(fits)).find(group => group.length) ?? [];
   const options = (/** @type {any[]} */ list) => list.map(session => ({ id: session.id, name: sessionName(session, names) }));
-  const named = (/** @type {any[]} */ list) => list.map(session => ({ id: session.id, name: sessionName(session, names), folder: session.repositoryId }));
+  const named = (/** @type {any[]} */ list) => list.map(session => ({ id: session.id, name: `${sessionName(session, names)} ${/** @type {Record<string, string>} */ (PLATFORM_WORDS)[session.platform] ?? ''}`, folder: session.repositoryId }));
   if (!term) {
     const spoken = phrase && active.length > 1 ? bestMatch(phrase, named(active)) : null;
     if (spoken) return { id: spoken.id, note: `Usei a sessão ${sessionLine(active.find(session => session.id === spoken.id), names)} pelo que você disse.` };
@@ -144,11 +150,11 @@ export async function resolveSession(term, call, phrase, fits = () => true) {
   return { question: absent(term, active, names) };
 }
 
-/** The device whose whole name (or id) the phrase says, the longest when one name holds another ("Pixel 7" in "Pixel 7 Pro"); none when no device is named or two are. @param {string} phrase @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call */
+/** The device whose whole name (or id, or its name without the version in parentheses) the phrase says, the longest when one name holds another ("Pixel 7" in "Pixel 7 Pro"); none when no device is named or two are. @param {string} phrase @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call */
 async function deviceNamedIn(phrase, platform, call) {
   const said = new Set(wordsOf(phrase));
   const devices = /** @type {any[]} */ (await call('devices.list', { platform }).catch(() => []));
-  const hits = devices.map(device => ({ id: device.id, size: Math.max(0, ...[device.name, String(device.id).replace(/^avd:/, '')].filter(Boolean).map(name => wordsOf(name)).filter(parts => parts.length && parts.every(part => said.has(part))).map(parts => parts.length)) })).filter(hit => hit.size > 0);
+  const hits = devices.map(device => ({ id: device.id, size: Math.max(0, ...[device.name, String(device.name ?? '').replace(/\(.*?\)/g, ' '), String(device.id).replace(/^avd:/, '')].filter(Boolean).map(name => wordsOf(name)).filter(parts => parts.length && parts.every(part => said.has(part))).map(parts => parts.length)) })).filter(hit => hit.size > 0);
   const longest = Math.max(0, ...hits.map(hit => hit.size));
   const best = hits.filter(hit => hit.size === longest);
   return best.length === 1 ? best[0].id : undefined;
@@ -236,9 +242,24 @@ export async function prepare(tool, given, call) {
     if ('item' in found) args.environment = found.item.id;
     else return reply(`O ambiente "${args.environment}" não existe em ${args.project}. Ambientes: ${optionList(options)}. Qual deles?`, { field: 'environment', options });
   }
-  if (SUBJECT_DEVICE.has(tool.name) && !args.device && phrase && ['android', 'ios'].includes(args.platform)) {
-    const named = await deviceNamedIn(phrase, args.platform, call);
-    if (named) args.device = named;
+  if ('platform' in properties && args.project && !args.platform && (tool.inputSchema.required?.includes('platform') || tool.fillsEnvironment)) {
+    const onlyOne = await onlyPlatform(args.project, properties.platform, call);
+    if (onlyOne) { args.platform = onlyOne; notes.push(`Usei a plataforma ${onlyOne}, a única do projeto.`); }
+  }
+  if ('environment' in properties && args.project && !args.environment && (tool.inputSchema.required?.includes('environment') || tool.fillsEnvironment)) {
+    const { options = [] } = await optionsFor('environment', properties.environment, args, call, tool);
+    const chosen = defaultEnvironment(options);
+    if (chosen) { args.environment = chosen.id; notes.push(`Usei o ambiente ${label(chosen)}, ${options.length === 1 ? 'o único' : 'o de desenvolvimento'}.`); }
+  }
+  if (SUBJECT_DEVICE.has(tool.name) && !args.device && phrase) {
+    const named = await Promise.all((['android', 'ios'].includes(args.platform) ? [args.platform] : ['android', 'ios']).map(async platform => ({ platform, device: await deviceNamedIn(phrase, platform, call) })));
+    const [only, ...others] = named.filter(item => item.device);
+    if (only && !others.length) { args.device = only.device; if (!args.platform && 'platform' in properties) args.platform = only.platform; }
+    else if (tool.deviceFits && ['android', 'ios'].includes(args.platform)) {
+      const physical = slotsOf(phrase).device;
+      const fits = /** @type {any[]} */ (await call('devices.list', { platform: args.platform }).catch(() => [])).filter(device => tool.deviceFits(device) && (physical === 'físico' ? isPhysical(device) : physical ? !isPhysical(device) : true));
+      if (fits.length === 1) { args.device = fits[0].id; notes.push(`Usei o aparelho ${fits[0].name ?? fits[0].id}, o único que serve.`); }
+    }
   }
   if ('device' in properties && !isRun && args.device && ['android', 'ios'].includes(args.platform)) {
     const found = await resolveDevice(args.device, args.platform, call);
@@ -246,12 +267,12 @@ export async function prepare(tool, given, call) {
     args.device = found.id;
   }
   if ('session' in properties && !isRun) {
-    const found = await resolveSession(args.session, call, phrase, tool.sessionFits);
+    const found = await resolveSession(args.session, call, phrase, tool.sessionPools);
     if ('question' in found) return reply(found.question, found.ask);
     if (found.note) notes.push(found.note);
     args.session = found.id;
   }
-  const missing = /** @type {string[]} */ (tool.inputSchema.required ?? []).filter(field => (args[field] === undefined || (Array.isArray(args[field]) && !args[field].length)) && !(field === 'say'));
+  const missing = /** @type {string[]} */ ([...(tool.inputSchema.required ?? []), ...(tool.requiredWhen?.(args) ?? [])]).filter(field => (args[field] === undefined || (Array.isArray(args[field]) && !args[field].length)) && !(field === 'say'));
   const oneOf = tool.inputSchema.oneOf && !args.say && !(args.kind && args.op) ? ['say (o pedido em palavras) ou kind e op'] : [];
   if (missing.length || oneOf.length) {
     const found = await Promise.all(missing.map(field => optionsFor(field, properties[field], args, call, tool)));

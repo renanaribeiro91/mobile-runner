@@ -34,11 +34,25 @@ const cleanupItems = said => [...CLEANUP_ITEMS, OLD_ITEM].filter(item => /\b(tud
 /** What a phrase about switching a linked project says besides which project: the rest names it. */
 const LINK_FILLER = new Set(['usa', 'usar', 'use', 'volta', 'voltar', 'troca', 'trocar', 'muda', 'mudar', 'switch', 'o', 'a', 'os', 'as', 'do', 'da', 'de', 'no', 'na', 'para', 'pra', 'meu', 'minha', 'codigo', 'local', 'publicado', 'publicada', 'published', 'pasta', 'endereco', 'projeto', 'sessao', 'e', 'ai']);
 
+const CLAUSE = /\b(?:em|no|na|on|in)\s+(?:o |a |the )?(?:(?:campo|bot[aã]o|link|field|button)\s+)?([\p{L}\p{N}][\p{L}\p{N} ]{0,40})$/u;
+const TYPE_VERB = /\b(?:digita|digite|escreve|escreva|type|input)\b\s*(.*)$/iu;
+const ARTICLE = /^(?:o|a|os|as|um|uma|the)$/i;
+
+/** What a typing phrase types and where: the quoted text, or the word that looks like a value (an address, a number, a path) when the phrase does not quote one, and the field it names; what is left of the value names the field. @param {string} text @param {string | undefined} quoted @param {string | undefined} named */
+function typed(text, quoted, named) {
+  if (quoted) return { text: quoted, ...(named ? { target: named } : {}) };
+  const before = text.slice(0, text.match(CLAUSE)?.index ?? text.length);
+  const rest = (before.match(TYPE_VERB)?.[1] ?? '').split(/\s+/).filter(word => word && !ARTICLE.test(word));
+  const value = rest.find(word => /[@\d/]/.test(word));
+  const field = rest.filter(word => word !== value).join(' ');
+  if (value) return { text: value, ...((named ?? field) ? { target: named ?? field } : {}) };
+  return { ...(rest.length ? { text: rest.join(' ') } : {}), ...(named ? { target: named } : {}) };
+}
+
 const act = (/** @type {string} */ said, /** @type {string} */ text, /** @type {Slots} */ slots) => {
-  const named = text.match(/\b(?:em|no|na|on|in)\s+(?:o |a |the )?(?:(?:campo|bot[aã]o|link|field|button)\s+)?([\p{L}\p{N}][\p{L}\p{N} ]{0,40})$/u)?.[1]?.trim();
-  const typing = /\b(digita|digite|escreve|escreva|type|input)\b/.test(said);
-  const target = typing ? named : slots.quoted ?? named;
-  if (typing) return { action: 'type', ...(slots.quoted ? { text: slots.quoted } : {}), ...(target ? { target } : {}) };
+  const named = text.match(CLAUSE)?.[1]?.trim();
+  if (/\b(digita|digite|escreve|escreva|type|input)\b/.test(said)) return { action: 'type', ...typed(text, slots.quoted, named) };
+  const target = slots.quoted ?? named;
   if (/\b(rola|role|rolar|scroll|desce|sobe a tela)\b/.test(said)) return { action: 'scroll', direction: /\b(cima|up|sobe)\b/.test(said) ? 'up' : 'down' };
   if (/\b(desliza|deslizar|swipe)\b/.test(said)) return { action: 'swipe', direction: /\b(esquerda|left)\b/.test(said) ? 'left' : /\b(direita|right)\b/.test(said) ? 'right' : /\b(baixo|down)\b/.test(said) ? 'down' : 'up' };
   if (/\b(segura|long ?press)\b/.test(said)) return { action: 'long_press', ...(target ? { target } : {}) };
@@ -61,18 +75,18 @@ export const INTENTS = [
   { tool: 'devices_boot', when: [/\b(liga|ligar|boot|sobe|inicia|start)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_create', when: [/\b(cria|criar|create|novo|nova)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_delete', when: [MAKE, VIRTUAL], weight: 4 },
-  { tool: 'device_open_outside', when: [START, /\b(emulador|simulador|aparelho)\b/, /\b(fora|janela propria|outside|separad\w*|outra janela)\b/], weight: 5 },
+  { tool: 'device_open_outside', when: [START, /\b(emulador|simulador|aparelho)\b/, /\b(fora|janela propria|outside|separad\w*|outra janela)\b/], weight: 10 },
   { tool: 'session_plan', when: [/\b(planeja|planejar|plan|pendencias)\b/], weight: 3 },
   { tool: 'session_start', when: [/\b(plandigest|plan digest|digest)\b/], weight: 4 },
   { tool: 'sessions_list', when: [SESSION_WORD, /\b(lista|quais|mostra|tem|rodando|abertas|ativas|list|show|running|open)\b/], weight: 3 },
-  { tool: 'app_install', when: [/\b(instala|instalar|install)\b/, /\b(apk|ipa|arquivo|branch|no aparelho|no celular|file)\b|\.(apk|ipa|app)\b/], weight: 4, hears: (_said, _text, slots) => ({ ...(slots.path ? { file: slots.path } : {}) }) },
+  { tool: 'app_install', when: [/\b(instala|instalar|install)\b/, /\b(apk|ipa|arquivo|branch|no aparelho|no celular|file)\b|\.(apk|ipa|app)\b/], weight: 4, hears: (_said, _text, slots) => ({ ...(slots.path ? { file: slots.path } : {}), ...(/\.apk$/i.test(slots.path ?? '') ? { platform: 'android' } : /\.(ipa|app)$/i.test(slots.path ?? '') ? { platform: 'ios' } : {}) }) },
   { tool: 'app_install_status', when: [/\b(instalacao|instalacoes|installs?|installation)\b/, /\b(andamento|status|como esta|progresso|cancela|cancelar|progress|cancel|apaga|remove|limpa)\b/], weight: 4,
     hears: said => ({ ...(/\b(cancela|cancelar|cancel)\b/.test(said) ? { cancel: true } : {}), ...(/\b(apaga|remove|limpa)\b/.test(said) ? { remove: true } : {}) }) },
   { tool: 'session_stop', when: [/^(?:(?:por favor|pf|pode|please)\s+)?(para|pare|parar|stop|encerra|encerrar|finaliza|finalizar|derruba|mata)\b/, /\b(sessao|sessoes|session|execucao|rodando|app|servidor|server|tudo)\b|§projeto/], not: /\b(gravacao|gravar|recording|compartilh|share)\b/, weight: 4 },
   { tool: 'session_link', when: [/\b(usa|usar|volta|troca|trocar|muda|mudar|use|switch)\b/, /\b(publicado|publicada|published|meu codigo|codigo local|minha pasta)\b/], weight: 4,
     hears: said => { const project = said.split(' ').filter(word => !LINK_FILLER.has(word)).join(' '); return { source: /\b(publicado|publicada|published)\b/.test(said) ? 'published' : 'local', ...(project ? { project } : {}) }; } },
   { tool: 'session_verify', when: [/\b(confere|verifica|confirma|check)\b/, /\b(processos|parada|parou|encerrou|stopped|processes)\b/], weight: 4 },
-  { tool: 'session_rerun', when: [/\b(roda|rode|executa|run|repete|reroda|rerun|repeat)\b/, /\b(de novo|novamente|outra vez|again)\b|\brerun\b|\breroda\b/], weight: 4 },
+  { tool: 'session_rerun', when: [/\b(roda|rode|executa|run|repete|reroda|rerun|repeat)\b/, /\b(de novo|novamente|outra vez|again)\b|\brerun\b|\breroda\b/], weight: 10 },
   { tool: 'session_artifact', when: [/\b(app compilado|artefato|artifact|apk gerado|caminho do apk|arquivo do app|binario)\b/], weight: 4 },
   { tool: 'session_logs', when: [/\b(logs?|erros?|errors?|avisos|warnings?|console|chamadas|requisicoes|requests|falhou|falharam)\b/], weight: 3 },
   { tool: 'session_summary', when: [/\b(resumo|summary|panorama|visao geral|como esta a sessao)\b/], weight: 4 },
