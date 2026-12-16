@@ -64,7 +64,7 @@ const act = (/** @type {string} */ said, /** @type {string} */ text, /** @type {
 /** @type {Intent[]} */
 export const INTENTS = [
   { tool: 'session_run', when: [START], weight: 1 },
-  { tool: 'runner_status', when: [/\brunner\b/, /\b(status|aberto|ativo|funcionando|esta rodando|open)\b/], weight: 3 },
+  { tool: 'runner_status', when: [/\brunner\b/, /\b(status|aberto|ativo|funcionando|esta rodando|open|versao|version)\b/], weight: 3 },
   { tool: 'projects_list', when: [/\b(lista|listar|quais|mostra|mostrar|list|show|which|meus)\b/, /\b(projetos|projects|apps cadastrados)\b/], weight: 3 },
   { tool: 'project_options', when: [/\b(branches|branch|tags|ambientes|variantes|environments|plataformas)\b/, /\b(quais|lista|mostra|existem|disponiveis|tem|which|list|show|available)\b/], weight: 3 },
   { tool: 'prerequisites_check', when: [/\b(confere|conferir|verifica|verificar|checa|checar|check|falta)\b/, /\b(ferramentas|prerequisitos|requisitos|maquina|tools|prerequisites|instalar)\b/], weight: 3 },
@@ -79,6 +79,7 @@ export const INTENTS = [
   { tool: 'session_plan', when: [/\b(planeja|planejar|plan|pendencias)\b/], weight: 3 },
   { tool: 'session_start', when: [/\b(plandigest|plan digest|digest)\b/], weight: 4 },
   { tool: 'sessions_list', when: [SESSION_WORD, /\b(lista|quais|mostra|tem|rodando|abertas|ativas|list|show|running|open)\b/], weight: 3 },
+  { tool: 'sessions_list', when: [/\b(continua esperando|ja subiu|terminou de subir|(o )?app (esta|ta|ja esta) pronto|(a )?sessao caiu|status da sessao|estado da sessao|is it ready|session status)\b/], weight: 6 },
   { tool: 'app_install', when: [/\b(instala|instalar|install)\b/, /\b(apk|ipa|arquivo|branch|no aparelho|no celular|file)\b|\.(apk|ipa|app)\b/], weight: 4, hears: (_said, _text, slots) => ({ ...(slots.path ? { file: slots.path } : {}), ...(/\.apk$/i.test(slots.path ?? '') ? { platform: 'android' } : /\.(ipa|app)$/i.test(slots.path ?? '') ? { platform: 'ios' } : {}) }) },
   { tool: 'app_install_status', when: [/\b(instalacao|instalacoes|installs?|installation)\b/, /\b(andamento|status|como esta|progresso|cancela|cancelar|progress|cancel|apaga|remove|limpa)\b/], weight: 4,
     hears: said => ({ ...(/\b(cancela|cancelar|cancel)\b/.test(said) ? { cancel: true } : {}), ...(/\b(apaga|remove|limpa)\b/.test(said) ? { remove: true } : {}) }) },
@@ -87,14 +88,16 @@ export const INTENTS = [
     hears: said => { const project = said.split(' ').filter(word => !LINK_FILLER.has(word)).join(' '); return { source: /\b(publicado|publicada|published)\b/.test(said) ? 'published' : 'local', ...(project ? { project } : {}) }; } },
   { tool: 'session_verify', when: [/\b(confere|verifica|confirma|check)\b/, /\b(processos|parada|parou|encerrou|stopped|processes)\b/], weight: 4 },
   { tool: 'session_rerun', when: [/\b(roda|rode|executa|run|repete|reroda|rerun|repeat)\b/, /\b(de novo|novamente|outra vez|again)\b|\brerun\b|\breroda\b/], weight: 10 },
-  { tool: 'session_artifact', when: [/\b(app compilado|artefato|artifact|apk gerado|caminho do apk|arquivo do app|binario)\b/], weight: 4 },
-  { tool: 'session_logs', when: [/\b(logs?|erros?|errors?|avisos|warnings?|console|chamadas|requisicoes|requests|falhou|falharam)\b/], weight: 3 },
+  { tool: 'session_artifact', when: [/\b(app compilado|artefato|artifact|apk gerado|caminho do apk|arquivo do app|binario)\b|\b(pega|pegar|onde esta|cade|me da|get)\b.*\b(apk|ipa)\b/], weight: 4 },
+  { tool: 'session_logs', when: [/\b(logs?|erros?|errors?|avisos|warnings?|console|chamadas|requisicoes|requests|falhou|falharam)\b/], not: /\b(limpa|limpar|apaga|apagar|clear)\b/, weight: 3 },
+  { tool: 'session_logs', when: [/\b(quanto tempo|demorou|levou|how long)\b/], weight: 6, hears: () => ({ search: 'levou', channel: ['runner'] }) },
   { tool: 'session_summary', when: [/\b(resumo|summary|panorama|visao geral|como esta a sessao)\b/], weight: 4 },
-  { tool: 'session_request', when: [/\b(requisicao|chamada|request)\b/, /\b(detalhe|detalhes|completa|corpo|cabecalho|body|headers|detail)\b/], weight: 4 },
+  { tool: 'session_request', when: [/\b(requisicao|chamada|request)\b/, /\b(detalhe|detalhes|completa|corpo|cabecalho|body|headers|detail)\b|\b[0-9a-z]{9}-[0-9a-z]{1,4}\b/], weight: 4,
+    hears: (_said, text) => { const id = text.match(/\b[0-9a-z]{9}-[0-9a-z]{1,4}\b/i)?.[0]; return id ? { id } : {}; } },
   { tool: 'inspector_dom', when: [/\b(seletor|selector|css|elemento|elementos|dom|estilo|computed)\b/, /\b(le|ler|mostra|qual|valor|read|show|what)\b/], weight: 3,
     hears: (_said, text, slots) => { const selector = slots.quoted ?? text.match(/(?:^|\s)([#.][\w-]+(?:[#.][\w-]+)*|[a-z][\w-]*(?:[#.][\w-]+)+)(?=\s|$)/i)?.[1]; return selector ? { selector } : {}; } },
   { tool: 'inspector_storage', when: [/\b(localstorage|local storage|sessionstorage|session storage|cookies?|indexeddb|banco|sqlite|armazenamento|storage|database)\b/], weight: 4 },
-  { tool: 'inspector_sources', when: [/\b(breakpoint|ponto de parada|depurador|debugger|step|passo a passo|continua|resume|pausa|pause|evaluate|roda isso|codigo fonte|scripts da pagina)\b/], weight: 4 },
+  { tool: 'inspector_sources', when: [/\b(breakpoint|ponto de parada|depurador|debugger|step|passo a passo|continua a execucao|despausa|resume|pausa|pause|evaluate|roda isso|codigo fonte|scripts da pagina)\b/], weight: 4 },
   { tool: 'inspector_performance', when: [/\b(memoria|memory|heap|desempenho|performance|vazamento|leak|listeners)\b/], weight: 4, hears: said => ({ ...(/\b(gc|lixo|garbage)\b/.test(said) ? { gc: true } : {}) }) },
   { tool: 'inspector_store', when: [/\b(store|redux|ngrx)\b/], weight: 4 },
   { tool: 'device_capabilities', when: [/\b(o que|what)\b.*\b(pode|consegue|can)\b|\bcapacidades\b|\bcapabilities\b|\bsuporta\b/], weight: 4, hears: said => ({ ...(/\b(tenta de novo|retry|verifica de novo|recomeca)\b/.test(said) ? { retry: true } : {}) }) },
@@ -147,8 +150,9 @@ export function route(text, { projectWords = new Set() } = {}) {
 export function hear(tool, text) {
   const said = words(text);
   const slots = slotsOf(text);
-  const entries = INTENTS.filter(intent => intent.tool === tool && intent.hears);
-  const intent = entries.filter(candidate => candidate.when.every(part => typeof part === 'function' ? part(said, text) : part.test(said)) && !candidate.not?.test(said)).sort((a, b) => b.weight - a.weight)[0] ?? entries[0];
+  const entries = INTENTS.filter(intent => intent.tool === tool);
+  // The intent the phrase matches says what it gives; one that does not match lends nothing (a plain "mostra os erros" is no timing search).
+  const intent = entries.filter(candidate => candidate.when.every(part => typeof part === 'function' ? part(said, text) : part.test(said)) && !candidate.not?.test(said)).sort((a, b) => b.weight - a.weight)[0] ?? entries.find(candidate => candidate.hears);
   return { slots, fields: intent?.hears?.(said, text, slots) ?? {} };
 }
 

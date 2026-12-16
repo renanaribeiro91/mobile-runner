@@ -2,6 +2,7 @@
 import { errorMessages } from './domain/error-messages.mjs';
 import { bestMatch, fold, label, optionList, resolveTerm, words } from './domain/resolution.mjs';
 import { interpretRun, variantsIn } from './domain/run-words.mjs';
+import { TERMINAL_STATES } from './domain/session-states.mjs';
 
 /** @typedef {import('./domain/resolution.mjs').Named} Named */
 
@@ -11,7 +12,7 @@ const PLAN_ROUNDS = 3;
 const DEV_NAMES = /^(dev|desenv|development|desenvolvimento|local)$/;
 const PHYSICAL_TERMS = new Set(['fisico', 'physical']);
 const VIRTUAL_TERMS = new Set(['emulador', 'emulator', 'simulador', 'simulator']);
-const FAILED_STATES = new Set(['FAILED', 'STOPPED', 'STOPPING', 'STOP_FAILED']);
+const FAILED_STATES = new Set([...TERMINAL_STATES, 'STOPPING', 'STOP_FAILED']);
 
 /** @typedef {{ field: string, options: Named[] }} Ask */
 
@@ -78,9 +79,22 @@ async function chooseDevice(term, platform, call, boot = false) {
 }
 
 /** The only platform a project runs on that the field takes, when it has just one. @param {string} project @param {{ enum?: string[] } | undefined} field @param {(channel: string, payload: object) => Promise<any>} call */
+/** The platforms the project folder's .mobile-runner.json offers: the source a run uses. @param {string} project @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<string[]>} */
+export async function offeredPlatforms(project, call) {
+  return runnablePlatforms(await call('session.options', { repositoryId: project, sourceMode: 'local' }));
+}
+
+/** Platforms the .mobile-runner.json makes runnable in some environment; the screen also lists the others, explained, but a run cannot use them. @param {any} options @returns {string[]} */
+export function runnablePlatforms(options) {
+  if (!options || options.noConfiguration) return [];
+  const listed = Object.entries(options.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name);
+  const cells = options.contract?.availability;
+  if (!cells) return listed;
+  return listed.filter(platform => Object.values(cells).some((/** @type {any} */ stages) => Object.values(stages).some((/** @type {any} */ byPlatform) => byPlatform?.[platform]?.available)));
+}
+
 export async function onlyPlatform(project, field, call) {
-  const found = (/** @type {any[]} */ (await call('catalog.list', {}))).find(item => item.id === project);
-  const own = Object.keys(found?.manifest?.platforms ?? {}).filter(name => !field?.enum || field.enum.includes(name));
+  const own = (await offeredPlatforms(project, call)).filter(name => !field?.enum || field.enum.includes(name));
   return own.length === 1 ? own[0] : undefined;
 }
 
@@ -131,8 +145,15 @@ async function planAndStart(intent, call) {
 
 /** @param {any} session */
 const sessionUrl = session => session.serverUrl ?? session.remoteUrl ?? (session.port ? `http://localhost:${session.port}` : undefined);
-const READY = new Set(['HTTP_READY', 'REMOTE_HTTP_READY', 'APP_LAUNCHED']);
+const READY = new Set(['REMOTE_HTTP_READY', 'APP_LAUNCHED']);
+// A host dev server answering is not the app open: the Runner's browser check (APP_READY, or appReady FAILED) settles it.
 const isReady = (/** @type {any} */ session) => session.state === 'APP_READY' || (session.state === 'RUNNING' && READY.has(session.readiness));
+const notOpened = (/** @type {any} */ session) => session.state === 'RUNNING' && session.readiness === 'HTTP_READY' && session.appReady === 'FAILED';
+/** What the Runner's check saw when the app did not open, cut to one line. @param {any} session */
+export const notOpenedText = session => {
+  const cause = String(session.appReadyErrors?.[0] ?? '').replace(/\s+/g, ' ').trim();
+  return `o servidor responde, mas o app não abriu na conferência do Runner${cause ? ` (${cause.length > 240 ? `${cause.slice(0, 240)}…` : cause})` : ''}`;
+};
 const isBuiltOnly = (/** @type {any} */ session) => session.state === 'RUNNING' && session.readiness === 'ARTIFACT_READY';
 
 /**
@@ -146,17 +167,19 @@ async function waitFor(id, seconds, pollMs, call) {
   for (;;) {
     session = (await call('session.list', {})).find((/** @type {any} */ item) => item.id === id);
     if (!session) return `Sessão ${id} não encontrada. Veja sessions_list.`;
-    if (isReady(session) || isBuiltOnly(session) || FAILED_STATES.has(session.state) || Date.now() >= end) break;
+    if (isReady(session) || notOpened(session) || isBuiltOnly(session) || FAILED_STATES.has(session.state) || Date.now() >= end) break;
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
   const url = sessionUrl(session);
   if (isReady(session)) return `Sessão ${id}: pronta${url ? ` em ${url}` : ''}. Use device_observe para ver a tela e session_summary para o estado e os erros.`;
+  if (notOpened(session)) return `Sessão ${id}: ${notOpenedText(session)}. Veja a tela com device_observe e os erros com session_summary session="${id}".`;
   if (isBuiltOnly(session)) return `Sessão ${id}: app compilado, mas não foi instalado nem aberto num aparelho. Veja session_artifact para o arquivo e devices_list para os aparelhos.`;
   if (FAILED_STATES.has(session.state)) {
     const reason = session.reason ? ` ${/** @type {Record<string, string>} */ (errorMessages)[session.reason] ?? session.reason}${session.reasonDetail ? ` Causa: ${session.reasonDetail}` : ''}` : '';
     return `Sessão ${id}: ${session.state}.${reason} Veja a causa em session_summary session="${id}".`;
   }
-  return `Sessão ${id}: ainda subindo (${session.state}). Chame session_run com session="${id}" para continuar esperando.`;
+  const opening = session.state === 'RUNNING' && session.readiness === 'HTTP_READY';
+  return `Sessão ${id}: ${opening ? `o servidor responde${url ? ` em ${url}` : ''} e o app ainda está abrindo` : `ainda subindo (${session.state})`}. Chame session_run com session="${id}" para continuar esperando.`;
 }
 
 /**
@@ -209,12 +232,13 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     const catalog = await call('catalog.list', {});
     const projects = catalog.map(project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() }));
     // Two projects share the name the person said, but only one runs on the platform asked: that one is meant.
-    const runsOn = new Set(catalog.filter(project => !args.platform || project.manifest?.platforms?.[args.platform]).map(project => project.id));
+    const runsOn = new Set(args.platform ? (await Promise.all(catalog.map(async project => (await offeredPlatforms(project.id, call).catch(() => [])).includes(args.platform) ? project.id : null))).filter(Boolean) : catalog.map(project => project.id));
     const onPlatform = projects.filter(project => runsOn.has(project.id));
-    if (!args.project) throw ask('o projeto', projects.length ? `Projetos: ${options(projects)}.` : 'Nenhum projeto cadastrado.', 'project', projects);
-    const narrowed = args.platform && onPlatform.length < projects.length ? resolveTerm(args.project, onPlatform) : null;
-    const project = narrowed && 'item' in narrowed ? narrowed.item : findProject(args.project, projects, true);
-    chosen.push(`projeto ${label(project)}`);
+    const candidates = args.platform ? onPlatform : projects;
+    if (!args.project && candidates.length !== 1) throw ask('o projeto', projects.length ? `Projetos: ${options(projects)}.` : 'Nenhum projeto cadastrado.', 'project', projects);
+    const narrowed = args.project && args.platform && onPlatform.length < projects.length ? resolveTerm(args.project, onPlatform) : null;
+    const project = !args.project ? candidates[0] : narrowed && 'item' in narrowed ? narrowed.item : findProject(args.project, projects, true);
+    chosen.push(`projeto ${label(project)}${args.project ? '' : ` — o único${args.platform ? ` com ${args.platform}` : ''}`}`);
     const selection = { repositoryId: project.id, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }) };
     const projectOptions = await call('session.options', selection);
     if (!projectOptions) throw new Stop(`O projeto ${label(project)} não tem configuração para rodar. Use project_options para ver o motivo.`);

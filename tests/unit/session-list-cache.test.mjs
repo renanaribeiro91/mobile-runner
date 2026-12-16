@@ -25,3 +25,15 @@ test('o que a listagem devolve pode ser alterado sem contaminar a próxima', asy
   (await listSessions(root))[0].state = 'MUTATED';
   assert.equal((await listSessions(root))[0].state, 'CREATED');
 });
+
+test('uma sessão apagada enquanto a lista é lida sai da lista sem derrubar as outras', async t => {
+  const root = await fixture(t);
+  const kept = await createSession(root);
+  const { rm } = await import('node:fs/promises');
+  for (let round = 0; round < 10; round++) {
+    const made = await Promise.all(Array.from({ length: 20 }, () => createSession(root)));
+    const removing = Promise.all(made.map(session => rm(session.root, { recursive: true, force: true })));
+    assert.ok((await listSessions(root)).some(session => session.id === kept.state.id));
+    await removing;
+  }
+});

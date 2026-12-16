@@ -534,7 +534,8 @@ export async function planSession(input, options = {}) {
     if (variants.length && !variants.includes(selection.variant)) return issue('CONFIG_INVALID', `Selecione a variante: ${variants.join(', ')}.`);
     contract = withProjectFields(await loadConfigurationContract(repository.id, root), projectContract, { owns: projectRun?.declared });
     if (contract.status === 'AUDIT_CANDIDATE' && !runProfile) {
-      return pending(`Este app não tem o script "start" no package.json. Configure o projeto no ${PROJECT_CONTRACT_FILE}.`);
+      // No run profile because the chosen code could not be read is not a missing "start" script.
+      return pending(evidence.commitSha ? `Este app não tem o script "start" no package.json. Configure o projeto no ${PROJECT_CONTRACT_FILE}.` : branchPending('a configuração'));
     }
     const fields = requiredFields(contract, { ...selection, manifest: repository.manifest });
     evidence.contractDigest = createHash('sha256').update(JSON.stringify(contract)).digest('hex');
@@ -558,6 +559,7 @@ export async function planSession(input, options = {}) {
 
   await check('stage', async () => {
     if (!repository) return pending('Escolha um projeto para conferir o ambiente.');
+    if (!evidence.commitSha) return pending(branchPending('o ambiente'));
     if (!Object.hasOwn(repository.manifest.stages, selection.stage)) return issue('STAGE_UNSUPPORTED', 'Este ambiente não existe no projeto. Escolha outro ambiente.');
     if (!runProfile) return { status: 'ok', quiet: true, message: 'Ambiente configurado.' };
     if (!evidence.commitSha) return pending(branchPending('o comando do ambiente'));
@@ -674,7 +676,10 @@ export async function planSession(input, options = {}) {
   });
 
   await check('platform', async () => {
-    if (!repository || !contract) return pending('Escolha um projeto para conferir a plataforma.');
+    if (!repository) return pending('Escolha um projeto para conferir a plataforma.');
+    // Without the chosen code there is no .mobile-runner.json: checking the registration instead would report false problems.
+    if (!evidence.commitSha) return pending(branchPending('a plataforma'));
+    if (!contract) return pending('A plataforma é conferida depois da configuração.');
     requiredFields(contract, { ...selection, manifest: repository.manifest });
     if (selection.platform === 'ios' && platform !== 'darwin') {
       return issue('PLATFORM_UNSUPPORTED', 'iOS requer macOS.');
@@ -754,6 +759,7 @@ export async function planSession(input, options = {}) {
 
   await check('port', async () => {
     if (!repository) return pending('Escolha um projeto para conferir a porta.');
+    if (!evidence.commitSha) return pending(branchPending('a porta'));
     // A native app in Live Reload loads the Web server of its environment: it needs the same port the Start will take.
     const serverProfile = selection.platform === 'web' ? runProfile : served && selectedPackageText ? liveWebProfile().profile : null;
     if (selection.platform !== 'web' && !hasFixedPort(serverProfile?.command)) return { status: 'ok', quiet: true, message: 'Não precisa de porta local.' };

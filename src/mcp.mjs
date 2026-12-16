@@ -18,7 +18,7 @@ import { dataDir } from './infrastructure/paths.mjs';
 import { agentSocketPath } from './infrastructure/agent-socket.mjs';
 import { resolveBinary } from './infrastructure/process/resolve-binary.mjs';
 import { askRunner } from './mcp-ask.mjs';
-import { linkSource, runSession } from './mcp-run.mjs';
+import { linkSource, notOpenedText, runnablePlatforms, runSession } from './mcp-run.mjs';
 import { FORM_CODES, formQuestion, isEnded, isLive, prepare } from './mcp-tolerance.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
@@ -37,7 +37,7 @@ const agentMessages = {
   RUNNER_DID_NOT_START: 'O Mobile Runner não abriu a tempo. Abra o Mobile Runner à mão, espere a janela aparecer e peça de novo.',
   SESSION_NOT_LIVE: 'A sessão não está em execução. Veja o estado com sessions_list.',
   DEVICE_RESTART_REQUIRED: 'O emulador só mostra a janela se reiniciar: ele reinicia com janela e o app é instalado de novo. Se a pessoa concorda, chame device_open_outside de novo com restart: true.',
-  CAPTURE_UNSUPPORTED: 'Este aparelho não permite essa captura pelo Runner (na web, e gravação no iPhone físico). Para print use device_observe com screenshot; para vídeo do iPhone, Gravar na janela do Runner.',
+  CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo no navegador nem no iPhone físico. Para o print, use session_capture; no iPhone físico, o vídeo sai de Gravar na janela do Runner.',
   RECORDING_ALREADY_RUNNING: 'Já há uma gravação nesta sessão. Use session_record_stop para encerrar.',
   RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
   RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',
@@ -123,15 +123,16 @@ export async function waitForRunner(root, { deadlineMs = LAUNCH_DEADLINE_MS, pol
 export function createRunnerCaller({ connect = connectOnce, launch = openApp, waitReady = waitForRunner } = {}) {
   /** @type {Promise<void> | null} */
   let launching = null;
-  const ensureOpen = (/** @type {string} */ root) => launching ??= launch().then(() => waitReady(root)).finally(() => { launching = null; });
-  return async (/** @type {string} */ channel, /** @type {object} */ payload, /** @type {string} */ root = dataDir) => {
+  const ensureOpen = (/** @type {string} */ root) => launching ??= launch().then(() => waitReady(root)).then(() => { caller.opened += 1; }).finally(() => { launching = null; });
+  const caller = Object.assign(async (/** @type {string} */ channel, /** @type {object} */ payload, /** @type {string} */ root = dataDir) => {
     try { return await connect(channel, payload, root); }
     catch (error) {
       if (!/** @type {any} */ (error).unreachable) throw error;
       await ensureOpen(root);
       return connect(channel, payload, root);
     }
-  };
+  }, { opened: 0 });
+  return caller;
 }
 
 /** Sends one request to the Runner core and resolves with its result; a closed Runner is opened first. */
@@ -190,7 +191,7 @@ function summaryText(session, summary) {
   const { phase, navigations } = summary;
   return [`Sessão ${session.id}: ${session.state}${session.reason ? ` (${session.reason}${session.reasonDetail ? `: ${session.reasonDetail}` : ''})` : ''}`, codeView(session).code ? `Código: ${codeView(session).code}` : '', phase ? `Etapa: ${phase.message}` : '',
     session.liveReload ? `Live Reload: ${session.liveReload.state}${session.liveReload.code ? ` (${errorMessages[session.liveReload.code] ?? session.liveReload.code})` : ''}` : '',
-    `App: ${session.state === 'APP_READY' ? `pronto${url ? ` em ${url}` : ''}` : url ? `ainda não confirmado em ${url}` : 'sem endereço'}`,
+    `App: ${session.state === 'APP_READY' ? `pronto${url ? ` em ${url}` : ''}` : session.appReady === 'FAILED' ? `${notOpenedText(session)}${url ? `; endereço ${url}` : ''}` : url ? `ainda não confirmado em ${url}` : 'sem endereço'}`,
     `Eventos no período: ${summary.total}${summary.from ? ` (de ${summary.from.slice(11, 19)} a ${summary.to.slice(11, 19)})` : ''}`, `Por origem: ${JSON.stringify(summary.byChannel)}`, `Por nível: ${JSON.stringify(summary.bySeverity)}`,
     navigations.count ? `O app carregou página ${navigations.count} ${navigations.count === 1 ? 'vez' : 'vezes'} no período (recarga incluída). Última: ${logLine(navigations.last)}` : 'O app não carregou página nova no período.',
     '', 'Últimos erros do console:', ...(summary.consoleErrors.length ? summary.consoleErrors.map((/** @type {any} */ event) => logLine(event)) : ['(nenhum)']),
@@ -230,7 +231,7 @@ const logFilters = {
   channel: { type: 'array', items: { enum: ['runner', 'build', 'console', 'http', 'android', 'ios', 'activity'] }, description: 'Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela.' },
   severity: { enum: ['trace', 'debug', 'info', 'warn', 'error', 'fatal'], description: 'Nível mínimo (padrão: debug). O que as bibliotecas do sistema dizem dentro do app (WebKit, Security, framework do Android) fica em trace: guardado, e só vem com severity trace.' }, search: string('Texto a procurar na mensagem. "carregou" acha as vezes que o app carregou uma página.'),
   since: string('Horário ISO ou id do último evento já lido. Só os eventos depois dele.'), until: string('Horário ISO ou id de um evento. Só os eventos até ele (inclusive). Com since, delimita um período para comparar dois momentos.'),
-  method: { enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS'], description: 'Só requisições com este método.' }, host: string('Só requisições cujo servidor contém este texto (ex.: "api.").'),
+  method: { enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'OTHER'], description: 'Só requisições com este método (OTHER: os demais).' }, host: string('Só requisições cujo servidor contém este texto (ex.: "api.").'),
   statusMin: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status a partir deste.' }, statusMax: { type: 'integer', minimum: 100, maximum: 599, description: 'Só requisições com status até este.' },
   failed: { type: 'boolean', description: 'true: só requisições que falharam sem resposta; false: só as que responderam. Os filtros de requisição (method, host, status, failed) deixam de fora tudo que não é requisição.' } };
 /** @param {any} args */
@@ -276,17 +277,26 @@ const definitions = [
   { name: 'runner_status', annotations: hints('Estado do Runner', true), description: 'Diz se o Mobile Runner está aberto e quantos projetos e sessões ativas ele tem.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(_args, call, version) {
+      const before = /** @type {any} */ (call).opened ?? 0;
       const [projects, sessions] = await Promise.all([call('catalog.list', {}), call('session.list', {})]);
-      return text({ open: true, version, projects: projects.length, activeSessions: sessions.filter((/** @type {any} */ session) => LIVE_STATES.has(session.state)).length });
+      // The Runner opens itself when closed: say so, so "open" never hides that it was closed a moment ago.
+      return text(compact({ open: true, openedNow: (/** @type {any} */ (call).opened ?? 0) > before || undefined, version, projects: projects.length, activeSessions: sessions.filter((/** @type {any} */ session) => LIVE_STATES.has(session.state)).length }));
     } },
-  { name: 'projects_list', annotations: hints('Projetos cadastrados', true), description: 'Lista os projetos cadastrados, com ambientes (id e descrição) e plataformas.',
+  { name: 'projects_list', annotations: hints('Projetos cadastrados', true), description: 'Lista os projetos cadastrados com os ambientes e plataformas que o .mobile-runner.json da pasta de cada um oferece; noConfiguration diz que a pasta ainda não tem o arquivo.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(_args, call) {
       const projects = await call('catalog.list', {});
-      return text(projects.map((/** @type {any} */ project) => ({ id: project.id, name: project.manifest?.displayName,
-        environments: Object.entries(project.manifest?.stages ?? {}).map(([id, stage]) => compact({ id, description: /** @type {any} */ (stage).description })),
-        ...(project.manifest?.variants?.length ? { variants: project.manifest.variants } : {}),
-        platforms: Object.entries(project.manifest?.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name) })));
+      // What runs comes from the project folder's .mobile-runner.json, the same source session_run uses, never the registration snapshot.
+      const offers = await Promise.all(projects.map((/** @type {any} */ project) => project.problem ? null : call('session.options', { repositoryId: project.id, sourceMode: 'local' })));
+      return text(projects.map((/** @type {any} */ project, /** @type {number} */ index) => {
+        const options = offers[index];
+        if (!options) return compact({ id: project.id, name: project.manifest?.displayName, problem: project.problem });
+        return compact({ id: project.id, name: project.manifest?.displayName,
+          environments: Object.entries(options.stages ?? {}).map(([id, stage]) => compact({ id, name: options.contract?.names.environments[id], description: /** @type {any} */ (stage).description })),
+          variants: options.variants?.length ? options.variants : undefined,
+          platforms: runnablePlatforms(options),
+          noConfiguration: options.noConfiguration, unreadable: options.unreadable });
+      }));
     } },
   { name: 'project_options', annotations: hints('Opções do projeto', true), description: 'O que dá para escolher em um projeto antes de planejar: branches e tags (com a atual e se há alterações na pasta), ambientes, plataformas e variantes da versão escolhida, o que ele exige (requires) e quais projetos ligados podem atendê-lo, com as sessões deles já rodando (versão, porta, quem usa) para reaproveitar, subir ao lado ou parar. Sem ref, vale a pasta do projeto. Com find (início do SHA), devolve o commit.',
     inputSchema: { type: 'object', properties: { project: string('Id do projeto (projects_list).'), ref: string('Branch, tag ou SHA da versão a consultar. Sem ele, a pasta do projeto.'), find: string('Início do SHA (7 a 64 hex) de um commit a localizar.') }, required: ['project'], additionalProperties: false },
@@ -592,7 +602,9 @@ const definitions = [
     inputSchema: { type: 'object', properties: { path: string('Caminho da pasta do repositório; ~ vale a pasta da pessoa.'), app: string('Nome do app, quando a pasta tem mais de um.') }, required: ['path'], additionalProperties: false },
     async run(args, call) {
       const added = await call('catalog.add', { path: args.path.replace(/^~(?=\/|$)/, os.homedir()), ...(args.app ? { app: args.app } : {}) });
-      return text(compact({ id: added.id, name: added.manifest?.displayName, platforms: Object.entries(added.manifest?.platforms ?? {}).filter(([, config]) => config != null).map(([name]) => name), environments: Object.keys(added.manifest?.stages ?? {}) }));
+      const options = await call('session.options', { repositoryId: added.id, sourceMode: 'local' });
+      return text(compact({ id: added.id, name: added.manifest?.displayName, platforms: runnablePlatforms(options),
+        environments: Object.keys(options?.stages ?? {}), noConfiguration: options?.noConfiguration }));
     } },
   { name: 'project_remove', annotations: hints('Tirar projeto do Runner', false, true, true), description: 'Tira um projeto da lista do Runner. A pasta do projeto não é apagada; sessões em andamento dele impedem. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.',
     inputSchema: { type: 'object', properties: { project: string('Id ou nome do projeto (projects_list).'), confirm: string(CONFIRM) }, required: ['project'], additionalProperties: false },
@@ -662,7 +674,9 @@ export const tools = definitions.map(tool => 'say' in tool.inputSchema.propertie
 function toolFailure(error) {
   const code = /** @type {any} */ (error)?.code;
   const known = typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,100}$/.test(code) ? code : 'RUNNER_IO_FAILURE';
-  const message = agentMessages[/** @type {keyof typeof agentMessages} */ (known)] ?? /** @type {Record<string, string>} */ (errorMessages)[known] ?? 'O Runner não conseguiu concluir a operação.';
+  const explained = agentMessages[/** @type {keyof typeof agentMessages} */ (known)] ?? /** @type {Record<string, string>} */ (errorMessages)[known];
+  const detail = String(/** @type {any} */ (error)?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const message = explained ?? `O Runner não conseguiu concluir a operação${detail ? ` (${detail})` : ''}. Confira com runner_status e tente de novo; se repetir, veja a causa em session_summary da sessão.`;
   const reason = typeof /** @type {any} */ (error)?.reason === 'string' ? /** @type {any} */ (error).reason : '';
   return { isError: true, content: [{ type: 'text', text: `${known}: ${message}${reason ? ` Motivo: ${reason}` : ''}` }] };
 }

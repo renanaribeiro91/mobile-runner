@@ -256,7 +256,7 @@ test('ações novas: cada uma usa o canal do núcleo e os parâmetros da tela', 
   assert.match((await use('session_remove', {}, fake)).text, /Qual sessão parada excluir\?/);
   assert.match((await use('port_free', { port: 4200 }, runner({ answers: { 'process.stopPortOwner': () => ({ port: 4200, free: true }) } }))).text, /já está livre/);
   assert.match((await use('port_free', { port: 4200 }, runner({ answers: { 'process.stopPortOwner': () => ({ port: 4200, session: LOJA, message: 'A porta 4200 está ocupada pela sessão de Loja.' }) } }))).text, /session_stop session="aaaaaaaa/);
-  assert.match((await use('project_add', { path: '~/projetos/x' }, fake)).text, /"id":"local.x-1".*"platforms":\["web"\]/);
+  assert.match((await use('project_add', { path: '~/projetos/x' }, fake)).text, /"id":"local.x-1".*"platforms":\["web","android"\]/);
   assert.deepEqual(fake.channelCalls('catalog.add')[0], { path: `${os.homedir()}/projetos/x` });
   await use('project_remove', { project: 'pagamentos-web', confirm: CODE }, fake);
   assert.deepEqual(fake.channelCalls('catalog.remove')[0], { id: 'pagamentos-web', confirm: CODE });
@@ -523,4 +523,15 @@ test('revisão 18: a porta do próprio Runner, do adb e do emulador nunca é lib
   assert.equal(protectedPortOwner(9000, { pid: 99999, name: 'Electron' }), true);
   assert.equal(protectedPortOwner(4200, { pid: 99999, name: 'node' }), false);
   assert.equal(protectedPortOwner(5586, { pid: 99999, name: 'node' }), false);
+});
+
+test('pedidos informais de estado, tempo, id e apk vão para a ferramenta certa, e "continua esperando" não mexe no depurador', async () => {
+  const { route, hear } = await import('../../src/domain/intents.mjs');
+  for (const [said, tool] of [['continua esperando', 'sessions_list'], ['o app está pronto?', 'sessions_list'], ['a sessão caiu?', 'sessions_list'],
+    ['mostra a requisição 0mxqh2k9a-3c', 'session_request'], ['quanto tempo o app levou pra abrir', 'session_logs'], ['pega o apk', 'session_artifact'],
+    ['versão do runner', 'runner_status'], ['continua a execução', 'inspector_sources']]) assert.deepEqual(route(said), { tool }, said);
+  assert.notDeepEqual(route('limpa os logs'), { tool: 'session_logs' });
+  assert.deepEqual(hear('session_request', 'mostra a requisição 0mxqh2k9a-3c').fields, { id: '0mxqh2k9a-3c' });
+  assert.deepEqual(hear('session_logs', 'quanto tempo levou').fields, { search: 'levou', channel: ['runner'] });
+  assert.deepEqual(hear('session_logs', 'mostra os erros').fields, {});
 });

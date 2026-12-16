@@ -105,8 +105,9 @@ export async function listSessions(runnerRoot) {
         return state;
       }
       catch (error) {
-        // A crash before the first state write leaves a directory to preserve, not a session to recover.
-        if (error.code !== 'ENOENT') throw error;
+        // A crash before the first state write leaves a directory to preserve, not a session to recover;
+        // a session removed between readdir and this read is simply gone, never a failure of the whole list.
+        if (error.code !== 'ENOENT' && error.code !== 'SESSION_NOT_FOUND') throw error;
         return null;
       }
     }));

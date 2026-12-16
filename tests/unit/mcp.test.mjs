@@ -178,7 +178,7 @@ test('ferramentas de evidência mapeiam para os canais do núcleo', async () => 
   await run('session_evidence', { session: SID, title: 'T', notes: 'N' });
   assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start' }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
   const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: SID } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
-  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: .*device_observe com screenshot/);
+  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo no navegador nem no iPhone físico\./);
 });
 
 test('variante do projeto chega à intenção e aparece em projects_list', async () => {
@@ -186,8 +186,19 @@ test('variante do projeto chega à intenção e aparece em projects_list', async
   const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'catalog.list' ? [{ id: 'p', manifest: { variants: ['a', 'b'], stages: {}, platforms: {} } }] : { status: 'READY', planDigest: 'x', items: [] }; };
   await handleMessage(rpc('tools/call', { name: 'session_plan', arguments: { project: 'p', environment: 'dev', platform: 'ios', variant: 'b' } }), call, '');
   assert.equal(calls.find(([channel]) => channel === 'session.plan')[1].variant, 'b');
-  const listed = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), call, '');
+  const offered = async (channel, payload) => channel === 'catalog.list' ? [{ id: 'p', manifest: { stages: {}, platforms: {} } }] : channel === 'session.options' ? { stages: {}, platforms: {}, variants: ['a', 'b'] } : call(channel, payload);
+  const listed = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), offered, '');
   assert.deepEqual(JSON.parse(listed.result.content[0].text)[0].variants, ['a', 'b']);
+});
+
+test('projects_list mostra o que o .mobile-runner.json da pasta oferece, não o cadastro antigo', async () => {
+  const catalog = [{ id: 'sem', manifest: { displayName: 'sem', stages: { dev: {} }, platforms: { web: {} } } }, { id: 'com', manifest: { displayName: 'com', stages: { velho: {} }, platforms: { web: {} } } }];
+  const options = { sem: { stages: {}, platforms: {}, variants: [], noConfiguration: true },
+    com: { stages: { hml: { description: 'Homologação' } }, platforms: { web: {}, android: {}, ios: null }, variants: [], contract: { names: { environments: { hml: 'Homologação' }, variants: {} } } } };
+  const reply = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), async (channel, payload) => channel === 'catalog.list' ? catalog : options[payload.repositoryId], '');
+  assert.deepEqual(JSON.parse(reply.result.content[0].text), [
+    { id: 'sem', name: 'sem', environments: [], platforms: [], noConfiguration: true },
+    { id: 'com', name: 'com', environments: [{ id: 'hml', name: 'Homologação', description: 'Homologação' }], platforms: ['web', 'android'] }]);
 });
 
 const REGISTRY = ['p', 'app', 'x', 'fed', 'mob', 'carrinho', 'pagamentos'].map(id => ({ id, manifest: { displayName: id } }));
@@ -608,4 +619,35 @@ test('device_view pede só a captura ao core e o agente nunca abre transmissão'
   assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action: 'screenshot' }), true);
   assert.equal(validators['device.view']({ platform: 'android', device: 'emulator-5554', action: 'start' }), false);
   assert.equal(validators['device.view']({ platform: 'web', device: 'x', action: 'start' }), false);
+});
+
+test('sessão que some no meio da resposta não vira "sessão informada": diz o que houve e como seguir', async () => {
+  const call = async channel => {
+    if (channel === 'catalog.list') return [{ id: 'loja', manifest: { displayName: 'loja' } }];
+    if (channel === 'session.options') return { stages: { dev: {} }, platforms: { web: {} }, variants: [] };
+    if (channel === 'session.list') return [];
+    throw Object.assign(new Error(), { code: 'SESSION_NOT_FOUND' });
+  };
+  const reply = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'loja', platform: 'web' } }), call, '');
+  assert.equal(reply.result.content[0].text, 'Uma sessão deixou de existir no Runner enquanto ele respondia. Chame session_run de novo.');
+});
+
+test('runner_status diz quando acabou de abrir o Runner, e um erro sem explicação traz o detalhe e o próximo passo', async () => {
+  const { createRunnerCaller } = await import('../../src/mcp.mjs');
+  let up = false;
+  const caller = createRunnerCaller({ connect: async channel => { if (!up) throw Object.assign(new Error(), { unreachable: true }); return channel === 'catalog.list' ? [] : []; }, launch: async () => { up = true; }, waitReady: async () => {} });
+  const opened = await handleMessage(rpc('tools/call', { name: 'runner_status', arguments: {} }), caller, '');
+  assert.match(opened.result.content[0].text, /"openedNow":true/);
+  const again = await handleMessage(rpc('tools/call', { name: 'runner_status', arguments: {} }), caller, '');
+  assert.doesNotMatch(again.result.content[0].text, /openedNow/);
+  const odd = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => { throw Object.assign(new Error('EACCES: permission denied, open /x'), { code: 'EACCES' }); }, '');
+  assert.match(odd.result.content[0].text, /^EACCES: O Runner não conseguiu concluir a operação \(EACCES: permission denied, open \/x\)\. Confira com runner_status e tente de novo/);
+});
+
+test('projects_list só oferece a plataforma que o .mobile-runner.json deixa rodar em algum ambiente', async () => {
+  const catalog = [{ id: 'web-so', manifest: { displayName: 'web-so' } }];
+  const cell = available => ({ available, ...(available ? {} : { reason: 'não configura' }) });
+  const options = { stages: { local: {} }, platforms: { web: {}, android: {}, ios: {} }, variants: [], contract: { names: { environments: { local: 'Local' }, variants: {} }, availability: { '': { local: { web: cell(true), android: cell(false), ios: cell(false) } } } } };
+  const reply = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), async channel => channel === 'catalog.list' ? catalog : options, '');
+  assert.deepEqual(JSON.parse(reply.result.content[0].text)[0].platforms, ['web']);
 });

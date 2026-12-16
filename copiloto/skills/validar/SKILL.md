@@ -1,8 +1,8 @@
 ---
-name: validar-fluxo
+name: validar
 description: "Use para percorrer um fluxo ponta a ponta no app (login, compra, cadastro) e conferir cada resultado: valida o fluxo, testa o fluxo, smoke test, QA, regressão, passa por todas as telas, validate the flow, end to end."
 ---
-# Validar fluxo
+# Validar
 Executa cada passo do fluxo no app rodando e confere o resultado na tela, no log e na rede, em web, Android e iPhone com as mesmas regras.
 ## Regra
 ```
@@ -12,6 +12,7 @@ PASSO SÓ CONTA SE FOI EXECUTADO E CONFERIDO NESTA SESSÃO
 - Use: fluxo novo ou alterado, smoke test, regressão, mais de uma plataforma.
 - Não use: falha já encontrada (`investigar`) ou spec com critérios (`executar-spec`).
 ## Passos
+O comando `state.mjs` é o de "Comandos: estado = …" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (a cópia que o Runner instala na pasta de dados dele).
 1. **Mapear** — passos e resultado esperado de cada um, incluindo voltar, repetir, duplo toque e parar no meio. **Saída:** tabela passo e esperado.
 2. **Preparar** — `runner_status`, `projects_list`, `sessions_list`; reaproveite sessão do mesmo projeto, ambiente e plataforma, senão `session_run`. **Saída:** id da sessão.
 3. **Executar** — `device_observe` antes de cada ação, `device_act`, `device_wait`. **Saída:** passo feito.

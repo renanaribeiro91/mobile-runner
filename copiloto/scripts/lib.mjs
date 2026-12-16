@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,20 +29,31 @@ export function socketPath(dataDir, platform = process.platform, tmp = os.tmpdir
 
 export const workDirOf = (dataDir, folder) => path.join(dataDir, 'copiloto', 'work', createHash('sha256').update(canonical(folder)).digest('hex').slice(0, 16));
 
+/** The project root, so the plan survives a `cd` into a subfolder: the folder Claude Code opened, else the git root, else the folder itself. */
+export function projetoDe(cwd, env = process.env) {
+  if (env.CLAUDE_PROJECT_DIR) return env.CLAUDE_PROJECT_DIR;
+  // The nearest folder with .git (a folder, or a file in a worktree): no git process, so a slow machine never moves the plan.
+  for (let folder = path.resolve(cwd); ; folder = path.dirname(folder)) {
+    if (existsSync(path.join(folder, '.git'))) return folder;
+    if (path.dirname(folder) === folder) return cwd;
+  }
+}
+
 export const line = (cause, action) => `Runner Copiloto: ${cause}. ${action}.`;
 
-export const RUNNER_CLOSED = line('o Mobile Runner está fechado', 'Abra o Mobile Runner e tente de novo');
+export const RUNNER_CLOSED = line('o Mobile Runner está fechado', 'Chame runner_status, que abre o Runner, e tente de novo; só peça à pessoa se ainda não abrir');
+const RUNNER_SLOW = line('o Runner demorou para responder', 'Tente de novo');
 
-/** One request to the Runner's agent socket. Rejects with `closed: true` when nothing listens. */
-export function askRunner(dataDir, channel, payload = {}, timeoutMs = 1500) {
+/** One request to the Runner's agent socket. Rejects with `closed: true` only when nothing listens, with `timeout: true` when it listens but is slow. */
+export function askRunner(dataDir, channel, payload = {}, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     const connection = net.createConnection(socketPath(dataDir));
     let buffer = '';
     const finish = (settle, value) => { clearTimeout(timer); connection.destroy(); settle(value); };
-    const timer = setTimeout(() => finish(reject, Object.assign(new Error(RUNNER_CLOSED), { closed: true })), timeoutMs);
+    const timer = setTimeout(() => finish(reject, Object.assign(new Error(RUNNER_SLOW), { timeout: true })), timeoutMs);
     connection.setEncoding('utf8');
     connection.once('connect', () => connection.write(`${JSON.stringify({ id: 1, channel, payload })}\n`));
-    connection.once('error', () => finish(reject, Object.assign(new Error(RUNNER_CLOSED), { closed: true })));
+    connection.once('error', error => finish(reject, ['ECONNREFUSED', 'ENOENT'].includes(error.code) ? Object.assign(new Error(RUNNER_CLOSED), { closed: true }) : error));
     connection.on('data', chunk => {
       buffer += chunk;
       const end = buffer.indexOf('\n');
@@ -56,9 +67,12 @@ export function askRunner(dataDir, channel, payload = {}, timeoutMs = 1500) {
   });
 }
 
-export async function runnerOpen(dataDir) {
-  try { await askRunner(dataDir, 'session.list', {}); return true; } catch (error) { return !error.closed; }
+/** 'aberto', 'fechado' (nothing listens) or 'lento' (listens, no answer in time). The session-start probe stays quick. */
+export async function runnerEstado(dataDir, timeoutMs = 1500) {
+  try { await askRunner(dataDir, 'session.list', {}, timeoutMs); return 'aberto'; } catch (error) { return error.closed ? 'fechado' : error.timeout ? 'lento' : 'aberto'; }
 }
+
+export const runnerOpen = async dataDir => (await runnerEstado(dataDir)) !== 'fechado';
 
 /** The command that runs one of the plugin's scripts with the Node the Runner uses, quoted for a shell. */
 export const comandoDe = (script, config = runnerConfig()) => `"${config.node || 'node'}" "${path.join(pluginRoot, 'scripts', script)}"`;

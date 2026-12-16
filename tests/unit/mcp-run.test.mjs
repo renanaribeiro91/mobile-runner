@@ -278,8 +278,28 @@ test('o pedido em palavras acha o projeto: "sessão" não entra no nome e a plat
     { id: 'loja-mobile', checkoutPath: '/src/acme-mob-loja', manifest: { displayName: 'acme-mob-loja', platforms: { android: {}, ios: {} } } }];
   for (const say of ['abre uma sessão android do mob-loja em produção', 'roda o loja no android']) {
     const chosen = [];
-    const call = async (channel, payload) => { if (channel === 'catalog.list') return projects; if (channel === 'session.options') { chosen.push(payload.repositoryId); return null; } return []; };
-    await runSession({ say, waitSeconds: 0 }, call, { buildIntent: args => args });
-    assert.deepEqual(chosen, ['loja-mobile'], say);
+    const call = async (channel, payload) => { if (channel === 'catalog.list') return projects; if (channel === 'session.options') { chosen.push(payload.repositoryId); return { platforms: projects.find(project => project.id === payload.repositoryId).manifest.platforms }; } return []; };
+    await runSession({ say, waitSeconds: 0 }, call, { buildIntent: args => args }).catch(() => {});
+    assert.equal(chosen.at(-1), 'loja-mobile', say);
   }
+});
+
+test('servidor respondendo não é app pronto: espera a conferência do Runner e diz o que ela viu', async () => {
+  const opening = { id: 's1', state: 'RUNNING', readiness: 'HTTP_READY', platform: 'web', serverUrl: 'http://localhost:4200' };
+  const waiting = await run({ project: 'loja', waitSeconds: 0 }, runner({ 'session.list': () => [opening] }));
+  assert.match(waiting, /Sessão s1: o servidor responde em http:\/\/localhost:4200 e o app ainda está abrindo\. Chame session_run com session="s1"/);
+  assert.doesNotMatch(waiting, /pronta/);
+  const failed = await run({ project: 'loja' }, runner({ 'session.list': () => [{ ...opening, appReady: 'FAILED', appReadyErrors: ['Tempo limite do probe excedido; erros do app: Uncaught SyntaxError'] }] }));
+  assert.match(failed, /Sessão s1: o servidor responde, mas o app não abriu na conferência do Runner \(Tempo limite do probe excedido; erros do app: Uncaught SyntaxError\)\. Veja a tela com device_observe/);
+  assert.match(await run({ project: 'loja' }, runner({ 'session.list': () => [{ ...opening, state: 'RUNNING', readiness: 'APP_LAUNCHED', platform: 'android' }] })), /Sessão s1: pronta/);
+});
+
+test('sessão que terminou sem rodar não faz esperar o tempo todo, e o único projeto não vira pergunta', async () => {
+  const started = Date.now();
+  const out = await run({ project: 'loja', waitSeconds: 60 }, runner({ 'session.list': () => [{ id: 's1', state: 'NOT_RUN', platform: 'web' }] }));
+  assert.match(out, /Sessão s1: NOT_RUN\./);
+  assert.ok(Date.now() - started < 5000);
+  const single = runner({ 'catalog.list': () => [catalog[0]] });
+  const picked = await run({ waitSeconds: 0 }, single);
+  assert.match(picked, /projeto loja-app \(Loja Móvel\) — o único com web/);
 });

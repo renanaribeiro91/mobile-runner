@@ -122,7 +122,10 @@ export async function missingSession(tool, given, call) {
   const [key, term] = Object.entries(isObject(given) ? given : {}).find(([name]) => targetField(name, tool.inputSchema.properties) === 'session') ?? [];
   const [sessions, catalog] = await Promise.all([call('session.list', {}), call('catalog.list', {})]).catch(() => [[], []]);
   const names = new Map(/** @type {any[]} */ (catalog).map(project => [project.id, project.manifest?.displayName ?? project.id]));
-  return absent(key ? String(term) : 'informada', /** @type {any[]} */ (sessions).filter(session => LIVE_STATES.has(session.state)), names);
+  const active = /** @type {any[]} */ (sessions).filter(session => LIVE_STATES.has(session.state));
+  if (key) return absent(String(term), active, names);
+  // No session was named: one went away while the Runner answered, which is not the person's mistake.
+  return `Uma sessão deixou de existir no Runner enquanto ele respondia. Chame ${tool.name} de novo.${active.length ? ` Em execução:\n${active.map(session => `- ${sessionLine(session, names)}`).join('\n')}` : ''}`;
 }
 
 /** @param {string | undefined} term @param {(channel: string, payload: object) => Promise<any>} call @param {string} [phrase] the whole request, whose words may name the session when `term` does not @param {((session: any) => boolean)[]} [pools] which sessions the tool can use, the first group that has any wins @returns {Promise<{ id: string, note?: string } | { question: string, ask?: Ask }>} */

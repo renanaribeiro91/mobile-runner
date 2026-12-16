@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeSt
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dataDir } from '../src/infrastructure/paths.mjs';
+import { dataDir, userDataDir } from '../src/infrastructure/paths.mjs';
 import { timeouts } from '../src/domain/ipc-timeouts.mjs';
 import { channels } from './ipc-channels.mjs';
 import { validators } from './ipc-schemas.mjs';
@@ -274,8 +274,11 @@ app.whenReady().then(async () => {
   if (runtime.devServerUrl) await window.loadURL(runtime.devServerUrl);
   else await window.loadURL('runner://app/index.html');
   // The registered command never changes; refresh points the launcher at this version and repairs an outdated registration.
-  void agentConnections.refresh().catch(error => console.error(`[runner-agents] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
-  void copiloto.refresh().catch(error => console.error(`[runner-copiloto] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
+  // An instance on another data folder (a test or proof run) must not repoint the person's Claude at that folder.
+  if (dataDir === userDataDir) {
+    void agentConnections.refresh().catch(error => console.error(`[runner-agents] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
+    void copiloto.refresh().catch(error => console.error(`[runner-copiloto] refresh failed code=${error?.code ?? 'UNKNOWN'}`));
+  }
 });
 app.on('window-all-closed', () => { stopAccessWatch?.(); stopAccessWatch = undefined; stopDevicesWatch?.(); stopDevicesWatch = undefined; app.quit(); });
 /** Closing the Runner stops every session and the app running in it: with one in progress the person confirms once, by the window's X or by quitting. */

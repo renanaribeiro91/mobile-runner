@@ -1,17 +1,18 @@
 import { readFile, open } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerOpen, workDirOf } from './lib.mjs';
+import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerEstado, projetoDe, workDirOf } from './lib.mjs';
 import { ativo, carregar, resumo } from './state.mjs';
 import { decidir } from './regua.mjs';
 
 const TAIL_BYTES = 256 * 1024;
+const AVISO = { fechado: 'fechado (chame runner_status, que abre o Runner, e tente de novo; só peça à pessoa se ainda não abrir)', lento: 'não respondeu a tempo (chame runner_status e tente de novo)' };
 
-export async function contextoDeInicio({ cwd, dataDir = dataDirOf(), agente, aberto = runnerOpen }) {
+export async function contextoDeInicio({ cwd, dataDir = dataDirOf(), agente, aberto = runnerEstado }) {
   const texto = agente ?? await readFile(path.join(pluginRoot, 'agents', 'runner-copiloto.md'), 'utf8');
   const estado = await carregar(workDirOf(dataDir, cwd));
   const plano = ativo(estado) ? `Plano ativo:\n${resumo(estado)}` : 'Sem plano ativo.';
   const nucleo = texto.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
-  return `${nucleo}\n\nComandos: estado = ${comandoDe('state.mjs')} (registrar, provar, status, encerrar); doctor = ${comandoDe('doctor.mjs')}.\n\nEstado agora: Mobile Runner ${await aberto(dataDir) ? 'aberto' : 'fechado (abra o Mobile Runner antes de rodar um app)'}. ${plano}`;
+  return `${nucleo}\n\nComandos: estado = ${comandoDe('state.mjs')} (registrar, provar, status, encerrar); doctor = ${comandoDe('doctor.mjs')}.\n\nEstado agora: Mobile Runner ${AVISO[await aberto(dataDir)] ?? 'aberto'}. ${plano}`;
 }
 
 /** The last thing the person wrote, from the end of the session transcript; empty when it cannot be read. */
@@ -44,7 +45,7 @@ async function lerEntrada() {
 
 export async function main(evento) {
   const entrada = await Promise.race([lerEntrada(), new Promise(resolve => setTimeout(() => resolve({}), 500))]);
-  const cwd = entrada.cwd ?? process.cwd();
+  const cwd = projetoDe(entrada.cwd ?? process.cwd());
   if (evento === 'session-start') {
     const additionalContext = await contextoDeInicio({ cwd });
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext } }));

@@ -20,7 +20,7 @@ export async function verificar({ dataDir = dataDirOf(), sessao, tipo, id }, ask
     const sessions = await ask(dataDir, 'session.list', {});
     if (!sessions.some(session => session.id === prova.sessao)) return { ok: false, motivo: line(`a sessão ${prova.sessao} não existe no Runner`, 'Use sessions_list para ver as sessões') };
     if (kind === 'captura') {
-      const folder = path.join(dataDir, 'sessions', prova.sessao, 'captures');
+      const folder = path.join(dataDir, 'artifacts', prova.sessao, 'captures');
       const file = await realpath(prova.id).catch(() => null);
       const real = await realpath(folder).catch(() => null);
       return file && real && inside(real, file) && (await stat(file)).isFile() ? { ok: true, prova } : missing('a captura');
@@ -32,11 +32,12 @@ export async function verificar({ dataDir = dataDirOf(), sessao, tipo, id }, ask
     if (kind === 'requisição') return (await ask(dataDir, 'session.request', { sessionId: prova.sessao, id: prova.id })) ? { ok: true, prova } : missing('a requisição');
     const action = Number(prova.id);
     if (!Number.isInteger(action) || action < 0) return missing('a ação do store');
-    await ask(dataDir, 'inspector.store', { sessionId: prova.sessao, state: action });
-    return { ok: true, prova };
+    const result = await ask(dataDir, 'inspector.store', { sessionId: prova.sessao, state: action });
+    return result?.available === false || result?.state === undefined ? missing('a ação do store') : { ok: true, prova };
   } catch (error) {
     if (error.closed) return { ok: false, motivo: RUNNER_CLOSED };
-    return missing(kind === 'captura' ? 'a captura' : 'a prova');
+    if (error.timeout) return { ok: false, motivo: error.message };
+    return missing({ captura: 'a captura', log: 'o evento de log', 'requisição': 'a requisição', store: 'a ação do store' }[kind]);
   }
 }
 

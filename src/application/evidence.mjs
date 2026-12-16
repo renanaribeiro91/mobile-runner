@@ -24,9 +24,9 @@ export const evidencePayloads = {
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
  * @param {{ dataDir: string, live: (id: string) => any, read: (id: string) => Promise<{ root: string, state: any }>, logs: (query: object) => Promise<any[]>,
  *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
- *   freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
+ *   projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
  */
-export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording,
+export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, projectName = async id => id,
   freeBytes = freeBytesOf, now = () => new Date() }) {
   const recordings = new Map();
 
@@ -44,9 +44,10 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
   async function capture(/** @type {string} */ sessionId) {
     const session = liveSession(sessionId);
     const directory = await store(sessionId, 'captures');
-    // A physical iPhone has no capture command; its picture comes from the device control (base64 PNG).
-    const png = session.device?.id && isPhysicalIos(session.device.id) && controlScreen
-      ? Buffer.from(await controlScreen(sessionId), 'base64') : await captureScreen(session.platform, nativeDevice(session));
+    // The browser and a physical iPhone have no capture command; their picture comes from the screen control (base64 PNG), the one device_observe shows.
+    const fromControl = session.platform === 'web' || Boolean(session.device?.id && isPhysicalIos(session.device.id));
+    if (fromControl && !controlScreen) throw new RunnerError('CAPTURE_UNSUPPORTED');
+    const png = fromControl ? Buffer.from(await /** @type {(id: string) => Promise<string>} */ (controlScreen)(sessionId), 'base64') : await captureScreen(session.platform, nativeDevice(session));
     const file = path.join(directory, `${stampOf(now())}.png`);
     await writeFile(file, png, { mode: 0o600, flag: 'wx' });
     return { file, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
@@ -111,12 +112,15 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
       }
       files.push(`requisicoes/ (${requestNames.length} arquivos)`);
     }
-    const branch = state.intent?.sourceMode === 'local' || !state.intent?.ref ? 'cópia local' : state.intent.ref;
+    const local = state.intent?.sourceMode === 'local' || !state.intent?.ref;
+    const branch = local ? `${state.commit?.branch ? `${state.commit.branch} ` : ''}(pasta do projeto)` : state.intent.ref;
+    const ended = ['STOPPED', 'FAILED'].includes(state.state) ? events.at(-1)?.ts ?? '-' : 'em andamento';
     const resumo = [
       `# ${clean(title) || `Evidência da sessão ${sessionId.slice(0, 8)}`}`, '',
-      `- Projeto: ${state.repositoryId ?? '-'}`, `- Branch: ${branch}`, `- Commit: ${state.commitSha ?? '-'}`, `- Ambiente: ${state.stage ?? '-'}`,
+      `- Projeto: ${state.repositoryId ? await projectName(state.repositoryId) : '-'}`, `- Branch: ${branch}`, `- Commit: ${state.commitSha ?? '-'}`,
+      `- Ambiente: ${state.stageName && state.stageName !== state.stage ? `${state.stageName} (${state.stage})` : state.stage ?? '-'}`,
       `- Plataforma: ${state.platform ?? '-'}`, `- Aparelho: ${state.device?.name ?? '-'}`, `- Início: ${state.createdAt ?? '-'}`,
-      `- Fim: ${events.at(-1)?.ts ?? '-'}`, `- Estado: ${state.state ?? '-'}`, `- Gerado em: ${now().toISOString()}`, '',
+      `- Fim: ${ended}`, `- Estado: ${state.state ?? '-'}`, `- Gerado em: ${now().toISOString()}`, '',
       ...(notes ? ['## Notas', '', clean(notes), ''] : []),
       '## Arquivos', '', ...[...files, 'resumo.md'].map(name => `- ${name}`), '',
     ].join('\n');

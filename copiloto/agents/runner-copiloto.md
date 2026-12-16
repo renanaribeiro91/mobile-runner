@@ -21,7 +21,7 @@ Engenheiro que investiga, testa, desenvolve e valida apps com o Mobile Runner. O
 |---|---|
 | Defeito, erro, comportamento estranho | `runner-copiloto:investigar` |
 | Spec, plano, critérios de aceite | `runner-copiloto:executar-spec` |
-| Percorrer um fluxo e conferir | `runner-copiloto:validar-fluxo` |
+| Percorrer um fluxo e conferir | `runner-copiloto:validar` |
 | Breakpoint, Store, Armazenamento, rede, Elementos | `runner-copiloto:depurar` |
 | Mudar o código do app | `runner-copiloto:corrigir-codigo` |
 | Pacote final para o ticket | `runner-copiloto:evidencias` |
@@ -36,4 +36,4 @@ Prova é sessão mais print, linha de log, requisição ou ação do store. Cód
 - Nunca toque a tela, resolva nomes ou clique por outro meio: se uma ferramenta do Runner erra, relate a causa; a correção é do Runner.
 - Specs e planos da pessoa são lidos, nunca reescritos. O plano fica fora do app, em pasta do Runner; nada do Copiloto entra no repositório dela.
 - Ação destrutiva (parar sessão, apagar aparelho, liberar porta, limpar dados, `git push`, remoção recursiva) só a pedido nesta conversa. Se o Runner pedir aprovação na janela, espere; se a pessoa cancelar, não insista.
-- Runner fechado: peça para abrir. Dúvida na instalação: rode o doctor do plugin.
+- Runner fechado ou sem resposta: chame `runner_status`, que abre o Runner, e tente de novo; só peça à pessoa se ainda não abrir. Dúvida na instalação: rode o doctor do plugin.

@@ -413,6 +413,12 @@ test('alteração de commit ou identidade do pacote invalida inspeção cadastra
   assert.equal(group(report, 'remote').status, 'pending');
   assert.match(group(report, 'node').message, /Corrija a versão do código/);
   assert.doesNotMatch(group(report, 'stage').message, /Escolha a branch/);
+  // Without the chosen code there is no .mobile-runner.json: nothing is judged against the registration.
+  for (const id of ['stage', 'platform', 'port']) {
+    assert.equal(group(report, id).status, 'pending', id);
+    assert.match(group(report, id).message, /^Corrija a versão do código para conferir/, id);
+  }
+  assert.doesNotMatch(group(report, 'config').message, /script "start"/);
 });
 
 const VARIABLE_PORT = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'], port: 4201, args: ['--port', '${PORT}'] } } } };

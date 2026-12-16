@@ -38,6 +38,14 @@ test('iPhone físico: a captura vem do controle do aparelho e é salva igual às
   await assert.rejects(physical.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
 });
 
+test('navegador: a captura vem do controle da tela, a mesma de device_observe, e é salva igual às outras', async () => {
+  const web = make({ live: () => ({ state: 'APP_READY', platform: 'web' }), controlScreen: async id => { assert.equal(id, sessionId); return png.toString('base64'); } }).evidence;
+  const { file } = await web.capture(sessionId);
+  assert.match(file, new RegExp(`artifacts/${sessionId}/captures/`));
+  assert.deepEqual(await readFile(file), png);
+  await assert.rejects(web.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+});
+
 test('iPhone físico, web sem captura e sessão parada têm resposta clara', async () => {
   const physical = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }) }).evidence;
   await assert.rejects(physical.capture(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
@@ -87,4 +95,13 @@ test('payloads dos canais de agente', () => {
   assert.ok(evidencePayloads['session.record']({ sessionId, action: 'stop' }));
   assert.ok(!evidencePayloads['session.record']({ sessionId, action: 'pause' }));
   assert.ok(!evidencePayloads['session.evidence']({ sessionId, title: 'x'.repeat(121) }));
+});
+
+test('resumo das evidências: nome do projeto, branch da pasta, ambiente pelo nome e fim só quando a sessão acabou', async () => {
+  const local = { ...state, state: 'RUNNING', stage: 'dsv', stageName: 'Desenvolvimento', intent: { sourceMode: 'local' }, commit: { branch: 'feature/login' } };
+  const running = make({ read: async () => ({ root, state: local }), projectName: async id => `Nome de ${id}` }).evidence;
+  const aberto = await readFile(path.join((await running.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8');
+  for (const expected of [`Projeto: Nome de ${state.repositoryId}`, 'Branch: feature/login (pasta do projeto)', 'Ambiente: Desenvolvimento (dsv)', 'Fim: em andamento']) assert.ok(aberto.includes(expected), expected);
+  const stopped = make({ read: async () => ({ root, state: { ...local, state: 'STOPPED' } }) }).evidence;
+  assert.match(await readFile(path.join((await stopped.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8'), /Fim: 2026-11-20T10:00:01\.000Z/);
 });

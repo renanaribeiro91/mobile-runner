@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { runnerConfig, dataDirOf, runnerOpen, isMain } from './lib.mjs';
+import { runnerConfig, dataDirOf, runnerOpen, isMain, pluginRoot } from './lib.mjs';
 
 const exec = promisify(execFile);
 const read = async (file, fallback = null) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; } };
@@ -15,7 +15,7 @@ export async function diagnosticar({ dataDir = dataDirOf(), config = runnerConfi
     const { stdout } = await run(config.claude || 'claude', ['mcp', 'get', 'mobile-runner']);
     checks.push(/mobile-runner/.test(stdout) ? { ok: true, texto: 'Claude ligado ao Runner (MCP mobile-runner).' } : { ok: false, texto: 'O Claude não está ligado ao Runner.', acao: 'Abra Agentes no Mobile Runner e toque em Conectar.' });
   } catch { checks.push({ ok: false, texto: 'O Claude não está ligado ao Runner, ou não respondeu.', acao: 'Abra Agentes no Mobile Runner e toque em Conectar.' }); }
-  const plugin = (manifest ?? await read(path.join(path.dirname(new URL(import.meta.url).pathname), '..', '.claude-plugin', 'plugin.json')))?.version;
+  const plugin = (manifest ?? await read(path.join(pluginRoot, '.claude-plugin', 'plugin.json')))?.version;
   const runner = (await read(path.join(dataDir, 'install.json')))?.installedVersion;
   if (!runner) checks.push({ ok: true, texto: `Versão do plugin ${plugin}; a do Runner não está registrada neste computador.` });
   else checks.push(runner === plugin ? { ok: true, texto: `Plugin e Runner na versão ${plugin}.` } : { ok: false, texto: `O plugin está na versão ${plugin} e o Runner na ${runner}.`, acao: 'Abra o Mobile Runner: ele atualiza o plugin sozinho.' });

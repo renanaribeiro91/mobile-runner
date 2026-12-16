@@ -21,7 +21,7 @@ export function canonicalPath(location) {
   }
 }
 
-const userDataDir = canonicalPath(path.join(os.homedir(), '.mobile-runner'));
+export const userDataDir = canonicalPath(path.join(os.homedir(), '.mobile-runner'));
 export const dataDir = canonicalPath(process.env.MR_DATA_DIR ?? userDataDir);
 // A test run that reached the person's own data folder would fill it with fixtures (git mirrors, sessions): tests name a temporary folder, as `npm test` does.
 if (process.env.NODE_TEST_CONTEXT && dataDir === userDataDir) throw new Error('Os testes não usam a pasta de dados do usuário: defina MR_DATA_DIR com uma pasta temporária (npm test já faz isso).');
