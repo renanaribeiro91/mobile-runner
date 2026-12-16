@@ -3,6 +3,7 @@ import { ChevronRight, Cookie, Database, HardDrive, Play, RotateCw, Table2, Time
 import { iconSize } from '../icons';
 import { errorOf, messageFor } from '../../runner-error';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
+import { DataTree, holdsData } from './ValueTree';
 
 type Kind = 'local' | 'session' | 'cookies' | 'indexeddb' | 'sqlite';
 type Selection = { kind: Kind; database?: string; table?: string; sql?: string };
@@ -91,7 +92,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
       {page && <>
         <div className="storage-scroll">
           <table><thead><tr>{page.columns.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-            <tbody>{page.rows.map((row, index) => <tr key={`${offset}-${index}`}>{page.columns.map(name => <td key={name} title={cell(row[name])}>{cell(row[name])}</td>)}</tr>)}</tbody></table>
+            <tbody>{page.rows.map((row, index) => <tr key={`${offset}-${index}`}>{page.columns.map(name => holdsData(row[name]) ? <td key={name} className="storage-data"><DataTree value={row[name]} /></td> : <td key={name} title={cell(row[name])}>{cell(row[name])}</td>)}</tr>)}</tbody></table>
           {!page.rows.length && <p className="hint">Sem linhas.</p>}
         </div>
         {(offset > 0 || page.more) && <div className="storage-pager"><span>{`Linhas ${page.offset + 1} a ${page.offset + page.rows.length}`}</span>

@@ -290,3 +290,8 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .tree-json { display: flex; gap: var(--space-1); align-items: baseline; }
 .tree > summary { cursor: pointer; }
 .tree-json > .tree-atom { flex: none; white-space: nowrap; }
+.store-diff > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-half) var(--space-2); padding: var(--space-half) 0; border-bottom: 1px solid var(--line); }
+.store-diff > li > .value-tree { min-width: 0; }
+.store-arrow, .store-kind { color: var(--muted); font-size: var(--font-sm); }
+.store-json { max-height: none; }
+.storage-scroll td.storage-data { max-width: 60ch; white-space: normal; overflow: visible; vertical-align: top; }

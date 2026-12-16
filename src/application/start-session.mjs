@@ -596,6 +596,7 @@ export function createSessionCoordinator({
     const target = await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) });
     (entry.deviceIds ??= new Map()).set(target.id, intent.platform);
     if (target.booted) poweredByRunner.add(target.id);
+    if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão do Mac (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
     return target;
   };
   /** A session ending turns off the virtual device the Runner turned on for it, unless another session still runs on it. */

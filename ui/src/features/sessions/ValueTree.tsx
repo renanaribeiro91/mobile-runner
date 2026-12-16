@@ -67,6 +67,14 @@ export function JsonTree({ node }: { node: Node }) {
   return <div className="value-tree" data-testid="json-tree">{typeof node === 'object' && node !== null ? <Branch node={node} depth={0} /> : <Leaf node={node} />}</div>;
 }
 
+/** Any data the app holds (a store state, a stored value) as the same tree the console uses; a string with JSON opens as JSON. */
+export function DataTree({ value }: { value: unknown }) {
+  return <JsonTree node={toNode(value)} />;
+}
+
+/** Whether a value is structure worth a tree (an object, or a string holding JSON) rather than one line of text. */
+export const holdsData = (value: unknown) => (value !== null && typeof value === 'object') || (typeof value === 'string' && jsonValue(value) !== undefined);
+
 export function StackTrace({ detail }: { detail: LogDetail }) {
   const frames = detail.stack ?? [];
   if (!frames.length && !detail.url) return null;

@@ -5,11 +5,11 @@ import { SessionNotice } from './SessionNotice';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { useBackoffPoll } from './use-backoff-poll';
 import { useSlow } from './use-slow';
+import { DataTree } from './ValueTree';
 
 type Entry = { n: number; type: string; t: number; action: unknown };
 type Diff = { path: string; kind: 'added' | 'removed' | 'changed'; before?: unknown; after?: unknown };
 type Snapshot = { available: boolean; message?: string; reason?: string; actions: Entry[]; last: number; state?: unknown; diff?: Diff[] };
-const text = (value: unknown) => { const json = JSON.stringify(value, null, 2) ?? 'undefined'; return json.length > 20000 ? `${json.slice(0, 20000)}…` : json; };
 /** How long the first reading may take before the tab says so and offers to try again: the person never waits on an endless "Procurando". */
 const STORE_WAIT_MS = 8000;
 const STORE_SLOW: TabProblem = { kind: 'failed', reason: 'O app demorou para responder sobre o store.' };
@@ -68,10 +68,10 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
       {chosen !== null && detailProblem && <TabNotice tab="store" problem={detailProblem} onRetry={() => { setDetailProblem(null); setDetailTries(count => count + 1); }} />}
       {chosen !== null && detail && !detailProblem && <>
         <h3>O que mudou</h3>
-        {detail.diff?.length ? <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <>{text(item.before)} → {text(item.after)}</> : item.kind === 'added' ? <>adicionado: {text(item.after)}</> : <>removido</>}</li>)}</ul>
+        {detail.diff?.length ? <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <><DataTree value={item.before} /><span className="store-arrow" aria-label="virou">→</span><DataTree value={item.after} /></> : item.kind === 'added' ? <><span className="store-kind">adicionado</span><DataTree value={item.after} /></> : <span className="store-kind">removido</span>}</li>)}</ul>
           : <p className="hint">Esta ação não mudou o estado.</p>}
         <h3>Estado depois da ação</h3>
-        <pre className="store-json">{text(detail.state)}</pre>
+        <div className="store-json"><DataTree value={detail.state} /></div>
       </>}
     </div>
   </div>;

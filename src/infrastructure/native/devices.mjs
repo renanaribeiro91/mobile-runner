@@ -292,17 +292,21 @@ export const networkValidated = dump => /NetworkAgentInfo\{network\{\d+\}[\s\S]{
 
 /**
  * Behind a VPN or corporate TLS inspection the HTTPS probe fails and the emulator stays "not validated": apps then say the phone is offline.
- * The probe goes over HTTP instead and the network is renewed; best effort, never blocks the session. Only for emulators the Runner created and just booted (mobile-runner-*): another emulator's settings are never touched.
+ * The probe goes over HTTP instead and the network is renewed. Every emulator a session uses gets it (a physical phone is never touched);
+ * the answer says whether the emulator ended up online, so the session can say so instead of opening an app that sees no internet.
  */
 async function validateEmulatorNetwork(adb, serial) {
   const shell = (...args) => run(adb, ['-s', serial, 'shell', ...args], 15000);
+  const online = async () => networkValidated(await shell('dumpsys', 'connectivity'));
   try {
-    if (networkValidated(await shell('dumpsys', 'connectivity'))) return;
+    if (await online()) return true;
     for (const key of ['captive_portal_https_url', 'captive_portal_http_url']) await shell('settings', 'put', 'global', key, 'http://connectivitycheck.gstatic.com/generate_204');
     await shell('svc', 'data', 'disable'); await delay(2000); await shell('svc', 'data', 'enable');
-    for (let tries = 0; tries < 10 && !networkValidated(await shell('dumpsys', 'connectivity')); tries++) await delay(2000);
-  } catch { /* the app will say what it sees */ }
+    for (let tries = 0; tries < 10; tries++) { if (await online()) return true; await delay(2000); }
+    return false;
+  } catch { return undefined; }
 }
+const withNetwork = async (adb, target) => (await validateEmulatorNetwork(adb, target.id)) === false ? { ...target, offline: true } : target;
 
 /**
  * The patience of a boot: no total limit, because each step it reaches (emulator started, listed by adb, boot completed, animation over) renews the wait.
@@ -377,7 +381,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
   requireCondition(target.state !== 'IMAGE_MISSING', 'AVD_IMAGE_MISSING');
   // A physical device is never "booted": it is used while reachable and otherwise reported with its cause and action.
   if (target.physical) { requireCondition(target.state === 'ATTACHED', 'DEVICE_UNREACHABLE'); return target; }
-  if (target.state === 'ATTACHED') return target;
+  if (target.state === 'ATTACHED') return platform === 'android' ? withNetwork(await androidTool('adb'), target) : target;
   if (platform === 'ios') {
     const tool = await xcrun();
     let booted = true;
@@ -398,7 +402,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
     const attached = parseAdbDevices(await run(adb, ['devices'])).filter(device => device.attached && device.id.startsWith('emulator-'));
     for (const running of attached) {
       const name = await avdNameOf(adb, running.id);
-      if (name === target.name) return { id: running.id, name, state: 'ATTACHED' };
+      if (name === target.name) return withNetwork(adb, { id: running.id, name, state: 'ATTACHED' });
     }
     const before = new Set((await adbDevices(adb, onRepair)).map(device => device.id));
     await clearStaleAvdLock(target.name);
@@ -421,7 +425,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
         for (const device of parseAdbDevices(await run(adb, ['devices'])).filter(item => !before.has(item.id) && item.id.startsWith('emulator-'))) {
           if (await avdNameOf(adb, device.id) === target.name) { serial = device.id; break; }
         }
-        if (serial) { ours = serial; patience.progress('listed'); await waitAndroidBoot(adb, serial, signal, patience); if (/^mobile-runner-/.test(target.name)) await validateEmulatorNetwork(adb, serial); return { id: serial, name: target.name, state: 'ATTACHED', booted: true }; }
+        if (serial) { ours = serial; patience.progress('listed'); await waitAndroidBoot(adb, serial, signal, patience); return withNetwork(adb, { id: serial, name: target.name, state: 'ATTACHED', booted: true }); }
         await delay(2000);
       }
       throw patience.timeout();
