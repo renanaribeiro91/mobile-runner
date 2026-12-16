@@ -1,0 +1,11 @@
+### Correções
+- O inspetor funciona também em apps que têm o próprio carregador de módulos.
+- Novo aparelho: a lista mostra só o que é da plataforma escolhida, e o Runner não mexe na outra.
+- O status do app no iPhone ficou mais leve e rápido.
+- O controle do aparelho, no iPhone e no Android, já é preparado durante a instalação do app.
+- Reconectar tenta de novo na hora, sem esperar.
+- No iPhone por Wi-Fi, o espelho da tela faz menos consultas de rede e o controle não fica preso esperando o aparelho.
+- A tela não avisa "controle não ficou pronto" enquanto o iPhone ainda está abrindo: mostra preparando e, se falhar, a causa.
+- Ao fechar o Runner, nada que ele abriu fica rodando: agente do iPhone, compilador do Android e emulador que ele ligou.
+- Logs do app formatados como no Chrome: cada valor separado, objetos recolhíveis, JSON de texto aberto e cores legíveis nos dois temas.
+- Salvar logs e o MCP mostram os objetos do console em várias linhas, com o JSON já aberto.
