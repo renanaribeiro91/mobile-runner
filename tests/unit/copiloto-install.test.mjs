@@ -10,22 +10,23 @@ const exists = file => access(file).then(() => true, () => false);
 const claudeError = text => Object.assign(new Error('exit 1'), { stderr: `${text}\n` });
 
 /** A claude CLI that keeps marketplaces and plugins in memory and records every call. */
-function fakeClaude({ failOn, installedVersion } = {}) {
+function fakeClaude({ failOn, installedVersion, otherProfile } = {}) {
   const calls = [];
-  const state = { marketplaces: new Set(), plugins: new Map() };
+  const state = { marketplaces: new Set(), plugins: new Map(), disabled: new Set() };
+  if (otherProfile) { state.plugins.set('runner-copiloto@mobile-runner', otherProfile); state.disabled.add('runner-copiloto@mobile-runner'); }
   if (installedVersion) { state.marketplaces.add('mobile-runner'); state.plugins.set('runner-copiloto@mobile-runner', installedVersion); }
   const run = async (_file, args) => {
     calls.push(args);
     const key = args.slice(0, 3).join(' ');
     if (failOn?.test(args.join(' '))) throw claudeError('Error: plugin directory is not valid');
-    if (args[0] === 'plugin' && args[1] === 'list') return { stdout: JSON.stringify([...state.plugins].map(([id, version]) => ({ id, version, scope: 'user' }))) };
+    if (args[0] === 'plugin' && args[1] === 'list') return { stdout: JSON.stringify([...state.plugins].map(([id, version]) => ({ id, version, scope: 'user', enabled: !state.disabled.has(id) }))) };
     if (key === 'plugin marketplace add') { state.marketplaces.add('mobile-runner'); return { stdout: '' }; }
     if (key === 'plugin marketplace update' || key === 'plugin marketplace remove') {
       if (!state.marketplaces.has('mobile-runner')) throw claudeError('Marketplace not found');
       if (args[2] === 'remove') state.marketplaces.delete('mobile-runner');
       return { stdout: '' };
     }
-    if (args[1] === 'install') { state.plugins.set(args[2], JSON.parse(await readFile(path.join(state.folder, '.claude-plugin/plugin.json'), 'utf8')).version); return { stdout: '' }; }
+    if (args[1] === 'install') { state.disabled.delete(args[2]); state.plugins.set(args[2], JSON.parse(await readFile(path.join(state.folder, '.claude-plugin/plugin.json'), 'utf8')).version); return { stdout: '' }; }
     if (args[1] === 'update') { state.plugins.set(args[2], JSON.parse(await readFile(path.join(state.folder, '.claude-plugin/plugin.json'), 'utf8')).version); return { stdout: '' }; }
     if (args[1] === 'uninstall') { if (!state.plugins.delete(args[2])) throw claudeError('Plugin not installed'); return { stdout: '' }; }
     throw new Error(`unexpected ${args.join(' ')}`);
@@ -129,4 +130,13 @@ test('sem Node para os hooks, a instalação para antes de tocar no Claude', asy
   const install = createCopilotoInstall({ source, dataDir, version: '1.0.0', target: async () => { throw Object.assign(new Error('AGENT_NODE_MISSING'), { code: 'AGENT_NODE_MISSING' }); }, resolve: async () => '/bin/claude', run: claude.run });
   await assert.rejects(install.install(), error => error.code === 'COPILOTO_INSTALL_FAILED');
   assert.equal(claude.state.marketplaces.size, 0);
+});
+
+test('perfil que divide a pasta de plugins com outro: instala e liga neste perfil', async t => {
+  const { claude, install, folder } = await setup(t, { otherProfile: '9.9.9' });
+  assert.equal((await install.status()).state, 'not-installed');
+  assert.equal((await install.install()).state, 'installed');
+  assert.deepEqual(claude.calls.filter(args => args[1] !== 'list'), [
+    ['plugin', 'marketplace', 'add', folder, '--scope', 'user'],
+    ['plugin', 'install', 'runner-copiloto@mobile-runner', '--scope', 'user']]);
 });

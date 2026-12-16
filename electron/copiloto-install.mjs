@@ -63,7 +63,8 @@ export function createCopilotoInstall({ source, dataDir, version, target, resolv
     try {
       const list = JSON.parse(await cli(file, ['plugin', 'list', '--json'], 20000));
       const entry = list.find((/** @type {any} */ item) => item.id === ID && item.scope === 'user');
-      if (!entry) return { available: true, state: busy ? 'updating' : 'not-installed' };
+      // Profiles that share one plugins folder list the plugin everywhere, enabled only where it was installed.
+      if (!entry || entry.enabled === false) return { available: true, state: busy ? 'updating' : 'not-installed' };
       return { available: true, state: busy || entry.version !== version ? 'updating' : 'installed', version: entry.version };
     } catch { return { available: true, state: 'unknown' }; }
   }
