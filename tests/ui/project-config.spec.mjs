@@ -130,16 +130,16 @@ test('outra versão é só leitura e diz como editar', async () => {
   } finally { await app.close(); await server.close(); }
 });
 
-test('Importar .env grava pelo núcleo o arquivo escolhido e diz quais vieram e o que o projeto não declara; Exportar .env mostra o arquivo', async () => {
+test('Importar de arquivo grava pelo núcleo o arquivo escolhido e diz quais vieram e o que o projeto não declara; Exportar para arquivo mostra o arquivo', async () => {
   const { app, server, page, calls } = await open();
   try {
     const panel = await openVariables(page);
     await panel.getByLabel('Ambiente', { exact: true }).selectOption('prd');
-    await panel.getByRole('button', { name: 'Importar .env' }).click();
+    await panel.getByRole('button', { name: 'Importar de arquivo' }).click();
     await expect.poll(async () => (await calls('secrets.importEnv')).at(-1)).toMatchObject({ repositoryId: 'app', stage: 'prd', sourceMode: 'local', path: '/Users/eu/time/prd.env' });
-    await expect(panel.getByRole('status').first()).toHaveText('1 valor importado de prd.env: FULLSTORY_ORG_ID.');
-    await expect(panel.getByRole('status').nth(1)).toHaveText('O arquivo tem uma variável que o projeto não declara: SO_NO_ARQUIVO. Ela não chega ao projeto. Se o projeto usa, declare em variables na aba Configuração.');
-    await panel.getByRole('button', { name: 'Exportar .env' }).click();
+    await expect(panel.getByRole('status').first()).toHaveText('1 valor importado de prd.env.');
+    await expect(panel.getByRole('status').nth(1)).toHaveText('Não chega ao projeto, porque ele não declara: SO_NO_ARQUIVO. Se o projeto usa, declare em variables, na aba Configuração.');
+    await panel.getByRole('button', { name: 'Exportar para arquivo' }).click();
     await expect(panel.getByRole('status').first()).toHaveText('1 valor exportado para app-prd.env.');
     expect((await calls('files.reveal')).at(-1)).toEqual({ path: '/data/exports/app-prd.env' });
   } finally { await app.close(); await server.close(); }
@@ -206,7 +206,7 @@ test('Configuração: a edição não salva sobrevive à troca de aba e à relei
   } finally { await app.close(); await server.close(); }
 });
 
-test('Variáveis: se o cofre não puder ser lido, a linha diz isso em vez de Vazia e Exportar .env não fica desabilitado', async () => {
+test('Variáveis: se o cofre não puder ser lido, a linha diz isso em vez de Vazia e Exportar para arquivo não fica desabilitado', async () => {
   const { app, server, page } = await open();
   try {
     await page.evaluate(() => { window.__vaultDown = true; });
@@ -214,6 +214,6 @@ test('Variáveis: se o cofre não puder ser lido, a linha diz isso em vez de Vaz
     await expect(panel.getByRole('alert')).toBeVisible();
     await expect(panel.getByText('Não foi possível ler', { exact: true })).toHaveCount(1);
     await expect(panel.getByText('Vazia', { exact: true })).toHaveCount(0);
-    await expect(panel.getByRole('button', { name: 'Exportar .env' })).toBeEnabled();
+    await expect(panel.getByRole('button', { name: 'Exportar para arquivo' })).toBeEnabled();
   } finally { await app.close(); await server.close(); }
 });

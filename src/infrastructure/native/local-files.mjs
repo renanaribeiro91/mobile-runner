@@ -1,5 +1,5 @@
 // @ts-check
-import { access, copyFile, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inside } from '../security/paths.mjs';
 
@@ -84,4 +84,32 @@ export async function adoptSdkDir({ work, fallback }) {
   if (await exists(named)) return named;
   await writeFile(file, text.replace(/^\s*sdk\.dir\s*[=:].*$/m, `sdk.dir=${fallback.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}`));
   return fallback;
+}
+
+/** What a native project folder holds that is rebuilt or fetched again, never carried: dependencies, build output and caches. */
+const REGENERATED = new Set(['Pods', 'build', 'DerivedData', '.runner-derived', '.gradle', '.idea', 'xcuserdata', 'node_modules']);
+
+/**
+ * A native project the repository keeps out of Git (`ios` or `android`, often with only a few files committed) and the person has in their own folder is the one
+ * their IDE builds, so the session starts from it: what the version does not have is copied to the workspace before the project's own steps, which run on top of it
+ * as in their terminal. A file the version has stays. Regenerated folders, links and files over the size limit are not carried; the person's folder is only read.
+ * Returns how many files it carried.
+ * @param {{ from: string, to: string, platform: string, onSkip?: (relative: string, bytes: number) => void }} folders
+ */
+export async function carryNativeProject({ from, to, platform, onSkip }) {
+  if (platform !== 'ios' && platform !== 'android') return 0;
+  const origin = await realpath(from).catch(() => null);
+  const source = origin && path.join(origin, platform);
+  if (!source || !(await lstat(source).catch(() => null))?.isDirectory()) return 0;
+  let carried = 0;
+  await cp(source, path.join(to, platform), { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true, filter: async file => {
+    const info = await lstat(file).catch(() => null);
+    if (!info || info.isSymbolicLink() || REGENERATED.has(path.basename(file))) return false;
+    if (!info.isFile()) return true;
+    if (await exists(path.join(to, path.relative(origin, file)))) return false;
+    if (info.size > MAX_BYTES) { onSkip?.(path.relative(origin, file), info.size); return false; }
+    carried++;
+    return true;
+  } });
+  return carried;
 }

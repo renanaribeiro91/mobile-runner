@@ -11,7 +11,7 @@ export const CANCELLABLE_STATES = Object.freeze(new Set(['QUEUED', 'PREPARING', 
 const LOG_LIMIT = 200;
 
 /** @typedef {{ at: string, state: string, severity: 'info' | 'warn' | 'error', code?: string, message: string }} InstallLog */
-/** @typedef {{ id: string, key: string, kind: 'branch' | 'file', platform: 'android' | 'ios', device: { id: string, name: string }, source: Record<string, any>, request: Record<string, any>, state: string, error?: string, warning?: string, cleanupFailed?: boolean, installed?: Record<string, any>, log: InstallLog[], createdAt: string, updatedAt: string }} InstallOperation */
+/** @typedef {{ id: string, key: string, kind: 'branch' | 'file', platform: 'android' | 'ios', device: { id: string, name: string }, source: Record<string, any>, request: Record<string, any>, state: string, error?: string, errorDetail?: string, warning?: string, cleanupFailed?: boolean, installed?: Record<string, any>, log: InstallLog[], createdAt: string, updatedAt: string }} InstallOperation */
 
 /** One device takes one install at a time: the same key waits, another one runs along. The key is the device's stable identity, so an emulator off (`avd:name`) and on (`emulator-5554`) is one device. */
 export const operationKey = (/** @type {string} */ platform, /** @type {string} */ deviceId) => `${platform}:${deviceId}`;

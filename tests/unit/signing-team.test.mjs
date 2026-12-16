@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseTeam, parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../src/infrastructure/control/signing-team.mjs';
+import { buildSigningTeam, chooseTeam, parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../src/infrastructure/control/signing-team.mjs';
 
 const LISTING = `  1) 4755D8FB79F970072708A220F631C598BF5A3493 "Apple Development: Pessoa Exemplo (ABCD123456)"
   2) 0123456789ABCDEF0123456789ABCDEF01234567 "iPhone Developer: Outra Pessoa (EFGH123456)"
@@ -43,4 +43,25 @@ test('nesta máquina, a leitura real do chaveiro responde sem erro (a lista pode
   if (process.platform !== 'darwin') { t.skip('só no macOS'); return; }
   const teams = await signingTeams();
   assert.ok(teams.every(team => /^[A-Z0-9]{10}$/.test(team.id)));
+});
+
+test('o build do iPhone assina com a equipe escolhida, senão a do certificado do Mac, e sem certificado não inventa equipe', async () => {
+  assert.equal(await buildSigningTeam(undefined, { run: async () => '     0 valid identities found' }), null);
+});
+
+test('a equipe do build é o Team ID: a escolhida, senão paga com certificado, senão paga da conta, e a Personal Team por último', async () => {
+  const listing = n => `  1) ${'A'.repeat(40)} "Apple Development: Fulano (X${n})"\n     1 valid identities found`;
+  const account = teams => JSON.stringify({ 'conta-1': teams.map(([teamID, free]) => ({ teamID, teamName: `Equipe ${teamID}`, isFreeProvisioningTeam: free })) });
+  const stub = ({ certified, teams }) => async (file, args) => {
+    if (file === '/usr/bin/defaults') return '<plist/>';
+    if (file === '/usr/bin/plutil') return account(teams);
+    if (args[0] === 'find-identity') return certified ? listing(1) : '     0 valid identities found';
+    if (args[0] === 'find-certificate') return 'PEM';
+    return `subject=CN=Apple Development: Fulano (X1),OU=${certified},O=Empresa`;
+  };
+  const both = [['PERSONAL01', true], ['PAGATEAM01', false]];
+  assert.deepEqual((await buildSigningTeam(undefined, { run: stub({ certified: 'PAGATEAM01', teams: both }) }))?.id, 'PAGATEAM01');
+  assert.equal((await buildSigningTeam(undefined, { run: stub({ certified: null, teams: both }) }))?.id, 'PAGATEAM01');
+  assert.equal((await buildSigningTeam(undefined, { run: stub({ certified: null, teams: [['PERSONAL01', true]] }) }))?.id, 'PERSONAL01');
+  assert.equal((await buildSigningTeam('PERSONAL01', { run: stub({ certified: 'PAGATEAM01', teams: both }) }))?.id, 'PERSONAL01');
 });

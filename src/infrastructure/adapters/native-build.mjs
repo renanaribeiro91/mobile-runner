@@ -17,7 +17,7 @@ import { ownedPath } from '../security/paths.mjs';
 import { androidSdkPath } from '../native/devices.mjs';
 import { findSdkManager } from '../native/sdkmanager.mjs';
 import { withLoginEnv } from '../native/login-env.mjs';
-import { adoptSdkDir, carryLocalFiles } from '../native/local-files.mjs';
+import { adoptSdkDir, carryLocalFiles, carryNativeProject } from '../native/local-files.mjs';
 import { patchAdvancedHttpHeaders } from '../native/ios-compat.mjs';
 import { javaProxyOptions } from '../network/system-proxy.mjs';
 import { javaBinary, managedJdkHome } from '../toolchains.mjs';
@@ -48,7 +48,7 @@ export function detectNativeCause(output, step = {}) {
     if (/Unable to find a specification for|could not find compatible versions for pod|out-of-date source repos|pod repo update/i.test(output)) return { cause: 'pods-specs-outdated' };
     const pod = /framework '([\w.-]+)' not found|Pods\/([\w.-]+)\/[^\s]*\.(?:xc)?framework[^\s]*: (?:\(l\)stat: )?No such file/.exec(output);
     if (pod && !/^\.+$/.test(pod[1] ?? pod[2])) return { cause: 'pods-incomplete', pod: pod[1] ?? pod[2] };
-    if (/unable to attach DB|database is locked|build description signature|accessing build database/i.test(output)) return { cause: 'derived-data-stale' };
+    if (/unable to attach DB|database is locked|accessing build database/i.test(output)) return { cause: 'derived-data-stale' };
   }
   if (step.gradle) {
     // No SDK at all: installing one asks the person to accept its terms, so this is told, not repaired.
@@ -67,8 +67,10 @@ export function detectNativeCause(output, step = {}) {
     if (/Could not read workspace metadata|Corrupted .*cache|Timeout waiting to lock|The daemon .* disappeared unexpectedly|Could not create service of type .*Cache|Could not open .* cache/i.test(output)) return { cause: 'gradle-cache-corrupt' };
   }
   // Signing is the person's account or the project's keystore: no repair, the message says where to look on each system.
+  if (step.xcode && /requires a development team|No Account for Team/i.test(output)) return { cause: 'signing-team' };
+  if (step.xcode && /Failed Registering Bundle Identifier|cannot be registered to your development team/i.test(output)) return { cause: 'signing-app-id' };
   if (step.xcode && /No signing certificate|No Account for Team|requires a development team|No profiles for|provisioning profile|certificate.*(?:revoked|expired|not valid|not trusted)|errSecInternalComponent/i.test(output)) return { cause: 'signing' };
-  if (step.gradle && /Keystore was tampered|keystore password was incorrect|Failed to read key .* from store|SigningConfig .* is missing required property|Keystore file .* not found/i.test(output)) return { cause: 'signing' };
+  if (step.gradle && /Keystore was tampered|keystore password was incorrect|Failed to read key .* from store|SigningConfig .* is missing required property|Keystore file .* not found/i.test(output)) return { cause: 'keystore' };
   if ((step.gradle || step.xcode) && /Could not find the web assets directory|capacitor\.config\.json.*not found|public\/index\.html.*(?:not found|No such file)|cordova\.variables\.gradle.*(?:not found|does not exist)/i.test(output)) return { cause: 'web-assets-stale' };
   return null;
 }
@@ -446,7 +448,7 @@ export const NATIVE_MIN_FREE_BYTES = 3 * 1024 ** 3;
 /** What xcodebuild, gradle, npm and pod print when the volume fills up under them. */
 const DISK_FULL_OUTPUT = /ENOSPC|No space left on device|There is not enough space on the disk|NSPOSIXErrorDomain Code=28/i;
 
-export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
+export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
   const source = await loginEnv();
   const childEnv = nativeEnv({ nodePath, env, source });
@@ -478,6 +480,7 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
     }
   }
   try {
+    if (localSource && await carryNativeProject({ from: localSource, to: work, platform }).catch(() => 0)) await log('info', 'NATIVE_PROJECT_LOCAL', `O projeto nativo ${platform === 'ios' ? 'do iPhone' : 'do Android'} da sua pasta foi usado como ponto de partida, como no ${platform === 'ios' ? 'Xcode' : 'Android Studio'}.`);
     for (const [index, step] of steps.entries()) {
       signal?.throwIfAborted();
       let argv = step.argv;
@@ -517,8 +520,14 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
         const container = await xcodeContainer(work);
         argv = ['xcodebuild', container.flag, container.path, ...argv.slice(1)];
         if (physicalDevice) {
-          const team = await developmentTeamFor(await appSigningSettings(work, argv, { env: childEnv }));
-          if (team) argv.push(`DEVELOPMENT_TEAM=${team}`);
+          const signing = await appSigningSettings(work, argv, { env: childEnv });
+          // The project's own team is kept; else the profile that covers this app id; else the team of this Mac's own development certificate (what Xcode itself offers).
+          const found = await developmentTeamFor(signing);
+          const team = found ? { id: found } : signing.team ? null : await signingTeam().catch(() => null);
+          if (team) {
+            argv.push(`DEVELOPMENT_TEAM=${team.id}`);
+            await log('info', 'NATIVE_SIGNING_TEAM', `Assinando o app do iPhone com ${team.name ? `a equipe ${team.name}` : 'a equipe de desenvolvimento deste Mac'}.`);
+          } else if (!signing.team) await log('warn', 'NATIVE_SIGNING_TEAM_MISSING', 'Nenhuma equipe de desenvolvimento Apple foi encontrada neste Mac: o Xcode vai tentar assinar com a conta dele.');
         } else argv.push(`ARCHS=${await simulatorArch(path.join(work, path.dirname(container.path), 'Pods'))}`);
       }
       const label = commandText(argv);

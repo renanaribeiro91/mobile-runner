@@ -94,7 +94,7 @@ A Loja declara duas variáveis, `API_URL` e `AUTH_CLIENT_ID`. Os valores ficam g
 
 1. Na aba **Variáveis**, escolha o **Ambiente** **Desenvolvimento**. Resultado esperado: cada variável aparece como **Vazia** ou **Preenchida**.
 2. Digite o valor de cada uma e clique em **Salvar**. Por exemplo, `https://api.exemplo.com.br` em `API_URL`. Resultado esperado: o estado muda para **Preenchida**.
-3. Se você já tem um arquivo `.env` com os valores, clique em **Importar .env** e escolha o arquivo. Resultado esperado: as variáveis que estão no arquivo passam a **Preenchida**, e a tela lista os nomes importados. Mais em [Escolher ambiente](ambientes.md).
+3. Se você já tem um arquivo `.env` com os valores, clique em **Importar de arquivo** e escolha o arquivo. Resultado esperado: as variáveis que estão no arquivo passam a **Preenchida**, e a tela lista os nomes importados. Mais em [Escolher ambiente](ambientes.md).
 
 Um arquivo `.env` é um texto simples com uma variável por linha:
 

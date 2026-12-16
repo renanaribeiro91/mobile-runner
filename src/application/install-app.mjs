@@ -103,7 +103,12 @@ export function createInstaller({ confirmReplace = async () => false, root, devi
         { installed: outcome.installed, ...(outcome.warning ? { warning: outcome.warning } : {}), ...(outcome.cleanupFailed ? { cleanupFailed: true } : {}) });
     } catch (error) {
       if (controller.signal.aborted) await change(id, 'CANCELLED', { severity: 'info', message: 'Instalação cancelada.' });
-      else await change(id, 'FAILED', { severity: 'error', code: codeOf(error), message: 'A instalação falhou.' }, { error: codeOf(error) });
+      else {
+        // The cause the tool gave reaches the person with what to do; the generic code is only for a cause nobody named.
+        const code = codeOf(error);
+        const cause = typeof error?.details?.cause === 'string' ? error.details.cause : undefined;
+        await change(id, 'FAILED', { severity: 'error', code, message: `${errorMessages[code] ?? errorMessages.INSTALL_FAILED}${cause ? ` Causa: ${cause}` : ''}` }, { error: code, ...(cause ? { errorDetail: cause } : {}) });
+      }
     } finally { running.delete(id); }
   }
 

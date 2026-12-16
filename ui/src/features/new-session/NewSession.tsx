@@ -184,7 +184,7 @@ function installTarget(item: unknown, catalog: Map<string, PrerequisiteLink>): I
 }
 
 /** What Ajustes fixes: tools, the Node version and a refused registry; a registry that does not answer is the network's matter. */
-const opensSettings = (code: string) => /^(TOOLCHAIN_|NATIVE_|NODE_|REGISTRY_AUTH_MISSING)/.test(code);
+const opensSettings = (code: string) => /^(TOOLCHAIN_|NODE_|REGISTRY_AUTH_MISSING)/.test(code);
 
 function diagnostic(item: unknown): { code: string; title: string; status: string; state: string; explanation: string; what: string; quiet: boolean } {
   const fields = item && typeof item === 'object' ? item as { code?: unknown; id?: unknown; status?: unknown; message?: unknown; what?: unknown; quiet?: unknown } : null;
@@ -264,7 +264,6 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState('');
-  const [startCode, setStartCode] = useState('');
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [devicesFailed, setDevicesFailed] = useState(false);
   const installs = useInstalls();
@@ -451,11 +450,14 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     if (current && !refTouched.current && selection.sourceMode === 'ref' && selection.ref !== current) dispatch({ type: 'field', field: 'ref', value: current });
   }, [refs, selection.sourceMode]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a falha de antes vale só para a escolha em que aconteceu.
+  useEffect(() => { setStartMessage(''); },
+    [selection.repositoryId, selection.stage, selection.platform, selection.variant, selection.sourceMode, selection.ref, selection.device]);
+
   useEffect(() => window.runner.on(message => {
     if (message.event !== 'session.changed' || message.payload?.id !== pendingStartId.current) return;
     if (message.payload.state === 'FAILED') {
       const reason = message.payload.reason;
-      setStartCode(reason || 'CORE_FAILURE');
       setStartMessage(messageFor(reason || 'CORE_FAILURE'));
       pendingStartId.current = '';
     } else if (message.payload.state === 'RUNNING' || message.payload.state === 'STOPPED') pendingStartId.current = '';
@@ -572,7 +574,6 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     startInFlight.current = true;
     setStarting(true);
     setStartMessage('');
-    setStartCode('');
     try {
       const accepted = await window.runner.invoke('session.start', {
         intent, planDigest: digest,
@@ -583,7 +584,6 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
       dispatch({ type: 'report', report: draft });
     } catch (error) {
       const { code } = errorOf(error);
-      setStartCode(code);
       setStartMessage(messageFor(code));
     } finally { startInFlight.current = false; setStarting(false); }
   }
@@ -603,11 +603,11 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   /** Starts the install of the Branch with no session and goes on: the app stays on the device, complete, and works without the Runner. Progress and result are the operation's own, in the list. */
   async function installBranch() {
     if (!canCheck) return;
-    setStartMessage(''); setStartCode('');
+    setStartMessage('');
     try { onOpen?.((await startInstall({ intent: intentOf(false) })).id); }
     catch (error) {
       const { code } = errorOf(error);
-      setStartCode(code); setStartMessage(messageFor(code));
+      setStartMessage(messageFor(code));
     }
   }
   /** Verifies the selection; it only goes on to start when the person had already pressed Iniciar (`begin`). */
@@ -616,7 +616,6 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     const current = ++requestId.current;
     pendingCheck.current = current;
     setStartMessage('');
-    setStartCode('');
     const payload = objective === 'install' ? { ...intentOf(false), install: true } : intentOf();
     dispatch({ type: 'checking' });
     try {
@@ -838,6 +837,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     </div>}
     </>}
     </div>
+    <div className="ns-side">
     <aside className="ns-summary" aria-label="Resumo">
       <h3 className="ns-title">Resumo</h3>
       {selected && <>
@@ -855,6 +855,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             : <><Play size={iconSize.md} aria-hidden="true" />Iniciar sessão</>}</button>
         {replacesApp && <small className="hint" data-testid="start-effect">Substitui o app que já estiver no aparelho.</small>}
       </div>
+    </aside>
+    <div className="ns-status">
       {lastInstall && <InstallResult operation={lastInstall} app={fromFile ? installFile.appName : selected?.manifest.displayName ?? 'O app'} waiting={waitingBehind} onOpen={onOpen} />}
       <div className="results" aria-live="polite" aria-atomic="true">
         {preflight.status === 'ERROR' && <p role="alert"><LongText text={preflight.message ?? messageFor('CORE_FAILURE')} /></p>}
@@ -864,8 +866,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
           <ul className="checks" aria-label="Verificações ok">{done.map(rowFor)}</ul></details>}
       </div>
       {startMessage && <p role="alert"><LongText text={startMessage} /></p>}
-      {opensSettings(startCode) && onPrerequisites && <div className="actions"><button type="button" onClick={() => onPrerequisites()}>Abrir Ajustes</button></div>}
-    </aside>
+    </div>
+    </div>
     </div>
     </>}
   </section>;

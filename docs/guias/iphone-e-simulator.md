@@ -8,7 +8,7 @@
 
 O Runner prepara o código, instala as bibliotecas nativas com o CocoaPods, compila com o Xcode, instala e abre. Você não digita esses comandos. O que o Runner assume nesse caminho está em [O que o Runner faz](o-que-o-runner-faz.md).
 
-Num iPhone de verdade, a instalação depende da assinatura. A Apple só abre o app assinado com um perfil de desenvolvimento, e esse perfil vem do seu Xcode, não do Runner.
+Num iPhone de verdade, a Apple só abre o app assinado por uma equipe de desenvolvimento. O Runner resolve isso sozinho com a equipe, o certificado e os perfis que já estão no Xcode deste Mac (a equipe do projeto, o perfil que cobre o app ou o certificado de desenvolvimento do Mac) e deixa o Xcode registrar o aparelho. Só pede conta se o Mac não tiver nenhuma equipe. No Simulador, no Android e no navegador não há assinatura a resolver.
 
 ### Simulador ou iPhone de verdade
 
@@ -64,7 +64,8 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 | --- | --- | --- |
 | "Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente." | O Xcode ainda não terminou a primeira execução. | Abra o Xcode, aceite os termos e verifique de novo em **Ajustes**. |
 | "Não foi possível preparar as dependências do iOS; confira os logs da sessão." | O CocoaPods não instalou as dependências. | Selecione a sessão e procure a falha na etapa **Build**. Confira a VPN. |
-| "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**. Num iPhone de verdade, confira a assinatura. |
+| "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**; a causa que o Xcode deu vem junto da mensagem. |
+| "O iPhone só aceita apps assinados por uma equipe de desenvolvimento Apple, e este Mac não tem nenhuma." | Nenhuma equipe nem certificado de desenvolvimento neste Mac. | Abra o Xcode, entre com o Apple ID em **Ajustes > Contas** e crie o certificado em **Gerenciar Certificados**. |
 | "Escolha o scheme deste ambiente no arquivo do projeto (.mobile-runner.json)" | O projeto não diz qual scheme compilar. | Declare `scheme` no ambiente ([Configurar o projeto](arquivo-do-projeto.md)). |
 | "Não há perfil de desenvolvimento do Xcode para este app." | Falta o perfil de assinatura. | Abra o projeto no Xcode uma vez, com a sua conta Apple, para criar o perfil. |
 | "O Modo Desenvolvedor está desligado no iPhone." | A opção está desligada no aparelho. | Ative em Ajustes, Privacidade e Segurança, Modo Desenvolvedor, reinicie o aparelho. Se a opção não aparece, a TI pode ter bloqueado. |

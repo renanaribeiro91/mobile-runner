@@ -48,7 +48,7 @@ export function InstallWorkspace({ operation, row, choices, pick, showAll, activ
       identity={<SessionFacts row={row} />}
       facts={[<li key="state"><span className="badge" data-tone={row.status[1]} data-testid="session-state">{row.status[0]}</span></li>]} />
     <div className="session-messages">
-      {failed && <SessionNotice alert tone="danger" title="A instalação não chegou ao fim">{messageFor(note ?? 'INSTALL_FAILED')}</SessionNotice>}
+      {failed && <SessionNotice alert tone="danger" title="A instalação não chegou ao fim">{messageFor(note ?? 'INSTALL_FAILED')}{operation.errorDetail ? ` Causa: ${operation.errorDetail}` : ''}</SessionNotice>}
       {!failed && note && <SessionNotice tone="warn" title={operation.state === 'DONE' ? 'Instalado, mas' : 'Atenção'}>{messageFor(note)}</SessionNotice>}
       {operation.state === 'DONE' && operation.cleanupFailed && <SessionNotice tone="warn">{messageFor('INSTALL_CLEANUP_FAILED')}</SessionNotice>}
       {failure && <SessionNotice alert tone="danger">{failure}</SessionNotice>}

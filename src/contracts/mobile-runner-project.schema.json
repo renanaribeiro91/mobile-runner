@@ -281,7 +281,7 @@
     "variables": {
       "type": "array",
       "maxItems": 256,
-      "description": "Variáveis que o app precisa, só pelo nome; os valores ficam no cofre do Runner, por ambiente. Cada nome aparece uma vez. Cada variável pode valer só em alguns ambientes, variantes e plataformas: ela vale onde os três filtros se encontram, e esse lugar precisa existir no arquivo.",
+      "description": "Variáveis que o app precisa, só pelo nome; os valores ficam no cofre do Runner, por ambiente, e chegam aos scripts do projeto como variáveis de ambiente do processo (process.env.NOME no Node, $NOME no shell), sem arquivo .env. O Runner não grava os valores em nenhum arquivo do projeto: quem lê a variável e grava onde precisar (environment.ts, um enum, um .env) é o script do projeto. Cada nome aparece uma vez. Cada variável pode valer só em alguns ambientes, variantes e plataformas: ela vale onde os três filtros se encontram, e esse lugar precisa existir no arquivo.",
       "items": {
         "type": "object",
         "additionalProperties": false,

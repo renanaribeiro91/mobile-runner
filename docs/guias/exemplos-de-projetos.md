@@ -236,7 +236,7 @@ remotes: {
 ```
 
 - Campos: `variables` lista só os nomes. `environments` numa variável diz em quais ambientes ela vale; sem a lista, ela vale em todos. `optional: true` diz que o app funciona sem ela. Produção é um ambiente como os outros, sem confirmação extra.
-- Segredos: o contrato não tem campo de segredo. Todo valor fica no cofre do Runner, guardado por projeto e ambiente (no macOS, no Keychain), e nunca no arquivo nem no log. Na aba **Variáveis**, o olho mostra o valor salvo; **Exportar .env** gera um arquivo com os valores só quando a pessoa pede.
+- Segredos: o contrato não tem campo de segredo. Todo valor fica no cofre do Runner, guardado por projeto e ambiente (no macOS, no Keychain), e nunca no arquivo nem no log. Na aba **Variáveis**, o olho mostra o valor salvo; **Exportar para arquivo** gera um arquivo com os valores só quando a pessoa pede.
 - Scripts chamados: `"env:gerar": "node scripts/gerar-environment.mjs"`, e `"start": "ng serve"`.
 - Em **Nova sessão**: **Ambiente** aparece com `dsv`, `hml` e `prd`. Em **Variáveis**, cada ambiente mostra só as variáveis que valem nele: `API_KEY` não aparece em `dsv`.
 - O que acontece em cada fase:

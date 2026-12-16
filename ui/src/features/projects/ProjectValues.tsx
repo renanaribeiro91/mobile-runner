@@ -72,7 +72,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
       if (!chosen) return;
       const { imported, undeclared: extra } = await call<{ imported: string[]; undeclared: string[] }>('secrets.importEnv', { repositoryId, stage, ...selection, path: chosen });
       setUndeclared(extra); setExported(''); setFailure('');
-      setNotice(imported.length ? `${imported.length === 1 ? '1 valor importado' : `${imported.length} valores importados`} de ${fileName(chosen)}: ${imported.join(', ')}.` : `${fileName(chosen)} não tem nenhuma variável deste ambiente.`);
+      setNotice(imported.length ? `${imported.length === 1 ? '1 valor importado' : `${imported.length} valores importados`} de ${fileName(chosen)}.` : `${fileName(chosen)} não tem nenhuma variável deste ambiente.`);
       await check();
     } catch (error) { setFailure(messageFor(errorOf(error).code)); }
   }
@@ -85,15 +85,16 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
     } catch (error) { setFailure(messageFor(errorOf(error).code)); }
   }
   return <div className="block">
-    <p className="hint">O que você preencher aqui vale no lugar do que o projeto já define, neste ambiente. Variável sem valor aqui não é enviada: o projeto usa a dele.</p>
-    {mine.length > 0 && <div className="inline">
-      <button type="button" disabled={importing.busy} aria-busy={importing.busy} onClick={() => { void importing.run(importFile); }}><BusyText busy={importing.busy} idle="Importar .env" working="Importando…" /></button>
-      <button type="button" disabled={exporting.busy || (!filled?.size && !unreadable)} aria-busy={exporting.busy} onClick={() => { void exporting.run(exportFile); }}><BusyText busy={exporting.busy} idle="Exportar .env" working="Exportando…" /></button>
-      <span className="hint">Importar substitui os valores das variáveis que estão no arquivo.</span>
-    </div>}
+    <div className="inline values-bar">
+      <p className="hint">Cada valor chega aos scripts do projeto como variável de ambiente, como num CI: <code>$NOME</code> no shell, <code>process.env.NOME</code> no Node. Vazio, não é enviado. O Runner não grava o valor em arquivos.</p>
+      {mine.length > 0 && <>
+      <button type="button" title="Lê um arquivo NOME=valor (formato .env) e substitui os valores das variáveis que estão nele." disabled={importing.busy} aria-busy={importing.busy} onClick={() => { void importing.run(importFile); }}><BusyText busy={importing.busy} idle="Importar de arquivo" working="Importando…" /></button>
+      <button type="button" title="Grava os valores preenchidos num arquivo NOME=valor (formato .env)." disabled={exporting.busy || (!filled?.size && !unreadable)} aria-busy={exporting.busy} onClick={() => { void exporting.run(exportFile); }}><BusyText busy={exporting.busy} idle="Exportar para arquivo" working="Exportando…" /></button>
+      </>}
+    </div>
     {notice && <p role="status" className="notice" data-tone="ok">{notice}</p>}
     {exported && <p role="status" className="notice" data-tone="ok">{exported}</p>}
-    {undeclared.length > 0 && <p role="status" className="notice" data-tone="warn">O arquivo tem {undeclared.length === 1 ? 'uma variável que o projeto não declara' : 'variáveis que o projeto não declara'}: {undeclared.join(', ')}. {undeclared.length === 1 ? 'Ela não chega' : 'Elas não chegam'} ao projeto. Se o projeto usa, declare em variables na aba Configuração.</p>}
+    {undeclared.length > 0 && <p role="status" className="notice" data-tone="warn">{undeclared.length === 1 ? 'Não chega ao projeto, porque ele não declara' : 'Não chegam ao projeto, porque ele não declara'}: {undeclared.join(', ')}. Se o projeto usa, declare em variables, na aba Configuração.</p>}
     {filled === null ? <Skeleton label="Verificando as variáveis…" />
       : mine.length === 0 ? <p className="hint">Este ambiente não usa variáveis.</p>
       : <ul className="rows" aria-label="Variáveis">{mine.map(variable => <VariableRow key={`${scope}/${variable.name}`} variable={variable} scope={scope} filled={unreadable ? null : filled.has(variable.name)} open={variable.name === focusKey} onSaved={() => { void check(); }} />)}</ul>}

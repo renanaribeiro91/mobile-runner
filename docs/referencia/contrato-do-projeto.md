@@ -99,7 +99,9 @@ Passo a passo: [Projetos ligados](../guias/projetos-ligados.md).
 
 ## Variáveis
 
-O arquivo lista só os nomes. Os valores ficam no cofre do Runner, **por ambiente**, e são preenchidos na aba **Variáveis** do projeto (à mão ou com **Importar .env**). `environments`, `variants` e `platforms` limitam onde a variável vale: ela vale onde as três listas se encontram, e esse lugar precisa ter uma plataforma escrita no arquivo. `optional` diz que o app funciona sem ela. O aviso de variável obrigatória vazia aparece só onde ela vale.
+O arquivo lista só os nomes. Os valores ficam no cofre do Runner, **por ambiente**, e são preenchidos na aba **Variáveis** do projeto (à mão ou com **Importar de arquivo**). `environments`, `variants` e `platforms` limitam onde a variável vale: ela vale onde as três listas se encontram, e esse lugar precisa ter uma plataforma escrita no arquivo. `optional` diz que o app funciona sem ela. O aviso de variável obrigatória vazia aparece só onde ela vale.
+
+**O que o Runner entrega:** cada variável com valor chega aos scripts do projeto (instalação, build e servidor) como **variável de ambiente** do processo, igual a um segredo de CI: cada script lê do jeito da sua linguagem (`process.env.NOME` no Node, `$NOME` num script shell, `System.getenv("NOME")` no Gradle). Não depende de arquivo `.env`. Variável sem valor não é enviada. O Runner não grava esses valores em arquivo nenhum: não mexe em `environment.ts`, enum, `.env` nem `capacitor.config`. Quem lê a variável e grava onde o app precisa é o script do projeto (por exemplo, um `set-env` que escreve o `environment.ts`, ou um `entrypoint.sh` que preenche um `config.json` a partir de um modelo). Se o script também carrega valores de um arquivo próprio (um `.env.local` com `override`, um YAML de valores locais) por cima do ambiente, vale o que o script decidir.
 
 ## Variáveis que o seu script recebe
 
@@ -109,7 +111,7 @@ O arquivo lista só os nomes. Os valores ficam no cofre do Runner, **por ambient
 | `MR_PORT`, `MR_HOST`, `MR_PUBLIC_URL` | Onde o servidor Web escuta e como é alcançado. |
 | `MR_GIT_SHA`, `MR_GIT_REF`, `MR_SESSION_ID` | Commit, branch e sessão. Os equivalentes `CI_*` também chegam. |
 | `variable` de cada `requires` ligado | O endereço da sessão do provedor, ajustado para o destino quando aplicável. |
-| `variables[].name` | Valores do cofre do Runner, por ambiente. Só as declaradas chegam; o `.env` da pasta não é lido ao iniciar; para trazer valores de um `.env`, use **Importar .env**. |
+| `variables[].name` | Valores do cofre do Runner, por ambiente. Só as declaradas chegam; o `.env` da pasta não é lido ao iniciar; para trazer valores de um `.env`, use **Importar de arquivo**. |
 
 ## Node e instalação de dependências
 

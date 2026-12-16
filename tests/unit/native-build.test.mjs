@@ -360,9 +360,16 @@ test('assinatura recusada vira causa sem reparo no iPhone e no Android, e só no
   const { createRepairPolicy, nativeFailureCode } = await import('../../src/domain/native-repair.mjs');
   const { detectNativeCause } = await import('../../src/infrastructure/adapters/native-build.mjs');
   assert.deepEqual(detectNativeCause('error: No signing certificate "iOS Development" found\n** BUILD FAILED **', { xcode: true }), { cause: 'signing' });
-  assert.deepEqual(detectNativeCause('Keystore was tampered with, or password was incorrect', { gradle: true }), { cause: 'signing' });
+  assert.deepEqual(detectNativeCause('Keystore was tampered with, or password was incorrect', { gradle: true }), { cause: 'keystore' });
   assert.equal(detectNativeCause('Keystore was tampered with, or password was incorrect', { xcode: true }), null);
   assert.equal(nativeFailureCode('signing'), 'NATIVE_SIGNING_FAILED');
+  // A build description signature line is normal xcodebuild output, and the missing team beats it.
+  const noTeam = 'Build description signature: 233fd2d76f89147bc4ef28eefb3d67a9\nerror: Signing for "App" requires a development team. Select a development team in the Signing & Capabilities editor.';
+  assert.deepEqual(detectNativeCause(noTeam, { xcode: true }), { cause: 'signing-team' });
+  assert.equal(nativeFailureCode('signing-team'), 'NATIVE_SIGNING_NO_TEAM');
+  assert.deepEqual(detectNativeCause('error: Failed Registering Bundle Identifier: The app identifier "br.com.exemplo.loja" cannot be registered to your development team because it is not available.\nerror: No profiles for \'br.com.exemplo.loja\' were found', { xcode: true }), { cause: 'signing-app-id' });
+  assert.equal(nativeFailureCode('signing-app-id'), 'NATIVE_SIGNING_APP_ID');
+  assert.equal(detectNativeCause('Build description signature: 233fd2d7', { xcode: true }), null);
   assert.equal(createRepairPolicy().shouldRepair('signing'), false);
 });
 

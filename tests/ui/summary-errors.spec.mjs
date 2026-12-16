@@ -39,10 +39,12 @@ for (const width of [1280, 760, 420]) {
       await section.getByLabel('Projeto', { exact: true }).selectOption('loja');
       await section.locator('.start-bar button').click();
       const summary = section.getByRole('complementary', { name: 'Resumo' });
-      await expect(summary.getByRole('list', { name: 'Verificações' })).toBeVisible();
+      const side = section.locator('.ns-side');
+      await expect(side.locator('.ns-status').getByRole('list', { name: 'Verificações' })).toBeVisible();
+      await expect(summary.getByRole('list', { name: 'Verificações' })).toHaveCount(0);
       for (const theme of ['Tema escuro', 'Tema claro']) {
         await page.getByRole('group', { name: 'Tema' }).getByRole('button', { name: theme }).click();
-        const overflowing = await summary.evaluate(card => {
+        const overflowing = await side.evaluate(card => {
           const box = card.getBoundingClientRect();
           return [card, ...card.querySelectorAll('*')].filter(node => node.getBoundingClientRect().right > box.right + 1 || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX === 'visible' && node.getBoundingClientRect().width > 0 && node.scrollWidth > box.width)
             .map(node => node.tagName + '.' + node.className);
@@ -51,7 +53,7 @@ for (const width of [1280, 760, 420]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         if (process.env.MR_SHOTS) {
           await mkdir(process.env.MR_SHOTS, { recursive: true });
-          await summary.scrollIntoViewIfNeeded();
+          await side.scrollIntoViewIfNeeded();
           await page.screenshot({ path: path.join(process.env.MR_SHOTS, `resumo-erro-${width}-${theme === 'Tema claro' ? 'claro' : 'escuro'}.png`) });
         }
       }

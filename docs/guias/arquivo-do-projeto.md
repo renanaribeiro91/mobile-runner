@@ -171,7 +171,7 @@ O ambiente em que os scripts rodam:
 
 ### 4. Preencher as variáveis e rodar
 
-1. Na aba **Variáveis**, escolha o ambiente e preencha cada valor, ou use **Importar .env**. Resultado esperado: as variáveis ficam **Preenchida**.
+1. Na aba **Variáveis**, escolha o ambiente e preencha cada valor, ou use **Importar de arquivo**. Resultado esperado: as variáveis ficam **Preenchida**.
 2. Em **Nova sessão**, escolha projeto, plataforma, o que você quer fazer, ambiente e variante (se houver), e clique em **Iniciar sessão**. Resultado esperado: o Runner confere a seleção com o arquivo da versão, mostra os avisos e abre **Sessões** com a sessão rodando.
 
 ### Referência das propriedades

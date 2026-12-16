@@ -5,6 +5,8 @@ import path from 'node:path';
 import { installProblem, platformOfFile } from '../../src/domain/install-compat.mjs';
 import { ACTIVE_ORDER, advance, metBy, newOperation, openWarning } from '../../src/domain/install-operation.mjs';
 import { chooseTarget } from '../../src/infrastructure/native/devices.mjs';
+import { RunnerError } from '../../src/domain/errors.mjs';
+import { errorMessages } from '../../src/domain/error-messages.mjs';
 import { fixture } from '../helpers.mjs';
 import { createInstaller } from '../../src/application/install-app.mjs';
 import { createInstallStore } from '../../src/infrastructure/install-store.mjs';
@@ -239,6 +241,14 @@ for (const platform of Object.keys(platforms)) {
     assert.equal(failed.state, 'FAILED');
     assert.equal(failed.error, 'INSTALL_PLATFORM_MISMATCH');
     assert.equal(bad.calls.length, 0);
+    const cause = 'Signing for "App" requires a development team.';
+    const named = await setup(t, platform, { coordinator: { installBranch: async () => { throw new RunnerError('NATIVE_SIGNING_NO_TEAM', { cause }); } } });
+    const branch = await named.installer.create({ intent: branchIntent(platform) });
+    await named.installer.settled(branch.id);
+    const [reported] = await named.installer.list();
+    assert.equal(reported.error, 'NATIVE_SIGNING_NO_TEAM');
+    assert.equal(reported.errorDetail, cause);
+    assert.equal(reported.log.at(-1).message, `${errorMessages.NATIVE_SIGNING_NO_TEAM} Causa: ${cause}`);
   });
 
   test(`${platform}: Branch mostra as etapas das fases reais; plano bloqueado falha com o motivo; sem aparelho no fim é erro claro`, async t => {

@@ -15,7 +15,13 @@
 .ns-card-title { font-size: var(--font-md); font-weight: 600; }
 .ns-card-facts { display: block; }
 .ns-card-note { color: var(--muted); font-size: var(--font-sm); font-weight: 400; line-height: 1.4; }
-.ns-summary { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
+.ns-side { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+.ns-status { display: grid; gap: var(--space-3); min-width: 0; }
+.ns-status:empty { display: none; }
+.ns-status [role="alert"], .ns-status .notice { margin: 0; }
+.ns-status ul.checks > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.ns-status .check-action { justify-self: start; }
+.ns-summary { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
 .ns-summary [role="alert"], .ns-summary .notice { margin: 0; }
 .ns-summary { overflow-wrap: anywhere; }
 .ns-summary ul.checks > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
@@ -25,7 +31,7 @@
 .ns-summary .start-bar button { width: 100%; justify-content: center; }
 @container (max-width: 720px) {
   .ns-layout { grid-template-columns: minmax(0, 1fr); }
-  .ns-summary { position: static; }
+  .ns-side { position: static; }
 }
 .new-session fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--space-2); }
 .new-session legend, .new-session .label-row { display: flex; align-items: center; padding: 0; font-weight: 600; }

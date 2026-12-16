@@ -19,6 +19,7 @@ import { resolveConfiguration } from './configuration.mjs';
 import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, projectRegistryConfig, vaultTokenApplies } from '../infrastructure/registry.mjs';
 import { resolveCliSecrets } from '../infrastructure/secrets.mjs';
 import { getSettings } from '../infrastructure/settings.mjs';
+import { buildSigningTeam } from '../infrastructure/control/signing-team.mjs';
 import { reserveLoopbackPort } from '../infrastructure/ports.mjs';
 import { argumentVariables, serverVariables, startAngularMfeWeb } from '../infrastructure/adapters/angular-mfe-web.mjs';
 import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../domain/pipeline.mjs';
@@ -1015,7 +1016,7 @@ export function createSessionCoordinator({
         const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
           flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
           profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal,
-          physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device), localSource: context.repository?.checkoutPath,
+          physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device), signingTeam: async () => buildSigningTeam((await getSettings(root)).iosSigningTeam ?? undefined), localSource: context.repository?.checkoutPath,
           ...(live || observed ? { beforeCompile: async () => {
             await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
             await phase(entry, 'PHASE_APP_OBSERVE', 'Console, rede e inspetor ligados só nesta sessão (o seu projeto não muda).').catch(() => {});
