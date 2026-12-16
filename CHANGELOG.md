@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.52 — 2026-12-16
+
+### Correções
+- Runner Copiloto liga em cada perfil do Claude, também quando os perfis dividem a mesma pasta de plugins.
+
 ## v0.1.51 — 2026-12-16
 
 ### Correções
