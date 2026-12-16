@@ -128,7 +128,8 @@ const coordinator = createSessionCoordinator({ secretBridge, confirmReplace,
   } });
 const installer = createInstaller({ confirmReplace, root: dataDir, devices: nativeDevices, readPackage: readInstallable, coordinator, plan: planSessionIntent, emit: message => process.parentPort.postMessage(message) });
 const shares = createShares();
-const evidence = createEvidence({ dataDir, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: id => controlOf(id).screenshot(), startRecording, projectName: id => projectName(id) });
+const evidence = createEvidence({ dataDir, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: id => controlOf(id).screenshot(), startRecording, projectName: id => projectName(id),
+  webRecord: (id, action, params) => webBridge.command(id, action === 'start' ? 'Runner.recordStart' : 'Runner.recordStop', params) });
 const starts = new Map();
 // One live screen per session; frames go to the window as events, never through a request/response.
 const screens = new Map();

@@ -7,6 +7,9 @@ import { RunnerError } from '../../domain/errors.mjs';
  * Only the core calls it; main answers `web.command` with `web.result`, after checking the method against its own closed list.
  * @param {{ postMessage: (message: object) => void }} port @param {{ timeoutMs?: number }} [options]
  */
+/** The codes main answers with that mean something to the caller; anything else is a failed command. */
+const PASSED_CODES = new Set(['WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', 'RECORDING_ALREADY_RUNNING', 'RECORDING_NOT_RUNNING', 'CAPTURE_UNSUPPORTED', 'DISK_SPACE_CRITICAL']);
+
 export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
   /** @type {Map<string, { resolve: (value: any) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
   const pending = new Map();
@@ -24,7 +27,7 @@ export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
       if (!call) return true;
       pending.delete(message.id); clearTimeout(call.timer);
       if (message.ok) call.resolve(message.value);
-      else call.reject(new RunnerError(message.error?.code === 'WEB_COMMAND_DENIED' ? 'WEB_COMMAND_DENIED' : message.error?.code === 'WEB_CONTROL_UNAVAILABLE' ? 'WEB_CONTROL_UNAVAILABLE' : 'WEB_COMMAND_FAILED', { reason: message.error?.message }));
+      else call.reject(new RunnerError(PASSED_CODES.has(message.error?.code) ? message.error.code : 'WEB_COMMAND_FAILED', { reason: message.error?.message }));
       return true;
     },
     /** The page's protocol events, forwarded by main only while someone listens (the inspector). @param {string} sessionId @param {(method: string, params: any) => void} handler */

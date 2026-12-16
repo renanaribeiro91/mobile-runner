@@ -37,7 +37,7 @@ const agentMessages = {
   RUNNER_DID_NOT_START: 'O Mobile Runner não abriu a tempo. Abra o Mobile Runner à mão, espere a janela aparecer e peça de novo.',
   SESSION_NOT_LIVE: 'A sessão não está em execução. Veja o estado com sessions_list.',
   DEVICE_RESTART_REQUIRED: 'O emulador só mostra a janela se reiniciar: ele reinicia com janela e o app é instalado de novo. Se a pessoa concorda, chame device_open_outside de novo com restart: true.',
-  CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo no navegador nem no iPhone físico. Para o print, use session_capture; no iPhone físico, o vídeo sai de Gravar na janela do Runner.',
+  CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo do iPhone físico por aqui. Para o print, use session_capture; para o vídeo, Gravar na janela do Runner.',
   RECORDING_ALREADY_RUNNING: 'Já há uma gravação nesta sessão. Use session_record_stop para encerrar.',
   RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
   RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',
@@ -551,10 +551,10 @@ const definitions = [
       const { file, dataUrl } = await call('session.capture', { sessionId: args.session });
       return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }, { type: 'text', text: file }] };
     } },
-  { name: 'session_record_start', annotations: hints('Começar gravação', false, false, false), description: 'Começa a gravar o vídeo da tela (Android e Simulator). Uma gravação por sessão.',
+  { name: 'session_record_start', annotations: hints('Começar gravação', false, false, false), description: 'Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { await call('session.record', { sessionId: args.session, action: 'start' }); return text('Gravando.'); } },
-  { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação de vídeo da sessão e devolve o caminho do arquivo .mp4. Use depois de session_record_start.',
+  { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação de vídeo da sessão e devolve o caminho do arquivo de vídeo. Use depois de session_record_start.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.record', { sessionId: args.session, action: 'stop' })); } },
   { name: 'session_evidence', sessionPools: LIVE_THEN_ENDED, annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão (resumo.md, logs.txt sem segredos, capturas e vídeos), pronta para anexar no Jira.',

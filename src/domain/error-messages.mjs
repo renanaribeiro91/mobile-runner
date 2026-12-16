@@ -8,7 +8,7 @@ export const errorMessages = {
   DEVICE_HOST_CHANGED: 'O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo. Inicie de novo para ele usar o endereço atual.',
   DEVICE_ROUTE_EXPIRED: 'O acesso do aparelho ao app expirou (12 horas) e foi fechado: o app não carrega mais. Inicie a sessão de novo.',
   DEVICE_NO_REQUESTS: 'O aparelho não fez nenhuma requisição ao computador em 60 s. Confira se ele está na mesma rede e se o app abriu; se não, use outra rede ou o cabo e inicie de novo.',
-  CAPTURE_UNSUPPORTED: "O Runner não grava vídeo no navegador nem no iPhone físico. O print funciona; para vídeo, grave pela própria ferramenta e anexe o arquivo.",
+  CAPTURE_UNSUPPORTED: "O Runner não grava vídeo do iPhone físico por este caminho. O print funciona; para vídeo, use Gravar na tela da sessão.",
   DISK_SPACE_CRITICAL: "O espaço em disco está abaixo de 5 GB, então a gravação não começou: o vídeo ficaria incompleto se o disco enchesse. Libere espaço em Ajustes (Liberar espaço) e grave de novo.",
   DISK_FULL: "O disco está cheio e o arquivo não foi salvo. Libere espaço em Ajustes (Liberar espaço) e salve de novo.",
   RECORDING_ALREADY_RUNNING: "Já existe uma gravação em andamento nesta sessão. Pare a gravação atual antes de iniciar outra.",

@@ -227,7 +227,7 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 | Ferramenta | Você pede | O que o Claude faz |
 | --- | --- | --- |
 | `session_capture` | "Tira um print da tela agora." | Salva uma captura do aparelho na pasta de dados do Runner e mostra a imagem e o caminho. |
-| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela (uma gravação por sessão). A gravação pede 5 GB livres. O Claude devolve o caminho do `.mp4`. |
+| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O Claude devolve o caminho do vídeo. |
 | `session_artifact` | "Onde está o app que você compilou?" | Devolve caminho, tipo, id do app, tamanho e sha256 do app da sessão. O caminho serve para instalar a mesma versão em outro aparelho. |
 | `session_evidence` | "Junta tudo para o ticket com o título Pagamento não confirma." | Monta a pasta de evidências e devolve o caminho. Aceita título e notas livres, como os passos para reproduzir. |
 

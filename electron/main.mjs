@@ -15,6 +15,7 @@ import { createWakeLock } from './wake-lock.mjs';
 import { openSessionBrowser } from './session-browser.mjs';
 import { createSessionWindows } from './session-windows.mjs';
 import { handleWebCommand } from './web-control.mjs';
+import { createWebRecorder } from './web-recorder.mjs';
 import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
 import { APP_CSP, createAppProtocolHandler } from './local-app-protocol.mjs';
@@ -37,6 +38,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let agentTargetPromise;
 const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir }).catch(error => { agentTargetPromise = undefined; throw error; });
 const agentConnections = createAgentConnections({ target: agentTarget });
+const webRecorder = createWebRecorder({ BrowserWindow, dataDir });
 const copiloto = createCopilotoInstall({ source: path.join(root, 'copiloto'), dataDir, version: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version, target: agentTarget });
 const execFileText = (file, args, timeout = 60_000) => new Promise(resolve => execFile(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => resolve(error ? null : String(stdout).trim())));
 const adbPath = () => androidTool('adb').catch(() => null);
@@ -158,7 +160,7 @@ app.whenReady().then(async () => {
       if (restartTimes.length < 3) { restartTimes.push(now); startCore(true); } else toRenderer({ event: 'core.stopped' });
     });
     child.on('message', message => {
-    if (handleCoreSecrets(message, { secrets, core: child }) || handleWebCommand(message, { open: controlWindow, peek: id => { const browser = sessionWindows.get(id); return browser?.ready() ? browser.window : null; }, core: child, inspect: (id, on) => { if (on) controlWindow(id); sessionWindows.get(id)?.inspect(on); } })) return;
+    if (handleCoreSecrets(message, { secrets, core: child }) || handleWebCommand(message, { open: controlWindow, recorder: webRecorder, peek: id => { const browser = sessionWindows.get(id); return browser?.ready() ? browser.window : null; }, core: child, inspect: (id, on) => { if (on) controlWindow(id); sessionWindows.get(id)?.inspect(on); } })) return;
     if (message.id == null && message.event === 'device.evidence') {
       // Written by the core, unknown to the watch: say it to the open Agents screen.
       if (stopAccessWatch) void agentAccess.status().then(status => toRenderer({ event: 'agents.access', payload: status }), () => {});
@@ -296,6 +298,8 @@ app.on('before-quit', event => {
   if (!core) { shuttingDown = true; return; }
   shuttingDown = true;
   event.preventDefault();
+  // A recording in progress keeps what it captured.
+  void webRecorder.stopAll();
   // Stopping every session takes seconds (servers, devices, linked projects): the windows go at once and the stop finishes out of sight, still bounded.
   for (const open of BrowserWindow.getAllWindows()) if (!open.isDestroyed()) open.hide();
   const id = ++nextId;

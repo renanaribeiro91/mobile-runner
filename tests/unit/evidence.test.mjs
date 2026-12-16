@@ -43,7 +43,21 @@ test('navegador: a captura vem do controle da tela, a mesma de device_observe, e
   const { file } = await web.capture(sessionId);
   assert.match(file, new RegExp(`artifacts/${sessionId}/captures/`));
   assert.deepEqual(await readFile(file), png);
-  await assert.rejects(web.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' });
+  await assert.rejects(web.recordStart(sessionId), { code: 'CAPTURE_UNSUPPORTED' }, 'sem quem grave a janela, diz que não grava');
+});
+
+test('navegador: o vídeo vem da janela da sessão, gravada no processo principal, com uma gravação por vez', async () => {
+  const asked = [];
+  const webRecord = async (id, action, params) => { asked.push([id, action, params]); return action === 'start' ? { file: `${params.file}.mp4` } : { files: [`${asked[0][2].file}.mp4`] }; };
+  const web = make({ live: () => ({ state: 'APP_READY', platform: 'web' }), webRecord }).evidence;
+  assert.deepEqual(await web.recordStart(sessionId), { recording: true });
+  assert.match(asked[0][2].file, new RegExp(`artifacts/${sessionId}/videos/[^/.]+$`), 'sem extensão: ela segue o codificador');
+  await assert.rejects(web.recordStart(sessionId), { code: 'RECORDING_ALREADY_RUNNING' });
+  await writeFile(`${asked[0][2].file}.mp4`, 'mp4');
+  const stopped = await web.recordStop(sessionId);
+  assert.equal(stopped.file, `${asked[0][2].file}.mp4`);
+  assert.deepEqual(asked.map(([, action]) => action), ['start', 'stop']);
+  await assert.rejects(web.recordStop(sessionId), { code: 'RECORDING_NOT_RUNNING' });
 });
 
 test('iPhone físico, web sem captura e sessão parada têm resposta clara', async () => {

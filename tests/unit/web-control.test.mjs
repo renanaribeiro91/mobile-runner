@@ -145,3 +145,27 @@ test('Runner.contentSize e Runner.window esperam a janela que acabou de abrir, e
   for (let turn = 0; turn < 50 && !answers.length; turn += 1) await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
 });
+
+test('gravar a janela da sessão: começa e para no processo principal, e os códigos de gravação chegam ao núcleo como são', async () => {
+  const calls = [];
+  const window = { webContents: { debugger: { isAttached: () => true, sendCommand: async () => ({}) } } };
+  const recorder = {
+    start: async (id, target, file) => { calls.push(['start', id, target === window, file]); if (calls.length > 1) throw Object.assign(new Error(), { code: 'RECORDING_ALREADY_RUNNING' }); return { file: `${file}.mp4` }; },
+    stop: async id => { calls.push(['stop', id]); return { files: ['/d/v.mp4'] }; },
+  };
+  const answers = [];
+  const send = message => handleWebCommand(message, { open: () => window, core: { postMessage: answer => answers.push(answer) }, recorder });
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  send(command('Runner.recordStart', { file: '/d/v' })); await settle();
+  send(command('Runner.recordStart', { file: '/d/v' })); await settle();
+  send(command('Runner.recordStop')); await settle();
+  assert.deepEqual(calls, [['start', SESSION, true, '/d/v'], ['start', SESSION, true, '/d/v'], ['stop', SESSION]]);
+  assert.deepEqual(answers.map(answer => answer.ok ? answer.value : answer.error), [{ file: '/d/v.mp4' }, { code: 'RECORDING_ALREADY_RUNNING' }, { files: ['/d/v.mp4'] }]);
+  const posted = [];
+  const bridge = createWebCommandBridge({ postMessage: message => posted.push(message) });
+  const pending = bridge.command(SESSION, 'Runner.recordStart', { file: '/d/v' });
+  bridge.receive({ channel: 'web.result', id: posted[0].id, ok: false, error: { code: 'RECORDING_ALREADY_RUNNING' } });
+  await assert.rejects(pending, { code: 'RECORDING_ALREADY_RUNNING' });
+  const none = []; handleWebCommand(command('Runner.recordStop'), { open: () => window, core: { postMessage: answer => none.push(answer) } }); await settle();
+  assert.deepEqual(none[0].error, { code: 'CAPTURE_UNSUPPORTED' }, 'sem gravador, diz que não grava');
+});

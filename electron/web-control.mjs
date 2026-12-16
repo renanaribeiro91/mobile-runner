@@ -2,7 +2,7 @@
 // The core drives a Web session's browser window through Electron main, which alone holds its debugger. Main forwards
 // only the protocol methods below; anything else is refused here, whatever the core asks.
 export const webMethods = new Set([
-  'Runner.contentSize', 'Runner.window',
+  'Runner.contentSize', 'Runner.window', 'Runner.recordStart', 'Runner.recordStop',
   'Runtime.evaluate', 'Runtime.callFunctionOn',
   'Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText',
   'Emulation.setGeolocationOverride', 'Emulation.clearGeolocationOverride', 'Emulation.setEmulatedMedia', 'Emulation.setLocaleOverride', 'Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride', 'Emulation.setUserAgentOverride', 'Emulation.setTouchEmulationEnabled',
@@ -38,9 +38,9 @@ export function fitWindow(window, mode) {
 /**
  * Answers a `web.command` message from the core; returns false for any other message.
  * `open(sessionId)` gives the session's browser window, opening it when it is closed.
- * @param {any} message @param {{ open: (sessionId: string) => { webContents: any, getContentSize?: () => number[], maximize?: () => void } | null, core: { postMessage: (message: object) => void }, inspect?: (sessionId: string, on: boolean) => void, peek?: (sessionId: string) => { webContents: any, getContentSize?: () => number[], maximize?: () => void } | null, controlWaitMs?: number }} context
+ * @param {any} message @param {{ open: (sessionId: string) => { webContents: any, getContentSize?: () => number[], maximize?: () => void } | null, core: { postMessage: (message: object) => void }, inspect?: (sessionId: string, on: boolean) => void, peek?: (sessionId: string) => { webContents: any, getContentSize?: () => number[], maximize?: () => void } | null, recorder?: { start: (sessionId: string, window: any, file: string) => Promise<any>, stop: (sessionId: string) => Promise<any> }, controlWaitMs?: number }} context
  */
-export function handleWebCommand(message, { open, core, inspect = () => {}, peek = () => null, controlWaitMs = CONTROL_WAIT_MS }) {
+export function handleWebCommand(message, { open, core, inspect = () => {}, peek = () => null, recorder, controlWaitMs = CONTROL_WAIT_MS }) {
   if (message?.channel === 'web.inspect') { if (SESSION_ID.test(message.payload?.sessionId)) inspect(message.payload.sessionId, message.payload.on === true); return true; }
   if (message?.channel !== 'web.command' || typeof message.id !== 'string') return false;
   const reply = (/** @type {object} */ body) => core.postMessage({ channel: 'web.result', id: message.id, ...body });
@@ -59,6 +59,15 @@ export function handleWebCommand(message, { open, core, inspect = () => {}, peek
     else { fitWindow(target, params.mode); reply({ ok: true, value: {} }); }
   };
   if (ownCommand && canRun(window)) { runOwn(window); return true; }
+  // Not CDP either: the video of the session's own window, recorded in main where the window lives.
+  if (method === 'Runner.recordStart' || method === 'Runner.recordStop') {
+    const fail = (/** @type {any} */ error) => reply({ ok: false, error: { code: typeof error?.code === 'string' ? error.code : 'WEB_COMMAND_FAILED' } });
+    if (!recorder) { fail({ code: 'CAPTURE_UNSUPPORTED' }); return true; }
+    if (method === 'Runner.recordStop') { recorder.stop(sessionId).then((/** @type {any} */ value) => reply({ ok: true, value }), fail); return true; }
+    if (!window?.webContents) { fail({ code: 'WEB_CONTROL_UNAVAILABLE' }); return true; }
+    recorder.start(sessionId, window, String(params?.file ?? '')).then((/** @type {any} */ value) => reply({ ok: true, value }), fail);
+    return true;
+  }
   void (async () => {
     // A window just opened (or whose debugger is being attached again) is given a moment before the page counts as unavailable.
     let target = window;

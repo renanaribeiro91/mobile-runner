@@ -24,9 +24,9 @@ export const evidencePayloads = {
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
  * @param {{ dataDir: string, live: (id: string) => any, read: (id: string) => Promise<{ root: string, state: any }>, logs: (query: object) => Promise<any[]>,
  *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
- *   projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
+ *   webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
  */
-export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, projectName = async id => id,
+export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, webRecord, projectName = async id => id,
   freeBytes = freeBytesOf, now = () => new Date() }) {
   const recordings = new Map();
 
@@ -55,10 +55,18 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
 
   async function recordStart(/** @type {string} */ sessionId) {
     const session = liveSession(sessionId);
-    const device = nativeDevice(session);
+    const web = session.platform === 'web';
+    if (web && !webRecord) throw new RunnerError('CAPTURE_UNSUPPORTED');
+    const device = web ? '' : nativeDevice(session);
     if (recordings.has(sessionId)) throw new RunnerError('RECORDING_ALREADY_RUNNING');
     const directory = await store(sessionId, 'videos');
     if (await freeBytes(directory) < MIN_FREE_BYTES) throw new RunnerError('DISK_SPACE_CRITICAL');
+    if (web) {
+      // The browser window lives in main, which records it; the extension follows the encoder there.
+      const started = await /** @type {NonNullable<typeof webRecord>} */ (webRecord)(sessionId, 'start', { file: path.join(directory, stampOf(now())) });
+      recordings.set(sessionId, { recorder: { stop: async () => (await /** @type {NonNullable<typeof webRecord>} */ (webRecord)(sessionId, 'stop')).files }, file: started.file });
+      return { recording: true };
+    }
     const file = path.join(directory, `${stampOf(now())}.mp4`);
     recordings.set(sessionId, { recorder: await startRecording(session.platform, device, file), file });
     return { recording: true };

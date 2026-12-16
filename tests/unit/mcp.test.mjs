@@ -178,7 +178,7 @@ test('ferramentas de evidência mapeiam para os canais do núcleo', async () => 
   await run('session_evidence', { session: SID, title: 'T', notes: 'N' });
   assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start' }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
   const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: SID } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
-  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo no navegador nem no iPhone físico\./);
+  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo do iPhone físico por aqui\./);
 });
 
 test('variante do projeto chega à intenção e aparece em projects_list', async () => {
