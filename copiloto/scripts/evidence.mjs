@@ -1,7 +1,6 @@
 import { stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { askRunner, dataDirOf, line, RUNNER_CLOSED } from './lib.mjs';
+import { dataDirOf, askRunner, RUNNER_CLOSED, line, isMain } from './lib.mjs';
 
 export const TIPOS = ['captura', 'log', 'requisição', 'store'];
 const ALIAS = { requisicao: 'requisição' };
@@ -41,7 +40,7 @@ export async function verificar({ dataDir = dataDirOf(), sessao, tipo, id }, ask
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const [sessao, tipo, id] = process.argv.slice(2);
   const resultado = await verificar({ sessao, tipo, id });
   console.log(resultado.ok ? 'Prova confirmada no Runner.' : resultado.motivo);

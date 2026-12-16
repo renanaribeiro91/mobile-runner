@@ -126,3 +126,13 @@ test('início de sessão: o núcleo é o próprio agente, com os comandos e o es
   assert.match(texto, /fechado.*Sem plano ativo/);
   assert.ok(texto.split('\n').length <= 60);
 });
+
+test('hook runs when the plugin folder is reached through a symlink', async () => {
+  const { symlink, mkdtemp } = await import('node:fs/promises');
+  const { execFileSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const link = path.join(await mkdtemp(path.join(os.tmpdir(), 'copiloto-link-')), 'plugin');
+  await symlink(copiloto, link);
+  const out = execFileSync(process.execPath, [path.join(link, 'scripts', 'hook.mjs'), 'session-start'], { input: '{"cwd":"/"}', encoding: 'utf8' });
+  assert.match(JSON.parse(out).hookSpecificOutput.additionalContext, /Runner Copiloto/);
+});

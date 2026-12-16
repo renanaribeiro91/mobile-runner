@@ -1,7 +1,6 @@
 import { readFile, open } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { comandoDe, dataDirOf, line, pluginRoot, runnerOpen, workDirOf } from './lib.mjs';
+import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerOpen, workDirOf } from './lib.mjs';
 import { ativo, carregar, resumo } from './state.mjs';
 import { decidir } from './regua.mjs';
 
@@ -57,7 +56,7 @@ export async function main(evento) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   setTimeout(() => process.exit(0), 1800).unref();
   main(process.argv[2]).catch(() => {
     const aviso = line('não foi possível ler o estado do plano', 'O Claude segue sem a régua de prova; rode o doctor do plugin');

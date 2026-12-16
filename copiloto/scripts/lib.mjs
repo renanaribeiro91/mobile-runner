@@ -9,6 +9,9 @@ export const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 
 const canonical = location => { try { return realpathSync(location); } catch { return path.resolve(location); } };
 
+/** True when this module is the script node ran, also when the plugin folder is reached through a symlink. */
+export const isMain = (/** @type {string} */ url) => Boolean(process.argv[1]) && canonical(fileURLToPath(url)) === canonical(process.argv[1]);
+
 /** What the Runner wrote next to the plugin when it copied it: the data folder, the Node and the claude binary it uses. */
 export function runnerConfig(root = pluginRoot) {
   try { return JSON.parse(readFileSync(path.join(root, 'runner.json'), 'utf8')); } catch { return {}; }

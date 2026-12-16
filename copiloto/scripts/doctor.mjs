@@ -1,9 +1,8 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { dataDirOf, runnerConfig, runnerOpen } from './lib.mjs';
+import { runnerConfig, dataDirOf, runnerOpen, isMain } from './lib.mjs';
 
 const exec = promisify(execFile);
 const read = async (file, fallback = null) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; } };
@@ -23,7 +22,7 @@ export async function diagnosticar({ dataDir = dataDirOf(), config = runnerConfi
   return checks;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const checks = await diagnosticar();
   for (const check of checks) console.log(`${check.ok ? 'ok   ' : 'ERRO '} ${check.texto}${check.acao ? ` ${check.acao}` : ''}`);
   process.exitCode = checks.every(check => check.ok) ? 0 : 1;

@@ -1,8 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { dataDirOf, line, workDirOf } from './lib.mjs';
+import { line, dataDirOf, workDirOf, isMain } from './lib.mjs';
 import { TIPOS, verificar } from './evidence.mjs';
 
 const FILE = 'plano.json';
@@ -87,6 +86,6 @@ export async function main(argv, { cwd = process.cwd(), dataDir = dataDirOf(), o
   else throw new Error(line('comando desconhecido', `Use registrar, provar, status ou encerrar (tipos de prova: ${TIPOS.join(', ')})`));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch(error => { console.error(error.message.startsWith('Runner Copiloto:') ? error.message : line('não foi possível ler ou gravar o plano', 'Confira a pasta de dados do Runner e tente de novo')); process.exitCode = 1; });
 }
