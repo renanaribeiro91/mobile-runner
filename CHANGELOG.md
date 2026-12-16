@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.48 — 2026-12-16
+
+### Correções
+- Quando o app fecha logo depois de abrir, a sessão mostra a causa exata registrada pelo aparelho (Android e Simulador iOS).
+- No modo Instalar, o aviso de que o app abriu e fechou também traz a causa.
+
 ## v0.1.47 — 2026-12-16
 
 ### Correções
