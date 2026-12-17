@@ -215,3 +215,13 @@ test('a lista de branches ordena pelo instante do commit, não pelo texto com fu
   const names = (await listGitRefs(checkout)).branches.map(branch => branch.name);
   assert.ok(names.indexOf('tarde-oeste') < names.indexOf('cedo-utc'));
 });
+
+test('o que o checkout já tem da branch entra no cache do Runner pelo disco antes do servidor, para o servidor mandar só o que é novo', async () => {
+  const { checkout } = await scenario('seed');
+  sh(checkout, 'checkout', '-q', '-b', 'feat/seed');
+  const mine = await commit(checkout, 'só no checkout');
+  sh(checkout, 'remote', 'set-url', 'origin', path.join(temp, 'seed', 'gone.git'));
+  await resolveBranchSource('seed', checkout, 'feat/seed', { fetch: true });
+  const cache = path.join(process.env.MR_DATA_DIR, 'git-cache', 'seed');
+  assert.equal(sh(cache, 'cat-file', '-t', mine), 'commit');
+});

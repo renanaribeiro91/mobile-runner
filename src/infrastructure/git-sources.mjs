@@ -143,6 +143,9 @@ async function refreshCache(id, root, branch) {
   // The address (which may carry credentials) reaches Git through the environment only: never argv, never the cache's config on disk.
   const settings = [['remote.origin.url', remote], ...await remoteSettings(root)];
   const remoteEnv = await remoteGitEnv({ GIT_CONFIG_COUNT: String(settings.length), ...Object.fromEntries(settings.flatMap(([key, value], index) => [[`GIT_CONFIG_KEY_${index}`, key], [`GIT_CONFIG_VALUE_${index}`, value]])) });
+  // What the checkout already has of the branch comes from disk first: the server then sends only what is new, never a whole history that outlasts the timeout on every plan.
+  const known = await revision(root, 'refs/heads/' + branch) ? 'refs/heads/' + branch : await revision(root, 'refs/remotes/origin/' + branch) ? 'refs/remotes/origin/' + branch : null;
+  if (known) await git(cache, ['fetch', '--no-tags', '--', root, `+${known}:${slot(branch, 'local')}`], 60000).catch(() => {});
   try { await git(cache, ['-c', 'core.hooksPath=/dev/null', 'fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${slot(branch, 'remote')}`], 15000, remoteEnv); }
   catch {
     // A branch that only exists on this machine is not a lost connection: if the remote answers, the Runner just reads the local one.
