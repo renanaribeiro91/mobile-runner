@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { PassThrough } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { callTimeout, handleMessage, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
+import { callTimeout, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
 import { agentChannels, startAgentSocket } from '../../src/infrastructure/agent-socket.mjs';
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
 import { errorMessages } from '../../src/domain/error-messages.mjs';
@@ -15,7 +17,7 @@ const sessions = [{ id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', repositoryId: 'f
 test('initialize, tools/list e ping seguem o MCP', async () => {
   const init = await handleMessage(rpc('initialize', {}), async () => null, '9.9.9');
   assert.equal(init.result.protocolVersion, '2025-06-18');
-  assert.deepEqual(init.result.capabilities, { tools: {} });
+  assert.deepEqual(init.result.capabilities, { tools: { listChanged: true } });
   assert.deepEqual(init.result.serverInfo, { name: 'mobile-runner', version: '9.9.9' });
   assert.match(init.result.instructions, /session_run[\s\S]*device_observe[\s\S]*session_logs/);
   assert.ok(init.result.instructions.length <= 900);
@@ -650,4 +652,32 @@ test('projects_list só oferece a plataforma que o .mobile-runner.json deixa rod
   const options = { stages: { local: {} }, platforms: { web: {}, android: {}, ios: {} }, variants: [], contract: { names: { environments: { local: 'Local' }, variants: {} }, availability: { '': { local: { web: cell(true), android: cell(false), ios: cell(false) } } } } };
   const reply = await handleMessage(rpc('tools/call', { name: 'projects_list', arguments: {} }), async channel => channel === 'catalog.list' ? catalog : options, '');
   assert.deepEqual(JSON.parse(reply.result.content[0].text)[0].platforms, ['web']);
+});
+
+test('o MCP vivo passa para a versão nova do Runner sem reiniciar e avisa que as ferramentas mudaram', async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-live-')));
+  try {
+    for (const [name, version] of [['old', '1.0.0'], ['new', '2.0.0']]) {
+      await mkdir(path.join(root, 'runtime', name, 'src'), { recursive: true });
+      await writeFile(path.join(root, 'runtime', name, 'package.json'), JSON.stringify({ version }));
+    }
+    await writeFile(path.join(root, 'runtime', 'new', 'src', 'mcp.mjs'),
+      'export const callRunner = null;\nexport async function handleMessage(message, _call, version) { return { jsonrpc: "2.0", id: message.id, result: { served: version } }; }\n');
+    await mkdir(path.join(root, 'bin'));
+    await writeFile(path.join(root, 'bin', 'mcp-runtime'), 'old');
+    const input = new PassThrough(), output = new PassThrough();
+    const lines = [];
+    output.on('data', chunk => lines.push(...String(chunk).split('\n').filter(Boolean).map(line => JSON.parse(line))));
+    const served = serveMcp({ input, output, call: async () => null, root, self: pathToFileURL(path.join(root, 'runtime', 'old', 'src', 'mcp.mjs')).href });
+    const send = async message => { input.write(JSON.stringify(message) + '\n'); await new Promise(resolve => setTimeout(resolve, 50)); };
+    await send(rpc('initialize', {}, 1));
+    assert.equal(lines.at(-1).result.serverInfo.version, '1.0.0');
+    await writeFile(path.join(root, 'bin', 'mcp-runtime'), 'new');
+    await send(rpc('ping', {}, 2));
+    assert.deepEqual(lines.slice(-2), [{ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }, { jsonrpc: '2.0', id: 2, result: { served: '2.0.0' } }]);
+    await send(rpc('ping', {}, 3));
+    assert.equal(lines.filter(line => line.method === 'notifications/tools/list_changed').length, 1);
+    input.end();
+    await served;
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

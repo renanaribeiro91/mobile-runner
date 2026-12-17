@@ -826,7 +826,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             {picked.running.length > 0 && <div className="hint link-fact" data-testid="link-fact">
               {onCode && running && <>Rodando: {runningFact(picked.running.find(item => sameRef(item, ref))!)}. Vai usar a que já está rodando.</>}
               {onCode && !running && <>Rodando em outra versão: {picked.running.map(runningFact).join('; ')}. Ela continua rodando.</>}
-              {!onCode && <>Continua rodando: {picked.running.map(runningFact).join('; ')}. Não afeta este app, que usa o endereço dele.{' '}
+              {!onCode && <><span>Continua rodando: {picked.running.map(runningFact).join('; ')}. Não afeta este app, que usa o endereço dele.</span>
                 {picked.running.map(item => <PlanAction key={item.id} action={{ kind: 'stop-session', sessionId: item.id, label: 'Parar', project: picked.label, users: item.users ?? [] }} onDone={() => setRefsTick(tick => tick + 1)} />)}</>}
             </div>}
           </div>;

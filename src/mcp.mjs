@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CLEANUP_ITEMS, OLD_ITEM } from './domain/disk-groups.mjs';
 import { errorMessages } from './domain/error-messages.mjs';
 import { bestMatch, optionList, resolveTerm } from './domain/resolution.mjs';
@@ -737,7 +738,7 @@ export async function handleMessage(message, call, version, connection = {}) {
     // The Claude profile this connection runs in, so the Runner keeps its Copiloto and its MCP link current there too; the Runner may be closed, which is fine.
     void call('agents.profile', { configDir: process.env.CLAUDE_CONFIG_DIR ?? '' }).catch(() => {});
     connection.elicit = message.params?.capabilities?.elicitation && connection.request ? (text, requestedSchema) => /** @type {NonNullable<Connection['request']>} */ (connection.request)('elicitation/create', { message: text, requestedSchema }) : undefined;
-    return reply({ result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'mobile-runner', version }, instructions: INSTRUCTIONS } });
+    return reply({ result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'mobile-runner', version }, instructions: INSTRUCTIONS } });
   }
   if (message.method === 'ping') return reply({ result: {} });
   if (message.method === 'tools/list') return reply({ result: { tools: tools.map(({ name, annotations, description, inputSchema }) => ({ name, annotations, description, inputSchema })) } });
@@ -753,8 +754,34 @@ export async function handleMessage(message, call, version, connection = {}) {
 const ELICIT_WAIT_MS = 10 * 60 * 1000;
 
 /** Serves MCP over stdio: one JSON-RPC message per line. */
-export async function serveMcp({ input = process.stdin, output = process.stdout, call = callRunner } = {}) {
-  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+/** The runtime folder this module was loaded from (`<dataDir>/runtime/<name>/src/mcp.mjs`), or null when it runs from elsewhere. */
+function runtimeOf(/** @type {string} */ self, /** @type {string} */ root) {
+  const relative = path.relative(path.join(root, 'runtime'), fileURLToPath(self));
+  return relative.startsWith('..') || path.isAbsolute(relative) ? null : relative.split(path.sep)[0];
+}
+
+/**
+ * An agent keeps its MCP process for days while the Runner updates under it: before each message the server looks at the runtime
+ * the launcher now serves and, when it changed, takes that version's handler and tells the agent its tools changed.
+ */
+export async function serveMcp({ input = process.stdin, output = process.stdout, call = callRunner, root = dataDir, self = import.meta.url } = {}) {
+  const { version } = JSON.parse(await readFile(new URL('../package.json', self), 'utf8'));
+  let loaded = runtimeOf(self, root);
+  let active = { handle: handleMessage, call, version };
+  const current = async () => {
+    if (!loaded) return active;
+    const marker = (await readFile(path.join(root, 'bin', 'mcp-runtime'), 'utf8').catch(() => '')).trim();
+    if (!marker || marker === loaded) return active;
+    try {
+      const folder = path.join(root, 'runtime', marker);
+      const next = await import(pathToFileURL(path.join(folder, 'src', 'mcp.mjs')).href);
+      const fresh = JSON.parse(await readFile(path.join(folder, 'package.json'), 'utf8')).version;
+      active = { handle: next.handleMessage, call: call === callRunner ? next.callRunner : call, version: fresh };
+      loaded = marker;
+      output.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }) + '\n');
+    } catch { /* a runtime still being written stays for the next message */ }
+    return active;
+  };
   const pending = new Set();
   /** @type {Map<string, (answer: any) => void>} */
   const asked = new Map();
@@ -773,7 +800,8 @@ export async function serveMcp({ input = process.stdin, output = process.stdout,
       let message;
       try { message = JSON.parse(line); } catch { output.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } }) + '\n'); return; }
       if (message?.method === undefined && asked.has(message?.id)) { asked.get(message.id)?.(message.result ?? null); asked.delete(message.id); return; }
-      const response = await handleMessage(message, call, version, connection);
+      const { handle, call: caller, version: serving } = await current();
+      const response = await handle(message, caller, serving, connection);
       if (response) output.write(JSON.stringify(response) + '\n');
     })().finally(() => pending.delete(work));
     pending.add(work);

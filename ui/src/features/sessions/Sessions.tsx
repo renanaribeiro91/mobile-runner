@@ -653,13 +653,16 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       {copied !== 'idle' && <SessionNotice tone="info">{copied === 'ok' ? 'Endereço copiado.' : messageFor('CORE_FAILURE')}</SessionNotice>}
       {usedBy.length > 0 && <p className="session-relations" data-testid="session-used-by">Usado por {usedBy.map((user, index) => <Fragment key={user.id}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(user.id)}>{user.label}</button></Fragment>)}</p>}
       {session.unused && <p className="session-relations" data-testid="session-unused">Sem app usando. <button type="button" className="link" disabled={stopping} onClick={askStop}>Parar</button></p>}
-      {links.length > 0 && <p className="session-relations" data-testid="session-links">Ligado a {links.map((link, index) => <Fragment key={link.sessionId}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></Fragment>)}</p>}
-      {running && links.map(link => <fieldset key={link.repositoryId} className="link-source" data-testid="link-source" disabled={relinking(link.repositoryId)}>
-        <legend>{link.label} usa</legend>
-        {([['local', 'Seu código'], ['published', 'Endereço publicado']] as const).map(([value, text]) => <label key={value}>
-          <input type="radio" name={`link-source-${link.repositoryId}`} checked={(link.source ?? 'local') === value} onChange={() => switchLink(link.repositoryId, value)} />{text}</label>)}
-        {relinking(link.repositoryId) && <span className="hint" role="status">Reiniciando o servidor do app…</span>}
-      </fieldset>)}
+      {links.length > 0 && !running && <p className="session-relations" data-testid="session-links">Ligado a {links.map((link, index) => <Fragment key={link.sessionId}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></Fragment>)}</p>}
+      {links.length > 0 && running && <div className="session-links" data-testid="session-links">
+        <span className="session-links-title">Projetos ligados</span>
+        {links.map(link => <fieldset key={link.repositoryId} className="link-source" data-testid="link-source" disabled={relinking(link.repositoryId)}>
+          <legend><button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></legend>
+          <span className="segmented">{([['local', 'Seu código'], ['published', 'Endereço publicado']] as const).map(([value, text]) => <label key={value} data-checked={(link.source ?? 'local') === value}>
+            <input type="radio" name={`link-source-${link.repositoryId}`} checked={(link.source ?? 'local') === value} onChange={() => switchLink(link.repositoryId, value)} />{text}</label>)}</span>
+          {relinking(link.repositoryId) && <span className="hint" role="status">Reiniciando o servidor do app…</span>}
+        </fieldset>)}
+      </div>}
       {running && links.filter(link => link.source === 'published' && link.state === 'FAILED').map(link => <SessionNotice key={link.repositoryId} tone="warn" testId="link-failed" title={`${link.label} não subiu`}
         action={<>{link.sessionId && <button type="button" onClick={() => openSession(link.sessionId)}><ScrollText size={iconSize.md} aria-hidden="true" />Ver o erro</button>}
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'local')}><RotateCcw size={iconSize.md} aria-hidden="true" />Voltar para o seu código</button></>}>

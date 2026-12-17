@@ -334,9 +334,12 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .session-messages { display: grid; gap: var(--space-2); }
 .session-messages:empty { display: none; }
 .session-relations { margin: 0; font-size: var(--font-sm); }
-.link-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; padding: 0; border: 0; font-size: var(--font-sm); }
-.link-source legend { float: left; margin-right: var(--space-3); padding: 0; font-weight: 600; }
-.link-source label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.session-links { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--font-sm); }
+.session-links-title { color: var(--muted); font-weight: 600; }
+.session-links .link-source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; border: 0; min-width: 0; }
+.session-links .link-source legend { float: left; width: 14rem; max-width: 100%; padding: 0; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.session-links .segmented label { padding: var(--space-1) var(--space-3); font-size: var(--font-sm); }
+.session-links .link-source .hint { margin: 0; }
 .plan-details .stack { padding-top: var(--space-2); }
 .plan-details .stack > p { margin: 0; overflow-wrap: anywhere; }
 .plan-details .actions .ghost { padding-left: 0; }
