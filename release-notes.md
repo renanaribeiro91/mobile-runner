@@ -1,5 +1,5 @@
 ### Novidades
-- Ler a tela ficou muito mais rápido no iPhone e no Android: a página do app é lida sempre e a parte nativa só quando algo muda por cima (teclado, alerta, outra tela).
+- Ler a tela ficou muito mais rápido no iPhone e no Android: a parte nativa só é relida quando algo muda por cima (teclado, alerta).
 - O controle do iPhone é reaproveitado entre sessões no mesmo aparelho: a segunda sessão já começa com o toque pronto.
 - Seu toque e sua digitação na tela do Runner não esperam mais o trabalho do agente.
 
