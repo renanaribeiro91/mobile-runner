@@ -1,2 +1,2 @@
 ### Correções
-- Sessão com projeto ligado por branch volta a preparar em poucos segundos: o Runner reaproveita do seu checkout o que já existe da branch e baixa só o que é novo.
+- Projeto ligado por branch volta a preparar em segundos: o Runner reaproveita o que o seu checkout já tem e baixa só o novo.
