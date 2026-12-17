@@ -43,6 +43,9 @@ test('device.input saiu; device.powerOff e recording.save recusam entrada fora d
   const sessionId = '0ebb72e5-0000-4000-8000-000000000000';
   assert.equal(validators['device.input'], undefined);
   assert.equal(validators['device.powerOff']({ sessionId }), true);
+  // Coming back to the window or Reconectar asks for the screen again with retry: refused, the screen showed "argumentos inválidos".
+  assert.equal(validators['device.stream']({ sessionId, action: 'start', retry: true }), true);
+  assert.equal(validators['device.stream']({ sessionId, action: 'start', retry: 'sim' }), false);
   assert.equal(validators['device.powerOff']({ sessionId, x: 1 }), false);
   assert.equal(controlValidators['device.act']({ sessionId, action: 'tap', at: { x: 10, y: 20 }, check: false }), true);
   assert.equal(controlValidators['device.act']({ sessionId, action: 'swipe', at: { x: 1, y: 2 }, to: { x: 3, y: 4 }, durationMs: 200 }), true);

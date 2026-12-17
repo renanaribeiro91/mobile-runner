@@ -892,6 +892,9 @@ export function createSessionCoordinator({
       const appVersion = appVersionOf(await readPackageText(sourceRoot, source, repository?.manifest?.packageRoot ?? '.').catch(() => null));
       entry.state = { ...entry.state, ...(appVersion ? { appVersion } : {}), sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}), commit: { ...(source.branch && source.branch !== 'DETACHED' ? { branch: source.branch } : {}), ...(described ? { author: described.author, message: described.subject } : {}) } };
       entry.controller.signal.throwIfAborted();
+      // The linked projects need only the contract: they start now, beside this app's copy, dependencies and variables, and the app waits for them where it uses them.
+      const linking = resolveLinks(root, projectContract, intent.links ?? [], intent.repositoryId).then(async providers => { entry.providers = providers; return linkProviders(entry, providers); });
+      linking.catch(() => {});
       // A Live Reload app is the folder as it is: its branch and last commit say which code it is.
       const where = intent.sourceMode === 'local' ? [source.branch !== 'DETACHED' && source.branch, described?.subject].filter(Boolean).join(' · ') : '';
       await phase(entry, 'PHASE_STAGE_SOURCE', `Copiando o código ${where ? `de ${where}` : intent.sourceMode === 'ref' && intent.ref ? `da versão ${intent.ref.replace(/^origin\//, '')}` : 'da versão escolhida'} para esta sessão (a sua pasta não muda).`);
@@ -946,8 +949,7 @@ export function createSessionCoordinator({
         second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
       'PREFLIGHT_STALE');
       entry.controller.signal.throwIfAborted();
-      entry.providers = await resolveLinks(root, projectContract, intent.links ?? [], intent.repositoryId);
-      await linkProviders(entry, entry.providers);
+      await linking;
       entry.controller.signal.throwIfAborted();
       const launchContext = { workspace: packageWorkspace, node, source, repository, projectContract,
         env: { ...materialized.env, ...runnerVariables(intent, entry.id, proof.commitSha) } };
