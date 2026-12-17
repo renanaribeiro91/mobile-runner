@@ -1,5 +1,14 @@
 # Novidades do Mobile Runner
 
+## v0.1.57 — 2026-12-17
+
+### Novidades
+- Projetos ligados sobem juntos: o app espera só o mais lento, e cada um aparece em Sessões na hora.
+
+### Correções
+- Versão com o package.json de outro projeto diz os dois nomes, o da branch e o da pasta cadastrada.
+- O tempo de cada etapa no log não mostra mais duração falsa enquanto os projetos ligados sobem.
+
 ## v0.1.56 — 2026-12-17
 
 ### Novidades
