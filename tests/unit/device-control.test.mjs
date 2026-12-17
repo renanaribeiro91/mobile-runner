@@ -320,3 +320,22 @@ test('toque ao vivo: a capacidade só existe quando algum adaptador segue o dedo
   assert.equal(plain.capabilities().liveTouch, false);
   assert.throws(() => plain.touch({ phase: 'down', x: 1, y: 1 }), error => error.code === 'OPERATION_UNSUPPORTED');
 });
+
+test('toque da pessoa não espera a leitura do agente: segue na hora e na ordem dos gestos dela', async () => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const adapter = fakeAdapter(login);
+  adapter.observe = async () => { await held; return { screen, nodes: login() }; };
+  const control = createDeviceControl({ native: adapter, sleep: noSleep });
+  const reading = control.observe({});
+  await control.send('tap', { at: { x: 5, y: 5 }, check: false }, { by: 'person' });
+  await control.send('type', { text: 'abc', check: false }, { by: 'person' });
+  assert.deepEqual(adapter.calls.map(([op]) => op), ['tap', 'type'], 'os gestos da pessoa saíram com a leitura do agente ainda presa, na ordem');
+  let agentDone = false;
+  const agentTap = control.send('tap', { at: { x: 5, y: 5 }, check: false }).then(() => { agentDone = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(agentDone, false, 'a ação do agente continua atrás da leitura dele');
+  release();
+  await reading; await agentTap;
+  assert.equal(agentDone, true);
+});

@@ -52,6 +52,13 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     queue = run.catch(() => {});
     return run;
   };
+  // What the person does on the screen keeps its own order but never waits behind the agent's work (a screen reading can take seconds).
+  let personQueue = Promise.resolve();
+  const enqueuePerson = (/** @type {() => Promise<any>} */ work) => {
+    const run = personQueue.then(work, work);
+    personQueue = run.catch(() => {});
+    return run;
+  };
 
   const present = () => /** @type {[string, any][]} */ (Object.entries(adapters).filter(([, adapter]) => adapter));
 
@@ -198,7 +205,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
 
   /** `by` is who asks: what the agent does is told in the session's activity, what the person does on the screen is not. */
   function send(/** @type {string} */ op, /** @type {any} */ args = {}, { by = 'agent' } = {}) {
-    return enqueue(async () => {
+    return (by === 'person' ? enqueuePerson : enqueue)(async () => {
       const entry = entryOf(args);
       if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
       const toEntry = typeof args.to === 'string' ? entryOf({ ref: args.to }) : undefined;

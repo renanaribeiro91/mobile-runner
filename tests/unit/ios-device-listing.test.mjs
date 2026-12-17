@@ -12,12 +12,12 @@ test('a listagem do iPhone que falha só vira "nenhum iPhone" para o seletor; ao
   await assert.rejects(physicalIosTargets({ strict: true, ctl: failing('ERROR: coreservicesd did not respond') }), { code: 'IOS_DEVICES_UNREADABLE' });
   const listed = await physicalIosTargets({ strict: true, ctl: async () => ({ devices: [phone] }) });
   assert.deepEqual(listed.map(item => [item.id, item.state, item.physical]), [[`iphone:${ID}`, 'ATTACHED', true]]);
-  assert.equal(listed[0].name, 'iPhone de teste (USB)');
+  assert.deepEqual([listed[0].name, listed[0].connection], ['iPhone de teste', 'usb']);
   const idle = { ...phone, connectionProperties: { pairingState: 'paired', tunnelState: 'disconnected' } };
   const [found] = await physicalIosTargets({ ctl: async () => ({ devices: [idle] }) });
-  assert.deepEqual([found.name, found.state], ['iPhone de teste', 'DISCONNECTED']);
+  assert.deepEqual([found.name, found.state, found.connection], ['iPhone de teste', 'DISCONNECTED', undefined]);
   const wifi = { ...phone, connectionProperties: { pairingState: 'paired', tunnelState: 'connected', transportType: 'localNetwork' } };
-  assert.equal((await physicalIosTargets({ ctl: async () => ({ devices: [wifi] }) }))[0].name, 'iPhone de teste (Wi-Fi)');
+  assert.deepEqual(Object.values((({ name, connection }) => ({ name, connection }))((await physicalIosTargets({ ctl: async () => ({ devices: [wifi] }) }))[0])), ['iPhone de teste', 'wifi']);
 });
 
 test('o app só "fechou" no iPhone quando o devicectl respondeu; erro do devicectl é desconhecido, não fechado', async () => {

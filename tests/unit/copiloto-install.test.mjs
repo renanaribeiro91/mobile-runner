@@ -140,3 +140,10 @@ test('perfil que divide a pasta de plugins com outro: instala e liga neste perfi
     ['plugin', 'marketplace', 'add', folder, '--scope', 'user'],
     ['plugin', 'install', 'runner-copiloto@mobile-runner', '--scope', 'user']]);
 });
+
+test('atualização que falha diz que a atualização falhou e mantém o Copiloto que já estava instalado', async t => {
+  const { claude, install } = await setup(t, { installedVersion: '0.0.1', failOn: /^plugin update/ });
+  await assert.rejects(install.install(), { code: 'COPILOTO_UPDATE_FAILED' });
+  assert.equal(claude.state.plugins.get('runner-copiloto@mobile-runner'), '0.0.1');
+  assert.ok(!claude.calls.some(args => args[1] === 'uninstall'));
+});

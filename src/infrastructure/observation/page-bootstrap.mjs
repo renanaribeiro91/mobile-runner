@@ -49,7 +49,8 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     if (typeof original !== 'function') return;
     console[level] = function () {
       try { push({ kind: 'console', level: level, text: [].map.call(arguments, show).join(' ') }); } catch (e) {}
-      return original.apply(this, arguments);
+      // A log never breaks the app: WebKit's own console throws RangeError building the preview of a deep object while an inspector is attached.
+      try { return original.apply(this, arguments); } catch (e) { try { push({ kind: 'console', level: 'warn', text: 'O console do aparelho não conseguiu exibir a mensagem anterior: ' + e }); } catch (ignored) {} }
     };
   });
   window.addEventListener('error', function (event) {

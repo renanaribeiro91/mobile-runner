@@ -15,7 +15,7 @@ import { PlanAction, planActionsOf } from '../plan-action';
 import { AddProject } from '../projects/AddProject';
 import { RefPicker, since, type CommitInfo, type RefInfo } from './ref-picker';
 import { CreateDevice, DeleteDevice } from './virtual-devices';
-import { InstallFile, deviceNote, deviceUsable, useInstallFile, type DeviceState } from './install-file';
+import { InstallFile, deviceLabel, deviceNote, deviceUsable, useInstallFile, type DeviceState } from './install-file';
 import { askInstall, isActive, metBy, startInstall, useInstalls, type InstallAsk } from '../installs';
 import { watchDevices } from '../device-watch';
 import { InstallResult } from './install-result';
@@ -74,7 +74,7 @@ type Action =
 const blankSelection: Selection = {
   repositoryId: '', stage: '', platform: '', variant: '', sourceMode: 'local', ref: '', device: '', androidUser: '', links: [],
 };
-type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
+type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; connection?: 'usb' | 'wifi'; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
 const draft: Preflight = { status: 'DRAFT', items: [], planDigest: '' };
 const refPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const codePattern = /^[A-Z][A-Z0-9_]{2,100}$/;
@@ -730,8 +730,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
       <h3>Nenhum projeto ainda</h3>
       <p>Escolha a pasta de um projeto Git deste computador.</p>
       <AddProject onAdded={id => { void refreshCatalog(id); }} /></div>}
-    {!empty && <>
-    {loadingCatalog && <Skeleton label="Carregando seus projetos…" rows={2} />}
+    {!empty && loadingCatalog && repositories.length === 0 && <Skeleton label="Carregando seus projetos…" rows={8} />}
+    {!empty && !(loadingCatalog && repositories.length === 0) && <>
     {catalogError && <p role="alert">{catalogError}</p>}
     <div className="ns-layout">
     <div className="ns-form">
@@ -789,7 +789,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
           <select id="new-session-device" value={selection.device} disabled={devices === null} onChange={event => changeField('device', event.target.value)}>
             <option value="">{devices === null ? 'Procurando…' : !selection.device && usedDevice && (devices?.filter(device => deviceUsable(device.state)).length ?? 0) > 1 ? `Automático (${usedDevice.name})` : 'Automático'}</option>
             {devices && selection.device && !devices.some(device => device.id === selection.device) && <option value={selection.device} disabled>Aparelho escolhido (indisponível agora)</option>}
-            {devices?.map(device => <option key={device.id} value={device.id} disabled={!deviceUsable(device.state)}>{device.name}{deviceNote(device.state)}</option>)}
+            {devices?.map(device => <option key={device.id} value={device.id} disabled={!deviceUsable(device.state)}>{deviceLabel(device)}{deviceNote(device.state)}</option>)}
           </select>
           {emulatorMissing && installer && targetFor('android-emulator') && <InstallTool target={targetFor('android-emulator')!} installer={installer} />}
           {deviceTools}</div>

@@ -1,6 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../domain/errors.mjs';
-import { composeObservation, glidePoints } from '../../domain/device-tree.mjs';
+import { glidePoints } from '../../domain/device-tree.mjs';
+import { createFusedObserver } from './fused-observation.mjs';
 import { parseWdaSource, toPoints } from '../../domain/wda-tree.mjs';
 import { problemState } from '../../domain/device-states.mjs';
 
@@ -83,6 +84,8 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     await sleep(KEYBOARD_MS);
   }
 
+  const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
+
   const native = {
     observesWeb: Boolean(web),
     unsupported: { navigate: 'Abrir um endereço só funciona dentro de uma WebView que o Runner consegue ler; para abrir um link no aparelho use device_app com open_url.' },
@@ -90,18 +93,7 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     problem: () => wda.failure?.()?.code ?? '',
     reason: () => wda.failure?.() ? wda.reason() : '',
 
-    async observe(/** @type {any} */ options = {}) {
-      const missing = /** @type {{ part: string, reason: string }[]} */ ([]);
-      const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.code ?? 'falhou';
-      let webMiss;
-      const wantsPart = (/** @type {string} */ part) => !options.source || options.source.includes(part);
-      const [nativeSeen, webSeen] = await Promise.all([
-        wantsPart('native') || !web ? dump(options).catch(error => { missing.push({ part: 'native.tree', reason: reasonOf(error) }); return undefined; }) : undefined,
-        web && wantsPart('web') ? web.observe(options).catch((/** @type {any} */ error) => { webMiss = { part: 'web.tree', reason: reasonOf(error) }; return undefined; }) : undefined,
-      ]);
-      if (!nativeSeen && !webSeen) throw new RunnerError('WDA_UNAVAILABLE', { reason: [...missing, ...(webMiss ? [webMiss] : [])].map(item => item.reason).join('; ') });
-      return composeObservation({ nativeSeen, webSeen, webMiss, missing, calibrate: true });
-    },
+    observe: (/** @type {any} */ options = {}) => observeFused(options),
 
     async tap(/** @type {any} */ entry, /** @type {any} */ args) {
       const client = await wda.ready();

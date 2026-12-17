@@ -82,7 +82,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
       </ul>
     </div>
     <div className="storage-content">
-      <div className="storage-bar"><button type="button" disabled={loading} onClick={() => { setOpen({}); setReads(count => count + 1); }}><RotateCw size={iconSize.md} aria-hidden="true" />Atualizar</button></div>
+      <div className="storage-bar"><button type="button" disabled={loading} onClick={() => { setOpen({}); setReads(count => count + 1); }}><RotateCw size={iconSize.md} aria-hidden="true" />{loading ? 'Lendo…' : 'Atualizar'}</button></div>
       {sqliteSelected && <form className="storage-query" onSubmit={event => { event.preventDefault(); if (sql.trim()) choose({ kind: 'sqlite', database: selection.database, sql }); }}>
         <input type="text" aria-label="Consulta SELECT" placeholder={`SELECT * FROM tabela  ·  ${selection.database}`} value={sql} onChange={event => setSql(event.target.value)} />
         <button type="submit"><Play size={iconSize.md} aria-hidden="true" />Executar</button>

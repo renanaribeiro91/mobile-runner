@@ -48,8 +48,8 @@ export async function devicectl(args, timeout = 30000, { idleMs, signal, onOutpu
 /** Whether a paired iPhone can be reached now: CoreDevice names a transport (cable or Wi-Fi) only while the phone answers, and calls an idle tunnel `disconnected` and an unreachable phone `unavailable`. */
 export const iphoneReachable = (/** @type {any} */ device) => Boolean(device.connectionProperties?.transportType) && device.connectionProperties?.tunnelState !== 'unavailable';
 
-/** How a paired iPhone reaches this Mac, as devicectl reports it; an unknown transport is not named. */
-const IPHONE_TRANSPORT = { wired: ' (USB)', localNetwork: ' (Wi-Fi)' };
+/** How a paired iPhone reaches this Mac now, as devicectl reports it; kept apart from the name, which a session keeps after the cable is plugged or pulled. */
+const IPHONE_CONNECTION = { wired: 'usb', localNetwork: 'wifi' };
 
 /** The paired iPhones, `ATTACHED` while one can be reached (cable or Wi-Fi, even with the tunnel idle), `UNAVAILABLE` when devicectl calls it unreachable and `DISCONNECTED` when no transport is named. A listing that fails is "no iPhone" for the picker, but with `strict` (an iPhone was asked for) it is its own cause: the one devicectl printed, or that the listing failed. */
 export async function physicalIosTargets({ strict = false, ctl = devicectl } = {}) {
@@ -59,7 +59,7 @@ export async function physicalIosTargets({ strict = false, ctl = devicectl } = {
   })) ?? {};
   return devices.filter(device => device.hardwareProperties?.platform === 'iOS' && device.hardwareProperties?.reality === 'physical' &&
     device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier))
-    .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: `${device.deviceProperties.name}${IPHONE_TRANSPORT[device.connectionProperties.transportType] ?? ''}`,
+    .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
       state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true }));
 }
 
@@ -228,8 +228,9 @@ const ADB_PROBLEM_STATES = { unauthorized: 'UNAUTHORIZED', offline: 'OFFLINE', '
 export function androidAdbTargets(devices) {
   return devices.flatMap(device => {
     const physical = !device.id.startsWith('emulator-');
-    if (device.attached) return [{ id: device.id, name: physical ? device.model ?? device.id : device.id, state: 'ATTACHED', ...(physical ? { physical } : {}) }];
-    return physical && ADB_PROBLEM_STATES[device.state] ? [{ id: device.id, name: device.model ?? device.id, state: ADB_PROBLEM_STATES[device.state], physical }] : [];
+    const connection = wirelessSerial(device.id) ? 'wifi' : 'usb';
+    if (device.attached) return [{ id: device.id, name: physical ? device.model ?? device.id : device.id, state: 'ATTACHED', ...(physical ? { physical, connection } : {}) }];
+    return physical && ADB_PROBLEM_STATES[device.state] ? [{ id: device.id, name: device.model ?? device.id, state: ADB_PROBLEM_STATES[device.state], physical, connection }] : [];
   });
 }
 

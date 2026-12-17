@@ -158,7 +158,8 @@ export function pageWalker(request) {
     }
     const roots = [];
     emit(document.documentElement, { x: 0, y: 0 }, false, roots);
-    return { screen: { w: px(width), h: px(height), scale: dpr, orientation: width > height ? 'landscape' : 'portrait' }, nodes: roots, loading: document.readyState !== 'complete', url: location.href };
+    return { screen: { w: px(width), h: px(height), scale: dpr, orientation: width > height ? 'landscape' : 'portrait' }, nodes: roots, loading: document.readyState !== 'complete', url: location.href,
+      focus: document.hasFocus(), editing: activeField().editable };
   }
 
   // Up the tree the way the screen composes it: a slotted child belongs to its slot, a shadow root to its host.
@@ -207,7 +208,7 @@ export function pageWalker(request) {
     return { x: cx + offset.x, y: cy + offset.y, rect: { x: rect.left + offset.x, y: rect.top + offset.y, w: rect.width, h: rect.height }, dpr: window.devicePixelRatio || 1,
       viewport: { w: window.innerWidth, h: window.innerHeight } };
   }
-  function active() {
+  function activeField() {
     const el = /** @type {any} */ (deepActive());
     if (!el || el.disabled === true || el.readOnly === true) return { editable: false };
     if (el.isContentEditable === true || el.tagName === 'TEXTAREA') return { editable: true };
@@ -228,7 +229,7 @@ export function pageWalker(request) {
   if (request.op === 'observe') return observe(request.scope);
   if (request.op === 'prepare') return prepare(request.key);
   if (request.op === 'focus') return focus(request.key, request.select);
-  if (request.op === 'active') return active();
+  if (request.op === 'active') return activeField();
   return { error: 'UNKNOWN_OP' };
 }
 

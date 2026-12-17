@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createFusedObserver } from '../../src/infrastructure/control/fused-observation.mjs';
+import { flatten } from '../../src/domain/device-tree.mjs';
+
+const screen = { w: 400, h: 800, scale: 2, orientation: 'portrait' };
+const native = () => ({ screen, nodes: [{ role: 'window', rect: { x: 0, y: 0, w: 400, h: 800 }, children: [
+  { role: 'webview', rect: { x: 0, y: 100, w: 400, h: 700 }, children: [] },
+  { role: 'button', name: 'Voltar', rect: { x: 0, y: 0, w: 80, h: 100 }, children: [] }] }] });
+const page = (extra = {}) => ({ screen, url: 'http://app/', focus: true, editing: false, nodes: [{ role: 'button', name: 'Entrar', rect: { x: 10, y: 20, w: 100, h: 40 }, children: [] }], ...extra });
+
+function setup() {
+  const calls = { native: 0 };
+  let next = page();
+  const observe = createFusedObserver({ readNative: async () => { calls.native++; return native(); }, web: { observe: async () => next }, unavailable: reason => new Error(reason) });
+  return { observe, calls, set: value => { next = value; } };
+}
+
+const entrar = seen => flatten(seen.nodes).find(node => node.name === 'Entrar');
+
+test('a página calma reaproveita a moldura nativa e o lugar medido: a árvore nativa é lida uma vez só', async () => {
+  const { observe, calls } = setup();
+  const first = await observe({ scope: 'viewport' });
+  const second = await observe({ scope: 'viewport' });
+  assert.equal(calls.native, 1);
+  assert.deepEqual(entrar(second).rect, entrar(first).rect);
+  assert.deepEqual(entrar(second).rect, { x: 10, y: 120, w: 100, h: 40 });
+  assert.ok(flatten(second.nodes).some(node => node.name === 'Voltar'));
+});
+
+test('campo em foco, página sem foco, outro endereço, outra orientação ou pedido do nativo leem o nativo de novo', async () => {
+  for (const [change, options] of [[{ editing: true }, {}], [{ focus: false }, {}], [{ url: 'http://app/outra' }, {}], [{ screen: { ...screen, orientation: 'landscape' } }, {}], [{}, { source: ['native', 'web'] }], [{}, { scope: 'all' }]]) {
+    const { observe, calls, set } = setup();
+    await observe({ scope: 'viewport' });
+    set(page(change));
+    await observe({ scope: 'viewport', ...options });
+    assert.equal(calls.native, 2, JSON.stringify(change) + JSON.stringify(options));
+  }
+});
+
+test('a moldura lida com teclado ou diálogo não é guardada: a leitura seguinte, já calma, lê o nativo de novo', async () => {
+  const { observe, calls, set } = setup();
+  set(page({ editing: true }));
+  await observe({ scope: 'viewport' });
+  set(page());
+  await observe({ scope: 'viewport' });
+  await observe({ scope: 'viewport' });
+  assert.equal(calls.native, 2);
+});
+
+test('página ilegível: lê o nativo e diz o porquê; sem nenhuma das duas, falha com os motivos', async () => {
+  const calls = { native: 0 };
+  const observe = createFusedObserver({ readNative: async () => { calls.native++; return native(); }, web: { observe: async () => { throw Object.assign(new Error('x'), { details: { reason: 'a página caiu' } }); } }, unavailable: reason => new Error(reason) });
+  const seen = await observe({ scope: 'viewport' });
+  await observe({ scope: 'viewport' });
+  assert.equal(calls.native, 2);
+  assert.ok(seen.partial.some(item => item.reason === 'a página caiu'));
+  const none = createFusedObserver({ readNative: async () => { throw Object.assign(new Error('x'), { details: { reason: 'sem nativo' } }); }, web: { observe: async () => { throw Object.assign(new Error('x'), { details: { reason: 'sem página' } }); } }, unavailable: reason => new Error(reason) });
+  await assert.rejects(none({}), /sem nativo; sem página/);
+});

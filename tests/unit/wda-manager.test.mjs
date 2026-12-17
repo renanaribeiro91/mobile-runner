@@ -1,12 +1,14 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createWdaManager, deviceFailure, reasonOf } from '../../src/infrastructure/control/wda-manager.mjs';
+import { createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/infrastructure/control/wda-manager.mjs';
 import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
 import { createControlRegistry } from '../../src/application/device-controls.mjs';
+
+afterEach(() => releaseParkedAgents());
 
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const read = file => readFile(file, 'utf8').catch(() => '');
@@ -118,7 +120,7 @@ test('parar fecha a sessão do WDA e o app do agente antes de derrubar o xcodebu
   const manager = tc.make({ clientOf: options => { const client = createWdaClient(options); const close = client.close; client.close = async () => { closedWhileAlive.push(alive(Number(await read(tc.pidFile)))); return close(); }; return client; } });
   await manager.ready();
   const pid = Number(await read(tc.pidFile));
-  await manager.stop();
+  await manager.stop({ keep: false });
   assert.deepEqual(closedWhileAlive, [true], 'a sessão do WDA fecha com o xcodebuild ainda vivo');
   assert.match(await read(tc.xcrunLog), /simctl terminate UDID-1 com\.facebook\.WebDriverAgentRunner\.xctrunner alive=yes/);
   assert.ok(await until(() => !alive(pid)));
@@ -129,7 +131,7 @@ test('parar um iPhone de verdade pede ao aparelho que feche o app do agente, com
   const asked = [];
   const manager = tc.make({ device: { hardwareUdid: 'HW', arch: 'arm64', team: 'TEAM1', bundleId: 'dev.mobilerunner.wda.team1', forward: async port => ({ port, close: async () => {} }) }, terminateOnDevice: async bundleId => { asked.push(bundleId); } });
   await manager.ready();
-  await manager.stop();
+  await manager.stop({ keep: false });
   assert.deepEqual(asked, ['dev.mobilerunner.wda.team1.xctrunner']);
 });
 
@@ -139,7 +141,7 @@ test('parar derruba o processo do WDA, pede ao Simulador que feche o app do agen
   await manager.ready();
   const pid = Number(await read(tc.pidFile));
   assert.ok(alive(pid));
-  await manager.stop();
+  await manager.stop({ keep: false });
   assert.ok(await until(() => !alive(pid)), 'o processo do WDA terminou');
   assert.match(await read(tc.xcrunLog), /simctl terminate UDID-1 com\.facebook\.WebDriverAgentRunner\.xctrunner/);
   assert.equal(manager.state(), 'idle');
@@ -159,7 +161,7 @@ test('o agente que morre com a sessão aberta é aberto de novo no próximo pedi
   assert.equal((await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length, 2);
 });
 
-test('o fim da sessão e o desligar do núcleo derrubam o processo do WDA no aparelho, como o registro de controles faz', async t => {
+test('o fim da sessão deixa o agente vivo para a próxima, e o fechar do Runner o derruba, como o registro de controles faz', async t => {
   const tc = await toolchain(t);
   const managers = new Map();
   const controls = createControlRegistry({ open: id => { const wda = tc.make(); managers.set(id, wda); return { control: wda, close: () => wda.stop() }; } });
@@ -167,13 +169,13 @@ test('o fim da sessão e o desligar do núcleo derrubam o processo do WDA no apa
   const first = Number(await read(tc.pidFile));
   assert.ok(alive(first));
   await controls.drop('sessao-1');
-  assert.ok(await until(() => !alive(first)), 'a sessão acabou: o WDA saiu');
   assert.equal(managers.get('sessao-1').state(), 'idle');
+  assert.ok(alive(first), 'a sessão acabou: o agente fica vivo para a próxima');
   await controls.of('sessao-2').ready();
-  const second = Number(await read(tc.pidFile));
-  assert.ok(alive(second) && second !== first);
+  assert.equal(Number(await read(tc.pidFile)), first, 'a sessão seguinte assume o mesmo agente');
   await controls.dropAll();
-  assert.ok(await until(() => !alive(second)), 'o núcleo parou: o WDA saiu');
+  await releaseParkedAgents();
+  assert.ok(await until(() => !alive(first)), 'o Runner fechou: o agente saiu');
 });
 
 test('sessão que acaba enquanto o WDA ainda abre: o processo é derrubado e quem esperava ouve que a sessão terminou', async t => {
@@ -182,11 +184,65 @@ test('sessão que acaba enquanto o WDA ainda abre: o processo é derrubado e que
   const waiting = manager.ready().then(() => 'pronto', error => error);
   assert.ok(await until(() => existsSync(tc.pidFile)), 'o WDA começou a abrir');
   const pid = Number(await read(tc.pidFile));
-  await manager.stop();
+  await manager.stop({ keep: false });
   assert.ok(await until(() => !alive(pid)), 'o processo terminou com a sessão');
   const outcome = await waiting;
   assert.equal(outcome.code, 'WDA_UNAVAILABLE');
   assert.match(outcome.details.reason, /a sessão terminou/);
+});
+
+const launchesOf = async tc => (await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length;
+
+test('a segunda sessão no mesmo aparelho e build assume o agente que ficou vivo, sem abrir o xcodebuild de novo', async t => {
+  const tc = await toolchain(t);
+  const first = tc.make(); await first.ready();
+  const pid = Number(await read(tc.pidFile));
+  await first.stop();
+  assert.ok(alive(pid), 'parar só fecha a sessão do WDA');
+  const second = tc.make();
+  const client = await second.ready();
+  assert.equal(second.state(), 'ready');
+  assert.equal((await client.status()).ready, true);
+  assert.equal(await launchesOf(tc), 1);
+  assert.equal(Number(await read(tc.pidFile)), pid);
+  await second.stop({ keep: false });
+  assert.ok(await until(() => !alive(pid)));
+});
+
+test('o agente que ficou vivo e não responde mais é derrubado, e a sessão abre um novo', async t => {
+  const tc = await toolchain(t);
+  const first = tc.make(); await first.ready();
+  const pid = Number(await read(tc.pidFile));
+  await first.stop();
+  process.kill(pid, 'SIGSTOP');
+  const second = tc.make(); t.after(() => second.stop());
+  await second.ready();
+  assert.ok(await until(() => !alive(pid)), 'o agente parado foi derrubado');
+  assert.equal(await launchesOf(tc), 2);
+  assert.notEqual(Number(await read(tc.pidFile)), pid);
+});
+
+test('outro aparelho não assume o agente de um aparelho', async t => {
+  const tc = await toolchain(t);
+  const one = tc.make(); await one.ready();
+  const pid = Number(await read(tc.pidFile));
+  await one.stop();
+  const other = tc.make({ udid: 'UDID-2' }); t.after(() => other.stop());
+  await other.ready();
+  assert.equal(await launchesOf(tc), 2, 'o outro aparelho abriu o seu');
+  assert.ok(alive(pid), 'o agente do primeiro segue vivo');
+});
+
+test('só um agente fica vivo por aparelho: o que fica depois derruba o anterior', async t => {
+  const tc = await toolchain(t);
+  const a = tc.make(); await a.ready();
+  const pidA = Number(await read(tc.pidFile));
+  const b = tc.make(); await b.ready();
+  const pidB = Number(await read(tc.pidFile));
+  assert.notEqual(pidA, pidB);
+  await a.stop(); await b.stop();
+  assert.ok(await until(() => !alive(pidA)), 'o anterior foi derrubado');
+  assert.ok(alive(pidB));
 });
 
 test('depois de parar, um pedido na fila não abre o WDA de novo: só um gerenciador novo começa', async t => {
@@ -202,10 +258,10 @@ test('depois de parar, um pedido na fila não abre o WDA de novo: só um gerenci
   assert.equal(manager.state(), 'idle');
 });
 
-test('WDA que não fica pronto no prazo é derrubado e vira WDA_UNAVAILABLE com o prazo dito', async t => {
+test('WDA que fica em silêncio além do prazo é derrubado e vira WDA_UNAVAILABLE dizendo o silêncio, sem culpar o aparelho', async t => {
   const tc = await toolchain(t, { ready: false });
   const manager = tc.make({ launchTimeoutMs: 400 });
-  await assert.rejects(manager.ready(), error => error.code === 'WDA_UNAVAILABLE' && /não abriu em 0\.4 s|não abriu em 0 s|não abriu em 1 s/.test(error.details.reason));
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_UNAVAILABLE' && /parou de responder enquanto abria \(\d+ s sem resposta\)/.test(error.details.reason));
   const pid = Number(await read(tc.pidFile));
   assert.ok(await until(() => !alive(pid)));
 });
@@ -246,7 +302,7 @@ test('iPhone de verdade: compila assinado com o time e o id próprio, em cache p
   assert.equal(client.port, 8100);
   assert.equal((await client.status()).ready, true);
   const again = tc.make({ device: phone() }); t.after(() => again.stop());
-  await manager.stop(); await again.ready();
+  await manager.stop({ keep: false }); await again.ready();
   assert.equal((await tc.builds()).length, 1, 'mesmo time e aparelho: não compila de novo');
   assert.deepEqual(closed.sort(), [8100, 9100], 'parar fecha o encaminhamento do comando e o da tela');
 });

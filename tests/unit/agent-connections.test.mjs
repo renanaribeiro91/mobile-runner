@@ -60,6 +60,11 @@ test('conectar adiciona; atualizar remove antes; remover desfaz; erros têm cód
   const broken = createAgentConnections({ target: here, resolve: async () => '/bin/claude', run: async () => { throw new Error('boom'); } });
   await assert.rejects(broken.connect('claude'), { code: 'AGENT_CONNECT_FAILED' });
   await assert.rejects(broken.disconnect('claude'), { code: 'AGENT_DISCONNECT_FAILED' });
+  const absent = createAgentConnections({ target: here, resolve: async () => '/bin/claude', run: async (_file, args) => {
+    if (args[1] === 'remove') throw Object.assign(new Error('exit 1'), { stderr: 'No MCP server named "mobile-runner" in user scope' });
+    throw new Error('exit 1');
+  } });
+  assert.equal((await absent.disconnect('claude')).state, 'not-connected');
 });
 
 const entryIn = (root, folder) => `${root}/runtime/${folder}/src/cli.mjs`;

@@ -95,6 +95,8 @@ export function createAgentRegistry({ source }) {
       });
     },
     link: () => link,
+    /** Whether a page is holding the doorbell: with none, no page of the app has reached the route (or its connection dropped). */
+    listening: () => bells.size > 0,
     release() { wanted = false; },
   };
 }
@@ -104,7 +106,7 @@ export const AGENT_MESSAGE_LIMIT = 1024 * 1024;
 /** The longest text one field of an agent message keeps: node text, attribute values, console objects, script sources and bodies come with their size instead of whole. */
 export const AGENT_FIELD_LIMIT = 64 * 1024;
 
-/** What the page runs once loaded: the CDP agent, connected back to the route that served it. A message over the limit first loses the tail of its long texts (marked with their size), and a list of child nodes the nodes past the limit (one line says how many); one that is still over never leaves the page: a command gets an error that says how big its answer was, an event is dropped, and the session log tells why, once per method. @param {string} agentSource the packaged agent (chobitsu) */
+/** What the page runs once loaded: the CDP agent, connected back to the route that served it (the `__chobitsu-hide__` mark keeps the agent's own socket out of its network hook: every frame it sent was reported as a network event, which was sent as a frame, without end). A message over the limit first loses the tail of its long texts (marked with their size), and a list of child nodes the nodes past the limit (one line says how many); one that is still over never leaves the page: a command gets an error that says how big its answer was, an event is dropped, and the session log tells why, once per method. @param {string} agentSource the packaged agent (chobitsu) */
 export const agentPage = agentSource => `;(function () {
   // The page may define its own module, exports or define (a bundler or AMD loader): the UMD bundle then registers there and the global never appears. It runs with its own.
   var define = undefined, module = { exports: {} }, exports = module.exports;
@@ -148,7 +150,7 @@ export const agentPage = agentSource => `;(function () {
   }
   function connect() {
     if (socket && socket.readyState < 2) return;
-    socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/__runner/agent/ws');
+    socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/__runner/agent/ws?__chobitsu-hide__=true');
     socket.onopen = function () {
       chobitsu.setOnMessage(function (message) {
         var id = /^[{]"id":([0-9]+),/.exec(message.slice(0, 32)), method = id ? asked[id[1]] : (/^[{]"method":"([^"]+)"/.exec(message.slice(0, 96)) || [])[1];

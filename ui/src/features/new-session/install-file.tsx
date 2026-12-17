@@ -8,7 +8,7 @@ import type { Installer } from '../install-tool';
 import { CreateDevice, DeleteDevice } from './virtual-devices';
 
 export type DeviceState = 'ATTACHED' | 'BOOTABLE' | 'IMAGE_MISSING' | 'DISCONNECTED' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'OFFLINE' | 'CONNECTING' | 'NO_PERMISSIONS';
-type Device = { id: string; name: string; state: DeviceState; created?: boolean };
+type Device = { id: string; name: string; state: DeviceState; created?: boolean; connection?: 'usb' | 'wifi' };
 type Checked = { platform: 'android' | 'ios'; appId: string | null; name: string; problem: string | null };
 
 type Platform = 'android' | 'ios';
@@ -19,6 +19,8 @@ const platformOf = (path: string): Platform | null => /\.apk$/i.test(path) ? 'an
 const baseName = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path;
 const notes: Record<DeviceState, string> = { ATTACHED: ' (conectado)', BOOTABLE: ' (liga sozinho)', IMAGE_MISSING: ' (emulador não instalado)', DISCONNECTED: '', UNAVAILABLE: ' (sem conexão)', UNAUTHORIZED: ' (autorize a depuração USB no aparelho)', OFFLINE: ' (sem conexão)', CONNECTING: ' (conectando)', NO_PERMISSIONS: ' (libere o USB no Linux)' };
 export const deviceNote = (state: DeviceState) => notes[state] ?? '';
+/** The device name with how it is connected right now (a phone moved from the cable to Wi-Fi is the same phone). */
+export const deviceLabel = (device: { name: string; connection?: 'usb' | 'wifi' }) => device.connection ? `${device.name} (${device.connection === 'usb' ? 'USB' : 'Wi-Fi'})` : device.name;
 export const deviceUsable = (state: DeviceState) => !['IMAGE_MISSING', 'UNAVAILABLE', 'UNAUTHORIZED', 'OFFLINE', 'CONNECTING', 'NO_PERMISSIONS'].includes(state);
 
 /** The install of a package (.apk, or .ipa/.app) on a device with no session; the compatibility is read from the file before anything is sent. */
@@ -112,7 +114,7 @@ export function InstallFile({ state, installer }: { state: InstallFileState; ins
       : <div className="field"><label htmlFor="install-file-device">Aparelho</label>
         <select id="install-file-device" value={device} onChange={event => { void selectDevice(event.target.value); }}>
           <option value="">Escolha um aparelho</option>
-          {devices.map(item => <option key={item.id} value={item.id} disabled={!deviceUsable(item.state)}>{item.name}{deviceNote(item.state)}</option>)}
+          {devices.map(item => <option key={item.id} value={item.id} disabled={!deviceUsable(item.state)}>{deviceLabel(item)}{deviceNote(item.state)}</option>)}
         </select>
         {tools}</div>)}
     {problem && <p role="alert">{problem}</p>}

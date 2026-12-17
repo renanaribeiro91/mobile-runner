@@ -48,6 +48,10 @@ export function androidIdentity(output) {
 }
 
 const WIRELESS_HINT = 'Conecte por cabo, ou deixe-o desbloqueado no mesmo Wi-Fi.';
+const ANDROID_DEVELOPER_OPTIONS = 'Se não houver Opções do desenvolvedor: em Configurações › Sobre o telefone (na Samsung, › Informações do software), toque 7 vezes em Número da versão.';
+const ANDROID_USB_DEBUGGING = 'Em Configurações › Sistema › Opções do desenvolvedor, ligue Depuração USB (sem cabo: Depuração por Wi-Fi, Android 11 ou mais novo).';
+const IPHONE_DEVELOPER_MODE = ['Em Ajustes › Privacidade e Segurança › Modo de Desenvolvimento, ligue e reinicie o iPhone; depois de reiniciar, toque em Ativar.', 'Se a opção não aparecer, conecte o iPhone por cabo a este Mac uma vez e abra Ajustes de novo.'];
+const IPHONE_UI_AUTOMATION = ['Em Ajustes › Desenvolvedor, ligue Ativar Automação de Interface.', 'O menu Desenvolvedor só aparece com o Modo de Desenvolvimento ligado.'];
 
 /**
  * One item per Android phone, named by its model, from what adb reports for it: `device` is reachable and allowed, `unauthorized` waits for Permitir on the phone,
@@ -56,7 +60,7 @@ const WIRELESS_HINT = 'Conecte por cabo, ou deixe-o desbloqueado no mesmo Wi-Fi.
  */
 export function androidItems(devices) {
   if (!devices?.length) return [{ id: 'android-debugging', title: 'Depuração USB', label: 'Sem aparelho', detail: 'Sem um Android conectado, o agente não instala nem toca em app nenhum. Conecte um por cabo, ou ligue a depuração sem fio, para o Runner conferir.',
-    steps: ['Em Configurações › Opções do desenvolvedor, ligue Depuração USB.', 'Ao conectar o cabo, toque em Permitir quando o aparelho perguntar por este computador.'] }];
+    steps: [ANDROID_DEVELOPER_OPTIONS, ANDROID_USB_DEBUGGING, 'Ao conectar, toque em Permitir quando o aparelho perguntar por este computador.'] }];
   return devices.map(phone => {
     const name = phone.model || phone.serial;
     const xiaomi = phone.manufacturer && XIAOMI.test(phone.manufacturer) ? [XIAOMI_STEP] : [];
@@ -65,7 +69,7 @@ export function androidItems(devices) {
     if (phone.state === 'unauthorized') return { ...base, state: 'missing', detail: `${name} está esperando você autorizar este computador. Até lá, o agente não instala nem toca no app.`, steps: ['Desbloqueie o aparelho e toque em Permitir na pergunta sobre este computador.', ...xiaomi] };
     if (phone.state === 'no permissions') return { ...base, state: 'missing', detail: `O Linux não liberou o acesso USB a ${name}. Até lá, o agente não instala nem toca no app.`, steps: ['Adicione seu usuário ao grupo plugdev e instale a regra udev do fabricante do aparelho.', 'Reconecte o cabo e confira de novo.'] };
     if (['authorizing', 'connecting'].includes(phone.state)) return { ...base, label: 'Conectando', detail: `${name} está conectando. Aguarde alguns segundos; se pedir, confirme a autorização no aparelho.` };
-    return { ...base, label: 'Sem conexão', detail: `${name} aparece, mas não responde (offline). O agente só volta a usá-lo quando ele responder.`, steps: ['Troque o cabo ou a porta USB e reconecte.', 'Em Configurações › Opções do desenvolvedor, desligue e ligue Depuração USB.', ...xiaomi] };
+    return { ...base, label: 'Sem conexão', detail: `${name} aparece, mas não responde (offline). O agente só volta a usá-lo quando ele responder.`, steps: ['Troque o cabo ou a porta USB e reconecte.', 'Em Configurações › Sistema › Opções do desenvolvedor, desligue e ligue Depuração USB.', ...xiaomi] };
   });
 }
 
@@ -133,9 +137,9 @@ export function createIphoneReader(exec = run, { onChange = () => {}, now = Date
 export function iphoneItems(phones, evidence = {}) {
   if (!phones?.length) return [
     { id: 'iphone-developer-mode', title: 'Modo de Desenvolvimento', label: 'Sem aparelho', detail: 'Sem um iPhone conectado, o agente não instala nem toca em app nenhum. Conecte um por cabo, ou deixe-o desbloqueado no mesmo Wi-Fi, para o Runner conferir.',
-      steps: ['Em Ajustes › Privacidade e Segurança, ligue Modo de Desenvolvimento e reinicie o iPhone.'] },
+      steps: IPHONE_DEVELOPER_MODE },
     { id: 'iphone-ui-automation', title: 'Automação de Interface', label: 'Sem aparelho', detail: 'Sem isso, o iPhone pede o código dele sempre que o agente começa a tocar e digitar no app.',
-      steps: ['Em Ajustes › Desenvolvedor, ligue Ativar Automação de Interface.'] }];
+      steps: IPHONE_UI_AUTOMATION }];
   return phones.flatMap(phone => {
     if (!phone.connected) return [
       { id: `iphone-developer-mode:${phone.udid}`, title: `${phone.name}: Modo de Desenvolvimento`, label: 'Sem conexão', detail: `${phone.name} não está conectado agora. O agente só volta a usá-lo quando ele responder. ${WIRELESS_HINT}` },
@@ -144,13 +148,13 @@ export function iphoneItems(phones, evidence = {}) {
     const mode = phone.developerMode === 'enabled'
       ? { state: 'ok', detail: `Ligado em ${phone.name}: o agente instala o app e o abre neste aparelho.` }
       : phone.developerMode === 'unknown'
-        ? { label: 'Conferir no iPhone', detail: `${phone.name} ainda não informou o Modo de Desenvolvimento. Sem ele ligado, o agente não instala nem abre o app.`, steps: ['Em Ajustes › Privacidade e Segurança, ligue Modo de Desenvolvimento e reinicie o iPhone.'] }
-        : { state: 'missing', detail: `Desligado em ${phone.name}: sem ele, o agente não instala nem abre o app.`, steps: ['Em Ajustes › Privacidade e Segurança, ligue Modo de Desenvolvimento e reinicie o iPhone.'] };
+        ? { label: 'Conferir no iPhone', detail: `${phone.name} ainda não informou o Modo de Desenvolvimento. Sem ele ligado, o agente não instala nem abre o app.`, steps: IPHONE_DEVELOPER_MODE }
+        : { state: 'missing', detail: `Desligado em ${phone.name}: sem ele, o agente não instala nem abre o app.`, steps: IPHONE_DEVELOPER_MODE };
     const automation = seen?.automation === 'ok'
       ? { state: 'ok', detail: `Ligada em ${phone.name}: o controle da tela abriu lá às ${hhmm(seen.at)}.` }
       : seen?.automation === 'missing'
-        ? { state: 'missing', detail: `${phone.name} pediu a Automação de Interface ao abrir o controle, às ${hhmm(seen.at)}.`, steps: ['Em Ajustes › Desenvolvedor, ligue Ativar Automação de Interface.'] }
-        : { label: 'Conferir no iPhone', detail: `O iPhone não informa isso. O Runner confirma aqui assim que o controle da tela abrir em ${phone.name}.`, steps: ['Em Ajustes › Desenvolvedor, ligue Ativar Automação de Interface.'] };
+        ? { state: 'missing', detail: `${phone.name} pediu a Automação de Interface ao abrir o controle, às ${hhmm(seen.at)}.`, steps: IPHONE_UI_AUTOMATION }
+        : { label: 'Conferir no iPhone', detail: `O iPhone não informa isso. O Runner confirma aqui assim que o controle da tela abrir em ${phone.name}.`, steps: IPHONE_UI_AUTOMATION };
     return [{ id: `iphone-developer-mode:${phone.udid}`, title: `${phone.name}: Modo de Desenvolvimento`, ...mode }, { id: `iphone-ui-automation:${phone.udid}`, title: `${phone.name}: Automação de Interface`, ...automation }];
   });
 }

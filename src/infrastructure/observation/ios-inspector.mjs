@@ -128,11 +128,11 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
     reported = true;
     current = shared;
     onPage(true);
-    log(announced ? 'O app reiniciou: voltei a registrar o console e a rede dele.' : 'Registrando o console e a rede do app no iPhone.');
+    log(announced ? 'A conexão do Mac com o inspetor do iPhone caiu e voltou: o console e a rede do app voltaram a ser registrados.' : 'Registrando o console e a rede do app no iPhone.');
     announced = true;
     await channel.closed;
+    // Only the page's own target going away is a lost page: when the inspector connection drops the app's page keeps running, and the next attach reports it again.
     current = undefined;
-    onPage(false);
     collector.close();
     return 'attached';
   }

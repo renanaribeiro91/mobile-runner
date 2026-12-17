@@ -6,20 +6,27 @@ import { promisify } from 'node:util';
 import { GUI_PATH_DIRS } from '../src/infrastructure/adapters/angular-mfe-web.mjs';
 import { RunnerError } from '../src/domain/errors.mjs';
 import { resolveBinary, spawnTarget } from '../src/infrastructure/process/resolve-binary.mjs';
+import { profileEnv } from '../src/infrastructure/claude-profiles.mjs';
 
 const exec = promisify(execFile);
 const NAME = 'mobile-runner';
+/** What `claude mcp remove` says when the server was never added in that profile. */
+const NOT_CONFIGURED = /no (\S+ )?MCP server (found|named)/i;
 
 export const agents = ['claude'];
 export const agentInstallUrls = { claude: 'https://docs.claude.com/en/docs/claude-code/setup' };
 
 export const agentDirs = (/** @type {NodeJS.ProcessEnv} */ env = process.env) => [...GUI_PATH_DIRS, path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.npm-global/bin'), ...(env.APPDATA ? [path.join(env.APPDATA, 'npm')] : [])];
 
-/** npm installs the claude CLI on Windows as a .cmd, which only cmd.exe can run. */
-export const runAgent = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout) => {
+/** npm installs the claude CLI on Windows as a .cmd, which only cmd.exe can run. `profile` is the Claude configuration folder to act on (`null`: the default one). */
+export const runAgent = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout, /** @type {string | null} */ profile = null) => {
   const target = spawnTarget(file, args);
-  return exec(target.file, target.args, { timeout, shell: false, maxBuffer: 1024 * 1024, ...target.options });
+  return exec(target.file, target.args, { timeout, shell: false, maxBuffer: 1024 * 1024, env: profileEnv(profile), ...target.options });
 };
+
+/** One state for every profile: all agree, or the one that needs action wins (`unknown` when a check ran out of time). @param {string[]} states */
+export const jointState = states => states.every(state => state === states[0]) ? states[0]
+  : states.includes('unknown') ? 'unknown' : states.includes('not-installed') ? 'not-installed' : 'outdated';
 
 /**
  * @param {'claude'} _agent @param {{ command: string, args: string[], env: Record<string, string> }} target
@@ -47,19 +54,24 @@ export function connectionState(_agent, stdout, target) {
   return same ? 'connected' : 'outdated';
 }
 
-/** @param {{ target: { command: string, args: string[], env: Record<string, string> } | (() => Promise<{ command: string, args: string[], env: Record<string, string> }>), resolve?: typeof resolveBinary, run?: (file: string, args: string[], timeout: number) => Promise<{ stdout: string }> }} options */
-export function createAgentConnections({ target: targetOrLoader, resolve = resolveBinary, run = runAgent }) {
+/** @param {{ target: { command: string, args: string[], env: Record<string, string> } | (() => Promise<{ command: string, args: string[], env: Record<string, string> }>), resolve?: typeof resolveBinary, run?: (file: string, args: string[], timeout: number, profile?: string | null) => Promise<{ stdout: string }>, profiles?: () => Promise<(string | null)[]> }} options */
+export function createAgentConnections({ target: targetOrLoader, resolve = resolveBinary, run = runAgent, profiles = async () => [null] }) {
   const target = async () => typeof targetOrLoader === 'function' ? targetOrLoader() : targetOrLoader;
   const binary = async (/** @type {string} */ agent) => {
     try { return await resolve(agent, { extraDirs: agentDirs() }); } catch { return null; }
   };
 
+  /** The connection in each Claude profile that uses the Runner, checked together. */
   async function stateOf(/** @type {'claude'} */ agent) {
     const file = await binary(agent);
     if (!file) return { agent, state: 'not-installed', installUrl: agentInstallUrls[agent] };
-    try { return { agent, state: connectionState(agent, (await run(file, agentArguments(agent, await target()).get, 20000)).stdout, await target()) }; }
-    // A check that ran out of time says nothing about the connection.
-    catch (error) { return { agent, state: /** @type {{ killed?: boolean }} */ (error)?.killed ? 'unknown' : 'not-connected' }; }
+    const wanted = await target();
+    const states = await Promise.all((await profiles()).map(async profile => {
+      try { return connectionState(agent, (await run(file, agentArguments(agent, wanted).get, 20000, profile)).stdout, wanted); }
+      // A check that ran out of time says nothing about the connection.
+      catch (error) { return /** @type {{ killed?: boolean }} */ (error)?.killed ? 'unknown' : 'not-connected'; }
+    }));
+    return { agent, state: jointState(states) };
   }
 
   const status = async () => ({ agents: await Promise.all(agents.map(agent => stateOf(/** @type {'claude'} */ (agent)))) });
@@ -68,15 +80,22 @@ export function createAgentConnections({ target: targetOrLoader, resolve = resol
     const file = await binary(agent);
     if (!file) throw new RunnerError('AGENT_NOT_INSTALLED');
     const commands = agentArguments(agent, await target());
-    if ((await stateOf(agent)).state !== 'not-connected') await run(file, commands.remove, 30000).catch(() => { throw new RunnerError('AGENT_DISCONNECT_FAILED'); });
-    try { await run(file, commands.add, 30000); } catch { throw new RunnerError('AGENT_CONNECT_FAILED'); }
+    for (const profile of await profiles()) {
+      const present = await run(file, commands.get, 20000, profile).then(() => true, () => false);
+      if (present) await run(file, commands.remove, 30000, profile).catch(() => { throw new RunnerError('AGENT_DISCONNECT_FAILED'); });
+      try { await run(file, commands.add, 30000, profile); } catch { throw new RunnerError('AGENT_CONNECT_FAILED'); }
+    }
     return stateOf(agent);
   }
 
   async function disconnect(/** @type {'claude'} */ agent) {
     const file = await binary(agent);
     if (!file) throw new RunnerError('AGENT_NOT_INSTALLED');
-    try { await run(file, agentArguments(agent, await target()).remove, 30000); } catch { throw new RunnerError('AGENT_DISCONNECT_FAILED'); }
+    const commands = agentArguments(agent, await target());
+    for (const profile of await profiles()) {
+      // A profile where the Runner was never added has nothing to remove.
+      try { await run(file, commands.remove, 30000, profile); } catch (error) { if (!NOT_CONFIGURED.test(`${error?.stderr ?? ''} ${error?.message ?? ''}`)) throw new RunnerError('AGENT_DISCONNECT_FAILED'); }
+    }
     return stateOf(agent);
   }
 

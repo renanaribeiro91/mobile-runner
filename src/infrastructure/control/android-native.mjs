@@ -1,6 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../domain/errors.mjs';
-import { composeObservation, glidePoints } from '../../domain/device-tree.mjs';
+import { glidePoints } from '../../domain/device-tree.mjs';
+import { createFusedObserver } from './fused-observation.mjs';
 import { keyboardNode, parseUiDump } from '../../domain/ui-dump.mjs';
 
 const DUMP_TIMEOUT_MS = 20000;
@@ -93,7 +94,8 @@ export function createAndroidNative({ adb, input, touch, liveTouch, web, capture
     return fresh ? (fresh.value ?? '').length : entry.size ?? 0;
   }
 
-  const wantsPart = (/** @type {any} */ options, /** @type {string} */ part) => !options.source || options.source.includes(part);
+  // The keyboard is its own window that the tree does not list: it joins a full reading so that a touch under it is known before it is made.
+  const observeFused = createFusedObserver({ readNative: dump, web, extra: keyboardOnScreen, unavailable: reason => new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason }) });
 
   return {
     observesWeb: Boolean(web),
@@ -102,20 +104,7 @@ export function createAndroidNative({ adb, input, touch, liveTouch, web, capture
     state: () => 'ready',
     ...(touch ? { touch, liveTouch } : {}),
 
-    async observe(/** @type {any} */ options = {}) {
-      const missing = /** @type {{ part: string, reason: string }[]} */ ([]);
-      const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.code ?? 'falhou';
-      let webMiss;
-      const [nativeSeen, webSeen] = await Promise.all([
-        wantsPart(options, 'native') || !web ? dump().catch(error => { missing.push({ part: 'native.tree', reason: reasonOf(error) }); return undefined; }) : undefined,
-        web && wantsPart(options, 'web') ? web.observe(options).catch((/** @type {any} */ error) => { webMiss = { part: 'web.tree', reason: reasonOf(error) }; return undefined; }) : undefined,
-      ]);
-      if (!nativeSeen && !webSeen) throw new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason: [...missing, ...(webMiss ? [webMiss] : [])].map(item => item.reason).join('; ') });
-      const seen = composeObservation({ nativeSeen, webSeen, webMiss, missing });
-      // The keyboard is its own window that the tree does not list: it joins the observation so that a touch under it is known before it is made.
-      const keyboard = nativeSeen ? await keyboardOnScreen() : undefined;
-      return keyboard ? { ...seen, nodes: [...seen.nodes, keyboard] } : seen;
-    },
+    observe: (/** @type {any} */ options = {}) => observeFused(options),
     /** Closes the keyboard (Back only closes it when it is up, and it is, or this is not asked). */
     async dismissKeyboard() { await input({ action: 'key', key: 'back' }); },
 

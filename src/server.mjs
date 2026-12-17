@@ -1,4 +1,5 @@
 import { execute } from './cli.mjs';
+import { recordClaudeProfile } from './infrastructure/claude-profiles.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { findRepository, listRepositories, addRepository, removeRepository } from './application/catalog.mjs';
 import { createInstaller } from './application/install-app.mjs';
@@ -57,7 +58,7 @@ import { createTouchInjector } from './infrastructure/control/touch-injector.mjs
 import { createCdpPage } from './infrastructure/control/cdp-page.mjs';
 import { createIosNative, withNativeGestures } from './infrastructure/control/ios-native.mjs';
 import { createSimctlOps } from './infrastructure/control/ops-simctl.mjs';
-import { createWdaManager } from './infrastructure/control/wda-manager.mjs';
+import { createWdaManager, releaseParkedAgents } from './infrastructure/control/wda-manager.mjs';
 import { recordAutomation } from './infrastructure/native/device-evidence.mjs';
 import { chooseTeam, signingTeams } from './infrastructure/control/signing-team.mjs';
 import { createPortForward } from './infrastructure/control/usbmux-forward.mjs';
@@ -185,7 +186,9 @@ async function inspectorLink(sessionId) {
   const reason = 'Este app foi instalado sem Live Reload: o inspetor lê a página pela rota do Live Reload. Rode a sessão com Live Reload.';
   if (!agent) throw new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
   const link = await agent.want(10000);
-  if (!link) throw new RunnerError('INSPECTOR_FAILED', { reason: 'O app não abriu a página que o inspetor lê. Abra o app no aparelho e tente de novo.' });
+  if (!link) throw new RunnerError('INSPECTOR_FAILED', { reason: agent.listening()
+    ? 'O Mac chamou o app e a página dele não respondeu em 10 s. Confira se a tela do iPhone está ligada e com o app aberto, e se o iPhone ainda alcança o Mac pela rede.'
+    : 'Nenhuma página do app está ligada ao Live Reload do Mac agora. Confira se o iPhone alcança o Mac pela rede (uma VPN pode bloquear) e recarregue o app.' });
   return { via: 'agent', link };
 }
 function assertControllable(sessionId) {
@@ -768,10 +771,11 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'session.request') result = await readRequest((await readSession(dataDir, payload.sessionId)).root, payload.id);
     else if (channel === 'session.requestExport') await exportBody((await readSession(dataDir, payload.sessionId)).root, payload.id, payload.part, payload.path);
     else if (channel === 'agents.activity') result = { active: agentSocket?.active() ?? 0 };
+    else if (channel === 'agents.profile') result = { recorded: await recordClaudeProfile(dataDir, payload?.configDir) };
     else if (channel === 'session.capture') result = await evidence.capture(payload.sessionId);
     else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId) : await evidence.recordStop(payload.sessionId);
     else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
-    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
+    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await releaseParkedAgents(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
     else if (channel === 'settings.get') result = { ...await getSettings(), ...(payload?.signingTeams ? { signingTeams: await signingTeams().catch(() => []) } : {}) };
     else if (channel === 'settings.set') result = await setSettings(payload);
     else if (channel === 'secrets.set') { await secretBridge.set(payload.scope, payload.key, payload.value); result = { saved: true }; }

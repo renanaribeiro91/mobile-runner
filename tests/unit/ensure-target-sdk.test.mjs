@@ -151,11 +151,12 @@ emulator-5556          offline transport_id:2
 
 test('celular Android conectado é físico, tem o modelo como nome e o que o adb recusa aparece com estado próprio', () => {
   assert.deepEqual(androidAdbTargets(parseAdbDevices(ADB_LIST)), [
-    { id: 'R58M123', name: 'Pixel 7 Pro', state: 'ATTACHED', physical: true },
-    { id: 'RF8N9', name: 'RF8N9', state: 'UNAUTHORIZED', physical: true },
-    { id: '0123ABC', name: 'SM G991B', state: 'OFFLINE', physical: true },
+    { id: 'R58M123', name: 'Pixel 7 Pro', state: 'ATTACHED', physical: true, connection: 'usb' },
+    { id: 'RF8N9', name: 'RF8N9', state: 'UNAUTHORIZED', physical: true, connection: 'usb' },
+    { id: '0123ABC', name: 'SM G991B', state: 'OFFLINE', physical: true, connection: 'usb' },
     { id: 'emulator-5554', name: 'emulator-5554', state: 'ATTACHED' },
   ]);
+  assert.equal(androidAdbTargets([{ id: 'adb-R58M123-abc._adb-tls-connect._tcp', model: 'Pixel 7 Pro', attached: true, state: 'device' }])[0].connection, 'wifi');
 });
 
 test('Automático escolhe o emulador ligado, nunca o celular conectado; o celular só quando escolhido', async t => {

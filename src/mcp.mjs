@@ -734,6 +734,8 @@ export async function handleMessage(message, call, version, connection = {}) {
   const reply = (/** @type {object} */ body) => ({ jsonrpc: '2.0', id, ...body });
   if (id === undefined || id === null) return null;
   if (message.method === 'initialize') {
+    // The Claude profile this connection runs in, so the Runner keeps its Copiloto and its MCP link current there too; the Runner may be closed, which is fine.
+    void call('agents.profile', { configDir: process.env.CLAUDE_CONFIG_DIR ?? '' }).catch(() => {});
     connection.elicit = message.params?.capabilities?.elicitation && connection.request ? (text, requestedSchema) => /** @type {NonNullable<Connection['request']>} */ (connection.request)('elicitation/create', { message: text, requestedSchema }) : undefined;
     return reply({ result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'mobile-runner', version }, instructions: INSTRUCTIONS } });
   }

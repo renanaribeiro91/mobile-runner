@@ -195,3 +195,20 @@ test('a ponte que chega depois do script, e ganha a porta dos plugins depois del
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(posted.map(event => [event.method, event.url, event.status]), [['GET', 'https://api.test/first', 200]]);
 });
+
+test('um console do aparelho que falha ao exibir não quebra o código do app e o motivo fica no log', async () => {
+  const posted = [], timers = [];
+  const overflow = () => { throw new RangeError('Maximum call stack size exceeded.'); };
+  const sandbox = {
+    console: { log: overflow, info() {}, debug() {}, warn() {}, error() {} }, location: { origin: 'http://app.test:1', href: 'http://app.test:1/' }, URL, URLSearchParams, Error, JSON, Date, Object, String, Array,
+    setTimeout: fn => { timers.push(fn); return timers.length; }, addEventListener() {},
+  };
+  sandbox.fetch = async (url, init) => { if (url === OBSERVE_REPORT_PATH) posted.push(...JSON.parse(init.body).events); return {}; };
+  sandbox.window = sandbox;
+  vm.runInNewContext(observeScript, sandbox);
+  assert.doesNotThrow(() => sandbox.console.log({ deep: true }));
+  for (const fn of timers.splice(0)) fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(posted.map(event => event.level), ['log', 'warn']);
+  assert.match(posted[1].text, /não conseguiu exibir a mensagem anterior: RangeError/);
+});

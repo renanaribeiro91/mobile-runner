@@ -225,6 +225,14 @@ function calibratedOrigin(/** @type {any} */ view, /** @type {any[]} */ web) {
   return shifts.length ? { x: median(shifts.map(shift => shift.x)), y: median(shifts.map(shift => shift.y)) } : view.rect;
 }
 
+const webViewOf = (/** @type {any[]} */ native) => flatten(native).filter(node => node.role === 'webview').sort((a, b) => area(b.rect) - area(a.rect))[0];
+
+/** Where the page's top-left corner sits on the screen, as `fuseWebView` places it; undefined without a WebView or a page. @param {any[] | undefined} native @param {any[] | undefined} web */
+export function webViewOrigin(native, web, { calibrate = false } = {}) {
+  const view = native && web?.length ? webViewOf(native) : undefined;
+  return view ? (calibrate ? calibratedOrigin(view, web ?? []) : { x: view.rect.x, y: view.rect.y }) : undefined;
+}
+
 /**
  * Puts the page's tree inside the WebView node that shows it, so one tree has the native screen with the page in place.
  * A web rect is in capture pixels from the page's top-left corner (CSS pixels times the device pixel ratio, already net of scroll),
@@ -232,16 +240,16 @@ function calibratedOrigin(/** @type {any} */ view, /** @type {any[]} */ web) {
  * Without a native tree the page is returned where it is, and `approx` says its positions are not placed on the screen.
  * With `calibrate` (iOS: a WKWebView sits under the bars with an inset, so its page starts lower than the node does) the origin is not the node's corner but the shift
  * the screen itself shows: the native tree lists the page's own text with its true place, so the median distance between the names both trees have once is the origin.
- * @param {any[] | undefined} native @param {any[] | undefined} web @param {{ calibrate?: boolean }} [options]
+ * `origin`, when given, is where the page sits (measured on an earlier full reading) and replaces the measurement.
+ * @param {any[] | undefined} native @param {any[] | undefined} web @param {{ calibrate?: boolean, origin?: { x: number, y: number } }} [options]
  * @returns {{ nodes: any[], placed: boolean, webview: boolean }}
  */
-export function fuseWebView(native, web, { calibrate = false } = {}) {
+export function fuseWebView(native, web, { calibrate = false, origin } = {}) {
   if (!web?.length) return { nodes: native ?? [], placed: true, webview: false };
   if (!native) return { nodes: web, placed: false, webview: false };
-  const views = flatten(native).filter(node => node.role === 'webview').sort((a, b) => area(b.rect) - area(a.rect));
-  const view = views[0];
+  const view = webViewOf(native);
   if (!view) return { nodes: native, placed: true, webview: false };
-  const placed = moved(web, calibrate ? calibratedOrigin(view, web) : view.rect);
+  const placed = moved(web, origin ?? (calibrate ? calibratedOrigin(view, web) : view.rect));
   const swap = (/** @type {any[]} */ nodes) => nodes.map(node => node === view ? { ...node, children: placed } : { ...node, children: swap(node.children ?? []) });
   return { nodes: swap(native), placed: true, webview: true };
 }
@@ -254,10 +262,10 @@ const markOpaque = nodes => nodes.map(node => ({ ...node, ...(node.role === 'web
 /**
  * What a device adapter answers when it reads the native screen and the page of its WebView together: the page inside the WebView node, and what could not be read
  * said in `partial`. `nativeSeen` and `webSeen` are `{ screen, nodes, loading? }` or undefined; `webMiss` is why the page could not be read.
- * @param {{ nativeSeen?: any, webSeen?: any, webMiss?: { part: string, reason: string }, missing?: { part: string, reason: string }[], calibrate?: boolean }} parts
+ * @param {{ nativeSeen?: any, webSeen?: any, webMiss?: { part: string, reason: string }, missing?: { part: string, reason: string }[], calibrate?: boolean, origin?: { x: number, y: number } }} parts
  */
-export function composeObservation({ nativeSeen, webSeen, webMiss, missing = [], calibrate = false }) {
-  const fused = fuseWebView(nativeSeen?.nodes, webSeen?.nodes, { calibrate });
+export function composeObservation({ nativeSeen, webSeen, webMiss, missing = [], calibrate = false, origin }) {
+  const fused = fuseWebView(nativeSeen?.nodes, webSeen?.nodes, { calibrate, origin });
   let nodes = fused.nodes;
   const partial = [...missing];
   if (webSeen && !nativeSeen) partial.push({ part: 'web.position', reason: 'sem a árvore nativa, as posições da página são aproximadas' });

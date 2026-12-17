@@ -75,8 +75,8 @@ async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.a
 test('pelo Web Inspector, grava console e rede completos do app, reconecta e para sem deixar conexão', async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'wir-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const inspector = await fakeInspector(dir); t.after(() => inspector.close());
-  const recorded = [], logs = [];
-  const observer = startIosObserver({ openSocket: async () => net.createConnection(inspector.file), bundleId: 'br.com.app', record: events => recorded.push(...events), log: message => logs.push(message), pollMs: 30, settleMs: 100 });
+  const recorded = [], logs = [], pages = [];
+  const observer = startIosObserver({ openSocket: async () => net.createConnection(inspector.file), bundleId: 'br.com.app', record: events => recorded.push(...events), log: message => logs.push(message), onPage: attached => pages.push(attached), pollMs: 30, settleMs: 100 });
   await new Promise(resolve => setTimeout(resolve, 900));
   assert.deepEqual(inspector.seen.filter(name => name.endsWith('.enable')), ['Console.enable', 'Network.enable']);
   assert.ok(recorded.some(event => event.kind === 'console' && event.text === 'falhou no iPhone'));
@@ -87,7 +87,8 @@ test('pelo Web Inspector, grava console e rede completos do app, reconecta e par
   const before = inspector.seen.filter(name => name === 'Network.enable').length;
   await new Promise(resolve => setTimeout(resolve, 900));
   assert.ok(inspector.seen.filter(name => name === 'Network.enable').length > before, 'reconectou');
-  assert.ok(logs.some(message => /reiniciou/.test(message)));
+  assert.ok(logs.some(message => /caiu e voltou/.test(message)));
+  assert.ok(!pages.includes(false), 'a conexão com o inspetor que cai não é a página do app que parou');
   await observer.stop();
 });
 

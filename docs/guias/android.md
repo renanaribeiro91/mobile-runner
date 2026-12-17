@@ -33,7 +33,7 @@ Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz]
 As telas variam por fabricante. Em geral:
 
 - Abra Configurações, Sobre o telefone, e toque sete vezes em Número da versão. Isso libera as Opções do desenvolvedor.
-- Em Configurações, Opções do desenvolvedor, ligue Depuração USB.
+- Em Configurações › Sistema › Opções do desenvolvedor, ligue Depuração USB (sem cabo: Depuração por Wi-Fi, Android 11 ou mais novo).
 - Conecte o cabo e, quando o celular perguntar sobre este computador, toque em Permitir.
 
 A página **Agentes** mostra o estado desse passo para cada Android conectado ([Usar com o Claude](claude.md)).

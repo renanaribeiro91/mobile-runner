@@ -3,7 +3,8 @@ import { Bot, ExternalLink, Plug, RefreshCw, ShieldCheck, Unplug } from 'lucide-
 import { explain } from '../../runner-error';
 import { activityText, agentLabels, stateLabels, type AgentName, type AgentState } from './agent-commands';
 import { CheckRow } from '../check-row';
-import { Copiloto } from './Copiloto';
+import { Copiloto, type CopilotoState } from './Copiloto';
+import { Skeleton } from '../skeleton';
 import { hostIsMac } from '../platform-labels';
 
 type AccessItem = { id: string; title: string; detail: string; state?: 'ok' | 'missing'; label?: string; action?: string; steps?: string[]; url?: string };
@@ -19,6 +20,7 @@ export function Agents() {
   const [busy, setBusy] = useState<AgentName | null>(null);
   const [failures, setFailures] = useState<Partial<Record<AgentName, string>>>({});
   const [failure, setFailure] = useState('');
+  const [copiloto, setCopiloto] = useState<CopilotoState | null>(null);
 
   const checking = useRef(false);
   // The CLI check can outlast the interval: the next round waits for the one in progress.
@@ -28,7 +30,8 @@ export function Agents() {
     const status = window.runner.invoke('agents.status', {}).then(result => { setAgents((result as { agents: AgentState[] }).agents); setFailure(''); })
       .catch(error => setFailure(explain(error)));
     const activity = window.runner.invoke('agents.activity', {}).then(result => setActive((result as { active: number }).active)).catch(() => setActive(0));
-    await Promise.all([status, activity]);
+    const plugin = window.runner.invoke('copiloto.status', {}).then(result => setCopiloto(result as CopilotoState)).catch(() => setCopiloto(previous => previous ?? { available: false, state: 'unknown' }));
+    await Promise.all([status, activity, plugin]);
     checking.current = false;
   }, []);
 
@@ -57,7 +60,7 @@ export function Agents() {
   const loadAccess = useCallback(() => {
     if (reading.current) return;
     reading.current = true;
-    window.runner.invoke('agents.access', {}).then(result => setAccess((result as { groups: AccessGroup[] }).groups)).catch(() => {}).finally(() => { reading.current = false; });
+    window.runner.invoke('agents.access', {}).then(result => setAccess((result as { groups: AccessGroup[] }).groups)).catch(() => setAccess(previous => previous ?? [])).finally(() => { reading.current = false; });
   }, []);
   // The Runner watches the phones only while this screen is visible; it pushes each change here instead of being asked.
   useEffect(() => {
@@ -90,9 +93,10 @@ export function Agents() {
   const Icon = item && icons[item.agent];
   const label = item && stateLabels[item.state];
   const working = item !== undefined && busy === item.agent;
+  // The tab appears whole: the Claude link, the Copiloto and what to allow arrive together, never one after another.
+  if (!failure && (!agents || !copiloto || !access)) return <Skeleton label="Verificando o Claude e este computador…" rows={4} />;
   return <section aria-label="Claude Code">
     {failure && <p role="alert">{failure}</p>}
-    {!item && !failure && <p>Verificando o Claude…</p>}
     {item && Icon && label && <div className="row">
       <Icon size={20} aria-hidden="true" />
       <div className="row-main"><strong>{agentLabels[item.agent]}</strong>
@@ -103,7 +107,7 @@ export function Agents() {
       {item.state === 'outdated' && <button type="button" className="primary" disabled={working} onClick={() => { void change(item.agent, 'agents.connect'); }}><RefreshCw size={16} aria-hidden="true" />{working ? 'Atualizando…' : 'Atualizar conexão'}</button>}
       {item.state === 'connected' && <button type="button" disabled={working} onClick={() => { void change(item.agent, 'agents.disconnect'); }}><Unplug size={16} aria-hidden="true" />Desconectar</button>}
     </div>}
-    {item && item.state !== 'not-installed' && <Copiloto />}
+    {item && item.state !== 'not-installed' && copiloto && <Copiloto copiloto={copiloto} onChange={setCopiloto} />}
     {active > 0 && <p role="status">{activityText(active)}</p>}
     <p className="hint">Deixe o Mobile Runner aberto enquanto o Claude trabalha.</p>
     {access && <div className="agent-access">

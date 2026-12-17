@@ -1,5 +1,6 @@
 // @ts-check
 import { execFile } from '../src/infrastructure/process/child.mjs';
+import { claudeProfiles } from '../src/infrastructure/claude-profiles.mjs';
 import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, utilityProcess } from 'electron';
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -37,9 +38,10 @@ const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.insta
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let agentTargetPromise;
 const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir }).catch(error => { agentTargetPromise = undefined; throw error; });
-const agentConnections = createAgentConnections({ target: agentTarget });
+const profiles = () => claudeProfiles(dataDir);
+const agentConnections = createAgentConnections({ target: agentTarget, profiles });
 const webRecorder = createWebRecorder({ BrowserWindow, dataDir });
-const copiloto = createCopilotoInstall({ source: path.join(root, 'copiloto'), dataDir, version: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version, target: agentTarget });
+const copiloto = createCopilotoInstall({ source: path.join(root, 'copiloto'), dataDir, version: JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version, target: agentTarget, profiles });
 const execFileText = (file, args, timeout = 60_000) => new Promise(resolve => execFile(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => resolve(error ? null : String(stdout).trim())));
 const adbPath = () => androidTool('adb').catch(() => null);
 const deviceWatch = createDeviceWatch({ adb: adbPath,

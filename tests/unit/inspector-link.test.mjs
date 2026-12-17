@@ -47,7 +47,9 @@ test('o agente da página só carrega quando o inspetor o chama e a ligação va
   const registry = createAgentRegistry({ source: async () => 'agent();' });
   const written = [];
   const bell = Object.assign(new EventEmitter(), { write: chunk => written.push(chunk) });
+  assert.equal(registry.listening(), false);
   registry.ring(bell);
+  assert.equal(registry.listening(), true);
   assert.deepEqual(written, [': ok\n\n']);
   const waiting = registry.want(1000);
   assert.deepEqual(written.at(-1), 'data: load\n\n');
@@ -239,4 +241,24 @@ test('o agente cria o global chobitsu mesmo quando a página já tem module, exp
     vm.runInNewContext(agentPage(source), sandbox);
     assert.equal(typeof sandbox.chobitsu?.setOnMessage, 'function');
   }
+});
+
+test('o socket do agente não entra no gancho de rede do chobitsu: cada quadro enviado não vira outro evento enviado, sem fim', async () => {
+  const sent = [];
+  let fromPage;
+  const Raw = class { constructor() { this.readyState = 1; setImmediate(() => this.onopen()); } send(data) { sent.push(data); } };
+  // The chobitsu rule: a socket whose address carries the hide mark stays raw; any other reports every frame it sends as an event of the page.
+  const Hooked = function (url) {
+    const socket = new Raw();
+    if (url.includes('__chobitsu-hide__=true')) return socket;
+    const send = socket.send;
+    socket.send = function (data) { fromPage(JSON.stringify({ method: 'Network.webSocketFrameSent', params: { payloadData: data } })); return send.call(this, data); };
+    return socket;
+  };
+  const sandbox = { location: { protocol: 'http:', host: 'x' }, WebSocket: Hooked, console: { warn() {} }, chobitsu: { setOnMessage: handler => { fromPage = handler; }, sendRawMessage() {} } };
+  sandbox.window = sandbox;
+  vm.runInNewContext(agentPage(''), sandbox);
+  await new Promise(resolve => setImmediate(resolve));
+  fromPage(JSON.stringify({ id: 1, result: {} }));
+  assert.deepEqual(sent, [JSON.stringify({ id: 1, result: {} })]);
 });

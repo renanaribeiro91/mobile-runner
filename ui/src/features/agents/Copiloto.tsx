@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Download, Sparkles, Trash2 } from 'lucide-react';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { BusyText, useBusy } from '../busy';
 
-type CopilotoState = { available: boolean; state: 'not-installed' | 'installed' | 'updating' | 'unknown'; version?: string };
+export type CopilotoState = { available: boolean; state: 'not-installed' | 'installed' | 'updating' | 'unknown'; version?: string };
 
-const REFRESH_MS = 5000;
 const labels: Record<CopilotoState['state'], { text: string; tone?: 'ok' | 'warn' }> = {
   'not-installed': { text: 'Não instalado' },
   installed: { text: 'Instalado', tone: 'ok' },
@@ -13,33 +12,18 @@ const labels: Record<CopilotoState['state'], { text: string; tone?: 'ok' | 'warn
   unknown: { text: 'Não foi possível conferir agora', tone: 'warn' },
 };
 
-/** The optional Runner Copiloto plugin for Claude: one line on what it improves, Instalar and Remover. */
-export function Copiloto() {
-  const [copiloto, setCopiloto] = useState<CopilotoState | null>(null);
+/** The optional Runner Copiloto plugin for Claude: one line on what it improves, Instalar and Remover. The page reads its state with the rest of the tab. */
+export function Copiloto({ copiloto, onChange }: { copiloto: CopilotoState; onChange(state: CopilotoState): void }) {
   const [failure, setFailure] = useState('');
   const { busy, run } = useBusy();
-  const checking = useRef(false);
-
-  const refresh = useCallback(async () => {
-    if (document.visibilityState !== 'visible' || checking.current) return;
-    checking.current = true;
-    try { setCopiloto(await window.runner.invoke('copiloto.status', {}) as CopilotoState); } catch { /* the next round tries again */ } finally { checking.current = false; }
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => { void refresh(); }, REFRESH_MS);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [refresh]);
 
   const change = (channel: 'copiloto.install' | 'copiloto.remove') => run(async () => {
     setFailure('');
-    try { setCopiloto(await window.runner.invoke(channel, {}) as CopilotoState); }
-    catch (error) { const { code, reason } = errorOf(error); setFailure(reason ? `${messageFor(code)} (${reason})` : messageFor(code)); }
+    try { onChange(await window.runner.invoke(channel, {}) as CopilotoState); }
+    catch (error) { setFailure(explain(error)); }
   });
 
-  if (!copiloto?.available) return null;
+  if (!copiloto.available) return null;
   const label = labels[copiloto.state];
   const working = busy || copiloto.state === 'updating';
   return <section aria-label="Runner Copiloto">

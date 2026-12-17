@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { caFile } from '../../src/infrastructure/tls/corporate-ca.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile, stat, utimes, rm } from 'node:fs/promises';
@@ -119,8 +120,7 @@ test('.npmrc do commit entra no grafo sem publicar seu conteúdo', async t => {
 
 test('registry usa credencial e CA sem vazá-las; falha bloqueia sem cache e cache evita sondagem', async t => {
   const { root, intent, options } = await setup(t);
-  const ca = path.join(root, 'ca.pem');
-  await setSettings({ corporateCaFile: ca, registryUrl: 'https://registry.example.invalid/' }, root);
+  await setSettings({ registryUrl: 'https://registry.example.invalid/' }, root);
   let calls = 0, observed;
   const shared = { ...options, runtimeResolver: async () => ({ version: '20.11.1', nodePath: '/node', npmCliPath: '/npm' }),
     secretBridge: { get: async (scope, key) => scope === 'registry/default' && key === 'TOKEN' ? 'secure-sentinel' : key === 'API_KEY' ? 'synthetic-config-value' : undefined },
@@ -129,8 +129,10 @@ test('registry usa credencial e CA sem vazá-las; falha bloqueia sem cache e cac
   assert.equal(report.status, 'READY', JSON.stringify(report.items));
   assert.equal(calls, 1);
   assert.equal(observed.token, 'secure-sentinel');
-  assert.equal(observed.env.NODE_EXTRA_CA_CERTS, path.join(root, 'certs', 'trust.pem'));
-  assert.equal(observed.env.npm_config_cafile, path.join(root, 'certs', 'trust.pem'));
+  // The authorities are the computer's own (AD: the Runner only reads them): with any installed, npm gets them all in one file.
+  const trusted = await caFile(root);
+  assert.equal(observed.env.NODE_EXTRA_CA_CERTS, trusted ?? process.env.NODE_EXTRA_CA_CERTS);
+  if (trusted) assert.equal(observed.env.npm_config_cafile, trusted);
   assert.equal(group(report, 'registry').status, 'ok');
   assert.doesNotMatch(JSON.stringify(report), /secure-sentinel|synthetic-config-value/);
   let attempts = 0;
