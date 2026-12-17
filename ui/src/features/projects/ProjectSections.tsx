@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Hint } from '../hint';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { hostPlatforms, platformLabels } from '../platform-labels';
 import type { StageMap } from '../stages';
 
@@ -13,7 +13,7 @@ export function ProjectFacts({ project, platforms, environments = [], onHowTo }:
   async function reveal() {
     setFailure('');
     try { await window.runner.invoke('files.reveal', { path: project.checkoutPath }); }
-    catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    catch (error) { setFailure(explain(error)); }
   }
   return <dl className="facts">
     {platforms.length > 0 && <><dt>Roda em</dt>

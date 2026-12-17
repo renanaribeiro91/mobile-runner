@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { BusyText, useBusy } from '../busy';
 import { Skeleton } from '../skeleton';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import type { Variable } from './contract-model';
 import type { Selection } from './use-project-version';
 
@@ -23,13 +23,13 @@ function VariableRow({ variable, scope, filled, open, onSaved }: { variable: Var
     if (shown) { setShown(false); if (value === saved) setValue(''); setSaved(null); return; }
     if (filled && !value) {
       try { const { value: current } = await call<{ value: string }>('secrets.reveal', { scope, key: variable.name }); setValue(current); setSaved(current); }
-      catch (error) { setFailure(messageFor(errorOf(error).code)); return; }
+      catch (error) { setFailure(explain(error)); return; }
     }
     setShown(true);
   }
   async function save() {
     try { await call('secrets.set', { scope, key: variable.name, value }); setValue(''); setSaved(null); setShown(false); setFailure(''); onSaved(); }
-    catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    catch (error) { setFailure(explain(error)); }
   }
   return <li className="variable-row">
     <code>{variable.name}</code>
@@ -61,7 +61,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
     try {
       const { keys } = await call<{ keys: string[] }>('secrets.status', { scope });
       if (latest.current === requested) { setFilled(new Set(keys)); setUnreadable(false); setFailure(''); }
-    } catch (error) { if (latest.current === requested) { setFilled(new Set()); setUnreadable(true); setFailure(messageFor(errorOf(error).code)); } }
+    } catch (error) { if (latest.current === requested) { setFilled(new Set()); setUnreadable(true); setFailure(explain(error)); } }
   }
 // biome-ignore lint/correctness/useExhaustiveDependencies: scope identifica projeto e ambiente; check lê o scope atual.
   useEffect(() => { setFilled(null); setNotice(''); setExported(''); setUndeclared([]); void check(); }, [scope]);
@@ -74,7 +74,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
       setUndeclared(extra); setExported(''); setFailure('');
       setNotice(imported.length ? `${imported.length === 1 ? '1 valor importado' : `${imported.length} valores importados`} de ${fileName(chosen)}.` : `${fileName(chosen)} não tem nenhuma variável deste ambiente.`);
       await check();
-    } catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    } catch (error) { setFailure(explain(error)); }
   }
   async function exportFile() {
     try {
@@ -82,7 +82,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
       setNotice(''); setUndeclared([]); setFailure('');
       setExported(count ? `${count === 1 ? '1 valor exportado' : `${count} valores exportados`} para ${fileName(file)}.${skipped.length ? ` Não cabem num .env e ficaram de fora: ${skipped.join(', ')}.` : ''}` : 'Nenhuma variável deste ambiente tem valor para exportar.');
       if (count) await call('files.reveal', { path: file }).catch(() => {});
-    } catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    } catch (error) { setFailure(explain(error)); }
   }
   return <div className="block">
     <div className="section-head values-head">

@@ -78,7 +78,7 @@ test('a chave de dependências muda com cada componente da instalação', async 
   const root = await fixture(t), base = await workspaceTree(root, 'ws');
   const app = path.join(base, 'apps/web');
   const install = { manager: 'pnpm', version: '10.34.9', berry: false, root: '../..', lockfile: 'pnpm-lock.yaml', members: ['apps/web', 'libs/ui'] };
-  const key = (overrides = {}, manifest = {}) => dependencyKey(app, '22.0.0', 'https://registry.example/', manifest, { ...install, ...overrides }).then(item => item.key);
+  const key = (overrides = {}) => dependencyKey(app, '22.0.0', 'https://registry.example/', { ...install, ...overrides }).then(item => item.key);
   const initial = await key();
   assert.equal(initial, await key());
   const changed = new Set([initial]);
@@ -87,7 +87,8 @@ test('a chave de dependências muda com cada componente da instalação', async 
   await expectChange('versão', await key({ version: '10.34.8' }));
   await expectChange('berry', await key({ berry: true }));
   await expectChange('comando do projeto', await key({ command: ['make', 'deps'] }));
-  await expectChange('npmConfig', await key({}, { npmConfig: { 'legacy-peer-deps': true } }));
+  await writeFile(path.join(base, '.npmrc'), 'legacy-peer-deps=true\n');
+  await expectChange('.npmrc do projeto', await key());
   await writeFile(path.join(base, 'libs/ui/package.json'), JSON.stringify({ name: 'ui', dependencies: { b: '2.0.0' } }));
   await expectChange('manifesto de membro', await key());
   await writeFile(path.join(base, 'package.json'), JSON.stringify({ name: 'root', private: true, workspaces: ['apps/*'] }));
@@ -98,8 +99,8 @@ test('a chave de dependências muda com cada componente da instalação', async 
   await expectChange('pnpm-workspace.yaml', await key());
   await writeFile(path.join(base, '.yarnrc.yml'), 'nodeLinker: pnp\n');
   await expectChange('.yarnrc.yml', await key());
-  assert.notEqual(await key(), (await dependencyKey(app, '24.0.0', 'https://registry.example/', {}, install)).key);
-  assert.notEqual(await key(), (await dependencyKey(app, '22.0.0', 'https://other.example/', {}, install)).key);
+  assert.notEqual(await key(), (await dependencyKey(app, '24.0.0', 'https://registry.example/', install)).key);
+  assert.notEqual(await key(), (await dependencyKey(app, '22.0.0', 'https://other.example/', install)).key);
 });
 
 const managerScript = calls => `
@@ -151,7 +152,7 @@ test('pnpm: o gerenciador é instalado uma vez, a cópia leva só o necessário 
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'pnpm', version: '10.34.9', berry: false, root: '../..', lockfile: 'pnpm-lock.yaml', members: ['apps/web', 'libs/ui'] };
   const first = await session(root, 'one', base), second = await session(root, 'two', base);
-  const installed = await ensureDependencies(path.join(first, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
+  const installed = await ensureDependencies(path.join(first, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
   const [call] = await readCalls(calls);
   assert.deepEqual(call.argv, ['install', '--frozen-lockfile', '--ignore-scripts']);
   assert.deepEqual(call.files.filter(name => !name.startsWith('.npmrc')), ['apps', 'libs', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
@@ -161,7 +162,7 @@ test('pnpm: o gerenciador é instalado uma vez, a cópia leva só o necessário 
   assert.ok(!(await readdir(path.join(root, 'deps', installed.key))).includes('.npmrc'));
   for (const name of ['one', 'two']) {
     const workspace = name === 'one' ? first : second;
-    if (name === 'two') await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
+    if (name === 'two') await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
     assert.ok((await lstat(path.join(workspace, 'node_modules'))).isSymbolicLink());
     assert.ok((await lstat(path.join(workspace, 'apps/web/node_modules'))).isSymbolicLink());
     assert.equal(await realpath(path.join(workspace, 'apps/web/node_modules/leaf/index.js')), path.join(root, 'deps', installed.key, 'apps/web/node_modules/leaf/index.js'));
@@ -178,7 +179,7 @@ test('yarn Berry usa node-modules na cópia temporária sem mexer no repositóri
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'yarn', version: '4.9.2', berry: true, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'] };
   const workspace = await session(root, 'one', base);
-  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
+  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
   const [call] = await readCalls(calls);
   assert.deepEqual(call.argv, ['install', '--immutable', '--mode=skip-build']);
   assert.match(call.rc, /nodeLinker: node-modules/);
@@ -194,8 +195,8 @@ test('install.command do projeto roda no lugar do padrão e o cache continua', a
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'yarn', version: '1.22.22', berry: false, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'], command: ['yarn', 'install', '--network-timeout', '1000'] };
   const one = await session(root, 'one', base), two = await session(root, 'two', base);
-  const first = await ensureDependencies(path.join(one, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
-  const second = await ensureDependencies(path.join(two, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
+  const first = await ensureDependencies(path.join(one, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
+  const second = await ensureDependencies(path.join(two, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
   assert.equal(first.key, second.key);
   const recorded = await readCalls(calls);
   assert.equal(recorded.length, 1);
@@ -207,7 +208,7 @@ test('npm workspace instala na raiz e liga o node_modules do app', async t => {
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'npm', version: null, berry: false, root: '../..', lockfile: 'package-lock.json', members: ['apps/web', 'libs/ui'] };
   const workspace = await session(root, 'one', base);
-  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install });
+  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install });
   assert.deepEqual((await readCalls(path.join(root, 'npm-calls')))[0].slice(0, 2), ['ci', '--ignore-scripts']);
   assert.ok((await lstat(path.join(workspace, 'node_modules'))).isSymbolicLink());
   assert.ok((await lstat(path.join(workspace, 'apps/web/node_modules'))).isSymbolicLink());
@@ -239,7 +240,7 @@ test('Berry sem lockfile instala sem --immutable e leva os escopos ao .yarnrc.ym
   const install = { manager: 'yarn', version: '4.9.2', berry: true, root: '../..', lockfile: null, members: ['apps/web'] };
   const workspace = await session(root, 'one', base);
   const options = { root, mode: 'web', install, token: 'SENTINEL-1234567890', scopes: { '@acme:registry': 'https://registry.example/acme/' } };
-  const result = await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, options);
+  const result = await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', options);
   assert.equal(result.lockfileAbsent, true);
   const [call] = await readCalls(calls);
   assert.deepEqual(call.argv, ['install', '--no-immutable', '--mode=skip-build']);
@@ -268,7 +269,7 @@ if (spec) {
   const workspace = await session(root, 'one', base);
   const controller = new AbortController();
   t.after(() => controller.abort());
-  const pending = ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install, signal: controller.signal });
+  const pending = ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install, signal: controller.signal });
   for (let i = 0; i < 100 && !(await readFile(started, 'utf8').catch(() => null)); i++) await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(await readFile(started, 'utf8'), 'yes');
   controller.abort();
@@ -317,7 +318,7 @@ test('a chave do Plan (cópia do preflight) é a mesma do Start (cópia da sess�
     const destination = path.join(root, place);
     await mkdir(path.dirname(destination), { recursive: true });
     await stageGitSource({ root: checkout, sha, destination });
-    keys.push((await dependencyKey(path.join(destination, 'apps/web'), '22.0.0', 'https://registry.example/', {}, install)).key);
+    keys.push((await dependencyKey(path.join(destination, 'apps/web'), '22.0.0', 'https://registry.example/', install)).key);
   }
   assert.equal(keys[0], keys[1]);
   assert.equal(install.manager, 'pnpm');
@@ -342,7 +343,7 @@ for (const [label, berry] of [['yarn clássico', false], ['yarn Berry', true]]) 
     const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
     const install = { manager: 'yarn', version: berry ? '4.9.2' : '1.22.22', berry, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'] };
     const workspace = await session(root, 'one', base);
-    await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install, chainError: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' });
+    await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install, chainError: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' });
     assert.equal((await readCalls(path.join(root, 'calls')))[0].strict, 'false');
   });
 }
@@ -353,7 +354,7 @@ test('token de escopo vem só da chave com o mesmo host, nunca de um host maior'
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'yarn', version: '4.9.2', berry: true, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'] };
   const workspace = await session(root, 'one', base);
-  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://main.example/', {}, { root, mode: 'web', install, token: 'MAIN-TOKEN-123456', scopes: { '@acme:registry': 'https://registry.example/acme/' } });
+  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://main.example/', { root, mode: 'web', install, token: 'MAIN-TOKEN-123456', scopes: { '@acme:registry': 'https://registry.example/acme/' } });
   const [call] = await readCalls(path.join(root, 'calls'));
   assert.match(call.rc, /npmRegistryServer: https:\/\/registry\.example\/acme\//);
   assert.doesNotMatch(call.rc, /npmAuthToken/);
@@ -367,7 +368,7 @@ test('.yarnrc.yml que não é um objeto YAML falha com a frase do produto', asyn
   const install = { manager: 'yarn', version: '4.9.2', berry: true, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'] };
   for (const content of ['- a\n- b\n', 'a: [unclosed\n', 'just text\n']) {
     const workspace = await session(root, `rc-${content.length}`, base, { '.yarnrc.yml': content });
-    await assert.rejects(ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', {}, { root, mode: 'web', install }), { code: 'YARN_CONFIG_INVALID' }, content);
+    await assert.rejects(ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://registry.example/', { root, mode: 'web', install }), { code: 'YARN_CONFIG_INVALID' }, content);
   }
 });
 
@@ -375,10 +376,10 @@ test('membro do workspace ausente ou link simbólico falha com o código do layo
   const root = await fixture(t), base = await workspaceTree(root, 'src');
   const app = path.join(base, 'apps/web');
   const install = { manager: 'pnpm', version: '10.34.9', berry: false, root: '../..', lockfile: 'pnpm-lock.yaml', members: ['apps/web', 'libs/missing'] };
-  await assert.rejects(dependencyKey(app, '22.0.0', 'https://registry.example/', {}, install), error => error.code === 'PACKAGE_LAYOUT_UNSUPPORTED' && /libs\/missing/.test(error.details.reason));
+  await assert.rejects(dependencyKey(app, '22.0.0', 'https://registry.example/', install), error => error.code === 'PACKAGE_LAYOUT_UNSUPPORTED' && /libs\/missing/.test(error.details.reason));
   await mkdir(path.join(base, 'libs/linked'), { recursive: true });
   await symlink(path.join(base, 'libs/ui/package.json'), path.join(base, 'libs/linked/package.json'));
-  await assert.rejects(dependencyKey(app, '22.0.0', 'https://registry.example/', {}, { ...install, members: ['apps/web', 'libs/linked'] }), { code: 'PATH_ESCAPE' });
+  await assert.rejects(dependencyKey(app, '22.0.0', 'https://registry.example/', { ...install, members: ['apps/web', 'libs/linked'] }), { code: 'PATH_ESCAPE' });
 });
 
 test('a página mostra o comando sem lockfile que o plano realmente roda', async t => {
@@ -409,7 +410,7 @@ test('token de escopo sem barra final ainda casa o host exato', async t => {
   const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: await fakeNpm(root) };
   const install = { manager: 'yarn', version: '4.9.2', berry: true, root: '../..', lockfile: 'yarn.lock', members: ['apps/web'] };
   const workspace = await session(root, 'one', base);
-  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://main.example/', {}, { root, mode: 'web', install, scopes: { '@acme:registry': 'https://registry.example/acme/' } });
+  await ensureDependencies(path.join(workspace, 'apps/web'), node, 'https://main.example/', { root, mode: 'web', install, scopes: { '@acme:registry': 'https://registry.example/acme/' } });
   assert.equal((await readCalls(path.join(root, 'calls')))[0].scopeToken, 'BARE-HOST-TOKEN');
 });
 
@@ -432,7 +433,7 @@ test('a denylist vale para o que um membro referencia por file:', async t => {
   await writeFile(path.join(base, 'libs/ui/vendor/.env'), 'X=1');
   await writeFile(path.join(base, 'libs/ui/package.json'), JSON.stringify({ name: 'ui', dependencies: { vendor: 'file:vendor' } }));
   const install = { manager: 'pnpm', version: '10.34.9', berry: false, root: '../..', lockfile: 'pnpm-lock.yaml', members: ['apps/web', 'libs/ui'] };
-  await assert.rejects(dependencyKey(path.join(base, 'apps/web'), '22.0.0', 'https://registry.example/', {}, install), { code: 'PATH_ESCAPE' });
+  await assert.rejects(dependencyKey(path.join(base, 'apps/web'), '22.0.0', 'https://registry.example/', install), { code: 'PATH_ESCAPE' });
 });
 
 test('o ambiente nativo não herda a configuração de npm, yarn e pnpm em nenhuma caixa', t => {

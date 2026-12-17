@@ -193,31 +193,6 @@ test('cadastro: app sem alvos serve/build dá PROJECT_WEB_UNSUPPORTED e bun dá 
   assert.ok(await addRepository(yarn.checkout, yarn.root));
 });
 
-test('cadastro leva legacy-peer-deps do .npmrc do projeto para o manifesto', async t => {
-  const root = await fixture(t), checkout = path.join(root, 'npmrc'); await mkdir(checkout);
-  const git = await resolveBinary('git');
-  const run = (...args) => execFileSync(git, ['-C', checkout, ...args], { stdio: 'ignore' });
-  run('init'); run('config', 'user.name', 'Fixture'); run('config', 'user.email', 'fixture@example.invalid');
-  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name: 'npmrc-app', scripts: { start: 'ng serve' }, engines: { node: '>=22' } }));
-  await writeFile(path.join(checkout, 'angular.json'), JSON.stringify({ projects: { demo: { projectType: 'application', architect: { serve: {}, build: {} } } } }));
-  await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'] } } } }));
-  await writeFile(path.join(checkout, '.npmrc'), 'registry=https://example.invalid/npm/\nlegacy-peer-deps=true\n');
-  run('add', '.'); run('commit', '-m', 'com npmrc');
-  const entry = await addRepository(checkout, root);
-  assert.deepEqual((await listRepositories(root))[0].manifest.npmConfig, { 'legacy-peer-deps': true });
-  await removeRepository(entry.id, root);
-  await writeFile(path.join(checkout, '.npmrc'), 'registry=https://example.invalid/npm/\nlegacy-peer-deps\n');
-  run('add', '.'); run('commit', '-m', 'flag sem valor');
-  const bare = await addRepository(checkout, root);
-  assert.deepEqual((await listRepositories(root))[0].manifest.npmConfig, { 'legacy-peer-deps': true });
-  await removeRepository(bare.id, root);
-  await writeFile(path.join(checkout, '.npmrc'), 'registry=https://example.invalid/npm/\n');
-  run('add', '.'); run('commit', '-m', 'sem a flag');
-  const plain = await addRepository(checkout, root);
-  assert.deepEqual((await listRepositories(root))[0].manifest.npmConfig, {});
-  await removeRepository(plain.id, root);
-});
-
 test('entrada do catálogo que esta versão não lê é deixada de fora e o resto do catálogo segue', async t => {
   const { listRepositories } = await import('../../src/application/catalog.mjs');
   const { writeFile } = await import('node:fs/promises');

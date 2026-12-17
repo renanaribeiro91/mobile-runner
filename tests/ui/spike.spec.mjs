@@ -18,11 +18,10 @@ for (const dev of [false, true]) test(`janela ${dev ? 'Vite' : 'build local'} ch
     expect(await page.evaluate(() => typeof process)).toBe('undefined');
     // A real project registered through the engine; its configuration contract declares two variables, names only.
     const { id } = await page.evaluate(path => window.runner.invoke('catalog.add', { path }), await createProjectRepo(path.join(dataDir, 'repo')));
-    await page.evaluate(file => window.runner.invoke('settings.set', { corporateCaFile: file }), path.join(dataDir, 'ca.pem'));
-    expect((await page.evaluate(() => window.runner.invoke('settings.get', {}))).corporateCaFile).toBe(path.join(dataDir, 'ca.pem'));
+    await page.evaluate(limit => window.runner.invoke('settings.set', { logMaxBytes: limit }), 1048576);
+    expect((await page.evaluate(() => window.runner.invoke('settings.get', {}))).logMaxBytes).toBe(1048576);
     await page.reload();
     await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
-    await expect(page.locator('#certificate-title')).toBeVisible();
     await page.getByRole('button', { name: /^Verificar (de novo|ferramentas)$/ }).click();
     await expect(page.getByText('Detalhes para o suporte', { exact: true })).toHaveCount(0);
     expect((await page.evaluate(() => window.runner.invoke('catalog.list', {}))).map(entry => entry.id)).toEqual([id]);

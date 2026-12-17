@@ -9,14 +9,14 @@ test('chave de dependências é estável e reflete os insumos e a ausência de l
   const root = await mkdtemp(path.join(os.tmpdir(), 'runner-key-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(path.join(root, 'package.json'), '{"name":"fixture"}');
-  const get = config => dependencyKey(root, '22.0.0', 'https://registry.example/', { npmConfig: config });
-  const first = await get({ b: true, a: false });
-  assert(first.lockfileAbsent); assert.equal(first.key, (await get({ a: false, b: true })).key);
-  assert.notEqual(first.key, (await get({ a: true, b: true })).key);
+  const get = async (npmrc, node = '22.0.0') => { await writeFile(path.join(root, '.npmrc'), npmrc); return dependencyKey(root, node, 'https://registry.example/'); };
+  const first = await get('b=true\na=false\n//registry.example/:_authToken=one\n');
+  assert(first.lockfileAbsent); assert.equal(first.key, (await get('a=false\nb=true\n//registry.example/:_authToken=two\n')).key);
+  assert.notEqual(first.key, (await get('a=true\nb=true\n')).key);
   await writeFile(path.join(root, 'package-lock.json'), '{}');
-  const withLock = await get({ b: true, a: false });
+  const withLock = await get('b=true\na=false\n');
   assert.equal(withLock.lockfileAbsent, false); assert.notEqual(first.key, withLock.key);
-  assert.notEqual(withLock.key, (await dependencyKey(root, '24.0.0', 'https://registry.example/', { npmConfig: { a: false, b: true } })).key);
+  assert.notEqual(withLock.key, (await get('a=false\nb=true\n', '24.0.0')).key);
 });
 
 test('chave file: inclui caminhos e conteúdo ordenado, mesmo com lock ausente', async t => {

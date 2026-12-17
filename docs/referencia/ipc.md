@@ -81,7 +81,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `secrets.importEnv` | `repositoryId`, `stage`, `sourceMode`, `path`; e `ref`. |
 | `secrets.exportEnv` | `repositoryId`, `stage`, `sourceMode`; e `ref`. |
 | `settings.get` | Nenhuma; ou `signingTeams` (lista as equipes de assinatura do iPhone). |
-| `settings.set` | Um ou mais de: URL do registro npm, caminho do certificado da empresa, lista de hosts remotos permitidos, tamanho máximo do log e equipe de assinatura do iPhone. |
+| `settings.set` | Um ou mais de: URL do registro npm, lista de hosts remotos permitidos, tamanho máximo do log e equipe de assinatura do iPhone. |
 | `cache.estimate`, `cache.prune` | `groups` (lista). Em `cache.prune`, só os grupos removíveis; em `cache.estimate`, também os informativos. |
 | `files.pick` | Nenhuma; ou `kind` (file ou directory) e `extensions`. |
 | `files.reveal` | `path`. |

@@ -230,18 +230,6 @@ export function nativePlatforms(app, stages, declared = []) {
   };
 }
 
-// O projeto declara flags de instalação no seu .npmrc; o Runner escreve o .npmrc da sessão e precisa repeti-las.
-// Só flags não secretas aceitas pelo manifesto entram aqui: registry e token continuam vindo do armazenamento seguro.
-async function inspectedNpmConfig(checkout, sha, app) {
-  const tree = await gitTree(checkout, sha);
-  const file = path.posix.join(app.packageRoot, '.npmrc');
-  if (!tree.files.has(file)) return {};
-  const text = await gitText(checkout, sha, tree, file);
-  // npm aceita a chave sozinha como verdadeira (`legacy-peer-deps`) e também `=true/false`.
-  const legacy = /^[ \t]*legacy-peer-deps[ \t]*(?:=[ \t]*(true|false)[ \t]*)?$/mi.exec(text);
-  return legacy && (legacy[1] ?? 'true').toLowerCase() === 'true' ? { 'legacy-peer-deps': true } : {};
-}
-
 async function inspectedPort(checkout, sha, app) {
   const tree = await gitTree(checkout, sha);
   const json = async name => {
@@ -330,7 +318,7 @@ async function addInspectedRepository(checkout, root, appName, chosenNode) {
     // The folder is how people name a project; the app name only disambiguates multi-app workspaces.
     displayName: (path.basename(checkout).length >= 3 ? `${path.basename(checkout)}${inspected.apps.length > 1 ? ` · ${app.name}` : ''}` : `${app.name} (${app.kind})`).slice(0, 90), adapterId: app.kind === 'ionic' ? 'ionic-app-web' : 'angular-app-web',
     inspectedSha: inspected.repoSha, projectRoot: app.projectRoot, packageRoot: app.packageRoot, defaultBranch, nodeVersionSource: fixedNode ? { kind: 'fixed', version: fixedNode } : { kind: nodeVersionFile === '.nvmrc' ? 'nvmrc' : nodeVersionFile === '.node-version' ? 'node-version' : 'engine' },
-    npmConfig: await inspectedNpmConfig(checkout, inspected.repoSha, app), angularProject: app.name, serveTarget: 'serve', buildTarget: 'build',
+    angularProject: app.name, serveTarget: 'serve', buildTarget: 'build',
     devServer: { port: await inspectedPort(checkout, inspected.repoSha, app), servePath: null },
     stages, variants: Object.keys(projectContract?.variants ?? {}), platforms: nativePlatforms(app, stages, declaredPlatforms(projectContract)),
     configurationContractRef: 'config.json', nativeMaterialization: null,

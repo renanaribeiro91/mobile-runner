@@ -35,6 +35,7 @@ export function scanSource(source, file) {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'RunnerError') values(node.arguments?.[0]);
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       if (node.expression.text === 'requireCondition') values(node.arguments[1]);
+      if (node.expression.text === 'toolFailure') values(node.arguments[0]);
     }
     // O comando supervisionado guarda o código antes de lançar RunnerError(failure).
     if (file.replaceAll('\\', '/').endsWith('/infrastructure/process/supervised-command.mjs') &&

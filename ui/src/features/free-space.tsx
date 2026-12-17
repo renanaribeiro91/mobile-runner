@@ -2,7 +2,7 @@ import { HardDrive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from './confirm';
 import { Disclosure } from './disclosure';
-import { errorOf, messageFor } from '../runner-error';
+import { explain } from '../runner-error';
 import { hostIsMac } from './platform-labels';
 import { CLEANUP_ITEMS, type CleanupItem } from '../../../src/domain/disk-groups.mjs';
 
@@ -48,7 +48,7 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
     for (const id of GROUP_IDS) {
       window.runner.invoke('cache.estimate', { groups: [id] }).then(
         result => { if (live) { setUsage(current => ({ ...current, [id]: (result as Result).groups[id] ?? { bytes: 0, freed: 0 } })); setHolders((result as Result).blockedBy ?? []); setInstalling(Boolean((result as Result).installing)); if (id === 'workingCopies') setKept((result as Result).kept ?? []); } },
-        error => { if (live) setUsage(current => ({ ...current, [id]: { failure: messageFor(errorOf(error).code) } })); });
+        error => { if (live) setUsage(current => ({ ...current, [id]: { failure: explain(error) } })); });
     }
     window.runner.invoke('catalog.list', {}).then(items => {
       if (live && Array.isArray(items)) setNames(Object.fromEntries(items.flatMap((item: { id?: string; manifest?: { displayName?: string } }) => item?.id && item.manifest?.displayName ? [[item.id, item.manifest.displayName]] : [])));
@@ -76,7 +76,7 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
       setMessage(`${gb(result.bytesFreed)} liberados.`);
       setFailures(result.failed.map(item => `${nameOf(item.group)}: ${item.name} continua ocupando espaço porque ${reasonOf(item.code)} (${item.code}).`));
       setReload(count => count + 1);
-    } catch (error) { setFailures([messageFor(errorOf(error).code)]); }
+    } catch (error) { setFailures([explain(error)]); }
     finally { setBusy(false); }
   }
   const row = (item: Item) => {

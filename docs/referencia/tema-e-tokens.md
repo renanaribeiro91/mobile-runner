@@ -12,5 +12,5 @@ Fonte única: `ui/src/styles.css` (tokens no topo). O tema é o atributo `data-t
 - Contraste: todo texto passa AA (4,5:1) nos dois temas, inclusive sobre `--surface-hover`, `--surface-active` e fundos tingidos de `--ok`, `--warn` e `--danger`. Ao mudar um token, recalcule antes de entregar.
 - Estrutura: `.side` ocupa a altura da janela inteira; o conteúdo da barra (`.side-inner`) é fixo e rola sozinho se a janela for baixa.
 - Disclosure (`<details>`): o chevron é desenhado em CSS (`summary::before`), porque um `summary` com `display:flex` perde o triângulo do navegador. Um padrão só para todos os blocos recolhíveis.
-- Em Ajustes, os blocos **Download das dependências (npm)**, **Certificado da empresa** e **Liberar espaço** nascem recolhidos. O botão do item pendente (Informar token, Informar certificado, Liberar espaço) abre o bloco, rola até o campo e dá foco nele (`ui/src/features/reveal.ts`).
+- Em Ajustes, os blocos **Download das dependências (npm)** e **Liberar espaço** nascem recolhidos (o do token abre sozinho enquanto falta token). O botão do item pendente (Informar token, Liberar espaço) abre o bloco, rola até o campo e dá foco nele (`ui/src/features/reveal.ts`).
 

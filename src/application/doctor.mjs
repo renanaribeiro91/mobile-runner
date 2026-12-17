@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { resolveBinary, spawnTarget } from '../infrastructure/process/resolve-binary.mjs';
 import { dataDir } from '../infrastructure/paths.mjs';
-import { readUserNpmrc, resolveRegistryUrl, registryAuthStatus, projectRegistryConfig, pingRegistry } from '../infrastructure/registry.mjs';
+import { readUserNpmrc, resolveRegistryUrl, registryAuthStatus, projectRegistryConfig, pingRegistry, vaultTokenApplies } from '../infrastructure/registry.mjs';
 import { detectVpnClient } from '../infrastructure/network/corporate-network.mjs';
 import { getSettings } from '../infrastructure/settings.mjs';
 import { prerequisiteFor, prerequisiteLink } from './prerequisite-catalog.mjs';
@@ -22,7 +22,7 @@ import { readRevisionFile } from './plan-session.mjs';
 import { nodeMirror } from '../infrastructure/node-runtime.mjs';
 import { hasIosRuntime, javaBinary, refreshToolSearchDirs, toolSearchDirs, windowsChildEnv } from '../infrastructure/toolchains.mjs';
 import { detectSystemProxy } from '../infrastructure/network/system-proxy.mjs';
-import { caFile } from '../infrastructure/tls/corporate-ca.mjs';
+import { caFile, missingAuthority } from '../infrastructure/tls/corporate-ca.mjs';
 import { findSdkManager } from '../infrastructure/native/sdkmanager.mjs';
 import { withLoginEnv } from '../infrastructure/native/login-env.mjs';
 import { diskVerdict, isPublicRegistryHost, registryFailure, registryWhat, whatOf } from '../domain/check-copy.mjs';
@@ -52,7 +52,7 @@ const macFixes = {
   simctl: 'Use o botão desta linha para instalar o runtime do simulador.',
   node: 'O Runner usa a versão do Node que cada projeto pede; se faltar, use o botão Instalar que aparece na verificação.',
   registry: 'Confira a conexão (e a VPN, se o registro for de uma rede privada) e informe o token do registro npm em Ajustes. Depois, teste a conexão.',
-  'corporate-ca': 'Se a rede da empresa exigir certificado, escolha o arquivo em Ajustes.',
+  'corporate-ca': 'Peça à TI para instalar neste computador o certificado da empresa e verifique de novo.',
   firewall: 'Na primeira vez que um iPhone ou outro aparelho abrir o app pelo Runner, o macOS pergunta se o Mobile Runner pode aceitar conexões de entrada: clique em Permitir. Se já negou, libere em Ajustes do Sistema > Rede > Firewall > Opções.',
   disk: 'Em Ajustes, Liberar espaço remove o que pode ser refeito.',
 };
@@ -237,7 +237,8 @@ async function executable(id, label, name, args, options = {}) {
   return { id, status: 'ok', message: `${label} disponível.`, fix: fixFor };
 }
 
-export function registryNetworkItem({ pings, vpn }) {
+/** @param {{ pings: { url: string, result: any }[], vpn: any, authority?: { name: string, expiredAt?: string } | null }} input */
+export function registryNetworkItem({ pings, vpn, authority = null }) {
   if (!pings.length) return null;
   const host = ping => new URL(ping.url).host;
   const item = (status, message, action, id = 'project-network') => ({
@@ -247,9 +248,15 @@ export function registryNetworkItem({ pings, vpn }) {
   const failed = pings.find(ping => ping.result.status !== 'ok' && !['REGISTRY_AUTH_MISSING', 'PROBE_UNAVAILABLE', 'PREFLIGHT_CANCELLED'].includes(ping.result.code));
   if (failed) {
     const target = host(failed);
-    if (failed.result.tlsChainError) return item('warn', `${target} usa um certificado que este computador não reconhece.`, 'Peça à TI o certificado da empresa e escolha o arquivo em Ajustes.', 'corporate-ca');
+    if (failed.result.tlsChainError) {
+      // Trusting a certificate is the computer's (installed by IT), not the Runner's: say exactly which one is missing and who installs it.
+      const expired = authority?.expiredAt ? `: a cópia instalada venceu em ${new Date(authority.expiredAt).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : '';
+      return authority
+        ? item('warn', `${target} usa um certificado emitido por “${authority.name}”, que este computador não reconhece${expired}.`, `Peça à TI para instalar o certificado “${authority.name}” neste computador e verifique de novo.`, 'corporate-ca')
+        : item('warn', `${target} usa um certificado que este computador não reconhece.`, 'Peça à TI para instalar neste computador o certificado da empresa usado por esse servidor e verifique de novo.', 'corporate-ca');
+    }
     if (isPublicRegistryHost(target)) { const { message, action } = registryFailure(target); return item('warn', message, action); }
-    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não respondeu com a VPN ativa. Confira o proxy e o certificado da empresa em Ajustes.`, 'Confira o proxy e o certificado da empresa em Ajustes e verifique de novo.');
+    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não respondeu com a VPN ativa.`, 'Confira se a VPN está conectada e se o proxy da empresa está configurado no sistema, e verifique de novo.');
     if (vpn?.running === false || vpn?.tunnelDefaultRoute === false) return item('warn', `${target} não respondeu; a VPN pode estar desconectada.`, 'Conecte a VPN e verifique de novo.');
     const { message, action } = registryFailure(target);
     return item('warn', message, action);
@@ -295,10 +302,14 @@ async function projectNetworkCheck(signal) {
   if (!repositories.length) return null;
   const [npmrc, settings] = await Promise.all([readUserNpmrc(), getSettings()]);
   const registries = new Set();
+  // Only the servers the registered projects download from: a server no project uses is not this computer's problem here.
+  const used = new Set();
   const projects = await Promise.all(repositories.map(async repository => {
-    const name = path.posix.join(repository.manifest.packageRoot ?? '.', '.npmrc');
+    const root = repository.manifest.packageRoot ?? '.';
+    const pkg = await readRevisionFile(repository.checkoutPath, 'HEAD', path.posix.join(root, 'package.json'), true).then(text => JSON.parse(text ?? '{}'), () => ({}));
+    for (const group of ['dependencies', 'devDependencies', 'optionalDependencies']) for (const name of Object.keys(pkg?.[group] ?? {})) if (name.startsWith('@')) used.add(name.slice(0, name.indexOf('/')));
     // An unusable registry in one project is reported by that project's plan; it must not hide the others here.
-    try { return projectRegistryConfig(await readRevisionFile(repository.checkoutPath, 'HEAD', name, true)); }
+    try { return projectRegistryConfig(await readRevisionFile(repository.checkoutPath, 'HEAD', path.posix.join(root, '.npmrc'), true)); }
     catch (error) { if (error?.code === 'CONFIG_INVALID') return null; throw error; }
   }));
   for (const project of projects.filter(Boolean)) {
@@ -306,9 +317,9 @@ async function projectNetworkCheck(signal) {
     for (const url of Object.values(project.scopes)) registries.add(resolveRegistryUrl({ project: { registry: url }, env: {} }));
   }
   for (const [key, url] of Object.entries(npmrc)) {
-    if (/^@[a-z0-9][\w.-]*:registry$/i.test(key)) registries.add(resolveRegistryUrl({ project: { registry: url }, env: {} }));
+    const scope = /^(@[a-z0-9][\w.-]*):registry$/i.exec(key)?.[1];
+    if (scope && used.has(scope)) registries.add(resolveRegistryUrl({ project: { registry: url }, env: {} }));
   }
-  registries.add(resolveRegistryUrl({ npmrc, configured: settings.registryUrl }));
   const vpnProbe = detectVpnClient();
   const node = await npmRuntime();
   // Without any npm the check cannot say anything true; each project's plan checks its own server when it runs.
@@ -327,7 +338,10 @@ async function projectNetworkCheck(signal) {
       pings[index] = { url: urls[index], result };
     }
   }));
-  return registryNetworkItem({ pings: urls.map((url, i) => pings[i] ?? { url, result: { status: 'blocked', code: 'PREFLIGHT_CANCELLED' } }), vpn: await vpnProbe });
+  const results = urls.map((url, i) => pings[i] ?? { url, result: { status: 'blocked', code: 'PREFLIGHT_CANCELLED' } });
+  const untrusted = results.find(ping => ping.result.tlsChainError);
+  const authority = untrusted ? await missingAuthority(new URL(untrusted.url).hostname) : null;
+  return registryNetworkItem({ pings: results, vpn: await vpnProbe, authority });
 }
 
 async function projectNetworkCheckBounded() {
@@ -363,7 +377,8 @@ export function presentItem(item) {
     return { ...adjusted, action: adjusted.fix.darwin };
 }
 
-export async function doctorHost() {
+/** @param {{ secretBridge?: { get(scope: string, key: string): Promise<string | undefined> } }} [options] The Runner's vault, where the token saved in Ajustes lives. */
+export async function doctorHost({ secretBridge } = {}) {
   await refreshToolSearchDirs();
   const sdks = androidSdks();
   const proxy = await detectSystemProxy().then(corporateProxyItem, () => null); // before the registry check reads the proxy variables
@@ -381,19 +396,15 @@ export async function doctorHost() {
     proxy,
     projectNetworkCheckBounded(),
     (async () => {
-      // Credencial só é verificada pela presença da chave no ~/.npmrc do usuário; o valor nunca é lido para saída.
+      // The same token sources as a session: the one saved in Ajustes (the Runner's vault) or the user's ~/.npmrc; only presence is checked, never the value.
       const npmrc = await readUserNpmrc(); let registry;
-      try { registry = resolveRegistryUrl({ npmrc }); }
+      try { registry = resolveRegistryUrl({ npmrc, configured: (await getSettings()).registryUrl }); }
       catch { return { id: 'registry', status: 'missing', code: 'CONFIG_INVALID', message: 'O endereço do registro npm é inválido.', what: registryWhat(), fix }; }
-      const auth = registryAuthStatus(registry, npmrc);
+      const saved = vaultTokenApplies(registry) && Boolean(await secretBridge?.get('registry/default', 'TOKEN').catch(() => undefined));
+      const auth = saved ? { status: 'ok' } : registryAuthStatus(registry, npmrc);
       const what = registryWhat(new URL(registry).host);
       return auth.status === 'ok' ? { id: 'registry', status: 'ok', message: 'Token encontrado.', what, fix }
         : { id: 'registry', status: 'warn', message: 'Nenhum token salvo. Só é necessário se as dependências do projeto vêm de um endereço privado.', what, fix: { darwin: 'Se precisar, informe o token aqui.', win32: 'Se precisar, informe o token aqui.', linux: 'Se precisar, informe o token aqui.' } };
-    })(),
-    (async () => {
-      const { corporateCaFile } = await getSettings();
-      return !corporateCaFile || await access(corporateCaFile).then(() => true, () => false) ? null
-        : { id: 'corporate-ca', status: 'warn', code: 'PREREQ_MISSING', message: 'O arquivo de certificado escolhido não foi encontrado.', fix };
     })(),
   ];
   if (process.platform === 'darwin') checks.push(

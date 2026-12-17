@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ConfirmDialog } from './confirm';
-import { errorOf, messageFor, type PlanItemAction } from '../runner-error';
+import { explain, type PlanItemAction } from '../runner-error';
 
 /** The button that fixes a plan item; stopping anything asks first, and `onDone` is where the screen verifies the plan again. */
 export function PlanAction({ action, onDone, onStartProject }: { action: PlanItemAction; onDone(): void; onStartProject?(repositoryId: string): void }) {
@@ -13,7 +13,7 @@ export function PlanAction({ action, onDone, onStartProject }: { action: PlanIte
       if (action.kind === 'stop-session') await window.runner.invoke('session.stop', { sessionId: action.sessionId });
       else if (action.kind === 'stop-port-owner') await window.runner.invoke('process.stopPortOwner', { port: action.port, pid: action.pid });
       setAsking(false); onDone();
-    } catch (error) { setAsking(false); setFailure(messageFor(errorOf(error).code)); onDone(); }
+    } catch (error) { setAsking(false); setFailure(explain(error)); onDone(); }
     finally { setBusy(false); }
   }
   if (action.kind === 'start-project') return <button type="button" onClick={() => { onStartProject?.(action.repositoryId); onDone(); }}>{action.label}</button>;

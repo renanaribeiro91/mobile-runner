@@ -13,7 +13,6 @@
     "adapterId",
     "defaultBranch",
     "nodeVersionSource",
-    "npmConfig",
     "angularProject",
     "serveTarget",
     "buildTarget",
@@ -113,7 +112,7 @@
       ]
     },
     "npmConfig": {
-      "description": "Non-secret npm flags written to the session .npmrc. Registry and token come from secure storage, never from here.",
+      "description": "Ignored: written by registrations made before the session read the project's .npmrc from its own commit. Accepted so those registrations still load.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

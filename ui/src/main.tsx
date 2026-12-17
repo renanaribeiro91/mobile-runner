@@ -18,7 +18,7 @@ import { AgentApproval } from './features/sessions/AgentApproval';
 import { Skeleton } from './features/skeleton';
 import { reveal } from './features/reveal';
 import { UpdateBanner, type UpdateStatus, type UpdateStep } from './features/updates/UpdateBanner';
-import { errorOf, messageFor } from './runner-error';
+import { errorOf, messageFor, explain } from './runner-error';
 import { CheckRow } from './features/check-row';
 import { hostIsMac, iosToolIds } from './features/platform-labels';
 import { InstallTool, targetFor, type InstallTarget, type Installer, type ToolInstall } from './features/install-tool';
@@ -84,7 +84,7 @@ function App() {
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateStatus>({ phase: 'idle' });
   const [versionCheck, setVersionCheck] = useState<{ text: string; detail?: string }>({ text: 'verificando…' });
-  const updateFailed = (error: unknown) => setUpdate(current => ({ ...current, phase: 'error', error: messageFor(errorOf(error).code) }));
+  const updateFailed = (error: unknown) => setUpdate(current => ({ ...current, phase: 'error', error: explain(error) }));
   async function checkUpdate() {
     setVersionCheck({ text: 'verificando…' });
     try {
@@ -190,13 +190,13 @@ function App() {
   async function installTool(target: InstallTarget) {
     setToolInstalls(current => ({ ...current, [target.id]: { status: 'started' } }));
     try { await window.runner.invoke('doctor.install', target.payload); }
-    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: messageFor(errorOf(error).code) } })); }
+    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); }
   }
   async function cancelTool(target: InstallTarget) {
     const terminal = ['cancelled', 'failed', 'installed', 'waiting'];
     setToolInstalls(current => terminal.includes(current[target.id]?.status ?? '') ? current : { ...current, [target.id]: { ...current[target.id], status: 'cancelling' } });
     try { await window.runner.invoke('doctor.install', { ...target.payload, action: 'cancel' }); }
-    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: messageFor(errorOf(error).code) } })); }
+    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); }
   }
   const installer: Installer = {
     blocked: checking,
@@ -239,7 +239,7 @@ function App() {
   const directAction = (item: typeof prerequisites[number]) => {
     const id = item.id.toLowerCase();
     if (id === 'registry') return <button type="button" onClick={() => setPendingReveal({ anchor: 'registry-title', field: 'registry-token' })}>Informar token</button>;
-    if (id === 'corporate-ca') return <button type="button" onClick={() => setPendingReveal({ anchor: 'certificate-title', field: 'registry-ca' })}>Informar certificado</button>;
+    if (id === 'corporate-ca') return <button type="button" onClick={() => { void check(); }}>Verificar de novo</button>;
     if (id === 'disk') return <button type="button" onClick={() => setPendingReveal({ anchor: 'free-space-title', field: 'free-space-run' })}>Liberar espaço</button>;
     if (item.code === 'JAVA_SLOW') return <button type="button" onClick={() => { void check(); }}>Verificar de novo</button>;
     const tool = targetFor(item.prerequisite?.installId, item.version, prerequisites.some(entry => entry.id.toLowerCase() === 'jdk' && entry.status !== 'ok' && entry.code !== 'JAVA_SLOW'));

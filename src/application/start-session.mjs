@@ -388,7 +388,8 @@ export function createSessionCoordinator({
 
   const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local' }) => ({ repositoryId, sessionId, startedHere, source, ...version }));
 
-  const providerFailure = (name, error) => new RunnerError('LINKED_PROVIDER_FAILED', { provider: name, reason: failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code] });
+  const providerFailure = (name, error) => new RunnerError('LINKED_PROVIDER_FAILED', { provider: name,
+    reason: `${failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code]}${typeof error?.details?.cause === 'string' ? ` Causa: ${error.details.cause}` : ''}` });
 
   /** Links of a session: the providers it uses, each with the session serving it and whether this session started it. */
   async function linkProviders(entry, providers) {
@@ -404,8 +405,9 @@ export function createSessionCoordinator({
         links.push({ repositoryId: provider.repository.id, sessionId: session.id, startedHere: started, version: provider.version, remoteUrl: session.remoteUrl, input: provider.input });
       } catch (error) {
         if (signal.aborted) throw error;
-        if (typeof error?.providerSessionId === 'string') entry.state = { ...entry.state, links: stateLinks([...links, { repositoryId: provider.repository.id, sessionId: error.providerSessionId, startedHere: true, version: provider.version }]) };
-        throw providerFailure(name, error);
+        // The app still runs: without the link's variable it loads the provider's published address (its own default), and switching back to the person's code restarts only this server.
+        await phase(entry, 'LINKED_PROVIDER_FAILED', `${failureMessage(providerFailure(name, error))} O app segue com ${name} publicado; depois de corrigir, use "Voltar para o seu código" na sessão.`, 'warn');
+        links.push({ repositoryId: provider.repository.id, sessionId: error?.providerSessionId, startedHere: true, version: provider.version, input: provider.input, source: 'published' });
       }
     }
     entry.linked = links;
@@ -678,6 +680,17 @@ export function createSessionCoordinator({
   const buildCache = createBuildCache(root);
 
   // A session that cannot go on frees everything it held and says why: the server exited, or a link switch could not restart it.
+  /**
+   * For a start that failed without a cause of its own: the last error a project tool wrote (its words, tagged with its source) during the step that failed.
+   * Only the current step counts, so an error already fixed in an earlier step never becomes the cause.
+   */
+  async function stepToolCause(entry) {
+    const events = await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id, reader: true }).query({}).catch(() => []);
+    const step = events.findLastIndex(event => event.channel === 'runner' && /^PHASE_/.test(event.code ?? '') && event.code !== 'PHASE_TIMING');
+    const said = events.slice(step + 1).findLast(event => event.channel === 'build' && event.severity === 'error' && event.source);
+    return (said?.lines?.find(line => line.trim()) ?? said?.message)?.trim().slice(0, 300);
+  }
+
   function failRunning(entry, cleanupFailed, reason) {
     entry.exitCleanup = (async () => {
       entry.cleanupUncertain = cleanupFailed;
@@ -812,7 +825,7 @@ export function createSessionCoordinator({
       entry.remoteProxies = entry.remoteProxies.filter(proxy => proxy.repositoryId !== repositoryId);
       for (const proxy of closing) await proxy.stop().catch(() => {});
     };
-    for (const link of entry.linked) {
+    for (const link of entry.linked.filter(item => item.source !== 'published')) {
       const routed = await entry.openBridge(link);
       remoteUrls.push(routed);
       context.env[link.input.variable] = routed;
@@ -903,13 +916,13 @@ export function createSessionCoordinator({
         ?? (secretBridge ? await secretBridge.get('registry/default', 'TOKEN') : undefined) : undefined;
       const token = vaultToken ?? npmrc[tokenKeyFor(registry)];
       const install = await installFor(repository, proof.commitSha, projectContract, sourceRoot);
-      const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, repository.manifest, install);
+      const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, install);
       requireCondition(fingerprint.key === proof.dependencyKey, 'PREFLIGHT_STALE');
       entry.controller.signal.throwIfAborted();
       const reused = await dependenciesCached(proof.dependencyKey, root).catch(() => false);
       await phase(entry, 'PHASE_DEPENDENCIES', reused ? `Dependências com Node ${node.version} já estavam guardadas: nada a instalar.`
         : `Preparando dependências com Node ${node.version} (a primeira vez pode levar vários minutos; depois as dependências já estão guardadas).`);
-      const dependencies = await installDependencies(packageWorkspace, node, registry, repository.manifest, {
+      const dependencies = await installDependencies(packageWorkspace, node, registry, {
         install,
         // Native builds write into node_modules (Gradle outputs, plugin hooks): a private APFS clone, never the shared cache.
         mode: native ? 'native' : 'web', root, token, scopes: project.scopes, corporateCaFile: await caFile(root),
@@ -936,7 +949,7 @@ export function createSessionCoordinator({
       const launchContext = { workspace: packageWorkspace, node, source, repository, projectContract,
         env: { ...materialized.env, ...runnerVariables(intent, entry.id, proof.commitSha) } };
       if (native) return await runNative(entry, intent, { ...launchContext, runProfile });
-      for (const { remoteUrl, input } of entry.linked) launchContext.env[input.variable] = remoteUrl;
+      for (const { remoteUrl, input, source } of entry.linked) if (source !== 'published') launchContext.env[input.variable] = remoteUrl;
       await startSourceSync(entry, intent, launchContext);
       entry.hostLaunch = { intent, profile: runProfile, context: launchContext };
       const launched = await launchDevServer(entry, intent, runProfile, launchContext);
@@ -951,6 +964,12 @@ export function createSessionCoordinator({
       failOnExit(entry, launched);
       return { ...entry.state, stop: () => stop(entry.id) };
     } catch (error) {
+      // The failing tool's own error lines, so the log shows what to fix in the project, not only the Runner's sentence.
+      if (!entry.stopRequested && !entry.controller.signal.aborted && Array.isArray(error?.details?.output) && error.details.output.length) {
+        const store = sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
+        await store.append({ channel: 'build', severity: 'error', code: error.code, source: error.details.source, lines: error.details.output, ts: new Date().toISOString() })
+          .finally(() => store.close()).catch(() => {});
+      }
       // One failure, one error line: the catalog sentence (with the cause) is written when the session fails, so a code without a specific hint adds nothing here.
       if (!entry.stopRequested && !entry.controller.signal.aborted && (failureHints[error?.code] || !errorMessages[error?.code])) {
         entry.failureLogged = error?.code;
@@ -973,7 +992,8 @@ export function createSessionCoordinator({
           }
         }
         await release(entry).catch(() => { entry.cleanupUncertain = true; });
-        await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED', ...(typeof error?.details?.cause === 'string' ? { reasonDetail: error.details.cause } : {}) });
+        const cause = typeof error?.details?.cause === 'string' ? error.details.cause : await stepToolCause(entry);
+        await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED', ...(cause ? { reasonDetail: cause } : {}) });
       }
       throw error;
     }

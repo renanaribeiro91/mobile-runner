@@ -24,7 +24,7 @@ export const prerequisiteCatalog = freeze([
   entry('UNZIP_REQUIRED', 'unzip', 'unzip', 'official-download', { installUrl: 'https://infozip.sourceforge.net/UnZip.html' }, ['Instale unzip pelo gerenciador de pacotes da distribuição.'], ['linux']),
   entry('REGISTRY_ACCESS_REQUIRED', 'Download das dependências (npm)', 'registry', 'organization-action', {}, ['Peça acesso ao time responsável e informe o token em Ajustes.']),
   entry('PROJECT_NETWORK_REQUIRED', 'Rede do projeto', 'project-network', 'organization-action', {}, ['Confira a conexão com a internet. Se o registro npm do projeto fica numa rede privada (da empresa, por VPN), conecte-se a ela.']),
-  entry('CORPORATE_CA_REQUIRED', 'Certificado corporativo', 'corporate-ca', 'organization-action', {}, ['Escolha em Ajustes o certificado fornecido pela empresa.']),
+  entry('CORPORATE_CA_REQUIRED', 'Certificado corporativo', 'corporate-ca', 'organization-action', {}, ['Peça à TI para instalar neste computador o certificado da empresa.']),
   entry('FIREWALL_INCOMING_REQUIRED', 'Firewall do macOS', 'firewall', 'official-setup', { configureUrl: 'https://support.apple.com/guide/mac-help/change-firewall-settings-on-mac-mh11783/mac' }, ['Permita conexões de entrada para o Mobile Runner em Ajustes do Sistema > Rede > Firewall > Opções.'], ['darwin']),
   entry('DISK_SPACE_REQUIRED', 'Espaço em disco', 'disk', 'organization-action', {}, ['Libere espaço em Ajustes: o Runner remove só o que pode ser refeito.']),
 ]);

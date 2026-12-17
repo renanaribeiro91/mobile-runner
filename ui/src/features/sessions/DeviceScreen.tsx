@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House } from 'lucide-react';
 import { createAnnexBParser } from './annexb';
-import { errorOf, messageFor } from '../../runner-error';
+import { errorOf, messageFor, explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
 import { Hint } from '../hint';
 import { AgentMark, useAgentMark } from './AgentMark';
@@ -48,7 +48,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
     if (checking.current) return;
     checking.current = true;
     void window.runner.invoke('recording.check', { sessionId })
-      .then(() => start(stream, mimeType), error => setNotice(messageFor(errorOf(error).code)))
+      .then(() => start(stream, mimeType), error => setNotice(explain(error)))
       .finally(() => { checking.current = false; });
   }
   function start(stream: MediaStream, mimeType: string) {
@@ -65,7 +65,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
     recorder.onstop = () => {
       setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
       void written.then(() => { if (failure) throw failure; return window.runner.invoke('recording.save', { sessionId, id, extension, name }); })
-        .then(result => { setNotice(''); setSaved(result as Saved); }, error => setNotice(messageFor(errorOf(error).code)));
+        .then(result => { setNotice(''); setSaved(result as Saved); }, error => setNotice(explain(error)));
     };
     recorder.start(1000);
     setNotice(''); setRecording({ recorder, started: Date.now() });
@@ -95,7 +95,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const capture = () => {
     if (!canvas.current) return;
     setNotice('');
-    void screenshotBytes(canvas.current).then(bytes => saveFile(sessionId, 'png', `${fileName}-captura`, bytes)).then(setSaved, error => setNotice(messageFor(errorOf(error).code)));
+    void screenshotBytes(canvas.current).then(bytes => saveFile(sessionId, 'png', `${fileName}-captura`, bytes)).then(setSaved, error => setNotice(explain(error)));
   };
   const mark = useAgentMark(sessionId);
   const typed = useRef('');
@@ -199,7 +199,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
 
   const send = (input: Input) => {
     const request = input.action === 'power-off' ? window.runner.invoke('device.powerOff', { sessionId }) : window.runner.invoke('device.act', { sessionId, check: false, ...actOf(input) });
-    void request.catch(error => { const { code, reason } = errorOf(error); setNotice(reason ?? messageFor(code)); });
+    void request.catch(error => { setNotice(explain(error)); });
   };
 
   const toDevice = (event: { clientX: number; clientY: number }) => {
@@ -247,7 +247,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const hovered = useRef<{ x: number; y: number } | null>(null);
   const hoverFrame = useRef(0);
   const hoverBusy = useRef(false);
-  const failedPick = (error: unknown) => { const { code, reason } = errorOf(error); setNotice(reason ?? messageFor(code)); onPickEnd?.(); };
+  const failedPick = (error: unknown) => { setNotice(explain(error)); onPickEnd?.(); };
   function sendHover() {
     hoverFrame.current = 0;
     const point = hovered.current;

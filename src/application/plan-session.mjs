@@ -587,7 +587,7 @@ export async function planSession(input, options = {}) {
     }
     const install = await installFor(repository, evidence.commitSha, projectContract, sourceRoot);
     const identity = { runner: evidence.runnerSourceHash, sha: evidence.commitSha, packageRoot: repository.manifest.packageRoot ?? '.',
-      node: evidence.nodeVersion, registry: evidence.registry, npmConfig: repository.manifest.npmConfig ?? {} };
+      node: evidence.nodeVersion, registry: evidence.registry };
     const fingerprint = await withDependencyKeyCache(root, identity, async () => {
       const parent = await ownedPath(root, 'preflight');
       await mkdir(parent, { recursive: true, mode: 0o700 });
@@ -598,7 +598,7 @@ export async function planSession(input, options = {}) {
         requireCondition(staged?.sha === evidence.commitSha && staged.destination === workspace, 'PREFLIGHT_STALE');
         const packageWorkspace = repository.manifest.packageRoot && repository.manifest.packageRoot !== '.'
           ? await ownedPath(workspace, repository.manifest.packageRoot, { existing: true }) : workspace;
-        return await fingerprintDependencies(packageWorkspace, evidence.nodeVersion, evidence.registry, repository.manifest, install);
+        return await fingerprintDependencies(packageWorkspace, evidence.nodeVersion, evidence.registry, install);
       } finally {
         await rm(temporary, { recursive: true, force: true });
       }

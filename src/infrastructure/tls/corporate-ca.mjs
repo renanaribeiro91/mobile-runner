@@ -4,11 +4,10 @@ import { X509Certificate, createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { rootCertificates } from 'node:tls';
+import { connect, rootCertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import { dataDir } from '../paths.mjs';
 import { resolveBinary } from '../process/resolve-binary.mjs';
-import { getSettings } from '../settings.mjs';
 
 const BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
 const MAC_KEYCHAINS = ['/Library/Keychains/System.keychain', path.join(os.homedir(), 'Library/Keychains/login.keychain-db')];
@@ -53,19 +52,18 @@ async function systemAuthorities({ platform, exec, resolve, keychains, bundles, 
 }
 
 /**
- * One PEM file with every authority this computer trusts: the public ones, the ones installed in the system
- * (macOS keychains, Windows certificate store, Linux bundle) and the file the person chose. Tools that replace
- * their list (npm cafile, Ruby) stay complete; nothing turns TLS verification off.
- * @param {{ platform?: string, exec?: (file: string, args: string[]) => Promise<{ stdout: string }>, resolve?: typeof resolveBinary, keychains?: string[], bundles?: string[], chosen?: string | null, root?: string, now?: number }} [options]
+ * One PEM file with every authority this computer trusts: the public ones and the ones installed in the system
+ * (macOS keychains, Windows certificate store, Linux bundle). Tools that replace their list (npm cafile, Ruby) stay
+ * complete; nothing turns TLS verification off. What the computer trusts is the computer's: the Runner only reads it.
+ * @param {{ platform?: string, exec?: (file: string, args: string[]) => Promise<{ stdout: string }>, resolve?: typeof resolveBinary, keychains?: string[], bundles?: string[], root?: string, now?: number }} [options]
  * @returns {Promise<string | null>}
  */
-export async function trustBundle({ platform = process.platform, exec = defaultExec, resolve = resolveBinary, keychains = MAC_KEYCHAINS, bundles = LINUX_BUNDLES, chosen = null, root = dataDir, now = Date.now() } = {}) {
+export async function trustBundle({ platform = process.platform, exec = defaultExec, resolve = resolveBinary, keychains = MAC_KEYCHAINS, bundles = LINUX_BUNDLES, root = dataDir, now = Date.now() } = {}) {
   const system = await systemAuthorities({ platform, exec, resolve, keychains, bundles, now });
-  const picked = chosen ? await stat(chosen).catch(() => null) : null;
-  const key = createHash('sha256').update(JSON.stringify([process.versions.node, system.key, chosen, picked?.size, picked?.mtimeMs])).digest('hex');
+  const key = createHash('sha256').update(JSON.stringify([process.versions.node, system.key])).digest('hex');
   const dir = path.join(root, 'certs'), file = path.join(dir, 'trust.pem'), marker = path.join(dir, 'trust.key');
   if (await readFile(marker, 'utf8').catch(() => null) === key) return await stat(file).then(() => file, () => null);
-  const local = authorityPem(`${await system.read()}\n${picked && chosen ? await readFile(chosen, 'utf8').catch(() => '') : ''}`);
+  const local = authorityPem(await system.read());
   await mkdir(dir, { recursive: true, mode: 0o700 });
   if (local) {
     // Two sessions starting together both build this file: each writes its own copy and renames it over, never the other's.
@@ -79,5 +77,50 @@ export async function trustBundle({ platform = process.platform, exec = defaultE
 
 /** The certificate file every download and npm call uses, kept in the Runner's data folder. */
 export async function caFile(root = dataDir) {
-  return await trustBundle({ chosen: (await getSettings(root)).corporateCaFile, root }) ?? undefined;
+  return await trustBundle({ root }) ?? undefined;
+}
+
+/** The chain a server presents, read without trusting it; empty when the server is not reachable directly (a proxy in between). */
+function presentedChain(host, timeoutMs = 4000) {
+  return new Promise(resolve => {
+    const socket = connect({ host, port: 443, servername: host, rejectUnauthorized: false, timeout: timeoutMs }, () => {
+      const chain = [];
+      for (let link = socket.getPeerCertificate(true); link?.raw && !chain.some(item => item.raw.equals(link.raw)); link = link.issuerCertificate) chain.push(link);
+      socket.destroy();
+      resolve(chain.map(link => new X509Certificate(link.raw)));
+    });
+    socket.once('timeout', () => { socket.destroy(); resolve([]); });
+    socket.once('error', () => resolve([]));
+  });
+}
+
+const commonName = name => /(?:^|\n)CN=([^\n]+)/.exec(name)?.[1] ?? name.replace(/\n/g, ', ');
+
+/**
+ * The authority this computer lacks for a server whose certificate it does not recognize: the first link of the chain that
+ * neither the server sends nor the computer has valid, with the date the newest installed copy expired when only expired ones exist.
+ * null when the server cannot be read directly or the chain turns out complete.
+ * @param {string} host
+ * @param {{ platform?: string, exec?: (file: string, args: string[]) => Promise<{ stdout: string }>, resolve?: typeof resolveBinary, keychains?: string[], bundles?: string[], presented?: (host: string) => Promise<X509Certificate[]>, now?: number }} [options]
+ * @returns {Promise<{ name: string, expiredAt?: string } | null>}
+ */
+export async function missingAuthority(host, { platform = process.platform, exec = defaultExec, resolve = resolveBinary, keychains = MAC_KEYCHAINS, bundles = LINUX_BUNDLES, presented = presentedChain, now = Date.now() } = {}) {
+  const sent = await presented(host).catch(() => []);
+  if (!sent.length) return null;
+  const system = await systemAuthorities({ platform, exec, resolve, keychains, bundles, now });
+  // An authority the computer trusts ends the chain, root or not: tools accept a trusted intermediate as the anchor.
+  const trusted = [...((await system.read()).match(BLOCK) ?? []), ...rootCertificates].flatMap(pem => { try { return [new X509Certificate(pem)]; } catch { return []; } });
+  const valid = certificate => Date.parse(certificate.validFrom) <= now && now <= Date.parse(certificate.validTo);
+  let current = sent[0];
+  for (let depth = 0; depth < 8; depth++) {
+    const copies = trusted.filter(certificate => certificate.subject === current.issuer);
+    if (copies.some(valid)) return null;
+    const sentNext = sent.find(certificate => certificate.subject === current.issuer && valid(certificate) && certificate !== current);
+    if (!sentNext || current.issuer === current.subject) {
+      const expired = copies.map(certificate => Date.parse(certificate.validTo)).filter(time => time < now).sort((a, b) => a - b).at(-1);
+      return { name: commonName(current.issuer), ...(expired ? { expiredAt: new Date(expired).toISOString() } : {}) };
+    }
+    current = sentNext;
+  }
+  return null;
 }

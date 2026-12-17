@@ -28,14 +28,14 @@ test('o item pendente do download das dependências abre a seção e foca o camp
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test('o item pendente do certificado da empresa abre a seção e foca o campo do certificado', async () => {
+test('o item pendente do certificado da empresa diz qual certificado falta e quem instala, sem campo no Runner', async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-prereq-ca-')));
   const core = path.join(directory, 'core.mjs');
   await writeFile(core, `process.parentPort.on('message', ({ data: { id, channel } }) => {
     const answers = {
       'doctor.run': { prerequisites: [
         { id: 'git', status: 'ok', message: 'Git encontrado.' },
-        { id: 'corporate-ca', status: 'warn', message: 'O arquivo de certificado escolhido não foi encontrado.', action: 'Escolha o certificado em Ajustes.' }] },
+        { id: 'corporate-ca', status: 'warn', message: 'registry.example.com usa um certificado emitido por “Empresa CA”, que este computador não reconhece.', action: 'Peça à TI para instalar o certificado “Empresa CA” neste computador e verifique de novo.' }] },
       'catalog.list': [], 'settings.get': { corporateCaFile: null },
       'prerequisites.catalog': { prerequisites: [] } };
     if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
@@ -45,8 +45,9 @@ test('o item pendente do certificado da empresa abre a seção e foca o campo do
   try {
     const page = await app.firstWindow();
     await page.getByRole('button', { name: /^Ajustes/ }).click();
-    await page.getByRole('button', { name: 'Informar certificado' }).click();
-    await expect(page.locator('#registry-ca')).toBeFocused();
+    await expect(page.getByText('registry.example.com usa um certificado emitido por “Empresa CA”, que este computador não reconhece.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Informar certificado' })).toHaveCount(0);
+    await expect(page.locator('#certificate-title')).toHaveCount(0);
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

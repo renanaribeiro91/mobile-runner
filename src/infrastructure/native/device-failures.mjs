@@ -1,5 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../domain/errors.mjs';
+import { toolFailure } from '../process/tool-failure.mjs';
 
 const textOf = error => `${error?.stderr ?? ''}\n${error?.stdout ?? ''}\n${error?.message ?? ''}`;
 
@@ -17,7 +18,7 @@ export function androidInstallFailure(error, profile) {
   if (/INSTALL_FAILED_VERSION_DOWNGRADE/i.test(text)) return new RunnerError('ANDROID_INSTALL_DOWNGRADE');
   if (/INSTALL_FAILED_NO_MATCHING_ABIS/i.test(text)) return new RunnerError('ANDROID_INSTALL_NO_COMPATIBLE_ABI');
   if (/INSTALL_FAILED_INSUFFICIENT_STORAGE/i.test(text)) return new RunnerError('DEVICE_STORAGE_FULL');
-  return new RunnerError('APP_INSTALL_FAILED');
+  return toolFailure('APP_INSTALL_FAILED', error, 'Instalar o app');
 }
 
 /** The work profile refuses `install --user <id>` from the shell while the same app goes in for the owner: it is then added to the profile with `install-existing`. */

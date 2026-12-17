@@ -1,4 +1,5 @@
 import { constants, existsSync } from 'node:fs';
+import { toolFailure } from './process/tool-failure.mjs';
 import { access, chmod, cp, lstat, mkdir, readdir, mkdtemp, open, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { execFile, spawn } from './process/child.mjs';
 import { randomUUID } from 'node:crypto';
@@ -91,8 +92,7 @@ async function installArchive({ url, expectedHex, algorithm = 'sha256', root, en
     const handle = await takeToolchainLock(lockFile);
     try { await place(path.join(extracted, entry)); } finally { await releaseToolchainLock(handle, lockFile); }
   } catch (error) {
-    if (error instanceof RunnerError) throw error;
-    throw new RunnerError('TOOLCHAIN_INSTALL_FAILED');
+    throw toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Instalar ferramenta');
   } finally {
     await unlink(archive).catch(error => { if (error.code !== 'ENOENT') throw error; });
     if (extracted) await rm(extracted, { recursive: true, force: true });
@@ -269,12 +269,12 @@ async function runInstaller(binary, args, { env, signal, onProgress, step, answe
     child.stdin?.on('error', () => {});
     if (answers) child.stdin.end(answers);
     if (watch) { if (totalBytes) percent = 0; report(); }
-    child.once('error', error => { stop(); reject(signal?.aborted ? cancelledOr(error, signal) : new RunnerError('TOOLCHAIN_INSTALL_FAILED')); });
+    child.once('error', error => { stop(); reject(signal?.aborted ? cancelledOr(error, signal) : toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Instalar ferramenta')); });
     child.once('close', code => {
       stop();
       if (code === 0) resolve();
       else if (idled) reject(new RunnerError('TOOLCHAIN_DOWNLOAD_INTERRUPTED'));
-      else if (!DOWNLOAD_BLOCKED.test(tail)) reject(new RunnerError('TOOLCHAIN_INSTALL_FAILED'));
+      else if (!DOWNLOAD_BLOCKED.test(tail)) reject(toolFailure('TOOLCHAIN_INSTALL_FAILED', { stderr: tail }, 'Instalar ferramenta'));
       else reject(new RunnerError(proxyCredentialsIgnored({ ...process.env, ...env }) ? 'TOOLCHAIN_PROXY_CREDENTIALS' : 'TOOLCHAIN_DOWNLOAD_BLOCKED'));
     });
   });
@@ -405,7 +405,7 @@ export async function installAndroidEmulator({ acceptLicenses, apiLevel = 36, ..
   const avdmanager = path.join(path.dirname(sdkmanager), platform === 'win32' ? 'avdmanager.bat' : 'avdmanager');
   const emulator = path.join(sdk, 'emulator', platform === 'win32' ? 'emulator.exe' : 'emulator');
   const avds = () => exec(emulator, ['-list-avds'], { timeout: 60000, signal: options.signal, env: emulatorEnv(sdk, platform) })
-    .then(({ stdout }) => stdout.split(/\r?\n/).map(line => line.trim()), error => { throw options.signal?.aborted ? cancelledOr(error, options.signal) : new RunnerError('TOOLCHAIN_INSTALL_FAILED'); });
+    .then(({ stdout }) => stdout.split(/\r?\n/).map(line => line.trim()), error => { throw options.signal?.aborted ? cancelledOr(error, options.signal) : toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Emulador Android'); });
   try { options.onProgress?.({ step: 'emulator' }); } catch {}
   const sized = async packages => ({ totalBytes: await downloadTotal(packages, { ...options, platform, arch: options.arch }, sdk) });
   // The small emulator package comes first: with no acceleration the large system image is never downloaded.
@@ -457,7 +457,7 @@ export async function installGit(options = {}) {
   try { options.onProgress?.({ step: 'system-installer' }); } catch {}
   await exec(xcodeSelect, ['--install'], { timeout: 30000, signal: options.signal, env }).catch(error => {
     if (options.signal?.aborted) throw cancelledOr(error, options.signal);
-    if (!/already (?:requested|installed)|install requested/i.test(`${error.stderr ?? ''}${error.stdout ?? ''}`)) throw new RunnerError('TOOLCHAIN_INSTALL_FAILED');
+    if (!/already (?:requested|installed)|install requested/i.test(`${error.stderr ?? ''}${error.stdout ?? ''}`)) throw toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Ferramentas de linha de comando');
   });
   return { id: 'git', pending: true };
 }
@@ -521,7 +521,7 @@ export async function installCocoaPods({ version = COCOAPODS_VERSION, ...options
     await rm(home, { recursive: true, force: true });
     if (options.signal?.aborted) throw cancelledOr(error, options.signal);
     if (error?.idle || error?.ceiling) throw new RunnerError('TOOLCHAIN_DOWNLOAD_INTERRUPTED');
-    throw error instanceof RunnerError ? error : new RunnerError(/SSL|certificate|Could not (?:fetch|reach|resolve)|Errno::|getaddrinfo|timed out|Net::/i.test(`${error.stderr ?? ''}`) ? 'TOOLCHAIN_DOWNLOAD_BLOCKED' : 'TOOLCHAIN_INSTALL_FAILED');
+    throw toolFailure(/SSL|certificate|Could not (?:fetch|reach|resolve)|Errno::|getaddrinfo|timed out|Net::/i.test(`${error.stderr ?? ''}`) ? 'TOOLCHAIN_DOWNLOAD_BLOCKED' : 'TOOLCHAIN_INSTALL_FAILED', error, 'CocoaPods');
   }
   done(options);
   return { id: 'cocoapods', home };

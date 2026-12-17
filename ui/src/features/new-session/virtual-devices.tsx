@@ -4,7 +4,7 @@ import { ConfirmDialog } from '../confirm';
 import { iconSize } from '../icons';
 import { InstallTool, targetFor, type Installer } from '../install-tool';
 import { Skeleton } from '../skeleton';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 
 type Platform = 'android' | 'ios';
 type Model = { id: string; name: string; family: string; size?: string; systems?: string[] };
@@ -32,7 +32,7 @@ export function CreateDevice({ platform, installer, onCreated }: { platform: Pla
   async function read() {
     setChoices(null); setFailure('');
     try { setChoices(await call<Choices>('devices.models', { platform })); }
-    catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    catch (error) { setFailure(explain(error)); }
   }
 // biome-ignore lint/correctness/useExhaustiveDependencies: lê de novo ao abrir, ao trocar de plataforma e quando a instalação do que faltava termina.
   useEffect(() => { if (open) void read(); }, [open, platform, needStatus]);
@@ -49,7 +49,7 @@ export function CreateDevice({ platform, installer, onCreated }: { platform: Pla
       const device = await call<CreatedDevice>('devices.create', { platform, model: picked.id, system: chosenSystem.id });
       onCreated(device, { select: visible.current });
       setOpen(false);
-    } catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    } catch (error) { setFailure(explain(error)); }
     finally { busy.current = false; setCreating(false); }
   }
 
@@ -87,7 +87,7 @@ export function DeleteDevice({ platform, device, onDeleted }: { platform: Platfo
     if (busy.current) return;
     busy.current = true; setAsking(false); setFailure('');
     try { await call('devices.delete', { platform, device: device.id }); onDeleted(); }
-    catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    catch (error) { setFailure(explain(error)); }
     finally { busy.current = false; }
   }
   return <>

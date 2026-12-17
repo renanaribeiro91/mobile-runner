@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, Circle, RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { clock } from './DeviceScreen';
 import { SavedNotice, useSaved, type Saved } from './saved-file';
 
@@ -35,7 +35,7 @@ export function NavigationBar({ sessionId, web = false }: { sessionId: string; w
   async function go(action: 'back' | 'forward' | 'reload' | 'go', url?: string) {
     setBusy(true); setProblem('');
     try { await window.runner.invoke('session.navigate', { sessionId, action, ...(url ? { url } : {}) }); setEditing(false); }
-    catch (failure) { const error = errorOf(failure); setProblem(error.reason ?? messageFor(error.code)); }
+    catch (failure) { setProblem(explain(failure)); }
     finally { setBusy(false); void read(); }
   }
   const isPage = page?.webview === true;
@@ -68,7 +68,7 @@ function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (tex
   }, [since]);
   // Leaving the session ends its recording, keeping what was captured.
   useEffect(() => () => { if (recordingRef.current) void window.runner.invoke('session.record', { sessionId, action: 'stop' }).catch(() => {}); }, [sessionId]);
-  const run = (work: () => Promise<void>) => { setBusy(true); onProblem(''); void work().catch(error => onProblem(messageFor(errorOf(error).code))).finally(() => setBusy(false)); };
+  const run = (work: () => Promise<void>) => { setBusy(true); onProblem(''); void work().catch(error => onProblem(explain(error))).finally(() => setBusy(false)); };
   const capture = () => run(async () => { const result = await window.runner.invoke('session.capture', { sessionId }) as { file: string }; setSaved(savedAt(result.file)); });
   const toggle = () => run(async () => {
     if (since === null) { await window.runner.invoke('session.record', { sessionId, action: 'start' }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }

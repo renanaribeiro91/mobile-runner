@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../confirm';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../src/domain/disk-groups.mjs';
 
 type Request = { sessionId?: string; id: string; op: string; app?: string; device?: string; groups?: string[]; sessions?: string[]; count?: number; port?: number; program?: string; project?: string; version?: string };
@@ -49,7 +49,7 @@ export function AgentApproval() {
     setAnswering(true);
     try { await window.runner.invoke('device.approve', { ...(request.sessionId ? { sessionId: request.sessionId } : {}), id: request.id, allow }); setProblem(''); setQueue(current => current.slice(1)); }
     catch (error) {
-      if (allow) setProblem(messageFor(errorOf(error).code));
+      if (allow) setProblem(explain(error));
       else setQueue(current => current.slice(1));
     }
     finally { setAnswering(false); }

@@ -31,7 +31,7 @@ validators['secrets.status'] = ajv.compile({ oneOf: [
   { type: 'object', required: ['scope'], properties: { scope: { type: 'string', maxLength: 128 } }, additionalProperties: false },
   { type: 'object', required: ['repositoryId', 'stage', 'platform', 'variant'], properties: { repositoryId: { type: 'string', maxLength: 128 }, stage: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,30}$' }, platform: { enum: ['web', 'android', 'ios'] }, variant: { type: 'string', maxLength: 128 } }, additionalProperties: false },
 ] });
-validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, corporateCaFile: { type: ['string', 'null'], maxLength: 4096 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' } }, additionalProperties: false });
+validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' } }, additionalProperties: false });
 validators['settings.get'] = ajv.compile({ type: 'object', properties: { signingTeams: { type: 'boolean' } }, additionalProperties: false });
 
 const sessionId = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS, type Control, type Row } from '../../../../src/domain/environment-panel.mjs';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
 import { ViewportBar } from './ViewportBar';
 
@@ -63,7 +63,7 @@ export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId:
     const deadline = new Promise<never>((_resolve, reject) => { late = setTimeout(() => reject(new Error('DEADLINE')), READ_DEADLINE_MS); });
     return Promise.race([window.runner.invoke('device.capabilities', { sessionId, open: true }), deadline]).then(
       value => { if (mine !== reads.current) return; const read = (value as { operations?: Changes }).operations ?? {}; lastRead.set(sessionId, read); setChanges(read); },
-      failure => { if (mine !== reads.current) return; if (failure instanceof Error && failure.message === 'DEADLINE') setProblem('O aparelho demorou a responder. Tente de novo; se continuar, confira se ele está ligado e desbloqueado.'); else { const error = errorOf(failure); setProblem(error.reason ?? messageFor(error.code)); } },
+      failure => { if (mine !== reads.current) return; if (failure instanceof Error && failure.message === 'DEADLINE') setProblem('O aparelho demorou a responder. Tente de novo; se continuar, confira se ele está ligado e desbloqueado.'); else setProblem(explain(failure)); },
     ).finally(() => clearTimeout(late));
   }, [sessionId]);
   // Opening the tab reads the device again.
@@ -79,7 +79,7 @@ export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId:
       for (const item of control.ops) await window.runner.invoke('device.operate', { sessionId, kind: item.kind, op: item.op, ...(item.params || extra || numbers ? { params: { ...item.params, ...extra, ...numbers } } : {}) });
       setDone(said);
       return true;
-    } catch (failure) { const error = errorOf(failure); setProblem(error.reason ?? messageFor(error.code)); return false; }
+    } catch (failure) { setProblem(explain(failure)); return false; }
     finally { setBusy(''); }
   }
   const pick = (control: Control, row?: Row) => {

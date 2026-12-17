@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { toolFailure } from '../process/tool-failure.mjs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -63,7 +64,7 @@ async function androidChoices(tools) {
     for (const system of parseSystemImages(await tools.images(sdk, abi), abi)) if (!systems.has(system.id)) systems.set(system.id, { ...system, sdk });
   }
   if (!systems.size) return { models: [], systems: [], need: 'android-emulator' };
-  const listing = await deviceProfiles(tools, manager).catch(error => { throw error instanceof RunnerError ? error : new RunnerError('DEVICE_MODELS_FAILED'); });
+  const listing = await deviceProfiles(tools, manager).catch(error => { throw toolFailure('DEVICE_MODELS_FAILED', error, 'Modelos de aparelho'); });
   const models = parseAvdModels(listing).map(model => ({ ...model, systems: [...systems.keys()] }));
   return { models, systems: [...systems.values()].sort((a, b) => Number(b.api) - Number(a.api) || a.tag.localeCompare(b.tag)), manager };
 }
@@ -115,7 +116,7 @@ export async function createVirtualDevice(platform, { model, system }, tools = r
     requireCondition(picked && runtime && picked.systems.includes(runtime.id), 'DEVICE_MODEL_INVALID');
     const listing = JSON.parse(await tools.simctl(['list', 'devices', '--json']));
     const name = simulatorDeviceName(picked.name, (listing.devices?.[runtime.id] ?? []).map(device => device.name));
-    const id = (await tools.simctl(['create', name, picked.id, runtime.id]).catch(() => { throw new RunnerError('DEVICE_CREATE_FAILED'); })).trim();
+    const id = (await tools.simctl(['create', name, picked.id, runtime.id]).catch(error => { throw toolFailure('DEVICE_CREATE_FAILED', error, 'Criar aparelho'); })).trim();
     requireCondition(udid.test(id), 'DEVICE_CREATE_FAILED');
     return { id, name };
   }
@@ -125,7 +126,7 @@ export async function createVirtualDevice(platform, { model, system }, tools = r
   const name = androidDeviceName({ model: picked.id, api: image.api, tag: image.tag }, await tools.avdNames(choices.manager));
   // The image's own SDK holds it; avdmanager looks for it there.
   const sdk = tools.hasTool(image.sdk, 'avdmanager') ? image.sdk : choices.manager;
-  await tools.avdmanager(sdk, ['create', 'avd', '--name', name, '--package', image.id, '--device', picked.id], 'no\n').catch(() => { throw new RunnerError('DEVICE_CREATE_FAILED'); });
+  await tools.avdmanager(sdk, ['create', 'avd', '--name', name, '--package', image.id, '--device', picked.id], 'no\n').catch(error => { throw toolFailure('DEVICE_CREATE_FAILED', error, 'Criar aparelho'); });
   requireCondition((await tools.avdNames(choices.manager)).includes(name), 'DEVICE_CREATE_FAILED');
   return { id: `avd:${name}`, name };
 }
@@ -139,7 +140,7 @@ export async function deleteVirtualDevice(platform, id, tools = realTools) {
     requireCondition(found, 'DEVICE_UNREACHABLE');
     requireCondition(isCreatedSimulator(found.name), 'DEVICE_NOT_OWN');
     requireCondition(found.state === 'Shutdown', 'DEVICE_IN_USE');
-    await tools.simctl(['delete', id]).catch(() => { throw new RunnerError('DEVICE_DELETE_FAILED'); });
+    await tools.simctl(['delete', id]).catch(error => { throw toolFailure('DEVICE_DELETE_FAILED', error, 'Apagar aparelho'); });
     return { id };
   }
   const name = id.startsWith('avd:') ? id.slice(4) : '';
@@ -148,7 +149,7 @@ export async function deleteVirtualDevice(platform, id, tools = realTools) {
   requireCondition(manager, 'TOOLCHAIN_MISSING', { tool: 'avdmanager' });
   requireCondition((await tools.avdNames(manager)).includes(name), 'DEVICE_UNREACHABLE');
   requireCondition(!(await tools.avdRunning(name)), 'DEVICE_IN_USE');
-  await tools.avdmanager(manager, ['delete', 'avd', '--name', name]).catch(() => { throw new RunnerError('DEVICE_DELETE_FAILED'); });
+  await tools.avdmanager(manager, ['delete', 'avd', '--name', name]).catch(error => { throw toolFailure('DEVICE_DELETE_FAILED', error, 'Apagar aparelho'); });
   requireCondition(!(await tools.avdNames(manager)).includes(name), 'DEVICE_DELETE_FAILED');
   return { id };
 }

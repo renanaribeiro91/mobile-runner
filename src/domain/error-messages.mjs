@@ -331,7 +331,7 @@ export const errorMessages = {
   REMOTE_VERSION_REQUIRED: "Falta a versão do outro projeto, ou ela é inválida. Informe a versão como aparece no endereço.",
   DNS_FAILURE: "Não foi possível encontrar o endereço do outro projeto. Confira o endereço e a internet e, se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela.",
   CONNECTION_REFUSED: "O outro projeto recusou a conexão. Confira se ele está no ar.",
-  TLS_FAILURE: "O certificado do outro projeto não é confiável ou expirou. Informe o certificado da empresa em Ajustes ou peça a renovação.",
+  TLS_FAILURE: "O certificado do outro projeto não é confiável ou expirou. Peça à TI para instalar o certificado da empresa neste computador ou para renovar o do servidor.",
   GATEWAY_ORIGIN_INVALID: "Uma origem permitida é inválida. Use apenas endereços locais, como http://localhost.",
   ENDPOINT_AUDIENCE_INVALID: "O destino do endereço (aparelho, emulador ou rede) é inválido. Atualize o Runner; se repetir, reporte o problema.",
   ENDPOINT_LAN_UNAVAILABLE: "Não há endereço de rede local disponível para o aparelho acessar este computador. Conecte este computador à mesma rede do aparelho.",

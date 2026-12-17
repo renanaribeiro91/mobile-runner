@@ -182,7 +182,7 @@ export async function sessionIntent(options) {
     // <projeto>[@<ref>]: sem @ é a pasta do projeto.
     ...(options.link ? { links: options.link.map(text => { const [repositoryId, ...ref] = text.split('@'); return ref.length ? { repositoryId, sourceMode: 'ref', ref: ref.join('@') } : { repositoryId, sourceMode: 'local' }; }) } : {}) };
 }
-export async function execute(command, options, { signal, onEvent } = {}) {
+export async function execute(command, options, { signal, onEvent, secretBridge } = {}) {
   if (options.install !== undefined) { requireCondition(command === 'doctor', 'ARGUMENT_INVALID'); return installNodeFromCli(options, { signal }); }
   if (command === 'cache.prune') return pruneCache({ groups: options.groups?.split(','), dryRun: options['dry-run'] === true, maxAgeDays: options['max-age-days'] === undefined ? null : Number(options['max-age-days']) });
   if (command === 'config.export') {
@@ -290,7 +290,7 @@ export async function execute(command, options, { signal, onEvent } = {}) {
       const source = await inspectGitSource(id, roots[id], options).catch(() => ({ status: 'UNAVAILABLE' }));
       workspaces.push({ id, gitSource: source });
     }
-    return { status: 'INSPECTED', execution: 'NOT_RUN', workspaces, prerequisites: await doctorHost(), native: await nativeCapabilities() };
+    return { status: 'INSPECTED', execution: 'NOT_RUN', workspaces, prerequisites: await doctorHost({ secretBridge }), native: await nativeCapabilities() };
   }
   throw new RunnerError('COMMAND_INVALID');
 }

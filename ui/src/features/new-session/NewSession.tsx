@@ -8,7 +8,7 @@ import { defaultStage, firstRunnable, orderedStages, stageLabel } from '../stage
 import { LongText } from '../long-text';
 import { CheckRow } from '../check-row';
 import { checkTitles, planCodes, useCatalog, type PrerequisiteLink, type RequirementsFocus } from '../prerequisites';
-import { errorOf, messageFor } from '../../runner-error';
+import { errorOf, messageFor, explain } from '../../runner-error';
 import { Hint } from '../hint';
 import { lastChoice, recall, remember, type Memory } from '../last-choice';
 import { PlanAction, planActionsOf } from '../plan-action';
@@ -341,7 +341,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
       dispatch(added ? { type: 'repository', repository: added, memory } : { type: 'catalog', repositories: loaded, memory });
       setCatalogError('');
     } catch (error) {
-      if (catalogRequestId.current === current) setCatalogError(messageFor(errorOf(error).code));
+      if (catalogRequestId.current === current) setCatalogError(explain(error));
     } finally {
       if (catalogRequestId.current === current) setLoadingCatalog(false);
     }
@@ -625,7 +625,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
         if (report?.status === 'READY' && report.planDigest && begin) await start(payload, report.planDigest, current);
       }
     } catch (err) {
-      if (requestId.current === current) dispatch({ type: 'error', message: messageFor(errorOf(err).code) });
+      if (requestId.current === current) dispatch({ type: 'error', message: explain(err) });
     } finally { if (pendingCheck.current === current) pendingCheck.current = null; }
   }
 

@@ -54,7 +54,7 @@ async function setup(t, { contract = {}, files = {}, ...overrides } = {}) {
   ID = (await addRepository(checkout, root)).id;
   intent = Object.freeze({ repositoryId: ID, stage: 'dsv', platform: 'web', variant: '', sourceMode: 'ref', ref: 'main' });
   const manifest = await loadRepositoryManifest(ID, root);
-  const key = (await dependencyKey(checkout, NODE, REGISTRY, manifest)).key;
+  const key = (await dependencyKey(checkout, NODE, REGISTRY)).key;
   const configDigest = hash('validated-materialization-fixture');
   const planDigest = computeSessionPlanDigest(intent, { commitSha, dependencyKey: key, configDigest });
   const plan = () => ({ status: 'READY', planDigest,
@@ -72,13 +72,13 @@ async function setup(t, { contract = {}, files = {}, ...overrides } = {}) {
       return { version: NODE, nodePath: '/fixture/node', npmCliPath: '/fixture/npm-cli.js' };
     },
     npmrcReader: async () => ({}), registryResolver: () => REGISTRY,
-    installDependencies: async (workspace, node, registry, selectedManifest, options) => {
+    installDependencies: async (workspace, node, registry, options) => {
       assert.equal(options.mode, 'web');
       assert.equal(options.root, root);
       assert.ok(options.signal instanceof AbortSignal);
       assert.equal(node.version, NODE);
       assert.equal(registry, REGISTRY);
-      return { key: (await dependencyKey(workspace, node.version, registry, selectedManifest)).key };
+      return { key: (await dependencyKey(workspace, node.version, registry)).key };
     },
     materializer: async ({ workspace, signal }) => {
       signal.throwIfAborted();
@@ -132,12 +132,12 @@ test('Start usa credencial e CA configuradas sem gravar o token no estado', asyn
   await setSettings({ corporateCaFile: ca, allowRegistryTlsRelaxation: false }, context.root);
   const coordinator = createSessionCoordinator({ ...context.dependencies, env: { MR_SECRET_REGISTRY_DEFAULT_TOKEN: token },
     secretBridge: { get: async () => { throw new Error('the token from the environment must take precedence'); } },
-    installDependencies: async (workspace, node, registry, manifest, options) => {
+    installDependencies: async (workspace, node, registry, options) => {
       assert.equal(options.token, token);
       assert.equal(options.corporateCaFile, path.join(context.root, 'certs', 'trust.pem'));
       assert.ok(readFileSync(options.corporateCaFile, 'utf8').includes(readFileSync(ca, 'utf8').trim()));
       assert.equal(options.allowRegistryTlsRelaxation, false);
-      return { key: (await dependencyKey(workspace, node.version, registry, manifest)).key };
+      return { key: (await dependencyKey(workspace, node.version, registry)).key };
     } });
   const started = await coordinator.start(intent, { planDigest: context.planDigest });
   assert(!await readFile(path.join(context.root, 'sessions', started.id, 'state.json'), 'utf8').then(text => text.includes(token)));
@@ -153,9 +153,9 @@ test('Start usa token do armazenamento seguro antes da credencial npmrc', async 
       assert.equal(scope, 'registry/default'); assert.equal(key, 'TOKEN'); requested = true;
       return 'SECURE-SENTINEL';
     } },
-    installDependencies: async (workspace, node, registry, manifest, options) => {
+    installDependencies: async (workspace, node, registry, options) => {
       assert.equal(options.token, 'SECURE-SENTINEL');
-      return { key: (await dependencyKey(workspace, node.version, registry, manifest)).key };
+      return { key: (await dependencyKey(workspace, node.version, registry)).key };
     } });
   const started = await coordinator.start(intent, { planDigest: context.planDigest });
   assert(requested);
@@ -336,6 +336,30 @@ test('duas sessões: parar uma mantém a outra executando', async t => {
   await coordinator.stop(second.id);
   assert.equal(coordinator.get(second.id).state, 'STOPPED');
   assert.equal(stats.released, 2);
+});
+
+test('servidor do projeto que falha sem causa própria leva como causa o erro que a ferramenta escreveu nesta etapa', async t => {
+  const context = await setup(t, { adapter: async ({ sessionRoot }) => {
+    const store = sessionLogStore({ sessionRoot, sessionId: path.basename(sessionRoot) });
+    await store.append({ channel: 'build', severity: 'error', code: 'MFE_BUILD_DIAGNOSTIC', source: 'Servidor do projeto', lines: ["✘ [ERROR] TS2304: Cannot find name 'conta'.", '', 'src/app/app.ts:3:1'], ts: new Date().toISOString() });
+    await store.close();
+    throw new RunnerError('MFE_BUILD_FAILED');
+  } });
+  await assert.rejects(context.coordinator.start(intent, { planDigest: context.planDigest, id: 'build-failed' }), { code: 'MFE_BUILD_FAILED' });
+  assert.equal(context.coordinator.get('build-failed').reasonDetail, "✘ [ERROR] TS2304: Cannot find name 'conta'.");
+});
+
+test('falha da instalação deixa no log as linhas do instalador e a causa no motivo da sessão', async t => {
+  const output = ['code ERESOLVE', 'ERESOLVE could not resolve', '', 'Could not resolve dependency:', 'peer lib-a@"^1.0.0" from lib-b@2.0.0'];
+  const context = await setup(t, { installDependencies: async () => {
+    throw new RunnerError('DEPENDENCY_INSTALL_FAILED', { source: 'Instalação das dependências', output, cause: 'ERESOLVE could not resolve' });
+  } });
+  await assert.rejects(context.coordinator.start(intent, { planDigest: context.planDigest, id: 'install-failed' }), { code: 'DEPENDENCY_INSTALL_FAILED' });
+  const session = context.coordinator.get('install-failed');
+  assert.equal(session.reason, 'DEPENDENCY_INSTALL_FAILED'); assert.equal(session.reasonDetail, 'ERESOLVE could not resolve');
+  const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'install-failed'), sessionId: 'install-failed', reader: true }).query({});
+  assert.deepEqual(events.find(event => event.channel === 'build' && event.severity === 'error')?.lines, output);
+  assert.ok(events.some(event => event.channel === 'runner' && event.severity === 'error' && event.message?.endsWith('Causa: ERESOLVE could not resolve')));
 });
 
 test('mudança da chave ou do segundo preflight interrompe antes do spawn e limpa workspace', async t => {
@@ -635,7 +659,7 @@ test('projetos ligados já rodando: cada endereço chega só na variável do seu
   await none.stop();
 });
 
-test('projeto ligado que não roda: inicia uma vez para vários apps ao mesmo tempo, entrega o endereço e falha com o nome dele quando não sobe', async t => {
+test('projeto ligado que não roda: inicia uma vez para vários apps ao mesmo tempo, entrega o endereço e, se não sobe, o app segue com o publicado e diz o motivo', async t => {
   const seen = [];
   const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
   const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
@@ -664,10 +688,14 @@ test('projeto ligado que não roda: inicia uma vez para vários apps ao mesmo te
   outcome = 'fail';
   await runningSession(context.root, provider.repositoryId, 'http://127.0.0.1:4301/remoteEntry.js', 'STOPPED');
   for (const old of await listSessions(context.root)) if (old.repositoryId === provider.repositoryId && old.state === 'RUNNING') await writeFile(path.join(context.root, 'sessions', old.id, 'session.json'), JSON.stringify({ ...old, state: 'STOPPED' }));
-  const failed = await coordinator.start(linked, { planDigest: digest, id: 'failing' }).catch(error => error);
-  assert.equal(failed.code, 'LINKED_PROVIDER_FAILED');
-  assert.match(failureMessage(failed), /Não foi possível iniciar .*first.*, que este app usa/);
-  assert.deepEqual((await stateOf(context.root, 'failing')).links.map(link => link.sessionId), ['provider'], 'a sessão do app guarda a do projeto que falhou, onde está a causa');
+  const host = await coordinator.start(linked, { planDigest: digest, id: 'failing' });
+  assert.equal(host.state, 'RUNNING', 'o app sobe mesmo sem o projeto ligado');
+  assert.equal(seen.at(-1).FIRST_URL, undefined, 'sem a variável, o app usa o endereço publicado do próprio código');
+  assert.deepEqual((await stateOf(context.root, 'failing')).links.map(link => [link.sessionId, link.source]), [['provider', 'published']], 'a sessão do app guarda a do projeto que falhou, onde está a causa');
+  const warning = (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'failing'), sessionId: 'failing', reader: true }).query({ channel: 'runner' })).find(event => event.code === 'LINKED_PROVIDER_FAILED');
+  assert.equal(warning?.severity, 'warn');
+  assert.match(warning.message, /Não foi possível iniciar .*first.*, que este app usa: A porta .* ocupada.* O app segue com .*first.* publicado/);
+  await host.stop();
 });
 
 test('projeto ligado em outra versão é outra sessão: a em execução segue, cada versão inicia uma vez e uma ref apagada falha com o nome dele', async t => {
@@ -730,7 +758,7 @@ test('app nativo ligado a vários projetos: uma ponte para cada ligação, todas
   const context = await setup(t, {
     contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } },
       requires: [{ name: 'remote:first', variable: 'FIRST_URL' }, { name: 'remote:second', variable: 'SECOND_URL' }] },
-    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
     devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [] },
     nativeBuilder: async () => { routes = await Promise.all([14301, 14302].map(up)); throw new RunnerError('NATIVE_BUILD_FAILED'); },
   });
@@ -765,7 +793,7 @@ test('Live Reload: o que a pasta tem sem commit já está na cópia quando os sc
 
 const nativeLive = (t, overrides) => setup(t, {
   contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } } },
-  installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+  installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
   devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {} },
   ...overrides,
 });
@@ -1041,7 +1069,7 @@ async function testingOnPhone(t, platform, { builder, seen = [], extra = {}, dev
   const built = [], stops = [];
   let context;
   context = await setup(t, { contract: testingContract, files: shell.files,
-    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
     reservePort: async () => ({ port: 4301, host: '127.0.0.1', release: async () => {} }),
     adapter: async args => ({ ...await settleAdapter(seen)(args), stop: async () => { stops.push(args.port); return { status: 'STOPPED' }; } }),
     nativeBuilder: async options => {
@@ -1595,7 +1623,7 @@ test('Sessão que falha ao preparar o aparelho não deixa o emulador ligado pelo
   const shut = [];
   const context = await setup(t, {
     contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } } },
-    installDependencies: async (workspace, node, registry, manifest) => ({ key: (await dependencyKey(workspace, node.version, registry, manifest)).key }),
+    installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
     devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador', booted: true }), listTargets: async () => [], shutdownTarget: async (...call) => { shut.push(call); } },
     nativeBuilder: async () => { throw new RunnerError('NATIVE_BUILD_FAILED'); },
   });

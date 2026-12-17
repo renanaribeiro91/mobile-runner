@@ -15,7 +15,7 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 <!--mac-->
 | **Para rodar no iPhone** | Xcode, CocoaPods e simulador do iPhone | CocoaPods e simulador sim; o Xcode não |
 <!--/mac-->
-| **Rede e segurança** | Acesso do projeto ao registro npm, proxy, certificado da empresa e firewall | Você informa o certificado |
+| **Rede e segurança** | Acesso do projeto ao registro npm, proxy, certificado da empresa e firewall | A TI instala o certificado no computador |
 
 ### O que cada item é
 
@@ -91,15 +91,17 @@ No Mac é o instalador da Apple, que também traz as ferramentas de linha de com
 No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). O Xcode não é instalado pelo Runner: use o botão **Ver como instalar** do item.
 <!--/mac-->
 
-### Informar o token e o certificado
+### Informar o token
 
-Use esta parte quando a empresa exige token ou certificado próprio para baixar dependências. Um **token** é uma senha de acesso gerada para você, como `npm_AbCdEf123456`, que a equipe responsável pelo download das dependências da empresa fornece. Um **certificado** é um arquivo, em geral `.pem` ou `.crt`, que a TI fornece para o computador confiar nos servidores da empresa. Os dois itens de rede também têm atalhos: **Informar token** e **Informar certificado** levam direto ao campo.
+Use esta parte quando a empresa exige token para baixar dependências. Um **token** é uma senha de acesso gerada para você, como `npm_AbCdEf123456`, que a equipe responsável pelo download das dependências da empresa fornece. O item de rede tem o atalho **Informar token**, que leva direto ao campo.
 
-1. Em **Ajustes**, abra **Download das dependências (npm)**, digite o token em **Token** e clique em **Salvar token**. Resultado esperado: o bloco some, porque o token foi encontrado.
-   - O token fica no cofre do sistema.
-   - O bloco só aparece enquanto falta token; se o seu `.npmrc` já tem o token, não é preciso informar.
-2. Se o computador não reconhece o certificado do servidor, abra **Certificado da empresa** e clique em **Escolher arquivo**, selecionando o arquivo que a TI fornece. Resultado esperado: aparecem **Certificado salvo.** e **Arquivo em uso**.
-   - **Trocar arquivo** muda o certificado e **Remover** desfaz a escolha.
+1. Em **Ajustes**, abra **Download das dependências (npm)**, digite o token em **Token** e clique em **Salvar token**. Resultado esperado: o bloco diz **Token encontrado**.
+   - O token fica no cofre do sistema; se o seu `.npmrc` já tem o token, não é preciso informar.
+   - O bloco fica sempre em **Ajustes**: para trocar um token que mudou, informe o novo em **Novo token**.
+
+### Certificado da empresa
+
+Confiar num certificado é do computador, não do Runner: a TI instala o certificado da empresa no sistema (no Mac, em **Acesso às Chaves**), e o Runner lê sozinho o que o computador confia. Ele só confere os servidores de onde os projetos cadastrados baixam dependências. Quando um deles usa um certificado que o computador não reconhece, **Ajustes** mostra a pendência com o servidor, o nome do certificado que falta e, se for o caso, quando a cópia instalada venceu. Peça à TI para instalar esse certificado e clique em **Verificar de novo**.
 
 ### Liberar espaço
 
@@ -173,7 +175,7 @@ O download das dependências (npm) recusou o acesso sem token. Em **Ajustes**, a
 
 ### O registro npm usa um certificado desconhecido
 
-Escolha o arquivo de certificado da TI em **Certificado da empresa**, em **Ajustes**.
+A pendência em **Ajustes** diz qual certificado falta. Peça à TI para instalá-lo neste computador e clique em **Verificar de novo**.
 
 ### Pendência de rede ou firewall
 

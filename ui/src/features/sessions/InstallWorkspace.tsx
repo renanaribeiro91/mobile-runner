@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Play, RotateCcw, Trash2, X } from 'lucide-react';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { messageFor, explain } from '../../runner-error';
 import { CANCELLABLE_STATES, cancelInstall, installNote, removeInstalls, startInstall, type InstallOperation } from '../installs';
 import { ConfirmDialog } from '../confirm';
 import { SessionLogs } from './SessionLogs';
@@ -34,7 +34,7 @@ export function InstallWorkspace({ operation, row, choices, pick, showAll, activ
   const running = CANCELLABLE_STATES.has(operation.state);
   async function run(action: () => Promise<unknown>) {
     setBusy(true); setFailure('');
-    try { await action(); } catch (error) { setFailure(messageFor(errorOf(error).code)); } finally { setBusy(false); }
+    try { await action(); } catch (error) { setFailure(explain(error)); } finally { setBusy(false); }
   }
   const identity = spoken(row);
   const actions = <>

@@ -69,7 +69,7 @@ const revokeShare = id => { activeShares.delete(id); shareVersions.set(id, (shar
 const restartTimes = [];
 const recordIpcFailure = (channel, startedAt, code) => console.error(`[runner-ipc] channel=${channel} durationMs=${Date.now() - startedAt} code=${code}`);
 
-const ipcError = (code, prerequisites = [], problem, reason) => new Error(JSON.stringify({ code, prerequisites, ...(typeof problem === 'string' ? { problem: problem.slice(0, 600) } : {}), ...(typeof reason === 'string' ? { reason: reason.slice(0, 300) } : {}) }));
+const ipcError = (code, prerequisites = [], problem, reason, cause) => new Error(JSON.stringify({ code, prerequisites, ...(typeof problem === 'string' ? { problem: problem.slice(0, 600) } : {}), ...(typeof reason === 'string' ? { reason: reason.slice(0, 300) } : {}), ...(typeof cause === 'string' ? { cause: cause.slice(0, 300) } : {}) }));
 const isAppUrl = url => typeof url === 'string' && url.startsWith(appBase);
 const isLoopback = url => /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\//.test(url);
 const allowedPermission = (contents, permission, details) => contents === window?.webContents &&
@@ -187,7 +187,7 @@ app.whenReady().then(async () => {
     const call = pending.get(message.id); if (!call) return;
     clearTimeout(call.timer); pending.delete(message.id);
     if (!message.ok) recordIpcFailure(call.channel, call.startedAt, message.error?.code ?? 'CORE_FAILURE');
-    message.ok ? call.resolve(message.result) : call.reject(ipcError(message.error?.code ?? 'CORE_FAILURE', message.error?.prerequisites ?? [], message.error?.problem, message.error?.reason));
+    message.ok ? call.resolve(message.result) : call.reject(ipcError(message.error?.code ?? 'CORE_FAILURE', message.error?.prerequisites ?? [], message.error?.problem, message.error?.reason, message.error?.cause));
     });
   };
   startCore(false);

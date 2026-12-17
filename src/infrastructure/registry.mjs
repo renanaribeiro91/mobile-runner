@@ -21,7 +21,9 @@ export function parseNpmrc(text) {
     const line = raw.trim();
     if (!line || line.startsWith('#') || line.startsWith(';')) continue;
     const at = line.indexOf('=');
-    if (at <= 0) continue;
+    // npm reads a bare key (`legacy-peer-deps`) as true.
+    if (at < 0) { entries[line] = 'true'; continue; }
+    if (at === 0) continue;
     entries[line.slice(0, at).trim()] = line.slice(at + 1).trim();
   }
   return entries;
@@ -88,7 +90,7 @@ export function registryTlsEnv({ registryUrl, npmrc = {}, env = process.env, cha
     return { env: {}, relaxed: false, warning: chainError && TLS_CHAIN_ERRORS.has(chainError) && !allowRelaxation ? { code: 'TLS_CHAIN_INCOMPLETE', host: new URL(registryUrl).host, relaxed: false } : null };
   }
   return { env: { npm_config_strict_ssl: 'false' }, relaxed: true, warning: { code: 'TLS_CHAIN_INCOMPLETE', host: new URL(registryUrl).host, relaxed: true,
-    fix: 'Instale a CA raiz corporativa no keychain (ou escolha o arquivo em Ajustes) ou peça à equipe de infraestrutura para publicar a cadeia completa no servidor.' } };
+    fix: 'Peça à TI para instalar neste computador o certificado da empresa ou para o servidor publicar a cadeia completa.' } };
 }
 
 const PING_CONFIG_KEYS = ['strict-ssl', 'cafile', 'ca', 'proxy', 'https-proxy', 'noproxy', 'always-auth'];

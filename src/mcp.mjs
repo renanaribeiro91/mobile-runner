@@ -83,7 +83,7 @@ function connectOnce(channel, payload, root) {
       if (end < 0) return;
       try {
         const response = JSON.parse(buffer.slice(0, end));
-        if (response.ok) finish(resolve, response.result); else finish(reject, Object.assign(new ToolError(response.error?.code ?? 'RUNNER_IO_FAILURE'), typeof (response.error?.reason ?? response.error?.problem) === 'string' ? { reason: response.error.reason ?? response.error.problem } : {}));
+        if (response.ok) finish(resolve, response.result); else finish(reject, Object.assign(new ToolError(response.error?.code ?? 'RUNNER_IO_FAILURE'), typeof (response.error?.reason ?? response.error?.problem) === 'string' ? { reason: response.error.reason ?? response.error.problem } : {}, typeof response.error?.cause === 'string' ? { cause: response.error.cause } : {}));
       } catch { finish(reject, new ToolError('RUNNER_IO_FAILURE')); }
     });
   });
@@ -678,7 +678,8 @@ function toolFailure(error) {
   const detail = String(/** @type {any} */ (error)?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
   const message = explained ?? `O Runner não conseguiu concluir a operação${detail ? ` (${detail})` : ''}. Confira com runner_status e tente de novo; se repetir, veja a causa em session_summary da sessão.`;
   const reason = typeof /** @type {any} */ (error)?.reason === 'string' ? /** @type {any} */ (error).reason : '';
-  return { isError: true, content: [{ type: 'text', text: `${known}: ${message}${reason ? ` Motivo: ${reason}` : ''}` }] };
+  const cause = typeof /** @type {any} */ (error)?.cause === 'string' ? /** @type {any} */ (error).cause : '';
+  return { isError: true, content: [{ type: 'text', text: `${known}: ${message}${reason ? ` Motivo: ${reason}` : ''}${cause ? ` Causa: ${cause}` : ''}` }] };
 }
 
 const MAX_PICKS = 3;

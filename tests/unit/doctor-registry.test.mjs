@@ -26,6 +26,11 @@ test('doctor informa uma única verificação de credencial sem expor o token', 
       assert.doesNotMatch(`${checks[0].message} ${checks[0].action}`, /npm|registro/i);
     }
   }
+  await writeFile(npmrc, '');
+  const vault = "import('./src/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost({ secretBridge: { get: async (scope, key) => scope === 'registry/default' && key === 'TOKEN' ? 'SENTINEL_TOKEN' : undefined } })).filter(x => x.id === 'registry'))))";
+  const saved = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', vault], { env, timeout: 60000 });
+  assert(!saved.stdout.includes('SENTINEL_TOKEN'));
+  assert.equal(JSON.parse(saved.stdout)[0].status, 'ok', 'o token salvo em Ajustes conta como token, igual ao do ~/.npmrc');
   const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', command], {
     env: { ...env, npm_config_registry: 'https://registry.example.test/?token=SENTINEL_TOKEN' }, timeout: 60000,
   });

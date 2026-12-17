@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { Upload } from 'lucide-react';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { messageFor, explain } from '../../runner-error';
 import { startInstall } from '../installs';
 import { watchDevices } from '../device-watch';
 import type { Installer } from '../install-tool';
@@ -81,13 +81,13 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
       if (mine !== checkId.current) return;
       setAppName(checked.name);
       if (checked.problem) setProblem(messageFor(checked.problem));
-    } catch (error) { if (mine === checkId.current) setProblem(messageFor(errorOf(error).code)); }
+    } catch (error) { if (mine === checkId.current) setProblem(explain(error)); }
     finally { if (mine === checkId.current) setChecking(false); }
   }
   async function install() {
     setProblem('');
     try { return (await startInstall({ path: file, device })).id; }
-    catch (error) { setProblem(messageFor(errorOf(error).code)); return ''; }
+    catch (error) { setProblem(explain(error)); return ''; }
   }
   return { platform, file, name: file ? baseName(file) : '', appName: appName || (file ? baseName(file) : ''), devices, device, deviceName: devices?.find(item => item.id === device)?.name ?? '', problem, listFailed, over, setOver,
     ready: Boolean(file && device && !problem && !checking), pick, drop, selectDevice, install, readDevices };

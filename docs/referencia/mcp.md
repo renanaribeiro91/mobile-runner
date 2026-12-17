@@ -63,7 +63,7 @@ Canais da janela que o agente não alcança, e por quê:
 | Canais | Motivo |
 | --- | --- |
 | `secrets.set`, `secrets.reveal`, `secrets.importEnv`, `secrets.exportEnv` | Valores de variáveis e segredos ficam fora do agente. `project_variables` mostra só o nome e se está preenchida, e a pessoa preenche na aba **Variáveis**. |
-| `settings.get`, `settings.set` | Registro npm, certificado e hosts permitidos mudam o que o Runner baixa e acessa: só a pessoa, em **Ajustes**. |
+| `settings.get`, `settings.set` | Registro npm e hosts permitidos mudam o que o Runner baixa e acessa: só a pessoa, em **Ajustes**. |
 | `agents.status`, `agents.connect`, `agents.disconnect`, `agents.access`, `agents.grant`, `agents.watch`, `agents.activity` | É a própria conexão e as permissões do Claude com o Runner: o agente não se autoriza. |
 | `device.approve` | É o sim da pessoa; não existe no socket do agente. |
 | `inspector.open`, `inspector.close`, `inspector.pause`, `inspector.pick` | Estado visual do inspetor e seleção com o ponteiro na janela; o agente usa `inspector_dom`, `inspector_sources` e as outras. |

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Monitor, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
-import { messageFor, errorOf } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { FREE, RESPONSIVE, catalog, initial, recallViewport, rememberViewport, zooms, type CustomDevice, type Preset, type ViewportChoice, type Zoom } from './viewport-memory';
 
 const groups = [...new Set(catalog.map(item => item.group))];
@@ -39,7 +39,7 @@ export function ViewportBar({ sessionId, project }: { sessionId: string; project
         await window.runner.invoke('device.viewport', { sessionId, window: 'restore', params: { ...preset, width, height, ...(next.zoom === 'fit' ? { fit: true } : { scale: Number(next.zoom) }) } });
       }
       setApplied(true); setError('');
-    } catch (failure) { setApplied(false); setError(messageFor(errorOf(failure).code)); }
+    } catch (failure) { setApplied(false); setError(explain(failure)); }
   }
 
   const pick = (id: string) => {

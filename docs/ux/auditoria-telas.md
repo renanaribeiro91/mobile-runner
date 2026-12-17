@@ -65,7 +65,7 @@ Descrição: "Peça ao Claude para rodar e investigar seus apps."
 Descrição: "Ferramentas, registro npm e espaço em disco deste computador."
 
 - "N de M prontos" e **Verificar de novo**.
-- Grupos **Para rodar no navegador**, **Para rodar no Android**, **Para rodar no iPhone** (Mac) e **Rede e segurança**. Cada item mostra estado e a ação: **Instalar Node N**, **Instalar Java**, **Instalar Android SDK**, **Instalar emulador Android**, **Instalar CocoaPods**, **Instalar Git**, **Instalar simulador do iPhone**, **Informar token**, **Informar certificado**, **Liberar espaço** ou **Ver como instalar**. A instalação mostra o andamento e **Cancelar**; Android SDK pede **Aceitar e instalar** depois de **Ler os termos completos**.
+- Grupos **Para rodar no navegador**, **Para rodar no Android**, **Para rodar no iPhone** (Mac) e **Rede e segurança**. Cada item mostra estado e a ação: **Instalar Node N**, **Instalar Java**, **Instalar Android SDK**, **Instalar emulador Android**, **Instalar CocoaPods**, **Instalar Git**, **Instalar simulador do iPhone**, **Informar token**, **Verificar de novo** (certificado da empresa, que a TI instala), **Liberar espaço** ou **Ver como instalar**. A instalação mostra o andamento e **Cancelar**; Android SDK pede **Aceitar e instalar** depois de **Ler os termos completos**.
 - Blocos recolhidos: **Download das dependências (npm)** (token no cofre do sistema), **Certificado da empresa**, **Liberar espaço** (confirmação "Não dá para desfazer.").
 
 ## 7. Ajuda

@@ -1,5 +1,6 @@
 // @ts-check
 import { resolveBinary } from './process/resolve-binary.mjs';
+import { toolFailure } from './process/tool-failure.mjs';
 import { runIdle } from './process/run-idle.mjs';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { removeTree } from './raw-fs.mjs';
@@ -24,8 +25,8 @@ export async function createWorkingCopy({ source, target, branch, idleMs = COPY_
     await inClone('fetch', '--progress', '--no-tags', source, '+refs/remotes/origin/*:refs/remotes/origin/*');
     await inClone('remote', 'set-url', '--push', 'origin', 'working-copy-push-disabled');
     await inClone('checkout', '--progress', '-B', branch, `origin/${branch}`);
-  } catch {
+  } catch (error) {
     await removeTree(target);
-    throw new RunnerError('WORKING_COPY_FAILED');
+    throw toolFailure('WORKING_COPY_FAILED', error, 'Cópia do repositório');
   }
 }

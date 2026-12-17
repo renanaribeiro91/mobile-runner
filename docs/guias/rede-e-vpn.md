@@ -94,9 +94,9 @@ O que fica no aparelho em cada modo, com e sem o Runner, está em [Live Reload e
 
 Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta só nele, não em todas as conexões do computador. O endereço leva um código secreto, e só aceita aparelhos que o abriram com esse código. O acesso termina em 12 horas ou quando a sessão para.
 
-### 4. Informar o token e o certificado da empresa
+### 4. Informar o token e conferir o certificado da empresa
 
-1. Em **Ajustes**, informe o token em **Download das dependências (npm)** e, se o computador não reconhece o certificado da empresa, escolha o arquivo em **Certificado da empresa**. Resultado esperado: a pendência de rede some sozinha, porque **Ajustes** repete a conferência a cada 20 segundos enquanto ela existe. O passo a passo está em [Ferramentas deste computador](pre-requisitos.md).
+1. Em **Ajustes**, informe o token em **Download das dependências (npm)**. Se a pendência disser que o computador não reconhece um certificado, ela diz qual: peça à TI para instalá-lo no computador. Resultado esperado: a pendência de rede some sozinha, porque **Ajustes** repete a conferência a cada 20 segundos enquanto ela existe. O passo a passo está em [Ferramentas deste computador](pre-requisitos.md).
 
 ### 5. Saber o que o Runner contorna sozinho
 

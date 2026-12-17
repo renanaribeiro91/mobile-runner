@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, ExternalLink, Plug, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { activityText, agentLabels, stateLabels, type AgentName, type AgentState } from './agent-commands';
 import { CheckRow } from '../check-row';
 import { Copiloto } from './Copiloto';
@@ -26,7 +26,7 @@ export function Agents() {
     if (document.visibilityState !== 'visible' || checking.current) return;
     checking.current = true;
     const status = window.runner.invoke('agents.status', {}).then(result => { setAgents((result as { agents: AgentState[] }).agents); setFailure(''); })
-      .catch(error => setFailure(messageFor(errorOf(error).code)));
+      .catch(error => setFailure(explain(error)));
     const activity = window.runner.invoke('agents.activity', {}).then(result => setActive((result as { active: number }).active)).catch(() => setActive(0));
     await Promise.all([status, activity]);
     checking.current = false;
@@ -45,7 +45,7 @@ export function Agents() {
     try {
       const updated = await window.runner.invoke(channel, { agent }) as AgentState;
       setAgents(previous => previous?.map(item => item.agent === agent ? updated : item) ?? null);
-    } catch (error) { setFailures(previous => ({ ...previous, [agent]: messageFor(errorOf(error).code) })); }
+    } catch (error) { setFailures(previous => ({ ...previous, [agent]: explain(error) })); }
     finally { setBusy(null); }
   }
 
@@ -82,7 +82,7 @@ export function Agents() {
   }, [loadAccess]);
   async function grant(id: string) {
     setGranting(id); setGrantFailure(null);
-    try { await window.runner.invoke('agents.grant', { id }); } catch (error) { setGrantFailure({ id, message: messageFor(errorOf(error).code) }); }
+    try { await window.runner.invoke('agents.grant', { id }); } catch (error) { setGrantFailure({ id, message: explain(error) }); }
     finally { setGranting(''); loadAccess(); }
   }
 

@@ -1,7 +1,7 @@
 import { PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Disclosure } from '../disclosure';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 
 type Team = { id: string; name?: string };
 const labelOf = (team: Team) => team.name ? `${team.name} (${team.id})` : team.id;
@@ -36,7 +36,7 @@ export function SigningTeam() {
     try {
       await window.runner.invoke('settings.set', { iosSigningTeam: team || null });
       setChosen(team); setVanished(''); setNote({ text: 'Equipe salva. Vale para as próximas sessões em iPhone.', failed: false });
-    } catch (error) { setNote({ text: messageFor(errorOf(error).code), failed: true }); }
+    } catch (error) { setNote({ text: explain(error), failed: true }); }
     finally { setSaving(false); }
   }
 

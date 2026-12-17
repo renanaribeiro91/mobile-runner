@@ -22,13 +22,13 @@ for (const [manager, version, lockfile] of [['pnpm', '10.34.9', 'pnpm-lock.yaml'
       return path.join(workspace, 'apps/web');
     };
     const first = await session('one');
-    const installed = await ensureDependencies(first, node, REGISTRY, {}, { root, mode: 'web', install });
+    const installed = await ensureDependencies(first, node, REGISTRY, { root, mode: 'web', install });
     assert.equal(installed.lockfileAbsent, false);
     assert.equal(execFileSync(process.execPath, ['-e', "console.log(require('is-number')(5))"], { cwd: first, encoding: 'utf8' }).trim(), 'true');
     const second = await session('two');
-    const reused = await ensureDependencies(second, node, REGISTRY, {}, { root, mode: 'web', install });
+    const reused = await ensureDependencies(second, node, REGISTRY, { root, mode: 'web', install });
     assert.equal(reused.key, installed.key);
-    assert.equal(reused.key, (await dependencyKey(second, node.version, REGISTRY, {}, install)).key);
+    assert.equal(reused.key, (await dependencyKey(second, node.version, REGISTRY, install)).key);
     assert.deepEqual((await readdir(path.join(root, 'runtimes/package-managers'))).filter(name => !name.includes('.tmp-')), [`${manager}@${version}`]);
     assert.equal(execFileSync(process.execPath, ['-e', "console.log(require('is-number')(5))"], { cwd: second, encoding: 'utf8' }).trim(), 'true');
   });

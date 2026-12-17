@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, Cookie, Database, HardDrive, Play, RotateCw, Table2, Timer } from 'lucide-react';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { DataTree, holdsData } from './ValueTree';
 
@@ -28,7 +28,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
   const [problem, setProblem] = useState<TabProblem | null>(null);
   const [reads, setReads] = useState(0);
   const call = useCallback((payload: Record<string, unknown>) => window.runner.invoke('inspector.storage', { sessionId, ...payload }) as Promise<any>, [sessionId]);
-  const reasonOf = (failure: unknown) => { const error = errorOf(failure); return error.reason ?? messageFor(error.code); };
+  const reasonOf = (failure: unknown) => explain(failure);
 
   useEffect(() => {
     for (const [kind] of groups) call({ kind, action: 'databases' }).then(

@@ -487,7 +487,7 @@ function failureOf(error) {
   const code = typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{2,100}$/.test(error.code)
     ? error.code : 'RUNNER_IO_FAILURE';
   const prerequisites = Array.isArray(error.details?.prerequisites) ? error.details.prerequisites.map(item => item.code).filter(value => /^[A-Z][A-Z0-9_]{2,79}$/.test(value)) : [];
-  return { code, ...(typeof error.details?.reason === 'string' ? { reason: error.details.reason.slice(0, 300) } : {}), ...(prerequisites.length ? { prerequisites } : {}), ...(code === 'PROJECT_CONTRACT_INVALID' && error.details?.problem ? { problem: contractProblemText(error.details) } : {}) };
+  return { code, ...(typeof error.details?.reason === 'string' ? { reason: error.details.reason.slice(0, 300) } : {}), ...(typeof error.details?.cause === 'string' ? { cause: error.details.cause.slice(0, 300) } : {}), ...(prerequisites.length ? { prerequisites } : {}), ...(code === 'PROJECT_CONTRACT_INVALID' && error.details?.problem ? { problem: contractProblemText(error.details) } : {}) };
 }
 
 // The terminal's own environment is read in the background once, so the first build or fetch finds it ready.
@@ -509,7 +509,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (error) throw error;
     }
     let result;
-    if (channel === 'doctor.run') result = await execute('doctor', payload);
+    if (channel === 'doctor.run') result = await execute('doctor', payload, { secretBridge });
     else if (channel === 'session.remove') {
       if (by === 'agent') {
         const known = await listSessions(dataDir);

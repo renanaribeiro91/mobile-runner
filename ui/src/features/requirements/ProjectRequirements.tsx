@@ -2,7 +2,7 @@ import { Settings } from 'lucide-react';
 import { hostIsMac, hostPlatforms, platformLabels } from '../platform-labels';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { errorOf, messageFor } from '../../runner-error';
+import { messageFor, explain } from '../../runner-error';
 import { firstRunnable, orderedStages, stageLabel, type Cells } from '../stages';
 import { CheckRow } from '../check-row';
 import { Hint } from '../hint';
@@ -81,7 +81,7 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
       });
       setUnverified(items.filter(item => item.status === 'pending').length);
       setRows(next);
-    } catch (error) { if (request === latest.current) setFailure(messageFor(errorOf(error).code)); }
+    } catch (error) { if (request === latest.current) setFailure(explain(error)); }
   }
 // biome-ignore lint/correctness/useExhaustiveDependencies: focus refaz a verificação ao voltar para a tela; verify lê os mesmos valores da lista.
   useEffect(() => { if (!nothingRuns) void verify(); }, [repository.id, stage, platform, variant, focus, nothingRuns, selection.sourceMode, selection.ref]);

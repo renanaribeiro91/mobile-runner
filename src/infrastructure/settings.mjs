@@ -1,13 +1,12 @@
 // @ts-check
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 import { dataDir } from './paths.mjs';
 import { ownedPath } from './security/paths.mjs';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { withFileLock } from './toolchain-locks.mjs';
 
-const defaults = { schemaVersion: 1, registryUrl: null, corporateCaFile: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null };
+const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null };
 const keys = new Set(Object.keys(defaults));
 function validate(value) {
   requireCondition(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.has(key)) && value.schemaVersion === 1, 'CONFIG_INVALID');
@@ -15,7 +14,6 @@ function validate(value) {
     let url; try { url = new URL(value.registryUrl); } catch { throw new RunnerError('CONFIG_INVALID'); }
     requireCondition(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash, 'CONFIG_INVALID');
   }
-  requireCondition(value.corporateCaFile === null || (typeof value.corporateCaFile === 'string' && path.isAbsolute(value.corporateCaFile)), 'CONFIG_INVALID');
   requireCondition(typeof value.allowRegistryTlsRelaxation === 'boolean', 'CONFIG_INVALID');
   requireCondition(Array.isArray(value.remoteHostAllowlist) && value.remoteHostAllowlist.every(item => typeof item === 'string' && /^[a-z0-9.-]+$/i.test(item)), 'CONFIG_INVALID');
   requireCondition(Number.isSafeInteger(value.logMaxBytes) && value.logMaxBytes > 0, 'CONFIG_INVALID');

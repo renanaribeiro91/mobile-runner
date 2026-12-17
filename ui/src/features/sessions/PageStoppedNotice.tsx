@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { SessionNotice } from './SessionNotice';
 import { iconSize } from '../icons';
-import { errorOf, messageFor } from '../../runner-error';
+import { messageFor, explain } from '../../runner-error';
 
 type Op = 'relaunch' | 'launch';
 
@@ -13,7 +13,7 @@ export function PageStoppedNotice({ sessionId }: { sessionId: string }) {
   async function run(op: Op) {
     setBusy(op); setFailure('');
     try { await window.runner.invoke('device.operate', { sessionId, kind: 'app', op }); }
-    catch (error) { setFailure(messageFor(errorOf(error).code)); }
+    catch (error) { setFailure(explain(error)); }
     finally { setBusy(''); }
   }
   return <SessionNotice alert tone="warn" title="A página do app parou" testId="page-stopped" action={<>

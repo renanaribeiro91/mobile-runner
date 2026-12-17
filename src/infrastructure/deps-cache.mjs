@@ -1,4 +1,4 @@
-import { readUserNpmrc, registryTlsEnv } from './registry.mjs';
+import { parseNpmrc, readUserNpmrc, registryTlsEnv } from './registry.mjs';
 import { createHash } from 'node:crypto';
 import yaml from 'js-yaml';
 import { readFile, mkdir, symlink, copyFile, stat, open, rename, rm, access, lstat, realpath, readdir, writeFile, chmod, utimes } from 'node:fs/promises';
@@ -179,13 +179,24 @@ async function optionalFile(location) {
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
-export async function dependencyKey(workspace, nodeVersion, registry, manifest, install = {}) {
+// Where packages come from and how the installer authenticates stay with the Runner; everything else in the project's .npmrc applies as in its CI.
+const RUNNER_NPM_KEYS = /^(?:registry|@[^:]+:registry|\/\/.*|_auth.*|_password|username|email|always-auth|cafile|ca|cert|key|strict-ssl|proxy|https-proxy|noproxy|cache|cache-dir|store-dir|userconfig|globalconfig|prefix)$/i;
+
+/** The install settings of the project's own .npmrc at the install root; none when it has no .npmrc (npm defaults). */
+async function projectNpmConfig(rootDir) {
+  const bytes = await optionalFile(path.join(rootDir, '.npmrc'));
+  return Object.entries(bytes ? parseNpmrc(bytes.toString('utf8')) : {})
+    .filter(([key, value]) => !RUNNER_NPM_KEYS.test(key) && !/[\r\n\0]/.test(key + value))
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+
+export async function dependencyKey(workspace, nodeVersion, registry, install = {}, npmConfig = undefined) {
   const base = await realpath(workspace);
   const rootDir = await realpath(path.resolve(base, install.root ?? '.'));
   const dirs = projectDirs(rootDir, base, install);
   const lockName = lockfileOf(install);
   const lockBytes = lockName ? await optionalFile(path.join(rootDir, lockName)) : undefined;
-  const config = Object.fromEntries(Object.entries(manifest.npmConfig ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  const config = npmConfig ?? await projectNpmConfig(rootDir);
   const hash = createHash('sha256');
   const feed = value => hash.update(String(value.length)).update(':').update(value);
   for (const dir of dirs) {
@@ -200,7 +211,7 @@ export async function dependencyKey(workspace, nodeVersion, registry, manifest, 
   for (const name of MANAGER_CONFIGS) feed(await optionalFile(path.join(rootDir, name)) ?? Buffer.alloc(0));
   for (const value of [Buffer.from(lockBytes ? 'lock-present' : 'lock-absent'), lockBytes ?? Buffer.alloc(0), Buffer.from(String(nodeVersion)), Buffer.from(registry), Buffer.from(JSON.stringify(config)),
     Buffer.from(JSON.stringify([install.manager ?? 'npm', install.version ?? null, install.berry ?? false, install.command ?? null]))]) feed(value);
-  return { key: hash.digest('hex'), lockfileAbsent: !lockBytes };
+  return { key: hash.digest('hex'), lockfileAbsent: !lockBytes, npmConfig: config };
 }
 
 const INSTALLER_CACHES = ['npm-cache', 'yarn-cache', 'yarn-berry', 'pnpm-store', 'pnpm-cache'];
@@ -243,9 +254,23 @@ function runInstaller(file, args, { cwd, env, signal }) {
       if (signal?.aborted) reject(signal.reason);
       else if (failure) reject(failure);
       else if (code === 0) resolve();
-      else reject(new RunnerError(npmFailureCode(stderr), { stderr }));
+      else reject(new RunnerError(npmFailureCode(stderr), installerFailure(stderr)));
     });
   });
+}
+
+// The installer's pointers to its own debug files under the Runner's cache, not part of the cause.
+const INSTALLER_POINTER = /^(?:A complete log of this run|For a full report see|\/\S+\.(?:log|txt)$)/;
+
+/** The installer's own error lines, in its words (warnings left out): they go to the session log, and the first that names the problem is the cause. */
+export function installerFailure(output) {
+  const lines = sanitizeLogEvent({ message: output }).message.split(/\r?\n/).map(line => line.trimEnd());
+  const errors = lines.filter(line => /^(?:npm (?:error|ERR!)|\s*ERR_PNPM_|error\b|.*\bYN\d{4}:.*\berror\b)/i.test(line))
+    .map(line => line.replace(/^npm (?:error|ERR!) ?/, ''))
+    .filter(line => !INSTALLER_POINTER.test(line));
+  const shown = (errors.length ? errors : lines.filter(Boolean).slice(-30)).join('\n').replace(/\n{3,}/g, '\n\n').trim().split('\n');
+  const cause = shown.find(line => line && !/^code \S+$/.test(line));
+  return { source: 'Instalação das dependências', output: shown, ...(cause ? { cause: cause.trim() } : {}) };
 }
 
 /** The package server settings every installer reads: the .npmrc the Runner generates (never the repository's) and the child environment. */
@@ -253,7 +278,7 @@ async function installerConfig({ url, token, flags, scopes, corporateCaFile, cha
   const registryUrl = url.href.endsWith('/') ? url.href : `${url.href}/`;
   const lines = [`registry=${registryUrl}`];
   if (token) lines.push(`//${url.host}${url.pathname.endsWith('/') ? url.pathname : url.pathname + '/'}:_authToken=${token}`);
-  for (const [key, value] of Object.entries(flags)) lines.push(`${key}=${value}`);
+  for (const [key, value] of flags) lines.push(`${key}=${value}`);
   for (const [key, value] of Object.entries(scopes)) if (/^@[a-z0-9][\w.-]*:registry$/i.test(key) && /^https:\/\/[^\s]+$/.test(value)) lines.push(`${key}=${value}`);
   const userNpmrc = await readUserNpmrc();
   // HOME is isolated, so carry the user's TLS choices exactly as the preflight ping does.
@@ -329,7 +354,7 @@ async function packageManagerBin(name, version, berry, { node, root, config, sig
   return entry();
 }
 
-export async function ensureDependencies(workspace, node, registry, manifest, { mode, token, scopes = {}, corporateCaFile, root = dataDir, chainError = null, allowRegistryTlsRelaxation = true, signal, install = {} } = {}) {
+export async function ensureDependencies(workspace, node, registry, { mode, token, scopes = {}, corporateCaFile, root = dataDir, chainError = null, allowRegistryTlsRelaxation = true, signal, install = {} } = {}) {
   signal?.throwIfAborted();
   requireCondition(['web', 'native'].includes(mode) && path.isAbsolute(node.nodePath) && path.isAbsolute(node.npmCliPath), 'CONFIG_INVALID');
   requireCondition(path.resolve(root) === path.resolve(dataDir) || inside(path.resolve(dataDir), path.resolve(root)), 'CONFIG_INVALID');
@@ -347,9 +372,7 @@ export async function ensureDependencies(workspace, node, registry, manifest, { 
   requireCondition(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash, 'CONFIG_INVALID');
   requireCondition(token === undefined || (typeof token === 'string' && token.length > 0 && !/[\r\n]/.test(token)), 'CONFIG_INVALID');
   requireCondition(corporateCaFile === undefined || (path.isAbsolute(corporateCaFile) && !/[\r\n]/.test(corporateCaFile)), 'CONFIG_INVALID');
-  const flags = manifest.npmConfig ?? {};
-  requireCondition(Object.keys(flags).every(key => key === 'legacy-peer-deps' && typeof flags[key] === 'boolean'), 'CONFIG_INVALID');
-  const { key, lockfileAbsent } = await dependencyKey(workspace, node.version, registry, manifest, install);
+  const { key, lockfileAbsent, npmConfig: flags } = await dependencyKey(workspace, node.version, registry, install);
   await mkdir(await ownedPath(root, 'deps'), { recursive: true, mode: 0o700 });
   const previous = queue;
   const ready = new Promise((resolve, reject) => {
@@ -397,7 +420,7 @@ export async function ensureDependencies(workspace, node, registry, manifest, { 
             const bytes = await optionalFile(path.join(source, name));
             if (bytes) await writeFile(path.join(temp, name), bytes, { flag: 'wx', mode: 0o600 });
           }
-          requireCondition((await dependencyKey(appInTemp, node.version, registry, manifest, install)).key === key, 'PREFLIGHT_STALE');
+          requireCondition((await dependencyKey(appInTemp, node.version, registry, install, flags)).key === key, 'PREFLIGHT_STALE');
           const config = await installerConfig({ url, token, flags, scopes, corporateCaFile, chainError, allowRegistryTlsRelaxation, root });
           // Berry would otherwise install into its zip cache; the session copy needs a node_modules tree.
           if (install.berry) {
@@ -420,21 +443,12 @@ export async function ensureDependencies(workspace, node, registry, manifest, { 
             args = rest;
           }
           const runInstall = () => config.withNpmrc(temp, () => runInstaller(file, args, { cwd: temp, env: config.env(temp, node.nodePath, install.berry), signal }));
-          try {
-            await runInstall().catch(async error => {
-              if (error.code !== 'DEPENDENCY_CACHE_CORRUPT') throw error;
-              await Promise.all(cachesOf(install).map(name => ownedPath(root, name).then(dir => rm(dir, { recursive: true, force: true }))));
-              console.error('[runner] Corrigido: cache de pacotes corrompido apagado; repetindo a instalação uma vez.');
-              return runInstall();
-            });
-          } catch (error) {
-            if (typeof error.details?.stderr === 'string') {
-              await writeFile(await ownedPath(root, `deps/${key}.install-error.log`),
-                sanitizeLogEvent({ message: error.details.stderr }).message, { mode: 0o600 });
-              delete error.details.stderr;
-            }
-            throw error;
-          }
+          await runInstall().catch(async error => {
+            if (error.code !== 'DEPENDENCY_CACHE_CORRUPT') throw error;
+            await Promise.all(cachesOf(install).map(name => ownedPath(root, name).then(dir => rm(dir, { recursive: true, force: true }))));
+            console.error('[runner] Corrigido: cache de pacotes corrompido apagado; repetindo a instalação uma vez.');
+            return runInstall();
+          });
           for (const copy of copies) requireCondition((await localFingerprint(copy.target, copy.bytes)).equals(copy.digest), 'PREFLIGHT_STALE');
           await access(path.join(temp, 'node_modules'));
           const marker = await open(path.join(temp, '.complete'), 'wx', 0o600); await marker.close();
@@ -442,7 +456,7 @@ export async function ensureDependencies(workspace, node, registry, manifest, { 
         } finally { await rm(temp, { recursive: true, force: true }); }
       }
       signal?.throwIfAborted();
-      requireCondition((await dependencyKey(workspace, node.version, registry, manifest, install)).key === key, 'PREFLIGHT_STALE');
+      requireCondition((await dependencyKey(workspace, node.version, registry, install)).key === key, 'PREFLIGHT_STALE');
       const links = [], members = new Map();
       for (const dir of projectDirs(path.resolve(installRoot), path.resolve(workspace), install)) {
         const relative = path.relative(installRoot, dir);

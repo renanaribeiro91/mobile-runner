@@ -25,11 +25,11 @@ for (const [fixtureName, manager, version, berry] of MANAGERS) {
       return workspace;
     };
     const one = await session('one');
-    const first = await ensureDependencies(path.join(one, 'apps/web'), node, REGISTRY, {}, { root, mode: 'web', install });
+    const first = await ensureDependencies(path.join(one, 'apps/web'), node, REGISTRY, { root, mode: 'web', install });
     assert.equal(resolveFromApp(path.join(one, 'apps/web')), 'lib-ok true');
     const two = await session('two');
     await writeFile(path.join(two, 'packages/lib/index.js'), "module.exports = () => 'lib-two';\n");
-    const second = await ensureDependencies(path.join(two, 'apps/web'), node, REGISTRY, {}, { root, mode: 'web', install });
+    const second = await ensureDependencies(path.join(two, 'apps/web'), node, REGISTRY, { root, mode: 'web', install });
     assert.equal(second.key, first.key);
     assert.equal(resolveFromApp(path.join(two, 'apps/web')), 'lib-two true');
     assert.equal(await readFile(path.join(one, 'packages/lib/index.js'), 'utf8'), "module.exports = () => 'lib-ok';\n");

@@ -1,4 +1,5 @@
 import { readFile, lstat, access, mkdir, mkdtemp, open, rename, unlink, realpath, rm, readdir } from 'node:fs/promises';
+import { toolFailure } from './process/tool-failure.mjs';
 import { constants } from 'node:fs';
 import { execFile } from './process/child.mjs';
 import { promisify } from 'node:util';
@@ -137,8 +138,7 @@ export async function installNodeRuntime(requested, options = {}) {
     try { options.onProgress?.({ step: 'done' }); } catch {}
     return { version, nodePath: platform === 'win32' ? path.join(destination, 'node.exe') : path.join(destination, 'bin/node'), npmCliPath: platform === 'win32' ? path.join(destination, 'node_modules/npm/bin/npm-cli.js') : path.join(destination, 'lib/node_modules/npm/bin/npm-cli.js') };
   } catch (error) {
-    if (error instanceof RunnerError) throw error;
-    throw new RunnerError('TOOLCHAIN_INSTALL_FAILED');
+    throw toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Instalar o Node');
   } finally {
     await unlink(downloaded.archivePath).catch(error => { if (error.code !== 'ENOENT') throw error; });
     if (temporary) await rm(temporary, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../skeleton';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, FileDown, FileUp, Link, Loader, Terminal } from 'lucide-react';
 import { pollStalledText, usePollHealth } from './use-poll-health';
@@ -282,7 +282,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       }
       setSaved(await saveFile(sessionId, 'txt', fileName, new TextEncoder().encode(parts.join('\n') + '\n')));
       setNotice('');
-    } catch (error) { setNotice(messageFor(errorOf(error).code)); }
+    } catch (error) { setNotice(explain(error)); }
     finally { setSaving(false); }
   }
 

@@ -1,4 +1,5 @@
 import { execFile, spawn } from '../process/child.mjs';
+import { toolFailure } from '../process/tool-failure.mjs';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -385,7 +386,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
   if (platform === 'ios') {
     const tool = await xcrun();
     let booted = true;
-    await run(tool, ['simctl', 'boot', target.id], 120000).catch(error => { if (!/Booted/.test(String(error.stderr))) throw new RunnerError('DEVICE_BOOT_FAILED'); booted = false; });
+    await run(tool, ['simctl', 'boot', target.id], 120000).catch(error => { if (!/Booted/.test(String(error.stderr))) throw toolFailure('DEVICE_BOOT_FAILED', error, 'Simulador'); booted = false; });
     try {
       // bootstatus prints each step it waits on, so the wait renews with every line and only silence ends it.
       await runIdle(tool, ['simctl', 'bootstatus', target.id, '-b'], { signal, idleMs }).catch(error => { throw error?.idle || error?.ceiling ? new RunnerError('DEVICE_BOOT_TIMEOUT', { stage: 'simulator' }) : error; });
@@ -629,7 +630,7 @@ export async function installApp(platform, device, artifact, appId, { signal, an
   await run(tool, ['simctl', 'bootstatus', device, '-b'], 240000).catch(() => {});
   const present = await run(tool, ['simctl', 'get_app_container', device, appId], 15000).then(() => true, () => false);
   const reinstalled = present && await run(tool, ['simctl', 'uninstall', device, appId], 60000).then(() => true, () => false);
-  await run(tool, ['simctl', 'install', device, artifact], 300000).catch(error => { throw new RunnerError('APP_INSTALL_FAILED', { reason: String(error?.stderr ?? error?.message ?? '').trim().split('\n')[0].slice(0, 200) || undefined }); });
+  await run(tool, ['simctl', 'install', device, artifact], 300000).catch(error => { throw toolFailure('APP_INSTALL_FAILED', error, 'Instalar o app'); });
   return { reinstalled };
 }
 
@@ -668,9 +669,10 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
     await waitWhileLocked(() => androidLocked(adb, device), { signal, onLocked });
     if (profile) {
       const component = await androidLauncher(adb, device, profile.id, appId);
-      const started = component ? await run(adb, ['-s', device, 'shell', 'am', 'start', ...user, '-n', component]).catch(() => 'Error') : 'Error';
-      if (/Error/.test(started)) throw new RunnerError('APP_LAUNCH_FAILED');
-    } else await run(adb, ['-s', device, 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(() => { throw new RunnerError('APP_LAUNCH_FAILED'); });
+      requireCondition(component, 'APP_LAUNCH_FAILED', { cause: `${appId} não tem tela inicial no perfil ${profile.label ?? profile.id} do aparelho` });
+      const started = await run(adb, ['-s', device, 'shell', 'am', 'start', ...user, '-n', component]).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
+      if (/Error/.test(started)) throw toolFailure('APP_LAUNCH_FAILED', { stdout: started }, 'Abrir o app');
+    } else await run(adb, ['-s', device, 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
     for (let i = 0; i < 15; i++) {
       signal?.throwIfAborted();
       const pid = await appPid(adb, device, appId);
@@ -694,7 +696,7 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
   }
   const tool = await xcrun();
   await run(tool, ['simctl', 'terminate', device, appId]).catch(() => {});
-  const out = await run(tool, ['simctl', 'launch', device, appId], 60000).catch(() => { throw new RunnerError('APP_LAUNCH_FAILED'); });
+  const out = await run(tool, ['simctl', 'launch', device, appId], 60000).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
   const pid = Number(out.match(/:\s*(\d+)\s*$/m)?.[1]);
   requireCondition(pid > 0, 'APP_LAUNCH_FAILED');
   await delay(3000, undefined, { signal });
@@ -1000,7 +1002,7 @@ export async function reopenEmulatorWithWindow(serial, { signal, idleMs, onRepai
 export async function openSimulatorWindow(udid, { exec = run, platform = process.platform } = {}) {
   requireCondition(platform === 'darwin', 'DEVICE_OPEN_UNSUPPORTED');
   requireCondition(/^[A-F0-9-]{36}$/i.test(udid), 'INPUT_UNSUPPORTED');
-  await exec(await resolveBinary('open', { extraDirs: ['/usr/bin'] }), ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid], 15000).catch(() => { throw new RunnerError('DEVICE_OPEN_FAILED'); });
+  await exec(await resolveBinary('open', { extraDirs: ['/usr/bin'] }), ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid], 15000).catch(error => { throw toolFailure('DEVICE_OPEN_FAILED', error, 'Simulador'); });
 }
 
 /** Runs adb against one device; the output comes back as text. */

@@ -18,7 +18,7 @@ import { History, Copy, ExternalLink, FolderOpen, Gauge, Play, Plus, Power, Slid
 import { PlatformIcon, iconSize } from '../icons';
 import { SessionNotice } from './SessionNotice';
 import { MoreMenu } from '../projects/more-menu';
-import { errorOf, messageFor } from '../../runner-error';
+import { messageFor, explain } from '../../runner-error';
 import { PollHealthSlot, pollStalledText, usePollHealth } from './use-poll-health';
 import { stageLabel, type StageMap } from '../stages';
 import { statusOf, terminalStates } from './status';
@@ -257,7 +257,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       if (mounted.current) { setKept(result.kept); setChecked(new Set()); }
       await refresh();
     } catch (error) {
-      if (mounted.current) setRemoveFailure(messageFor(errorOf(error).code));
+      if (mounted.current) setRemoveFailure(explain(error));
     } finally {
       if (mounted.current) setRemoving(false);
     }
@@ -265,7 +265,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
   async function verify(ids: string[]) {
     setVerifying(true);
     try { await Promise.all(ids.map(sessionId => window.runner.invoke('session.verify', { sessionId }))); }
-    catch (error) { if (mounted.current) setRemoveFailure(messageFor(errorOf(error).code)); }
+    catch (error) { if (mounted.current) setRemoveFailure(explain(error)); }
     finally { if (mounted.current) { setKept([]); setVerifying(false); } }
     await refresh();
   }
@@ -275,7 +275,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     if (relinking.has(key)) return false;
     setStopFailure(null); setRelinking(current => new Set(current).add(key));
     try { await window.runner.invoke('session.relink', { sessionId, repositoryId, source }); await refresh(); return true; }
-    catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: messageFor(errorOf(error).code) }); return false; }
+    catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: explain(error) }); return false; }
     finally { if (mounted.current) setRelinking(current => { const next = new Set(current); next.delete(key); return next; }); }
   }
   // The provider's own session stops after every app that used it already runs on the published address.
@@ -295,7 +295,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       await window.runner.invoke('session.stop', { sessionId, ...(also.length ? { alsoStop: also } : {}) });
       await refresh();
     } catch (error) {
-      if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: messageFor(errorOf(error).code) });
+      if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: explain(error) });
     } finally {
       if (mounted.current) setStoppingIds(current => new Set([...current].filter(id => id !== sessionId)));
     }
@@ -311,7 +311,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       else if (result.started) { setRerunNote(null); await refresh(); }
       else setRerunNote({ id: sessionId, text: (result.blockers ?? []).join(' ') || 'A verificação não terminou. Abra Nova sessão com as mesmas escolhas para ver o que falta.' });
     } catch (error) {
-      setRerunNote({ id: sessionId, text: messageFor(errorOf(error).code) });
+      setRerunNote({ id: sessionId, text: explain(error) });
     }
     finally { if (mounted.current) setRerunningId(''); }
   }
@@ -321,7 +321,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     setArtifactFailure(null);
     setRevealingId(sessionId);
     try { await window.runner.invoke('artifact.reveal', { sessionId }); }
-    catch (error) { if (mounted.current) setArtifactFailure({ id: sessionId, text: messageFor(errorOf(error).code) }); }
+    catch (error) { if (mounted.current) setArtifactFailure({ id: sessionId, text: explain(error) }); }
     finally { if (mounted.current) setRevealingId(''); }
   }
 
@@ -572,7 +572,7 @@ const SessionRow = memo(function SessionRow({ row, live = false, selectedId, set
   && Object.entries(before.row).every(([key, value]) => key === 'status' ? after.row.status[0] === before.row.status[0] && after.row.status[1] === before.row.status[1] : value === after.row[key as keyof RowView]));
 
 type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; session: Session; label: string; stage: string; active: boolean; errorsRequest: boolean; onErrorsShown: () => void; stopping: boolean; rerunning: boolean; revealing: boolean;
-  links: { sessionId: string; repositoryId: string; label: string; alive: boolean; source?: 'local' | 'published' }[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
+  links: { sessionId: string; repositoryId: string; label: string; alive: boolean; state: string; source?: 'local' | 'published' }[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
   askStop: (extra: { recording: boolean }) => void; retryStop: () => void; rerun: () => void; revealArtifact: () => void; showErrors: () => void };
 
 /** The Live Reload seal: waiting until the device asks this Mac for its first screen, then connected for good. A device that is quiet is just an app in use, not one that stopped. */
@@ -660,6 +660,10 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
           <input type="radio" name={`link-source-${link.repositoryId}`} checked={(link.source ?? 'local') === value} onChange={() => switchLink(link.repositoryId, value)} />{text}</label>)}
         {relinking(link.repositoryId) && <span className="hint" role="status">Reiniciando o servidor do app…</span>}
       </fieldset>)}
+      {running && links.filter(link => link.source === 'published' && link.state === 'FAILED').map(link => <SessionNotice key={link.repositoryId} tone="warn" testId="link-failed" title={`${link.label} não subiu`}
+        action={<>{link.sessionId && <button type="button" onClick={() => openSession(link.sessionId)}><ScrollText size={iconSize.md} aria-hidden="true" />Ver o erro</button>}
+          <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'local')}><RotateCcw size={iconSize.md} aria-hidden="true" />Voltar para o seu código</button></>}>
+        O app está usando {link.label} publicado. Corrija o erro e volte para o seu código.</SessionNotice>)}
       {running && links.filter(link => !link.alive && link.source !== 'published').map(link => <SessionNotice key={link.sessionId} alert tone="danger" testId="link-stopped" title={`${link.label} parou`}
         action={<><button type="button" disabled={relinking(link.repositoryId)} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'published')}>Usar o endereço publicado</button></>}>O app ficou sem ele.</SessionNotice>)}

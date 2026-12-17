@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { errorOf, messageFor } from '../../runner-error';
+import { explain } from '../../runner-error';
 import type { RefInfo } from '../new-session/ref-picker';
 import type { ContractView } from './contract-model';
 
@@ -49,7 +49,7 @@ export function useProjectContract(repositoryId: string, selection: Selection | 
       if (previous && previous.version.sha === found.version.sha && previous.text === found.text && previous.folderBranch === found.folderBranch) { setFailure(''); return; }
       seen.current.set(key, found); setView(found); setFailure('');
     }
-    catch (error) { if (request === latest.current) { setView(null); setFailure(messageFor(errorOf(error).code)); } }
+    catch (error) { if (request === latest.current) { setView(null); setFailure(explain(error)); } }
   }, [key]);
 // biome-ignore lint/correctness/useExhaustiveDependencies: load já muda junto com key.
   useEffect(() => { setView(seen.current.get(key) ?? null); setFailure(''); void load(); }, [load]);

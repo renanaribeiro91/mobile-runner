@@ -44,6 +44,7 @@ const INDIRECT_CODES = [
   'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em server.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs
+  'WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
 ];
 
 async function productionSource() {

@@ -15,7 +15,7 @@ import { useProjectContract, useProjectVersion } from './features/projects/use-p
 import { declaredPlatforms, fromContract, variablesIn } from './features/projects/contract-model';
 import type { RequirementsFocus } from './features/prerequisites';
 import type { Installer } from './features/install-tool';
-import { errorOf, messageFor } from './runner-error';
+import { messageFor, explain } from './runner-error';
 import './features/projects/projects.css';
 
 type StageSpec = { angularConfiguration: string | null };
@@ -29,7 +29,7 @@ function useNotice() {
   const [failed, setFailed] = useState(false);
   useFlash(failed ? '' : message, updateMessage);
   return { message, failed, setMessage: (value: string) => { setFailed(false); updateMessage(value); },
-    setErrorMessage: (error: unknown) => { setFailed(true); updateMessage(messageFor(errorOf(error).code)); } };
+    setErrorMessage: (error: unknown) => { setFailed(true); updateMessage(explain(error)); } };
 }
 
 type Section = 'overview' | 'config' | 'variables';
