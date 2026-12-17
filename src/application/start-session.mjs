@@ -916,14 +916,15 @@ export function createSessionCoordinator({
         ?? (secretBridge ? await secretBridge.get('registry/default', 'TOKEN') : undefined) : undefined;
       const token = vaultToken ?? npmrc[tokenKeyFor(registry)];
       const install = await installFor(repository, proof.commitSha, projectContract, sourceRoot);
-      const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, install);
+      const localPackages = intent.sourceMode === 'local' ? { from: path.join(sourceRoot, repository.manifest.packageRoot ?? '.') } : undefined;
+      const fingerprint = await fingerprintDependencies(packageWorkspace, node.version, registry, install, undefined, localPackages);
       requireCondition(fingerprint.key === proof.dependencyKey, 'PREFLIGHT_STALE');
       entry.controller.signal.throwIfAborted();
       const reused = await dependenciesCached(proof.dependencyKey, root).catch(() => false);
       await phase(entry, 'PHASE_DEPENDENCIES', reused ? `Dependências com Node ${node.version} já estavam guardadas: nada a instalar.`
         : `Preparando dependências com Node ${node.version} (a primeira vez pode levar vários minutos; depois as dependências já estão guardadas).`);
       const dependencies = await installDependencies(packageWorkspace, node, registry, {
-        install,
+        install, localPackages,
         // Native builds write into node_modules (Gradle outputs, plugin hooks): a private APFS clone, never the shared cache.
         mode: native ? 'native' : 'web', root, token, scopes: project.scopes, corporateCaFile: await caFile(root),
         allowRegistryTlsRelaxation: settings.allowRegistryTlsRelaxation, signal: entry.controller.signal,

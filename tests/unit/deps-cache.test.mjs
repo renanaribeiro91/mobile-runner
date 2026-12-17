@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile, readdir, symlink, link, rm, realpath, access } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fixture } from '../helpers.mjs';
-import { ensureDependencies, installerFailure } from '../../src/infrastructure/deps-cache.mjs';
+import { dependencyKey, ensureDependencies, installerFailure } from '../../src/infrastructure/deps-cache.mjs';
 import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
 
 test('cache instala sem scripts, remove npmrc, reutiliza e isola cópia nativa', async t => {
@@ -293,4 +294,73 @@ test('cache corrompido que persiste depois da nova tentativa falha com a causa p
   await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), '{}');
   await writeFile(script, "console.error('npm error code EINTEGRITY');process.exit(1)");
   await assert.rejects(ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', { root, mode: 'web' }), { code: 'DEPENDENCY_CACHE_CORRUPT' });
+});
+
+test('dependência local fora do projeto: a causa diz qual pacote e qual caminho', async t => {
+  const dir = await fixture(t);
+  await writeFile(path.join(dir, 'package.json'), JSON.stringify({ name: 'app', dependencies: { 'lib-x': 'file:../../lib-x-1.0.0.tgz' } }));
+  await assert.rejects(dependencyKey(dir, '20', 'https://registry.example/'), error => error.code === 'PATH_ESCAPE' && /lib-x aponta para file:\.\.\/\.\.\/lib-x-1\.0\.0\.tgz, fora da pasta do projeto/.test(error.details.cause));
+});
+
+async function localLibraries(t) {
+  const root = await fixture(t), project = path.join(root, 'project'), copy = path.join(root, 'copy');
+  for (const dir of [project, copy]) await mkdir(dir);
+  const write = (name, text) => Promise.all([project, copy].map(dir => writeFile(path.join(dir, name), text)));
+  const key = (local, from = project) => dependencyKey(copy, '20', 'https://registry.example/', {}, undefined, local === false ? undefined : { from }).then(item => item.key);
+  return { root, project, copy, write, key };
+}
+
+test('Desenvolver: file: para um pacote .tgz fora do projeto entra na chave e muda com os bytes', async t => {
+  const { root, write, key } = await localLibraries(t);
+  await write('package.json', JSON.stringify({ name: 'app', dependencies: { 'lib-x': 'file:../lib-x-1.0.0-test.tgz' } }));
+  await writeFile(path.join(root, 'lib-x-1.0.0-test.tgz'), 'one');
+  const first = await key();
+  assert.equal(await key(), first);
+  await writeFile(path.join(root, 'lib-x-1.0.0-test.tgz'), 'two');
+  assert.notEqual(await key(), first);
+  await assert.rejects(key(false), error => error.code === 'PATH_ESCAPE' && /fora da pasta do projeto/.test(error.details.cause));
+});
+
+test('Desenvolver: pasta fora do projeto com package.json vale; sem package.json ou sem o alvo, a causa diz qual e onde', async t => {
+  const { root, write, key } = await localLibraries(t);
+  await write('package.json', JSON.stringify({ name: 'app', dependencies: { 'lib-y': 'file:../lib-y' } }));
+  await assert.rejects(key(), error => error.code === 'PATH_ESCAPE' && /lib-y aponta para file:\.\.\/lib-y, que não existe neste computador/.test(error.details.cause));
+  await mkdir(path.join(root, 'lib-y/node_modules'), { recursive: true });
+  await assert.rejects(key(), error => error.code === 'PATH_ESCAPE' && /que não é um pacote/.test(error.details.cause));
+  await writeFile(path.join(root, 'lib-y/package.json'), '{"name":"lib-y","version":"1.0.0"}');
+  await writeFile(path.join(root, 'lib-y/node_modules/ignored.js'), 'x');
+  const first = await key();
+  await writeFile(path.join(root, 'lib-y/index.js'), 'changed');
+  assert.notEqual(await key(), first);
+  const second = await key();
+  await writeFile(path.join(root, 'lib-y/.env'), 'SECRET=1');
+  assert.equal(await key(), second);
+});
+
+test('Desenvolver: pacote com nome de segredo é recusado', async t => {
+  const { root, write, key } = await localLibraries(t);
+  await write('package.json', JSON.stringify({ name: 'app', dependencies: { 'lib-z': 'file:../credentials-1.0.0.tgz' } }));
+  await writeFile(path.join(root, 'credentials-1.0.0.tgz'), 'x');
+  await assert.rejects(key(), error => error.code === 'PATH_ESCAPE' && /que não é um pacote/.test(error.details.cause));
+});
+
+test('Desenvolver: o pacote de fora é instalado sem rede a partir da cópia da sessão, sem tocar nos arquivos da pessoa', async t => {
+  const root = await fixture(t), project = path.join(root, 'project'), workspace = path.join(root, 'workspace'), library = path.join(root, 'lib-x');
+  for (const dir of [project, workspace, library]) await mkdir(dir);
+  await writeFile(path.join(library, 'package.json'), '{"name":"lib-x","version":"1.0.0","main":"index.js"}');
+  await writeFile(path.join(library, 'index.js'), 'module.exports = 7;');
+  const npmCli = process.env.npm_execpath ?? (process.platform === 'win32'
+    ? path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
+    : await realpath(await resolveBinary('npm')));
+  const offlineCli = path.join(root, 'offline-npm.cjs');
+  await writeFile(offlineCli, `process.argv.push('--offline');require(${JSON.stringify(npmCli)});`);
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: offlineCli };
+  const packed = execFileSync(process.execPath, [npmCli, 'pack', library, '--pack-destination', root], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').pop();
+  const manifest = JSON.stringify({ name: 'app', version: '1.0.0', dependencies: { 'lib-x': `file:../${packed}`, 'lib-dir': 'file:../lib-x' } });
+  await Promise.all([project, workspace].map(dir => writeFile(path.join(dir, 'package.json'), manifest)));
+  const installed = await ensureDependencies(workspace, node, 'https://registry.example/', { root, mode: 'web', localPackages: { from: project } });
+  assert.equal(await readFile(path.join(installed.nodeModulesPath, 'lib-x/index.js'), 'utf8'), 'module.exports = 7;');
+  assert.equal(await readFile(path.join(workspace, 'package.json'), 'utf8'), manifest);
+  assert.equal(await readFile(path.join(project, 'package.json'), 'utf8'), manifest);
+  assert.equal(installed.key, (await dependencyKey(workspace, node.version, 'https://registry.example/', {}, undefined, { from: project })).key);
 });

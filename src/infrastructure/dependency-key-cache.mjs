@@ -18,7 +18,8 @@ export async function withDependencyKeyCache(root, identity, compute) {
   } catch { /* absent or unreadable: recompute */ }
   const fingerprint = await compute();
   const entry = { key: fingerprint.key, lockfileAbsent: fingerprint.lockfileAbsent };
-  if (validEntry(entry)) {
+  // A package outside the project can change without a new commit: its key is never remembered.
+  if (validEntry(entry) && !fingerprint.outside) {
     await mkdir(await ownedPath(root, 'preflight/dependency-keys'), { recursive: true, mode: 0o700 });
     const temporary = await ownedPath(root, `${name}.${randomUUID()}.tmp`);
     await writeFile(temporary, JSON.stringify(entry), { flag: 'wx', mode: 0o600 });

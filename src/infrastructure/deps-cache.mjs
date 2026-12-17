@@ -43,21 +43,41 @@ async function checkedFile(location) {
   } finally { await handle.close(); }
 }
 
-function localReferences(workspace, manifestBytes, lockBytes) {
+const ARCHIVE = /\.(?:tgz|tar\.gz|tar)$/i;
+
+// A spec's path as it stands in the manifest or lockfile, with and without the `file:` prefix; exact string values only.
+function swapSpecs(bytes, pairs) {
+  let text = bytes.toString('utf8');
+  for (const [from, to] of pairs) for (const [a, b] of [[`file:${from}`, `file:${to}`], [from, to]]) text = text.split(JSON.stringify(a)).join(JSON.stringify(b));
+  return Buffer.from(text);
+}
+
+/** `external` (Desenvolver only): `target(local)` is where a package outside the project (or an archive) lives on this computer; the ones found land in `external.found`. */
+function localReferences(workspace, manifestBytes, lockBytes, external) {
   let manifest;
   try { manifest = JSON.parse(manifestBytes.toString('utf8')); }
   catch { throw new RunnerError('CONFIG_INVALID'); }
   const roots = new Set();
-  function resolveLocal(spec) {
+  // The working copy holds only the project: a local package outside it (or a hidden/secret file) is not there to install, as in CI.
+  function resolveLocal(spec, name = '', declared = true) {
     const local = spec.slice(5);
-    requireCondition(local && !/[\\%?#:\x00-\x1f]/.test(local) && !path.isAbsolute(local) && !path.win32.isAbsolute(local) && !local.startsWith('//') && !local.split('/').includes('..'), 'PATH_ESCAPE');
     const resolved = path.resolve(workspace, local);
-    requireCondition(inside(workspace, resolved) && path.relative(workspace, resolved).split(path.sep).every(part => !blockedName(part)), 'PATH_ESCAPE');
+    if (external && local && !/[%?#\x00-\x1f]/.test(local) && !local.startsWith('//')) {
+      const within = inside(workspace, resolved) && !ARCHIVE.test(local) && path.relative(workspace, resolved).split(path.sep).every(part => !blockedName(part));
+      if (!within) {
+        const target = external.target(local) ?? spec;
+        if (declared) external.found.set(target, { target, spec, name, local });
+        return { target };
+      }
+    }
+    const kept = local && !/[\\%?#:\x00-\x1f]/.test(local) && !path.isAbsolute(local) && !path.win32.isAbsolute(local) && !local.startsWith('//') && !local.split('/').includes('..')
+      && inside(workspace, resolved) && path.relative(workspace, resolved).split(path.sep).every(part => !blockedName(part));
+    if (!kept) throw new RunnerError('PATH_ESCAPE', { cause: `a dependência ${name ? `${name} ` : ''}aponta para ${spec}, fora da pasta do projeto: o Runner (como a esteira) só instala o que está no repositório. Coloque o pacote dentro do projeto ou publique-o no registro.` });
     return path.relative(workspace, resolved);
   }
-  function collect(value) {
-    if (typeof value === 'string' && value.startsWith('file:')) roots.add(resolveLocal(value));
-    else if (value && typeof value === 'object') for (const child of Object.values(value)) collect(child);
+  function collect(value, name = '') {
+    if (typeof value === 'string' && value.startsWith('file:')) { const found = resolveLocal(value, name); if (typeof found === 'string') roots.add(found); }
+    else if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) collect(child, Array.isArray(value) ? name : key);
   }
   for (const group of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
     collect(manifest[group]);
@@ -69,47 +89,54 @@ function localReferences(workspace, manifestBytes, lockBytes) {
     let lock;
     try { lock = JSON.parse(lockBytes.toString('utf8')); }
     catch { throw new RunnerError('CONFIG_INVALID'); }
-    function check(value) {
+    function check(value, name = '') {
       if (typeof value === 'string' && value.startsWith('file:')) {
-        requireCondition(roots.has(resolveLocal(value)), 'PATH_ESCAPE');
-      } else if (value && typeof value === 'object') for (const child of Object.values(value)) check(child);
+        const found = resolveLocal(value, name, false);
+        if (!(typeof found === 'string' ? roots.has(found) : external.found.has(found.target))) throw new RunnerError('PATH_ESCAPE', { cause: `o package-lock.json aponta ${name ? `${name} ` : ''}para ${value}, que o package.json não declara. Rode npm install no projeto e faça commit do lockfile.` });
+      } else if (value && typeof value === 'object') for (const [key, child] of Object.entries(value)) check(child, Array.isArray(value) || ['resolved', 'version', 'from'].includes(key) ? name : key.replace(/^.*node_modules\//, ''));
     }
     check(lock);
   }
   return references;
 }
 
-async function localFingerprint(workspace, manifestBytes, destination, lockBytes) {
+const STAGED = '.runner-local';
+const missingPackage = ({ name, spec }) => new RunnerError('PATH_ESCAPE', { cause: `a dependência ${name ? `${name} ` : ''}aponta para ${spec}, que não existe neste computador. Confira o caminho ou gere o pacote de novo.` });
+
+async function localFingerprint(workspace, manifestBytes, destination, lockBytes, external) {
   const base = await realpath(workspace);
   requireCondition((await lstat(workspace)).isDirectory(), 'PATH_ESCAPE');
-  const refs = localReferences(base, manifestBytes, lockBytes);
+  if (external) { external.found = new Map(); external.staged = new Map(); }
+  const refs = localReferences(base, manifestBytes, lockBytes, external);
   const hash = createHash('sha256');
   let total = 0;
-  async function visit(relative, root = false) {
-    const source = path.join(base, relative);
+  // `label` is the entry's path inside the staged tree; an outside package keeps its own source path apart from it.
+  async function visit(source, label, root = false, outside = false) {
     const stat = await lstat(source, { bigint: true });
     requireCondition(!stat.isSymbolicLink() && (stat.isDirectory() || stat.isFile() && stat.nlink === 1n), 'PATH_ESCAPE');
     // Arquivos file: (tarballs) podem conter entradas não verificáveis antes da extração.
-    requireCondition(!root || stat.isDirectory(), 'PATH_ESCAPE');
+    requireCondition(!root || outside || stat.isDirectory(), 'PATH_ESCAPE');
     if (stat.isDirectory()) {
       const before = await checkedEntry(source, true);
-      hash.update(JSON.stringify(['dir', relative])).update('\n');
-      if (destination) await mkdir(path.join(destination, relative), { recursive: true, mode: 0o700 });
+      hash.update(JSON.stringify(['dir', label])).update('\n');
+      if (destination) await mkdir(path.join(destination, label), { recursive: true, mode: 0o700 });
       const children = (await readdir(source)).sort();
       for (const name of children) {
+        // A package of the person's own comes with its .git and node_modules: they are not part of what gets installed.
+        if (outside && blockedName(name)) continue;
         requireCondition(!blockedName(name), 'PATH_ESCAPE');
-        await visit(path.join(relative, name));
+        await visit(path.join(source, name), path.join(label, name), false, outside);
       }
       requireCondition(unchanged(before, await lstat(source, { bigint: true })) && await realpath(source) === source, 'PREFLIGHT_STALE');
     } else {
       const { bytes, mode } = await checkedFile(source);
       // Dependências file: transitivas exigem outro snapshot; impedir que npm leia fora dele.
-      if (path.basename(relative) === 'package.json') requireCondition(localReferences(path.dirname(source), bytes).length === 0, 'PATH_ESCAPE');
+      if (path.basename(label) === 'package.json') requireCondition(localReferences(path.dirname(source), bytes).length === 0, 'PATH_ESCAPE');
       total += bytes.length;
       requireCondition(total <= MAX_LOCAL_BYTES, 'PATH_ESCAPE');
-      hash.update(JSON.stringify(['file', relative, mode])).update('\n').update(String(bytes.length)).update(':').update(bytes);
+      hash.update(JSON.stringify(['file', label, mode])).update('\n').update(String(bytes.length)).update(':').update(bytes);
       if (destination) {
-        const target = path.join(destination, relative);
+        const target = path.join(destination, label);
         await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
         await writeFile(target, bytes, { flag: 'wx', mode: 0o600 });
         await chmod(target, mode);
@@ -120,7 +147,23 @@ async function localFingerprint(workspace, manifestBytes, destination, lockBytes
     hash.update(JSON.stringify(['ref', reference])).update('\n');
     const parts = reference.split(path.sep);
     for (let i = 1; i < parts.length; i++) await checkedEntry(path.join(base, ...parts.slice(0, i)), true);
-    await visit(reference, true);
+    await visit(path.join(base, reference), reference, true);
+  }
+  const outside = [];
+  for (const item of external?.found.values() ?? []) {
+    const real = await realpath(item.target).catch(error => { if (['ENOENT', 'ENOTDIR'].includes(error.code)) throw missingPackage(item); throw error; });
+    const stat = await lstat(real);
+    const name = path.basename(real);
+    const package_ = stat.isDirectory() ? await lstat(path.join(real, 'package.json')).then(file => file.isFile(), () => false) : stat.isFile() && ARCHIVE.test(name);
+    if (!package_ || blockedName(name)) throw new RunnerError('PATH_ESCAPE', { cause: `a dependência ${item.name ? `${item.name} ` : ''}aponta para ${item.spec}, que não é um pacote (.tgz ou pasta com package.json) que o Runner possa instalar.` });
+    // Where the copy lives is told by the file's own place, so the same package always lands in the same folder.
+    const label = `${STAGED}/${external.staging ? `${createHash('sha256').update(real).digest('hex').slice(0, 12)}-${name}` : name}`;
+    outside.push({ item, real, label });
+  }
+  for (const { item, real, label } of outside.sort((a, b) => a.label.localeCompare(b.label))) {
+    hash.update(JSON.stringify(['outside', label])).update('\n');
+    await visit(real, label, true, true);
+    external.staged.set(item.local, label);
   }
   return hash.digest();
 }
@@ -190,28 +233,49 @@ async function projectNpmConfig(rootDir) {
     .sort(([a], [b]) => a.localeCompare(b));
 }
 
-export async function dependencyKey(workspace, nodeVersion, registry, install = {}, npmConfig = undefined) {
+/**
+ * `localPackages` is only for Desenvolver: `{ from }` is the person's own project folder that `workspace` is a copy of, so a `file:` package outside it
+ * (or an archive) resolves as `npm install` would on their machine; `{ staged }` (folder -> original path -> staged path) re-derives the same key from the staged copies.
+ */
+export async function dependencyKey(workspace, nodeVersion, registry, install = {}, npmConfig = undefined, localPackages = undefined) {
   const base = await realpath(workspace);
   const rootDir = await realpath(path.resolve(base, install.root ?? '.'));
   const dirs = projectDirs(rootDir, base, install);
   const lockName = lockfileOf(install);
-  const lockBytes = lockName ? await optionalFile(path.join(rootDir, lockName)) : undefined;
+  const staged = localPackages?.staged;
+  const unstaged = pairs => bytes => bytes && pairs?.length ? swapSpecs(bytes, pairs.map(([from, to]) => [to, from])) : bytes;
+  const lockBytes = unstaged(staged && stagedPairs(staged))(lockName ? await optionalFile(path.join(rootDir, lockName)) : undefined);
   const config = npmConfig ?? await projectNpmConfig(rootDir);
   const hash = createHash('sha256');
   const feed = value => hash.update(String(value.length)).update(':').update(value);
+  let usedOutside = false;
   for (const dir of dirs) {
     const bytes = await checkedFile(path.join(dir, 'package.json')).then(file => file.bytes, error => {
       if (error.code === 'ENOENT' && dir !== base) throw new RunnerError('PACKAGE_LAYOUT_UNSUPPORTED', { reason: `o pacote ${path.relative(rootDir, dir)} do workspace não está na cópia do projeto` });
       throw error;
     });
+    const relative = path.relative(base, dir);
+    const external = localPackages && { target: staged ? local => staged.get(relative)?.has(local) ? path.join(dir, staged.get(relative).get(local)) : undefined : local => path.resolve(localPackages.from, relative, local), staging: !staged };
+    const own = unstaged(staged && [...staged.get(relative) ?? []])(bytes);
     feed(Buffer.from(path.relative(rootDir, dir)));
-    feed(installManifest(bytes));
-    feed(await localFingerprint(dir, bytes, undefined, dirs.length === 1 && usesNpmLock(install) ? lockBytes : undefined));
+    feed(installManifest(own));
+    feed(await localFingerprint(dir, own, undefined, dirs.length === 1 && usesNpmLock(install) ? lockBytes : undefined, external));
+    usedOutside ||= external?.found.size > 0;
   }
   for (const name of MANAGER_CONFIGS) feed(await optionalFile(path.join(rootDir, name)) ?? Buffer.alloc(0));
   for (const value of [Buffer.from(lockBytes ? 'lock-present' : 'lock-absent'), lockBytes ?? Buffer.alloc(0), Buffer.from(String(nodeVersion)), Buffer.from(registry), Buffer.from(JSON.stringify(config)),
     Buffer.from(JSON.stringify([install.manager ?? 'npm', install.version ?? null, install.berry ?? false, install.command ?? null]))]) feed(value);
-  return { key: hash.digest('hex'), lockfileAbsent: !lockBytes, npmConfig: config };
+  return { key: hash.digest('hex'), lockfileAbsent: !lockBytes, npmConfig: config, ...(usedOutside ? { outside: true } : {}) };
+}
+
+/** Every original path -> staged path pair across the install's folders; one path never stands for two different packages. */
+function stagedPairs(staged) {
+  const pairs = new Map();
+  for (const map of staged.values()) for (const [from, to] of map) {
+    requireCondition(!pairs.has(from) || pairs.get(from) === to, 'PATH_ESCAPE', { cause: `o caminho ${from} aponta para pacotes diferentes em pastas diferentes do workspace.` });
+    pairs.set(from, to);
+  }
+  return [...pairs];
 }
 
 const INSTALLER_CACHES = ['npm-cache', 'yarn-cache', 'yarn-berry', 'pnpm-store', 'pnpm-cache'];
@@ -354,7 +418,7 @@ async function packageManagerBin(name, version, berry, { node, root, config, sig
   return entry();
 }
 
-export async function ensureDependencies(workspace, node, registry, { mode, token, scopes = {}, corporateCaFile, root = dataDir, chainError = null, allowRegistryTlsRelaxation = true, signal, install = {} } = {}) {
+export async function ensureDependencies(workspace, node, registry, { mode, token, scopes = {}, corporateCaFile, root = dataDir, chainError = null, allowRegistryTlsRelaxation = true, signal, install = {}, localPackages } = {}) {
   signal?.throwIfAborted();
   requireCondition(['web', 'native'].includes(mode) && path.isAbsolute(node.nodePath) && path.isAbsolute(node.npmCliPath), 'CONFIG_INVALID');
   requireCondition(path.resolve(root) === path.resolve(dataDir) || inside(path.resolve(dataDir), path.resolve(root)), 'CONFIG_INVALID');
@@ -372,7 +436,7 @@ export async function ensureDependencies(workspace, node, registry, { mode, toke
   requireCondition(url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash, 'CONFIG_INVALID');
   requireCondition(token === undefined || (typeof token === 'string' && token.length > 0 && !/[\r\n]/.test(token)), 'CONFIG_INVALID');
   requireCondition(corporateCaFile === undefined || (path.isAbsolute(corporateCaFile) && !/[\r\n]/.test(corporateCaFile)), 'CONFIG_INVALID');
-  const { key, lockfileAbsent, npmConfig: flags } = await dependencyKey(workspace, node.version, registry, install);
+  const { key, lockfileAbsent, npmConfig: flags } = await dependencyKey(workspace, node.version, registry, install, undefined, localPackages);
   await mkdir(await ownedPath(root, 'deps'), { recursive: true, mode: 0o700 });
   const previous = queue;
   const ready = new Promise((resolve, reject) => {
@@ -407,20 +471,32 @@ export async function ensureDependencies(workspace, node, registry, { mode, toke
           const app = await realpath(workspace);
           const source = await realpath(installRoot);
           const appInTemp = path.join(temp, path.relative(source, app));
-          const copies = [];
+          const copies = [], staged = new Map();
           for (const dir of projectDirs(source, app, install)) {
             const target = path.join(temp, path.relative(source, dir));
             await mkdir(target, { recursive: true, mode: 0o700 });
             await writeFile(path.join(target, 'package.json'), (await checkedFile(path.join(dir, 'package.json'))).bytes, { flag: 'wx', mode: 0o600 });
-            const bytes = await readFile(path.join(target, 'package.json'));
-            copies.push({ target, bytes, digest: await localFingerprint(dir, bytes, target) });
+            let bytes = await readFile(path.join(target, 'package.json'));
+            const relative = path.relative(app, dir);
+            const external = localPackages && { target: local => path.resolve(localPackages.from, relative, local), staging: true };
+            const digest = await localFingerprint(dir, bytes, target, undefined, external);
+            // Only the staged copies name the package's place in the session; the person's files and the session's workspace keep their own text.
+            if (external?.staged.size) {
+              staged.set(relative, external.staged);
+              bytes = swapSpecs(bytes, [...external.staged]);
+              await writeFile(path.join(target, 'package.json'), bytes, { mode: 0o600 });
+            }
+            copies.push({ target, bytes, digest, outside: Boolean(external?.staged.size) });
           }
-          if (!lockfileAbsent) await writeFile(path.join(temp, lockName), (await checkedFile(path.join(source, lockName))).bytes, { flag: 'wx', mode: 0o600 });
+          if (!lockfileAbsent) {
+            const lockBytes = (await checkedFile(path.join(source, lockName))).bytes;
+            await writeFile(path.join(temp, lockName), staged.size ? swapSpecs(lockBytes, stagedPairs(staged)) : lockBytes, { flag: 'wx', mode: 0o600 });
+          }
           for (const name of MANAGER_CONFIGS) {
             const bytes = await optionalFile(path.join(source, name));
             if (bytes) await writeFile(path.join(temp, name), bytes, { flag: 'wx', mode: 0o600 });
           }
-          requireCondition((await dependencyKey(appInTemp, node.version, registry, install, flags)).key === key, 'PREFLIGHT_STALE');
+          requireCondition((await dependencyKey(appInTemp, node.version, registry, install, flags, staged.size ? { staged } : undefined)).key === key, 'PREFLIGHT_STALE');
           const config = await installerConfig({ url, token, flags, scopes, corporateCaFile, chainError, allowRegistryTlsRelaxation, root });
           // Berry would otherwise install into its zip cache; the session copy needs a node_modules tree.
           if (install.berry) {
@@ -449,14 +525,14 @@ export async function ensureDependencies(workspace, node, registry, { mode, toke
             console.error('[runner] Corrigido: cache de pacotes corrompido apagado; repetindo a instalação uma vez.');
             return runInstall();
           });
-          for (const copy of copies) requireCondition((await localFingerprint(copy.target, copy.bytes)).equals(copy.digest), 'PREFLIGHT_STALE');
+          for (const copy of copies) requireCondition((await localFingerprint(copy.target, copy.bytes, undefined, undefined, copy.outside ? { target: local => path.join(copy.target, local) } : undefined)).equals(copy.digest), 'PREFLIGHT_STALE');
           await access(path.join(temp, 'node_modules'));
           const marker = await open(path.join(temp, '.complete'), 'wx', 0o600); await marker.close();
           await rename(temp, final);
         } finally { await rm(temp, { recursive: true, force: true }); }
       }
       signal?.throwIfAborted();
-      requireCondition((await dependencyKey(workspace, node.version, registry, install)).key === key, 'PREFLIGHT_STALE');
+      requireCondition((await dependencyKey(workspace, node.version, registry, install, undefined, localPackages)).key === key, 'PREFLIGHT_STALE');
       const links = [], members = new Map();
       for (const dir of projectDirs(path.resolve(installRoot), path.resolve(workspace), install)) {
         const relative = path.relative(installRoot, dir);

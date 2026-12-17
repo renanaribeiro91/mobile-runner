@@ -312,7 +312,8 @@ function diagnostic(id, error) {
     return { status: 'blocked', code, message: `O arquivo do projeto (${PROJECT_CONTRACT_FILE}) é inválido. ${detail}${detail ? ' ' : ''}Corrija-o no repositório do app.` };
   }
   if (code === 'REGISTRATION_INVALID' || code === 'RUNNER_SOURCE_UNVERIFIABLE') return { status: 'blocked', code, message: errorMessages[code] };
-  if (code) return { status: 'blocked', code, message: errorMessages[code] ?? `${label}: não foi possível verificar. Tente de novo.` };
+  const told = typeof error.details?.cause === 'string' && error.details.cause ? ` Causa: ${error.details.cause}` : '';
+  if (code) return { status: 'blocked', code, message: `${errorMessages[code] ?? `${label}: não foi possível verificar. Tente de novo.`}${told}` };
   const cause = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(error.code) ? error.code : error?.name ?? 'Error';
   return { status: 'blocked', code: 'PLAN_CHECK_FAILED', cause, message: `${label}: não foi possível concluir a verificação (${cause}). Tente de novo; se continuar, envie os detalhes para o suporte.` };
 }
@@ -586,6 +587,8 @@ export async function planSession(input, options = {}) {
       return pending('Snapshot de dependências verificado apenas para MFE web.');
     }
     const install = await installFor(repository, evidence.commitSha, projectContract, sourceRoot);
+    // Desenvolver installs as the person's machine does: a package outside the project is read from their own folder.
+    const localPackages = selection.sourceMode === 'local' ? { from: path.join(sourceRoot, repository.manifest.packageRoot ?? '.') } : undefined;
     const identity = { runner: evidence.runnerSourceHash, sha: evidence.commitSha, packageRoot: repository.manifest.packageRoot ?? '.',
       node: evidence.nodeVersion, registry: evidence.registry };
     const fingerprint = await withDependencyKeyCache(root, identity, async () => {
@@ -598,7 +601,7 @@ export async function planSession(input, options = {}) {
         requireCondition(staged?.sha === evidence.commitSha && staged.destination === workspace, 'PREFLIGHT_STALE');
         const packageWorkspace = repository.manifest.packageRoot && repository.manifest.packageRoot !== '.'
           ? await ownedPath(workspace, repository.manifest.packageRoot, { existing: true }) : workspace;
-        return await fingerprintDependencies(packageWorkspace, evidence.nodeVersion, evidence.registry, install);
+        return await fingerprintDependencies(packageWorkspace, evidence.nodeVersion, evidence.registry, install, undefined, localPackages);
       } finally {
         await rm(temporary, { recursive: true, force: true });
       }
