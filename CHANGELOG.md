@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.60 — 2026-12-17
+
+### Correções
+- Projeto ligado por branch volta a preparar em segundos: o Runner reaproveita o que o seu checkout já tem e baixa só o novo.
+
 ## v0.1.59 — 2026-12-17
 
 ### Correções
