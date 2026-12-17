@@ -495,7 +495,7 @@ function sessionDetails(session: Session, project: string, stage: string): [stri
   ];
 }
 
-const LINKED_STEP: [string, string[]] = ['Projetos ligados', ['PHASE_LINKED_PROVIDER']];
+const LINKED_STEP: [string, string[]] = ['Projetos ligados', ['PHASE_LINKED_START', 'PHASE_LINKED_PROVIDER']];
 const PHASE_STEPS: [label: string, codes: string[]][] = [
   ['Copiar código', ['PHASE_STAGE_SOURCE']],
   ['Dependências', ['PHASE_NODE_INSTALL', 'PHASE_DEPENDENCIES']],

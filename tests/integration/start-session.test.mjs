@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { caFile } from '../../src/infrastructure/tls/corporate-ca.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFile, execFileSync, spawn } from 'node:child_process';
@@ -123,19 +124,17 @@ async function absent(file) {
   await assert.rejects(access(file), { code: 'ENOENT' });
 }
 
-test('Start usa credencial e CA configuradas sem gravar o token no estado', async t => {
+test('Start usa credencial e as autoridades do computador sem gravar o token no estado', async t => {
   const context = await setup(t);
   const token = 'REGISTRY-SECRET-SENTINEL';
-  const ca = path.join(context.root, 'corporate.pem');
-  await writeFile(ca, execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(context.root, 'ca.key'), '-days', '1',
-    '-subj', '/CN=Empresa', '-addext', 'basicConstraints=critical,CA:TRUE'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-  await setSettings({ corporateCaFile: ca, allowRegistryTlsRelaxation: false }, context.root);
+  await setSettings({ allowRegistryTlsRelaxation: false }, context.root);
+  // The authorities are the computer's own: the install gets the same bundle the Runner reads from the system (none when it has none).
+  const trusted = await caFile(context.root);
   const coordinator = createSessionCoordinator({ ...context.dependencies, env: { MR_SECRET_REGISTRY_DEFAULT_TOKEN: token },
     secretBridge: { get: async () => { throw new Error('the token from the environment must take precedence'); } },
     installDependencies: async (workspace, node, registry, options) => {
       assert.equal(options.token, token);
-      assert.equal(options.corporateCaFile, path.join(context.root, 'certs', 'trust.pem'));
-      assert.ok(readFileSync(options.corporateCaFile, 'utf8').includes(readFileSync(ca, 'utf8').trim()));
+      assert.equal(options.corporateCaFile ?? null, trusted);
       assert.equal(options.allowRegistryTlsRelaxation, false);
       return { key: (await dependencyKey(workspace, node.version, registry)).key };
     } });

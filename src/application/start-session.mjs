@@ -394,22 +394,24 @@ export function createSessionCoordinator({
   /** Links of a session: the providers it uses, each with the session serving it and whether this session started it. */
   async function linkProviders(entry, providers) {
     const signal = entry.controller.signal;
-    const links = [];
-    for (const provider of providers) {
+    signal.throwIfAborted();
+    const starting = providers.filter(provider => !provider.running).map(provider => provider.repository.manifest.displayName);
+    if (starting.length) await phase(entry, 'PHASE_LINKED_START', `Iniciando ${starting.length === 1 ? 'o projeto ligado' : 'os projetos ligados'}: ${starting.join(', ')}.`);
+    // The providers do not depend on each other (a provider never follows its own links): they all start at once and the app waits for the slowest.
+    const links = await Promise.all(providers.map(async provider => {
       const name = provider.repository.manifest.displayName, since = Date.now();
-      signal.throwIfAborted();
       if (!provider.running) await phase(entry, 'PHASE_LINKED_PROVIDER', `${name}: iniciando…`);
       try {
         const { session, started } = await ensureProvider(provider, signal);
         await phase(entry, 'PHASE_LINKED_PROVIDER', started ? `${name}: pronto em ${seconds(since)}.` : `${name}: reaproveitado (já estava em execução).`);
-        links.push({ repositoryId: provider.repository.id, sessionId: session.id, startedHere: started, version: provider.version, remoteUrl: session.remoteUrl, input: provider.input });
+        return { repositoryId: provider.repository.id, sessionId: session.id, startedHere: started, version: provider.version, remoteUrl: session.remoteUrl, input: provider.input };
       } catch (error) {
         if (signal.aborted) throw error;
         // The app still runs: without the link's variable it loads the provider's published address (its own default), and switching back to the person's code restarts only this server.
         await phase(entry, 'LINKED_PROVIDER_FAILED', `${failureMessage(providerFailure(name, error))} O app segue com ${name} publicado; depois de corrigir, use "Voltar para o seu código" na sessão.`, 'warn');
-        links.push({ repositoryId: provider.repository.id, sessionId: error?.providerSessionId, startedHere: true, version: provider.version, input: provider.input, source: 'published' });
+        return { repositoryId: provider.repository.id, sessionId: error?.providerSessionId, startedHere: true, version: provider.version, input: provider.input, source: 'published' };
       }
-    }
+    }));
     entry.linked = links;
     entry.state = { ...entry.state, links: stateLinks(links) };
     await persist(entry);

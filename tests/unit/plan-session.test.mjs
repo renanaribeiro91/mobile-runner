@@ -960,3 +960,13 @@ test('aparelho com identificador inválido é recusado com motivo, nunca descart
   await assert.rejects(planSession({ ...intent, device: 'a b' }, options), error => error.code === 'COMMAND_INVALID' && error.details?.field === 'device');
   for (const device of ['192.168.0.5:5555', '9F2C1E7A-4B3D-4C8E-9A10-0123456789AB', 'emulator-5554', '', null, undefined]) await assert.doesNotReject(planSession({ ...intent, device }, options), String(device));
 });
+
+test('a versão com o package.json de outro pacote é bloqueada e diz os dois nomes', async t => {
+  const { checkout, runGit, commit, intent, options } = await setup(t);
+  runGit('checkout', '-qb', 'outro');
+  await writeFile(path.join(checkout, 'package.json'), JSON.stringify({ name: 'outro-pacote', version: '2.0.0', scripts: { 'runner:start': 'ng serve' } }));
+  commit();
+  const report = await planSession({ ...intent, ref: 'outro' }, options);
+  const drift = report.items.find(item => item.code === 'CONTRACT_DRIFT');
+  assert.match(drift?.message ?? '', /package\.json de outro-pacote, mas a pasta cadastrada é do projeto example-app/, JSON.stringify(report.items));
+});

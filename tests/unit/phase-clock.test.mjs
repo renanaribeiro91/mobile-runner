@@ -21,3 +21,12 @@ test('mensagens de observação não abrem nem fecham passos', () => {
   assert.equal(clock.stop(5_500), 'Conectando ao iPhone levou 0.0 s.');
   assert.equal(clock.stop(9_000), null);
 });
+
+test('projetos ligados sobem juntos: o passo é um só e as linhas de cada projeto não fecham passo nem ganham tempo falso', () => {
+  const clock = createPhaseClock();
+  clock.start('PHASE_LINKED_START', 'Iniciando os projetos ligados: lib-a, lib-b.', 0);
+  assert.equal(clock.start('PHASE_LINKED_PROVIDER', 'lib-a: iniciando…', 0), null);
+  assert.equal(clock.start('PHASE_LINKED_PROVIDER', 'lib-b: iniciando…', 10), null);
+  assert.equal(clock.start('PHASE_LINKED_PROVIDER', 'lib-b: pronto em 0:56.', 56_000), null);
+  assert.equal(clock.start('PHASE_SERVER', 'Executando o servidor.', 116_000), 'Iniciando os projetos ligados: lib-a, lib-b levou 116 s.');
+});

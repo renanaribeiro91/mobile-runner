@@ -405,7 +405,8 @@ export async function planSession(input, options = {}) {
       if (error instanceof SyntaxError || error.code === 128) return issue('CONTRACT_DRIFT', 'O package.json desta versão do código está ausente ou inválido.');
       throw error;
     }
-    if (packageName !== repository.manifest.repositoryPackageName) return issue('CONTRACT_DRIFT', 'O package.json desta versão do código é de outro projeto. Confira a pasta cadastrada.');
+    // The registered folder is the project: a version whose package.json names another package is another repository's code.
+    if (packageName !== repository.manifest.repositoryPackageName) return issue('CONTRACT_DRIFT', `Esta versão do código traz o package.json de ${packageName || 'um pacote sem nome'}, mas a pasta cadastrada é do projeto ${repository.manifest.repositoryPackageName}. Confira a branch escolhida ou a pasta cadastrada.`);
     if (contractRead.status === 'rejected') throw contractRead.reason;
     projectContractText = contractRead.value;
     projectContract = parseProjectContract(projectContractText);

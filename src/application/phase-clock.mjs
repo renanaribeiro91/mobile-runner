@@ -1,5 +1,6 @@
 // @ts-check
-const isStep = code => /^PHASE_/.test(code) && code !== 'PHASE_APP_OBSERVE';
+// Each linked project's line carries its own time and they run side by side: the step is PHASE_LINKED_START, which covers them all.
+const isStep = code => /^PHASE_/.test(code) && code !== 'PHASE_APP_OBSERVE' && code !== 'PHASE_LINKED_PROVIDER';
 
 /**
  * Times the steps of a session start. A step runs from its marker to the moment `stop` is called or the next step starts, so a wait that follows is never counted
