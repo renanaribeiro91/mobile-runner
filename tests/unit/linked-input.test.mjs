@@ -82,8 +82,13 @@ test('o contrato do provedor é lido na versão escolhida: só na branch, a past
   const id = producer.repository.id;
   const [resolved] = await resolveLinks(root, document, [{ repositoryId: id, sourceMode: 'ref', ref: 'feat/x' }], 'host');
   assert.deepEqual([resolved.repository.id, resolved.version], [id, { sourceMode: 'ref', ref: 'feat/x' }]);
-  await assert.rejects(resolveLinks(root, document, [{ repositoryId: id, sourceMode: 'local' }], 'host'), { code: 'REMOTE_LINK_UNVERIFIED' });
+  await assert.rejects(resolveLinks(root, document, [{ repositoryId: id, sourceMode: 'local' }], 'host'), { code: 'REMOTE_LINK_UNVERIFIED', details: { provider: 'producer', reason: 'a pasta do projeto não oferece nada que este app use.' } });
   await assert.rejects(resolveLinks(root, document, [{ repositoryId: id, sourceMode: 'ref', ref: 'nao-existe' }], 'host'), { code: 'LINKED_PROVIDER_FAILED', details: { provider: 'producer', reason: 'a versão nao-existe não existe mais.' } });
+  runGit('checkout', '-qb', 'sem-config');
+  runGit('rm', '-q', '.mobile-runner.json');
+  runGit('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'sem contrato');
+  runGit('checkout', '-q', 'main');
+  await assert.rejects(resolveLinks(root, document, [{ repositoryId: id, sourceMode: 'ref', ref: 'sem-config' }], 'host'), { code: 'REMOTE_LINK_UNVERIFIED', details: { provider: 'producer', reason: 'a versão sem-config não tem a configuração do Runner.' } });
 });
 
 test('quem usa um provedor é derivado dos consumidores vivos e parar junto só vale para o que ele ligou e ninguém mais usa', async t => {

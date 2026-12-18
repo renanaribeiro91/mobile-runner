@@ -83,6 +83,10 @@ type GitRefs = { current: (RefInfo & { dirty: boolean }) | null; changes?: numbe
 const linkTo = (repositoryId: string, ref: string): Link => ref ? { repositoryId, sourceMode: 'ref', ref } : { repositoryId, sourceMode: 'local' };
 const sameRef = (item: LinkProvider['running'][number], ref: string) => ref ? item.version.sourceMode === 'ref' && item.version.ref === ref : item.version.sourceMode === 'local';
 const runsIn = (provider: LinkProvider, ref: string) => provider.running.some(item => sameRef(item, ref));
+const linkKey = (repositoryId: string, ref: string) => JSON.stringify([repositoryId, ref]);
+/** Why a chosen branch cannot serve its row, or '' when it can or is still unknown: an unknown answer never blocks, the plan decides then. */
+const linkMismatch = (offer: string | null | undefined, row: LinkRow, label: string) =>
+  offer === undefined || offer === row.name ? '' : offer === null ? 'Esta versão não tem a configuração do Runner.' : `Esta versão não oferece ${label}.`;
 const sinceText = (since?: string) => {
   const date = since ? new Date(since) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
@@ -277,6 +281,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   // The version chosen for each linked project ('' is its folder), and what each one's branches and tags are.
   const [linkVersions, setLinkVersions] = useState<Record<string, string>>({});
   const [providerRefs, setProviderRefs] = useState<Record<string, GitRefs | null>>({});
+  // What each chosen branch of a linked project offers (its contract's provides name, null without a contract), keyed by linkKey.
+  const [linkOffers, setLinkOffers] = useState<Record<string, string | null>>({});
   const [refsTick, setRefsTick] = useState(0);
   const [projectTick, setProjectTick] = useState(0);
   const [versionOptions, setVersionOptions] = useState<{ key: string; manifest: Pick<Repository['manifest'], 'stages' | 'platforms' | 'variants'>; contract?: ContractOptions; noConfiguration?: boolean; unreadable?: string } | null>(null);
@@ -531,6 +537,27 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     }
     return () => { live = false; };
   }, [pickedIds, active, refsTick]);
+  const linkedRefs = JSON.stringify(selection.links.filter(link => link.sourceMode === 'ref' && link.ref).map(link => linkKey(link.repositoryId, link.ref ?? '')));
+// biome-ignore lint/correctness/useExhaustiveDependencies: linkedRefs resume as versões escolhidas; refsTick relê quando a janela volta.
+  useEffect(() => {
+    let live = true;
+    for (const key of JSON.parse(linkedRefs) as string[]) {
+      const [repositoryId, ref] = JSON.parse(key) as [string, string];
+      // A failed read stays unknown: the row never blocks on a doubt, and the plan names the real cause.
+      window.runner.invoke('session.options', { repositoryId, sourceMode: 'ref', ref }).then(
+        result => {
+          const options = result as { contract?: { provides?: { name?: string } | null }; noConfiguration?: boolean } | null;
+          const offer = options?.contract ? options.contract.provides?.name ?? '' : options?.noConfiguration ? null : undefined;
+          if (live && offer !== undefined) setLinkOffers(current => ({ ...current, [key]: offer }));
+        },
+        () => {});
+    }
+    return () => { live = false; };
+  }, [linkedRefs, refsTick]);
+  const blockedLink = canLink && selection.links.some(link => {
+    const row = linkRows.find(item => item.providers.some(provider => provider.repositoryId === link.repositoryId));
+    return Boolean(row && link.sourceMode === 'ref' && linkMismatch(linkOffers[linkKey(link.repositoryId, link.ref ?? '')], row, ''));
+  });
 
   // Native targets: running devices first, then emulators/simulators the Runner can boot. The list is read again when the window regains focus
   // (a phone plugged in or out meanwhile), and a chosen device that is no longer listed stays chosen (shown as unavailable; the plan blocks with its cause): the Runner never swaps it for another.
@@ -722,7 +749,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
     if (installing) { void installBranch(); return; }
     pressed.current = true; void check(true);
   };
-  const disabled = installRunning || (opensRunning ? false : fromFile ? !installFile.ready : installing ? !canCheck || starting || installBlocked : !canCheck || starting);
+  const disabled = installRunning || (opensRunning ? false : fromFile ? !installFile.ready : installing ? !canCheck || starting || installBlocked : !canCheck || starting || blockedLink);
   const lastInstall = installing ? installMatch.running ?? installMatch.last : null;
   const waitingBehind = lastInstall !== null && lastInstall.state === 'QUEUED' && installs.operations.some(item => item.id !== lastInstall.id && item.key === lastInstall.key && isActive(item));
   return <section aria-label="Nova sessão" className="new-session">
@@ -810,6 +837,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             if (selection.links.some(link => link.repositoryId === repositoryId)) decideLinks([...selection.links.filter(link => link.repositoryId !== repositoryId), linkTo(repositoryId, next)]);
           };
           const providerRef = providerRefs[picked.repositoryId];
+          const mismatch = onCode && ref ? linkMismatch(linkOffers[linkKey(picked.repositoryId, ref)], row, picked.label) : '';
           return <div className="link-row" key={row.name}>
             <span className="link-name"><span id={id}>{picked.label}</span>
               {(running || onCode) && <span className="link-status">{running ? 'em execução' : 'inicia com a sessão'}</span>}</span>
@@ -823,7 +851,8 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             {onCode && <span className="link-version"><RefPicker id={`${id}-version`} key={picked.repositoryId} branches={providerRef?.branches ?? []} tags={providerRef?.tags ?? []} value={ref} display={ref || folderText(picked)}
               label={`Versão de ${picked.label}`} placeholder="Buscar versão" local={{ label: picked.current.branch ? `${picked.current.branch} · local` : 'Pasta local' }} onChange={next => pick(picked.repositoryId, next)}
               findCommit={sha => findCommit(sha, picked.repositoryId)} /></span>}
-            {picked.running.length > 0 && <div className="hint link-fact" data-testid="link-fact">
+            {mismatch && <p className="link-fact" role="alert" data-testid="link-mismatch">{mismatch} Escolha outra versão ou desligue Do seu código.</p>}
+            {picked.running.length > 0 &&<div className="hint link-fact" data-testid="link-fact">
               {onCode && running && <>Rodando: {runningFact(picked.running.find(item => sameRef(item, ref))!)}. Vai usar a que já está rodando.</>}
               {onCode && !running && <>Rodando em outra versão: {picked.running.map(runningFact).join('; ')}. Ela continua rodando.</>}
               {!onCode && <><span>Continua rodando: {picked.running.map(runningFact).join('; ')}. Não afeta este app, que usa o endereço dele.</span>

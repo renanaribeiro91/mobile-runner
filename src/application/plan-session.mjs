@@ -208,14 +208,23 @@ export async function resolveLinks(root, document, links, consumerId) {
     if (registered) await readRef(forSourceMode(registered, 'local').checkoutPath, link.ref).catch(() => { throw new RunnerError('LINKED_PROVIDER_FAILED', { provider: registered.manifest.displayName, reason: `a versão ${link.ref} não existe mais.` }); });
   }
   const offered = links.length ? await providersFor(root, consumerId, document, new Map(links.map(link => [link.repositoryId, link]))) : [];
+  for (const link of links) if (!offered.some(item => item.repository.id === link.repositoryId)) throw new RunnerError('REMOTE_LINK_UNVERIFIED', await linkRefusal(root, link));
   const providers = links.map(link => {
     const provider = offered.find(item => item.repository.id === link.repositoryId);
-    requireCondition(provider, 'REMOTE_LINK_UNVERIFIED');
     requireCondition(provider.web, 'REMOTE_LINK_PROVIDER_ENVIRONMENT', { provider: provider.repository.manifest.displayName });
     return { ...provider, version: { sourceMode: link.sourceMode, ...(link.ref ? { ref: link.ref } : {}) } };
   });
   requireCondition(new Set(providers.map(provider => provider.input.name)).size === providers.length, 'REMOTE_LINK_DUPLICATE');
   return providers;
+}
+/** Why a marked project cannot serve this app, in the person's words: which project, which version, what it lacks. */
+async function linkRefusal(root, link) {
+  const registered = await findRepository(root, link.repositoryId, { optional: true });
+  if (!registered) return { reason: 'o projeto escolhido não está mais cadastrado.' };
+  const version = link.sourceMode === 'ref' ? `a versão ${link.ref}` : 'a pasta do projeto';
+  const contract = await contractOfSelection(forSourceMode(registered, 'local'), link).catch(() => undefined);
+  if (contract === undefined) return { provider: registered.manifest.displayName, reason: `não foi possível ler a configuração do Runner em ${version}.` };
+  return { provider: registered.manifest.displayName, reason: contract ? `${version} não oferece nada que este app use.` : `${version} não tem a configuração do Runner.` };
 }
 /** The contract of the version a selection means, read the way Plan and Start read it; null when the version has none. */
 async function contractOfSelection(repository, selection) {
@@ -658,7 +667,8 @@ export async function planSession(input, options = {}) {
       if (error?.code === 'LINKED_PROVIDER_FAILED') return issue('LINKED_PROVIDER_FAILED', `${error.details.provider}: ${error.details.reason}`);
       if (error?.code === 'REMOTE_LINK_DUPLICATE') return issue('REMOTE_LINK_DUPLICATE', 'Dois projetos ligados atendem o mesmo item de requires: deixe só um para cada.');
       if (error?.code === 'REMOTE_LINK_PROVIDER_ENVIRONMENT') return issue('REMOTE_LINK_PROVIDER_ENVIRONMENT', `${error.details.provider} tem mais de um ambiente Web ou nenhum: deixe só um no arquivo do projeto para o Runner saber qual iniciar.`);
-      return issue('REMOTE_LINK_UNVERIFIED', 'Escolha só projetos cuja saída corresponda a um item de requires do app e que estejam cadastrados.');
+      if (error?.code === 'REMOTE_LINK_UNVERIFIED' && error.details?.reason) return issue('REMOTE_LINK_UNVERIFIED', `${error.details.provider ? `${error.details.provider}: ` : ''}${error.details.reason} Escolha outra versão ou desligue Do seu código.`);
+      return issue('REMOTE_LINK_UNVERIFIED', errorMessages.REMOTE_LINK_UNVERIFIED);
     }
     const lines = [], starting = [];
     for (const { repository: provider, version, running, web } of linked) {
