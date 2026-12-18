@@ -1,4 +1,6 @@
 // @ts-check
+import { agentCss } from './agent-css.mjs';
+
 const COMMAND_TIMEOUT_MS = 20000;
 const ALIVE_PROBE_MS = 4000;
 /** A page heard from this recently needs no probe. */
@@ -112,6 +114,7 @@ export const agentPage = agentSource => `;(function () {
   var define = undefined, module = { exports: {} }, exports = module.exports;
   ${agentSource}
   if (module.exports && module.exports.setOnMessage) window.chobitsu = module.exports;
+  ${agentCss}
 })();
 ;(function () {
   if (window.__runnerAgent) { window.__runnerAgent.connect(); return; }

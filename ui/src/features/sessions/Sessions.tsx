@@ -9,6 +9,7 @@ import { SelectionBar } from './SelectionBar';
 import { installCodeParts, kindLabel, sessionCodeParts } from '../../../../src/domain/version-label.mjs';
 import { DeviceScreen, type DeviceControls } from './DeviceScreen';
 import { ControlStatus } from './ControlStatus';
+import { DeviceLostNotice } from './DeviceLostNotice';
 import { PageStoppedNotice } from './PageStoppedNotice';
 import { EnvironmentPanel, forgetEnvironment } from './EnvironmentPanel';
 import { NavigationBar } from './NavigationBar';
@@ -61,7 +62,6 @@ type Session = {
   liveReload?: { state: 'CONFIGURED' | 'ACTIVE' | 'UNAVAILABLE' | 'FAILED'; code?: string; action?: 'restart' };
   deviceRequests?: number;
   deviceLastRequestAt?: number;
-  hasScreenshot?: boolean;
   screen?: 'interactive';
   emulator?: boolean;
   simulator?: boolean;
@@ -89,19 +89,6 @@ const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 function validArtifact(artifact: Session['artifact']) {
   return artifact === undefined || (typeof artifact === 'object' && /^[^/\\\0]{1,200}$/.test(artifact.name) &&
     ['apk', 'aab', 'app', 'ipa'].includes(artifact.kind) && /^[a-f0-9]{64}$/.test(artifact.sha256) && Number.isSafeInteger(artifact.bytes));
-}
-
-function Screenshot({ sessionId }: { sessionId: string }) {
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    let live = true;
-    window.runner.invoke('artifact.screenshot', { sessionId }).then(result => {
-      const url = (result as { dataUrl?: unknown })?.dataUrl;
-      if (live && typeof url === 'string' && url.startsWith('data:image/png;base64,')) setSrc(url);
-    }, () => {});
-    return () => { live = false; };
-  }, [sessionId]);
-  return src ? <img className="device-shot" src={src} alt="Primeira tela do app, logo após abrir no aparelho" /> : null;
 }
 
 const sessionIdPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -465,6 +452,11 @@ function useDuration(row: Pick<RowView, 'createdAt' | 'updatedAt' | 'ended'>, li
   return Number.isNaN(end) ? '' : formatDuration(end - new Date(row.createdAt).getTime());
 }
 
+/** The only part of a row the 1 s clock redraws. */
+function Duration({ row, live }: { row: Pick<RowView, 'createdAt' | 'updatedAt' | 'ended'>; live: boolean }) {
+  return <span className="session-duration">{useDuration(row, live)}</span>;
+}
+
 /** The list read again is the same list: what a row shows changes only with these fields. */
 const versionOf = (session: Session) => [session.id, session.state, session.updatedAt, session.appStatus, session.readiness, session.links?.map(link => `${link.state}${link.source ?? ''}`).join(), session.usedBy?.length, session.unused].join('|');
 const unchanged = (before: Session[], after: Session[]) => before.length === after.length && before.every((session, at) => versionOf(session) === versionOf(after[at]));
@@ -495,7 +487,7 @@ function sessionDetails(session: Session, project: string, stage: string): [stri
   ];
 }
 
-const LINKED_STEP: [string, string[]] = ['Projetos ligados', ['PHASE_LINKED_START', 'PHASE_LINKED_PROVIDER']];
+const LINKED_STEP: [string, string[]] = ['Projetos ligados', ['PHASE_LINKED_START', 'PHASE_LINKED_PROVIDER', 'PHASE_LINKED_WAIT']];
 const PHASE_STEPS: [label: string, codes: string[]][] = [
   ['Copiar código', ['PHASE_STAGE_SOURCE']],
   ['Dependências', ['PHASE_NODE_INSTALL', 'PHASE_DEPENDENCIES']],
@@ -554,7 +546,6 @@ function SessionProgress({ session }: { session: Session }) {
 
 const SessionRow = memo(function SessionRow({ row, live = false, selectedId, setSelectedId, checked, toggle }: { row: RowView; live?: boolean; selectedId: string; setSelectedId: (id: string) => void; checked?: boolean; toggle?: () => void }) {
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');
-  const duration = useDuration(row, live);
   return <article data-testid="session-card" className="session-item" data-state={row.state} data-kind={row.kind} aria-label={identity} aria-current={selectedId === row.id ? 'true' : undefined} data-checkable={toggle ? 'true' : undefined}>
     {toggle && <input type="checkbox" className="session-check" aria-label={`Selecionar ${identity}`} checked={checked} onChange={toggle} />}
     <button type="button" className="session-row" aria-pressed={selectedId === row.id} onClick={() => setSelectedId(row.id)}>
@@ -565,7 +556,7 @@ const SessionRow = memo(function SessionRow({ row, live = false, selectedId, set
       <span className="session-platform" title={row.device || platformName(row.platform)}><PlatformIcon platform={row.platform} />{row.device || platformName(row.platform)}</span>
       <span className="session-status" data-testid="session-status"><span className="badge" data-tone={row.status[1]} title={row.status[0]}>{row.status[0]}</span></span>
       <time dateTime={row.createdAt} title={whenFull(row.createdAt)}>{when(row.createdAt)}</time>
-      <span className="session-duration">{duration}</span>
+      <Duration row={row} live={live} />
     </button>
   </article>;
 }, (before, after) => before.live === after.live && before.selectedId === after.selectedId && before.checked === after.checked && Boolean(before.toggle) === Boolean(after.toggle)
@@ -644,7 +635,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
         {(link || session.artifact || controls?.powerOff) && <MoreMenu label="Mais ações">{close => <>
           {link && <button type="button" role="menuitem" className="ghost" onClick={() => { close(); navigator.clipboard.writeText(address).then(() => setCopied('ok'), () => setCopied('failed')); }}><Copy size={iconSize.md} aria-hidden="true" />Copiar endereço</button>}
           {session.artifact && <button type="button" role="menuitem" className="ghost" disabled={revealing} onClick={() => { close(); revealArtifact(); }}><FolderOpen size={iconSize.md} aria-hidden="true" />Mostrar o app na pasta</button>}
-          {controls?.powerOff && <button type="button" role="menuitem" className="ghost" title="Desliga o emulador; a próxima sessão liga de novo." onClick={() => { close(); controls.powerOff?.(); }}><Power size={iconSize.md} aria-hidden="true" />Desligar o emulador</button>}
+          {controls?.powerOff && <button type="button" role="menuitem" className="ghost" title="Desliga o emulador agora. O app fecha e a sessão continua aberta, sem aparelho; use Ligar o emulador de novo, ou inicie outra sessão, para ligar outra vez." onClick={() => { close(); controls.powerOff?.(); }}><Power size={iconSize.md} aria-hidden="true" />Desligar o emulador</button>}
         </>}</MoreMenu>}
       </>} />
     <SessionProgress session={session} />
@@ -671,13 +662,13 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
         action={<><button type="button" disabled={relinking(link.repositoryId)} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'published')}>Usar o endereço publicado</button></>}>O app ficou sem ele.</SessionNotice>)}
       {failureOf(session) && <SessionNotice alert tone="danger" title="A sessão não chegou ao fim" action={session.state === 'FAILED' ? <button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button> : undefined}>{failureOf(session)}</SessionNotice>}
-      {running && session.platform !== 'web' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
+      {running && session.platform !== 'web' && session.appStatus !== 'DEVICE_LOST' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
       {running && liveState === 'FAILED' && <SessionNotice tone="warn" title={session.sourceMode === 'ref' ? 'O app não está recebendo as telas do Runner' : 'O Live Reload não está funcionando'} testId="live-reload-failed"
         action={session.liveReload?.action === 'restart' ? <button type="button" disabled={stopping} onClick={askStop}>Parar para iniciar de novo</button> : undefined}>{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}
       {running && liveState === 'UNAVAILABLE' && session.liveReload?.code !== 'LIVE_RELOAD_BRANCH_APP' && <SessionNotice tone="info" title="Sem Live Reload" testId="live-reload-unavailable">{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}
       {running && session.appStatus === 'CLOSED' && <SessionNotice tone="warn" title="App fechado">{messageFor('APP_CLOSED_ON_DEVICE')}</SessionNotice>}
       {running && session.appStatus === 'PAGE_STOPPED' && <PageStoppedNotice sessionId={session.id} />}
-      {running && session.appStatus === 'DEVICE_LOST' && <SessionNotice tone="warn" title="Aparelho desconectado">{messageFor('DEVICE_DISCONNECTED')}</SessionNotice>}
+      {running && session.appStatus === 'DEVICE_LOST' && <DeviceLostNotice sessionId={session.id} virtual={Boolean(session.emulator || session.simulator)} />}
       {session.appInspector === 'NOT_LISTED' && <SessionNotice tone="info" title="Console e rede do app">O iPhone não listou este app para leitura. Se o Inspetor Web estiver desligado, ligue em Ajustes → Apps → Safari → Avançado.</SessionNotice>}
       {session.appReady === 'FAILED' && <SessionNotice alert tone="danger" title="A tela do app deu erro ao carregar" action={<button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button>}>
 </SessionNotice>}
@@ -686,7 +677,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
     <div className={hasDevice ? 'session-work with-device' : 'session-work'}>
       {hasDevice && <div className="session-device">
         <DeviceScreen key={session.id} sessionId={session.id} fileName={fileBase} deviceName={session.device} deviceOs={session.deviceOs} onControls={setControls} onLive={setScreenLive}
-          ios={session.platform === 'ios'} emulator={session.emulator} simulator={session.simulator} kind={session.emulator ? 'Emulador' : session.simulator ? 'Simulador' : 'Aparelho físico'}
+          ios={session.platform === 'ios'} emulator={session.emulator} simulator={session.simulator} canStartOver={Boolean(session.artifact?.appId)} kind={session.emulator ? 'Emulador' : session.simulator ? 'Simulador' : 'Aparelho físico'}
           badge={false} picking={picking} onPickEnd={() => setPicking(false)}
           note={physicalIphone && liveState === 'ACTIVE' && !session.deviceRequests && <SessionNotice tone="info">Se o iPhone pedir “Permitir encontrar dispositivos na rede local”, toque em <strong>Permitir</strong>. Use o mesmo Wi-Fi do Mac.</SessionNotice>} />
       </div>}
@@ -696,12 +687,11 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
             <Tabs.Trigger key={id} value={id}><Icon size={iconSize.md} aria-hidden="true" />{text}</Tabs.Trigger>)}</Tabs.List>
           <Tabs.Content value="logs" forceMount hidden={observe !== 'logs'}>{logs}</Tabs.Content>
           {/* Once opened it stays: coming back does not reload the DevTools frontend or lose the selected element. */}
-          <Tabs.Content value="inspector" forceMount hidden={observe !== 'inspector'}>{inspectorOpened === session.id && <Inspector key={`inspector-${session.id}`} sessionId={session.id} live={running} active={observe === 'inspector' && active} pick={hasDevice ? { active: picking, toggle: () => setPicking(value => !value) } : undefined} />}</Tabs.Content>
+          <Tabs.Content value="inspector" forceMount hidden={observe !== 'inspector'}>{inspectorOpened === session.id && <Inspector key={`inspector-${session.id}`} sessionId={session.id} platform={session.platform} live={running} active={observe === 'inspector' && active} pick={hasDevice ? { active: picking, toggle: () => setPicking(value => !value) } : undefined} />}</Tabs.Content>
           <Tabs.Content value="environment">{observe === 'environment' && <EnvironmentPanel key={`environment-${session.id}`} sessionId={session.id} platform={session.platform as 'web' | 'android' | 'ios'} screenOf={session.platform === 'web' ? session.repositoryId : undefined} />}</Tabs.Content>
           <Tabs.Content value="performance">{observe === 'performance' && <PerformancePanel key={`performance-${session.id}`} sessionId={session.id} live={running && active} />}</Tabs.Content>
         </Tabs.Root>
         : logs}
     </div>
-    {!hasDevice && session.hasScreenshot && <Screenshot sessionId={session.id} />}
   </div>;
 }

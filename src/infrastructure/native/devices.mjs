@@ -117,7 +117,14 @@ export async function compatibleAvd(name, architecture, avdHome = defaultAvdHome
   return architecture === 'arm64' ? abi.startsWith('arm64') : !abi.startsWith('arm64');
 }
 
-const emulatorProcess = async pid => /qemu|emulator/.test(await run('ps', ['-p', String(pid), '-o', 'comm=']).catch(() => ''));
+const emulatorProcess = async pid => /qemu|emulator/.test(await run(await resolveBinary('ps', { extraDirs: ['/bin', '/usr/bin'] }), ['-p', String(pid), '-o', 'comm=']).catch(() => ''));
+
+/** The command line of the emulator that holds a virtual device: by its process id where `ps` exists, by the `-avd` name on Windows (where the lock does not name the process). */
+async function emulatorCommandLine(pid, name, platform = process.platform) {
+  if (platform !== 'win32') return run(await resolveBinary('ps', { extraDirs: ['/bin', '/usr/bin'] }), ['-p', String(pid), '-o', 'args=']);
+  const lines = await run(await resolveBinary('powershell'), ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*-avd *' } | ForEach-Object { $_.CommandLine }"], 15000);
+  return lines.split(/\r?\n/).find(line => new RegExp(`-avd\\s+${name.replaceAll('.', '\\.')}(\\s|$)`).test(line)) ?? '';
+}
 
 /** Whether an emulator holds this virtual device now, window or not: its lock names a live emulator process. */
 export async function avdRunning(name, { avdHome = defaultAvdHome(), isEmulator = emulatorProcess, platform = process.platform } = {}) {
@@ -705,6 +712,35 @@ export async function launchApp(platform, device, appId, { signal, androidUser, 
   return { pid };
 }
 
+/** Whether the app is on the device now, as the device itself says; any doubt (a tool that failed, a device that does not answer) is `false`. */
+export async function appInstalled(platform, device, appId, { androidUser, ctl = devicectl } = {}) {
+  try {
+    checkedApp(device, appId);
+    if (platform === 'android') {
+      const adb = await androidTool('adb');
+      const profile = await androidProfile(device, androidUser, adb);
+      return /^package:/m.test(await run(adb, ['-s', device, 'shell', 'pm', 'path', ...(profile ? ['--user', String(profile.id)] : []), appId], 15000));
+    }
+    if (isPhysicalIos(device)) return Boolean((await ctl(['device', 'info', 'apps', '--device', coreDeviceId(device), '--bundle-id', appId])).apps?.[0]);
+    return await run(await xcrun(), ['simctl', 'get_app_container', device, appId], 15000).then(() => true, () => false);
+  } catch { return false; }
+}
+
+/** The `lastUpdateTime` line of `dumpsys package`: when Android last installed or updated the app. */
+export const updateStamp = dump => dump.match(/^\s*lastUpdateTime=(.+)$/m)?.[1]?.trim();
+
+/**
+ * What the device says about when the app was last installed or updated, to tell the Runner's own install from a later one by anyone else.
+ * Android answers with `lastUpdateTime`; the Simulator and the iPhone keep no such record the Runner can rely on, so they answer nothing and the app is installed again.
+ */
+export async function installStamp(platform, device, appId) {
+  try {
+    checkedApp(device, appId);
+    if (platform !== 'android') return undefined;
+    return updateStamp(await run(await androidTool('adb'), ['-s', device, 'shell', 'dumpsys', 'package', appId], 20000));
+  } catch { return undefined; }
+}
+
 /** Installs, opens and proves the process exists; the lock is told once per call. */
 export async function installAndLaunch(platform, device, artifact, appId, { signal, androidUser, onLocked: notify, onProgress, confirm } = {}) {
   const onLocked = once(notify);
@@ -794,6 +830,13 @@ async function readPhysicalAppStatus(device, appId, ctl) {
   }
 }
 
+/** Whether this Simulator is booted; `undefined` when `simctl` could not be asked. */
+export async function simulatorBooted(device, { read = run } = {}) {
+  const listing = await read(await xcrun(), ['simctl', 'list', 'devices', '--json', device], 10000).catch(() => null);
+  if (listing === null) return undefined;
+  try { return Object.values(JSON.parse(listing).devices).flat().some(item => item.udid === device && item.state === 'Booted'); } catch { return undefined; }
+}
+
 /**
  * What the device says about the app right now, with the same rule on every platform: 'DEVICE_LOST' when the device is not reachable (adb does not list it as ready,
  * the Simulator is not booted, the iPhone is not listed or devicectl calls it unavailable), else 'OPEN' or 'CLOSED' from `stillRunning`.
@@ -809,9 +852,8 @@ export async function appStatus(platform, device, appId, { ctl = devicectl, read
   } else if (isPhysicalIos(device)) {
     return physicalAppStatus(device, appId, ctl);
   } else {
-    const listing = await read(await xcrun(), ['simctl', 'list', 'devices', '--json', device], 10000).catch(() => null);
-    if (listing === null) return undefined;
-    try { reachable = Object.values(JSON.parse(listing).devices).flat().some(item => item.udid === device && item.state === 'Booted'); } catch { return undefined; }
+    reachable = await simulatorBooted(device, { read });
+    if (reachable === undefined) return undefined;
   }
   if (!reachable) return 'DEVICE_LOST';
   const open = await running(platform, device, appId, ctl);
@@ -964,12 +1006,19 @@ export async function powerOffEmulator(device, { adb, exec = run } = {}) {
  * Whether the emulator that holds this virtual device runs without a window (how the Runner starts them: `-no-window` is a separate `-headless` program).
  * Where the process cannot be read it counts as without one, so the person is offered the restart rather than nothing.
  */
-export async function avdHeadless(name, { avdHome = defaultAvdHome(), readArgs = async pid => run('ps', ['-p', String(pid), '-o', 'args=']) } = {}) {
+export async function avdHeadless(name, { avdHome = defaultAvdHome(), readArgs = emulatorCommandLine, platform = process.platform } = {}) {
+  requireCondition(/^[A-Za-z0-9._-]+$/.test(name), 'DEVICE_UNREACHABLE');
   const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
   const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
   const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
-  const args = Number.isInteger(pid) ? await readArgs(pid).catch(() => '') : '';
+  const args = platform === 'win32' || Number.isInteger(pid) ? await readArgs(pid, name, platform).catch(() => '') : '';
   return !args || /-headless|-no-window/.test(args);
+}
+
+/** Whether adb still lists this emulator: it is not when its process ended (the person closed its window with the X). */
+export async function emulatorAttached(serial) {
+  requireCondition(deviceId.test(serial), 'INPUT_UNSUPPORTED');
+  return parseAdbDevices(await run(await androidTool('adb'), ['devices'])).some(device => device.id === serial && device.attached);
 }
 
 /** Whether a running emulator already has a window of its own (one the person started, or this one after it was shown). */
@@ -979,15 +1028,15 @@ export async function emulatorHasWindow(serial) {
 }
 
 /**
- * Turns a running emulator into one with its own window. The emulator has no way to show the window of an instance started with `-no-window` (a different, headless
- * program, and its console and control API have no such command), so it is shut down and started again from the same virtual device.
+ * Starts an emulator again from the same virtual device, with its own window or without one. A running emulator is shut down first: the window of an instance started with `-no-window`
+ * cannot be shown (a different, headless program), and one with a window cannot lose it. An emulator whose window the person closed is already gone and only starts (`avd` names its virtual device then).
  */
-export async function reopenEmulatorWithWindow(serial, { signal, idleMs, onRepair, dnsServers = [], list = listTargets, patienceMs = 60000, pollMs = 500 } = {}) {
+export async function restartEmulator(serial, { avd, window = true, signal, idleMs, onRepair, dnsServers = [], list = listTargets, patienceMs = 60000, pollMs = 500 } = {}) {
   requireCondition(deviceId.test(serial) && serial.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
   const adb = await androidTool('adb');
-  const name = await avdNameOf(adb, serial);
-  requireCondition(name, 'DEVICE_UNREACHABLE');
-  await powerOffEmulator(serial, { adb });
+  const name = (await avdNameOf(adb, serial)) || avd?.replace(/^avd:/, '');
+  requireCondition(name && /^[A-Za-z0-9._-]+$/.test(name), 'DEVICE_UNREACHABLE');
+  if (parseAdbDevices(await run(adb, ['devices'])).some(device => device.id === serial)) await powerOffEmulator(serial, { adb });
   // The next start is refused while the old emulator still holds the virtual device: wait for adb to lose it and for its lock to go.
   const end = Date.now() + patienceMs;
   const gone = async () => !parseAdbDevices(await run(adb, ['devices'])).some(device => device.id === serial) && !(await avdRunning(name));
@@ -996,14 +1045,54 @@ export async function reopenEmulatorWithWindow(serial, { signal, idleMs, onRepai
     requireCondition(Date.now() < end, 'DEVICE_BOOT_TIMEOUT', { stage: 'emulator' });
     await delay(pollMs);
   }
-  return ensureTarget('android', `avd:${name}`, { signal, idleMs, onRepair, dnsServers, list, window: true });
+  return ensureTarget('android', `avd:${name}`, { signal, idleMs, onRepair, dnsServers, list, window });
 }
+
+export const reopenEmulatorWithWindow = (serial, options) => restartEmulator(serial, { ...options, window: true });
 
 /** Opens the Simulator app on a device that is already running, without restarting anything. */
 export async function openSimulatorWindow(udid, { exec = run, platform = process.platform } = {}) {
   requireCondition(platform === 'darwin', 'DEVICE_OPEN_UNSUPPORTED');
   requireCondition(/^[A-F0-9-]{36}$/i.test(udid), 'INPUT_UNSUPPORTED');
   await exec(await resolveBinary('open', { extraDirs: ['/usr/bin'] }), ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid], 15000).catch(error => { throw toolFailure('DEVICE_OPEN_FAILED', error, 'Simulador'); });
+}
+
+const simulatorRunning = async exec => exec(await resolveBinary('pgrep', { extraDirs: ['/usr/bin'] }), ['-x', 'Simulator'], 5000).then(() => true, () => false);
+
+// Both scripts use the system frameworks (the window list, the running-app quit request), never an Apple Event to another app: the packaged app needs no Automation permission from the person.
+const SIMULATOR_WINDOWS = "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionAll, $.kCGNullWindowID))).filter(window => window.kCGWindowOwnerName === 'Simulator' && window.kCGWindowLayer === 0 && window.kCGWindowBounds.Width >= 100 && window.kCGWindowBounds.Height >= 100).length";
+const QUIT_SIMULATOR = "ObjC.import('AppKit'); const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.apple.iphonesimulator'); let asked = 0; for (let i = 0; i < apps.count; i++) if (apps.objectAtIndex(i).terminate) asked++; asked";
+
+/**
+ * Whether the Simulator app has a window open on this Mac. The app running with every window closed (the red button) is not "outside": the devices keep running and the picture stays in the Runner.
+ * The window list names no device without the person's Screen Recording permission, so this says whether any Simulator window is open, not whose it is.
+ */
+export async function simulatorWindowOpen({ exec = run, platform = process.platform } = {}) {
+  if (platform !== 'darwin' || !(await simulatorRunning(exec))) return false;
+  return Number.parseInt(await exec(await resolveBinary('osascript', { extraDirs: ['/usr/bin'] }), ['-l', 'JavaScript', '-e', SIMULATOR_WINDOWS], 10000).catch(() => '1'), 10) > 0;
+}
+
+/**
+ * Quits the Simulator app and leaves the devices booted: every Simulator window closes, the other simulators included, and they keep running. Quitting shuts the devices down unless the app's own
+ * `DetachOnAppQuit` setting is on, so it is on only while the app quits and goes back to what it was (absent or not) after: the person's other Simulator settings are never changed.
+ */
+export async function closeSimulatorWindow({ exec = run, platform = process.platform, waitMs = 15000, pollMs = 250 } = {}) {
+  requireCondition(platform === 'darwin', 'DEVICE_OPEN_UNSUPPORTED');
+  if (!(await simulatorRunning(exec))) return;
+  const defaults = await resolveBinary('defaults', { extraDirs: ['/usr/bin'] });
+  const domain = 'com.apple.iphonesimulator', key = 'DetachOnAppQuit';
+  const before = (await exec(defaults, ['read', domain, key], 5000).catch(() => '')).trim();
+  try {
+    await exec(defaults, ['write', domain, key, '-bool', 'true'], 5000);
+    await exec(await resolveBinary('osascript', { extraDirs: ['/usr/bin'] }), ['-l', 'JavaScript', '-e', QUIT_SIMULATOR], 15000).catch(error => { throw toolFailure('DEVICE_CLOSE_FAILED', error, 'Simulador'); });
+    const end = Date.now() + waitMs;
+    while (await simulatorRunning(exec)) {
+      requireCondition(Date.now() < end, 'DEVICE_CLOSE_FAILED');
+      await delay(pollMs);
+    }
+  } finally {
+    await exec(defaults, before ? ['write', domain, key, '-bool', before === '1' ? 'true' : 'false'] : ['delete', domain, key], 5000).catch(() => {});
+  }
 }
 
 /** Runs adb against one device; the output comes back as text. */

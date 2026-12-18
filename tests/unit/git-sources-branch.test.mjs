@@ -100,6 +100,9 @@ test('o fetch usa a configuração Git da pessoa (HOME), como no terminal: crede
   } finally { if (previous === undefined) delete process.env.HOME; else process.env.HOME = previous; }
 });
 
+// O Git da Apple carrega o osxkeychain de um arquivo do Xcode mesmo com GIT_CONFIG_SYSTEM apontando para outro: com um HOME de teste ele fica esperando o chaveiro. A lista de helpers recomeça vazia.
+const SEM_CHAVEIRO = '[credential]\n\thelper =\n';
+
 // Servidor HTTP de Git que exige login, no lugar de um repositório HTTPS privado: só quem apresenta usuário e senha lê.
 async function privateServer(root) {
   const backend = path.join(execFileSync(gitBin, ['--exec-path']).toString().trim(), 'git-http-backend');
@@ -135,10 +138,10 @@ test('repositório HTTPS privado: o fetch usa o login do Git do sistema (credent
   try {
     process.env.HOME = home;
     process.env.GIT_CONFIG_SYSTEM = system;
-    await writeFile(system, '');
+    await writeFile(system, SEM_CHAVEIRO);
     const refused = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
     assert.equal(refused.accessDenied, true, 'sem credencial o servidor recusa e o Runner diz que foi o login');
-    await writeFile(system, '[credential]\n\thelper = "!f() { echo username=ana; echo password=segredo; }; f"\n');
+    await writeFile(system, SEM_CHAVEIRO + '[credential]\n\thelper = "!f() { echo username=ana; echo password=segredo; }; f"\n');
     const result = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
     assert.equal(result.offline, false); assert.equal(result.sha, pushed); assert.equal(result.resolution, 'remote');
   } finally {
@@ -158,6 +161,7 @@ test('login por pasta (includeIf gitdir) vale: o Git da pessoa o resolve na past
   const previous = { HOME: process.env.HOME, GIT_CONFIG_SYSTEM: process.env.GIT_CONFIG_SYSTEM };
   try {
     process.env.HOME = home; process.env.GIT_CONFIG_SYSTEM = path.join(temp, 'vazio');
+    await writeFile(process.env.GIT_CONFIG_SYSTEM, SEM_CHAVEIRO);
     const result = await resolveBranchSource('porpasta', checkout, 'main', { fetch: true });
     assert.equal(result.offline, false); assert.equal(result.sha, pushed);
   } finally {

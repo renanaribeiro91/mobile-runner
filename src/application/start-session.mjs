@@ -40,7 +40,7 @@ import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
 import { once } from '../domain/once.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { registryFailure } from '../domain/check-copy.mjs';
-import { appStatus, crashCause, deviceFacts, ensureTarget, installAndLaunch, installApp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
+import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, ensureTarget, installAndLaunch, installApp, installStamp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, reversePort, emulatorAttached, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -55,7 +55,7 @@ import { chooseDeviceHost, hostDescription, hostKey, ipv6NameResolves, watchDevi
 import { agentPage, createAgentRegistry } from '../infrastructure/inspector/agent-link.mjs';
 import { bootWarning, consoleCause } from '../domain/boot-failure.mjs';
 import { createPhaseClock } from './phase-clock.mjs';
-import { swapInstalledApp } from '../infrastructure/installed-apps.mjs';
+import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../infrastructure/installed-apps.mjs';
 import { startDnsFallback } from '../infrastructure/network/dns-fallback.mjs';
 import { endpointFor } from '../domain/network-endpoint.mjs';
 import { createBuildCache, nativeBuildKey } from '../infrastructure/artifacts/build-cache.mjs';
@@ -248,10 +248,16 @@ export async function materializeConfig({ manifest, intent, root, env, secretBri
   return { configDigest, env: values };
 }
 
+const DEVICE_RESTARTS = {
+  window: { start: 'Reiniciando o emulador com janela; o app é instalado de novo.', done: 'O emulador abriu com janela e o app voltou.' },
+  headless: { start: 'Reiniciando o emulador sem janela; o app abre de novo.', done: 'O emulador voltou sem janela e o app abriu de novo.' },
+  revive: { start: 'Ligando o aparelho de novo; o app abre de novo.', done: 'O aparelho ligou de novo e o app abriu.' },
+};
+
 /**
  * Per-core coordinator. A caller supplies a previously displayed planDigest;
- * the trusted planner is queried twice and must independently prove READY.
- * A READY plan is rechecked before any workspace or session is created.
+ * the trusted planner must independently prove READY (it may answer from the plan the screen just showed).
+ * A READY plan is rechecked before any workspace or session is created, and again after the variables from what Start itself read (commit, dependencies, variables).
  */
 export function createSessionCoordinator({
   root = dataDir, env = process.env, secretBridge,
@@ -263,10 +269,12 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appStatus, crashCause, deviceFacts, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, screenshot, shutdownTarget, stillRunning, terminateApp, reversePort },
+  devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},
+  // The device came back after it was lost: the control and the screen of the window start again by themselves.
+  onDeviceBack = () => {},
 } = {}) {
   const sessions = new Map();
   // A linked project starts like any session (plan, then start) unless the host lists and announces it itself.
@@ -519,7 +527,7 @@ export function createSessionCoordinator({
     const reached = await startObserverEndpoint({ address: bind, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
     if (!reached) return null;
     if (usb) {
-      const undo = await devices.reversePort(target.id, reached.port).catch(() => null);
+      const undo = await reverse(entry, target.id, reached.port).catch(() => null);
       if (!undo) { await reached.stop(); return null; }
       const stopEndpoint = reached.stop;
       reached.stop = async () => { await undo(); await stopEndpoint(); };
@@ -546,8 +554,22 @@ export function createSessionCoordinator({
 
     async function reportAppStatus(entry, status) {
     const [severity, code] = APP_STATUS_NOTICES[status];
+    const back = status === 'OPEN' && entry.state.appStatus === 'DEVICE_LOST';
     await persistExtra(entry, { appStatus: status });
     await sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity, code, message: errorMessages[code], ts: new Date().toISOString() }).catch(() => {});
+    if (back) await deviceBack(entry);
+  }
+
+  /** A USB route over `adb reverse` dies with the cable: each one the session holds is applied again, which is the only way the app reaches this Mac after a reconnect. */
+  async function reverse(entry, deviceId, port) {
+    const undo = await devices.reversePort(deviceId, port);
+    (entry.reversed ??= new Map()).set(port, deviceId);
+    return async () => { entry.reversed?.delete(port); await undo(); };
+  }
+
+  async function deviceBack(entry) {
+    for (const [port, deviceId] of entry.reversed ?? []) await devices.reversePort(deviceId, port).catch(() => {});
+    await Promise.resolve(onDeviceBack(entry.id)).catch(() => {});
   }
 
   // The app's process runs but its page is gone (WebContent or WebView ended): a reload or a navigation brings the page back within moments, so only a loss that lasts says "stopped".
@@ -603,6 +625,36 @@ export function createSessionCoordinator({
     if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão do Mac (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
     return target;
   };
+  /**
+   * The device starts turning on as soon as the session starts, beside the dependencies and variables; the control warms the moment it exists.
+   * A failure waits for the step that needs the device, where the session fails with the cause as it always did.
+   */
+  function bootDeviceEarly(entry, intent) {
+    entry.bootAbort = new AbortController();
+    const signal = AbortSignal.any([entry.controller.signal, entry.bootAbort.signal]);
+    entry.deviceBoot = (async () => {
+      if (!(await devices.listTargets(intent.platform).catch(() => [])).length) return null;
+      const since = Date.now();
+      await phase(entry, 'DEVICE_BOOT', 'Ligando o aparelho enquanto o app é preparado.');
+      const target = await ensureDevice(entry, intent, signal);
+      if (!entry.install) prepareControl(entry.id, intent.platform, target.id);
+      await phase(entry, 'DEVICE_BOOT', `${target.name} pronto em ${seconds(since)}.`);
+      return target;
+    })();
+    entry.deviceBoot.catch(() => {});
+  }
+  /** The device the early start turned on, once; any later ask, or no early start, turns it on as before. */
+  async function takeDevice(entry, intent, signal) {
+    const early = entry.deviceBoot;
+    entry.deviceBoot = null;
+    return (early && await early) || ensureDevice(entry, intent, signal);
+  }
+  /** A session that failed lets the early start end first, so a device it turned on is released with the session. */
+  async function settleDeviceBoot(entry) {
+    entry.bootAbort?.abort();
+    await entry.deviceBoot?.catch(() => {});
+  }
+
   /** A session ending turns off the virtual device the Runner turned on for it, unless another session still runs on it. */
   async function releaseDevices(entry) {
     for (const [id, platform] of entry.deviceIds ?? []) {
@@ -620,7 +672,9 @@ export function createSessionCoordinator({
   async function noteInstall(entry, intent, target, receipt, put) {
     if (put?.reinstalled) await phase(entry, 'APP_REINSTALLED', 'App reinstalado do zero (dados do app no aparelho apagados).');
     if (put?.kept) await phase(entry, 'APP_KEPT', `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn');
-    const previous = await swapInstalledApp(root, target.id, receipt.appId, intent.stage);
+    entry.keptOnDevice = put?.kept;
+    const stamp = await devices.installStamp?.(intent.platform, target.id, receipt.appId);
+    const previous = await swapInstalledApp(root, target.id, receipt.appId, intent.stage, receipt.sha256, { user: intent.androidUser, stamp });
     if (previous && previous !== intent.stage) await phase(entry, 'APP_REPLACED_OTHER_ENVIRONMENT', `O app de ${previous} foi substituído pelo de ${intent.stage}: os dois usam a mesma identificação.`, 'warn');
   }
 
@@ -718,7 +772,7 @@ export function createSessionCoordinator({
     }).catch(() => {});
   }
 
-  async function launchDevServer(entry, intent, runProfile, { workspace, node, env, repository, projectContract }, { samePort } = {}) {
+  async function launchDevServer(entry, intent, runProfile, { workspace, node, env, repository, projectContract }, { samePort, onReserved, background = false, signal = entry.controller.signal } = {}) {
     const declared = samePort ?? runProfile?.port ?? repository.manifest.devServer?.port;
     const fixed = Boolean(samePort) || hasFixedPort(runProfile?.command);
     try { entry.reservation = await reservePort(declared, { fixed }); }
@@ -726,22 +780,25 @@ export function createSessionCoordinator({
       if (!fixed || error.code !== 'PORT_IN_USE') throw error;
       throw new RunnerError('PORT_IN_USE', { port: declared, conflict: (await portConflict(root, declared)).message });
     }
-    entry.controller.signal.throwIfAborted();
+    signal.throwIfAborted();
+    onReserved?.(entry.reservation.port);
     // Recorded before anything is spawned: a crash from here on leaves a session that may own processes.
     entry.state = { ...entry.state, ownsProcesses: true };
     await persist(entry);
     const variables = runProfile ? { ...env, ...serverVariables(entry.reservation.port) } : env;
     const expansion = runProfile ? { ...variables, ...argumentVariables(entry.reservation.port) } : variables;
-    await runProjectSteps({ steps: expandedSteps(runProfile, expansion), workspace, sessionRoot: entry.root, node, env: variables, signal: entry.controller.signal,
+    await runProjectSteps({ steps: expandedSteps(runProfile, expansion), workspace, sessionRoot: entry.root, node, env: variables, signal,
       log: (severity, code, message, extra) => phase(entry, code, message, severity, extra) });
-    await phase(entry, 'PHASE_SERVER', runProfile ? `Executando: ${commandText(expandArguments(runProfile.command, expansion))}` : 'Iniciando o servidor de desenvolvimento.');
+    const since = Date.now();
+    // Beside the app's build the server is not a step of its own: the build's time would be told as the server's.
+    await phase(entry, background ? 'SERVER_STARTING' : 'PHASE_SERVER', runProfile ? `Executando: ${commandText(expandArguments(runProfile.command, expansion))}` : 'Iniciando o servidor de desenvolvimento.');
     const launched = await adapter({ manifest: repository.manifest, sessionRoot: entry.root,
       workspace, nodePath: node.nodePath, npmCliPath: node.npmCliPath, stage: intent.stage,
       ...(runProfile ? { command: runProfile.command } : {}),
       ...(runProfile && providedOutput(projectContract) ? { outputPath: providedOutput(projectContract).path } : {}),
       port: entry.reservation.port, portReservation: entry.reservation,
       // A cold Angular compile of a real MFE takes minutes: it waits as long as it keeps writing; 10 minutes of silence (never less than the old 5-minute total) or 60 minutes in all ends it.
-      env: variables, signal: entry.controller.signal, idleMs: 600000,
+      env: variables, signal, idleMs: 600000,
       onSpawned: async ({ guardianPid }) => {
         entry.spawned = true;
         const guardianStartedAt = await processIdentity(guardianPid).catch(() => null);
@@ -758,6 +815,7 @@ export function createSessionCoordinator({
         await persist(entry);
       },
     });
+    if (background) await phase(entry, 'SERVER_READY', `O servidor do app ficou pronto em ${seconds(since)}.`);
     return launched;
   }
 
@@ -815,7 +873,7 @@ export function createSessionCoordinator({
         port: routePort(Number(remote.port)), devices: peers, hosts, observe, agent, ...bind });
       proxy.repositoryId = repositoryId;
       if (usb) {
-        const undo = await devices.reversePort(target.id, boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
+        const undo = await reverse(entry, target.id, boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
         const stopProxy = proxy.stop;
         proxy.stop = async () => { await undo(); await stopProxy(); };
       }
@@ -834,17 +892,28 @@ export function createSessionCoordinator({
     }
     await startSourceSync(entry, intent, context);
     entry.hostLaunch = { intent, profile: webProfile, context };
-    const launched = await launchDevServer(entry, intent, webProfile, context);
-    entry.process = launched; // A later failure must stop the dev server too.
+    // The server's port is known once reserved: the route and the build need only that, so they go on while the server compiles.
+    let reserved;
+    const reservedPort = new Promise((resolve, reject) => { reserved = { resolve, reject }; });
+    entry.serverAbort = new AbortController();
+    const serving = launchDevServer(entry, intent, webProfile, context, { onReserved: reserved.resolve, background: true, signal: AbortSignal.any([entry.controller.signal, entry.serverAbort.signal]) })
+      .then(async launched => {
+        requireCondition(launched.port === await reservedPort, 'MFE_START_FAILED');
+        entry.process = launched; // A later failure must stop the dev server too.
+        return launched;
+      });
+    entry.serving = serving;
+    serving.catch(reserved.reject);
+    const serverPort = await reservedPort;
     // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
-    const port = routePort(launched.port);
+    const port = routePort(serverPort);
     const addressFor = bound => [audience, choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
     const known = port ? await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(true)).digest, liveAddress: addressFor(port) })) : null;
-    entry.liveProxy = await shareProxy({ targetPort: launched.port, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
+    entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
       ...(known?.liveToken ? { token: known.liveToken } : {}) });
     const liveBound = boundPort(entry.liveProxy);
     if (usb) {
-      const undo = await devices.reversePort(target.id, liveBound);
+      const undo = await reverse(entry, target.id, liveBound);
       const stopProxy = entry.liveProxy.stop;
       entry.liveProxy.stop = async () => { await undo(); await stopProxy(); };
     }
@@ -858,12 +927,12 @@ export function createSessionCoordinator({
       entry.liveProxy = null;
       await old.stop().catch(() => {});
       peers.clear(); hosts.clear();
-      entry.liveProxy = await shareProxy({ targetPort: launched.port, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bindOf(next), token: old.token });
+      entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bindOf(next), token: old.token });
       entry.hostChoice = next;
       const bound = boundPort(entry.liveProxy);
-      return { launched, url: endpoint(bound, shareEntryPath(entry.liveProxy.token)).url, address: addressFor(bound), token: entry.liveProxy.token };
+      return { serving, url: endpoint(bound, shareEntryPath(entry.liveProxy.token)).url, address: addressFor(bound), token: entry.liveProxy.token };
     } : null;
-    return { launched, url, address, token: entry.liveProxy.token };
+    return { serving, url, address, token: entry.liveProxy.token };
   }
 
   async function run(entry, intent, proof) {
@@ -894,7 +963,9 @@ export function createSessionCoordinator({
       entry.controller.signal.throwIfAborted();
       // The linked projects need only the contract: they start now, beside this app's copy, dependencies and variables, and the app waits for them where it uses them.
       const linking = resolveLinks(root, projectContract, intent.links ?? [], intent.repositoryId).then(async providers => { entry.providers = providers; return linkProviders(entry, providers); });
-      linking.catch(() => {});
+      let linked = false;
+      linking.then(() => { linked = true; }, () => {});
+      if (native) bootDeviceEarly(entry, intent);
       // A Live Reload app is the folder as it is: its branch and last commit say which code it is.
       const where = intent.sourceMode === 'local' ? [source.branch !== 'DETACHED' && source.branch, described?.subject].filter(Boolean).join(' · ') : '';
       await phase(entry, 'PHASE_STAGE_SOURCE', `Copiando o código ${where ? `de ${where}` : intent.sourceMode === 'ref' && intent.ref ? `da versão ${intent.ref.replace(/^origin\//, '')}` : 'da versão escolhida'} para esta sessão (a sua pasta não muda).`);
@@ -944,11 +1015,15 @@ export function createSessionCoordinator({
         materialized.configDigest === proof.configDigest && materialized.env &&
         typeof materialized.env === 'object' && !Array.isArray(materialized.env), 'PREFLIGHT_STALE');
       if (materialized.applied?.length) await phase(entry, 'VARIABLES_APPLIED', `${materialized.applied.length} ${materialized.applied.length === 1 ? 'variável do ambiente aplicada' : 'variáveis do ambiente aplicadas'} pelo Runner.\n${materialized.applied.slice(0, 40).join(', ')}`);
-      const second = validatePlan(await planner(intent, { root, env, secretBridge, install: Boolean(entry.install) }), intent, entry.state.planDigest, proof);
-      requireCondition(second.commitSha === proof.commitSha &&
-        second.dependencyKey === proof.dependencyKey && second.configDigest === proof.configDigest,
-      'PREFLIGHT_STALE');
+      await endPhase(entry);
+      // The plan is rechecked from what this start itself read (commit, dependencies, variables): the same proof, with no second trip to git, the network or the devices.
+      requireCondition(computeSessionPlanDigest(intent, { ...proof, commitSha: source.sha, dependencyKey: dependencies.key, configDigest: materialized.configDigest }) === entry.state.planDigest, 'PREFLIGHT_STALE');
       entry.controller.signal.throwIfAborted();
+      if (!linked && intent.links?.length) {
+        const names = (entry.providers ?? []).map(provider => provider.repository.manifest.displayName);
+        await phase(entry, 'PHASE_LINKED_WAIT', names.length === 1 ? `Aguardando o projeto ligado ${names[0]} ficar pronto.`
+          : `Aguardando os projetos ligados${names.length ? ` ${names.join(', ')}` : ''} ficarem prontos.`);
+      }
       await linking;
       entry.controller.signal.throwIfAborted();
       const launchContext = { workspace: packageWorkspace, node, source, repository, projectContract,
@@ -980,6 +1055,9 @@ export function createSessionCoordinator({
         entry.failureLogged = error?.code;
         await phase(entry, /^[A-Z][A-Z0-9_]+$/.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED', failureMessage(error), 'error').catch(() => {});
       }
+      entry.serverAbort?.abort();
+      await entry.serving?.then(launched => { entry.process ??= launched; }, () => {});
+      await settleDeviceBoot(entry);
       if (entry.state.ownsProcesses && !entry.state.processOwner && !entry.process && !entry.spawned) entry.state = { ...entry.state, ownsProcesses: false };
       if (error?.code === 'PROCESS_STOP_FAILED') {
         entry.cleanupUncertain = true;
@@ -1004,13 +1082,22 @@ export function createSessionCoordinator({
     }
   }
 
+  /** What the app drew, looked at after it opened: the screen is the proof of a boot that failed (a capture that stays blank). A console error alone says nothing of it, and a device that cannot be captured proves nothing. */
+  async function checkScreen(entry, intent, target, screen, signal) {
+    let readable = false;
+    const captured = await captureRendered(() => devices.screenshot(intent.platform, target.id, screen).then(() => readFile(screen)).then(png => { readable = true; return png; }), signal, renderCheck);
+    if (signal.aborted || !['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+    if (captured) await persistExtra(entry, { screenshot: screen });
+    else if (readable) await phase(entry, 'APP_SCREEN_NOT_RENDERED', `${errorMessages.APP_SCREEN_NOT_RENDERED}${entry.lastConsoleCause ? ` Último erro do console: ${entry.lastConsoleCause}.` : ''}`, 'warn');
+  }
+
   // Build → artifact (kept after the session) → device install/launch with a pid as proof.
   async function runNative(entry, intent, { runProfile, ...context }) {
     const { workspace, node, env: profileEnv } = context;
     const signal = entry.controller.signal;
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
     requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
-    let liveTarget = !entry.install ? await ensureDevice(entry, intent, signal) : null;
+    let liveTarget = !entry.install ? await takeDevice(entry, intent, signal) : null;
     if (liveTarget) prepareControl(entry.id, intent.platform, liveTarget.id);
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
@@ -1020,8 +1107,12 @@ export function createSessionCoordinator({
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
     const live = liveTarget ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
     const observed = !live && !entry.install && (await devices.listTargets(intent.platform).catch(() => [])).length
-      ? await startBranchObserver(entry, intent, await ensureDevice(entry, intent, signal), runProfile) : null;
-    if (live) { entry.devServer = live.launched; failOnExit(entry, live.launched); }
+      ? await startBranchObserver(entry, intent, await takeDevice(entry, intent, signal), runProfile) : null;
+    // The server keeps starting while the app builds; the build stops if the server cannot start, and the install waits for the server.
+    const buildAbort = new AbortController();
+    const buildSignal = AbortSignal.any([signal, buildAbort.signal]);
+    let serverReady = !live;
+    live?.serving.then(launched => { serverReady = true; entry.devServer = launched; failOnExit(entry, launched); }, error => buildAbort.abort(error));
     // Build, install and open the app for the address the device reaches the Mac at; it runs again when that address changes.
     const requireDevServer = () => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');
     const settle = extra => { requireDevServer(); return entry.state.state === 'RUNNING' ? persistExtra(entry, extra) : setState(entry, 'RUNNING', extra); };
@@ -1032,7 +1123,7 @@ export function createSessionCoordinator({
       const scope = [intent.repositoryId, intent.platform, intent.stage, intent.variant ?? ''].join('|');
       const liveToken = live?.token ?? observed?.token;
       // Two sessions that want the same binary compile it once: the second waits, then finds it recorded.
-      const receipt = await buildCache.exclusive(buildKey, signal, async () => {
+      const building = buildCache.exclusive(buildKey, buildSignal, async () => {
         // The server.url compiled into the app carries the session token: a recorded build with another token would open a dead address.
         const reused = await buildCache.find(buildKey, { liveToken });
         if (reused) {
@@ -1044,13 +1135,13 @@ export function createSessionCoordinator({
         await phase(entry, 'PHASE_BUILD', `${changed ? 'O código nativo mudou: gerando' : 'Gerando'} o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}. A primeira vez demora mais, porque baixa as dependências.`);
         const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
           flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
-          profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal,
+          profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal,
           physicalDevice: isPhysicalIos(liveTarget?.id ?? intent.device), signingTeam: async () => buildSigningTeam((await getSettings(root)).iosSigningTeam ?? undefined), localSource: context.repository?.checkoutPath,
           ...(live || observed ? { beforeCompile: async () => {
             await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
             await phase(entry, 'PHASE_APP_OBSERVE', 'Console, rede e inspetor ligados só nesta sessão (o seu projeto não muda).').catch(() => {});
           } } : {}) });
-        signal.throwIfAborted();
+        buildSignal.throwIfAborted();
         // Automatic toolchain repairs are part of the session proof (code, step and action only).
         if (built?.repairs?.length) { entry.state = { ...entry.state, nativeRepairs: built.repairs }; await persist(entry); }
         await phase(entry, 'PHASE_ARTIFACT', 'Guardando o app gerado.');
@@ -1060,6 +1151,10 @@ export function createSessionCoordinator({
         await buildCache.save(buildKey, collected, liveToken, scope);
         return collected;
       });
+      // A build stopped because the server could not start says why the server could not, not that it was stopped.
+      const receipt = await building.catch(async error => { if (buildAbort.signal.aborted && !signal.aborted) await live.serving; throw error; });
+      if (!serverReady) await phase(entry, 'PHASE_SERVER', 'Aguardando o servidor do app ficar pronto.');
+      const server = live && await live.serving;
       const artifact = { file: receipt.file, kind: receipt.kind, sha256: receipt.sha256, bytes: receipt.bytes, appId: receipt.appId, signature: receipt.signature.status };
       entry.state = { ...entry.state, artifact };
       await persist(entry);
@@ -1077,7 +1172,7 @@ export function createSessionCoordinator({
       await phase(entry, 'PHASE_DEVICE', isPhysicalIos(intent.device) ? 'Conectando ao iPhone.'
         : intent.platform === 'ios' ? 'Preparando o simulador (liga o aparelho virtual se estiver desligado).'
           : 'Preparando o aparelho Android (liga o emulador se estiver desligado).');
-      const target = liveTarget ?? await ensureDevice(entry, intent, signal);
+      const target = liveTarget ?? await takeDevice(entry, intent, signal);
       if (!entry.install) prepareControl(entry.id, intent.platform, target.id);
       if (entry.install) assertInstallable(await packageReader(receipt.file), await devices.deviceFacts(intent.platform, target.id));
       const onLocked = once(() => phase(entry, 'DEVICE_LOCKED', `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn'));
@@ -1093,9 +1188,21 @@ export function createSessionCoordinator({
         await settle({ installed: { at: new Date().toISOString(), appId: receipt.appId, sha256: receipt.sha256, device: { id: target.id, name: target.name, ...(os ? { os } : {}) }, ...(warning ? { warning } : {}) } });
         return { ...entry.state, stop: () => stop(entry.id) };
       }
-      await phase(entry, 'PHASE_INSTALL', `Instalando e abrindo ${receipt.appId} em ${target.name}.`);
-      const launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked));
-      await noteInstall(entry, intent, target, receipt, launched);
+      // The same build the Runner put there, still the last install the device knows (its own record of the install matches), and still there: nothing to send, only open it.
+      // A device that keeps no such record (the Simulator, an iPhone) cannot prove nobody installed another build since, so it installs again.
+      const stamp = receipt.sha256 ? await devices.installStamp?.(intent.platform, target.id, receipt.appId) : undefined;
+      const onDevice = Boolean(stamp) && await installedBuild(root, target.id, receipt.appId, intent.androidUser) === receipt.sha256
+        && await installedStamp(root, target.id, receipt.appId, intent.androidUser) === stamp
+        && await devices.appInstalled?.(intent.platform, target.id, receipt.appId, { androidUser: intent.androidUser }) === true;
+      let launched;
+      if (onDevice) {
+        await phase(entry, 'PHASE_INSTALL', `${receipt.appId} já está em ${target.name} com este mesmo app: só abrindo.`);
+        launched = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked });
+      } else {
+        await phase(entry, 'PHASE_INSTALL', `Instalando e abrindo ${receipt.appId} em ${target.name}.`);
+        launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked));
+        await noteInstall(entry, intent, target, receipt, launched);
+      }
       await endPhase(entry);
       entry.armReachWarning?.();
       // Live Reload: after the server restarts, the app closes and opens again to load it (nothing is installed again).
@@ -1130,12 +1237,7 @@ export function createSessionCoordinator({
         } });
       // A Live Reload app loads from this Mac and dies with the session; a Branch app is self-contained and stays open on the device.
       entry.process = { stop: async () => { if (live) await devices.terminateApp(intent.platform, target.id, receipt.appId); return entry.devServer?.stop() ?? { status: 'STOPPED' }; } };
-      // A screenshot shows what the app rendered; failing to capture it does not fail the launch.
       const screen = await ownedPath(root, `artifacts/${entry.id}/screen.png`);
-      let readable = false;
-      const captured = await captureRendered(() => devices.screenshot(intent.platform, target.id, screen).then(() => readFile(screen)).then(png => { readable = true; return png; }), signal, renderCheck);
-      // The screen is the proof of a boot that failed: a capture that stays blank. A console error alone says nothing of it, and a device that cannot be captured proves nothing.
-      if (readable && !captured) await phase(entry, 'APP_SCREEN_NOT_RENDERED', `${errorMessages.APP_SCREEN_NOT_RENDERED}${entry.lastConsoleCause ? ` Último erro do console: ${entry.lastConsoleCause}.` : ''}`, 'warn');
       // No screenshot exists on a physical device: the WebView reaching the dev server through the session's route is the proof.
       if (entry.liveProxy && !entry.liveProxy.requests()) {
         await phase(entry, 'PHASE_FIRST_REQUEST', 'Aguardando o app abrir a primeira tela (até 1 minuto).');
@@ -1151,9 +1253,11 @@ export function createSessionCoordinator({
       if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false) throw new RunnerError('APP_CRASHED', { cause: await devices.crashCause?.(intent.platform, target.id, receipt.appId) });
       const os = await devices.osVersion?.(intent.platform, target.id);
       await settle({ readiness: 'APP_LAUNCHED', appReady: 'UNVERIFIED', appStatus: 'OPEN',
-        device: { id: target.id, name: target.name, ...(os ? { os } : {}), ...(launched.profile ? { profile: launched.profile } : {}) }, pid: launched.pid, ...(captured ? { screenshot: screen } : {}),
-        ...(live ? { live: 'ACTIVE', serverUrl: live.launched.serverUrl, port: live.launched.port, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}),
+        device: { id: target.id, name: target.name, ...(os ? { os } : {}), ...(launched.profile ? { profile: launched.profile } : {}) }, pid: launched.pid,
+        ...(live ? { live: 'ACTIVE', serverUrl: server.serverUrl, port: server.port, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}),
           ...(entry.remoteProxies?.length ? { remoteRequests: remoteRequests(entry) } : {}) } : {}) });
+      // The app is open now; whether its screen rendered is checked afterwards and reported when it did not. A capture that fails never fails the session.
+      entry.screenCheck = checkScreen(entry, intent, target, screen, signal).catch(() => {});
       // Closing the app or unplugging the device is the person's: the session says so with what the device reports and closes nothing.
       entry.appMonitor?.stop();
       if (devices.appStatus) entry.appMonitor = monitorApp({ probe: () => devices.appStatus(intent.platform, target.id, receipt.appId),
@@ -1161,17 +1265,43 @@ export function createSessionCoordinator({
       return { ...entry.state, stop: () => stop(entry.id) };
     };
     const started = await buildAndLaunch(live);
-    // An emulator the Runner started has no window to show: it restarts from the same virtual device with one, and the app is installed again.
-    entry.reopenWithWindow = async () => {
+    // An emulator restarts from the same virtual device with a window, without one, or after the person closed its window; the app opens again each time.
+    if (entry.state.device?.id?.startsWith('emulator-')) entry.avd = await Promise.resolve(devices.deviceIdentity?.(intent.platform, entry.state.device.id)).catch(() => undefined);
+    // Every way of bringing the device back ends the same way as a device that answers again: the routes go to the device it is now, the control starts over and the window is told.
+    const deviceReturned = async () => {
+      for (const port of entry.reversed?.keys() ?? []) entry.reversed.set(port, entry.state.device.id);
+      await deviceBack(entry);
+    };
+    entry.restartEmulator = async mode => {
+      const say = DEVICE_RESTARTS[mode];
       entry.recovering = true;
       try {
-        await phase(entry, 'DEVICE_REOPEN', 'Reiniciando o emulador com janela; o app é instalado de novo.');
+        await phase(entry, 'DEVICE_REOPEN', say.start);
         entry.appMonitor?.stop();
         await closeControl(entry);
-        const reopened = await devices.reopenEmulatorWithWindow(entry.state.device.id, { signal, dnsServers: await emulatorDns(intent) });
-        if (liveTarget) liveTarget = reopened;
+        const options = { signal, dnsServers: await emulatorDns(intent) };
+        const restarted = intent.platform === 'ios' ? await devices.ensureTarget('ios', entry.state.device.id, options)
+          : mode === 'window' ? await devices.reopenEmulatorWithWindow(entry.state.device.id, options) : await devices.restartEmulator(entry.state.device.id, { ...options, avd: entry.avd, window: false });
+        if (liveTarget) liveTarget = restarted;
         await buildAndLaunch(live);
-        await phase(entry, 'DEVICE_REOPEN', 'O emulador abriu com janela e o app voltou.');
+        await deviceReturned();
+        await phase(entry, 'DEVICE_REOPEN', say.done);
+      } finally { entry.recovering = false; }
+    };
+    // Starts the app from nothing on the device: the build of the session goes on again clean (what the device had is removed first) and opens, which is the same on Android, the Simulator and an iPhone.
+    // The app leaves and comes back on purpose, so the monitor that reports a closed app waits until it is open again.
+    entry.startOver = async () => {
+      entry.recovering = true;
+      try {
+        entry.appMonitor?.stop();
+        await forgetInstalledBuild(root, entry.state.device.id, entry.state.artifact.appId, intent.androidUser);
+        await phase(entry, 'APP_START_OVER', 'Começando do zero: o app sai do aparelho e o desta sessão é instalado de novo.');
+        entry.keptOnDevice = undefined;
+        await buildAndLaunch(live);
+        await deviceReturned();
+        const kept = entry.keptOnDevice;
+        await phase(entry, 'APP_START_OVER', kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
+        return { kept: kept ?? false };
       } finally { entry.recovering = false; }
     };
     if (live && entry.rebindRoutes) entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs,
@@ -1206,7 +1336,7 @@ export function createSessionCoordinator({
     // Snapshot prevents a caller mutating the RunIntent during asynchronous work.
     const intent = JSON.parse(JSON.stringify(input));
     signal?.throwIfAborted();
-    const first = await planner(intent, { root, env, secretBridge, install });
+    const first = await planner(intent, { root, env, secretBridge, install, reuseShown: true });
     signal?.throwIfAborted();
     const proof = validatePlan(first, intent, planDigest);
     requireCondition(!sessions.has(id), 'RUNNER_BUSY');
@@ -1377,17 +1507,86 @@ export function createSessionCoordinator({
       await devices.openSimulatorWindow(device.id);
       return { opened: true };
     }
-    requireCondition(device.id.startsWith('emulator-') && entry.reopenWithWindow, 'DEVICE_OPEN_UNSUPPORTED');
+    requireCondition(device.id.startsWith('emulator-') && entry.restartEmulator, 'DEVICE_OPEN_UNSUPPORTED');
     // An emulator that already has a window (the person's own, or this one after a restart) has nothing to open.
     if (await devices.emulatorHasWindow(device.id)) return { opened: true, alreadyOpen: true };
     requireCondition(restart, 'DEVICE_RESTART_REQUIRED');
-    // A second click while it restarts waits for the same restart instead of starting another.
-    entry.reopening ??= entry.reopenWithWindow().finally(() => { entry.reopening = null; });
-    await entry.reopening;
+    await restartingEmulator(entry, 'window');
     return { opened: true, restarted: true };
   }
 
-  return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
+  // Restarting the device and starting the app over both end in one install and launch, so only one runs at a time: a second request of the same kind joins the one in progress, another kind waits its turn.
+  function exclusive(entry, kind, work) {
+    const running = entry.deviceWork;
+    if (running?.kind === kind) return running.done;
+    const done = (running ? running.done.catch(() => {}) : Promise.resolve()).then(work).finally(() => { if (entry.deviceWork?.done === done) entry.deviceWork = null; });
+    entry.deviceWork = { kind, done };
+    return done;
+  }
+
+  const restartingEmulator = (entry, mode) => exclusive(entry, 'restart', () => entry.restartEmulator(mode));
+
+  function liveDevice(id) {
+    const entry = sessions.get(id);
+    const device = entry?.state?.device;
+    requireCondition(device?.id && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_LIVE');
+    return { entry, device };
+  }
+
+  /**
+   * Takes the session's virtual device back inside the Runner. The Simulator app quits and the device keeps running; an emulator restarts without a window (the app opens again), so that
+   * only happens when `restart` says the person agreed. The session, its screen and its logs go on.
+   */
+  async function closeDeviceOutside(id, { restart = false } = {}) {
+    const { entry, device } = liveDevice(id);
+    if (entry.state.platform === 'ios') {
+      requireCondition(!isPhysicalIos(device.id), 'DEVICE_OPEN_UNSUPPORTED');
+      await devices.closeSimulatorWindow();
+      return { closed: true };
+    }
+    requireCondition(device.id.startsWith('emulator-') && entry.restartEmulator, 'DEVICE_OPEN_UNSUPPORTED');
+    if (!(await devices.emulatorHasWindow(device.id))) return { closed: true, alreadyClosed: true };
+    requireCondition(restart, 'DEVICE_CLOSE_RESTART_REQUIRED');
+    await restartingEmulator(entry, 'headless');
+    return { closed: true, restarted: true };
+  }
+
+  /** Starts the session's app from nothing on its device (Android, Simulator and iPhone alike): the app and its data go, the session's build is installed again and opens. */
+  async function startOver(id) {
+    const { entry } = liveDevice(id);
+    requireCondition(entry.startOver && entry.state.artifact?.appId, 'OPERATION_UNSUPPORTED');
+    const { kept } = await exclusive(entry, 'start-over', () => entry.startOver());
+    return { started: true, ...(kept ? { kept } : {}) };
+  }
+
+  /** Turns the session's virtual device on again after it was lost (an emulator closed with the X, a Simulator shut down): it boots for the session and the app opens again. */
+  async function restartDeviceOfSession(id) {
+    const { entry, device } = liveDevice(id);
+    const simulator = entry.state.platform === 'ios' && !isPhysicalIos(device.id);
+    requireCondition((simulator || device.id.startsWith('emulator-')) && entry.restartEmulator, 'DEVICE_OPEN_UNSUPPORTED');
+    // A device the Runner could not ask counts as still on: it never turns on again over a device that may be running.
+    const on = simulator ? (await devices.simulatorBooted(device.id)) !== false : await devices.emulatorAttached(device.id);
+    if (on) return { restarted: false, running: true };
+    await restartingEmulator(entry, 'revive');
+    return { restarted: true };
+  }
+
+  /** Whether the session's device is shown outside the Runner now, and what the window can do about it: `closeOutside` (Simulator app open, or an emulator with a window), `openOutside`, `restart` (the emulator ended). A physical device has none. */
+  async function deviceWindow(id) {
+    const { entry, device } = liveDevice(id);
+    if (entry.state.platform === 'ios') {
+      if (isPhysicalIos(device.id)) return { outside: false, closeOutside: false, openOutside: false, restart: false };
+      const booted = (await devices.simulatorBooted(device.id)) !== false;
+      const outside = booted && await devices.simulatorWindowOpen();
+      return { outside, closeOutside: outside, openOutside: booted && !outside, restart: !booted };
+    }
+    if (!device.id.startsWith('emulator-') || !entry.restartEmulator) return { outside: false, closeOutside: false, openOutside: false, restart: false };
+    const running = await devices.emulatorAttached(device.id);
+    const outside = running && await devices.emulatorHasWindow(device.id);
+    return { outside, closeOutside: outside, openOutside: running && !outside, restart: !running };
+  }
+
+  return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, closeDeviceOutside, restartDevice: restartDeviceOfSession, deviceWindow, startOver, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
     /** Hears the app's WebView page attach and drop (it restarts); returns the way to stop listening. */
     watchPage(id, watcher) { const entry = sessions.get(id); if (!entry) return () => {}; (entry.pageWatchers ??= new Set()).add(watcher); return () => entry.pageWatchers.delete(watcher); },
     get(id) {

@@ -27,3 +27,28 @@ export function startControlScreen({ source, stream, emit, wait = ms => new Prom
   })();
   return { stop() { stopped = true; current?.stop(); } };
 }
+
+const FRAME_INTERVAL_MS = 33;
+
+/**
+ * Hands frames to the window, at most one JPEG image every `intervalMs`: images that arrive in between are replaced by the newest, so a window that falls behind is never sent a queue of old screens.
+ * Every other frame (the size, the end, and H.264 data, which cannot lose a piece before its next keyframe) goes through at once, after the image that was waiting, so the order never changes.
+ * @param {(frame: any) => void} post @param {{ intervalMs?: number, now?: () => number, setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout }} [options]
+ */
+export function latestImageFirst(post, { intervalMs = FRAME_INTERVAL_MS, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  let latest = null, timer = null, lastAt = -Infinity;
+  const flush = () => {
+    clearTimer(timer); timer = null;
+    if (!latest) return;
+    const frame = latest;
+    latest = null; lastAt = now();
+    post(frame);
+  };
+  return Object.assign((/** @type {any} */ frame) => {
+    if (frame.kind !== 'image') { flush(); post(frame); return; }
+    latest = frame;
+    if (timer) return;
+    const wait = intervalMs - (now() - lastAt);
+    if (wait <= 0) flush(); else { timer = setTimer(flush, wait); timer.unref?.(); }
+  }, { stop() { clearTimer(timer); timer = null; latest = null; } });
+}

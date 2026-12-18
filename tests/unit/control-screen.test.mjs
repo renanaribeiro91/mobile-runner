@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startControlScreen } from '../../src/application/control-screen.mjs';
+import { latestImageFirst, startControlScreen } from '../../src/application/control-screen.mjs';
 
 const pending = reason => Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { pending: true, reason } });
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -37,3 +37,25 @@ for (const device of ['Simulador do iPhone', 'iPhone físico']) {
     assert.deepEqual(frames, [{ kind: 'end', reason: 'IOS_DEVICE_LOCKED', detail: undefined }]);
   });
 }
+
+test('a janela atrasada recebe só a imagem mais nova; tamanho, fim e dados H.264 passam inteiros e na ordem', () => {
+  let clock = 0, due = null;
+  const sent = [];
+  const emit = latestImageFirst(frame => sent.push(frame), { intervalMs: 33, now: () => clock, setTimer: (run, ms) => { due = { run, ms }; return { unref() {} }; }, clearTimer: () => { due = null; } });
+  emit({ kind: 'meta', width: 1, height: 1 });
+  emit({ kind: 'image', data: 'a' });
+  assert.deepEqual(sent.map(frame => frame.data ?? frame.kind), ['meta', 'a'], 'o primeiro quadro sai na hora');
+  clock = 10;
+  emit({ kind: 'image', data: 'b' }); emit({ kind: 'image', data: 'c' }); emit({ kind: 'image', data: 'd' });
+  assert.equal(sent.length, 2, 'os quadros dentro do intervalo esperam');
+  assert.equal(due.ms, 23);
+  clock = 33; due.run();
+  assert.deepEqual(sent.map(frame => frame.data ?? frame.kind), ['meta', 'a', 'd'], 'só o mais novo sai');
+  emit({ kind: 'image', data: 'e' });
+  emit({ kind: 'h264', data: 'x' });
+  emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
+  assert.deepEqual(sent.slice(3).map(frame => frame.data ?? frame.kind), ['e', 'x', 'end'], 'a imagem que esperava sai antes do que veio depois');
+  emit({ kind: 'image', data: 'f' }); emit.stop();
+  assert.equal(due, null);
+  assert.equal(sent.length, 6, 'parar descarta o que esperava');
+});

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDeviceControl } from '../../src/application/device-control.mjs';
 import { createIosNative } from '../../src/infrastructure/control/ios-native.mjs';
-import { deviceAvailability, iosDeviceFailure } from '../../src/infrastructure/native/device-failures.mjs';
+import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../../src/infrastructure/native/device-failures.mjs';
 import { controlAction, problemState } from '../../src/domain/device-states.mjs';
 import { RunnerError } from '../../src/domain/errors.mjs';
 
@@ -70,4 +70,17 @@ test('o que o xcodebuild, o simctl e o devicectl imprimem separa aparelho que n�
     ['The device is busy', 'DEVICE_BUSY'], ['Resource busy', 'DEVICE_BUSY'], ['developer mode is disabled', 'IOS_DEVELOPER_MODE_OFF'], ['passcode locked', 'IOS_DEVICE_LOCKED']];
   for (const [text, code] of cases) assert.equal(iosDeviceFailure({ message: text }, 'NONE').code, code, text);
   assert.equal(deviceAvailability({ message: 'tudo certo' }), undefined);
+});
+
+test('serviço do teste interrompido tenta de novo; perfil não confiável, aparelho bloqueado e erro de assinatura caem no código certo, não em "interrompido"', () => {
+  const interrupted = ['Testing failed: Mach error -308 (ipc/mig) server died', 'Failed to install or launch the test runner', 'testmanagerd interrupted'];
+  for (const text of interrupted) assert.equal(iosServiceInterrupted(text), true, text);
+  const others = [
+    'Failed to install or launch the test runner: The request to open "com.exemplo.WebDriverAgentRunner" failed. The application could not be launched because the profile has not been explicitly trusted by the user.',
+    'Failed to install or launch the test runner. Could not launch because the device is locked',
+    'Failed to install or launch the test runner: Code Signing error: No signing certificate "iOS Development" found',
+    'Failed to install or launch the test runner: Provisioning profile "iOS Team Provisioning Profile" doesn\'t include the currently selected device',
+    'Failed to install or launch the test runner: ProcessException: entitlements not valid',
+  ];
+  for (const text of others) assert.equal(iosServiceInterrupted(text), false, text);
 });

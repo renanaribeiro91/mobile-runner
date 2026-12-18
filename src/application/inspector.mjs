@@ -1,8 +1,9 @@
 // @ts-check
 import { RunnerError } from '../domain/errors.mjs';
 import { diffState } from '../domain/state-diff.mjs';
-import { NO_DEBUGGER, NO_PERFORMANCE } from '../domain/inspector-text.mjs';
+import { NO_DEBUGGER, NO_HTTPONLY } from '../domain/inspector-text.mjs';
 import { reduxHookScript } from '../infrastructure/inspector/redux-hook.mjs';
+import { metricsFromPage, pagePerformanceExpression } from '../infrastructure/inspector/page-performance.mjs';
 
 /** Neutral state: this page or device does not offer the reading (no debugger, no Live Reload route). */
 const unavailable = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
@@ -48,9 +49,10 @@ const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, padd
  * @param {{ hub: ReturnType<typeof import('../infrastructure/inspector/hub.mjs').createInspectorHub>,
  *   linkOf: (sessionId: string) => Promise<{ link: import('../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }>,
  *   databasesOf: (sessionId: string) => Promise<{ kind: 'sqlite', list(): Promise<{ name: string, size?: number }[]>, read(name: string): Promise<{ main: Buffer, wal?: Buffer }> } | undefined>,
- *   openCopy: (copy: { main: Buffer, wal?: Buffer, name: string }) => Promise<{ schema(): any[], query(request: any): any, close(): Promise<void> }>, now?: () => number }} deps
+ *   openCopy: (copy: { main: Buffer, wal?: Buffer, name: string }) => Promise<{ schema(): any[], query(request: any): any, close(): Promise<void> }>,
+ *   webkitOf?: (sessionId: string) => import('../infrastructure/inspector/hub.mjs').PageLink | undefined, now?: () => number }} deps `webkitOf`: the WebKit Web Inspector connection of an iPhone or Simulator app, when attached.
  */
-export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date.now }) {
+export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf = () => undefined, now = Date.now }) {
   /** Breakpoints the agent set, by session, so one can be taken off by file and line. @type {Map<string, Map<string, string>>} */
   const breakpoints = new Map();
   /** What the agent's debugger knows of a session: the scripts the page parsed and whether it is paused. @type {Map<string, { link: any, scripts: Map<string, any>, paused: boolean, stop: () => void }>} */
@@ -59,6 +61,14 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
   const copies = new Map();
   const release = async (/** @type {{ copy: Promise<{ close(): Promise<void> }> }} */ held) => { try { await (await held.copy).close(); } catch { /* it never opened */ } };
   const dropCopies = async (/** @type {string} */ sessionId) => { const mine = [...copies].filter(([key]) => key.startsWith(`${sessionId}\n`)); for (const [key] of mine) copies.delete(key); await Promise.all(mine.map(([, held]) => release(held))); };
+
+  /** The page's whole cookie jar (HttpOnly included) from the Web Inspector connection, in the protocol's units; nothing when that connection is not attached or does not answer. */
+  async function webkitCookies(/** @type {string} */ sessionId) {
+    try {
+      const answer = await webkitOf(sessionId)?.command('Page.getCookies', {});
+      return Array.isArray(answer?.cookies) ? answer.cookies.slice(0, 200).map((/** @type {any} */ item) => ({ name: item.name, value: String(item.value).slice(0, 500), domain: item.domain, path: item.path, httpOnly: item.httpOnly, secure: item.secure, expires: item.session ? -1 : item.expires / 1000 })) : undefined;
+    } catch { return undefined; }
+  }
 
   async function copyOf(/** @type {string} */ sessionId, /** @type {any} */ source, /** @type {string} */ name) {
     const key = `${sessionId}\n${name}`;
@@ -132,7 +142,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
         const copy = await copyOf(sessionId, source, database);
         return { kind, ...(action === 'schema' ? { tables: copy.schema() } : copy.query({ table, sql, limit, offset })) };
       }
-      const { link } = await linkOf(sessionId);
+      const { link, via } = await linkOf(sessionId);
       if (kind === 'indexeddb') {
         if (action === 'databases') return { kind, databases: (await read(link, indexedDbListing)).map((/** @type {any} */ item) => ({ name: item.name })) };
         if (!database) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o banco.' });
@@ -142,12 +152,15 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
       }
       const origin = await read(link, 'location.origin');
       if (kind === 'cookies') {
-        try {
+        // The agent's own Network.getCookies only reads document.cookie: its answer would hide the jar below.
+        if (via !== 'agent') try {
           const { cookies } = await link.command('Network.getCookies', { urls: [await evaluate(link, 'location.href')] });
           if (Array.isArray(cookies)) return { origin, kind, items: cookies.slice(0, 200).map(item => ({ name: item.name, value: String(item.value).slice(0, 500), domain: item.domain, path: item.path, httpOnly: item.httpOnly, secure: item.secure, expires: item.expires })) };
         } catch { /* this page's protocol has no cookie jar: document.cookie below */ }
         const items = await read(link, `document.cookie.split('; ').filter(Boolean).map(function (pair) { var at = pair.indexOf('='); return { name: pair.slice(0, at), value: pair.slice(at + 1).slice(0, 500) }; })`);
-        return { origin, kind, items, note: 'Só os cookies que a página enxerga; os HttpOnly não aparecem por este caminho.' };
+        const jar = via === 'agent' ? await webkitCookies(sessionId) : undefined;
+        if (jar) return { origin, kind, items: [...jar, ...items.filter((/** @type {{ name: string }} */ item) => !jar.some(known => known.name === item.name))].slice(0, 200) };
+        return { origin, kind, items, note: via === 'agent' ? NO_HTTPONLY : 'Aqui aparecem só os cookies que a própria página consegue ler; os protegidos, que ela não lê, não aparecem por este caminho.' };
       }
       const items = await read(link, `(function (store) { return Object.keys(store).slice(0, 200).map(function (key) { return { key: key, value: String(store.getItem(key)).slice(0, 500) }; }); })(${kind === 'local' ? 'localStorage' : 'sessionStorage'})`);
       return { origin, kind, items };
@@ -226,20 +239,27 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, now = Date
       return hit ? { paused: true, frames: framesOf(hit) } : { paused: false };
     },
 
-    /** How the page is doing now: memory, DOM and the time spent in scripts and layout, from the protocol's own metrics; `gc` collects garbage first so the memory is what the page really holds. @param {{ sessionId: string, gc?: boolean }} request */
+    /** How the page is doing now, with the same fields in every mode: the protocol's own metrics where it has them (browser, Android), always completed by what the page itself reports; what no engine exposes stays out. `gc` collects garbage first so the memory is what the page really holds (the agent has no collector). @param {{ sessionId: string, gc?: boolean }} request */
     async performance({ sessionId, gc = false }) {
       const { link, via } = await linkOf(sessionId);
-      if (via === 'agent') throw unavailable(NO_PERFORMANCE);
+      const collects = via !== 'agent';
+      /** @type {Record<string, number>} */
+      let by = {};
       try {
-        await link.command('Performance.enable', {});
-        if (gc) await link.command('HeapProfiler.collectGarbage', {}).catch(() => {});
-        const { metrics } = await link.command('Performance.getMetrics', {});
-        const by = Object.fromEntries((metrics ?? []).map((/** @type {{ name: string, value: number }} */ item) => [item.name, item.value]));
-        return { at: new Date(now()).toISOString(), collected: gc, heapUsedBytes: by.JSHeapUsedSize, heapTotalBytes: by.JSHeapTotalSize, domNodes: by.Nodes, documents: by.Documents, eventListeners: by.JSEventListeners,
-          layouts: by.LayoutCount, styleRecalcs: by.RecalcStyleCount, layoutSeconds: by.LayoutDuration, scriptSeconds: by.ScriptDuration, taskSeconds: by.TaskDuration };
+        if (collects) {
+          await link.command('Performance.enable', {});
+          if (gc) await link.command('HeapProfiler.collectGarbage', {}).catch(() => {});
+          const { metrics } = await link.command('Performance.getMetrics', {});
+          by = Object.fromEntries((metrics ?? []).map((/** @type {{ name: string, value: number }} */ item) => [item.name, item.value]));
+        }
       } catch (error) {
         throw failed(whyOf(error, 'A página não respondeu às métricas.'));
       }
+      // With a protocol the page's own reading only completes the answer; without one it is the answer.
+      const page = metricsFromPage(await (collects ? evaluate(link, pagePerformanceExpression).catch(() => undefined) : read(link, pagePerformanceExpression)));
+      return { at: new Date(now()).toISOString(), collected: collects && gc, canCollect: collects, heapUsedBytes: by.JSHeapUsedSize ?? page.heapUsedBytes, heapTotalBytes: by.JSHeapTotalSize ?? page.heapTotalBytes, domNodes: by.Nodes ?? page.domNodes, documents: by.Documents ?? page.documents,
+        eventListeners: by.JSEventListeners, layouts: by.LayoutCount, styleRecalcs: by.RecalcStyleCount, layoutSeconds: by.LayoutDuration, scriptSeconds: by.ScriptDuration, taskSeconds: by.TaskDuration,
+        loadSeconds: page.loadSeconds, firstPaintSeconds: page.firstPaintSeconds, resources: page.resources, fps: page.fps };
     },
 
     /** Actions and states of the app's store, read from the hook the Runner placed in the page. @param {{ sessionId: string, since?: number, state?: number, previous?: number }} request */

@@ -54,7 +54,7 @@ const ask = (say, fake, connection = {}, extra = {}) => use('runner_ask', { say,
 const PHRASES = {
   session_run: 'sobe a loja no navegador', runner_status: 'o runner está aberto?', projects_list: 'lista os projetos', project_options: 'quais branches tem',
   prerequisites_check: 'confere as ferramentas da máquina', prerequisite_install: 'instala o cocoapods', devices_list: 'quais aparelhos estão conectados', device_view: 'mostra a tela do emulador',
-  devices_boot: 'liga o emulador', devices_create: 'cria um emulador novo', devices_delete: 'apaga o emulador', device_open_outside: 'abre o emulador numa janela separada',
+  devices_boot: 'liga o emulador', devices_create: 'cria um emulador novo', devices_delete: 'apaga o emulador', device_open_outside: 'abre o emulador numa janela separada', device_close_outside: 'fecha a janela do emulador', device_restart: 'liga o emulador de novo', device_start_over: 'apaga o app do aparelho e instala do zero',
   session_plan: 'planeja a sessão', session_start: 'inicia com o plandigest', sessions_list: 'quais sessões estão rodando', app_install: 'instala o app.apk no celular',
   app_install_status: 'como está o andamento da instalação', session_stop: 'para a sessão', session_link: 'usa o publicado do pagamentos', session_verify: 'confere se os processos pararam',
   session_rerun: 'roda de novo', session_artifact: 'qual o app compilado', session_logs: 'mostra os erros', session_request: 'detalhes da requisição', inspector_dom: 'qual o css do elemento #alvo',
@@ -103,6 +103,11 @@ test('o mesmo pedido em inglês, sem acento e com erros comuns chega à mesma fe
     ['PARA A SESSAO', 'session_stop'], ['  mostra   os  erros  ', 'session_logs']];
   for (const [phrase, tool] of same) assert.deepEqual(route(phrase), { tool }, phrase);
   assert.deepEqual(route('bla bla'), { none: true });
+});
+
+test('"do zero" só apaga o app com a frase de apagar ou reinstalar o app: rodar ou criar do zero não chega em device_start_over', () => {
+  for (const said of ['roda a loja do zero', 'cria um emulador do zero', 'sobe a loja no android do zero', 'monta o simulador do zero', 'começa a sessão do zero']) assert.notEqual(route(said, { projectWords: new Set(['loja']) }).tool, 'device_start_over', said);
+  for (const said of ['apaga o app e instala do zero', 'reinstala o app do zero no emulador', 'wipe the app and start over']) assert.deepEqual(route(said), { tool: 'device_start_over' }, said);
 });
 
 test('runner_ask: os pedidos de exemplo chegam ao canal certo com os parâmetros certos', async () => {

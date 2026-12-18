@@ -49,7 +49,8 @@ import { agentValidators, controlValidators, validators } from '../electron/ipc-
 import { OPS, createDeviceControl } from './application/device-control.mjs';
 import { createApprovals } from './application/approvals.mjs';
 import { CONTROL_STATES, createControlRegistry } from './application/device-controls.mjs';
-import { startControlScreen } from './application/control-screen.mjs';
+import { createDeviceReconnect } from './application/device-reconnect.mjs';
+import { latestImageFirst, startControlScreen } from './application/control-screen.mjs';
 import { liveReloadOf } from './domain/live-reload.mjs';
 import { LIVE_STATES, isUncertain } from './domain/session-states.mjs';
 import { createAndroidNative } from './infrastructure/control/android-native.mjs';
@@ -113,15 +114,17 @@ const installers = {
 // A project a session links is started like any other session, so it is listed and announces its changes.
 const inspectorDir = fileURLToPath(new URL('../dist/inspector/', import.meta.url));
 const confirmReplace = (request, signal) => actionApprovals.confirm({ op: 'replace_app', app: request.appId, device: request.deviceName ?? request.device, source: request.source }, { signal });
+function prepareControl(sessionId, platform, device) {
+  if (preparedWda.has(sessionId) || preparedInjectors.has(sessionId) || controls.peek(sessionId)) return;
+  if (platform === 'android') { const injector = androidInjector(device); preparedInjectors.set(sessionId, injector); void injector.warm(); return; }
+  if (platform !== 'ios') return;
+  const wda = isPhysicalIos(device) ? physicalWda(sessionId, device) : simulatorWda(device);
+  preparedWda.set(sessionId, wda);
+  wda.warm();
+}
 const coordinator = createSessionCoordinator({ secretBridge, confirmReplace,
-  prepareControl: (sessionId, platform, device) => {
-    if (preparedWda.has(sessionId) || preparedInjectors.has(sessionId) || controls.peek(sessionId)) return;
-    if (platform === 'android') { const injector = androidInjector(device); preparedInjectors.set(sessionId, injector); void injector.warm(); return; }
-    if (platform !== 'ios') return;
-    const wda = isPhysicalIos(device) ? physicalWda(sessionId, device) : simulatorWda(device);
-    preparedWda.set(sessionId, wda);
-    wda.warm();
-  }, onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
+  prepareControl,
+  onDeviceBack: sessionId => reconnectDevice(sessionId), onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
     const report = await planSessionIntent(intent);
     if (report.status !== 'READY') throw Object.assign(new Error(), { code: report.items.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY' });
@@ -165,6 +168,8 @@ const controls = createControlRegistry({ open: sessionId => {
 const actionApprovals = createApprovals({ ask: request => process.parentPort.postMessage({ event: 'device.confirmation', payload: request }) });
 void sweepCopies();
 const inspector = createInspector({ hub: createInspectorHub({ assetsDir: path.join(inspectorDir, 'ui') }), linkOf: inspectorLink,
+  // The iPhone's WebKit Web Inspector connection (the Simulator always, the iPhone on the cable) reads what the page agent cannot: HttpOnly cookies.
+  webkitOf: sessionId => coordinator.get(sessionId)?.platform === 'ios' ? coordinator.pageOf(sessionId) : undefined,
   databasesOf: async sessionId => { const live = coordinator.get(sessionId); return live ? databasesFor({ platform: live.platform, device: live.device?.id, appId: live.artifact?.appId }) : undefined; }, openCopy });
 /** The page the inspector looks at: the session's own browser window, the Android WebView's DevTools socket, or the agent the Live Reload route injects (always the case on an iPhone). */
 const watchedAgents = new WeakSet();
@@ -278,6 +283,21 @@ const noticeInSession = (sessionId, code, message) => readSession(dataDir, sessi
   .then(({ root }) => isLive(sessionId) && sessionLogStore({ sessionRoot: root, sessionId }).append({ channel: 'runner', severity: 'warn', code, message, ts: new Date().toISOString() })).catch(() => {});
 const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
 const stopScreen = sessionId => { screens.get(sessionId)?.stop(); screens.delete(sessionId); };
+/** The sessions whose window asked for the screen and did not close it: they are the ones that start again by themselves when the device comes back. */
+const wantedScreens = new Set();
+async function beginScreen(sessionId, live) {
+  wantedScreens.add(sessionId);
+  const emit = latestImageFirst(frame => {
+    if (frame.kind === 'end') screens.delete(sessionId);
+    process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
+  });
+  // iPhone and Simulator stream through the session's WebDriverAgent, which also takes the taps; Android streams from adb.
+  const stream = live.platform === 'ios' ? startIosScreen(sessionId, emit) : await startScreenStream(live.platform, live.device.id, emit);
+  screens.set(sessionId, { stop() { stream.stop(); emit.stop(); } });
+}
+/** The device answers again after being lost: its control starts from nothing (the build it needs is kept), the window's screen restarts without a click and the window is told with `device.reconnected`. */
+const reconnectDevice = createDeviceReconnect({ live: sessionId => coordinator.get(sessionId), stopScreen, releasePrepared, drop: sessionId => controls.drop(sessionId), prepare: prepareControl,
+  wantsScreen: sessionId => wantedScreens.has(sessionId), beginScreen, notify: sessionId => process.parentPort.postMessage({ event: 'device.reconnected', payload: { sessionId } }) });
 /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
 const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
 // Holding the lock makes this core the only owner, so live sessions on disk are orphans.
@@ -323,7 +343,7 @@ setInterval(() => {
       .append({ channel: 'runner', severity: 'warn', code: 'CORE_EVENT_LOOP_LAG', message: 'O Runner ficou um tempo sem responder; a máquina pode estar sobrecarregada.', ts: new Date().toISOString() });
   }))).catch(() => {});
 }, 10000).unref();
-const writes = new Set(['install.run', 'install.cancel', 'install.remove', 'devices.boot', 'devices.create', 'devices.delete', 'device.openOutside', 'update.prepare', 'update.apply', 'session.rerun', 'session.relink', 'session.verify', 'cache.prune', 'session.remove', 'doctor.install', 'catalog.add', 'catalog.remove', 'contract.save', 'session.plan', 'session.start', 'session.stop', 'process.stopPortOwner', 'settings.set', 'secrets.set', 'secrets.importEnv', 'secrets.exportEnv']);
+const writes = new Set(['install.run', 'install.cancel', 'install.remove', 'devices.boot', 'devices.create', 'devices.delete', 'device.openOutside', 'device.closeOutside', 'device.restartDevice', 'device.startOver', 'update.prepare', 'update.apply', 'session.rerun', 'session.relink', 'session.verify', 'cache.prune', 'session.remove', 'doctor.install', 'catalog.add', 'catalog.remove', 'contract.save', 'session.plan', 'session.start', 'session.stop', 'process.stopPortOwner', 'settings.set', 'secrets.set', 'secrets.importEnv', 'secrets.exportEnv']);
 // A session that is no longer live gives its device back: the helper agent on it stops with the session, however the session ended.
 // An estimate is read once for a few seconds and asked again by whoever needs it: the screen measures every group, and a session change makes all of them stale.
 const estimates = new Map();
@@ -351,7 +371,7 @@ const emitSession = payload => {
   estimates.clear();
   if (payload?.state === 'STOPPED') void cleanAutomatically();
   if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) void releasePrepared(payload.id)?.catch(() => {});
-  if (payload?.state && !CONTROL_STATES.has(payload.state)) { stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
+  if (payload?.state && !CONTROL_STATES.has(payload.state)) { wantedScreens.delete(payload.id); stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };
 const publicSession = session => ({ ...Object.fromEntries(
@@ -606,6 +626,12 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'devices.delete') result = await deleteVirtualDevice(payload.platform, payload.device);
     // The device comes from the live session, never from the renderer. An emulator that restarts ends its screen stream by itself; the window connects again when it answers.
     else if (channel === 'device.openOutside') result = await coordinator.openDeviceOutside(payload.sessionId, { restart: payload.restart });
+    else if (channel === 'device.closeOutside') result = await coordinator.closeDeviceOutside(payload.sessionId, { restart: payload.restart });
+    else if (channel === 'device.restartDevice') result = await coordinator.restartDevice(payload.sessionId);
+    else if (channel === 'device.startOver') {
+      if (by === 'agent') actionApprovals.require(`start_over:${payload.sessionId}`, payload.confirm, { op: 'start_over', sessionId: payload.sessionId, ...(coordinator.get(payload.sessionId)?.device?.name ? { device: coordinator.get(payload.sessionId).device.name } : {}) });
+      result = await coordinator.startOver(payload.sessionId);
+    }
     else if (channel === 'artifact.reveal') result = { file: (await readReceipt(dataDir, payload.sessionId)).file };
     else if (channel === 'artifact.screenshot') {
       const png = await readFile(await ownedPath(dataDir, `artifacts/${payload.sessionId}/screen.png`, { existing: true }));
@@ -616,19 +642,12 @@ async function handleRequest(channel, payload, by = 'person') {
       const live = coordinator.get(payload.sessionId);
       if (!live?.device?.id || !['RUNNING', 'APP_READY'].includes(live.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
       if (channel === 'device.powerOff') { await powerOffEmulator(live.device.id); result = { sent: true }; }
-      else if (payload.action === 'stop') { stopScreen(payload.sessionId); result = { streaming: false }; }
+      else if (payload.action === 'stop') { wantedScreens.delete(payload.sessionId); stopScreen(payload.sessionId); result = { streaming: false }; }
       else {
         stopScreen(payload.sessionId);
-        const { sessionId } = payload;
         // Reconectar starts the control again at once: the attempt in progress is let go in the background, never waited for.
-        if (payload.retry) { void releasePrepared(sessionId)?.catch(() => {}); void controls.drop(sessionId); }
-        const emit = frame => {
-          if (frame.kind === 'end') screens.delete(sessionId);
-          process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
-        };
-        // iPhone and Simulator stream through the session's WebDriverAgent, which also takes the taps; Android streams from adb.
-        const stream = live.platform === 'ios' ? startIosScreen(sessionId, emit) : await startScreenStream(live.platform, live.device.id, emit);
-        screens.set(sessionId, stream);
+        if (payload.retry) { void releasePrepared(payload.sessionId)?.catch(() => {}); void controls.drop(payload.sessionId); }
+        await beginScreen(payload.sessionId, live);
         result = { streaming: true };
       }
     }
@@ -637,6 +656,9 @@ async function handleRequest(channel, payload, by = 'person') {
       // `retry` starts the control again from nothing (the build the device agent needs is kept), so a stuck or refused control never needs the session to be rerun.
       if (payload.retry) { assertControllable(payload.sessionId); void releasePrepared(payload.sessionId)?.catch(() => {}); void controls.drop(payload.sessionId); }
       result = by === 'agent' || payload.open || payload.retry ? controlOf(payload.sessionId).capabilities() : controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
+      // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
+      const window = payload.window ? await coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
+      if (window) result = { ...result, window };
     }
     else if (channel === 'device.observe') {
       const { sessionId, screenshot, ...options } = payload;

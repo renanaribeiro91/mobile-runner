@@ -103,7 +103,7 @@ test('A aba Inspetor abre Elementos (DevTools), Armazenamento (local, sessão, c
     await expect(runner.getByRole('cell', { name: 'valor', exact: true })).toBeVisible();
     await runner.getByRole('button', { name: 'loja' }).click();
     await runner.getByRole('button', { name: /itens/ }).click();
-    await expect(runner.getByRole('cell', { name: 'Camiseta' })).toBeVisible();
+    await expect(runner.getByRole('listitem').filter({ hasText: 'nome: "Camiseta"' })).toBeVisible();
     await runner.screenshot({ path: path.join(shots, 'inspetor-armazenamento-escuro.png') });
 
     await open('Desempenho');

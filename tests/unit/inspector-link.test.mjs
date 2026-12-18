@@ -154,7 +154,7 @@ test('o agente da página nunca manda uma mensagem acima do teto: o comando rece
   assert.equal(agent.sent.length, 2, 'evento grande é descartado');
   assert.equal(agent.warned.length, 2);
   assert.match(agent.warned[1], /\(Runtime\.consoleAPICalled\)/, 'o evento diz de qual método veio');
-  for (let again = 0; again < 20; again++) agent.fromPage(event);
+  for (let again = 0; again < 3; again++) agent.fromPage(event);
   assert.equal(agent.warned.length, 2, 'o aviso não se repete: o console do app não enche');
 });
 

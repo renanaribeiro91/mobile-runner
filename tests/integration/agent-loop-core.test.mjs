@@ -91,4 +91,9 @@ test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de
   const file = await tool('app_install', { file: '/Users/pessoa/Downloads/app.apk', device: 'emulator-5554' });
   assert.equal(file.error, true);
   assert.match(file.text, /^CONFIRMATION_REQUIRED: .*confirm igual a [0-9a-f-]{36}/, 'instalar um arquivo que o agente escolheu espera o sim da pessoa, sem ler nem instalar nada');
+  const wipe = await tool('device_start_over', { session: id });
+  assert.equal(wipe.error, true);
+  assert.match(wipe.text, /^CONFIRMATION_REQUIRED: .*confirm igual a [0-9a-f-]{36}/, 'começar do zero apaga o app e os dados dele: espera o sim da pessoa antes de qualquer coisa');
+  const forgedWipe = await tool('device_start_over', { session: id, confirm: '11111111-1111-4111-8111-111111111111' });
+  assert.match(forgedWipe.text, /^CONFIRMATION_REQUIRED: /, 'um código que a pessoa não aprovou não vale');
 });

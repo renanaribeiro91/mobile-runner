@@ -4,6 +4,8 @@ import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { DataTree, holdsData } from './ValueTree';
+import { SessionNotice } from './SessionNotice';
+import { inspectorLimits } from '../../../../src/domain/inspector-text.mjs';
 
 type Kind = 'local' | 'session' | 'cookies' | 'indexeddb' | 'sqlite';
 type Selection = { kind: Kind; database?: string; table?: string; sql?: string };
@@ -17,7 +19,8 @@ const cell = (value: unknown) => value === null ? 'NULL' : typeof value === 'obj
 const keyOf = (kind: Kind, database: string) => `${kind}\n${database}`;
 
 /** What the app keeps, in one tree: the page's storage (local, session, cookies) and its databases (IndexedDB in the page, SQLite files from the device, read only on a copy). */
-export function StoragePanel({ sessionId }: { sessionId: string }) {
+export function StoragePanel({ sessionId, platform }: { sessionId: string; platform?: string }) {
+  const limits = inspectorLimits(platform);
   const [databases, setDatabases] = useState<Partial<Record<Kind, Databases>>>({});
   const [open, setOpen] = useState<Record<string, Table[]>>({});
   const [selection, setSelection] = useState<Selection>({ kind: 'local' });
@@ -27,6 +30,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<TabProblem | null>(null);
   const [reads, setReads] = useState(0);
+  const [cookieNote, setCookieNote] = useState<string | null>(null);
   const call = useCallback((payload: Record<string, unknown>) => window.runner.invoke('inspector.storage', { sessionId, ...payload }) as Promise<any>, [sessionId]);
   const reasonOf = (failure: unknown) => explain(failure);
 
@@ -47,6 +51,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
       else call({ kind, action: 'query', database, limit: PAGE, offset, ...(table ? { table } : { sql: query }) }).then(result => done(kind === 'indexeddb' ? { ...result, columns: ['Chave', 'Valor'], rows: result.rows.map((row: { key: unknown; value: unknown }) => ({ Chave: row.key, Valor: row.value })) } : result), fail);
     } else call({ kind }).then(result => {
       const items = result.items as Record<string, unknown>[];
+      if (kind === 'cookies' && live) setCookieNote(typeof result.note === 'string' ? result.note : null);
       done(kind === 'cookies'
         ? { columns: ['Nome', 'Valor', 'Domínio', 'Caminho'], rows: items.map(item => ({ Nome: item.name, Valor: item.value, Domínio: item.domain ?? '', Caminho: item.path ?? '' })), offset: 0, more: false }
         : { columns: ['Chave', 'Valor'], rows: items.map(item => ({ Chave: item.key, Valor: item.value })), offset: 0, more: false });
@@ -67,10 +72,11 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
       <ul aria-label="O que o app guarda">
         {flat.map(([kind, label, Icon]) => <li key={kind}><button type="button" aria-pressed={selection.kind === kind} onClick={() => choose({ kind })}><Icon size={iconSize.sm} aria-hidden="true" />{label}</button></li>)}
         {/* SQLite is listed when there is a database or a reason it cannot be read; a browser or an app without one says nothing instead of "none". */}
-        {groups.filter(([kind]) => kind !== 'sqlite' || databases.sqlite?.names.length || databases.sqlite?.problem).map(([kind, label, Icon]) => <li key={kind} className="storage-group">
+        {groups.filter(([kind]) => kind !== 'sqlite' || databases.sqlite?.names.length || databases.sqlite?.problem || limits.sqlite).map(([kind, label, Icon]) => <li key={kind} className="storage-group">
           <span><Icon size={iconSize.sm} aria-hidden="true" />{label}</span>
-          {databases[kind]?.problem && <p className="hint">{databases[kind]?.problem}</p>}
-          {databases[kind] && !databases[kind]?.problem && !databases[kind]?.names.length && <p className="hint">Nenhum banco encontrado neste app.</p>}
+          {kind === 'sqlite' && limits.sqlite && <p className="hint">{limits.sqlite}</p>}
+          {!(kind === 'sqlite' && limits.sqlite) && databases[kind]?.problem && <p className="hint">{databases[kind]?.problem}</p>}
+          {!(kind === 'sqlite' && limits.sqlite) && databases[kind] && !databases[kind]?.problem && !databases[kind]?.names.length && <p className="hint">Nenhum banco encontrado neste app.</p>}
           <ul>{databases[kind]?.names.map(name => {
             const tables = open[keyOf(kind, name)];
             return <li key={name}>
@@ -87,6 +93,7 @@ export function StoragePanel({ sessionId }: { sessionId: string }) {
         <input type="text" aria-label="Consulta SELECT" placeholder={`SELECT * FROM tabela  ·  ${selection.database}`} value={sql} onChange={event => setSql(event.target.value)} />
         <button type="submit"><Play size={iconSize.md} aria-hidden="true" />Executar</button>
       </form>}
+      {cookieNote && selection.kind === 'cookies' && <SessionNotice tone="info" title="Alguns cookies não aparecem" testId="inspector-notice-storage-cookies">{cookieNote}</SessionNotice>}
       {problem && <TabNotice tab="storage" problem={problem} onRetry={() => { setOpen({}); setReads(count => count + 1); }} />}
       {!problem && !page && !loading && <p className="hint">Escolha uma tabela{sqliteSelected ? ' ou escreva uma consulta' : ''}.</p>}
       {page && <>

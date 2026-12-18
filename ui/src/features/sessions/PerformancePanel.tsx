@@ -6,13 +6,15 @@ import { SessionNotice } from './SessionNotice';
 import { useBackoffPoll } from './use-backoff-poll';
 import { useSlow } from './use-slow';
 
-type Metrics = { at: string; collected: boolean; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
+type Metrics = { at: string; collected: boolean; canCollect?: boolean; loadSeconds?: number; firstPaintSeconds?: number; resources?: number; fps?: number; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
 const HISTORY = 30;
-const mb = (bytes?: number) => bytes === undefined ? '-' : `${(bytes / 1048576).toFixed(1)} MB`;
-const ms = (seconds?: number) => seconds === undefined ? '-' : `${Math.round(seconds * 1000)} ms`;
-const count = (value?: number) => value === undefined ? '-' : value.toLocaleString('pt-BR');
+// What the page's engine does not expose is a dash, the same one in every mode.
+const NONE = '—';
+const mb = (bytes?: number) => bytes === undefined ? NONE : `${(bytes / 1048576).toFixed(1)} MB`;
+const ms = (seconds?: number) => seconds === undefined ? NONE : `${Math.round(seconds * 1000)} ms`;
+const count = (value?: number) => value === undefined ? NONE : value.toLocaleString('pt-BR');
 
-/** How the page is doing, read from the protocol's own metrics every two seconds (longer while it does not answer): memory with its recent curve, DOM, listeners and the time in scripts and layout. */
+/** How the page is doing, read every two seconds (longer while it does not answer), with the same rows in every mode: memory with its recent curve, DOM, listeners, the time in scripts and layout, loading and frame rate. */
 export function PerformancePanel({ sessionId, live }: { sessionId: string; live: boolean }) {
   const [now, setNow] = useState<Metrics | null>(null);
   const [curve, setCurve] = useState<number[]>([]);
@@ -29,7 +31,8 @@ export function PerformancePanel({ sessionId, live }: { sessionId: string; live:
   const peak = Math.max(1, ...curve);
   // Only what tells whether the page is healthy: memory, DOM size, listeners and the time spent so far in scripts and layout.
   const rows: [string, string][] = now ? [['Memória em uso', mb(now.heapUsedBytes)], ['Nós do DOM', count(now.domNodes)], ['Listeners', count(now.eventListeners)],
-    ['Tempo em scripts, desde que a página abriu', ms(now.scriptSeconds)], ['Tempo em layout, desde que a página abriu', ms(now.layoutSeconds)]] : [];
+    ['Tempo em scripts, desde que a página abriu', ms(now.scriptSeconds)], ['Tempo em layout, desde que a página abriu', ms(now.layoutSeconds)],
+    ['Carregamento da página', ms(now.loadSeconds)], ['Primeira pintura', ms(now.firstPaintSeconds)], ['Recursos carregados', count(now.resources)], ['Quadros por segundo', count(now.fps)]] : [];
   return <div className="perf-panel" data-testid="performance-panel">
     {problem && <TabNotice tab="performance" problem={problem} onRetry={readNow} />}
     {!now && !problem && !live && <SessionNotice tone="info" title="Desempenho indisponível" testId="inspector-notice-performance">O desempenho só é medido com a sessão em execução e esta aba à frente.</SessionNotice>}
@@ -39,7 +42,7 @@ export function PerformancePanel({ sessionId, live }: { sessionId: string; live:
       <div className="perf-head">
         {curve.length > 1 ? <svg className="perf-curve" viewBox={`0 0 ${HISTORY} 20`} preserveAspectRatio="none" role="img" aria-label="Memória em uso nas últimas medições">
           <polyline fill="none" stroke="currentColor" strokeWidth="1" vectorEffect="non-scaling-stroke" points={curve.map((value, index) => `${index},${20 - (value / peak) * 18}`).join(' ')} /></svg> : <span className="perf-spacer" />}
-        <button type="button" disabled={collecting} onClick={() => { setCollecting(true); void read(true).catch(() => {}); setTimeout(() => setCollecting(false), 800); }}><Trash2 size={iconSize.md} aria-hidden="true" />Coletar lixo</button>
+        {now.canCollect !== false && <button type="button" disabled={collecting} onClick={() => { setCollecting(true); void read(true).catch(() => {}); setTimeout(() => setCollecting(false), 800); }}><Trash2 size={iconSize.md} aria-hidden="true" />Coletar lixo</button>}
       </div>
       <dl className="perf-grid">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       {now.collected && <p className="hint">Lixo coletado antes desta medida.</p>}

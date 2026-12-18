@@ -28,6 +28,7 @@ import { read as readTheme, save as saveTheme, type Theme } from './theme';
 type RunnerEvent = { event?: string; payload?: { id?: string; sessionId?: string; version?: string; status?: string; state?: string; reason?: string; step?: string; receivedBytes?: number; totalBytes?: number; code?: string; installedVersion?: string } };
 type UpdateCheck = { current: string; latest: string; notes: string; available: boolean };
 const DAY = 24 * 60 * 60 * 1000;
+const PREREQUISITES_KEY = 'runner.prerequisites';
 const NETWORK_RECHECK_MIN_MS = 20000;
 const NETWORK_RECHECK_MAX_MS = 120000;
 declare global { interface Window { runner: { pathOf?(file: File): string; invoke(channel: string, payload: object): Promise<unknown>; on(callback: (event: RunnerEvent) => void): () => void } } }
@@ -40,9 +41,15 @@ const warm = () => { void import('./environments'); prefetchSessions(); void imp
 if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
 const loading = <Skeleton label="Carregando…" />;
 
+type Prerequisite = { id: string; status: string; message: string; code?: string; action?: string; what?: string; version?: string; prerequisite?: PrerequisiteLink };
+/** The last reading of the machine: the first screen shows it at once and the fresh check, run once the screen is idle, replaces it. */
+const lastPrerequisites = (): Prerequisite[] => {
+  try { const value = JSON.parse(localStorage.getItem(PREREQUISITES_KEY) ?? '[]'); return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.status === 'string' && typeof item.message === 'string') : []; } catch { return []; }
+};
+
 function App() {
   const [notice, setNotice] = useState('');
-  const [prerequisites, setPrerequisites] = useState<{ id: string; status: string; message: string; code?: string; action?: string; what?: string; version?: string; prerequisite?: PrerequisiteLink }[]>([]);
+  const [prerequisites, setPrerequisites] = useState<Prerequisite[]>(lastPrerequisites);
   const [pendingReveal, setPendingReveal] = useState<{ anchor: string; field?: string } | null>(null);
   const [usedPlatforms, setUsedPlatforms] = useState<string[]>([]);
   const [toolInstalls, setToolInstalls] = useState<Record<string, ToolInstall>>({});
@@ -119,9 +126,14 @@ function App() {
     try { await window.runner.invoke('update.apply', {}); }
     catch (error) { updateFailed(error); }
   }
-  // The machine is checked on open: a missing tool shows up in the menu before the first session fails.
+  // The machine is checked once the first screen is painted and idle, never before it: a missing tool shows up in the menu before the first session fails.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the app opens.
-  useEffect(() => { void check(); }, []);
+  useEffect(() => {
+    const run = () => { void check(); };
+    if ('requestIdleCallback' in window) { const id = window.requestIdleCallback(run, { timeout: 3000 }); return () => window.cancelIdleCallback(id); }
+    const id = setTimeout(run, 1500);
+    return () => clearTimeout(id);
+  }, []);
   const checkingRef = useRef(false), recheckQueued = useRef(false);
   async function check() {
     // A check asked for while one runs is not lost: it runs once right after.
@@ -130,8 +142,9 @@ function App() {
     setChecking(true);
     setNotice('');
     try {
-      const report = await window.runner.invoke('doctor.run', {}) as { prerequisites?: { id: string; status: string; message: string; action?: string; what?: string; version?: string; prerequisite?: PrerequisiteLink }[] };
+      const report = await window.runner.invoke('doctor.run', {}) as { prerequisites?: Prerequisite[] };
       setPrerequisites(report.prerequisites ?? []);
+      try { localStorage.setItem(PREREQUISITES_KEY, JSON.stringify(report.prerequisites ?? [])); } catch { /* storage unavailable: the next open checks from nothing */ }
     } catch (error) { setNotice(errorOf(error).code); }
     finally { checkingRef.current = false; setChecking(false); if (recheckQueued.current) { recheckQueued.current = false; void check(); } }
   }

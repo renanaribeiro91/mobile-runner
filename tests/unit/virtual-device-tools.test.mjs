@@ -5,7 +5,7 @@ import path from 'node:path';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { fixture as workspace } from '../helpers.mjs';
 import { createVirtualDevice, deleteVirtualDevice, installedSystemImages, virtualDeviceChoices } from '../../src/infrastructure/native/virtual-devices.mjs';
-import { avdHeadless, avdRunning, openSimulatorWindow } from '../../src/infrastructure/native/devices.mjs';
+import { avdHeadless, avdRunning, openSimulatorWindow, simulatorWindowOpen, updateStamp } from '../../src/infrastructure/native/devices.mjs';
 
 const read = name => readFile(new URL(`../fixtures/virtual-devices/${name}`, import.meta.url), 'utf8');
 const IMAGE = 'system-images;android-35;google_apis;arm64-v8a';
@@ -202,6 +202,64 @@ test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já es
   await assert.rejects(openSimulatorWindow(udid, { platform: 'darwin', exec: async () => { throw new Error('falhou'); } }), { code: 'DEVICE_OPEN_FAILED' });
 });
 
+test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração da pessoa volta ao que era', async () => {
+  const closeSimulatorWindow = (await import('../../src/infrastructure/native/devices.mjs')).closeSimulatorWindow;
+  for (const original of ['', '0']) {
+    const calls = [];
+    let running = true;
+    const exec = async (file, args) => {
+      const call = `${path.basename(file)} ${args.join(' ')}`;
+      calls.push(call);
+      if (call.startsWith('pgrep')) { if (running) return '1'; throw new Error('sem processo'); }
+      if (call.startsWith('defaults read')) { if (original) return `${original}\n`; throw new Error('não existe'); }
+      if (call.startsWith('osascript')) running = false;
+      return '';
+    };
+    await closeSimulatorWindow({ platform: 'darwin', exec, pollMs: 1 });
+    const writes = calls.filter(call => call.startsWith('defaults'));
+    assert.equal(writes[1], 'defaults write com.apple.iphonesimulator DetachOnAppQuit -bool true');
+    assert.equal(writes[2], original ? 'defaults write com.apple.iphonesimulator DetachOnAppQuit -bool false' : 'defaults delete com.apple.iphonesimulator DetachOnAppQuit');
+    assert.ok(calls.findIndex(call => call.startsWith('osascript')) > calls.indexOf(writes[1]) && calls.findIndex(call => call.startsWith('osascript')) < calls.indexOf(writes[2]));
+  }
+  const calls = [];
+  await closeSimulatorWindow({ platform: 'darwin', exec: async (file, args) => { calls.push(path.basename(file)); throw new Error('sem processo'); } });
+  assert.deepEqual(calls, ['pgrep'], 'sem o Simulador aberto nada é tocado');
+  await assert.rejects(closeSimulatorWindow({ platform: 'linux', exec: async () => '' }), { code: 'DEVICE_OPEN_UNSUPPORTED' });
+  await assert.rejects(closeSimulatorWindow({ platform: 'darwin', waitMs: 5, pollMs: 1, exec: async file => (path.basename(file) === 'defaults' ? '' : '1') }), { code: 'DEVICE_CLOSE_FAILED' });
+});
+
+test('ligar o emulador de novo depois do X: sobe sem janela pelo nome do aparelho virtual, mesmo com o adb sem ver mais o emulador', async t => {
+  const { restartEmulator } = await import('../../src/infrastructure/native/devices.mjs');
+  const root = await workspace(t);
+  const own = path.join(root, 'own'), avdHome = path.join(root, 'avd'), record = path.join(root, 'record'), launched = path.join(root, 'launched');
+  const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
+  const sysdir = 'system-images/android-35/google_apis/arm64-v8a/';
+  await mkdir(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
+  const abi = (await import('../../src/infrastructure/native/devices.mjs')).hostAvdArchitecture;
+  await writeFile(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd/config.ini'), `abi.type=${await abi() === 'arm64' ? 'arm64-v8a' : 'x86_64'}\nimage.sysdir.1=${sysdir}\n`);
+  await mkdir(path.join(own, sysdir), { recursive: true });
+  await script(path.join(own, 'platform-tools/adb'), `case "$*" in
+  *"emu kill"*) echo "emu kill não deveria rodar" >> ${record}.err;;
+  devices*) echo "List of devices attached"; if [ -f ${launched} ]; then printf 'emulator-5554\\tdevice\\n'; fi;;
+  *sys.boot_completed*) echo 1;;
+  *qemu.avd_name*) if [ -f ${launched} ]; then echo mobile-runner-pixel_8-api35; fi;;
+  *dumpsys*connectivity*) echo 'NetworkAgentInfo{network{100}'; echo 'Capabilities: INTERNET&VALIDATED';;
+esac
+exit 0`);
+  await script(path.join(own, 'emulator/emulator'), `case "$1" in
+  -list-avds) echo mobile-runner-pixel_8-api35;;
+  *) echo "$@" > ${record}; touch ${launched}; exec sleep 5;;
+esac`);
+  const saved = { ANDROID_HOME: process.env.ANDROID_HOME, ANDROID_AVD_HOME: process.env.ANDROID_AVD_HOME };
+  process.env.ANDROID_HOME = own; process.env.ANDROID_AVD_HOME = avdHome;
+  t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });
+  await assert.rejects(restartEmulator('emulator-5554', { window: false }), { code: 'DEVICE_UNREACHABLE' });
+  const target = await restartEmulator('emulator-5554', { avd: 'avd:mobile-runner-pixel_8-api35', window: false, idleMs: 20000, pollMs: 20 });
+  assert.equal(target.id, 'emulator-5554');
+  assert.match((await readFile(record, 'utf8')).trim(), /^-avd mobile-runner-pixel_8-api35 .*-no-window/);
+  assert.equal(await readFile(`${record}.err`, 'utf8').catch(() => ''), '', 'o emulador que já acabou não leva `emu kill`');
+});
+
 test('abrir o emulador com janela: lança sem -no-window depois de o antigo sair', async t => {
   const { reopenEmulatorWithWindow } = await import('../../src/infrastructure/native/devices.mjs');
   const root = await workspace(t);
@@ -237,6 +295,16 @@ esac`);
   await assert.rejects(reopenEmulatorWithWindow('192.168.0.5:5555'), { code: 'INPUT_UNSUPPORTED' });
 });
 
+test('emulador com ou sem janela no Windows: o lock não nomeia o processo, a linha de comando vem pelo nome do aparelho virtual', async t => {
+  const home = await workspace(t);
+  await mkdir(path.join(home, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
+  await writeFile(path.join(home, 'mobile-runner-pixel_8-api35.ini'), `path=${path.join(home, 'mobile-runner-pixel_8-api35.avd')}\n`);
+  await writeFile(path.join(home, 'mobile-runner-pixel_8-api35.avd/hardware-qemu.ini.lock'), '');
+  const ask = args => avdHeadless('mobile-runner-pixel_8-api35', { avdHome: home, platform: 'win32', readArgs: async (pid, name) => { assert.equal(name, 'mobile-runner-pixel_8-api35'); return args; } });
+  assert.equal(await ask('qemu-system-x86_64.exe -avd mobile-runner-pixel_8-api35 -no-boot-anim'), false, 'com janela, sem o lock dizer o pid');
+  assert.equal(await ask('qemu-system-x86_64.exe -avd mobile-runner-pixel_8-api35 -no-window'), true);
+});
+
 test('emulador com ou sem janela: o programa que segura o aparelho diz (headless e -no-window são sem janela; ilegível conta como sem janela)', async t => {
   const home = await workspace(t);
   await mkdir(path.join(home, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
@@ -249,4 +317,35 @@ test('emulador com ou sem janela: o programa que segura o aparelho diz (headless
   assert.equal(await ask('qemu-system-aarch64 -avd mobile-runner-pixel_8-api35 -no-boot-anim -no-window'), true);
   assert.equal(await ask('/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd mobile-runner-pixel_8-api35 -no-boot-anim -no-audio'), false);
   assert.equal(await avdHeadless('mobile-runner-pixel_8-api35', { avdHome: home, readArgs: async () => { throw new Error('ps falhou'); } }), true);
+});
+
+test('quando o Android instalou o app pela última vez: lê o lastUpdateTime do dumpsys, e sem a linha não há marca', () => {
+  const dump = 'Packages:\n  Package [br.com.exemplo.app] (1f2e3d):\n    versionCode=12\n    firstInstallTime=2026-12-01 09:00:00\n    lastUpdateTime=2026-12-18 10:11:12\n    installerPackageName=null\n';
+  assert.equal(updateStamp(dump), '2026-12-18 10:11:12');
+  assert.equal(updateStamp(dump.replace('lastUpdateTime=2026-12-18 10:11:12', 'lastUpdateTime=2026-12-18 11:30:00')), '2026-12-18 11:30:00');
+  assert.equal(updateStamp('Unable to find package: br.com.exemplo.app'), undefined);
+});
+
+test('janela do Simulador: só conta aberta com uma janela de verdade; o app rodando sem janela (botão vermelho) não é "fora", e fechar não usa Apple Events', async () => {
+  const ask = async (running, windows) => simulatorWindowOpen({ platform: 'darwin', exec: async file => {
+    if (path.basename(file) === 'pgrep') { if (running) return '1'; throw new Error('sem processo'); }
+    if (windows instanceof Error) throw windows;
+    return `${windows}\n`;
+  } });
+  assert.equal(await ask(false, 0), false, 'app fechado');
+  assert.equal(await ask(true, 0), false, 'app aberto sem nenhuma janela');
+  assert.equal(await ask(true, 2), true);
+  assert.equal(await ask(true, new Error('osascript falhou')), true, 'sem poder contar, vale o que o app aberto diz');
+  assert.equal(await simulatorWindowOpen({ platform: 'linux', exec: async () => '1' }), false);
+  const closeSimulatorWindow = (await import('../../src/infrastructure/native/devices.mjs')).closeSimulatorWindow;
+  const scripts = [];
+  let running = true;
+  await closeSimulatorWindow({ platform: 'darwin', pollMs: 1, exec: async (file, args) => {
+    if (path.basename(file) === 'pgrep') { if (running) return '1'; throw new Error('sem processo'); }
+    if (path.basename(file) === 'osascript') { scripts.push(args.join(' ')); running = false; }
+    return '';
+  } });
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0], /^-l JavaScript -e .*NSRunningApplication.*com\.apple\.iphonesimulator/);
+  assert.doesNotMatch(scripts[0], /quit app|tell application|System Events/, 'nenhum Apple Event para outro app');
 });

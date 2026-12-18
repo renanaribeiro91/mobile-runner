@@ -26,6 +26,7 @@ function wording({ op, app, device, groups, sessions, count, port, program, proj
   if (op === 'share_session') return ['Compartilhar a sessão na rede?', `O Claude pediu para abrir a sessão de ${project ?? 'um projeto'} para outros aparelhos da sua rede, por um link que expira.`, 'Se você cancelar, a sessão continua só neste computador.'];
   if (op === 'replace_app') return ['Apagar o app do aparelho e instalar o novo?', `${app ?? 'O app'} já está em ${device ?? 'este aparelho'} e não é uma versão de desenvolvimento (veio da loja ou de outra origem). Para instalar do zero, o Runner apaga o app e os dados dele no aparelho.`, 'Se você cancelar, o Runner instala por cima e mantém os dados do app.'];
   const where = device ?? 'este aparelho';
+  if (op === 'start_over') return ['Começar o app do zero?', `O Claude pediu para apagar o app e os dados dele em ${where} e instalar de novo o desta sessão: login, preferências e arquivos saem.`, nothing];
   const target = app ?? 'o app desta sessão';
   if (op === 'uninstall') return ['Desinstalar o app?', `O Claude pediu para desinstalar ${target} de ${where}. O app e os dados dele saem do aparelho.`, nothing];
   if (op === 'clear_data') return ['Apagar os dados do app?', `O Claude pediu para apagar os dados de ${target} em ${where}: login, preferências e arquivos. O app continua instalado.`, nothing];

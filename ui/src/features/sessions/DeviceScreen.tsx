@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House } from 'lucide-react';
+import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House, Minimize2, RotateCcw } from 'lucide-react';
 import { createAnnexBParser } from './annexb';
 import { errorOf, messageFor, explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
@@ -25,6 +25,12 @@ const PATH_SAMPLES = 48;
 const PATH_STEP = 4;
 const TAP_SLOP = 12;
 const TRAIL_POINTS = 240;
+type DeviceWindow = { outside: boolean; closeOutside: boolean; openOutside: boolean; restart: boolean };
+const OPEN_SIMULATOR_TIP = 'Abre o Simulador numa janela própria, fora do Runner. O aparelho e a sessão continuam como estão e a imagem segue aqui.';
+const OPEN_EMULATOR_TIP = 'Abre o emulador numa janela própria, fora do Runner. Ele reinicia com janela, o que leva alguns segundos, e o app abre de novo; a sessão, os logs e o Live Reload continuam. Pergunta antes.';
+const CLOSE_WINDOW_TIP = 'Fecha o aplicativo Simulador e todas as janelas dele, inclusive as de outros simuladores abertos: esses aparelhos continuam ligados e só perdem a janela. Nada reinicia; a sessão, a imagem aqui, os logs e o Live Reload seguem.';
+const BRING_BACK_TIP = 'Fecha a janela do emulador: ele reinicia sem janela, o que leva alguns segundos, e o app abre de novo. A sessão, os logs e o Live Reload continuam e a imagem volta aqui. Pergunta antes.';
+const START_OVER_TIP = 'Apaga o login e os dados do app neste aparelho, instala de novo o app desta sessão e abre. A sessão, os logs e o Live Reload continuam. Pergunta antes.';
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
 /** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
 export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
@@ -37,7 +43,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
   const checking = useRef(false);
   useEffect(() => {
     if (!recording) return;
-    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - recording.started) / 1000)), 500);
+    const timer = setInterval(() => { if (!document.hidden) setElapsed(Math.floor((Date.now() - recording.started) / 1000)); }, 500);
     return () => clearInterval(timer);
   }, [recording]);
   useEffect(() => () => { if (recording?.recorder.state === 'recording') recording.recorder.stop(); }, [recording]);
@@ -74,7 +80,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 }
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
-export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
+export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
@@ -178,23 +184,54 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   }, [sessionId, streaming, attempt]);
 
   // An emulator started by the Runner has no window: the core says so (DEVICE_RESTART_REQUIRED) and showing it restarts it with one, after the person agrees; the image reconnects when it is back.
-  const [asking, setAsking] = useState(false);
+  // Taking it back inside the Runner is the same restart the other way (DEVICE_CLOSE_RESTART_REQUIRED); the Simulator closes at once, because the device stays on.
+  const [asking, setAsking] = useState<'open' | 'close' | 'start-over' | null>(null);
   const [reopening, setReopening] = useState(false);
   const reopenBusy = useRef(false);
   const canOpenOutside = emulator || simulator;
-  async function openOutside(restart: boolean) {
+  const [outside, setOutside] = useState<DeviceWindow | null>(null);
+  const readWindow = useCallback(() => {
+    if (!canOpenOutside) return;
+    window.runner.invoke('device.capabilities', { sessionId, window: true }).then(result => { const found = (result as { window?: DeviceWindow }).window; if (found) setOutside(found); }, () => {});
+  }, [sessionId, canOpenOutside]);
+  // The person opens or closes the window outside the Runner too: look again when they come back to this one and when the picture starts.
+  useEffect(() => {
+    if (status !== 'live') return;
+    readWindow();
+    window.addEventListener('focus', readWindow);
+    return () => window.removeEventListener('focus', readWindow);
+  }, [status, readWindow]);
+  // The device answers again after being lost: the core already restarted the picture, so the window only says it came back.
+  useEffect(() => window.runner.on(message => {
+    if (message.event !== 'device.reconnected' || message.payload?.sessionId !== sessionId) return;
+    setStatus(current => current === 'ended' ? 'connecting' : current); setProblem('');
+    setNotice('O aparelho voltou.'); readWindow();
+  }), [sessionId, readWindow]);
+  async function moveWindow(kind: 'open' | 'close', restart: boolean) {
     if (reopenBusy.current) return;
-    reopenBusy.current = true; setAsking(false); setReopening(true);
-    if (restart) setNotice('Reiniciando o emulador com janela…');
+    reopenBusy.current = true; setAsking(null); setReopening(true);
+    if (restart) setNotice(kind === 'open' ? 'Reiniciando o emulador com janela…' : 'Reiniciando o emulador sem janela…');
     try {
-      const done = await window.runner.invoke('device.openOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; restarted?: boolean };
+      const done = await window.runner.invoke(kind === 'open' ? 'device.openOutside' : 'device.closeOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; alreadyClosed?: boolean; restarted?: boolean };
       if (done.restarted) { setNotice(''); setAttempt(value => value + 1); }
       else if (done.alreadyOpen) setNotice('O emulador já tem uma janela própria.');
+      else if (done.alreadyClosed) setNotice('O emulador já está dentro do Runner.');
     } catch (error) {
       const { code, reason } = errorOf(error);
-      if (code === 'DEVICE_RESTART_REQUIRED' && !restart) setAsking(true);
+      if (code === (kind === 'open' ? 'DEVICE_RESTART_REQUIRED' : 'DEVICE_CLOSE_RESTART_REQUIRED') && !restart) setAsking(kind);
       else setNotice(reason ?? messageFor(code));
-    } finally { reopenBusy.current = false; setReopening(false); }
+    } finally { reopenBusy.current = false; setReopening(false); readWindow(); }
+  }
+  async function startOver() {
+    if (reopenBusy.current) return;
+    reopenBusy.current = true; setAsking(null); setReopening(true);
+    setNotice('Começando do zero…');
+    try {
+      const done = await window.runner.invoke('device.startOver', { sessionId }) as { kept?: string };
+      setNotice(done.kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
+    }
+    catch (error) { setNotice(explain(error)); }
+    finally { reopenBusy.current = false; setReopening(false); }
   }
 
   const send = (input: Input) => {
@@ -387,12 +424,17 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
         {!ios && <DeviceTooltip label="Voltar (Esc)"><button type="button" aria-label="Voltar" onClick={() => send({ action: 'key', key: 'back' })}><DeviceToolIcon kind="back" /></button></DeviceTooltip>}
         <DeviceTooltip label="Início"><button type="button" aria-label="Início" onClick={() => send({ action: 'key', key: 'home' })}><DeviceToolIcon kind="home" /></button></DeviceTooltip>
         {!ios && <DeviceTooltip label="Apps recentes"><button type="button" aria-label="Apps recentes" onClick={() => send({ action: 'key', key: 'apps' })}><DeviceToolIcon kind="apps" /></button></DeviceTooltip>}
-        {canOpenOutside && <DeviceTooltip label="Abrir fora do Runner"><button type="button" aria-label="Abrir fora do Runner" disabled={reopening} aria-busy={reopening} onClick={() => { void openOutside(false); }}><ExternalLink size={16} aria-hidden="true" /></button></DeviceTooltip>}
+        {canOpenOutside && !outside?.closeOutside && !outside?.restart && <DeviceTooltip label={emulator ? OPEN_EMULATOR_TIP : OPEN_SIMULATOR_TIP}><button type="button" aria-label="Abrir fora do Runner" disabled={reopening} aria-busy={reopening} onClick={() => { void moveWindow('open', false); }}><ExternalLink size={16} aria-hidden="true" /></button></DeviceTooltip>}
+        {canOpenOutside && outside?.closeOutside && <DeviceTooltip label={emulator ? BRING_BACK_TIP : CLOSE_WINDOW_TIP}><button type="button" aria-label={emulator ? 'Trazer de volta para o Runner' : 'Fechar a janela'} disabled={reopening} aria-busy={reopening} onClick={() => { void moveWindow('close', false); }}><Minimize2 size={16} aria-hidden="true" /></button></DeviceTooltip>}
+        {canStartOver && <DeviceTooltip label={START_OVER_TIP}><button type="button" aria-label="Começar do zero" disabled={reopening} aria-busy={reopening} onClick={() => setAsking('start-over')}><RotateCcw size={16} aria-hidden="true" /></button></DeviceTooltip>}
     </div></Tooltip.Provider>}
     {note}
     {notice && <p aria-live="polite">{notice}</p>}
-    {canOpenOutside && emulator && asking && <ConfirmDialog open={asking} title="Abrir fora do Runner?" confirmLabel="Reiniciar com janela" confirmTone="primary" onCancel={() => setAsking(false)} onConfirm={() => { void openOutside(true); }}>
-      <p>O emulador vai reiniciar com janela; a sessão reinstala o app.</p>
+    {emulator && (asking === 'open' || asking === 'close') && <ConfirmDialog open title={asking === 'open' ? 'Abrir fora do Runner?' : 'Trazer de volta para o Runner?'} confirmLabel={asking === 'open' ? 'Reiniciar com janela' : 'Reiniciar sem janela'} confirmTone="primary" onCancel={() => setAsking(null)} onConfirm={() => { void moveWindow(asking, true); }}>
+      <p>{asking === 'open' ? 'O emulador vai reiniciar com janela; a sessão reinstala o app.' : 'O emulador vai reiniciar sem janela e o app abre de novo. A sessão, os logs e o Live Reload continuam.'}</p>
+    </ConfirmDialog>}
+    {asking === 'start-over' && <ConfirmDialog open title="Começar do zero?" confirmLabel="Começar do zero" onCancel={() => setAsking(null)} onConfirm={() => { void startOver(); }}>
+      <p>O app sai deste aparelho, com o login e os dados dele, e o app desta sessão é instalado de novo e aberto. A sessão, os logs e o Live Reload continuam.</p>
     </ConfirmDialog>}
     {saved && <SavedNotice saved={saved} />}
   </div>;

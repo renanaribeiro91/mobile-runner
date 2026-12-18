@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { cableSerialFor, installApp, installOnIphone, removeIphoneApp } from '../../src/infrastructure/native/devices.mjs';
+import { appInstalled, cableSerialFor, installApp, installOnIphone, removeIphoneApp } from '../../src/infrastructure/native/devices.mjs';
 import { androidInstallFailure, iosDeviceFailure } from '../../src/infrastructure/native/device-failures.mjs';
 import { createApprovals } from '../../src/application/approvals.mjs';
-import { swapInstalledApp } from '../../src/infrastructure/installed-apps.mjs';
+import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../../src/infrastructure/installed-apps.mjs';
 import { fixture } from '../helpers.mjs';
 
 const ioCode = text => iosDeviceFailure({ stderr: text }, 'APP_INSTALL_FAILED').code;
@@ -98,6 +98,35 @@ test('dois ambientes com o mesmo id: o segundo sabe quem foi substituído; ids d
   assert.equal(await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app.dsv', 'desenvolvimento'), undefined);
   assert.equal(await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'desenvolvimento'), 'producao');
   assert.equal(await swapInstalledApp(root, 'OUTRO', 'br.com.exemplo.app', 'desenvolvimento'), undefined);
+});
+
+test('o build que o Runner instalou fica marcado no aparelho; outro build, ou uma instalação fora da sessão, apaga a marca', async t => {
+  const root = await fixture(t);
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), undefined);
+  await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'desenvolvimento', 'a'.repeat(64));
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), 'a'.repeat(64));
+  assert.equal(await installedBuild(root, 'OUTRO', 'br.com.exemplo.app'), undefined);
+  await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'desenvolvimento', 'b'.repeat(64));
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), 'b'.repeat(64));
+  await forgetInstalledBuild(root, 'R58M', 'br.com.exemplo.app');
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), undefined);
+  assert.equal(await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'producao'), 'desenvolvimento', 'o ambiente continua conhecido');
+  await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'desenvolvimento', 'c'.repeat(64), { user: 'work', stamp: 'T1' });
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app', 'work'), 'c'.repeat(64));
+  assert.equal(await installedStamp(root, 'R58M', 'br.com.exemplo.app', 'work'), 'T1');
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app', 'personal'), undefined, 'cada perfil do Android tem o seu registro');
+  assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), undefined, 'o registro sem perfil não é o do perfil');
+  await forgetInstalledBuild(root, 'R58M', 'br.com.exemplo.app', 'work');
+  assert.equal(await installedStamp(root, 'R58M', 'br.com.exemplo.app', 'work'), undefined);
+});
+
+test('o app está no aparelho só quando o aparelho confirma; qualquer dúvida é "não está"', async () => {
+  const device = 'iphone:00008110-001A2B3C4D5E';
+  const answer = apps => async () => ({ apps });
+  assert.equal(await appInstalled('ios', device, 'br.com.exemplo.app', { ctl: answer([{ url: 'file:///app/' }]) }), true);
+  assert.equal(await appInstalled('ios', device, 'br.com.exemplo.app', { ctl: answer([]) }), false);
+  assert.equal(await appInstalled('ios', device, 'br.com.exemplo.app', { ctl: async () => { throw new Error('sem resposta'); } }), false);
+  assert.equal(await appInstalled('ios', device, 'nome inválido; rm', { ctl: answer([{ url: 'x' }]) }), false);
 });
 
 test('cabo: um aparelho por Wi-Fi que também está plugado usa o serial do cabo', async () => {

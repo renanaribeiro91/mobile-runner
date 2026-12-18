@@ -190,6 +190,9 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 | `devices_create` | "Cria um emulador Pixel 8 com Android 15." | Cria o aparelho com o modelo e o sistema que `devices_list` com `models: true` oferece (com o tamanho de tela, quando a ferramenta informa), e devolve o id dele. Ele aparece na lista com `created: true` e já serve numa sessão. Sem Android instalado, a resposta diz o que instalar. |
 | `devices_delete` | "Apaga o emulador que você criou." | Apaga um aparelho virtual que o Runner criou, desligado; nunca os seus. |
 | `device_open_outside` | "Abre o Simulador numa janela." | Abre o aparelho virtual da sessão numa janela própria, e a imagem no Runner continua. O emulador Android reinicia com janela e o app é instalado de novo, então só com `restart: true`, depois de você concordar. |
+| `device_close_outside` | "Fecha a janela do emulador." | Traz o aparelho de volta para dentro do Runner. O Simulador fecha a própria janela e o aparelho continua ligado, com a sessão e os logs; o emulador Android reinicia sem janela e o app abre de novo, então só com `restart: true`, depois de você concordar. `device_capabilities` mostra em `window` se o aparelho está fora do Runner agora. |
+| `device_restart` | "Liga o aparelho de novo." | Depois de o emulador ou o Simulador desligar (por exemplo, você fechou a janela do emulador pelo X), liga o aparelho de novo sem janela e abre o app da sessão. |
+| `device_start_over` | "Apaga o app e instala do zero." | Em qualquer aparelho, com o seu sim na janela do Runner: o app sai do aparelho com os dados dele, o app desta sessão é instalado de novo e abre. Um app de loja ou de versão final só sai com o seu sim. |
 | `device_view` | "Me mostra a tela do celular conectado." | Captura a tela de um aparelho sem sessão (Android conectado ou emulador ligado). Onde não dá, diz o motivo. |
 
 #### Usar o app: ver, tocar, esperar e mudar o aparelho
@@ -219,7 +222,7 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 | `inspector_dom` | "Qual é a cor e o tamanho de fonte do botão com id pagar?" | Lê os elementos de um seletor CSS (tag, classes, texto, posição e tamanho) e o valor calculado das propriedades que você citar. |
 | `inspector_storage` | "Mostra o localStorage." "O que tem no banco do app?" "Quais são os cookies?" | Lê localStorage, sessionStorage, cookies, IndexedDB e SQLite, só para leitura e sobre uma cópia. Em bancos, lista, mostra as tabelas e lê até 500 linhas por página. |
 | `inspector_sources` | "Põe um breakpoint na linha 40 do app.js." "Continua." "Roda isso no app: document.title." | Usa o depurador do DevTools: lista scripts, lê um arquivo, põe e tira breakpoint, pausa, continua, anda passo a passo e roda uma expressão na página. Pausas devolvem a pilha de chamadas. |
-| `inspector_performance` | "O app está vazando memória? Mede antes e depois de abrir o carrinho." | Mede memória, nós do DOM, listeners e tempo em scripts e layout. Pode coletar o lixo antes, para a memória medida ser a que a página realmente guarda. |
+| `inspector_performance` | "O app está vazando memória? Mede antes e depois de abrir o carrinho." | Mede memória, nós do DOM, listeners, tempo em scripts e layout, carregamento, primeira pintura, recursos e quadros por segundo; o que o aparelho não informa vem vazio. Pode coletar o lixo antes, para a memória medida ser a que a página realmente guarda. |
 | `inspector_store` | "Quais ações do NgRx rodaram? O que a última mudou?" | Lista as ações do store (NgRx ou Redux) e, para uma ação, o estado depois dela e o que ela mudou. |
 
 #### Provas e evidências

@@ -505,6 +505,8 @@ test('Sessões: lista longa no console mostra 100 itens e "Mostrar mais" traz o 
   try {
     await page.locator('.log-line').first().click();
     const tree = page.getByTestId('value-tree');
+    await expect(tree.getByText('"item-0"')).toHaveCount(0);
+    await tree.getByText('Array(130)').click();
     await expect(tree.getByText('"item-99"')).toBeVisible();
     await expect(tree.getByText('"item-100"')).toHaveCount(0);
     await tree.getByRole('button', { name: 'Mostrar mais 30 de 30' }).click();

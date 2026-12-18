@@ -23,7 +23,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 53);
+  assert.equal(list.result.tools.length, 56);
   assert.equal(list.result.tools[0].name, 'runner_ask');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -419,7 +419,7 @@ test('device_capabilities, device_observe, device_act e device_wait falam com os
     'device.wait': { ok: true, achado: 'button "Pronto"' },
   };
   const capabilities = await call('device_capabilities', { session: SESSION }, answers);
-  assert.deepEqual(capabilities.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION } });
+  assert.deepEqual(capabilities.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION, window: true } }, 'o agente pede a janela: é o único que a lê');
   assert.equal(capabilities.text, ['Plataforma web · estado ready', 'tap: web', 'press: web (limitado: Início não existe no navegador.)', 'swipe: indisponível (Sem gestos.)'].join('\n'));
   const observe = await handleMessage(rpc('tools/call', { name: 'device_observe', arguments: { session: SESSION, query: { text: 'Entrar' }, maxNodes: 50, screenshot: true } }), async (channel, payload) => { assert.deepEqual([channel, payload], ['device.observe', { sessionId: SESSION, query: { text: 'Entrar' }, maxNodes: 50, screenshot: true }]); return answers[channel]; }, '');
   assert.deepEqual(observe.result.content, [{ type: 'text', text: answers['device.observe'].text }, { type: 'image', data: 'UE5H', mimeType: 'image/png' }]);
@@ -480,6 +480,8 @@ test('o agente não aprova o que apaga dados: o canal do sim da pessoa só exist
   assert.equal(validators['device.approve']({ sessionId, id, allow: true }), true);
   for (const bad of [{ sessionId, id }, { sessionId, id: 'qualquer', allow: true }, { sessionId, id, allow: 'sim' }, { sessionId, id, allow: true, token: 'x' }]) assert.equal(validators['device.approve'](bad), false);
   assert.equal(validators['device.capabilities']({ sessionId }), true);
+  assert.equal(validators['device.capabilities']({ sessionId, window: true }), true);
+  assert.equal(validators['device.capabilities']({ sessionId, window: 'sim' }), false);
   assert.equal(validators['device.approve']({ id, allow: true }), true, 'o pedido sem sessão (licenças do Android SDK) também é só da janela');
 });
 
@@ -597,7 +599,7 @@ test('o app parado no aparelho: a janela e o agente leem o mesmo aviso, e o agen
 test('device_capabilities diz o estado do controle com o motivo e deixa tentar de novo pelo mesmo canal da janela', async () => {
   const blocked = { platform: 'ios', state: 'notfound', code: 'DEVICE_UNREACHABLE', reason: 'não está na lista', action: 'recheck', ops: {} };
   const answered = await call('device_capabilities', { session: SESSION, retry: true }, { 'device.capabilities': blocked });
-  assert.deepEqual(answered.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION, retry: true } });
+  assert.deepEqual(answered.seen[0], { channel: 'device.capabilities', payload: { sessionId: SESSION, window: true, retry: true } });
   assert.match(answered.text, /estado notfound/);
   assert.match(answered.text, /Controle: .*Motivo: não está na lista\./);
   assert.match(answered.text, /device_capabilities com retry/);

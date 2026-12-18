@@ -50,3 +50,9 @@ export function iosDeviceFailure(error, fallback) {
   if (/tunnel|connection (?:was )?(?:lost|reset|interrupted|closed|timed out)|network (?:connection )?(?:was )?(?:lost|unreachable)|timed out|ECONNRESET|broken pipe|host is down|CoreDeviceError error 4000/i.test(text)) return new RunnerError('IOS_CONNECTION_LOST');
   return new RunnerError(fallback);
 }
+
+/** The system service that runs the test agent died or was cut (Mach -308 "server died", testmanagerd, coredeviced): it comes back on its own, so one new try is worth it; a locked or untrusted phone is another cause and is not this. */
+export function iosServiceInterrupted(text) {
+  if (/developer mode|\blocked\b|passcode|not (?:been )?(?:\w+ )?trusted|untrusted|code ?sign|signing|provisioning|certificate|entitlement/i.test(text)) return false;
+  return /Mach error -308|\bserver died\b|Failed to install or launch the test runner|(?:testmanagerd|coredeviced)[^\n]*(?:interrupt|invalidat|died|crash|exit)/i.test(text);
+}

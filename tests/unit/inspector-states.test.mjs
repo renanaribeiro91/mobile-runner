@@ -17,7 +17,7 @@ const cases = [
   ['web', 'store', { sessionId: 's' }, 'INSPECTOR_FAILED'],
   ['cdp', 'performance', { sessionId: 's' }, 'INSPECTOR_FAILED'],
   ['web', 'performance', { sessionId: 's' }, 'INSPECTOR_FAILED'],
-  ['agent', 'performance', { sessionId: 's' }, 'INSPECTOR_UNAVAILABLE'],
+  ['agent', 'performance', { sessionId: 's' }, 'INSPECTOR_FAILED'],
   ['agent', 'sources', { sessionId: 's', action: 'scripts' }, 'INSPECTOR_UNAVAILABLE'],
   ['web', 'sources', { sessionId: 's', action: 'scripts' }, 'INSPECTOR_FAILED'],
   ['cdp', 'sources', { sessionId: 's', action: 'scripts' }, 'INSPECTOR_FAILED'],

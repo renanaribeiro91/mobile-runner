@@ -6,6 +6,7 @@ import { CANCELLABLE_STATES, advance, isActive, newOperation, openWarning, recor
 import { once } from '../domain/once.mjs';
 import { errorMessages } from '../domain/error-messages.mjs';
 import { createInstallStore } from '../infrastructure/install-store.mjs';
+import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';
 
 const PHASE_STAGES = { PHASE_BUILD: 'BUILDING', PHASE_BUILD_REUSED: 'BUILDING', PHASE_ARTIFACT: 'BUILDING', PHASE_DEVICE: 'INSTALLING', PHASE_INSTALL: 'INSTALLING', PHASE_VALIDATE: 'VALIDATING' };
 const codeOf = error => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : 'INSTALL_FAILED';
@@ -124,6 +125,7 @@ export function createInstaller({ confirmReplace = async () => false, root, devi
     const onLocked = once(() => note(operation.id, `${target.name} está bloqueado. Desbloqueie a tela: o app abre assim que desbloquear.`, 'warn', 'DEVICE_LOCKED'));
     const put = await devices.installApp(platform, target.id, file, app.appId, { signal, androidUser, onLocked,
       onProgress: message => note(operation.id, message), confirm: request => confirmReplace({ ...request, deviceName: target.name }, signal) });
+    await forgetInstalledBuild(root, target.id, app.appId, androidUser);
     if (put?.reinstalled) await note(operation.id, 'App reinstalado do zero (dados do app no aparelho apagados).');
     if (put?.kept) await note(operation.id, `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn', 'APP_KEPT');
     await change(operation.id, 'VALIDATING', { severity: 'info', message: `Abrindo ${app.appId} para conferir.` });

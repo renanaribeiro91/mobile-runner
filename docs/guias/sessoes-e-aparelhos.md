@@ -62,12 +62,12 @@ Estas três abas só funcionam enquanto o app roda. Com a sessão parada, o Insp
 3. Em **Store**, clique numa ação da lista. Resultado esperado: aparecem **O que mudou** e **Estado depois da ação**. Sem store no app, a aba diz “Nenhum store conectado”.
 4. Abra **Aparelho e rede**. Resultado esperado: a aba lista o que o aparelho aceita, em grupos; um ajuste que a plataforma não tem aparece como **Não disponível** seguido da plataforma, por exemplo **Não disponível no navegador**. Os grupos são **Rede** (**Sem rede**, **Lenta**, que age como 3G, **Normal**, Wi-Fi e dados móveis), **Localização** (**Latitude**, **Longitude**, **Aplicar**, **Remover**; colar "latitude, longitude" no campo **Latitude** preenche os dois), **Texto e giro** (fonte **Pequena**, **Normal**, **Grande**; **Em pé** e **Deitado**), **Simular** (**Notificação**, **Biometria ok**, **Biometria negada**), **App** (**Reiniciar** e a escolha de permissão com **Conceder**, **Retirar** e **Restaurar**) e **Dados do app** (**Limpar dados**, **Desinstalar**). Na web, o grupo **Tela** traz o tamanho da página ([Executar no navegador](navegador.md)). Um botão desabilitado diz o motivo ao passar o mouse.
 5. Para uma ação que apaga, como **Limpar dados**, confirme o diálogo. Resultado esperado: o diálogo avisa “Isto apaga dados do app neste aparelho e não dá para desfazer.” e só executa depois da sua confirmação.
-6. Abra **Desempenho**. Resultado esperado: a aba mede a página a cada 2 segundos e mostra **Memória em uso**, **Nós do DOM**, **Listeners** e o tempo em scripts e em layout, com uma curva da memória. **Coletar lixo** libera a memória que o app não usa mais, para você ver o que ele realmente guarda.
+6. Abra **Desempenho**. Resultado esperado: a aba mede a página a cada 2 segundos e mostra **Memória em uso**, **Nós do DOM**, **Listeners**, o tempo em scripts e em layout, o carregamento da página, a primeira pintura, os recursos e os quadros por segundo, com uma curva da memória; o que o aparelho não informa aparece como —. **Coletar lixo** (onde o aparelho permite) libera a memória que o app não usa mais, para você ver o que ele realmente guarda.
 
 Exemplo: o app fica lento depois de abrir o carrinho dez vezes. Meça **Memória em uso** em **Desempenho**, abra e feche o carrinho dez vezes, clique em **Coletar lixo** e meça de novo. Se o número só sobe, o app guarda memória que não devolve, e vale anexar essas medidas ao ticket.
 
 <!--mac-->
-Num iPhone, o Inspetor lê elementos, armazenamento e store, mas não tem depurador nem as métricas de **Desempenho**: a aba diz isso.
+Num iPhone, o Inspetor lê elementos, armazenamento e store, mas não tem depurador: a aba diz isso. Os cookies HttpOnly aparecem em Armazenamento quando o Runner lê o Web Inspector do aparelho (no Simulador sempre; no iPhone, com o cabo); sem ele a aba lista só os que o JavaScript da página alcança e diz o que fazer.
 <!--/mac-->
 
 ### Ler e filtrar os logs

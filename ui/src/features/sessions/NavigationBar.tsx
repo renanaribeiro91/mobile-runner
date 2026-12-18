@@ -63,7 +63,7 @@ function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (tex
   const recordingRef = useRef(false);
   useEffect(() => {
     if (since === null) return;
-    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - since) / 1000)), 500);
+    const timer = setInterval(() => { if (!document.hidden) setElapsed(Math.floor((Date.now() - since) / 1000)); }, 500);
     return () => clearInterval(timer);
   }, [since]);
   // Leaving the session ends its recording, keeping what was captured.

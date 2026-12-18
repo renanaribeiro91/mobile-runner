@@ -45,7 +45,7 @@ Antes de qualquer ferramenta rodar (`src/mcp-tolerance.mjs`), os argumentos são
 | `devices.list`, `session.plan`, `session.start`, `session.stop`, `session.verify`, `session.rerun`, `session.relink`, `session.list` | Aparelhos e sessões. `session.list` traz `liveReload` (`state`, `code`, `action`), o mesmo campo que a janela lê, e `sessions_list` e `session_summary` o mostram. |
 | `logs.query`, `session.request`, `artifact.screenshot`, `artifact.reveal`, `session.capture`, `session.record`, `session.evidence` | Logs, requisições, capturas, o app compilado e evidências. |
 | `device.capabilities`, `device.observe`, `device.act`, `device.operate`, `device.wait` | Controle do aparelho. `device.capabilities` diz o estado (`preparing`, `ready`, `failed`, `blocked`, `notfound`, `busy`) com `code`, `reason` e `action`, e `retry: true` recomeça o controle. |
-| `devices.models`, `devices.create`, `devices.delete`, `device.openOutside` | Modelos e sistemas para criar um aparelho virtual, criar, apagar (só os que o Runner criou) e abrir o aparelho da sessão fora do Runner; os mesmos canais da janela. |
+| `devices.models`, `devices.create`, `devices.delete`, `device.openOutside`, `device.closeOutside`, `device.restartDevice`, `device.startOver` | Modelos e sistemas para criar um aparelho virtual, criar, apagar (só os que o Runner criou), abrir e fechar a janela do aparelho da sessão, ligar o aparelho virtual de novo e começar o app do zero (este pede o sim da pessoa na janela: `confirm`); os mesmos canais da janela. |
 | `devices.boot` | Só do agente: liga um emulador ou simulador (a mesma função que o início da sessão usa) e devolve `{ id, name, state }`. |
 | `install.check`, `install.run`, `install.list`, `install.cancel` | Instalar sem sessão. `app_install` começa a instalar uma Branch (`project`, `environment`, `platform`, `ref`) ou um arquivo (`file` e `device`) e devolve na hora o id da instalação, sem esperar o fim; o app fica completo e independente do Runner (diferente de `session_start` com `ref`, em que o app carrega as telas pelo Runner e a sessão é acompanhada), e a compatibilidade com o aparelho é conferida antes. `app_install_status` consulta uma instalação (`operation`) ou todas e, com `cancel`, cancela a que ainda não chegou ao aparelho. A janela e o agente usam os mesmos canais. |
 | `logs.summary` | Só do agente: contagens e os eventos que decidem o próximo passo sobre todo o período filtrado (mesmos filtros de `logs.query`, sem `limit`). |
@@ -70,7 +70,7 @@ Canais da janela que o agente não alcança, e por quê:
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
 | `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
 
-## Lista das 53 ferramentas
+## Lista das 56 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o Claude](../guias/claude.md).
 
@@ -104,6 +104,9 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `devices_create` | Cria um emulador ou Simulador com o modelo e o sistema que `devices_list` com `models: true` oferece. |
 | `devices_delete` | Apaga um aparelho virtual que o Runner criou, desligado. |
 | `device_open_outside` | Abre o aparelho virtual da sessão numa janela própria; o emulador Android só com `restart: true`, porque reinicia. |
+| `device_close_outside` | Traz o aparelho de volta para dentro do Runner: o Simulador fecha o app Simulator com todas as janelas dele (os outros simuladores continuam ligados e só perdem a janela; o fechamento não usa Apple Events); o emulador Android só com `restart: true`, porque reinicia sem janela. |
+| `device_restart` | Liga de novo o aparelho virtual (emulador ou Simulador) que desligou, sem janela, e abre o app. |
+| `device_start_over` | Começa o app da sessão do zero no aparelho (Android, Simulador e iPhone): sai do aparelho com os dados, o build da sessão é instalado de novo e abre. Apaga dados: pede o sim da pessoa na janela (`confirm`). |
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
 | `device_capabilities` | Diz o que o Claude pode fazer no aparelho e o que está limitado, com o motivo. |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. |
@@ -116,7 +119,7 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `inspector_dom` | Lê elementos de um seletor e o CSS calculado. |
 | `inspector_storage` | Lê localStorage, sessionStorage, cookies e bancos, somente leitura. |
 | `inspector_sources` | Usa o depurador do DevTools (não há aba Fontes na janela): scripts, breakpoints, passos e avaliação. |
-| `inspector_performance` | Mede memória, DOM, listeners e tempo em scripts e layout. |
+| `inspector_performance` | Mede memória, DOM, listeners, tempo em scripts e layout, carregamento, primeira pintura, recursos e quadros por segundo; o que o aparelho não informa vem vazio. |
 | `inspector_store` | Lê ações e estados do NgRx ou Redux, com o que cada ação mudou. |
 | `cache_estimate` | Quanto o Runner ocupa por categoria e quanto dá para liberar agora. |
 | `cache_prune` | Libera espaço das categorias escolhidas, com aprovação da pessoa. |

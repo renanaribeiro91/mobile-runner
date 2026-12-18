@@ -40,7 +40,7 @@ function InspectorFrame({ title, src }: { title: string; src: string }) {
 }
 
 /** The session's inspector: the packaged DevTools frontend (Elements with CSS) plus the Runner's own Storage and Store panels. The frontend loads only on the first open. */
-export function Inspector({ sessionId, live, active = true, pick }: { sessionId: string; live: boolean; /** False while another tab or page is in front: the page's events stop reaching the frontend and the store stops being read. */ active?: boolean; /** Picking on the mirrored screen: present only when the session has one. */ pick?: { active: boolean; toggle: () => void } }) {
+export function Inspector({ sessionId, live, platform, active = true, pick }: { sessionId: string; live: boolean; platform?: string; /** False while another tab or page is in front: the page's events stop reaching the frontend and the store stops being read. */ active?: boolean; /** Picking on the mirrored screen: present only when the session has one. */ pick?: { active: boolean; toggle: () => void } }) {
   const [tab, setTab] = useState<Tab>('elements');
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<TabProblem | null>(null);
@@ -101,7 +101,7 @@ export function Inspector({ sessionId, live, active = true, pick }: { sessionId:
         {current === 'elements' && connecting && !problem && <p className="inspector-loading" role="status">Abrindo {INSPECTOR_TABS.elements.label}…</p>}
         {address && live && <InspectorFrame title="Inspetor: Elementos" src={`${address}&panel=elements&theme=${theme}&tokens=${runnerTokens()}`} />}
       </div>
-      <div role="tabpanel" id="inspector-panel-storage" aria-labelledby="inspector-tab-storage" hidden={current !== 'storage'}>{current === 'storage' && <StoragePanel sessionId={sessionId} />}</div>
+      <div role="tabpanel" id="inspector-panel-storage" aria-labelledby="inspector-tab-storage" hidden={current !== 'storage'}>{current === 'storage' && <StoragePanel sessionId={sessionId} platform={platform} />}</div>
       <div role="tabpanel" id="inspector-panel-store" aria-labelledby="inspector-tab-store" hidden={current !== 'store'}>{current === 'store' && <StorePanel sessionId={sessionId} live={live && active} />}</div>
     </div>
   </section>;

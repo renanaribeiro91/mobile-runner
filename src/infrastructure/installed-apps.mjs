@@ -8,23 +8,54 @@ const FILE = 'installed-apps.json';
 const KEEP = 200;
 let queue = Promise.resolve();
 
-/**
- * Which environment's app the Runner last put on a device under an app id. Two environments of a project that generate the same id replace each other on the device:
- * the previous environment is returned so the person is told. Environments with different ids never meet here.
- * @param {string} root @param {string} device @param {string} appId @param {string} environment @returns {Promise<string | undefined>}
- */
-export function swapInstalledApp(root, device, appId, environment) {
+/** @typedef {{ environment: string, at: number, sha256?: string, stamp?: string }} Installed */
+
+/** One entry per device, app id and Android user: two profiles of a phone hold two separate installs. */
+const keyOf = (/** @type {string} */ device, /** @type {string} */ appId, /** @type {string | number | undefined} */ user) => `${device}|${appId}${user === undefined ? '' : `|${user}`}`;
+
+const readKnown = async root => /** @type {Record<string, Installed>} */ (await readFile(path.join(root, FILE), 'utf8').then(text => JSON.parse(text), () => ({})));
+
+/** Changes the record of what is on the devices; writes are one at a time and a failure never reaches the caller. */
+function update(root, change) {
   const done = queue.then(async () => {
-    /** @type {Record<string, { environment: string, at: number }>} */
-    const known = await readFile(path.join(root, FILE), 'utf8').then(text => JSON.parse(text), () => ({}));
-    const key = `${device}|${appId}`;
-    const previous = known[key]?.environment;
-    known[key] = { environment, at: Date.now() };
+    const known = await readKnown(root);
+    const result = change(known);
     const kept = Object.fromEntries(Object.entries(known).sort((a, b) => b[1].at - a[1].at).slice(0, KEEP));
     const temp = await writePrivate(root, `installed-apps-${randomUUID()}.tmp`, JSON.stringify(kept));
     await rename(temp, await ownedPath(root, FILE)).catch(async error => { await rm(temp, { force: true }); throw error; });
-    return previous;
+    return result;
   });
   queue = done.then(() => {}, () => {});
   return done.catch(() => undefined);
+}
+
+/**
+ * Which environment's app the Runner last put on a device under an app id, and which build it was (its digest). Two environments of a project that generate the same id replace each other on the device:
+ * the previous environment is returned so the person is told. Environments with different ids never meet here.
+ * `stamp` is what the device itself says about that install (Android's last update time): the build counts as still there only while the device says the same.
+ * @param {string} root @param {string} device @param {string} appId @param {string} environment @param {string} [sha256] @param {{ user?: string | number, stamp?: string }} [install] @returns {Promise<string | undefined>}
+ */
+export function swapInstalledApp(root, device, appId, environment, sha256, { user, stamp } = {}) {
+  const key = keyOf(device, appId, user);
+  return update(root, known => {
+    const previous = known[key]?.environment;
+    known[key] = { environment, at: Date.now(), ...(sha256 ? { sha256 } : {}), ...(stamp ? { stamp } : {}) };
+    return previous;
+  });
+}
+
+/** The build the Runner last installed under this id on the device. @param {string} root @param {string} device @param {string} appId @param {string | number} [user] @returns {Promise<string | undefined>} */
+export async function installedBuild(root, device, appId, user) {
+  return (await readKnown(root))[keyOf(device, appId, user)]?.sha256;
+}
+
+/** What the device said about that install when the Runner made it. @param {string} root @param {string} device @param {string} appId @param {string | number} [user] @returns {Promise<string | undefined>} */
+export async function installedStamp(root, device, appId, user) {
+  return (await readKnown(root))[keyOf(device, appId, user)]?.stamp;
+}
+
+/** An install the Runner did not track (the Install screen) replaced the app: what was recorded no longer says what is on the device. */
+export function forgetInstalledBuild(root, device, appId, user) {
+  const key = keyOf(device, appId, user);
+  return update(root, known => { if (known[key]) known[key] = { environment: known[key].environment, at: Date.now() }; });
 }

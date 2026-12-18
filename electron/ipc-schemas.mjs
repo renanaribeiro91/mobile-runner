@@ -117,6 +117,9 @@ validators['inspector.storage'] = ajv.compile({ type: 'object', required: ['sess
 validators['inspector.performance'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, gc: { type: 'boolean' } }, additionalProperties: false });
 validators['device.touch'] = ajv.compile({ type: 'object', required: ['sessionId', 'phase', 'x', 'y'], properties: { sessionId, phase: { enum: ['down', 'move', 'up', 'cancel'] }, x: pixel, y: pixel }, additionalProperties: false });
 validators['device.powerOff'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
+validators['device.closeOutside'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, restart: { type: 'boolean' } }, additionalProperties: false });
+validators['device.restartDevice'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
+validators['device.startOver'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['device.openOutside'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, restart: { type: 'boolean' } }, additionalProperties: false });
 const choiceId = { type: 'string', pattern: '^[A-Za-z0-9._;() -]{1,128}$' };
 validators['devices.models'] = validators['devices.list'];
@@ -173,6 +176,7 @@ const uuid = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{
 export const agentValidators = {
   'cache.prune': ajv.compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true, minItems: 1 }, confirm: uuid }, additionalProperties: false }),
   'session.remove': ajv.compile({ type: 'object', required: ['sessionIds'], properties: { sessionIds: { type: 'array', items: sessionId, minItems: 1, maxItems: 1000, uniqueItems: true }, confirm: uuid }, additionalProperties: false }),
+  'device.startOver': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, confirm: uuid }, additionalProperties: false }),
   'catalog.remove': ajv.compile({ type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 120 }, confirm: uuid }, additionalProperties: false }),
   'contract.save': ajv.compile({ type: 'object', required: ['repositoryId', 'sourceMode', 'contract'], additionalProperties: false,
     properties: { repositoryId: sessionIntent.properties.repositoryId, sourceMode: sessionIntent.properties.sourceMode, ref: sessionIntent.properties.ref, contract: { type: 'object' }, confirm: uuid }, oneOf: sessionIntent.oneOf }),
@@ -195,7 +199,7 @@ export const agentValidators = {
 export const controlValidators = {
   'logs.summary': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, ...logFilters }, additionalProperties: false }),
   'devices.boot': ajv.compile({ type: 'object', required: ['platform', 'device'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' } }, additionalProperties: false }),
-  'device.capabilities': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, open: { type: 'boolean' }, retry: { type: 'boolean' } }, additionalProperties: false }),
+  'device.capabilities': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, open: { type: 'boolean' }, retry: { type: 'boolean' }, window: { type: 'boolean' } }, additionalProperties: false }),
   'device.observe': ajv.compile({ type: 'object', required: ['sessionId'], additionalProperties: false, properties: { sessionId,
     scope: { enum: ['viewport', 'all'] }, root: elementRef, query: { type: 'object', additionalProperties: false, properties: { text: { type: 'string', maxLength: 200 }, role: { type: 'string', maxLength: 40 } } },
     source: { type: 'array', maxItems: 3, uniqueItems: true, items: { enum: ['native', 'web', 'ocr'] } }, format: { enum: ['text', 'json'] },

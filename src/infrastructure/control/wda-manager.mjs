@@ -12,7 +12,7 @@ import { installWebDriverAgent, WDA_VERSION } from '../toolchain-install.mjs';
 import { managedWdaDir } from '../toolchains.mjs';
 import { createWdaClient } from './wda-client.mjs';
 import { childRegistry } from '../process/child-registry.mjs';
-import { deviceAvailability, iosDeviceFailure } from '../native/device-failures.mjs';
+import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../native/device-failures.mjs';
 
 /** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
 
@@ -22,6 +22,7 @@ export const LAUNCH_TIMEOUT_MS = 120 * 1000;
 const LAUNCH_CEILING_MS = 10 * 60 * 1000;
 const WAIT_MS = 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 30 * 1000;
+const RELAUNCH_DELAY_MS = 2000;
 const POLL_MS = 500;
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
 const TAIL_LINES = 40;
@@ -120,10 +121,10 @@ export async function releaseParkedAgents() {
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
- *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
+ *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
  */
 export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
-  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, now = Date.now, onAutomation, terminateOnDevice }) {
+  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
   /** @type {Promise<any> | undefined} */
@@ -249,6 +250,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     for (;;) {
       if (stopped) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
       if (exited && device && /UI Automation/i.test(run.tail().join('\n'))) onAutomation?.(device.hardwareUdid, 'missing');
+      if (exited && iosServiceInterrupted(run.tail().join('\n'))) throw new RunnerError('WDA_SERVICE_INTERRUPTED', { reason: reasonOf(run.tail()) });
       if (exited) throw device ? deviceFailure(run.tail(), 'WDA_UNAVAILABLE') : deviceAvailability({ message: run.tail().join('\n') }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(run.tail()) || 'o agente do iOS fechou ao abrir' });
       const status = await client.status().catch(() => undefined);
       if (status?.ready === true) break;
@@ -284,7 +286,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     starting = (async () => {
       if (typeof deviceSpec === 'function' && !device) device = await deviceSpec();
       const { program, xctestrun } = await ensureBuilt();
-      return launch(program, /** @type {string} */ (xctestrun));
+      // The test service of the system dies now and then and is back a moment later: one new try, in the same phases, before failing.
+      return await launch(program, /** @type {string} */ (xctestrun)).catch(async error => {
+        if (error?.code !== 'WDA_SERVICE_INTERRUPTED' || stopped) throw error;
+        await delay(relaunchDelayMs);
+        if (stopped) throw error;
+        return launch(program, /** @type {string} */ (xctestrun));
+      });
     })().catch(error => {
       phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
       void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;

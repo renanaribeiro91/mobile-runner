@@ -328,6 +328,10 @@ export const reachesMacOverLan = (selection, target) => selection.platform !== '
  * fingerprint, but no valid PlanDigest. The final digest requires proof of the
  * staged commit, dependencyKey and materialized config digest.
  */
+const SHOWN_PLAN_MS = 30000;
+/** The last READY plan of each choice, in this process: Start reuses it instead of asking git, the registry and the devices again. */
+const shownPlans = new Map();
+
 export async function planSession(input, options = {}) {
   const {
     root = dataDir, env = process.env, secretBridge, platform = process.platform,
@@ -352,6 +356,10 @@ export async function planSession(input, options = {}) {
     ...(ANDROID_USER_CHOICE.test(String(input?.androidUser)) ? { androidUser: String(input.androidUser) } : {}),
     ...(Array.isArray(input?.links) && input.links.length ? { links: input.links.filter(link => typeof link?.repositoryId === 'string').map(({ repositoryId, sourceMode, ref }) => ({ repositoryId, sourceMode: sourceMode === 'ref' ? 'ref' : 'local', ...(sourceMode === 'ref' && typeof ref === 'string' ? { ref } : {}) })) } : {}),
   };
+  const shownKey = JSON.stringify([root, selection, install]);
+  // Start asks again right after the screen showed this plan: what it read a moment ago stands, and Start itself re-reads the commit, the dependencies and the variables.
+  const shownPlan = options.reuseShown === true && input?.fresh !== true ? shownPlans.get(shownKey) : undefined;
+  if (shownPlan && Date.now() - shownPlan.at < SHOWN_PLAN_MS) return shownPlan.report;
   // A native session loads the project's dev server through the Runner (Desenvolver: the folder, Testar uma branch: a fixed branch); installing leaves a complete app that does not.
   const served = selection.platform !== 'web' && !install;
   const items = [];
@@ -810,7 +818,11 @@ export async function planSession(input, options = {}) {
   // Only a report whose every check is ok/warn and whose proofs exist may authorize Start.
   const ready = items.every(item => ['ok', 'warn'].includes(item.status)) &&
     proven.commitSha && proven.dependencyKey && proven.configDigest;
+  if (!ready) shownPlans.delete(shownKey);
   if (!ready) return { status: items.some(item => item.status === 'blocked') ? 'BLOCKED' : 'INCOMPLETE',
     items: described, planDigest: null, evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
-  return { status: 'READY', items: described, planDigest: computeSessionPlanDigest(input, proven), evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
+  const report = { status: 'READY', items: described, planDigest: computeSessionPlanDigest(input, proven), evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
+  shownPlans.set(shownKey, { at: Date.now(), report });
+  if (shownPlans.size > 20) shownPlans.delete(shownPlans.keys().next().value);
+  return report;
 }

@@ -101,14 +101,14 @@ test('Inspetor, Armazenamento: um banco SQLite aceita uma consulta SELECT do que
 });
 
 test('Inspetor, Armazenamento: SQLite que não dá para ler mostra o motivo; sem banco e sem problema o grupo nem aparece', async () => {
-  const blocked = await open([session('55555555-5555-4555-8555-555555555555', 'alfa', 'RUNNING', { serverUrl: 'http://127.0.0.1:4200', readiness: 'HTTP_READY' })]);
+  const blocked = await open([session('55555555-5555-4555-8555-555555555555', 'alfa', 'RUNNING', { platform: 'android', serverUrl: 'http://127.0.0.1:4200', readiness: 'HTTP_READY' })]);
   try {
     await blocked.page.getByRole('tab', { name: 'Inspetor', exact: true }).click();
     await blocked.page.getByRole('tab', { name: 'Armazenamento', exact: true }).click();
     await expect(blocked.page.getByText('este build é de produção')).toBeVisible();
     await expect(blocked.page.getByText('SQLite', { exact: true })).toBeVisible();
   } finally { await blocked.app.close(); await blocked.server.close(); }
-  const none = await open([session('66666666-6666-4666-8666-666666666666', 'alfa', 'RUNNING', { serverUrl: 'http://127.0.0.1:4200', readiness: 'HTTP_READY' })]);
+  const none = await open([session('66666666-6666-4666-8666-666666666666', 'alfa', 'RUNNING', { platform: 'android', serverUrl: 'http://127.0.0.1:4200', readiness: 'HTTP_READY' })]);
   try {
     await none.page.getByRole('tab', { name: 'Inspetor', exact: true }).click();
     await none.page.getByRole('tab', { name: 'Armazenamento', exact: true }).click();

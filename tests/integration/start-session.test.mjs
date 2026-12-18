@@ -305,7 +305,7 @@ test('snapshot SHA isolado, duas verificações READY, estado RUNNING e stop com
   assert.equal(started.commitSha, commitSha);
   assert.equal(started.appVersion, '1.2.3', 'a versão é a do commit que rodou, não a do arquivo alterado');
   assert.deepEqual(started.commit, { branch: 'main', author: 'Fixture', message: 'snapshot' });
-  assert.equal(stats.plans, 2);
+  assert.equal(stats.plans, 1, 'o Start confere o plano uma vez; a conferência depois das variáveis sai do que ele mesmo leu');
   assert.equal(stats.staged[0].sha, commitSha);
   assert.equal(stats.staged[0].excludes, undefined, 'a sessão recebe a versão inteira do projeto');
   assert.equal((JSON.parse(await readFile(path.join(stats.started[0].workspace, 'package.json')))).name, 'example-app');
@@ -361,23 +361,13 @@ test('falha da instalação deixa no log as linhas do instalador e a causa no mo
   assert.ok(events.some(event => event.channel === 'runner' && event.severity === 'error' && event.message?.endsWith('Causa: ERESOLVE could not resolve')));
 });
 
-test('mudança da chave ou do segundo preflight interrompe antes do spawn e limpa workspace', async t => {
+test('mudança da chave interrompe antes do spawn e limpa workspace', async t => {
   const context = await setup(t, { installDependencies: async () => ({ key: hash('unexpected') }) });
   await assert.rejects(context.coordinator.start(intent, { planDigest: context.planDigest, id: 'key-changed' }),
     { code: 'PREFLIGHT_STALE' });
   assert.equal(context.stats.started.length, 0);
   assert.equal(context.coordinator.get('key-changed').state, 'FAILED');
   await absent(path.join(context.root, 'sessions/key-changed/workspace'));
-
-  const another = await setup(t);
-  const coord = createSessionCoordinator({ ...another.dependencies,
-    planner: async () => ++another.stats.plans === 1 ? another.plan() :
-      ({ status: 'INCOMPLETE', planDigest: null, items: [{ status: 'pending' }] }) });
-  await assert.rejects(coord.start(intent, { planDigest: another.planDigest, id: 'recheck' }),
-    { code: 'PREFLIGHT_NOT_READY' });
-  assert.equal(another.stats.started.length, 0);
-  assert.equal(coord.get('recheck').state, 'FAILED');
-  await absent(path.join(another.root, 'sessions/recheck/workspace'));
 });
 
 test('stop durante o staging cancela Start sem iniciar processo', async t => {
@@ -806,7 +796,7 @@ const androidLive = context => {
 test('servidor do Live Reload que cai durante o build: a sessão falha com a causa, não chega a RUNNING sem app', async t => {
   let context;
   context = await nativeLive(t, {
-    nativeBuilder: async () => { for (const complete of context.stats.finished.values()) complete({ status: 'EXITED' }); await new Promise(resolve => setTimeout(resolve, 30)); return {}; },
+    nativeBuilder: async () => { while (!context.stats.finished.size) await new Promise(resolve => setTimeout(resolve, 5)); for (const complete of context.stats.finished.values()) complete({ status: 'EXITED' }); await new Promise(resolve => setTimeout(resolve, 30)); return {}; },
     artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
   });
   const { live, digest, coordinator } = androidLive(context);
@@ -926,6 +916,32 @@ test('depois do launch o monitor mostra "App fechado" e "Aparelho desconectado" 
   await started.stop();
 });
 
+test('o aparelho que volta depois de perdido reaplica as rotas USB e avisa para o controle e a tela recomeçarem', async t => {
+  const readings = [], reversed = [], back = [];
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'R58M12345AB', name: 'Emulador' }), listTargets: async () => [{ id: 'R58M12345AB', name: 'Emulador' }], reversePort: async (id, port) => { reversed.push(`${id}:${port}`); return async () => {}; },
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true,
+      terminateApp: async () => {}, appStatus: async () => readings.shift() ?? 'OPEN' },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, appMonitorMs: 5, onDeviceBack: id => { back.push(id); }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'returning' });
+  const until = async expected => { for (let i = 0; i < 400 && coordinator.get('returning').appStatus !== expected; i++) await new Promise(resolve => setTimeout(resolve, 10)); assert.equal(coordinator.get('returning').appStatus, expected); };
+  readings.push('DEVICE_LOST', 'DEVICE_LOST'); await until('DEVICE_LOST');
+  assert.deepEqual(back, []);
+  const before = reversed.length;
+  readings.push('OPEN', 'OPEN'); await until('OPEN');
+  for (let i = 0; i < 100 && !back.length; i++) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual(back, ['returning']);
+  assert.ok(before > 0, 'a sessão com cabo abriu rota');
+  assert.ok(reversed.length > before, 'a rota volta junto com o aparelho');
+  await started.stop();
+});
+
 test('página do app perdida com o app aberto vira "A página do app parou" depois do prazo, volta ao reconectar e nada é fechado', async t => {
   let page, running = true, terminated = false;
   const context = await nativeLive(t, {
@@ -973,7 +989,7 @@ test('boot só é dado como falho quando a captura da tela fica em branco; erro 
     for (let i = 0; i < 400 && !page; i++) await new Promise(resolve => setTimeout(resolve, 10));
     if (console) await page.record([{ kind: 'console', level: 'error', text: console, ts: new Date().toISOString() }]);
     const settled = await started;
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await new Promise(resolve => setTimeout(resolve, 250));
     const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', name), sessionId: name, reader: true }).query({ channel: 'runner' });
     await settled.stop();
     return events.filter(event => /^APP_(BOOT_ERROR|SCREEN_NOT_RENDERED)$/.test(event.code ?? ''));
@@ -1000,6 +1016,7 @@ test('Testar uma branch sem servidor web no ambiente: o app abre completo e só 
       embedded.before = await readFile(path.join(assets, 'public/index.html'), 'utf8');
       await beforeCompile();
       embedded.after = await readFile(path.join(assets, 'public/index.html'), 'utf8');
+      embedded.script = await readFile(path.join(assets, 'public/__runner-observe.js'), 'utf8');
       return {};
     },
     artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
@@ -1012,11 +1029,12 @@ test('Testar uma branch sem servidor web no ambiente: o app abre completo e só 
   t.after(() => coordinator.stopAll());
   const started = await coordinator.start(branch, { planDigest: digest, id: 'observed-branch' });
   assert.ok(!embedded.before.includes('__runnerObserve'));
-  assert.ok(embedded.after.includes('__runnerObserve'));
-  assert.ok(!embedded.after.includes('/__runner/agent/'), 'sem sino do inspetor no app empacotado');
+  assert.ok(embedded.after.includes('<script src="__runner-observe.js"></script>'), 'o observador entra como arquivo do app, que a CSP estrita deixa rodar');
+  assert.ok(embedded.script.includes('__runnerObserve'));
+  assert.ok(!embedded.after.includes('/__runner/agent/') && !embedded.script.includes('/__runner/agent/'), 'sem sino do inspetor no app empacotado');
   const config = JSON.parse(await readFile(path.join(embedded.work, 'android/app/src/main/assets/capacitor.config.json'), 'utf8'));
   assert.equal(config.server, undefined, 'o app continua empacotado, sem server.url');
-  const appUrl = /post\('(http:\/\/[^']+)'/.exec(embedded.after)?.[1];
+  const appUrl = /post\('(http:\/\/[^']+)'/.exec(embedded.script)?.[1];
   assert.match(appUrl, /^http:\/\/10\.0\.2\.2:\d+\/__runner\/observe\//, 'o emulador alcança o Mac pelo apelido dele');
   const url = appUrl.replace('10.0.2.2', '127.0.0.1');
   assert.equal((await fetch(url.replace(/\/[^/]+$/, '/errado'), { method: 'POST', body: '{}' })).status, 404);
@@ -1331,15 +1349,15 @@ const reopenable = (t, platform, device, extra = {}, port = 4303) => nativeLive(
   contract: { environments: { dsv: { web: { scripts: ['start'] }, [platform]: { scripts: ['start'] } } } },
   reservePort: async () => ({ port, host: '127.0.0.1', release: async () => {} }),
   nativeBuilder: async () => ({}),
-  devices: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async () => async () => {}, emulatorHasWindow: async () => false,
+  devices: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async () => async () => {}, emulatorHasWindow: async () => false, simulatorBooted: async () => true,
     installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN', ...extra },
   artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
 });
-const startReopenable = async (t, context, platform, id) => {
+const startReopenable = async (t, context, platform, id, options = {}) => {
   const live = { ...intent, platform, sourceMode: 'local' };
   delete live.ref;
   const digest = computeSessionPlanDigest(live, context.plan().evidence);
-  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, ...options, planner: async () => ({ ...context.plan(), planDigest: digest }) });
   t.after(() => coordinator.stopAll());
   await coordinator.start(live, { planDigest: digest, id });
   return coordinator;
@@ -1405,6 +1423,155 @@ test('Abrir fora do Runner no Simulador: abre o aparelho da sessão sem reinicia
   await assert.rejects(live.openDeviceOutside('open-outside-phone', { restart: true }), { code: 'DEVICE_OPEN_UNSUPPORTED' });
   assert.deepEqual(opened, [simulator.id]);
   await live.stopAll();
+});
+
+test('Fechar a janela do emulador: só reinicia depois do sim, sem janela e com o app aberto de novo; sem janela nada reinicia', async t => {
+  const installs = [], restarted = [];
+  let window = true;
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    emulatorHasWindow: async () => window, emulatorAttached: async () => true,
+    installAndLaunch: async (platform, device) => { installs.push(device); return { pid: 1 }; },
+    restartEmulator: async (serial, options) => { restarted.push([serial, options.window]); window = false; await new Promise(resolve => setTimeout(resolve, 30)); return { id: 'emulator-5556', name: 'Emulador' }; } }, 4311);
+  const coordinator = await startReopenable(t, context, 'android', 'close-outside-android');
+  assert.deepEqual(await coordinator.deviceWindow('close-outside-android'), { outside: true, closeOutside: true, openOutside: false, restart: false });
+  await assert.rejects(coordinator.closeDeviceOutside('close-outside-android'), { code: 'DEVICE_CLOSE_RESTART_REQUIRED' });
+  assert.deepEqual(restarted, [], 'sem o sim nada reinicia');
+  const [one, two] = await Promise.all([coordinator.closeDeviceOutside('close-outside-android', { restart: true }), coordinator.closeDeviceOutside('close-outside-android', { restart: true })]);
+  assert.deepEqual([one, two], [{ closed: true, restarted: true }, { closed: true, restarted: true }]);
+  assert.deepEqual(restarted, [['emulator-5554', false]], 'um reinício só, sem janela');
+  assert.deepEqual(installs, ['emulator-5554', 'emulator-5556']);
+  assert.equal(coordinator.get('close-outside-android').state, 'RUNNING');
+  assert.deepEqual(await coordinator.closeDeviceOutside('close-outside-android'), { closed: true, alreadyClosed: true });
+  assert.deepEqual(await coordinator.deviceWindow('close-outside-android'), { outside: false, closeOutside: false, openOutside: true, restart: false });
+  await coordinator.stopAll();
+});
+
+test('Fechar a janela do Simulador: só o app Simulator fecha, nada reinstala; o iPhone físico recusa', async t => {
+  const closed = [], installs = [];
+  let open = true;
+  const simulator = { id: 'BBBBBBBB-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 17 Pro' };
+  const context = await reopenable(t, 'ios', simulator, { simulatorWindowOpen: async () => open, closeSimulatorWindow: async () => { closed.push('quit'); open = false; },
+    installAndLaunch: async (platform, device) => { installs.push(device); return { pid: 1 }; } }, 4312);
+  const coordinator = await startReopenable(t, context, 'ios', 'close-outside-ios');
+  assert.deepEqual(await coordinator.deviceWindow('close-outside-ios'), { outside: true, closeOutside: true, openOutside: false, restart: false });
+  assert.deepEqual(await coordinator.closeDeviceOutside('close-outside-ios'), { closed: true });
+  assert.deepEqual(closed, ['quit']);
+  assert.deepEqual(installs, [simulator.id]);
+  assert.equal(coordinator.get('close-outside-ios').state, 'RUNNING');
+  assert.deepEqual(await coordinator.deviceWindow('close-outside-ios'), { outside: false, closeOutside: false, openOutside: true, restart: false });
+  await coordinator.stopAll();
+  const physical = { id: 'iphone:00008110-001A2B3C4D5E6F78', name: 'iPhone da pessoa', physical: true };
+  const phone = await reopenable(t, 'ios', physical, { closeSimulatorWindow: async () => closed.push('phone') }, 4313);
+  const live = await startReopenable(t, phone, 'ios', 'close-outside-phone');
+  await assert.rejects(live.closeDeviceOutside('close-outside-phone'), { code: 'DEVICE_OPEN_UNSUPPORTED' });
+  assert.deepEqual(await live.deviceWindow('close-outside-phone'), { outside: false, closeOutside: false, openOutside: false, restart: false });
+  assert.deepEqual(closed, ['quit']);
+  await live.stopAll();
+});
+
+test('Ligar o emulador de novo depois do X: o emulador perdido sobe sem janela e o app abre; ligado ainda, nada reinicia', async t => {
+  const installs = [], restarted = [];
+  let attached = false;
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    emulatorAttached: async () => attached, emulatorHasWindow: async () => false, deviceIdentity: async () => 'avd:Pixel_8',
+    installAndLaunch: async (platform, device) => { installs.push(device); return { pid: 1 }; },
+    restartEmulator: async (serial, options) => { restarted.push([serial, options.avd, options.window]); attached = true; return { id: 'emulator-5554', name: 'Emulador' }; } }, 4314);
+  const coordinator = await startReopenable(t, context, 'android', 'revive-android');
+  assert.deepEqual(await coordinator.deviceWindow('revive-android'), { outside: false, closeOutside: false, openOutside: false, restart: true });
+  assert.deepEqual(await coordinator.restartDevice('revive-android'), { restarted: true });
+  assert.deepEqual(restarted, [['emulator-5554', 'avd:Pixel_8', false]]);
+  assert.deepEqual(installs, ['emulator-5554', 'emulator-5554']);
+  assert.deepEqual(await coordinator.restartDevice('revive-android'), { restarted: false, running: true });
+  assert.equal(restarted.length, 1);
+  await coordinator.stopAll();
+});
+
+test('Começar do zero: o app da sessão é instalado de novo e aberto, igual no Android, no Simulador e no iPhone, e a marca de build vale de novo', async t => {
+  for (const [platform, device, port] of [['android', { id: 'emulator-5554', name: 'Emulador' }, 4315], ['ios', { id: 'CCCCCCCC-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 17 Pro' }, 4316], ['ios', { id: 'iphone:00008110-001A2B3C4D5E6F78', name: 'iPhone da pessoa', physical: true }, 4317]]) {
+    const installs = [], launches = [];
+    let present = false;
+    const context = await reopenable(t, platform, device, { appInstalled: async () => present,
+      installAndLaunch: async (kind, id) => { installs.push(id); present = true; return { pid: 1 }; }, launchApp: async (kind, id) => { launches.push(id); return { pid: 1 }; } }, port);
+    const coordinator = await startReopenable(t, context, platform, `start-over-${port}`);
+    await coordinator.startOver(`start-over-${port}`);
+    assert.deepEqual(installs, [device.id, device.id], `${device.id}: instalou de novo, não só abriu`);
+    assert.deepEqual(launches, []);
+    assert.equal(coordinator.get(`start-over-${port}`).state, 'RUNNING');
+    await coordinator.stopAll();
+  }
+});
+
+test('Ligar o aparelho de novo, Trazer de volta e Começar do zero terminam como a volta do aparelho: o núcleo avisa para o controle e a imagem recomeçarem', async t => {
+  const back = [];
+  let attached = false, window = true;
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    emulatorAttached: async () => attached, emulatorHasWindow: async () => window, deviceIdentity: async () => 'avd:Pixel_8',
+    restartEmulator: async () => { attached = true; window = false; return { id: 'emulator-5554', name: 'Emulador' }; } }, 4318);
+  const coordinator = await startReopenable(t, context, 'android', 'returns-all', { onDeviceBack: id => { back.push(id); } });
+  assert.deepEqual(back, []);
+  await coordinator.restartDevice('returns-all');
+  assert.deepEqual(back, ['returns-all'], 'ligar de novo');
+  window = true;
+  await coordinator.closeDeviceOutside('returns-all', { restart: true });
+  assert.deepEqual(back, ['returns-all', 'returns-all'], 'trazer de volta');
+  await coordinator.startOver('returns-all');
+  assert.deepEqual(back, ['returns-all', 'returns-all', 'returns-all'], 'começar do zero');
+  await coordinator.stopAll();
+});
+
+test('Começar do zero e ligar de novo refazem a rota USB para o aparelho como ele está agora', async t => {
+  const reversed = [], back = [];
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'R58M12345AB', name: 'Celular' }), listTargets: async () => [{ id: 'R58M12345AB', name: 'Celular' }], reversePort: async (id, port) => { reversed.push(`${id}:${port}`); return async () => {}; },
+      installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, onDeviceBack: id => { back.push(id); }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'usb-over' });
+  const before = reversed.length;
+  assert.ok(before > 0, 'a sessão com cabo abriu rota');
+  await coordinator.startOver('usb-over');
+  assert.deepEqual(back, ['usb-over']);
+  assert.ok(reversed.length > before, 'a rota USB volta com o começo do zero');
+  assert.ok(reversed.slice(before).every(entry => entry.startsWith('R58M12345AB:')));
+  await started.stop();
+});
+
+test('Começar do zero não deixa o aviso "app fechado" aparecer enquanto o app sai e volta, e não roda junto com o religar do emulador', async t => {
+  let installing = 0, concurrent = 0, peak = 0;
+  const context = await reopenable(t, 'android', { id: 'emulator-5554', name: 'Emulador' }, {
+    emulatorAttached: async () => true, emulatorHasWindow: async () => true,
+    appStatus: async () => (installing ? 'CLOSED' : 'OPEN'),
+    installAndLaunch: async () => { installing++; concurrent++; peak = Math.max(peak, concurrent); await new Promise(resolve => setTimeout(resolve, 60)); concurrent--; installing--; return { pid: 1 }; },
+    restartEmulator: async () => ({ id: 'emulator-5554', name: 'Emulador' }) }, 4319);
+  const coordinator = await startReopenable(t, context, 'android', 'over-quiet', { appMonitorMs: 5 });
+  const both = [coordinator.startOver('over-quiet'), coordinator.closeDeviceOutside('over-quiet', { restart: true })];
+  await Promise.all(both);
+  assert.equal(peak, 1, 'uma instalação por vez');
+  assert.equal((await runnerEvents(context, 'over-quiet')).some(event => event.code === 'APP_CLOSED_ON_DEVICE'), false, 'o app saiu de propósito: nenhum aviso de app fechado');
+  assert.equal(coordinator.get('over-quiet').appStatus, 'OPEN');
+  await coordinator.stopAll();
+});
+
+test('Começar do zero: app de loja que a pessoa não deixa apagar volta com kept, e o Simulador desligado liga de novo como o emulador', async t => {
+  const asked = [];
+  const device = { id: 'DDDDDDDD-AAAA-AAAA-AAAA-AAAAAAAAAAAA', name: 'iPhone 17 Pro' };
+  let booted = true;
+  const context = await reopenable(t, 'ios', device, { simulatorBooted: async () => booted, simulatorWindowOpen: async () => false,
+    installAndLaunch: async () => ({ pid: 1, kept: 'store' }),
+    ensureTarget: async (platform, id) => { asked.push(id); booted = true; return device; } }, 4320);
+  const coordinator = await startReopenable(t, context, 'ios', 'over-kept');
+  assert.deepEqual(await coordinator.startOver('over-kept'), { started: true, kept: 'store' });
+  assert.deepEqual(await coordinator.restartDevice('over-kept'), { restarted: false, running: true }, 'ligado ainda: nada reinicia');
+  asked.length = 0; booted = false;
+  assert.deepEqual(await coordinator.deviceWindow('over-kept'), { outside: false, closeOutside: false, openOutside: false, restart: true });
+  assert.deepEqual(await coordinator.restartDevice('over-kept'), { restarted: true });
+  assert.deepEqual(asked, [device.id], 'liga o mesmo Simulador');
+  await coordinator.stopAll();
 });
 
 const HOST = 'aaaaaaaa-0000-4000-8000-000000000001', OTHER = 'aaaaaaaa-0000-4000-8000-000000000002';
@@ -1632,4 +1799,194 @@ test('Sessão que falha ao preparar o aparelho não deixa o emulador ligado pelo
   const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
   await assert.rejects(coordinator.start(native, { planDigest: digest, id: 'device-failed' }), { code: 'NATIVE_BUILD_FAILED' });
   assert.deepEqual(shut, [['android', 'emulator-5554']]);
+});
+
+const gate = () => { let open; const promise = new Promise(resolve => { open = resolve; }); return { promise, open }; };
+const androidBuild = context => ({ file: path.join(context.root, 'app.apk'), kind: 'apk', sha256: hash('binario do app'), bytes: 14, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } });
+const runnerEvents = (context, id) => sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', id), sessionId: id, reader: true }).query({ channel: 'runner' });
+
+test('Live Reload: o aparelho liga junto com as dependências e o servidor compila junto com o app; instalar espera os dois, e cada fase leva o nome do que faz', async t => {
+  const order = [];
+  const deviceAsked = gate(), buildStarted = gate(), serverReleased = gate();
+  const plans = [];
+  let context;
+  context = await nativeLive(t, {
+    installDependencies: async (workspace, node, registry) => { order.push('dependencies'); await deviceAsked.promise; return { key: (await dependencyKey(workspace, node.version, registry)).key }; },
+    adapter: async ({ port, portReservation }) => {
+      order.push('server:start');
+      await portReservation.release();
+      await buildStarted.promise;
+      await serverReleased.promise;
+      order.push('server:ready');
+      return { port, serverUrl: `http://127.0.0.1:${port}`, readiness: 'HTTP_READY', appReady: 'UNVERIFIED', completed: new Promise(() => {}), stop: async () => ({ status: 'STOPPED' }) };
+    },
+    nativeBuilder: async () => { order.push('build:start'); buildStarted.open(); setTimeout(serverReleased.open, 40); return {}; },
+    artifactCollector: async () => androidBuild(context),
+    prepareControl: () => order.push('control'),
+    devices: { ensureTarget: async () => { order.push('device'); deviceAsked.open(); return { id: 'emulator-5554', name: 'Emulador' }; }, listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => { order.push('install'); return { pid: 1 }; }, screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+    planner: async () => { plans.push(1); return context.plan(); },
+  });
+  const { live, digest } = androidLive(context);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 20, planner: async given => { plans.push(given); return { ...context.plan(), planDigest: digest }; } });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(live, { planDigest: digest, id: 'concurrent' });
+  const at = step => order.indexOf(step);
+  assert.ok(at('control') >= 0 && at('control') < at('build:start'), 'o controle aquece com o aparelho, antes de compilar');
+  assert.ok(at('build:start') < at('server:ready'), 'o build começa enquanto o servidor ainda compila');
+  assert.ok(at('server:start') >= 0 && at('server:ready') < at('install'), 'instalar vem depois do servidor pronto');
+  assert.equal(order.at(-1), 'install');
+  assert.ok(order.includes('device') && order.includes('dependencies'));
+  assert.equal(plans.length, 1, 'o plano é conferido uma vez; depois das variáveis a conferência sai do que o Start leu');
+  const events = await runnerEvents(context, 'concurrent');
+  const said = code => events.filter(event => event.code === code).map(event => event.message);
+  assert.match(said('DEVICE_BOOT').at(-1), /^Emulador pronto em \d+:\d{2}\.$/);
+  assert.match(said('SERVER_READY')[0], /^O servidor do app ficou pronto em \d+:\d{2}\.$/);
+  assert.ok(said('PHASE_SERVER').includes('Aguardando o servidor do app ficar pronto.'), 'a espera do servidor depois do build tem o nome do que é');
+  assert.ok(!said('PHASE_SERVER').some(message => message.startsWith('Executando')), 'o servidor ao lado do build não vira uma fase que leva o tempo do build');
+  assert.ok(said('PHASE_TIMING').some(message => /^Preparando as variáveis do ambiente para os scripts do projeto levou/.test(message)));
+  await started.stop();
+});
+
+test('Live Reload: o servidor que não sobe interrompe o build e a sessão falha com a causa do servidor', async t => {
+  const buildSignals = [], building = gate();
+  const context = await nativeLive(t, {
+    adapter: async ({ portReservation }) => { await portReservation.release(); await building.promise; throw new RunnerError('MFE_START_FAILED'); },
+    nativeBuilder: async ({ signal }) => { buildSignals.push(signal); building.open(); await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })); },
+  });
+  const { live, digest, coordinator } = androidLive(context);
+  t.after(() => coordinator.stopAll());
+  await assert.rejects(coordinator.start(live, { planDigest: digest, id: 'server-failed' }), { code: 'MFE_START_FAILED' });
+  assert.equal(buildSignals.length, 1);
+  assert.equal(context.coordinator.get('server-failed')?.state ?? coordinator.get('server-failed').state, 'FAILED');
+  await coordinator.stopAll();
+});
+
+test('projeto ligado ainda iniciando: a espera tem fase própria com o nome dele, e as variáveis não carregam o tempo da espera', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  const ready = gate();
+  const startLinked = async () => {
+    const { sessionId, remoteUrl } = await runningSession(context.root, provider.repositoryId, 'http://127.0.0.1:4401/remoteEntry.js');
+    return { id: sessionId, ready: ready.promise.then(() => ({ id: sessionId, remoteUrl })) };
+  };
+  const linked = { ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  t.after(() => coordinator.stopAll());
+  const starting = coordinator.start(linked, { planDigest: digest, id: 'waiting-link' });
+  for (let i = 0; i < 400 && !(await runnerEvents(context, 'waiting-link').catch(() => [])).some(event => event.code === 'PHASE_LINKED_WAIT'); i++) await new Promise(resolve => setTimeout(resolve, 25));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  ready.open();
+  const started = await starting;
+  const events = await runnerEvents(context, 'waiting-link');
+  const wait = events.find(event => event.code === 'PHASE_LINKED_WAIT');
+  assert.match(wait.message, /^Aguardando o projeto ligado .*first.* ficar pronto\.$/);
+  const timings = events.filter(event => event.code === 'PHASE_TIMING').map(event => event.message);
+  assert.ok(timings.some(message => /^Preparando as variáveis do ambiente para os scripts do projeto levou 0\.\d s\.$/.test(message)), timings.join(' | '));
+  assert.ok(timings.some(message => /^Aguardando o projeto ligado .*first.* ficar pronto levou \d/.test(message)), timings.join(' | '));
+  await started.stop();
+});
+
+test('Live Reload: o mesmo app que o Runner instalou e que continua no aparelho só abre; outro app, ou o app ausente, instala', async t => {
+  const calls = [];
+  let present = true, stamp = 'Thu Dec 18 10:00:00 2026';
+  let context;
+  context = await nativeLive(t, {
+    files: { 'android/app/build.gradle': 'android { namespace "br.com.exemplo.app" }' },
+    reservePort: async () => ({ port: 4303, host: '127.0.0.1', release: async () => {} }),
+    nativeBuilder: async () => ({}),
+    artifactCollector: async ({ sessionId }) => {
+      const file = path.join(context.root, `app-${sessionId}.apk`);
+      await writeFile(file, 'binario do app');
+      return { file, kind: 'apk', sha256: hash('binario do app'), bytes: 14, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } };
+    },
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      appInstalled: async () => present, installStamp: async () => stamp, installAndLaunch: async () => { calls.push('install'); return { pid: 1 }; }, launchApp: async () => { calls.push('open'); return { pid: 2 }; },
+      screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+  });
+  const { live, digest } = androidLive(context);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 20, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const run = async id => (await coordinator.start(live, { planDigest: digest, id })).stop();
+  await run('install-a');
+  await run('install-b');
+  present = false;
+  await run('install-c');
+  present = true;
+  await run('install-d');
+  stamp = 'Thu Dec 18 11:30:00 2026';
+  await run('install-e');
+  await run('install-f');
+  assert.deepEqual(calls, ['install', 'open', 'install', 'open', 'install', 'open'], 'a 1a instala; a 2a só abre; sem o app no aparelho instala; a 4a só abre; outro build instalado por fora (o aparelho diz que o app mudou) instala; a 6a só abre');
+  const events = await runnerEvents(context, 'install-b');
+  assert.match(events.find(event => event.code === 'PHASE_INSTALL').message, /já está em Emulador com este mesmo app: só abrindo\.$/);
+});
+
+test('Live Reload: aparelho que não guarda quando o app foi instalado (Simulador, iPhone) sempre instala de novo, e cada perfil do Android tem o próprio registro', async t => {
+  const calls = [];
+  let context;
+  context = await nativeLive(t, {
+    files: { 'android/app/build.gradle': 'android { namespace "br.com.exemplo.app" }' },
+    reservePort: async () => ({ port: 4303, host: '127.0.0.1', release: async () => {} }),
+    nativeBuilder: async () => ({}),
+    artifactCollector: async ({ sessionId }) => {
+      const file = path.join(context.root, `app-${sessionId}.apk`);
+      await writeFile(file, 'binario do app');
+      return { file, kind: 'apk', sha256: hash('binario do app'), bytes: 14, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } };
+    },
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      appInstalled: async () => true, installAndLaunch: async () => { calls.push('install'); return { pid: 1 }; }, launchApp: async () => { calls.push('open'); return { pid: 2 }; },
+      screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+  });
+  const { live, digest } = androidLive(context);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 20, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const run = async id => (await coordinator.start(live, { planDigest: digest, id })).stop();
+  await run('stamp-a');
+  await run('stamp-b');
+  assert.deepEqual(calls, ['install', 'install'], 'sem o registro do aparelho nada prova que o build ainda é o do Runner: instala de novo');
+});
+
+test('a conferência de tela em branco não segura a abertura: o app já aparece como aberto e o aviso chega depois', async t => {
+  const png = size => { const bytes = Buffer.alloc(size); bytes.writeUInt32BE(1080, 16); bytes.writeUInt32BE(2400, 20); return bytes; };
+  const capture = gate();
+  const taken = [];
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN',
+      screenshot: async (_platform, _id, file) => { taken.push(1); await capture.promise; await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, png(30)); } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, renderCheck: { intervalMs: 1, limitMs: 30 }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'screen-later' });
+  assert.equal(started.appStatus, 'OPEN');
+  assert.equal(started.state, 'RUNNING');
+  assert.equal((await runnerEvents(context, 'screen-later')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'), false, 'a captura ainda nem terminou');
+  capture.open();
+  for (let i = 0; i < 300 && !(await runnerEvents(context, 'screen-later')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'); i++) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok((await runnerEvents(context, 'screen-later')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'));
+  await started.stop();
+});
+
+test('parar a sessão encerra a conferência de tela em segundo plano sem aviso nem erro', async t => {
+  const png = size => { const bytes = Buffer.alloc(size); bytes.writeUInt32BE(1080, 16); bytes.writeUInt32BE(2400, 20); return bytes; };
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => ({ pid: 1 }), stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN',
+      screenshot: async (_platform, _id, file) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, png(30)); } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, renderCheck: { intervalMs: 5, limitMs: 60000 }, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'screen-stop' });
+  await started.stop();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal((await runnerEvents(context, 'screen-stop')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'), false);
 });

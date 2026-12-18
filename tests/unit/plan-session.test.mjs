@@ -85,6 +85,20 @@ test('cadastro sem manifesto bloqueia o plano com a orientação de remover e ca
   assert.match(group(report, 'branch').message, /Remova o projeto da lista e cadastre de novo/);
 });
 
+test('o Start reaproveita o plano que a tela acabou de mostrar; sem o pedido de reaproveitar, ou com "verificar de novo", o plano é refeito', async t => {
+  const { intent, options } = await setup(t);
+  let reads = 0;
+  const counting = { ...options, runtimeResolver: async () => { reads++; return { version: '20.11.1' }; } };
+  const shown = await planSession(intent, counting);
+  assert.equal(shown.status, 'READY', JSON.stringify(shown.items));
+  assert.equal(reads, 1);
+  assert.equal((await planSession(intent, { ...counting, reuseShown: true })).planDigest, shown.planDigest);
+  assert.equal(reads, 1, 'o Start não refaz o que a tela acabou de conferir');
+  await planSession(intent, counting);
+  await planSession({ ...intent, fresh: true }, { ...counting, reuseShown: true });
+  assert.equal(reads, 3, 'sem o pedido, ou com verificar de novo, confere tudo outra vez');
+});
+
 test('projeto inspecionado lê contrato do commit e emite digest vinculado à intenção e às provas', async t => {
   const { sha, checkout, intent, options } = await setup(t);
   await writeFile(path.join(checkout, '.nvmrc'), 'lts/*');

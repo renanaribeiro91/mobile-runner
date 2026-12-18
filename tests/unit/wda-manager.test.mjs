@@ -18,7 +18,7 @@ const until = async (check, ms = 60000) => { const end = Date.now() + ms; while 
  * A real executable standing in for xcodebuild: it logs its arguments, answers -version, writes an xctestrun where `-derivedDataPath` says,
  * and for test-without-building runs a real HTTP server on the port the manager chose (TEST_RUNNER_USE_PORT), on the address it asked for (TEST_RUNNER_USE_IP).
  */
-async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '' } = {}) {
+async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '' } = {}) {
   const root = await fixture(t), bin = path.join(root, 'bin');
   await mkdir(bin);
   const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
@@ -35,6 +35,7 @@ if [ "$1" = "build-for-testing" ]; then
   mkdir -p "$dd/Build/Products"; echo plist > "$dd/Build/Products/WebDriverAgentRunner_iphonesimulator26.5.xctestrun"; exit 0
 fi
 ${launchFails ? `if [ "$1" = "test-without-building" ]; then echo "${launchFails}" >&2; exit 70; fi` : ''}
+${launchFailsOnce ? `if [ "$1" = "test-without-building" ] && [ ! -f ${JSON.stringify(path.join(root, 'tried'))} ]; then touch ${JSON.stringify(path.join(root, 'tried'))}; echo "${launchFailsOnce}" >&2; exit 70; fi` : ''}
 if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}; exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$TEST_RUNNER_USE_PORT" "$TEST_RUNNER_USE_IP"; fi
 `;
   await writeFile(path.join(bin, 'xcodebuild'), script); await chmod(path.join(bin, 'xcodebuild'), 0o755);
@@ -275,6 +276,22 @@ test('Simulador que o xcodebuild não acha vira aparelho não encontrado, e um q
     await assert.rejects(manager.ready(), error => error.code === code, output);
     assert.equal(manager.state(), 'failed');
   }
+});
+
+const SERVER_DIED = 'WebDriverAgentRunner-Runner encountered an error (Failed to install or launch the test runner. (Underlying Error: The operation couldn’t be completed. (Mach error -308 - (ipc/mig) server died)))';
+
+test('o serviço de testes que cai ao abrir é tentado uma vez de novo e o controle abre', async t => {
+  const tc = await toolchain(t, { launchFailsOnce: SERVER_DIED });
+  const manager = tc.make({ relaunchDelayMs: 10 }); t.after(() => manager.stop());
+  assert.ok(await manager.ready());
+  assert.equal((await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length, 2);
+});
+
+test('o serviço de testes que cai duas vezes falha com mensagem própria, sem pedir para desbloquear', async t => {
+  const tc = await toolchain(t, { launchFails: SERVER_DIED });
+  const manager = tc.make({ relaunchDelayMs: 10 }); t.after(() => manager.stop());
+  await assert.rejects(manager.ready(), error => error.code === 'WDA_SERVICE_INTERRUPTED');
+  assert.equal((await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length, 2);
 });
 
 test('a linha do erro sai sem o caminho da máquina', () => {

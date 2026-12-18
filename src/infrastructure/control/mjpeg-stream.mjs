@@ -1,22 +1,44 @@
 // @ts-check
 import http from 'node:http';
 
-const SOI = Buffer.from([0xff, 0xd8]);
-const EOI = Buffer.from([0xff, 0xd9]);
+const FF = 0xff, SOI_BYTE = 0xd8, EOI_BYTE = 0xd9;
+const MAX_FRAME_BYTES = 32 * 1024 * 1024;
 
-/** Splits a byte stream into whole JPEG images: entropy data never holds FF D9 (an FF there is followed by 00), so each SOI…EOI is one frame. */
+/**
+ * Splits a byte stream into whole JPEG images: entropy data never holds FF D9 (an FF there is followed by 00), so each SOI…EOI is one frame.
+ * Every byte is looked at once: the slices of a frame wait in a list and are joined (the one copy) when its end arrives, however many chunks it came in.
+ */
 export function createJpegSplitter(/** @type {(jpeg: Buffer) => void} */ onFrame) {
-  /** @type {Buffer} */
-  let pending = Buffer.alloc(0);
+  /** @type {Buffer[]} */
+  let parts = [];
+  let size = 0, inFrame = false, carried = false;
   return (/** @type {Buffer} */ chunk) => {
-    pending = pending.length ? Buffer.concat([pending, chunk]) : chunk;
+    // Where the part of this chunk that belongs to the frame in progress begins.
+    let start = 0, cursor = 0, held = carried;
+    carried = false;
     for (;;) {
-      const start = pending.indexOf(SOI);
-      if (start < 0) { pending = Buffer.alloc(0); return; }
-      const end = pending.indexOf(EOI, start + 2);
-      if (end < 0) { pending = pending.subarray(start); return; }
-      onFrame(Buffer.from(pending.subarray(start, end + 2)));
-      pending = pending.subarray(end + 2);
+      let marker;
+      if (held) { held = false; marker = 0; }
+      else {
+        const found = chunk.indexOf(FF, cursor);
+        if (found < 0) break;
+        marker = found + 1;
+      }
+      if (marker >= chunk.length) { carried = true; break; }
+      const byte = chunk[marker];
+      if (inFrame && byte === EOI_BYTE) {
+        parts.push(chunk.subarray(start, marker + 1));
+        onFrame(Buffer.concat(parts));
+        parts = []; size = 0; inFrame = false; cursor = marker + 1;
+      } else if (!inFrame && byte === SOI_BYTE) {
+        inFrame = true;
+        if (marker === 0) { parts = [Buffer.from([FF])]; size = 1; start = 0; } else { start = marker - 1; }
+        cursor = marker + 1;
+      } else cursor = marker;
+    }
+    if (inFrame) {
+      parts.push(chunk.subarray(start)); size += chunk.length - start;
+      if (size > MAX_FRAME_BYTES) { parts = []; size = 0; inFrame = false; }
     }
   };
 }
