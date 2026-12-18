@@ -5,11 +5,44 @@ import { reduxHookScript } from '../../src/infrastructure/inspector/redux-hook.m
 
 test('Store mostra a ação real: o envelope PERFORM_ACTION do NgRx é aberto como no Redux DevTools', () => {
   const window = {};
-  vm.runInNewContext(reduxHookScript, { window });
+  vm.runInNewContext(reduxHookScript, { window, setTimeout: () => 0 });
   const link = window.__REDUX_DEVTOOLS_EXTENSION__.connect({ name: 'app' });
   link.init({ auth: null });
   link.send({ type: 'PERFORM_ACTION', action: { type: '[Auth] Login Success', user: 'ana' }, timestamp: 1 }, { auth: 'ana' });
   link.send({ type: '[Cart] Add' }, { cart: 1 });
   const types = JSON.parse(JSON.stringify(window.__runnerStore.actions(0))).filter(entry => entry.type === 'ACTION').map(entry => entry.action.type);
   assert.deepEqual(types, ['[Auth] Login Success', '[Cart] Add']);
+});
+
+// A webpack page with the @ngrx/store module loaded: State.next carries each new state, ScannedActionsSubject.next the action that made it.
+function ngrxPage({ withStore = true } = {}) {
+  class Subject { next(value) { this.last = value; } }
+  class State extends Subject {}
+  class ScannedActionsSubject extends Subject {}
+  const modules = { 1: { exports: { unrelated: true } }, ...(withStore ? { 2: { exports: { INIT: '@ngrx/store/init', State, ScannedActionsSubject } } } : {}) };
+  const chunks = [];
+  chunks.push = ([, , runtime]) => { runtime({ c: modules }); return 1; };
+  return { window: { webpackChunkapp: chunks, Symbol }, State, ScannedActionsSubject, state: new State(), scanned: new ScannedActionsSubject() };
+}
+
+test('NgRx sem Redux DevTools no app: as ações e o estado depois de cada uma aparecem, sem despachar nada', () => {
+  const page = ngrxPage();
+  vm.runInNewContext(reduxHookScript, { window: page.window, setTimeout: () => 0, Symbol });
+  assert.equal(page.window.__runnerStore.info().seen, false);
+  for (const [action, state] of [[{ type: '@ngrx/store/init' }, { cart: 0 }], [{ type: '[Cart] Add', id: 7 }, { cart: 1 }], [{ type: '[Cart] Add', id: 8 }, { cart: 2 }]]) { page.state.next(state); page.scanned.next(action); }
+  const info = page.window.__runnerStore.info();
+  assert.equal(info.seen, true);
+  assert.deepEqual(Object.keys(info.instances), ['ngrx1']);
+  const entries = JSON.parse(JSON.stringify(page.window.__runnerStore.actions(0)));
+  assert.deepEqual(entries.map(entry => [entry.type, entry.action?.type]), [['INIT', undefined], ['ACTION', '[Cart] Add'], ['ACTION', '[Cart] Add']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(page.window.__runnerStore.state(entries[2].n))), { cart: 2 });
+  assert.equal(page.state.last.cart, 2);
+  assert.equal(page.scanned.last.id, 8);
+});
+
+test('página sem NgRx: nada é observado e a procura não quebra', () => {
+  const page = ngrxPage({ withStore: false });
+  vm.runInNewContext(reduxHookScript, { window: page.window, setTimeout: () => 0, Symbol });
+  assert.equal(page.window.__runnerStore.info().seen, false);
+  assert.equal(page.window.__runnerStore.info().last, 0);
 });

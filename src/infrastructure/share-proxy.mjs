@@ -118,7 +118,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   try { await listen(address); }
   catch (error) { if (address !== '::' || !['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(error?.code)) throw error; await listen('0.0.0.0'); }
   const { port } = server.address();
-  for (const host of advertise === '127.0.0.1' ? [advertise, 'localhost', '10.0.2.2'] : [advertise]) { own.add(`${host}:${port}`); hosts.add(`${host}:${port}`); }
+  for (const host of advertise === '127.0.0.1' ? [advertise, 'localhost'] : [advertise]) { own.add(`${host}:${port}`); hosts.add(`${host}:${port}`); }
   const url = shareUrl(advertise, port, token);
   const started = performance.now();
   let svg, text;

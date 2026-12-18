@@ -164,7 +164,7 @@ test('Sessões: ações com a mesma altura, Parar sempre à vista e no mesmo lug
     await expect(page.getByTestId('device-screen')).toBeVisible();
     for (const [width, height] of [[1440, 900], [820, 900], [420, 900]]) {
       await page.setViewportSize({ width, height });
-      const heights = () => page.locator('.session-actions button:visible, .device-actions button:visible').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height)));
+      const heights = () => page.locator('.session-actions button:visible').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height)));
       await expect.poll(async () => new Set(await heights()).size, { message: `${width}: alturas das ações` }).toBe(1);
       expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), `${width}: rolagem horizontal`).toBeLessThanOrEqual(0);
       const stop = page.getByTestId('session-stop');
@@ -360,7 +360,7 @@ test('Sessões: Gravar confere o espaço antes de começar e não grava com meno
     await expect(record).toBeEnabled();
     await record.click();
     await expect(page.getByText('O espaço em disco está abaixo de 5 GB, então a gravação não começou', { exact: false })).toBeVisible();
-    await expect(record).toHaveText('Gravar');
+    await expect(record).toHaveAccessibleName('Gravar a tela');
   } finally { await runner.close(); }
 });
 

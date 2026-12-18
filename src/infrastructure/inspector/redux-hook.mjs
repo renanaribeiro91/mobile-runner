@@ -51,8 +51,38 @@ export const reduxHookScript = `(function () {
     return compose([enhancer()].concat(fns));
   };
   function compose(fns) { return fns.length ? fns.reduce(function (a, b) { return function () { return a(b.apply(this, arguments)); }; }) : function (x) { return x; }; }
+  // NgRx without the app turning Redux DevTools on: the @ngrx/store classes are found among the modules webpack loaded (the one that exports '@ngrx/store/init'), and their own
+  // State.next (the state after each action) and ScannedActionsSubject.next (the action that produced it) are observed. Nothing is dispatched. One scan per 5 s, only when the panel asks.
+  // shortcut: needs a webpack build (Angular CLI with webpack, as Ionic/Angular apps use); a build without a webpack module registry has no store to find here, and the Redux DevTools path above still works.
+  var found = [], scannedAt = 0, latestState;
+  function adopt(exports) {
+    var State = exports.State, Scanned = exports.ScannedActionsSubject;
+    if (!State || !Scanned || !State.prototype || !Scanned.prototype || found.indexOf(State) >= 0) return;
+    found.push(State);
+    var id = 'ngrx' + found.length, stateNext = State.prototype.next, scannedNext = Scanned.prototype.next;
+    instances[id] = { name: 'NgRx' };
+    State.prototype.next = function (value) { latestState = value; return stateNext.apply(this, arguments); };
+    Scanned.prototype.next = function (action) {
+      try { if (action && action.type === exports.INIT) record(id, 'INIT', null, latestState); else record(id, 'ACTION', action, latestState); } catch (e) {}
+      return scannedNext.apply(this, arguments);
+    };
+  }
+  function scan() {
+    var now = Date.now();
+    if (now - scannedAt < 5000) return;
+    scannedAt = now;
+    Object.keys(window).forEach(function (key) {
+      var chunks = window[key], require;
+      if (!/^webpackChunk/.test(key) || !Array.isArray(chunks)) return;
+      try { chunks.push([[Symbol('runner')], {}, function (r) { require = r; }]); } catch (e) { return; }
+      var cache = require && require.c;
+      if (!cache) return;
+      Object.keys(cache).forEach(function (id) { try { var exports = cache[id] && cache[id].exports; if (exports && exports.INIT === '@ngrx/store/init') adopt(exports); } catch (e) {} });
+    });
+  }
+  setTimeout(scan, 2000);
   window.__runnerStore = {
-    info: function () { return { seen: seq > 0, instances: instances, last: seq }; },
+    info: function () { scan(); return { seen: seq > 0, instances: instances, last: seq }; },
     actions: function (since) { return log.filter(function (entry) { return entry.n > since; }).map(function (entry) { return { n: entry.n, id: entry.id, t: entry.t, type: entry.type, action: show(entry.action, 0, []) }; }); },
     state: function (n) { var found = log.filter(function (entry) { return entry.n === n; })[0]; return found ? show(found.state, 0, []) : undefined; },
   };

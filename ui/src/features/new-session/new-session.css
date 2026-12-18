@@ -69,19 +69,13 @@
 .new-session .check-line { display: flex; align-items: center; gap: var(--space-2); }
 .new-session .link-rows .hint { margin: 0; }
 .new-session .link-rows { max-width: 560px; }
-.link-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); row-gap: var(--space-2); padding: var(--space-2) 0; }
+.link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 14rem); align-items: center; column-gap: var(--space-3); row-gap: var(--space-2); padding: var(--space-2) 0; }
 .link-row .link-source, .link-version { grid-column: 1 / -1; }
-.link-toggle { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-sm); }
+.link-choice { width: 14rem; max-width: 100%; height: var(--control-sm, 28px); font-size: var(--font-sm); }
 .link-name { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .link-status { color: var(--muted); font-size: var(--font-sm); }
 .link-fact { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .link-version .ref-picker-input input { text-overflow: ellipsis; }
-.switch { position: relative; width: 34px; height: 20px; padding: 0; border: 1px solid var(--field-border); border-radius: 999px; background: var(--surface); cursor: pointer; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
-.switch[aria-checked="true"], .switch[aria-checked="true"]:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
-.switch[aria-checked="true"]::after { transform: translateX(14px); background: var(--surface); }
-.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.switch:disabled { cursor: not-allowed; opacity: 0.5; }
 .install-file[data-over="true"] { outline: 2px dashed var(--accent); outline-offset: var(--space-2); border-radius: var(--radius-md); }
 .install-file .actions { margin-top: 0; }
 .install-file .field { max-width: 420px; }

@@ -40,7 +40,7 @@ Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar
 5. Em **Sessões**, acompanhe **Build**. Resultado esperado: o Runner prepara o CocoaPods, compila, liga o simulador se preciso e abre o app. A primeira compilação é a mais demorada; na seguinte, o log diz "App nativo igual ao da sessão anterior: reaproveitado", a menos que o código nativo tenha mudado.
 6. Para um iPhone de verdade, conecte o aparelho por cabo, desbloqueie-o e toque em **Confiar** se ele perguntar. Resultado esperado: o aparelho aparece em **Aparelho** e, ao iniciar, o Runner compila, instala e abre o app.
 
-Para ver o Simulador numa janela própria, abra a sessão e clique em **Abrir fora do Runner**, ao lado de **Capturar** e **Gravar**. Resultado esperado: o app Simulator abre nesse aparelho, sem reiniciar nada, e a imagem continua no Runner.
+Para ver o Simulador numa janela própria, abra a sessão e clique em **Abrir fora do Runner**, entre as teclas do aparelho. Resultado esperado: o app Simulator abre nesse aparelho, sem reiniciar nada, e a imagem continua no Runner.
 
 ### Exemplo real
 

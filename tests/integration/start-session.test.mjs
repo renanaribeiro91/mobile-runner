@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createSessionCoordinator, computeSessionPlanDigest, failureMessage } from '../../src/application/start-session.mjs';
+import { createSessionCoordinator, computeSessionPlanDigest, failureMessage, STOPPED_BY_YOU } from '../../src/application/start-session.mjs';
+import { chooseDeviceHost } from '../../src/infrastructure/network/device-host.mjs';
+import { isPackagedPhone } from '../../src/infrastructure/packaged-phones.mjs';
 import { RunnerError } from '../../src/domain/errors.mjs';
 import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../src/application/session.mjs';
 import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
@@ -684,6 +686,31 @@ test('projeto ligado que não roda: inicia uma vez para vários apps ao mesmo te
   const warning = (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'failing'), sessionId: 'failing', reader: true }).query({ channel: 'runner' })).find(event => event.code === 'LINKED_PROVIDER_FAILED');
   assert.equal(warning?.severity, 'warn');
   assert.match(warning.message, /Não foi possível iniciar .*first.*, que este app usa: A porta .* ocupada.* O app segue com .*first.* publicado/);
+  assert.equal((await stateOf(context.root, 'failing')).links[0].fallbackReason, 'failed');
+  await host.stop();
+});
+
+test('projeto ligado parado antes de ficar pronto: o vínculo existe desde o início e o log diz que foi parado, nunca "veja as linhas anteriores"', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  for (const old of await listSessions(context.root)) if (old.repositoryId === provider.repositoryId && old.state === 'RUNNING') await writeFile(path.join(context.root, 'sessions', old.id, 'session.json'), JSON.stringify({ ...old, state: 'STOPPED' }));
+  let stopProvider;
+  const startLinked = async () => ({ id: 'provider', ready: new Promise((_, reject) => { stopProvider = () => reject(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })); }) });
+  const linked = { ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  const starting = coordinator.start(linked, { planDigest: digest, id: 'stopped-host' });
+  let early;
+  for (let attempt = 0; attempt < 300 && !early?.length; attempt++) { await new Promise(resolve => setTimeout(resolve, 50)); early = (await stateOf(context.root, 'stopped-host').catch(() => ({}))).links; }
+  assert.deepEqual(early.map(link => [link.sessionId, link.source ?? 'local']), [['provider', 'local']], 'quem usa o projeto é conhecido enquanto ele ainda inicia');
+  stopProvider();
+  const host = await starting;
+  assert.equal(host.state, 'RUNNING');
+  const link = (await stateOf(context.root, 'stopped-host')).links[0];
+  assert.deepEqual([link.source, link.fallbackReason], ['published', 'stopped']);
+  const warning = (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'stopped-host'), sessionId: 'stopped-host', reader: true }).query({ channel: 'runner' })).find(event => event.code === 'LINKED_PROVIDER_FAILED');
+  assert.match(warning.message, /foi parado antes de ficar pronto\. O app segue com .*first.* publicado/);
+  assert.doesNotMatch(warning.message, /linhas anteriores/);
   await host.stop();
 });
 
@@ -970,6 +997,38 @@ test('página do app perdida com o app aberto vira "A página do app parou" depo
   await started.stop();
 });
 
+// An app a session installed depends on the Runner: it leaves the device when the session stops, except what the person did not allow to erase.
+const removalRun = async (t, id, launched) => {
+  const removed = [];
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => launched, screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {},
+      uninstallApp: async (...args) => { removed.push(args.slice(0, 3)); return true; } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, observeApp: () => ({ stop: async () => {} }), planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id });
+  await started.stop();
+  const logs = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', id), sessionId: id, reader: true }).query({ channel: 'runner' });
+  return { removed, logs };
+};
+
+test('ao parar, o app que a sessão instalou sai do aparelho e o log diz isso', async t => {
+  const { removed, logs } = await removalRun(t, 'removal', { pid: 1 });
+  assert.deepEqual(removed, [['android', 'emulator-5554', 'br.com.exemplo.app']]);
+  assert.match(logs.find(event => event.code === 'APP_REMOVED').message, /O app foi removido de Emulador/);
+});
+
+test('o app de loja que a pessoa não deixou apagar fica no aparelho ao parar', async t => {
+  const { removed, logs } = await removalRun(t, 'kept', { pid: 1, kept: 'store' });
+  assert.deepEqual(removed, []);
+  assert.equal(logs.some(event => event.code === 'APP_REMOVED'), false);
+});
+
 test('boot só é dado como falho quando a captura da tela fica em branco; erro de console do boot, sozinho, não avisa nada', async t => {
   const png = size => { const bytes = Buffer.alloc(size); bytes.writeUInt32BE(1080, 16); bytes.writeUInt32BE(2400, 20); return bytes; };
   const run = async (name, frame, console) => {
@@ -1035,8 +1094,8 @@ test('Testar uma branch sem servidor web no ambiente: o app abre completo e só 
   const config = JSON.parse(await readFile(path.join(embedded.work, 'android/app/src/main/assets/capacitor.config.json'), 'utf8'));
   assert.equal(config.server, undefined, 'o app continua empacotado, sem server.url');
   const appUrl = /post\('(http:\/\/[^']+)'/.exec(embedded.script)?.[1];
-  assert.match(appUrl, /^http:\/\/10\.0\.2\.2:\d+\/__runner\/observe\//, 'o emulador alcança o Mac pelo apelido dele');
-  const url = appUrl.replace('10.0.2.2', '127.0.0.1');
+  assert.match(appUrl, /^http:\/\/127\.0\.0\.1:\d+\/__runner\/observe\//, 'o emulador alcança o Mac pelo adb reverse, em endereço seguro');
+  const url = appUrl;
   assert.equal((await fetch(url.replace(/\/[^/]+$/, '/errado'), { method: 'POST', body: '{}' })).status, 404);
   const sent = await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ events: [{ kind: 'console', level: 'log', text: 'olá do app' }] }) });
   assert.equal(sent.status, 204);
@@ -1200,7 +1259,7 @@ test('Testar uma branch no celular: parar no meio do build fecha a rota e o serv
 test('Testar uma branch no celular: parar fecha a rota; sem o Runner o app não encontra mais as telas', async t => {
   const { begin, built } = await testingOnPhone(t, 'android');
   const started = await begin('main', 'testing-closed');
-  const url = built[0].server.url.replace('10.0.2.2', '127.0.0.1');
+  const url = built[0].server.url;
   await started.stop();
   await assert.rejects(fetch(url), 'o app avisa que perdeu o Runner: a rota não responde mais');
 });
@@ -1615,6 +1674,18 @@ const switchSetup = async (t, extra = {}) => {
     sourceOf: async project => (await stateOf(context.root, HOST)).links.find(link => link.repositoryId === project.repositoryId).source };
 };
 
+test('parar o projeto sabendo: o vínculo guarda "parado por você" e some quando a pessoa volta para o seu código', async t => {
+  const it = await switchSetup(t);
+  await assert.rejects(it.coordinator.relink(HOST, it.first.repositoryId, 'published', 'qualquer'), { code: 'ARGUMENT_INVALID' });
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'published', 'stopped-by-you');
+  const reasonOf = async project => (await stateOf(it.context.root, HOST)).links.find(link => link.repositoryId === project.repositoryId).fallbackReason;
+  assert.equal(await reasonOf(it.first), 'stopped-by-you');
+  assert.equal(await reasonOf(it.second), undefined);
+  await it.coordinator.relink(HOST, it.first.repositoryId, 'local');
+  assert.equal(await reasonOf(it.first), undefined);
+  await it.coordinator.stopAll();
+});
+
 test('trocar a ligação: só o servidor do app reinicia, na mesma sessão e porta, sem a variável do publicado, e voltar traz o código do projeto de volta', async t => {
   const it = await switchSetup(t);
   assert.equal(it.seen.length, 1);
@@ -1989,4 +2060,180 @@ test('parar a sessão encerra a conferência de tela em segundo plano sem aviso 
   await started.stop();
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal((await runnerEvents(context, 'screen-stop')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'), false);
+});
+
+
+for (const [name, id] of [['emulador', 'emulator-5554'], ['cabo USB', 'R58M12345AB'], ['depuração sem fio', '192.168.0.9:5555'], ['depuração sem fio pelo nome', 'adb-R58M12345AB-x1y2z3._adb-tls-connect._tcp']]) {
+  for (const vpn of [false, true]) {
+    test(`Android por ${name}${vpn ? ' com VPN' : ''}: o app abre em endereço de loopback pelo adb reverse, e parar desfaz a rota`, async t => {
+      const reversed = [], undone = [], asked = [];
+      const device = { id, name: 'Android' };
+      const { begin, built } = await testingOnPhone(t, 'android', {
+        deviceExtra: { ensureTarget: async () => device, listTargets: async () => [device], reversePort: async (serial, port) => { reversed.push(`${serial}:${port}`); return async () => { undone.push(`${serial}:${port}`); }; } },
+        extra: { deviceHost: async options => { asked.push(options); return chooseDeviceHost({ ...options, tunnel: async () => vpn }); } },
+      });
+      const started = await begin('main', 'android-loopback');
+      const { port } = new URL(built[0].server.url);
+      assert.equal(new URL(built[0].server.url).hostname, '127.0.0.1', 'um contexto seguro para o WebView, sem 10.0.2.2 nem endereço da rede');
+      assert.deepEqual(reversed, [`${id}:${port}`]);
+      assert.ok(asked.length && asked.every(options => options.usb === true), 'o Android nunca olha a rede do Mac');
+      await started.stop();
+      assert.deepEqual(undone, [`${id}:${port}`], 'a rota some com a sessão');
+    });
+  }
+}
+
+const phone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+const insecurePage = { kind: 'location', url: 'http://192.168.0.10:41000/', secure: false };
+const cryptoError = { kind: 'console', level: 'error', text: "TypeError: undefined is not an object (evaluating 'crypto.subtle.importKey')" };
+const eventually = async check => { for (let i = 0; i < 300 && !check(); i++) await new Promise(resolve => setTimeout(resolve, 10)); };
+const quiet = () => new Promise(resolve => setTimeout(resolve, 150));
+const runnerCodes = async (context, id) => (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', id), sessionId: id, reader: true }).query({ channel: 'runner' })).map(event => event.code);
+
+async function insecureIphone(t, { device = phone, deviceExtra = {} } = {}) {
+  const restarted = [];
+  const holder = { device };
+  const setup = await testingOnPhone(t, 'ios', {
+    builder: async ({ work }) => { await mkdir(path.join(work, 'ios/App/App/public'), { recursive: true }); await writeFile(path.join(work, 'ios/App/App/public/index.html'), '<html><head></head><body></body></html>'); },
+    deviceExtra: { ensureTarget: async () => holder.device, listTargets: async () => [holder.device], ...deviceExtra },
+    extra: { deviceHost: async () => ({ kind: 'ipv4', host: '192.168.0.10', bind: '127.0.0.1' }), hostResolves: async () => true,
+      startLinked: async given => { restarted.push(given); return { id: 'next', ready: Promise.resolve() }; } },
+  });
+  return { ...setup, restarted, holder };
+}
+
+test('iPhone de verdade: contexto inseguro com erro de WebCrypto refaz a sessão empacotada, e a próxima no mesmo aparelho já começa assim', async t => {
+  const { context, coordinator, begin, built, restarted } = await insecureIphone(t);
+  const first = await begin('main', 'secure-a');
+  assert.match(built[0].server.url, /^http:\/\/192\.168\.0\.10:/, 'a primeira sessão usa o endereço do Mac');
+  await coordinator.recordObserved('secure-a', [insecurePage, cryptoError]);
+  await eventually(() => restarted.length);
+  assert.equal(restarted.length, 1);
+  assert.deepEqual([restarted[0].platform, restarted[0].ref, restarted[0].repositoryId], ['ios', 'main', ID], 'a sessão é refeita com as mesmas escolhas');
+  await eventually(() => coordinator.get('secure-a').state === 'STOPPED');
+  assert.equal(coordinator.get('secure-a').state, 'STOPPED');
+  assert.ok(await isPackagedPhone(context.root, ID, phone.id), 'guardado por projeto e aparelho');
+  assert.ok((await runnerCodes(context, 'secure-a')).includes('APP_NEEDS_SECURE_ORIGIN'), 'a linha diz o que aconteceu');
+  assert.ok(!(await runnerCodes(context, 'secure-a')).includes('SESSION_STOPPED_BY_USER'), 'não foi a pessoa que parou');
+  const second = await begin('main', 'secure-b');
+  assert.equal(second.state, 'RUNNING');
+  assert.equal(built.length, 2);
+  assert.equal(built[1].server, undefined, 'o app abre empacotado, na origem segura dele');
+  assert.equal(second.live, undefined, 'sem recarga automática');
+  assert.ok((await runnerCodes(context, 'secure-b')).includes('APP_NEEDS_SECURE_ORIGIN'));
+  await second.stop(); await first.stop().catch(() => {});
+  assert.equal(restarted.length, 1, 'a sessão empacotada não dispara outra troca');
+});
+
+test('iPhone de verdade: o erro durante a splash, antes da sessão ficar pronta, também refaz a sessão', async t => {
+  let handle;
+  const { coordinator, begin, restarted } = await insecureIphone(t, { deviceExtra: { installAndLaunch: async () => { await handle.recordObserved('secure-splash', [insecurePage, cryptoError]); await eventually(() => restarted.length); return { pid: 1 }; } } });
+  handle = coordinator;
+  await begin('main', 'secure-splash').catch(() => {});
+  await eventually(() => restarted.length);
+  assert.equal(restarted.length, 1);
+  await eventually(() => ['STOPPED', 'FAILED'].includes(coordinator.get('secure-splash').state));
+  assert.equal(coordinator.get('secure-splash').state, 'STOPPED');
+});
+
+test('iPhone de verdade: o erro duas vezes e depois do login troca uma vez só', async t => {
+  const { coordinator, begin, restarted } = await insecureIphone(t);
+  await begin('main', 'secure-twice');
+  await coordinator.recordObserved('secure-twice', [insecurePage]);
+  await new Promise(resolve => setTimeout(resolve, 60));
+  await Promise.all([coordinator.recordObserved('secure-twice', [cryptoError, cryptoError]), coordinator.recordObserved('secure-twice', [cryptoError])]);
+  await eventually(() => restarted.length);
+  await quiet();
+  assert.equal(restarted.length, 1);
+});
+
+test('iPhone de verdade: sem falso positivo, contexto inseguro sem o erro, ou o erro sem contexto inseguro, não mudam nada', async t => {
+  const { context, coordinator, begin, built, restarted } = await insecureIphone(t);
+  const started = await begin('main', 'secure-none');
+  await coordinator.recordObserved('secure-none', [{ kind: 'console', level: 'error', text: 'TypeError: x is not a function' }, { kind: 'console', level: 'error', text: 'A sutil diferença entre os números' }]);
+  await coordinator.recordObserved('secure-none', [insecurePage, { kind: 'console', level: 'error', text: 'Falha ao carregar o perfil' }, { kind: 'console', level: 'log', text: 'crypto.subtle depende de HTTPS' }]);
+  await coordinator.recordObserved('secure-none', [{ ...insecurePage, secure: true }, cryptoError]);
+  await quiet();
+  assert.equal(restarted.length, 0);
+  assert.equal(coordinator.get('secure-none').state, 'RUNNING');
+  assert.equal(await isPackagedPhone(context.root, ID, phone.id), false);
+  assert.equal(built.length, 1);
+  await started.stop();
+});
+
+test('iPhone de verdade: a pessoa parando durante a troca cancela a troca, e outro iPhone que não teve o problema segue no Live Reload', async t => {
+  const { context, coordinator, begin, built, restarted, holder } = await insecureIphone(t);
+  const first = await begin('main', 'secure-stop');
+  await coordinator.recordObserved('secure-stop', [insecurePage]);
+  await coordinator.recordObserved('secure-stop', [cryptoError]);
+  const stopped = coordinator.stop('secure-stop');
+  await stopped;
+  await quiet();
+  assert.equal(restarted.length, 0, 'quem parou foi a pessoa: nada é refeito');
+  holder.device = { ...phone, id: 'iphone:00008110-FFFFFFFFFFFF', name: 'Outro iPhone' };
+  const other = await begin('main', 'secure-other');
+  assert.match(built.at(-1).server.url, /^http:\/\/192\.168\.0\.10:/, 'outro aparelho, outra história: continua no endereço do Mac');
+  assert.equal(await isPackagedPhone(context.root, ID, holder.device.id), false);
+  await other.stop(); await first.stop().catch(() => {});
+});
+
+test('iPhone de verdade: se refazer a sessão falha, o log diz a causa e a sessão não fica em laço', async t => {
+  const { context, coordinator, begin, restarted } = await insecureIphone(t);
+  const started = await begin('main', 'secure-fail');
+  await coordinator.recordObserved('secure-fail', [insecurePage, cryptoError]);
+  await eventually(() => restarted.length);
+  assert.equal(restarted.length, 1);
+  await eventually(() => coordinator.get('secure-fail').state === 'STOPPED');
+  await started.stop().catch(() => {});
+  assert.ok(!(await runnerCodes(context, 'secure-fail')).includes('APP_PACKAGED_RESTART_FAILED'));
+});
+
+test('projeto ligado parado pela pessoa enquanto o app ainda inicia: o app registra "parado por você", não o aviso de topo', async t => {
+  const seen = [];
+  const context = await setup(t, { contract: { requires: [{ name: 'remote:first', variable: 'FIRST_URL' }] }, adapter: settleAdapter(seen) });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  for (const old of await listSessions(context.root)) if (old.repositoryId === provider.repositoryId && old.state === 'RUNNING') await writeFile(path.join(context.root, 'sessions', old.id, 'session.json'), JSON.stringify({ ...old, state: 'STOPPED' }));
+  let stopProvider;
+  const startLinked = async () => ({ id: 'provider', ready: new Promise((_, reject) => { stopProvider = () => reject(new DOMException(STOPPED_BY_YOU, 'AbortError')); }) });
+  const linked = { ...intent, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const { digest, coordinator } = linkedCoordinator(context, linked, { startLinked });
+  const starting = coordinator.start(linked, { planDigest: digest, id: 'by-you-host' });
+  let early;
+  for (let attempt = 0; attempt < 300 && !early?.length; attempt++) { await new Promise(resolve => setTimeout(resolve, 50)); early = (await stateOf(context.root, 'by-you-host').catch(() => ({}))).links; }
+  stopProvider();
+  const host = await starting;
+  const link = (await stateOf(context.root, 'by-you-host')).links[0];
+  assert.deepEqual([link.source, link.fallbackReason], ['published', 'stopped-by-you']);
+  await host.stop();
+});
+
+// An app a failed start left on the device goes like the one a stop removes: not an Install, not what the person kept, not what another live session runs.
+const failedAfterInstall = async (t, id, { launched = { pid: 1 } } = {}) => {
+  const removed = [];
+  const context = await nativeLive(t, {
+    nativeBuilder: async () => ({}),
+    artifactCollector: async () => ({ file: '/fixture/app.apk', kind: 'apk', sha256: 'a'.repeat(64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+      installAndLaunch: async () => launched, screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => false, terminateApp: async () => {},
+      uninstallApp: async (...args) => { removed.push(args.slice(0, 3)); return true; } },
+  });
+  const branch = { ...intent, platform: 'android' };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, observeApp: () => ({ stop: async () => {} }), planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  await assert.rejects(coordinator.start(branch, { planDigest: digest, id }), { code: 'APP_CRASHED' });
+  const logs = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', id), sessionId: id, reader: true }).query({ channel: 'runner' });
+  return { removed, logs, coordinator };
+};
+
+test('sessão que falha na partida depois de instalar tira o app do aparelho, como o parar', async t => {
+  const { removed, logs } = await failedAfterInstall(t, 'failed-removal');
+  assert.deepEqual(removed, [['android', 'emulator-5554', 'br.com.exemplo.app']]);
+  assert.match(logs.find(event => event.code === 'APP_REMOVED').message, /O app foi removido de Emulador/);
+});
+
+test('sessão que falha na partida mantém o app que a pessoa não deixou apagar', async t => {
+  const { removed, logs } = await failedAfterInstall(t, 'failed-kept', { launched: { pid: 1, kept: 'store' } });
+  assert.deepEqual(removed, []);
+  assert.equal(logs.some(event => event.code === 'APP_REMOVED'), false);
 });

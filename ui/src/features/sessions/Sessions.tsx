@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../confirm';
 import { SelectionBar } from './SelectionBar';
 import { installCodeParts, kindLabel, sessionCodeParts } from '../../../../src/domain/version-label.mjs';
 import { DeviceScreen, type DeviceControls } from './DeviceScreen';
+import { LinkedProjects, type LinkView } from './LinkedProjects';
 import { ControlStatus } from './ControlStatus';
 import { DeviceLostNotice } from './DeviceLostNotice';
 import { PageStoppedNotice } from './PageStoppedNotice';
@@ -26,6 +27,7 @@ import { statusOf, terminalStates } from './status';
 import { isUncertain } from '../../../../src/domain/session-states.mjs';
 import { InstallWorkspace } from './InstallWorkspace';
 import { ALL, KindTag, SpaceBar } from './SpaceBar';
+import { StopAlso, stopLabel } from './StopAlso';
 import { SessionFacts, platformName, spoken, type RowView } from './SessionFacts';
 import { installStatus, isActive, reloadInstalls, removeInstalls, useInstalls, type InstallOperation } from '../installs';
 import { watchLogs } from './watch-logs';
@@ -66,7 +68,7 @@ type Session = {
   emulator?: boolean;
   simulator?: boolean;
   artifact?: { name: string; kind: string; sha256: string; bytes: number; appId: string | null; signature: string };
-  links?: { repositoryId: string; sessionId: string; startedHere: boolean; state: string; source?: 'local' | 'published'; sourceMode?: string; ref?: string }[];
+  links?: { repositoryId: string; sessionId: string; startedHere: boolean; state: string; source?: 'local' | 'published'; fallbackReason?: 'stopped' | 'stopped-by-you' | 'failed'; sourceMode?: string; ref?: string }[];
   usedBy?: { id: string; repositoryId: string }[];
   unused?: boolean;
 };
@@ -223,6 +225,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
 
   const [confirmStop, setConfirmStop] = useState<{ id: string; label: string; recording: boolean; shared: boolean } | null>(null);
   const [alsoStop, setAlsoStop] = useState<ReadonlySet<string>>(new Set());
+  const [alsoHosts, setAlsoHosts] = useState<ReadonlySet<string>>(new Set());
   const [relinking, setRelinking] = useState<ReadonlySet<string>>(new Set());
   const [confirmSwitch, setConfirmSwitch] = useState<{ sessionId: string; repositoryId: string; label: string; source: 'local' | 'published' } | null>(null);
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
@@ -257,22 +260,32 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     await refresh();
   }
   // One switch per link at a time: the second click on the same link is ignored while the server restarts.
-  async function relink(sessionId: string, repositoryId: string, source: 'local' | 'published' = 'local') {
+  async function relink(sessionId: string, repositoryId: string, source: 'local' | 'published' = 'local', reason?: 'stopped-by-you') {
     const key = `${sessionId}|${repositoryId}`;
     if (relinking.has(key)) return false;
     setStopFailure(null); setRelinking(current => new Set(current).add(key));
-    try { await window.runner.invoke('session.relink', { sessionId, repositoryId, source }); await refresh(); return true; }
+    try { await window.runner.invoke('session.relink', { sessionId, repositoryId, source, ...(reason ? { reason } : {}) }); await refresh(); return true; }
     catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: explain(error) }); return false; }
     finally { if (mounted.current) setRelinking(current => { const next = new Set(current); next.delete(key); return next; }); }
   }
-  // The provider's own session stops after every app that used it already runs on the published address.
-  async function stopAndPublish(providerId: string, also: string[]) {
-    const hosts = (sessions.find(item => item.id === providerId)?.usedBy ?? []).flatMap(user => {
-      const link = sessions.find(item => item.id === user.id)?.links?.find(item => item.sessionId === providerId);
-      return link ? [{ sessionId: user.id, repositoryId: link.repositoryId }] : [];
+  // The apps of a project that is about to stop, except the ones stopping too, move to its published address first (the person stopped it knowing it).
+  async function publishUsers(providerId: string, except: string[]) {
+    const staying = (sessions.find(item => item.id === providerId)?.usedBy ?? []).filter(user => !except.includes(user.id)).flatMap(user => {
+      const host = sessions.find(item => item.id === user.id);
+      const link = host?.links?.find(item => item.sessionId === providerId);
+      return host && link && ['RUNNING', 'APP_READY'].includes(host.state) ? [{ sessionId: user.id, repositoryId: link.repositoryId }] : [];
     });
-    const switched = await Promise.all(hosts.map(host => relink(host.sessionId, host.repositoryId, 'published')));
-    if (switched.every(Boolean)) await stop(providerId, also);
+    return (await Promise.all(staying.map(host => relink(host.sessionId, host.repositoryId, 'published', 'stopped-by-you')))).every(Boolean);
+  }
+  // One confirmation for both directions: the apps that use the session and the projects it uses, each stopped only when chosen.
+  async function stopChosen(target: string, links: { sessionId: string; others: string[] }[], hosts: string[]) {
+    const exclusive = links.filter(link => alsoStop.has(link.sessionId) && !link.others.length).map(link => link.sessionId);
+    const shared = links.filter(link => alsoStop.has(link.sessionId) && link.others.length).map(link => link.sessionId);
+    for (const provider of shared) if (!await publishUsers(provider, [target])) return;
+    if (!await publishUsers(target, hosts)) return;
+    await Promise.all(hosts.map(id => stop(id)));
+    await stop(target, exclusive);
+    for (const provider of shared) await stop(provider);
   }
   async function stop(sessionId: string, also: string[] = []) {
     if (stoppingIds.has(sessionId)) return;
@@ -328,18 +341,23 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     return users;
   }, [sessions]);
   const linksOf = (session: Session) => (session.links ?? []).map(link => ({ ...link, label: projectName(link.repositoryId), alive: !terminalStates.has(link.state),
-    others: (usersOf.get(link.sessionId) ?? []).filter(other => other.id !== session.id).map(nameOf) }));
-  // Stopping asks only when it takes something else down: another session that uses it, a recording, a LAN share. Otherwise it stops at once; the logs stay and "Iniciar novamente" brings it back.
+    others: (usersOf.get(link.sessionId) ?? []).filter(other => other.id !== session.id).map(nameOf),
+    othersText: (usersOf.get(link.sessionId) ?? []).filter(other => other.id !== session.id).map(other => `${nameOf(other)} (${platformName(other.platform ?? '')})`) }));
+  // Stopping asks only when there is a real choice: another session that uses it, a recording, a LAN share, a linked project another app also uses. Otherwise it stops at once; the logs stay and "Iniciar novamente" brings it back.
   const askStop = (session: Session, { recording = false } = {}) => {
     const also = linksOf(session).filter(link => link.alive && link.startedHere && !link.others.length).map(link => link.sessionId);
     const shared = isSharing(session.id);
-    if (!session.usedBy?.length && !recording && !shared) { void stop(session.id, also); return; }
-    setAlsoStop(new Set(also));
+    const sharedProvider = linksOf(session).some(link => link.alive && link.others.length);
+    if (!session.usedBy?.length && !recording && !shared && !sharedProvider) { void stop(session.id, also); return; }
+    setAlsoStop(new Set(also)); setAlsoHosts(new Set());
     setConfirmStop({ id: session.id, label: nameOf(session), recording, shared });
   };
   const namesText = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] ?? '';
-  const stoppingUsers = (sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => projectName(user.repositoryId));
-  const usersText = namesText(stoppingUsers);
+  const stoppingUsers = (sessions.find(session => session.id === confirmStop?.id)?.usedBy ?? []).map(user => {
+    const host = sessions.find(session => session.id === user.id);
+    return { id: user.id, text: [projectName(user.repositoryId), host ? platformName(host.platform ?? '') : '', host?.device].filter(Boolean).join(' · ') };
+  });
+  const stopCount = 1 + alsoStop.size + alsoHosts.size;
   const stageOf = (session: Session) => session.stage ? session.stageName ?? stageLabel(session.repositoryId ? stagesById[session.repositoryId] : undefined, session.stage) : '';
   const relationOf = (session: Session) => [(session.links?.length ? `Ligado a ${session.links.map(link => `${projectName(link.repositoryId)} (${link.source === 'published' ? 'publicado' : link.sourceMode === 'ref' && link.ref ? link.ref : 'local'})`).join(', ')}` : ''),
     (session.usedBy?.length ? `Usado por ${session.usedBy.map(user => projectName(user.repositoryId)).join(', ')}` : session.unused ? 'Sem app usando' : '')].filter(Boolean).join(' · ');
@@ -415,19 +433,18 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
         ? <p>O app vai recarregar com {confirmSwitch.label} publicado (cerca de 1 min, sem reinstalar no aparelho). A sessão de {confirmSwitch.label} continua rodando; pare-a se não for mais usar.</p>
         : <p>O app vai recarregar com o seu código de {confirmSwitch?.label} (cerca de 1 min, sem reinstalar no aparelho). Se a sessão de {confirmSwitch?.label} estiver parada, ela inicia de novo.</p>}
     </ConfirmDialog>
-    <ConfirmDialog open={!!confirmStop} title={`Parar ${confirmStop?.label ?? ''}?`} confirmLabel={stoppingUsers.length ? `Parar e usar ${confirmStop?.label} publicado` : 'Parar'} onCancel={() => setConfirmStop(null)}
-      alternative={stoppingUsers.length ? { label: 'Só parar', onClick: () => { const target = confirmStop; setConfirmStop(null); if (target) void stop(target.id, [...alsoStop]); } } : undefined}
-      onConfirm={() => { const target = confirmStop; setConfirmStop(null); if (!target) return; if (stoppingUsers.length) void stopAndPublish(target.id, [...alsoStop]); else void stop(target.id, [...alsoStop]); }}>
+    <ConfirmDialog open={!!confirmStop} title={`Parar ${confirmStop?.label ?? ''}?`} confirmLabel={stopLabel(confirmStop?.label ?? '', stopCount)} onCancel={() => setConfirmStop(null)}
+      onConfirm={() => { const target = confirmStop; setConfirmStop(null); const session = sessions.find(item => item.id === target?.id); if (target && session) void stopChosen(target.id, linksOf(session).filter(link => link.alive), [...alsoHosts]); }}>
       <p>{confirmStop?.label}: {stopEffect(sessions.find(session => session.id === confirmStop?.id))}</p>
       {stoppingUsers.length > 0 && <>
-        <p>{usersText} {stoppingUsers.length > 1 ? 'estão usando' : 'está usando'} {confirmStop?.label} desta sessão. Escolha como {stoppingUsers.length > 1 ? 'eles continuam' : 'ele continua'}.</p>
-        <p className="hint">Parar e usar {confirmStop?.label} publicado: {usersText} {stoppingUsers.length > 1 ? 'passam' : 'passa'} a usar a versão publicada, e o app recarrega sem reinstalar no aparelho.</p>
-        <p className="hint">Só parar: {usersText} {stoppingUsers.length > 1 ? 'ficam' : 'fica'} sem {confirmStop?.label} até você rodá-lo de novo.</p></>}
+        <p>Usado por {stoppingUsers.length} {stoppingUsers.length > 1 ? 'apps' : 'app'}. {stoppingUsers.length > 1 ? 'Eles seguem rodando' : 'Ele segue rodando'} com o endereço publicado.</p>
+        <StopAlso legend="Parar também" testId="stop-hosts" items={stoppingUsers} checked={alsoHosts} onToggle={(id, on) => setAlsoHosts(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; })} /></>}
       {confirmStop?.recording && <p className="hint">A gravação em andamento termina e é salva.</p>}
       {confirmStop?.shared && <p className="hint">O compartilhamento na rede local é encerrado.</p>}
-      {(() => { const target = sessions.find(session => session.id === confirmStop?.id); return target ? linksOf(target).filter(link => link.alive).map(link => link.others.length
-        ? <p key={link.sessionId} className="hint">{link.label} continua: usado por {link.others.join(', ')}.</p>
-        : <label key={link.sessionId} className="check-line"><input type="checkbox" checked={alsoStop.has(link.sessionId)} onChange={event => setAlsoStop(current => { const next = new Set(current); if (event.target.checked) next.add(link.sessionId); else next.delete(link.sessionId); return next; })} /><span>Parar também {link.label}</span></label>) : null; })()}
+      {(() => { const target = sessions.find(session => session.id === confirmStop?.id); const alive = target ? linksOf(target).filter(link => link.alive) : [];
+        return <><StopAlso legend="Parar também" testId="stop-providers" checked={alsoStop} onToggle={(id, on) => setAlsoStop(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; })}
+          items={alive.map(link => ({ id: link.sessionId, text: link.label, ...(link.others.length ? { note: `Também usado por ${link.othersText.join(', ')}` } : {}) }))} />
+          {alive.filter(link => link.others.length && alsoStop.has(link.sessionId)).map(link => <p key={link.sessionId} className="hint">{namesText(link.othersText)} {link.others.length > 1 ? 'passam' : 'passa'} a usar o endereço publicado de {link.label}.</p>)}</>; })()}
     </ConfirmDialog>
   </section></PollHealthSlot>;
 }
@@ -458,7 +475,7 @@ function Duration({ row, live }: { row: Pick<RowView, 'createdAt' | 'updatedAt' 
 }
 
 /** The list read again is the same list: what a row shows changes only with these fields. */
-const versionOf = (session: Session) => [session.id, session.state, session.updatedAt, session.appStatus, session.readiness, session.links?.map(link => `${link.state}${link.source ?? ''}`).join(), session.usedBy?.length, session.unused].join('|');
+const versionOf = (session: Session) => [session.id, session.state, session.updatedAt, session.appStatus, session.readiness, session.links?.map(link => `${link.state}${link.source ?? ''}${link.fallbackReason ?? ''}`).join(), session.usedBy?.length, session.unused].join('|');
 const unchanged = (before: Session[], after: Session[]) => before.length === after.length && before.every((session, at) => versionOf(session) === versionOf(after[at]));
 const HISTORY_PAGE = 50;
 const when = (at?: string) => at ? new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
@@ -563,7 +580,7 @@ const SessionRow = memo(function SessionRow({ row, live = false, selectedId, set
   && Object.entries(before.row).every(([key, value]) => key === 'status' ? after.row.status[0] === before.row.status[0] && after.row.status[1] === before.row.status[1] : value === after.row[key as keyof RowView]));
 
 type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; session: Session; label: string; stage: string; active: boolean; errorsRequest: boolean; onErrorsShown: () => void; stopping: boolean; rerunning: boolean; revealing: boolean;
-  links: { sessionId: string; repositoryId: string; label: string; alive: boolean; state: string; source?: 'local' | 'published' }[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
+  links: LinkView[]; switchLink: (repositoryId: string, source: 'local' | 'published') => void; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; relink: (repositoryId: string) => void; relinking: (repositoryId: string) => boolean;
   askStop: (extra: { recording: boolean }) => void; retryStop: () => void; rerun: () => void; revealArtifact: () => void; showErrors: () => void };
 
 /** The Live Reload seal: waiting until the device asks this Mac for its first screen, then connected for good. A device that is quiet is just an app in use, not one that stopped. */
@@ -574,12 +591,10 @@ function LiveBadge({ requests, tested }: { requests?: number; tested?: boolean }
   return <span className="badge" title={title} data-tone={state === 'waiting' ? 'warn' : state === 'connected' ? 'ok' : undefined} data-testid="session-live">{text}</span>;
 }
 
-/** What stopping does to the app: a Live Reload app loads from this Mac and closes; a Branch app is installed and stays. */
+/** What stopping does to the app: a session's app depends on the Runner and leaves the device; only the Install screen leaves an app that works alone. */
 function stopEffect(session?: Session) {
   if (!session || session.platform === 'web') return 'o app para de rodar no navegador.';
-  return session.liveReload?.code === 'LIVE_RELOAD_BRANCH_APP'
-    ? 'o app continua instalado e funcionando no aparelho. Só os logs param de chegar.'
-    : 'o app fecha no aparelho, porque ele busca as telas neste computador. O emulador ou simulador que o Runner ligou é desligado, se nenhuma outra sessão o usa.';
+  return 'o app sai do aparelho, porque ele depende do Runner (só o app instalado pela tela Instalar funciona sem ele). O emulador ou simulador que o Runner ligou é desligado, se nenhuma outra sessão o usa.';
 }
 
 type Observe = 'logs' | 'inspector' | 'environment' | 'performance';
@@ -645,19 +660,11 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
       {usedBy.length > 0 && <p className="session-relations" data-testid="session-used-by">Usado por {usedBy.map((user, index) => <Fragment key={user.id}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(user.id)}>{user.label}</button></Fragment>)}</p>}
       {session.unused && <p className="session-relations" data-testid="session-unused">Sem app usando. <button type="button" className="link" disabled={stopping} onClick={askStop}>Parar</button></p>}
       {links.length > 0 && !running && <p className="session-relations" data-testid="session-links">Ligado a {links.map((link, index) => <Fragment key={link.sessionId}>{index > 0 && ', '}<button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></Fragment>)}</p>}
-      {links.length > 0 && running && <div className="session-links" data-testid="session-links">
-        <span className="session-links-title">Projetos ligados</span>
-        {links.map(link => <fieldset key={link.repositoryId} className="link-source" data-testid="link-source" disabled={relinking(link.repositoryId)}>
-          <legend><button type="button" className="link" onClick={() => openSession(link.sessionId)}>{link.label}</button></legend>
-          <span className="segmented">{([['local', 'Seu código'], ['published', 'Endereço publicado']] as const).map(([value, text]) => <label key={value} data-checked={(link.source ?? 'local') === value}>
-            <input type="radio" name={`link-source-${link.repositoryId}`} checked={(link.source ?? 'local') === value} onChange={() => switchLink(link.repositoryId, value)} />{text}</label>)}</span>
-          {relinking(link.repositoryId) && <span className="hint" role="status">Reiniciando o servidor do app…</span>}
-        </fieldset>)}
-      </div>}
-      {running && links.filter(link => link.source === 'published' && link.state === 'FAILED').map(link => <SessionNotice key={link.repositoryId} tone="warn" testId="link-failed" title={`${link.label} não subiu`}
-        action={<>{link.sessionId && <button type="button" onClick={() => openSession(link.sessionId)}><ScrollText size={iconSize.md} aria-hidden="true" />Ver o erro</button>}
+      {links.length > 0 && running && <LinkedProjects links={links} open={openSession} choose={switchLink} busy={relinking} />}
+      {running && links.filter(link => link.source === 'published' && (link.fallbackReason === 'failed' || link.fallbackReason === 'stopped')).map(link => <SessionNotice key={link.repositoryId} tone={link.fallbackReason === 'failed' ? 'warn' : 'info'} testId={link.fallbackReason === 'failed' ? 'link-failed' : 'link-fell-stopped'} title={link.fallbackReason === 'failed' ? `${link.label} não subiu` : `${link.label} foi parado`}
+        action={<>{link.fallbackReason === 'failed' && link.sessionId && <button type="button" onClick={() => openSession(link.sessionId)}><ScrollText size={iconSize.md} aria-hidden="true" />Ver o erro</button>}
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'local')}><RotateCcw size={iconSize.md} aria-hidden="true" />Voltar para o seu código</button></>}>
-        O app está usando {link.label} publicado. Corrija o erro e volte para o seu código.</SessionNotice>)}
+        {link.fallbackReason === 'failed' ? `O app está usando ${link.label} publicado. Corrija o erro e volte para o seu código.` : `O app está usando ${link.label} publicado, porque ele parou antes de ficar pronto.`}</SessionNotice>)}
       {running && links.filter(link => !link.alive && link.source !== 'published').map(link => <SessionNotice key={link.sessionId} alert tone="danger" testId="link-stopped" title={`${link.label} parou`}
         action={<><button type="button" disabled={relinking(link.repositoryId)} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'published')}>Usar o endereço publicado</button></>}>O app ficou sem ele.</SessionNotice>)}
@@ -681,17 +688,18 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
           badge={false} picking={picking} onPickEnd={() => setPicking(false)}
           note={physicalIphone && liveState === 'ACTIVE' && !session.deviceRequests && <SessionNotice tone="info">Se o iPhone pedir “Permitir encontrar dispositivos na rede local”, toque em <strong>Permitir</strong>. Use o mesmo Wi-Fi do Mac.</SessionNotice>} />
       </div>}
-      {running
-        ? <Tabs.Root className="session-observe" value={observe} onValueChange={value => { lastObserve = value as Observe; setObserve(value as Observe); }}>
-          <Tabs.List className="tabs session-tabs" aria-label="O que observar na sessão">{observeTabs.map(([id, text, Icon]) =>
-            <Tabs.Trigger key={id} value={id}><Icon size={iconSize.md} aria-hidden="true" />{text}</Tabs.Trigger>)}</Tabs.List>
-          <Tabs.Content value="logs" forceMount hidden={observe !== 'logs'}>{logs}</Tabs.Content>
+      {/* The logs keep one place whether the session runs or has ended: they never reload, and the filters and the search stay, when it stops. */}
+      <Tabs.Root className="session-observe" data-single={!running || undefined} value={observe} onValueChange={value => { lastObserve = value as Observe; setObserve(value as Observe); }}>
+        {running && <Tabs.List className="tabs session-tabs" aria-label="O que observar na sessão">{observeTabs.map(([id, text, Icon]) =>
+          <Tabs.Trigger key={id} value={id}><Icon size={iconSize.md} aria-hidden="true" />{text}</Tabs.Trigger>)}</Tabs.List>}
+        <Tabs.Content value="logs" forceMount hidden={running && observe !== 'logs'}>{logs}</Tabs.Content>
+        {running && <>
           {/* Once opened it stays: coming back does not reload the DevTools frontend or lose the selected element. */}
           <Tabs.Content value="inspector" forceMount hidden={observe !== 'inspector'}>{inspectorOpened === session.id && <Inspector key={`inspector-${session.id}`} sessionId={session.id} platform={session.platform} live={running} active={observe === 'inspector' && active} pick={hasDevice ? { active: picking, toggle: () => setPicking(value => !value) } : undefined} />}</Tabs.Content>
           <Tabs.Content value="environment">{observe === 'environment' && <EnvironmentPanel key={`environment-${session.id}`} sessionId={session.id} platform={session.platform as 'web' | 'android' | 'ios'} screenOf={session.platform === 'web' ? session.repositoryId : undefined} />}</Tabs.Content>
           <Tabs.Content value="performance">{observe === 'performance' && <PerformancePanel key={`performance-${session.id}`} sessionId={session.id} live={running && active} />}</Tabs.Content>
-        </Tabs.Root>
-        : logs}
+        </>}
+      </Tabs.Root>
     </div>
   </div>;
 }

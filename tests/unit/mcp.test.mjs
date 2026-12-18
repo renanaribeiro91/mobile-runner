@@ -378,6 +378,20 @@ test('paridade: criar, apagar, listar modelos e abrir fora do Runner são os mes
   assert.equal(tools.find(tool => tool.name === 'devices_delete').annotations.destructiveHint, true);
 });
 
+test('session_stop diz quem usava a sessão: por padrão os apps passam ao endereço publicado e seguem; com users "stop" eles param também', async () => {
+  const answers = { 'session.list': [{ id: SESSION, state: 'RUNNING' , usedBy: [{ id: 'h1', repositoryId: 'portal' }] },
+    { id: 'h1', state: 'RUNNING', platform: 'android', links: [{ repositoryId: 'carrinho', sessionId: SESSION, source: 'local' }] }], 'session.stop': { id: SESSION, state: 'STOPPING' }, 'session.relink': {} };
+  const published = await call('session_stop', { session: SESSION }, answers);
+  assert.deepEqual(published.seen.filter(item => item.channel !== 'session.list').map(item => [item.channel, item.payload]),
+    [['session.relink', { sessionId: 'h1', repositoryId: 'carrinho', source: 'published', reason: 'stopped-by-you' }], ['session.stop', { sessionId: SESSION }]]);
+  assert.match(published.text, /h1 \(android\).*seguem rodando com o endereço publicado/);
+  const both = await call('session_stop', { session: SESSION, users: 'stop' }, answers);
+  assert.deepEqual(both.seen.filter(item => item.channel === 'session.stop').map(item => item.payload.sessionId), ['h1', SESSION]);
+  assert.match(both.text, /foram parados também/);
+  const alone = await call('session_stop', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING' }], 'session.stop': { id: SESSION, state: 'STOPPING' } });
+  assert.doesNotMatch(alone.text, /Usada por/);
+});
+
 test('paridade: trocar a ligação de um projeto entre o código dele e o endereço publicado é o mesmo canal na janela e no agente, e o pedido informal acha o projeto', async () => {
   const { channels } = await import('../../electron/ipc-channels.mjs');
   const { validators } = await import('../../electron/ipc-schemas.mjs');

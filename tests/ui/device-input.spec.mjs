@@ -175,7 +175,7 @@ test('as teclas Voltar, Início e Apps recentes do aparelho chegam ao core como 
   const { page } = runner;
   try {
     await expect(page.getByTestId('device-screen')).toBeVisible();
-    const keys = page.getByRole('toolbar', { name: 'Teclas do aparelho' });
+    const keys = page.getByRole('group', { name: 'Teclas do aparelho' });
     for (const name of ['Voltar', 'Início', 'Apps recentes']) await keys.getByRole('button', { name }).click();
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.act').length).toBe(3);
     const sent = (await runner.received()).filter(call => call.channel === 'device.act').map(call => call.payload);

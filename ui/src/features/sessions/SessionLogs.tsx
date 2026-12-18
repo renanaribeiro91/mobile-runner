@@ -163,6 +163,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const passes = useCallback((log: LogEvent) => passesFilter(log, filter), [filter]);
   const filtered = levelSel.size > 0 || originSel.size > 0 || search.trim() !== '';
   const counts = useMemo(() => chipCounts(events, filter), [events, filter]);
+  const shown = useMemo(() => events.filter(passes).length, [events, passes]);
+  const summary = ['Logs', [...originSel].map(id => shortChannelLabels[id]).join(', '), levels.filter(([id]) => levelSel.has(id)).map(([, text]) => text).join(', '), needle && `“${search.trim()}”`].filter(Boolean).join(' · ') + ` — ${shown.toLocaleString('pt-BR')} ${shown === 1 ? 'linha' : 'linhas'}`;
   const net = useMemo(() => events.some(log => log.channel === 'http'), [events]);
   const sorted = sort.key !== 'time' || sort.dir !== 'asc';
   const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, filtered, opened), [sorted, sort, lines, steps, passes, filtered, opened]);
@@ -345,19 +347,22 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       {!follow && !sorted && <button type="button" className="link" data-testid="log-follow" onClick={() => setFollow(true)}><ArrowDownToLine size={16} aria-hidden="true" />{newCount > 0 ? `${newCount} ${newCount === 1 ? 'nova linha' : 'novas linhas'}` : 'Ir para o fim'}</button>}
       <button type="button" className="logs-save" onClick={() => { void exportLogs(); }} disabled={saving || !rows.some(passes)}><FileDown size={16} aria-hidden="true" />Salvar logs</button>
     </div>
-    {events.length > 0 && <div className="log-chips">
-      <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset>
-      {origins.length > 1 && <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset>}
+    {(present.levels.size > 0 || originSel.size > 0) && <div className="log-filters">
+      {(origins.length > 1 || originSel.size > 0) && <div className="log-filter-group" data-main="true"><span className="log-filter-title" aria-hidden="true">Origem</span>
+        <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset></div>}
+      <div className="log-filter-group"><span className="log-filter-title" aria-hidden="true">Nível</span>
+        <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset></div>
       {filtered && <button type="button" className="link" onClick={clearFilters}><FilterX size={14} aria-hidden="true" />Limpar filtros</button>}
     </div>}
+    {(present.levels.size > 0 || originSel.size > 0) && <p className="log-summary" data-testid="log-summary"><span>{summary}</span>
+      {rows.length === limit && <span className="hint">Mostrando as últimas {limit.toLocaleString('pt-BR')} linhas; busca e filtros valem para elas. Salvar logs leva a sessão inteira.</span>}</p>}
     {loading && <Skeleton label="Carregando logs…" rows={4} />}
     {showNotice && <p role="status" className="notice" data-tone="warn">{pollStalledText}</p>}
     <p aria-live="polite" className="hint log-notice">{notice}</p>
     {saved && <SavedNotice saved={saved} />}
-    {rows.length === limit && <p className="hint log-notice">Mostrando as últimas {limit.toLocaleString('pt-BR')} linhas; busca e filtros valem para elas. Salvar logs leva a sessão inteira.</p>}
     <p id={scrollHintId} className="sr-only">Use as setas ou Page Down para rolar os logs.</p>
     <div ref={table} className="log-table" data-net={net} style={{ '--log-origin': `calc(${originWidth}ch + 14px + var(--space-1) + var(--space-1))` } as CSSProperties}>
-      {items.length > 0 && <div className="log-head" data-testid="log-head">
+      {present.levels.size > 0 && <div className="log-head" data-testid="log-head">
         <SortHead id="time" label="Hora" sort={sort} onSort={setSort} />
         <span>Nível</span><span>Origem</span>
         {net ? <>

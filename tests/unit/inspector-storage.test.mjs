@@ -49,13 +49,13 @@ test('pelo agente injetado, localStorage, cookies e elementos chegam como dados,
   await assert.rejects(silent.storage({ sessionId: 's', kind: 'indexeddb' }), { code: 'INSPECTOR_FAILED' });
 });
 
-test('app que não liga o store ao Redux DevTools: uma linha de produto diz o que o projeto faria, sem tom de falha do Runner', async () => {
+test('app sem store reconhecível: uma linha de produto diz o que o Runner lê, sem pedir mudança no app', async () => {
   const answers = new Map([['window.__runnerStore ? window.__runnerStore.info()', { seen: false, instances: {}, last: 0 }]]);
   const store = createInspector({ hub: {}, linkOf: async () => ({ link: { command: async (_method, { expression }) => ({ result: { value: answers.get([...answers.keys()].find(known => expression.startsWith(known))) } }) }, via: 'agent' }), databasesOf: async () => undefined, openCopy: async () => ({}) });
   const answer = await store.store({ sessionId: 's' });
   assert.equal(answer.reason, 'NO_STORE');
-  assert.match(answer.message, /^Este app não liga o store às ferramentas de desenvolvimento/);
-  assert.match(answer.message, /o projeto liga o store ao Redux DevTools/);
+  assert.match(answer.message, /^O Runner não encontrou um store neste app/);
+  assert.match(answer.message, /NgRx e Redux sozinhos, sem mudar o app/);
   assert.equal(answer.message.includes('\n'), false);
   assert.doesNotMatch(answer.message, /não foi possível|falhou|erro/i);
 });

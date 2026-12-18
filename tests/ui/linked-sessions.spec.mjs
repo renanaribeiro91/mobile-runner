@@ -80,6 +80,9 @@ test('provedor que outro app vivo usa continua rodando quando o app para', async
   try {
     await open(runner.page, 'Ligado a Carrinho');
     await runner.page.getByTestId('session-stop').click();
+    const dialog = runner.page.getByRole('dialog', { name: 'Parar Portal?' });
+    await expect(dialog.getByRole('checkbox', { name: /Carrinho/ })).not.toBeChecked();
+    await dialog.getByRole('button', { name: /^Parar Portal$/ }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: FIRST });
   } finally { await runner.close(); }
 });
@@ -111,61 +114,162 @@ test('sessão de Branch mostra a branch e o commit, e parar para direto', async 
   } finally { await runner.close(); }
 });
 
-test('parar só pergunta quando outro app usa a sessão: diz quem fica sem ela e oferece o que ela iniciou', async () => {
+test('parar o app que tem projeto ligado e outro app usando: uma lista só, o provedor exclusivo já marcado, o app que usa desmarcado, e o botão conta as sessões', async () => {
   const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal'), name('loja', 'Loja')], sessions: [
     session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }] }),
     session(FIRST, 'portal', { links: [link], usedBy: [{ id: SECOND, repositoryId: 'loja' }] }), session(SECOND, 'loja', { links: [{ ...link, sessionId: FIRST }] })] });
   try {
     await open(runner.page, 'Ligado a Carrinho');
     await runner.page.getByTestId('session-stop').click();
-    const dialog = runner.page.getByRole('dialog', { name: /^Parar / });
-    await expect(dialog).toContainText('Loja está usando Portal desta sessão');
-    await expect(dialog.getByRole('checkbox', { name: 'Parar também Carrinho' })).toBeChecked();
-    await dialog.getByRole('button', { name: 'Só parar' }).click();
+    const dialog = runner.page.getByRole('dialog', { name: 'Parar Portal?' });
+    await expect(dialog).toContainText('Usado por 1 app. Ele segue rodando com o endereço publicado.');
+    await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    await expect(dialog.getByRole('checkbox', { name: /^Loja/ })).not.toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: 'Carrinho' })).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Parar 2 sessões' })).toBeVisible();
+    await dialog.getByRole('checkbox', { name: /^Loja/ }).check();
+    await dialog.getByRole('button', { name: 'Parar 3 sessões' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: FIRST, alsoStop: [PROVIDER] });
   } finally { await runner.close(); }
 });
 
-test('cada projeto ligado tem o seletor Seu código / Endereço publicado: trocar pede confirmação com o texto, cancelar não faz nada e confirmar pede a troca', async () => {
+test('parar o app que usa um projeto também usado por outro: o projeto compartilhado vem desmarcado, diz quem mais usa e, marcado, o outro passa ao publicado', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal'), name('loja', 'Loja')], sessions: [
+    session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }, { id: SECOND, repositoryId: 'loja' }] }),
+    session(FIRST, 'portal', { links: [link] }), session(SECOND, 'loja', { links: [link] })] });
+  try {
+    await open(runner.page, 'Ligado a Carrinho');
+    await runner.page.getByTestId('session-stop').click();
+    const dialog = runner.page.getByRole('dialog', { name: /^Parar / });
+    const shared = dialog.getByRole('checkbox', { name: /Carrinho/ });
+    await expect(shared).not.toBeChecked();
+    await expect(dialog).toContainText('Também usado por Loja (Navegador)');
+    await expect(dialog.getByRole('button', { name: /^Parar Portal$/ })).toBeVisible();
+    await shared.check();
+    await expect(dialog).toContainText('Loja (Navegador) passa a usar o endereço publicado de Carrinho.');
+    await dialog.getByRole('button', { name: 'Parar 2 sessões' }).click();
+    await expect.poll(runner.stopCall).toEqual({ sessionId: PROVIDER });
+    expect((await runner.relinkCalls()).map(call => [call.sessionId, call.repositoryId, call.source, call.reason])).toEqual([[SECOND, 'carrinho', 'published', 'stopped-by-you']]);
+  } finally { await runner.close(); }
+});
+
+test('cada projeto ligado tem uma linha com o seletor Seu código / Endereço publicado: trocar pede confirmação com o texto, cancelar não faz nada e confirmar pede a troca', async () => {
   const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
     session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }] }), session(FIRST, 'portal', { links: [{ ...link, source: 'local' }] })] });
   try {
     await open(runner.page, 'Ligado a Carrinho');
-    const selector = runner.page.getByTestId('link-source');
-    await expect(selector.getByRole('radio', { name: 'Seu código' })).toBeChecked();
-    await selector.getByRole('radio', { name: 'Endereço publicado' }).click();
+    const selector = runner.page.getByTestId('link-source').getByRole('combobox', { name: 'De onde vem Carrinho' });
+    await expect(selector).toHaveValue('local');
+    await expect(selector.locator('option')).toHaveText(['Seu código', 'Endereço publicado']);
+    await selector.selectOption('published');
     const dialog = runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' });
     await expect(dialog).toContainText('O app vai recarregar com Carrinho publicado (cerca de 1 min, sem reinstalar no aparelho). A sessão de Carrinho continua rodando; pare-a se não for mais usar.');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(runner.page.getByRole('dialog')).toHaveCount(0);
     expect(await runner.relinkCalls()).toEqual([]);
-    await expect(selector.getByRole('radio', { name: 'Seu código' })).toBeChecked();
-    await selector.getByRole('radio', { name: 'Endereço publicado' }).click();
+    await expect(selector).toHaveValue('local');
+    await selector.selectOption('published');
     await runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' }).getByRole('button', { name: 'Trocar' }).click();
     await expect.poll(runner.relinkCalls).toEqual([{ sessionId: FIRST, repositoryId: 'carrinho', source: 'published' }]);
-    await expect(selector.getByRole('radio', { name: 'Endereço publicado' })).toBeChecked();
-    await selector.getByRole('radio', { name: 'Seu código' }).click();
+    await expect(selector).toHaveValue('published');
+    await selector.selectOption('local');
     await expect(runner.page.getByRole('dialog', { name: 'Voltar para o seu código?' })).toContainText('O app vai recarregar com o seu código de Carrinho');
     await runner.page.getByRole('button', { name: 'Trocar' }).click();
     await expect.poll(async () => (await runner.relinkCalls()).map(call => call.source)).toEqual(['published', 'local']);
   } finally { await runner.close(); }
 });
 
-test('parar o projeto usado por apps oferece Parar e o apps passam ao publicado (todos listados) ou Só parar', async () => {
-  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal'), name('loja', 'Loja')], sessions: [
-    session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }, { id: SECOND, repositoryId: 'loja' }] }),
-    session(FIRST, 'portal', { links: [link] }), session(SECOND, 'loja', { links: [link] })] });
+const manyHosts = count => {
+  const ids = Array.from({ length: count }, (_, index) => `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`);
+  return { ids, data: { catalog: [name('carrinho', 'Carrinho'), ...ids.map((_, index) => name(`app${index}`, `App ${index + 1}`))], sessions: [
+    session(PROVIDER, 'carrinho', { usedBy: ids.map((id, index) => ({ id, repositoryId: `app${index}` })) }), ...ids.map((id, index) => session(id, `app${index}`, { links: [link] }))] } };
+};
+
+for (const count of [1, 5]) {
+  test(`parar o projeto usado por ${count} app(s): lista rolável com "Parar também" desmarcado, o botão acompanha a escolha e os que ficam passam ao publicado`, async () => {
+    const { ids, data } = manyHosts(count);
+    const runner = await start(data);
+    try {
+      await runner.page.setViewportSize({ width: 420, height: 700 });
+      await open(runner.page, 'Usado por');
+      await runner.page.getByTestId('session-stop').click();
+      const dialog = runner.page.getByRole('dialog', { name: 'Parar Carrinho?' });
+      await expect(dialog).toContainText(`Usado por ${count} ${count > 1 ? 'apps. Eles seguem rodando' : 'app. Ele segue rodando'} com o endereço publicado.`);
+      const boxes = dialog.getByTestId('stop-hosts').getByRole('checkbox');
+      await expect(boxes).toHaveCount(count);
+      for (let index = 0; index < count; index++) await expect(boxes.nth(index)).not.toBeChecked();
+      await expect(dialog.getByRole('button', { name: 'Parar Carrinho' })).toBeVisible();
+      expect(await dialog.evaluate(node => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth; })).toBe(true);
+      await boxes.first().check();
+      await expect(dialog.getByRole('button', { name: 'Parar 2 sessões' })).toBeVisible();
+      await boxes.first().uncheck();
+      await dialog.getByRole('button', { name: 'Parar Carrinho' }).click();
+      await expect.poll(runner.stopCall).toEqual({ sessionId: PROVIDER });
+      expect((await runner.relinkCalls()).map(call => [call.sessionId, call.source, call.reason]).sort()).toEqual(ids.map(id => [id, 'published', 'stopped-by-you']).sort());
+    } finally { await runner.close(); }
+  });
+}
+
+test('sem app usando, parar é direto: nenhuma confirmação', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho')], sessions: [session(PROVIDER, 'carrinho')] });
   try {
-    await runner.page.setViewportSize({ width: 420, height: 700 });
-    await open(runner.page, 'Usado por');
+    await open(runner.page, 'Carrinho');
     await runner.page.getByTestId('session-stop').click();
-    const dialog = runner.page.getByRole('dialog', { name: /^Parar / });
-    await expect(dialog.getByRole('button', { name: 'Só parar' })).toBeVisible();
-    await expect(dialog).toContainText('Portal e Loja estão usando Carrinho desta sessão. Escolha como eles continuam.');
-    expect(await dialog.evaluate(node => { const box = node.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && node.scrollWidth <= node.clientWidth; })).toBe(true);
-    await dialog.getByRole('button', { name: 'Parar e usar Carrinho publicado' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: PROVIDER });
-    expect((await runner.relinkCalls()).map(call => [call.sessionId, call.repositoryId, call.source]).sort()).toEqual([[FIRST, 'carrinho', 'published'], [SECOND, 'carrinho', 'published']]);
+    await expect(runner.page.getByRole('dialog')).toHaveCount(0);
+  } finally { await runner.close(); }
+});
+
+test('o projeto ligado que a pessoa parou mostra "Parado por você" ao lado do seletor, sem aviso; parado sem aviso prévio mostra o aviso com o motivo; falhou mostra o alerta com Ver o erro', async () => {
+  const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
+    session(PROVIDER, 'carrinho', { state: 'STOPPED' }), session(FIRST, 'portal', { links: [{ ...link, state: 'STOPPED', source: 'published', fallbackReason: 'stopped-by-you' }] })] });
+  try {
+    await open(runner.page, 'Ligado a Carrinho');
+    await expect(runner.page.getByTestId('link-stopped-by-you')).toHaveText('Parado por você');
+    await expect(runner.page.getByTestId('link-source').getByRole('combobox')).toHaveValue('published');
+    await expect(runner.page.getByTestId('link-failed')).toHaveCount(0);
+    await expect(runner.page.getByTestId('link-fell-stopped')).toHaveCount(0);
+  } finally { await runner.close(); }
+  const unasked = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
+    session(PROVIDER, 'carrinho', { state: 'STOPPED' }), session(FIRST, 'portal', { links: [{ ...link, state: 'STOPPED', source: 'published', fallbackReason: 'stopped' }] })] });
+  try {
+    await open(unasked.page, 'Ligado a Carrinho');
+    await expect(unasked.page.getByTestId('link-fell-stopped')).toContainText('foi parado');
+    await expect(unasked.page.getByTestId('link-fell-stopped').getByRole('button', { name: 'Voltar para o seu código' })).toBeVisible();
+    await expect(unasked.page.getByTestId('link-fell-stopped').getByRole('button', { name: 'Ver o erro' })).toHaveCount(0);
+  } finally { await unasked.close(); }
+  const failed = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
+    session(PROVIDER, 'carrinho', { state: 'FAILED' }), session(FIRST, 'portal', { links: [{ ...link, state: 'FAILED', source: 'published', fallbackReason: 'failed' }] })] });
+  try {
+    await open(failed.page, 'Ligado a Carrinho');
+    const notice = failed.page.getByTestId('link-failed');
+    await expect(notice.getByRole('button', { name: 'Ver o erro' })).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Voltar para o seu código' })).toBeVisible();
+  } finally { await failed.close(); }
+});
+
+test('vários projetos ligados cabem numa lista de uma linha cada, e o seletor mostra o que o núcleo usa: o que caiu no publicado aparece publicado', async () => {
+  const providers = ['carrinho', 'estoque', 'cobranca'];
+  const ids = ['44444444-4444-4444-8444-444444444441', '44444444-4444-4444-8444-444444444442', '44444444-4444-4444-8444-444444444443'];
+  const runner = await start({ catalog: [...providers.map(id => name(id, id[0].toUpperCase() + id.slice(1))), name('portal', 'Portal')], sessions: [
+    ...providers.map((id, at) => session(ids[at], id)),
+    session(FIRST, 'portal', { links: providers.map((id, at) => ({ ...link, repositoryId: id, sessionId: ids[at], ...(at === 1 ? { source: 'published', fallbackReason: 'failed' } : {}) })) })] });
+  try {
+    await open(runner.page, 'Ligado a Carrinho');
+    const rows = runner.page.getByTestId('link-source');
+    await expect(rows).toHaveCount(3);
+    await expect(runner.page.getByTestId('session-links')).toContainText('Projetos ligados · 2 de 3 no seu código');
+    await expect(rows.getByRole('combobox')).toHaveCount(3);
+    await expect(rows.nth(1).getByRole('combobox')).toHaveValue('published');
+    await expect(rows.nth(0).getByRole('combobox')).toHaveValue('local');
+    const heights = await rows.evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().height)));
+    expect(new Set(heights).size, 'uma linha de mesma altura por projeto').toBe(1);
+    await expect(runner.page.getByTestId('link-failed')).toContainText('Estoque não subiu');
+    await expect(runner.page.getByTestId('link-stopped-by-you')).toHaveCount(0);
+    await rows.nth(0).getByRole('combobox').selectOption('published');
+    await runner.page.getByRole('dialog', { name: 'Usar o endereço publicado?' }).getByRole('button', { name: 'Trocar' }).click();
+    await expect.poll(async () => (await runner.relinkCalls()).map(call => [call.repositoryId, call.source])).toEqual([['carrinho', 'published']]);
+    await expect(rows.nth(0).getByRole('combobox')).toHaveValue('published');
   } finally { await runner.close(); }
 });
 

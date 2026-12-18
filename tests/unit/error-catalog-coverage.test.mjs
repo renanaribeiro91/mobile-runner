@@ -27,7 +27,7 @@ const INDIRECT_CODES = [
   'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-runtime.mjs e toolchain-install.mjs
   'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em application/start-session.mjs
   'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em application/session.mjs
-  'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', // aviso do plano e do log em application/start-session.mjs
+  'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', // aviso do plano e do log em application/start-session.mjs
   'NATIVE_BUILD_FAILED', 'NATIVE_SIGNING_FAILED', 'NATIVE_SIGNING_NO_TEAM', 'NATIVE_KEYSTORE_FAILED', 'NATIVE_SIGNING_APP_ID', 'NATIVE_UNRECOVERED_CAP_COPY', 'NATIVE_UNRECOVERED_DERIVED_DATA', 'NATIVE_UNRECOVERED_GRADLE',
   'NATIVE_UNRECOVERED_JDK', 'NATIVE_REPAIR_PODS_INCOMPLETE', 'NATIVE_REPAIR_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS', 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', 'NATIVE_UNRECOVERED_PODS_REPO', 'NATIVE_UNRECOVERED_SDK_LICENSES',
   'NATIVE_UNRECOVERED_SDK_PACKAGES', // domain/native-repair.mjs
@@ -43,6 +43,8 @@ const INDIRECT_CODES = [
   'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
   'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em server.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
+  'RECORDING_EMPTY', // código devolvido por server.mjs (recording.save) e electron/web-recorder.mjs quando a gravação termina sem imagens
+  'NATIVE_TRUST_REFUSED', // aviso do log em application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs
   'WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
 ];

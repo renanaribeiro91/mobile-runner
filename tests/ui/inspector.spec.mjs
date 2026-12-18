@@ -114,7 +114,7 @@ test('A aba Inspetor abre Elementos (DevTools), Armazenamento (local, sessão, c
     await runner.screenshot({ path: path.join(shots, 'inspetor-desempenho-escuro.png') });
     await open('Store');
     await expect(runner.getByText('Nenhum store conectado')).toBeVisible();
-    await expect(runner.getByTestId('inspector-notice-store')).toContainText('Este app não liga o store às ferramentas de desenvolvimento');
+    await expect(runner.getByTestId('inspector-notice-store')).toContainText('O Runner não encontrou um store neste app');
     for (const [theme, button, width] of [['claro', 'Tema claro', 1280], ['claro', 'Tema claro', 420], ['escuro', 'Tema escuro', 1280], ['escuro', 'Tema escuro', 420]]) {
       await runner.getByRole('button', { name: button }).click();
       await runner.setViewportSize({ width, height: 900 });

@@ -66,12 +66,12 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `session.plan` | `repositoryId`, `stage`, `platform` (web, android ou ios), `variant`; e `sourceMode`, `ref`, `branchSide` (local ou remote), `device`, `androidUser` (work, personal ou número) e `links` (de 1 a 16 itens, cada um com `repositoryId`, `sourceMode` e `ref` quando ref). |
 | `session.match` | O mesmo objeto de `session.plan`. |
 | `session.start` | `intent` (o mesmo objeto de `session.plan`) e `planDigest`. |
-| `session.stop` | `sessionId`; e `alsoStop` (até 16 sessões de provedores ligados que devem parar junto). |
+| `session.stop` | `sessionId`; e `alsoStop` (até 16 sessões de provedores ligados que devem parar junto). Um projeto parado por aqui enquanto ainda inicia faz os apps que o usam gravarem "Parado por você". |
 | `session.remove` | `sessionIds` (lista). |
 | `session.verify`, `session.rerun`, `session.capture`, `artifact.reveal`, `artifact.screenshot`, `recording.check`, `device.powerOff`, `inspector.open`, `inspector.close`, `inspector.performance` | `sessionId`; em `inspector.performance`, também `gc`. |
 | `session.record` | `sessionId` e `action` (`start` ou `stop`): o vídeo da sessão; no navegador, da janela da própria sessão. |
 | `session.share` | `sessionId`, `enabled`. |
-| `session.relink` | `sessionId`, `repositoryId`; e `source` (`local`, o padrão, ou `published`). Com o projeto parado, `local` o inicia de novo; trocar entre `local` e `published` reinicia só o servidor do app (prazo de 5 min, como `session.rerun`). Canal também do agente (`session_link`). |
+| `session.relink` | `sessionId`, `repositoryId`; e `source` (`local`, o padrão, ou `published`); `reason: 'stopped-by-you'` com `published` guarda no vínculo que a pessoa parou o projeto sabendo (a janela mostra "Parado por você"). Com o projeto parado, `local` o inicia de novo; trocar entre `local` e `published` reinicia só o servidor do app (prazo de 5 min, como `session.rerun`). Canal também do agente (`session_link`). |
 | `session.linkable`, `session.options` | `repositoryId`; e `sourceMode`, `ref`. |
 | `logs.query` | `sessionId`; e `channel`, `channels`, `severity`, `minSeverity`, `search`, `since`, `until`, `method`, `host`, `statusMin`, `statusMax`, `failed` e `limit`. |
 | `session.request` | `sessionId`, `id`. |

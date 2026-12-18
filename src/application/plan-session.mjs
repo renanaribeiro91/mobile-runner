@@ -328,9 +328,8 @@ function diagnostic(id, error) {
 }
 
 
-/** Only an app served by the Runner (Desenvolver or Testar uma branch) on a physical device loads from this Mac over the network; Android over USB uses the cable. An installed app is complete on the device. */
-export const reachesMacOverLan = (selection, target) => selection.platform !== 'web' && !selection.install && Boolean(target.physical) &&
-  !(selection.platform === 'android' && !/[:_]/.test(target.id));
+/** Only an app served by the Runner (Desenvolver or Testar uma branch) on a physical iPhone loads from this Mac over the network; every Android uses `adb reverse`. An installed app is complete on the device. */
+export const reachesMacOverLan = (selection, target) => selection.platform === 'ios' && !selection.install && Boolean(target.physical);
 
 /**
  * Read-only preflight for a RunIntent. A BLOCKED report includes a diagnostic

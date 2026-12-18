@@ -37,7 +37,7 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção d
 <!--mac-->
 - Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
 <!--/mac-->
-- Num aparelho de verdade, o aparelho precisa alcançar o computador: por cabo USB no Android, ou pela mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)).
+- Num iPhone de verdade, o aparelho precisa alcançar o computador pela mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)). No Android o caminho é o `adb`, sem depender da rede.
 
 ## Passos
 
@@ -94,15 +94,15 @@ Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar
 | Situação | Desenvolver e Testar uma branch | Instalar o app |
 | --- | --- | --- |
 | Sessão ativa, Runner aberto | O app carrega as telas pelo Runner: em Desenvolver mostra a sua pasta e atualiza ao salvar; em Testar uma branch mostra o commit escolhido, parado. Console, rede e tela chegam aos logs. | O app roda sozinho. |
-| Parar a sessão | O Runner fecha o app no aparelho. | Não há sessão: o app continua no aparelho. |
-| Fechar o Runner | A sessão para e o app avisa que perdeu o Runner. | O app continua funcionando. |
+| Parar a sessão | O Runner remove o app do aparelho e o log diz isso (um app de loja que você não deixou apagar fica, e o Runner avisa). | Não há sessão: o app continua no aparelho. |
+| Fechar o Runner | A sessão para, o app sai do aparelho e, se o Runner fechar à força, o app avisa que perdeu o Runner. | O app continua funcionando. |
 | Trocar de branch | Pare e inicie outra sessão com a nova branch; o app nativo já compilado é reaproveitado quando a pasta nativa é a mesma. | Instale de novo; a instalação substitui o app. |
 | Parar no meio da preparação | O Runner desfaz o que preparou e não deixa sessão nem servidor para trás. | A instalação para antes de chegar ao aparelho; depois que o app é instalado ela termina. |
 | Instalar um app que já está lá | A instalação é sempre limpa: o Runner desinstala o app de desenvolvimento com a mesma identificação (os dados do app no aparelho são apagados, e o log diz isso) e instala de novo. O app de outro ambiente, com outra identificação, fica intacto. App que veio da loja ou é uma versão final não é apagado. | A instalação começa do zero. |
 | Rede do computador trocada durante a sessão | O Runner refaz a rota e, se o endereço mudou, compila e instala o app de novo com o endereço novo. | Não se aplica: o app não usa o computador. |
 | Aparelho sem caminho até o computador | O app pode não abrir; o Runner avisa. | O app abre normalmente. |
 | Mais de 12 horas de sessão | O acesso do aparelho ao computador termina; inicie uma nova sessão. | Sem limite: o app é completo. |
-| Emulador Android e cabo USB | O caminho é fixo e não depende de Wi-Fi nem de VPN. | Não se aplica. |
+| Android (emulador, cabo USB ou depuração sem fio) | O caminho é o `adb reverse` e não depende de Wi-Fi nem de VPN. | Não se aplica. |
 <!--mac-->
 | Simulador | O caminho é o endereço local do computador e não depende de Wi-Fi nem de VPN. | Não se aplica. |
 <!--/mac-->
@@ -111,9 +111,8 @@ Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar
 
 Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no computador. O Runner escolhe o caminho pelo tipo de aparelho:
 
-- Emulador Android: chama o computador pelo endereço próprio do emulador, que não depende de rede.
-- Android por cabo USB: o cabo leva a porta do aparelho até o computador. VPN e Wi-Fi não entram no caminho.
-- Aparelho por Wi-Fi: o Runner usa o endereço do computador na rede local. Com a VPN ligada no macOS, esse caminho continua na rede local.
+- Android (emulador, cabo USB ou depuração sem fio): o `adb reverse` leva a porta do aparelho até o computador, num endereço seguro (`127.0.0.1`). VPN e Wi-Fi não entram no caminho.
+- iPhone de verdade: o Runner usa o endereço do computador na rede local. Com a VPN ligada no macOS, esse caminho continua na rede local. Esse endereço não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
 
 O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e não há outro caminho. Isso depende do sistema: no macOS a medição nunca aponta desvio, e no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
 

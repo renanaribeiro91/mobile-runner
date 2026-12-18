@@ -27,7 +27,7 @@ import { watchSessionLogs } from './infrastructure/observation/log-watch.mjs';
 import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes } from './infrastructure/observation/log-store.mjs';
 import { filterLogs, isFiltered, summarizeLogs } from './application/log-query.mjs';
 import { dataDir } from './infrastructure/paths.mjs';
-import { createSessionCoordinator } from './application/start-session.mjs';
+import { createSessionCoordinator, STOPPED_BY_YOU } from './application/start-session.mjs';
 import { childRegistry } from './infrastructure/process/child-registry.mjs';
 import { navigatePage, readPage } from './application/page-navigation.mjs';
 import { currentLocation } from './application/device-location.mjs';
@@ -706,7 +706,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'recording.check' || channel === 'recording.append' || channel === 'recording.save') {
       const directory = await ownedPath(dataDir, 'recordings');
       await mkdir(directory, { recursive: true, mode: 0o700 });
-      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' }); }
+      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' }); }
       else {
         // A video never takes the disk below what builds and the system need; a screenshot or a log file only has to fit.
         const video = channel === 'recording.check' || ['mp4', 'webm'].includes(payload.extension);
@@ -761,7 +761,7 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'process.stopPortOwner') result = await stopPortOwner(payload.port, payload.pid);
     else if (channel === 'session.relink') {
-      await coordinator.relink(payload.sessionId, payload.repositoryId, payload.source);
+      await coordinator.relink(payload.sessionId, payload.repositoryId, payload.source, payload.reason);
       result = publicSession(coordinator.get(payload.sessionId));
       emitSession(result);
     }
@@ -773,10 +773,10 @@ async function handleRequest(channel, payload, by = 'person') {
       await evidence.stopAll(payload.sessionId);
       await shares.stop(payload.sessionId);
       const controller = starts.get(payload.sessionId);
-      if (controller) controller.abort();
+      if (controller) controller.abort(new DOMException(STOPPED_BY_YOU, 'AbortError'));
       if (controller) result = { id: payload.sessionId, state: 'STOPPING' };
       else if (coordinator.get(payload.sessionId)) {
-        void coordinator.stop(payload.sessionId).then(
+        void coordinator.stop(payload.sessionId, { byYou: true }).then(
           session => emitSession(publicSession(session)),
           () => emitSession({ id: payload.sessionId, state: coordinator.get(payload.sessionId)?.state ?? 'STOPPING', reason: 'PROCESS_STOP_FAILED' }),
         );

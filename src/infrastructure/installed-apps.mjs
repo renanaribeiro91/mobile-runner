@@ -54,6 +54,12 @@ export async function installedStamp(root, device, appId, user) {
   return (await readKnown(root))[keyOf(device, appId, user)]?.stamp;
 }
 
+/** The app left the device: nothing recorded about it is true any more. */
+export function dropInstalledApp(root, device, appId, user) {
+  const key = keyOf(device, appId, user);
+  return update(root, known => { delete known[key]; });
+}
+
 /** An install the Runner did not track (the Install screen) replaced the app: what was recorded no longer says what is on the device. */
 export function forgetInstalledBuild(root, device, appId, user) {
   const key = keyOf(device, appId, user);

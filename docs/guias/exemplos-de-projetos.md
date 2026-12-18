@@ -204,7 +204,7 @@ remotes: {
 },
 ```
 
-- Em **Nova sessão**, escolha `loja-host`, **Navegador** e **Ambiente** `dsv`. A seção **Projetos ligados** aparece com uma linha para `remote:carrinho`, que lista os projetos cadastrados que oferecem esse nome. Ligue a chave **Do seu código**: aparece o campo da branch ou tag do `mfe-carrinho`.
+- Em **Nova sessão**, escolha `loja-host`, **Navegador** e **Ambiente** `dsv`. A seção **Projetos ligados** aparece com uma linha para `remote:carrinho`, que lista os projetos cadastrados que oferecem esse nome. Escolha **Seu código** no seletor da linha: aparece o campo da branch ou tag do `mfe-carrinho`.
 - O que acontece em cada fase:
   - **Copiar código**: cada projeto recebe a própria cópia de trabalho.
   - **Dependências**: as dependências de cada um, pelo lockfile.

@@ -10,8 +10,8 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 
 | Botão | O que faz |
 | --- | --- |
-| **Capturar** | Salva uma imagem PNG da tela agora. |
-| **Gravar** | Começa um vídeo da tela. O mesmo botão vira **Parar gravação**. |
+| Ícone **Capturar a tela** | Salva uma imagem PNG da tela agora. |
+| Ícone **Gravar a tela** | Começa um vídeo da tela. O mesmo ícone vira **Parar gravação**, com um ponto vermelho e o tempo. |
 | **Reconectar** | Pede a imagem de novo quando a transmissão cai. |
 | **Selecionar** (aba **Inspetor**) | Deixa você clicar num elemento da imagem para achá-lo em **Elementos**. |
 
@@ -27,7 +27,7 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 
 ### Ver a tela
 
-1. Abra **Sessões** e selecione a sessão em execução. Resultado esperado: o painel do aparelho aparece ao lado dos logs. O cabeçalho do aparelho, acima da tela, ganha os botões **Capturar** e **Gravar**.
+1. Abra **Sessões** e selecione a sessão em execução. Resultado esperado: o painel do aparelho aparece ao lado dos logs. A barra abaixo da tela tem as teclas do aparelho e, depois de um traço, os ícones **Capturar a tela** e **Gravar a tela**; passe o mouse para ler a dica. A barra aparece também quando o toque não está liberado.
 2. Leia o cabeçalho do painel. Resultado esperado: ele traz o nome do aparelho e, ao lado, o tipo (**Emulador** ou **Aparelho físico**) e, quando o Runner consegue ler, a versão do sistema, como `Emulador · Android 14`.
 3. No Android, espere a imagem. Resultado esperado: o selo do painel passa de **Conectando…** para **Ao vivo**. O Runner só envia a imagem enquanto o painel está visível na janela, para poupar o computador.
 <!--mac-->
@@ -49,12 +49,12 @@ Letras com acento, como `ç` e `ã`, não são enviadas pelo teclado do computad
 
 ### Capturar a tela
 
-1. Clique em **Capturar**. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. A imagem é um PNG chamado projeto, branch, `captura` e a data e hora.
+1. Clique em **Capturar a tela**. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. A imagem é um PNG chamado projeto, branch, `captura` e a data e hora.
 
 ### Gravar a tela
 
-1. Clique em **Gravar**. Resultado esperado: o botão passa a mostrar **Parar gravação** com o tempo decorrido, e o painel mostra "Gravando" com o tempo.
-2. Reproduza o cenário no aparelho e clique em **Parar gravação**. Resultado esperado: aparece **Salvando gravação…** e, depois, **Salvo em** com a pasta e o botão **Mostrar na pasta**; o aviso some depois de alguns segundos. O vídeo não tem som e vem em MP4 ou WebM, conforme o computador.
+1. Clique em **Gravar a tela**. Resultado esperado: o ícone passa a mostrar um ponto vermelho com o tempo decorrido (dica **Parar gravação**), e o painel mostra "Gravando" com o tempo.
+2. Reproduza o cenário no aparelho e clique em **Parar gravação** (o mesmo ícone). Resultado esperado: aparece **Salvando gravação…** e, depois, **Salvo em** com a pasta e o botão **Mostrar na pasta**; o aviso some depois de alguns segundos. O vídeo não tem som e vem em MP4 ou WebM, conforme o computador.
 
 O arquivo fica na pasta `recordings`, dentro da pasta de dados do Runner, com o nome começando pelas 8 primeiras letras do identificador da sessão. Quando a gravação termina, a pasta abre sozinha mostrando o arquivo.
 
@@ -67,8 +67,8 @@ Na barra acima da tela, **Voltar**, **Avançar**, **Recarregar** e **Endereço d
 Você testa a tela de pagamento de `loja-web` no emulador e precisa do vídeo para o ticket:
 
 - Com a sessão em execução, espere o selo **Ao vivo** no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs.
-- Toque no botão de pagamento e clique em **Gravar**. Resultado esperado: o botão passa a **Parar gravação** com o tempo decorrido.
-- Clique em **Parar gravação**. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. O arquivo se chama projeto, branch, `gravacao` e a data e hora.
+- Toque no botão de pagamento e clique em **Gravar a tela**. Resultado esperado: o ícone passa a mostrar o ponto vermelho com o tempo decorrido.
+- Clique no mesmo ícone (**Parar gravação**). Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. O arquivo se chama projeto, branch, `gravacao` e a data e hora.
 
 ## Se der errado
 
@@ -80,13 +80,13 @@ Confira se o aparelho continua ligado e conectado. A mensagem “A transmissão 
 
 Aparece “Não foi possível mostrar a tela aqui. O app continua rodando no aparelho.” O computador não decodificou o vídeo do aparelho. Use o aparelho diretamente e leia os logs na própria sessão.
 
-### **Capturar** e **Gravar** estão desabilitados
+### Os ícones de capturar e gravar estão desabilitados
 
 Eles dependem da imagem ao vivo. Espere o selo **Ao vivo**.
 
 ### “O espaço em disco está abaixo de 5 GB.”
 
-A gravação não começa. Libere espaço em **Ajustes**, em **Liberar espaço**, e clique em **Gravar** de novo.
+A gravação não começa. Libere espaço em **Ajustes**, em **Liberar espaço**, e clique em **Gravar a tela** de novo.
 
 ### “Já existe uma gravação em andamento nesta sessão.”
 

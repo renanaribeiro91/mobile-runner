@@ -98,7 +98,8 @@ test('versão sem configuração: plataformas desabilitadas, e só a frase, sem 
   } finally { await app.close(); await server.close(); }
 });
 
-const toggle = (section, name) => section.getByRole('switch', { name });
+const source = (section, name) => section.getByRole('combobox', { name: `De onde vem ${name}`, exact: true });
+const flip = async (section, name) => { const choice = source(section, name); await choice.selectOption((await choice.inputValue()) === 'local' ? 'published' : 'local'); };
 
 test('"Projetos ligados" só aparece quando o projeto pede algo; em execução vem ligado e a escolha vai em links', async () => {
   const without = await open();
@@ -106,13 +107,13 @@ test('"Projetos ligados" só aparece quando o projeto pede algo; em execução v
   const { app, server, section, calls } = await open({ providerRepo: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await expect(section.getByText('Do seu código', { exact: true })).toBeVisible();
-    await expect(toggle(section, 'Carrinho')).toBeChecked();
+    await expect(source(section, 'Carrinho').locator('option')).toHaveText(['Seu código', 'Endereço publicado']);
+    await expect(source(section, 'Carrinho')).toHaveValue('local');
     await expect(section.getByLabel('Versão de Carrinho')).toHaveValue('main · local · 2 alterações');
     await expect(section.locator('.link-row', { hasText: 'Carrinho' }).getByText('em execução', { exact: true })).toBeVisible();
-    await toggle(section, 'Carrinho').click();
+    await flip(section, 'Carrinho');
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toBeUndefined();
-    await toggle(section, 'Carrinho').click();
+    await flip(section, 'Carrinho');
     await section.locator('.start-bar button').click();
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toEqual([{ repositoryId: 'carrinho', sourceMode: 'local' }]);
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.remoteUrls).toBeUndefined();
@@ -123,9 +124,9 @@ test('projeto que não está rodando vem desligado, e ligado diz que inicia com 
   const { app, server, section, calls } = await open({ providerRepo: true, idle: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await expect(toggle(section, 'Carrinho')).not.toBeChecked();
+    await expect(source(section, 'Carrinho')).toHaveValue('published');
     await expect(section.getByLabel('Versão de Carrinho')).toHaveCount(0);
-    await toggle(section, 'Carrinho').click();
+    await flip(section, 'Carrinho');
     await expect(section.getByLabel('Versão de Carrinho')).toHaveValue('main · local · 2 alterações');
     await expect(section.locator('.link-row', { hasText: 'Carrinho' }).getByText('inicia com a sessão', { exact: true })).toBeVisible();
     await section.locator('.start-bar button').click();
@@ -145,8 +146,8 @@ test('projeto desligado com o provedor rodando: a linha diz que ele continua e n
   const { app, server, section, calls } = await open({ providerRepo: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await expect(toggle(section, 'Carrinho')).toBeChecked();
-    await toggle(section, 'Carrinho').click();
+    await expect(source(section, 'Carrinho')).toHaveValue('local');
+    await flip(section, 'Carrinho');
     const fact = section.getByTestId('link-fact');
     await expect(fact).toContainText(/^Continua rodando: main · local · porta 4201 · desde \d{2}:\d{2}\. Não afeta este app, que usa o endereço dele\./);
     expect(await calls('session.stop')).toEqual([]);
@@ -172,7 +173,7 @@ test('a versão do projeto ligado se escolhe na linha, e a branch da pasta é re
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
     await expect(section.getByText(/^feat\/mobile-runner · última alteração “contrato”/)).toBeVisible();
-    await toggle(section, 'Carrinho').click();
+    await flip(section, 'Carrinho');
     await section.getByLabel('Versão de Carrinho').click();
     await expect(section.getByText('Na pasta')).toBeVisible();
     await section.getByRole('option', { name: 'develop' }).click();
@@ -187,10 +188,10 @@ test('vários itens: uma linha para cada, independentes', async () => {
   const { app, server, section, calls } = await open({ providerRepo: true, second: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await expect(toggle(section, 'Carrinho')).toBeChecked();
-    await expect(toggle(section, 'Pagamentos')).toBeChecked();
-    await toggle(section, 'Carrinho').click();
-    await expect(toggle(section, 'Pagamentos')).toBeChecked();
+    await expect(source(section, 'Carrinho')).toHaveValue('local');
+    await expect(source(section, 'Pagamentos')).toHaveValue('local');
+    await flip(section, 'Carrinho');
+    await expect(source(section, 'Pagamentos')).toHaveValue('local');
     await section.locator('.start-bar button').click();
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toEqual([{ repositoryId: 'pagamentos', sourceMode: 'local' }]);
   } finally { await app.close(); await server.close(); }
@@ -200,9 +201,9 @@ test('dois projetos oferecem o mesmo item: nada vem ligado e a pessoa escolhe em
   const { app, server, section, calls } = await open({ providerRepo: true, duplicate: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await expect(toggle(section, 'Carrinho')).not.toBeChecked();
+    await expect(source(section, 'Carrinho')).toHaveValue('published');
     await section.getByLabel('Projeto que oferece Carrinho').selectOption('carrinho2');
-    await toggle(section, 'Carrinho 2').click();
+    await flip(section, 'Carrinho 2');
     await section.locator('.start-bar button').click();
     await expect.poll(async () => (await calls('session.plan')).at(-1)?.links).toEqual([{ repositoryId: 'carrinho2', sourceMode: 'local' }]);
   } finally { await app.close(); await server.close(); }
@@ -300,7 +301,7 @@ test('um SHA colado na versão do projeto ligado procura o commit nesse projeto;
   const { app, server, page, section, calls } = await open({ providerRepo: true, idle: true });
   try {
     await section.getByLabel('Projeto', { exact: true }).selectOption('app');
-    await toggle(section, 'Carrinho').click();
+    await flip(section, 'Carrinho');
     const version = section.getByLabel('Versão de Carrinho');
     await version.click();
     await version.fill('abc1234def');

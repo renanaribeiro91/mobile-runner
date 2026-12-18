@@ -66,7 +66,7 @@ export async function chooseDeviceHost({ usb = false, interfaces = os.networkInt
   return flag({ kind: 'none', host: lan?.address ?? null, bind: '::', iface: lan?.name });
 }
 
-export const hostDescription = choice => choice.kind === 'adb-reverse' ? 'o cabo USB (adb reverse)' : choice.kind === 'ipv6' ? `${choice.host} (IPv6 ${choice.address})` : choice.host;
+export const hostDescription = choice => choice.kind === 'adb-reverse' ? 'o canal do adb (adb reverse)' : choice.kind === 'ipv6' ? `${choice.host} (IPv6 ${choice.address})` : choice.host;
 
 /** What identifies where a device reaches this Mac: a different value means the address baked into the app is no longer the right one. */
 export const hostKey = choice => `${choice.kind}|${choice.host}|${choice.bind}`;

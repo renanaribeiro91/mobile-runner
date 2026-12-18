@@ -8,7 +8,7 @@ import { RunnerError } from '../../domain/errors.mjs';
  * @param {{ postMessage: (message: object) => void }} port @param {{ timeoutMs?: number }} [options]
  */
 /** The codes main answers with that mean something to the caller; anything else is a failed command. */
-const PASSED_CODES = new Set(['WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', 'RECORDING_ALREADY_RUNNING', 'RECORDING_NOT_RUNNING', 'CAPTURE_UNSUPPORTED', 'DISK_SPACE_CRITICAL']);
+const PASSED_CODES = new Set(['WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', 'RECORDING_EMPTY', 'RECORDING_ALREADY_RUNNING', 'RECORDING_NOT_RUNNING', 'CAPTURE_UNSUPPORTED', 'DISK_SPACE_CRITICAL']);
 
 export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
   /** @type {Map<string, { resolve: (value: any) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }>} */

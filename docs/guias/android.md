@@ -17,8 +17,8 @@ Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz]
 | O que é | Celular virtual dentro do computador | Celular físico ligado por cabo |
 | Quando escolher | Teste rápido, sem pegar o celular | Câmera real, desempenho real, política da empresa |
 | Aparece em **Aparelho** como | "(liga sozinho)" ou "(conectado)" | "(conectado)", com o número de série |
-| Caminho até o computador (Live Reload) | Endereço próprio do emulador | O cabo USB leva a porta do aparelho ao computador |
-| Depende de Wi-Fi ou VPN | Não | Não, por cabo. Sim, se estiver ligado por Wi-Fi sem fio |
+| Caminho até o computador (Live Reload) | O `adb reverse` leva a porta do aparelho ao computador | O mesmo `adb reverse`, por cabo ou por depuração sem fio |
+| Depende de Wi-Fi ou VPN | Não | Não |
 
 ## Antes de começar
 
@@ -64,7 +64,7 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 
 O emulador não abre janela própria: a tela dele aparece no painel da sessão. Quando a sessão para, o Runner o desliga, se foi ele quem o ligou e nenhuma outra sessão o usa; um emulador que você já tinha ligado continua ligado. Para desligar um emulador a qualquer hora, use **Mais ações**, **Desligar o emulador**.
 
-Para ver o emulador numa janela própria, clique em **Abrir fora do Runner**, ao lado de **Capturar** e **Gravar**. O Android não consegue mostrar a janela de um emulador que já está ligado sem ela (se ele já tem janela própria, o Runner só avisa), então o Runner pergunta antes: “O emulador vai reiniciar com janela; a sessão reinstala o app.” Confirme em **Reiniciar com janela**. Resultado esperado: o emulador desliga, liga de novo com janela, o app é instalado e aberto outra vez, e a imagem volta ao painel da sessão; a janela do emulador fica aberta ao lado.
+Para ver o emulador numa janela própria, clique em **Abrir fora do Runner**, entre as teclas do aparelho. O Android não consegue mostrar a janela de um emulador que já está ligado sem ela (se ele já tem janela própria, o Runner só avisa), então o Runner pergunta antes: “O emulador vai reiniciar com janela; a sessão reinstala o app.” Confirme em **Reiniciar com janela**. Resultado esperado: o emulador desliga, liga de novo com janela, o app é instalado e aberto outra vez, e a imagem volta ao painel da sessão; a janela do emulador fica aberta ao lado.
 
 ### No aparelho de verdade
 

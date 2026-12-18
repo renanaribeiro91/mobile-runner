@@ -16,7 +16,7 @@ const COPY_FRESH_MS = 10_000;
 const DEFAULT_PROPS = ['display', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'width', 'height', 'margin', 'padding', 'position'];
 const STORAGE_KINDS = ['local', 'session', 'cookies', 'indexeddb', 'sqlite'];
 const NO_HOOK = 'O Runner acabou de preparar a leitura do store nesta página. Recarregue o app para ele se conectar.';
-const NO_STORE = 'Este app não liga o store às ferramentas de desenvolvimento, então não há estado para mostrar. Para aparecer, o projeto liga o store ao Redux DevTools neste ambiente (no NgRx, o instrumento de desenvolvimento do store).';
+const NO_STORE = 'O Runner não encontrou um store neste app: ele lê NgRx e Redux sozinhos, sem mudar o app. Se o app já tinha aberto, as ações aparecem assim que o store fizer a primeira; se usa outro tipo de estado, ele não aparece aqui.';
 
 /** Runs an expression in the page and returns its value: a thrown error becomes the reason. @param {import('../infrastructure/inspector/hub.mjs').PageLink} link @param {string} expression */
 async function evaluate(link, expression) {

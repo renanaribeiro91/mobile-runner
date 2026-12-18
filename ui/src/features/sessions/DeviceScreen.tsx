@@ -48,7 +48,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
   }, [recording]);
   useEffect(() => () => { if (recording?.recorder.state === 'recording') recording.recorder.stop(); }, [recording]);
   function toggle() {
-    if (recording) { recording.recorder.stop(); return; }
+    if (recording) { if (recording.recorder.state === 'recording') recording.recorder.stop(); return; }
     const stream = source(); const mimeType = recorderType();
     if (!stream || !mimeType) { setNotice(messageFor('CORE_FAILURE')); return; }
     if (checking.current) return;
@@ -68,7 +68,11 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
       if (!event.data.size) return;
       written = written.then(() => event.data.arrayBuffer()).then(buffer => window.runner.invoke('recording.append', { sessionId, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
     };
+    // The screen draws only when the picture changes: a still screen would give an empty video, so a frame is asked for every second while recording.
+    const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+    const keep = track?.requestFrame ? setInterval(() => track.requestFrame?.(), 1000) : undefined;
     recorder.onstop = () => {
+      clearInterval(keep);
       setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
       void written.then(() => { if (failure) throw failure; return window.runner.invoke('recording.save', { sessionId, id, extension, name }); })
         .then(result => { setNotice(''); setSaved(result as Saved); }, error => setNotice(explain(error)));
@@ -405,9 +409,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   return <div className="device-panel" ref={holder}>
     <DeviceHead name={deviceName ?? 'Aparelho'} kind={[kind, deviceOs].filter(Boolean).join(' · ')}
       hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
-      badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' ? 'Ao vivo' : status === 'connecting' ? 'Conectando…' : status === 'unsupported' ? 'Sem vídeo' : 'Sem imagem'}</span><span className="device-actions" role="toolbar" aria-label="Ações do aparelho">
-        <button type="button" disabled={status !== 'live'} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
-        <button type="button" aria-pressed={!!recording} disabled={status !== 'live' && !recording} onClick={toggleRecording}><Circle size={16} aria-hidden="true" />{recording ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button></span></>} />
+      badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' ? 'Ao vivo' : status === 'connecting' ? 'Conectando…' : status === 'unsupported' ? 'Sem vídeo' : 'Sem imagem'}</span></>} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
@@ -420,13 +422,16 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
         {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reconectar</button></>}
       </div>}
     </div>
-    {interactive && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Teclas do aparelho">
+    {(interactive || status === 'live' || recording) && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Ações do aparelho">
+      {interactive && <fieldset className="device-tools-group"><legend className="sr-only">Teclas do aparelho</legend>
         {!ios && <DeviceTooltip label="Voltar (Esc)"><button type="button" aria-label="Voltar" onClick={() => send({ action: 'key', key: 'back' })}><DeviceToolIcon kind="back" /></button></DeviceTooltip>}
         <DeviceTooltip label="Início"><button type="button" aria-label="Início" onClick={() => send({ action: 'key', key: 'home' })}><DeviceToolIcon kind="home" /></button></DeviceTooltip>
         {!ios && <DeviceTooltip label="Apps recentes"><button type="button" aria-label="Apps recentes" onClick={() => send({ action: 'key', key: 'apps' })}><DeviceToolIcon kind="apps" /></button></DeviceTooltip>}
         {canOpenOutside && !outside?.closeOutside && !outside?.restart && <DeviceTooltip label={emulator ? OPEN_EMULATOR_TIP : OPEN_SIMULATOR_TIP}><button type="button" aria-label="Abrir fora do Runner" disabled={reopening} aria-busy={reopening} onClick={() => { void moveWindow('open', false); }}><ExternalLink size={16} aria-hidden="true" /></button></DeviceTooltip>}
         {canOpenOutside && outside?.closeOutside && <DeviceTooltip label={emulator ? BRING_BACK_TIP : CLOSE_WINDOW_TIP}><button type="button" aria-label={emulator ? 'Trazer de volta para o Runner' : 'Fechar a janela'} disabled={reopening} aria-busy={reopening} onClick={() => { void moveWindow('close', false); }}><Minimize2 size={16} aria-hidden="true" /></button></DeviceTooltip>}
         {canStartOver && <DeviceTooltip label={START_OVER_TIP}><button type="button" aria-label="Começar do zero" disabled={reopening} aria-busy={reopening} onClick={() => setAsking('start-over')}><RotateCcw size={16} aria-hidden="true" /></button></DeviceTooltip>}
+      </fieldset>}
+      <MediaTools canCapture={status === 'live'} onCapture={capture} canRecord={status === 'live' || !!recording} recording={!!recording} elapsed={elapsed} onToggle={toggleRecording} />
     </div></Tooltip.Provider>}
     {note}
     {notice && <p aria-live="polite">{notice}</p>}
@@ -446,6 +451,15 @@ export function DeviceHead({ name, kind, hint, badge }: { name: string; kind: st
     <span className="device-kind">{kind}</span>
     <span className="device-head-end">{badge}{hint}</span>
   </div>;
+}
+
+/** Capturar and Gravar as icons with a tip: the same pair on the device bar and on the browser bar. Recording shows a red dot and the time in the button itself. */
+export function MediaTools({ canCapture, onCapture, canRecord, recording, elapsed, onToggle }: { canCapture: boolean; onCapture: () => void; canRecord: boolean; recording: boolean; elapsed: number; onToggle: () => void }) {
+  return <fieldset className="device-tools-group"><legend className="sr-only">Capturar e gravar</legend>
+    <DeviceTooltip label="Capturar a tela"><button type="button" aria-label="Capturar a tela" disabled={!canCapture} onClick={onCapture}><Camera size={16} aria-hidden="true" /></button></DeviceTooltip>
+    <DeviceTooltip label={recording ? 'Parar gravação' : 'Gravar a tela'}><button type="button" className="recording-toggle" aria-label={recording ? `Parar gravação, ${clock(elapsed)}` : 'Gravar a tela'} aria-pressed={recording} disabled={!canRecord} onClick={onToggle}>
+      {recording ? <><span className="rec-dot" aria-hidden="true" />{clock(elapsed)}</> : <Circle size={16} aria-hidden="true" />}</button></DeviceTooltip>
+  </fieldset>;
 }
 
 export function DeviceToolIcon({ kind }: { kind: 'back' | 'home' | 'apps' }) {

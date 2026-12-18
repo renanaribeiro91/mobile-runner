@@ -151,7 +151,7 @@ A Loja é um app Ionic. Você escolhe **Desenvolver**, a plataforma **Android** 
 | Sem acesso ao Git remoto, em **Testar uma branch** | Se a branch já foi baixada, avisa a causa e qual versão vai rodar (commit, data e hora) e roda essa, em vez de bloquear. Se nunca foi baixada, bloqueia com a causa e a ação (VPN ou login). |
 | Pendência de rede: registro npm, proxy ou certificado | Confere de novo quando a janela volta ou a rede volta e, com a janela à vista, a cada 20 segundos, com intervalos cada vez maiores (até 2 minutos) se nada mudar. A pendência some quando você liga a VPN ou informa o certificado em **Ajustes**. |
 | Porta fixa do servidor ocupada | Mostra quem a usa e oferece **Parar sessão** ou **Encerrar processo**. |
-| VPN ligada | Mantém o caminho do aparelho na rede local: cabo USB (Android), IPv4 da rede local ou, sem IPv4, o IPv6 ([Rede e VPN](rede-e-vpn.md)). |
+| VPN ligada | Mantém o caminho do aparelho: `adb reverse` no Android, IPv4 da rede local ou, sem IPv4, o IPv6 no iPhone ([Rede e VPN](rede-e-vpn.md)). |
 | Mudou de branch na pasta durante o Live Reload | Mantém o app na branch em que a sessão começou e avisa no log. |
 
 Falhas conhecidas da compilação nativa são reconhecidas pela saída da ferramenta. O Runner corrige e repete o passo uma vez; o log registra o que foi feito.

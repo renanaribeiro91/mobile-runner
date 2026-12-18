@@ -66,7 +66,8 @@ test('aparelho autorizado só passa nomeando a própria rota: rebinding e WebSoc
   const get = headers => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: '/', headers }, res => { res.resume(); resolve(res.statusCode); }).on('error', reject));
   assert.equal((await fetch(share.url, { redirect: 'manual' })).status, 302);
   assert.equal(await get({ host: `127.0.0.1:${port}` }), 200);
-  assert.equal(await get({ host: `10.0.2.2:${port}`, origin: `http://10.0.2.2:${port}` }), 200, 'o emulador chega pelo alias');
+  assert.equal(await get({ host: `localhost:${port}`, origin: `http://localhost:${port}` }), 200, 'o Android chega pelo adb reverse');
+  assert.equal(await get({ host: `10.0.2.2:${port}` }), 403, 'o apelido do emulador não é mais a rota');
   assert.equal(await get({ host: `attacker.example:${port}` }), 403, 'DNS rebinding');
   assert.equal(await get({ host: `127.0.0.1:${port}`, origin: 'http://attacker.example' }), 403, 'outra origem');
 });

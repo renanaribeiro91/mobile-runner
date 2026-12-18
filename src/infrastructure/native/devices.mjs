@@ -726,6 +726,20 @@ export async function appInstalled(platform, device, appId, { androidUser, ctl =
   } catch { return false; }
 }
 
+/** Takes the app the Runner installed for a session off the device; a device that does not answer leaves it, and the caller says so. Returns whether the command ran. */
+export async function uninstallApp(platform, device, appId, { androidUser, ctl = devicectl } = {}) {
+  try {
+    checkedApp(device, appId);
+    if (platform === 'android') {
+      const adb = await androidTool('adb');
+      const profile = await androidProfile(device, androidUser, adb);
+      await (profile ? run(adb, ['-s', device, 'shell', 'pm', 'uninstall', '--user', String(profile.id), appId], 60000) : run(adb, ['-s', device, 'uninstall', appId], 60000));
+    } else if (isPhysicalIos(device)) await ctl(['device', 'uninstall', 'app', '--device', coreDeviceId(device), appId]);
+    else await run(await xcrun(), ['simctl', 'uninstall', device, appId], 60000);
+    return true;
+  } catch { return false; }
+}
+
 /** The `lastUpdateTime` line of `dumpsys package`: when Android last installed or updated the app. */
 export const updateStamp = dump => dump.match(/^\s*lastUpdateTime=(.+)$/m)?.[1]?.trim();
 

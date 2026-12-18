@@ -42,8 +42,8 @@ O Runner faz quatro coisas:
 
 1. Lê os `requires` do app que você vai rodar.
 2. Procura entre os projetos cadastrados quem oferece o mesmo `name`.
-3. Mostra uma linha em **Projetos ligados** para cada item, com a chave **Do seu código**. Com a chave ligada, aparece o campo da branch ou tag do projeto.
-4. Com a linha ligada, entrega `http://localhost:<porta><path>` na variável do app.
+3. Mostra uma linha em **Projetos ligados** para cada item, com um seletor **Seu código** ou **Endereço publicado**. Com **Seu código**, aparece o campo da branch ou tag do projeto.
+4. Com a linha em **Seu código**, entrega `http://localhost:<porta><path>` na variável do app.
 
 Regras:
 
@@ -113,7 +113,7 @@ const apiUrl = process.env.API_URL || 'https://api.exemplo.com.br';
 }
 ```
 
-Com a chave **Do seu código** ligada, o `loja-host` recebe `MFE_CARRINHO_URL=http://localhost:4201/remoteEntry.js`.
+Com **Seu código** escolhido, o `loja-host` recebe `MFE_CARRINHO_URL=http://localhost:4201/remoteEntry.js`.
 
 ### Exemplo completo
 
@@ -129,13 +129,13 @@ O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 d
 
 ## Passos
 
-1. Em **Nova sessão**, escolha o projeto que usa. Resultado esperado: a seção **Projetos ligados** mostra uma linha para cada item, com a chave **Do seu código**: ligada, o Runner roda o projeto a partir do seu código junto com o app; desligada, o app usa o endereço que já tem.
+1. Em **Nova sessão**, escolha o projeto que usa. Resultado esperado: a seção **Projetos ligados** mostra uma linha para cada item, com um seletor: com **Seu código**, o Runner roda o projeto a partir do seu código junto com o app; com **Endereço publicado**, o app usa o endereço que já tem.
 2. Ligue a chave dos itens que você quer rodar do seu código. Resultado esperado: ao lado do nome aparece **em execução**, quando o projeto já roda nessa versão, ou **inicia com a sessão**. Quando ele roda, a linha mostra **Rodando:** com a versão, a porta e desde quando, e **Vai usar a que já está rodando**. O campo da versão aparece na linha, como `develop · local` ou `feat/X`. Quando mais de um projeto oferece o mesmo item, uma lista **de** seguida do nome do projeto deixa escolher qual.
 3. Clique em **Iniciar sessão**. Resultado esperado: o Runner reaproveita o projeto em execução, ou o inicia e espera ele responder, e só então sobe o app. A sessão do app mostra a etapa **Projetos ligados**.
 4. Na sessão do app, confira a linha **Ligado a** com o nome do projeto. Resultado esperado: clicar no nome abre a sessão do projeto, que mostra **Usado por** com o nome do app.
-5. Na sessão do app, em cada projeto ligado, escolha **Seu código** ou **Endereço publicado** e confirme com **Trocar**. Resultado esperado: o servidor só deste app reinicia na mesma sessão (cerca de 1 min, mesmo id, mesmos logs, mesma cópia do código e dependências reaproveitadas); no celular o app não é reinstalado, só reabre. Com **Endereço publicado**, a variável daquela ligação deixa de ser entregue e o app usa o padrão do próprio código. A sessão do projeto ligado continua rodando; pare-a se não for mais usar.
+5. Na sessão do app, a lista **Projetos ligados** tem uma linha por projeto (o título traz o resumo, como “2 de 3 no seu código”; com mais de três projetos a lista rola). Em cada linha, o nome abre a sessão do projeto e o seletor mostra o que o app usa de fato; escolha **Seu código** ou **Endereço publicado** e confirme com **Trocar**. O estado fica na própria linha: **Reiniciando o servidor do app…** durante a troca e **Parado por você** quando a pessoa parou o projeto sabendo; só o código que falhou ao subir ganha aviso. Resultado esperado: o servidor só deste app reinicia na mesma sessão (cerca de 1 min, mesmo id, mesmos logs, mesma cópia do código e dependências reaproveitadas); no celular o app não é reinstalado, só reabre. Com **Endereço publicado**, a variável daquela ligação deixa de ser entregue e o app usa o padrão do próprio código. A sessão do projeto ligado continua rodando; pare-a se não for mais usar.
 6. Clique em **Parar** na sessão do app. Resultado esperado: a confirmação oferece **Parar também** com o nome do projeto, só se este app o iniciou e nenhum outro o usa.
-7. Clique em **Parar** na sessão do projeto ligado, usado por um app. Resultado esperado: a confirmação é **Parar <projeto>?** e oferece **Parar e usar <projeto> publicado** (cada app que o usa passa ao endereço publicado e então o projeto para; com vários apps, todos são listados), **Só parar** (o projeto para e a confirmação diz quais apps ficam sem ele) e **Cancelar**.
+7. Clique em **Parar** na sessão do projeto ligado, usado por um app. Resultado esperado: a confirmação é **Parar <projeto>?**, diz que os apps seguem rodando com o endereço publicado e lista cada app que o usa com **Parar também** desmarcado (a lista rola a partir de 4 itens). O botão acompanha a escolha (**Parar <projeto>** ou **Parar N sessões**) e há **Cancelar**. Os apps que ficam mostram, ao lado do seletor do projeto ligado, **Parado por você · usando o endereço publicado**, até a pessoa voltar para o seu código. Ao parar o app, a mesma confirmação lista os projetos ligados: o que só ele usa vem marcado; o que outro app também usa vem desmarcado, com **Também usado por <app>**, e marcá-lo põe esse outro app no endereço publicado. Se o projeto parou sem essa confirmação (agente, outra janela, queda) ou falhou ao subir, o app mostra um aviso com o motivo real e **Voltar para o seu código** (e **Ver o erro** quando falhou).
 
 ### O que acontece em cada situação
 

@@ -1,9 +1,11 @@
 // Shared, UI-independent product messages. Keep keys in sync with Runner error codes.
 export const errorMessages = {
-  DEVICE_LAN_MISSING: 'Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance: o app pode não abrir no aparelho. Conecte o computador e o aparelho na mesma rede, ou o Android por cabo USB, e inicie de novo.',
-  LAN_ROUTE_VIA_TUNNEL: 'A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele: o app pode não abrir no aparelho. Conecte o Android por cabo USB ou use outra rede e inicie de novo.',
+  DEVICE_LAN_MISSING: 'Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance: o app pode não abrir no aparelho. Conecte o computador e o iPhone na mesma rede e inicie de novo.',
+  LAN_ROUTE_VIA_TUNNEL: 'A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele: o app pode não abrir no aparelho. Use outra rede e inicie de novo.',
   DEVICE_NO_REQUESTS_VPN: 'O aparelho não fez nenhuma requisição em 60 s. A VPN deste computador desvia o IPv4 da rede local, então o app chega pelo IPv6 do Wi-Fi: confira se o aparelho está na mesma rede; se não, use outra rede ou o cabo e inicie de novo.',
-  DEVICE_HOST_UNRESOLVED: 'Esta rede não traduz o nome público (sslip.io) usado como endereço do aparelho: o app pode abrir em branco nele. Use outra rede ou o cabo (Android) e inicie de novo.',
+  DEVICE_HOST_UNRESOLVED: 'Esta rede não traduz o nome público (sslip.io) usado como endereço do aparelho: o app pode abrir em branco nele. Use outra rede e inicie de novo.',
+  APP_NEEDS_SECURE_ORIGIN: 'Neste iPhone o app precisa de endereço seguro; o Runner passou a rodar o app empacotado. A recarga automática fica desligada aqui.',
+  APP_PACKAGED_RESTART_FAILED: 'O Runner não conseguiu refazer a sessão com o app empacotado.',
   DEVICE_HOST_LOST: 'O computador ficou sem um endereço de rede que o aparelho alcance. Ajusto o app sozinho assim que houver um.',
   DEVICE_HOST_CHANGED: 'O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo. Inicie de novo para ele usar o endereço atual.',
   DEVICE_ROUTE_EXPIRED: 'O acesso do aparelho ao app expirou (12 horas) e foi fechado: o app não carrega mais. Inicie a sessão de novo.',
@@ -311,6 +313,8 @@ export const errorMessages = {
   LINK_SWITCH_BUSY: "Este app já está trocando a ligação de outro projeto. Espere terminar para trocar de novo.",
   LINK_SWITCH_UNAVAILABLE: "Este app não tem um servidor do Runner para reiniciar, então a ligação não pode ser trocada por aqui. Inicie a sessão de novo com a ligação desejada.",
   LINK_SWITCH_FAILED: "O servidor do app não voltou ao trocar a ligação. A causa está no log da sessão.",
+  RECORDING_EMPTY: "A gravação terminou sem imagens. Grave de novo por pelo menos um segundo.",
+  NATIVE_TRUST_REFUSED: "O app recusou o certificado do servidor numa conexão feita pelo próprio app (fora da tela web), por isso nenhuma requisição aparece em Rede. Causas comuns: certificado fixado (pinning) que não está no build do app, ou uma autoridade de certificação corporativa que o aparelho não conhece.",
   LINKED_PROVIDER_FAILED: "Não foi possível iniciar o outro projeto que este app usa. A causa está no log da sessão dele.",
   TOOLCHAIN_PROXY_CREDENTIALS: "O download não passou e o proxy da empresa pede usuário e senha, que o Android SDK não usa. Peça à TI um proxy liberado para esse download ou outra rede, e tente de novo.",
   XCODE_REQUIRED: "Falta o Xcode. Instale o Xcode pela App Store, abra-o uma vez e aceite os termos.",

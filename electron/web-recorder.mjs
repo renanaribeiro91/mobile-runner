@@ -1,5 +1,5 @@
 // @ts-check
-import { appendFile, mkdir } from 'node:fs/promises';
+import { access, appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const FPS = 10;
@@ -112,6 +112,7 @@ export function createWebRecorder({ BrowserWindow, dataDir }) {
       try { if (!contents.isDestroyed?.()) contents.endFrameSubscription(); } catch { /* the window may be closing */ }
       try { await write(await hidden.webContents.executeJavaScript('window.__runnerRecorder.stop()')); }
       finally { hidden.destroy(); }
+      await access(file).catch(() => { throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' }); });
       return file;
     };
     active.set(sessionId, { stop });

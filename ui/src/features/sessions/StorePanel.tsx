@@ -15,7 +15,7 @@ const STORE_WAIT_MS = 8000;
 const STORE_SLOW: TabProblem = { kind: 'failed', reason: 'O app demorou para responder sobre o store.' };
 const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
 
-/** The actions of the app's store (NgRx or Redux, through the Redux DevTools protocol they already speak), each with the state after it and what it changed. */
+/** The actions of the app's store (NgRx or Redux: found in the page by the Runner, or through the Redux DevTools protocol the app speaks), each with the state after it and what it changed. */
 export function StorePanel({ sessionId, live }: { sessionId: string; live: boolean }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [cursor, setCursor] = useState(0);

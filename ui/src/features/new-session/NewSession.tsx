@@ -841,9 +841,9 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
           return <div className="link-row" key={row.name}>
             <span className="link-name"><span id={id}>{picked.label}</span>
               {(running || onCode) && <span className="link-status">{running ? 'em execução' : 'inicia com a sessão'}</span>}</span>
-            <span className="link-toggle"><span id={`${id}-on`}>Do seu código</span>
-              <button type="button" role="switch" className="switch" aria-checked={onCode} aria-labelledby={`${id}-on ${id}`}
-                onClick={() => decideLinks(onCode ? others : [...others, linkTo(picked.repositoryId, ref)])} /></span>
+            <select className="link-choice" aria-label={`De onde vem ${picked.label}`} value={onCode ? 'local' : 'published'}
+              onChange={event => decideLinks(event.target.value === 'local' ? [...others, linkTo(picked.repositoryId, ref)] : others)}>
+              <option value="local">Seu código</option><option value="published">Endereço publicado</option></select>
             {row.providers.length > 1 && <select className="link-source" aria-label={`Projeto que oferece ${picked.label}`} value={picked.repositoryId} onChange={event => {
               setPickedProvider(current => ({ ...current, [row.name]: event.target.value }));
               if (onCode) decideLinks([...others, linkTo(event.target.value, linkVersions[event.target.value] ?? '')]);
@@ -851,7 +851,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
             {onCode && <span className="link-version"><RefPicker id={`${id}-version`} key={picked.repositoryId} branches={providerRef?.branches ?? []} tags={providerRef?.tags ?? []} value={ref} display={ref || folderText(picked)}
               label={`Versão de ${picked.label}`} placeholder="Buscar versão" local={{ label: picked.current.branch ? `${picked.current.branch} · local` : 'Pasta local' }} onChange={next => pick(picked.repositoryId, next)}
               findCommit={sha => findCommit(sha, picked.repositoryId)} /></span>}
-            {mismatch && <p className="link-fact" role="alert" data-testid="link-mismatch">{mismatch} Escolha outra versão ou desligue Do seu código.</p>}
+            {mismatch && <p className="link-fact" role="alert" data-testid="link-mismatch">{mismatch} Escolha outra versão ou use o endereço publicado.</p>}
             {picked.running.length > 0 &&<div className="hint link-fact" data-testid="link-fact">
               {onCode && running && <>Rodando: {runningFact(picked.running.find(item => sameRef(item, ref))!)}. Vai usar a que já está rodando.</>}
               {onCode && !running && <>Rodando em outra versão: {picked.running.map(runningFact).join('; ')}. Ela continua rodando.</>}

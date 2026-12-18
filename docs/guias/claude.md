@@ -103,7 +103,7 @@ Causa: o servidor responde 500 ao recalcular o total, e a tela mantém o valor a
 **`depurar`** — "O que tem no Store e no localStorage depois de abrir?"
 
 ```text
-{"available":false,"reason":"NO_STORE","message":"Este app não liga o store às ferramentas de desenvolvimento, então não há estado para mostrar. ..."}
+{"available":false,"reason":"NO_STORE","message":"O Runner não encontrou um store neste app: ele lê NgRx e Redux sozinhos, sem mudar o app. ..."}
 {"origin":"http://localhost:4200","kind":"local","items":[{"key":"carrinho","value":"{\"itens\":[],\"total\":0}"}]}
 ```
 

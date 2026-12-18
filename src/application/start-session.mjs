@@ -40,7 +40,7 @@ import { collectArtifact } from '../infrastructure/artifacts/collect.mjs';
 import { once } from '../domain/once.mjs';
 import { appVersionOf } from '../domain/version-label.mjs';
 import { registryFailure } from '../domain/check-copy.mjs';
-import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, ensureTarget, installAndLaunch, installApp, installStamp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, reversePort, emulatorAttached, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
+import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, ensureTarget, installAndLaunch, installApp, installStamp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort, emulatorAttached, emulatorHasWindow } from '../infrastructure/native/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../infrastructure/native/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -53,9 +53,10 @@ import { shareEntryPath } from '../domain/share.mjs';
 import { errorMessages } from '../domain/error-messages.mjs';
 import { chooseDeviceHost, hostDescription, hostKey, ipv6NameResolves, watchDeviceHost } from '../infrastructure/network/device-host.mjs';
 import { agentPage, createAgentRegistry } from '../infrastructure/inspector/agent-link.mjs';
-import { bootWarning, consoleCause } from '../domain/boot-failure.mjs';
+import { bootWarning, consoleCause, webCryptoFailure } from '../domain/boot-failure.mjs';
+import { isPackagedPhone, rememberPackagedPhone } from '../infrastructure/packaged-phones.mjs';
 import { createPhaseClock } from './phase-clock.mjs';
-import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../infrastructure/installed-apps.mjs';
+import { dropInstalledApp, forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../infrastructure/installed-apps.mjs';
 import { startDnsFallback } from '../infrastructure/network/dns-fallback.mjs';
 import { endpointFor } from '../domain/network-endpoint.mjs';
 import { createBuildCache, nativeBuildKey } from '../infrastructure/artifacts/build-cache.mjs';
@@ -78,6 +79,9 @@ const digest = /^[a-f0-9]{64}$/;
 const sessionName = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}$/;
 
 export { computeSessionPlanDigest };
+
+/** The message a stop request carries when the person asked for it (as the abort reason, or as the stop option): a project still starting then tells its consumers so. */
+export const STOPPED_BY_YOU = 'stopped-by-you';
 
 const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
 const LIVE_RELOAD_PORT_OFFSET = 10000;
@@ -137,6 +141,9 @@ export function runnerVariables(intent, sessionId, commitSha) {
     CI_GIT_REF_TYPE: 'branch', CI_BUILD_ID: sessionId, CI_AUTOMATED_BUILD: '0',
   };
 }
+
+/** What Android and iOS say when an app's own connection refuses the server's certificate. */
+export const NATIVE_TRUST_REFUSED = /Trust anchor for certification path not found|PKIX path building failed|NSURLErrorServerCertificateUntrusted|NSURLErrorDomain.{0,20}-1202|certificate for this server is invalid/i;
 
 const configPartNames = { plan: 'opções da sessão (ambiente, plataforma, aparelho, Live Reload) ou a versão do código', commitSha: 'versão do código',
   dependencyKey: 'dependências (package.json, lista fixa, Node ou registro npm)', configDigest: 'configuração do ambiente',
@@ -269,7 +276,7 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, reversePort },
+  devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},
@@ -288,6 +295,8 @@ export function createSessionCoordinator({
   });
   // One start per provider project at a time: consumers that ask while it starts await the same one.
   const providerStarts = new Map();
+  // The provider's session id is known before it is ready: a consumer records the link from then on, so stopping the provider warns who uses it from the first second.
+  const providerLaunches = new Map();
   const checkRoot = () => requireCondition(path.isAbsolute(root) &&
     (path.resolve(root) === path.resolve(dataDir) || inside(path.resolve(dataDir), path.resolve(root))),
   'RUNNER_OWNERSHIP_REQUIRED');
@@ -370,31 +379,35 @@ export function createSessionCoordinator({
    * as a session of its own, next to any other version of it. `started` is true for the one start that created it, so only
    * that consumer offers to stop it.
    */
-  async function ensureProvider({ repository, web, version }, signal) {
+  async function ensureProvider({ repository, web, version }, signal, onSession = () => {}) {
     const key = `${repository.id}|${version.sourceMode}|${version.ref ?? ''}`;
     let flight = providerStarts.get(key), started = false;
     if (!flight) {
       const live = await runningProvider(root, repository.id, version);
       flight = providerStarts.get(key);
-      if (!flight && live) return { session: live, started };
+      if (!flight && live) { await onSession(live.id); return { session: live, started }; }
       if (!flight) {
         started = true;
         // A provider starts with its own defaults: its own links are not followed.
         flight = (async () => {
-          const launched = await launchLinked({ repositoryId: repository.id, stage: web.environment, platform: 'web', variant: web.variant, sourceMode: version.sourceMode, ...(version.ref ? { ref: version.ref } : {}) });
+          const launching = launchLinked({ repositoryId: repository.id, stage: web.environment, platform: 'web', variant: web.variant, sourceMode: version.sourceMode, ...(version.ref ? { ref: version.ref } : {}) });
+          providerLaunches.set(key, launching);
+          const launched = await launching;
           // The failed provider's session holds the cause, so its id travels with the error to the consumer.
           const session = await launched.ready.catch(error => { throw Object.assign(error ?? new Error(), { providerSessionId: launched.id }); });
           requireCondition(typeof session.remoteUrl === 'string', 'MFE_START_FAILED');
           return session;
-        })().finally(() => providerStarts.delete(key));
+        })().finally(() => { providerStarts.delete(key); providerLaunches.delete(key); });
         providerStarts.set(key, flight);
         flight.catch(() => {});
       }
     }
+    const launching = providerLaunches.get(key);
+    if (launching) await waitFor(launching, signal).then(({ id }) => onSession(id), () => {});
     return { session: await waitFor(flight, signal), started };
   }
 
-  const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local' }) => ({ repositoryId, sessionId, startedHere, source, ...version }));
+  const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local', fallbackReason }) => ({ repositoryId, sessionId, startedHere, source, ...(fallbackReason ? { fallbackReason } : {}), ...version }));
 
   const providerFailure = (name, error) => new RunnerError('LINKED_PROVIDER_FAILED', { provider: name,
     reason: `${failureHints[error?.code] || !errorMessages[error?.code] ? failureMessage(error) : errorMessages[error.code]}${typeof error?.details?.cause === 'string' ? ` Causa: ${error.details.cause}` : ''}` });
@@ -406,18 +419,27 @@ export function createSessionCoordinator({
     const starting = providers.filter(provider => !provider.running).map(provider => provider.repository.manifest.displayName);
     if (starting.length) await phase(entry, 'PHASE_LINKED_START', `Iniciando ${starting.length === 1 ? 'o projeto ligado' : 'os projetos ligados'}: ${starting.join(', ')}.`);
     // The providers do not depend on each other (a provider never follows its own links): they all start at once and the app waits for the slowest.
+    const early = new Map();
     const links = await Promise.all(providers.map(async provider => {
       const name = provider.repository.manifest.displayName, since = Date.now();
       if (!provider.running) await phase(entry, 'PHASE_LINKED_PROVIDER', `${name}: iniciando…`);
       try {
-        const { session, started } = await ensureProvider(provider, signal);
+        // The link is recorded as soon as the provider has a session: who uses it is known while the app still starts.
+        const { session, started } = await ensureProvider(provider, signal, async sessionId => {
+          early.set(provider.repository.id, { repositoryId: provider.repository.id, sessionId, startedHere: false, version: provider.version });
+          await persistExtra(entry, { links: stateLinks([...early.values()]) });
+        });
         await phase(entry, 'PHASE_LINKED_PROVIDER', started ? `${name}: pronto em ${seconds(since)}.` : `${name}: reaproveitado (já estava em execução).`);
         return { repositoryId: provider.repository.id, sessionId: session.id, startedHere: started, version: provider.version, remoteUrl: session.remoteUrl, input: provider.input };
       } catch (error) {
         if (signal.aborted) throw error;
         // The app still runs: without the link's variable it loads the provider's published address (its own default), and switching back to the person's code restarts only this server.
-        await phase(entry, 'LINKED_PROVIDER_FAILED', `${failureMessage(providerFailure(name, error))} O app segue com ${name} publicado; depois de corrigir, use "Voltar para o seu código" na sessão.`, 'warn');
-        return { repositoryId: provider.repository.id, sessionId: error?.providerSessionId, startedHere: true, version: provider.version, input: provider.input, source: 'published' };
+        const stopped = error?.name === 'AbortError' || sessions.get(error?.providerSessionId)?.stopRequested === true;
+        const byYou = stopped && (error?.message === STOPPED_BY_YOU || sessions.get(error?.providerSessionId)?.stoppedByYou === true);
+        await phase(entry, 'LINKED_PROVIDER_FAILED', stopped
+          ? `${name} foi parado antes de ficar pronto. O app segue com ${name} publicado; para voltar ao seu código, inicie ${name} de novo e use "Voltar para o seu código" na sessão.`
+          : `${failureMessage(providerFailure(name, error))} O app segue com ${name} publicado; depois de corrigir, use "Voltar para o seu código" na sessão.`, 'warn');
+        return { repositoryId: provider.repository.id, sessionId: error?.providerSessionId, startedHere: true, version: provider.version, input: provider.input, source: 'published', fallbackReason: byYou ? STOPPED_BY_YOU : stopped ? 'stopped' : 'failed' };
       }
     }));
     entry.linked = links;
@@ -431,7 +453,7 @@ export function createSessionCoordinator({
    * default of its own code: "published"). The code copy, dependencies, logs and the app on the device stay; the app on the device only reopens to load it again.
    * One switch at a time per session: the same request again waits for the one in progress.
    */
-  async function switchLinkSource(entry, provider, source) {
+  async function switchLinkSource(entry, provider, source, reason) {
     const repositoryId = provider.repository.id, name = provider.repository.manifest.displayName, signal = entry.controller.signal;
     requireCondition(entry.hostLaunch, 'LINK_SWITCH_UNAVAILABLE');
     const current = entry.linked.find(item => item.repositoryId === repositoryId);
@@ -440,7 +462,7 @@ export function createSessionCoordinator({
     if (source === 'local') {
       try { ensured = await ensureProvider(provider, signal); } catch (error) { throw signal.aborted ? error : providerFailure(name, error); }
     }
-    const next = { ...current, source, ...(ensured ? { sessionId: ensured.session.id, remoteUrl: ensured.session.remoteUrl, startedHere: ensured.started || current.startedHere } : {}) };
+    const next = { ...current, source, fallbackReason: source === 'published' ? reason : undefined, ...(ensured ? { sessionId: ensured.session.id, remoteUrl: ensured.session.remoteUrl, startedHere: ensured.started || current.startedHere } : {}) };
     const { intent, profile, context } = entry.hostLaunch;
     const holder = entry.devServer ? 'devServer' : 'process';
     const old = entry[holder];
@@ -475,10 +497,10 @@ export function createSessionCoordinator({
    * The link of a running session to one provider. `local` (default) with the provider stopped starts it again (same single start per project) and the link follows it;
    * `published` and back restart only this session's server (`switchLinkSource`).
    */
-  async function relink(id, repositoryId, source = 'local') {
+  async function relink(id, repositoryId, source = 'local', reason = undefined) {
     const entry = sessions.get(id);
     requireCondition(entry?.providers && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_FOUND');
-    requireCondition(['local', 'published'].includes(source), 'ARGUMENT_INVALID');
+    requireCondition(['local', 'published'].includes(source) && [undefined, STOPPED_BY_YOU].includes(reason), 'ARGUMENT_INVALID');
     const provider = entry.providers.find(item => item.repository.id === repositoryId);
     requireCondition(provider, 'REMOTE_LINK_UNVERIFIED');
     const key = `${repositoryId}|${source}`;
@@ -489,53 +511,54 @@ export function createSessionCoordinator({
     }
     const link = entry.state.links.find(item => item.repositoryId === repositoryId);
     const was = link?.source ?? 'local';
-    if (was === 'published' && source === 'published') return { ...entry.state };
+    if (was === 'published' && source === 'published') {
+      if (reason && link.fallbackReason !== reason) { entry.linked = entry.linked.map(item => item.repositoryId === repositoryId ? { ...item, fallbackReason: reason } : item); await persistExtra(entry, { links: stateLinks(entry.linked) }); }
+      return { ...entry.state };
+    }
     if (was === 'local' && source === 'local') {
       const { session, started } = await ensureProvider(provider, entry.controller.signal);
       entry.state = { ...entry.state, links: entry.state.links.map(item => item.repositoryId === repositoryId ? { ...item, sessionId: session.id, startedHere: started || item.startedHere } : item) };
       await persist(entry);
       return { ...entry.state };
     }
-    const promise = switchLinkSource(entry, provider, source).finally(() => { entry.switching = null; });
+    const promise = switchLinkSource(entry, provider, source, reason).finally(() => { entry.switching = null; });
     entry.switching = { key, promise };
     await promise;
     return { ...entry.state };
   }
 
-  // A cable is immune to the network: Android over USB goes through adb reverse, never through the LAN.
+  // Every Android the adb sees (emulator, cable, wireless debugging) reaches this Mac through `adb reverse`: loopback is a secure context for the WebView and the route ignores the network and the VPN.
   function deviceAudience(intent, target) {
-    const emulator = target.id.startsWith('emulator-');
-    const usb = intent.platform === 'android' && !emulator && !/[:_]/.test(target.id);
-    const audience = intent.platform === 'ios' ? (target.physical ? 'physical-device' : 'ios-simulator') : emulator ? 'android-emulator' : usb ? 'android-adb-reverse' : 'physical-device';
-    return { audience, usb, physical: audience === 'physical-device' };
+    const viaAdb = intent.platform === 'android';
+    const audience = viaAdb ? 'android-adb-reverse' : target.physical ? 'physical-device' : 'ios-simulator';
+    return { audience, viaAdb, physical: audience === 'physical-device' };
   }
 
   /**
    * A packaged (Branch) app carries an inert observer that reports to this endpoint while the session is open. Where the device cannot reach this Mac the app is built without it.
    * Port and token repeat between sessions of the same build (they are compiled into the app), so a build made for them is reused.
    */
-  async function startBranchObserver(entry, intent, target, runProfile) {
-    const { audience, usb, physical } = deviceAudience(intent, target);
+  async function startBranchObserver(entry, intent, target, runProfile, context) {
+    const { audience, viaAdb, physical } = deviceAudience(intent, target);
     let choice = null;
-    try { choice = physical || usb ? await deviceHost({ usb }) : null; } catch { return null; }
-    let endpoint;
-    try { endpoint = port => endpointFor({ audience, port, path: '/', lanAddress: choice?.host }); endpoint(1); } catch { return null; }
+    try { choice = physical || viaAdb ? await deviceHost({ usb: viaAdb }) : null; endpointFor({ audience, port: 1, lanAddress: choice?.host }); } catch { return null; }
+    const routes = await openRoutes(entry, intent, target, context, choice);
+    const { endpoint, remoteUrls } = routes;
     const wanted = 41000 + ((parseInt(String(entry.state.planDigest).slice(0, 4), 16) || 0) % 20000);
-    const known = await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(false)).digest, liveAddress: observedAddress(audience, choice, wanted) }));
+    const known = await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(false)).digest, liveAddress: observedAddress(audience, choice, wanted, remoteUrls) }));
     const observe = events => routed(entry, events);
-    const bind = physical ? choice.bind : '127.0.0.1';
-    const reached = await startObserverEndpoint({ address: bind, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
+    const reached = await startObserverEndpoint({ address: routes.bindOf(choice).address, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
     if (!reached) return null;
-    if (usb) {
+    if (viaAdb) {
       const undo = await reverse(entry, target.id, reached.port).catch(() => null);
       if (!undo) { await reached.stop(); return null; }
       const stopEndpoint = reached.stop;
       reached.stop = async () => { await undo(); await stopEndpoint(); };
     }
     entry.observerEndpoint = reached;
-    return { address: observedAddress(audience, choice, reached.port), token: reached.token, url: endpoint(reached.port).url.replace(/\/$/, reached.path) };
+    return { address: observedAddress(audience, choice, reached.port, remoteUrls), token: reached.token, url: endpoint(reached.port).url.replace(/\/$/, reached.path) };
   }
-  const observedAddress = (audience, choice, port) => ['observed', audience, choice?.host ?? 'loopback', port].join('|');
+  const observedAddress = (audience, choice, port, remoteUrls = []) => ['observed', audience, choice?.host ?? 'loopback', port, ...remoteUrls].join('|');
 
   async function closeRoutes(entry) {
     entry.stopHostWatch?.(); entry.stopHostWatch = null;
@@ -560,7 +583,7 @@ export function createSessionCoordinator({
     if (back) await deviceBack(entry);
   }
 
-  /** A USB route over `adb reverse` dies with the cable: each one the session holds is applied again, which is the only way the app reaches this Mac after a reconnect. */
+  /** A route over `adb reverse` dies with the connection (cable, emulator restart, wireless debugging): each one the session holds is applied again, which is the only way the app reaches this Mac after a reconnect. */
   async function reverse(entry, deviceId, port) {
     const undo = await devices.reversePort(deviceId, port);
     (entry.reversed ??= new Map()).set(port, deviceId);
@@ -678,6 +701,19 @@ export function createSessionCoordinator({
     if (previous && previous !== intent.stage) await phase(entry, 'APP_REPLACED_OTHER_ENVIRONMENT', `O app de ${previous} foi substituído pelo de ${intent.stage}: os dois usam a mesma identificação.`, 'warn');
   }
 
+  /** The app a session put on the device leaves with it, unless the person kept what was there or another live session runs the same app on the same device. */
+  async function removeInstalledApp(entry) {
+    const app = entry.installedForSession;
+    entry.installedForSession = undefined;
+    if (!app || entry.keptOnDevice) return;
+    const shared = [...sessions.values()].some(other => other !== entry && !['STOPPED', 'FAILED'].includes(other.state.state) && other.installedForSession?.device === app.device && other.installedForSession.appId === app.appId);
+    if (shared) return;
+    if (await devices.uninstallApp?.(app.platform, app.device, app.appId, { androidUser: app.user })) {
+      await dropInstalledApp(root, app.device, app.appId, app.user);
+      await phase(entry, 'APP_REMOVED', `O app foi removido de ${app.name}: ele depende do Runner e não fica no aparelho depois que a sessão para.`).catch(() => {});
+    } else await phase(entry, 'APP_REMOVE_FAILED', `Não foi possível remover o app de ${app.name}. Remova-o pelo aparelho, se não for mais usar.`, 'warn').catch(() => {});
+  }
+
   async function finalizeStop(entry) {
     if (entry.closing) return entry.closing;
     entry.closing = (async () => {
@@ -695,6 +731,7 @@ export function createSessionCoordinator({
           requireCondition(await processesGone(entry.state), 'PROCESS_STOP_FAILED');
         }
         entry.cleanupUncertain = false;
+        await removeInstalledApp(entry);
         await release(entry);
         await setState(entry, 'STOPPED', { reason: undefined, readiness: 'UNVERIFIED', appReady: 'UNVERIFIED' });
         await entry.swGroup?.flush(); await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined;
@@ -712,6 +749,8 @@ export function createSessionCoordinator({
   }
 
   // Phase markers so the UI shows where a long Start is (first installs take minutes).
+  const runnerNote = (entry, severity, code, message) => sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id }).append({ channel: 'runner', severity, code, message, ts: new Date().toISOString() }).catch(() => {});
+
   async function phase(entry, code, message, severity = 'info', extra = {}) {
     void Promise.resolve(entry.onPhase?.({ code, message, severity })).catch(() => {});
     const store = sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
@@ -843,6 +882,48 @@ export function createSessionCoordinator({
     }
   }
 
+  /** How the device reaches this Mac, and the bridges through which it reaches the linked projects that run here: the same for a Live Reload app and for the packaged app the Runner falls back to. */
+  async function openRoutes(entry, intent, target, context, choice) {
+    const { audience, viaAdb, physical } = deviceAudience(intent, target);
+    const routes = { choice, peers: new Set(), hosts: new Set(), remoteUrls: [],
+      bindOf: host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1' },
+      boundPort: proxy => Number(new URL(proxy.url).port),
+      endpoint: (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: routes.choice?.host }) };
+    const bind = routes.bindOf(choice);
+    // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
+    entry.livePeers = routes.peers;
+    routes.agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
+    // The route reports what the app does through it (its requests, and its console and other hosts through the page script); the inspector, when attached, already sees all of it.
+    routes.observe = { onEvents: events => routed(entry, events) };
+    entry.remoteProxies = [];
+    // One bridge per link, through which the device reaches that provider; switching a link to the published address closes it and back opens it again.
+    entry.openBridge = async ({ repositoryId, remoteUrl }) => {
+      const remote = new URL(remoteUrl);
+      const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
+        port: routePort(Number(remote.port)), devices: routes.peers, hosts: routes.hosts, observe: routes.observe, agent: routes.agent, ...bind });
+      proxy.repositoryId = repositoryId;
+      if (viaAdb) {
+        const undo = await reverse(entry, target.id, routes.boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
+        const stopProxy = proxy.stop;
+        proxy.stop = async () => { await undo(); await stopProxy(); };
+      }
+      entry.remoteProxies.push(proxy);
+      return routes.endpoint(routes.boundPort(proxy), remote.pathname).url;
+    };
+    entry.closeBridge = async repositoryId => {
+      const closing = entry.remoteProxies.filter(proxy => proxy.repositoryId === repositoryId);
+      entry.remoteProxies = entry.remoteProxies.filter(proxy => proxy.repositoryId !== repositoryId);
+      for (const proxy of closing) await proxy.stop().catch(() => {});
+    };
+    for (const link of entry.linked.filter(item => item.source !== 'published')) {
+      const bridged = await entry.openBridge(link);
+      routes.remoteUrls.push(bridged);
+      context.env[link.input.variable] = bridged;
+    }
+    routes.audience = audience;
+    return routes;
+  }
+
   /** Dev server the installed app loads in Live Reload, at the address that device can reach. */
   async function startNativeLiveReload(entry, intent, target, runProfile, context) {
     // Same rule as the planner: the contract's Web entry for this environment; only a project with no contract falls back to its own `npm start`.
@@ -852,44 +933,10 @@ export function createSessionCoordinator({
       await readFile(path.join(context.workspace, 'package.json'), 'utf8').catch(() => null), { contract: Boolean(context.projectContract) });
     // Without a web server for this environment the app is installed packaged, with no Live Reload (the plan said so).
     if (!webProfile?.command) return null;
-    const { audience, usb, physical } = deviceAudience(intent, target);
-    let choice = physical || usb ? await deviceHost({ usb }) : null;
-    const bindOf = host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1' };
-    const bind = bindOf(choice);
-    const endpoint = (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: choice?.host });
-    // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
-    const peers = new Set(), hosts = new Set();
-    entry.livePeers = peers;
-    const agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
-    // The route reports what the app does through it (its requests, and its console and other hosts through the page script); the inspector, when attached, already sees all of it.
-    const observe = { onEvents: events => routed(entry, events) };
-    const boundPort = proxy => Number(new URL(proxy.url).port);
-    const remoteUrls = [];
-    entry.remoteProxies = [];
-    // One bridge per link, through which the device reaches that provider; switching a link to the published address closes it and back opens it again.
-    entry.openBridge = async ({ repositoryId, remoteUrl }) => {
-      const remote = new URL(remoteUrl);
-      const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
-        port: routePort(Number(remote.port)), devices: peers, hosts, observe, agent, ...bind });
-      proxy.repositoryId = repositoryId;
-      if (usb) {
-        const undo = await reverse(entry, target.id, boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
-        const stopProxy = proxy.stop;
-        proxy.stop = async () => { await undo(); await stopProxy(); };
-      }
-      entry.remoteProxies.push(proxy);
-      return endpoint(boundPort(proxy), remote.pathname).url;
-    };
-    entry.closeBridge = async repositoryId => {
-      const closing = entry.remoteProxies.filter(proxy => proxy.repositoryId === repositoryId);
-      entry.remoteProxies = entry.remoteProxies.filter(proxy => proxy.repositoryId !== repositoryId);
-      for (const proxy of closing) await proxy.stop().catch(() => {});
-    };
-    for (const link of entry.linked.filter(item => item.source !== 'published')) {
-      const routed = await entry.openBridge(link);
-      remoteUrls.push(routed);
-      context.env[link.input.variable] = routed;
-    }
+    const { viaAdb, physical } = deviceAudience(intent, target);
+    const routes = await openRoutes(entry, intent, target, context, physical || viaAdb ? await deviceHost({ usb: viaAdb }) : null);
+    const { audience, peers, hosts, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
+    const bind = bindOf(routes.choice);
     await startSourceSync(entry, intent, context);
     entry.hostLaunch = { intent, profile: webProfile, context };
     // The server's port is known once reserved: the route and the build need only that, so they go on while the server compiles.
@@ -907,22 +954,22 @@ export function createSessionCoordinator({
     const serverPort = await reservedPort;
     // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
     const port = routePort(serverPort);
-    const addressFor = bound => [audience, choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
+    const addressFor = bound => [audience, routes.choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
     const known = port ? await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(true)).digest, liveAddress: addressFor(port) })) : null;
     entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
       ...(known?.liveToken ? { token: known.liveToken } : {}) });
     const liveBound = boundPort(entry.liveProxy);
-    if (usb) {
+    if (viaAdb) {
       const undo = await reverse(entry, target.id, liveBound);
       const stopProxy = entry.liveProxy.stop;
       entry.liveProxy.stop = async () => { await undo(); await stopProxy(); };
     }
-    if (choice) await watchDeviceReach(entry, choice);
+    if (routes.choice) await watchDeviceReach(entry, routes.choice);
     const address = addressFor(liveBound);
     const { url } = endpoint(liveBound, shareEntryPath(entry.liveProxy.token));
     // The Mac's network changed: the route listens at the new address again (same port and token) and the address the app must point at is returned.
     entry.rebindRoutes = physical ? async next => {
-      choice = next;
+      routes.choice = next;
       const old = entry.liveProxy;
       entry.liveProxy = null;
       await old.stop().catch(() => {});
@@ -1029,6 +1076,13 @@ export function createSessionCoordinator({
       const launchContext = { workspace: packageWorkspace, node, source, repository, projectContract,
         env: { ...materialized.env, ...runnerVariables(intent, entry.id, proof.commitSha) } };
       if (native) return await runNative(entry, intent, { ...launchContext, runProfile });
+      // A provider stopped while the app was still preparing is not waited for: the app starts on the published address.
+      const gone = entry.linked.filter(link => link.source !== 'published' && ['STOPPING', 'STOPPED', 'FAILED', 'STOP_FAILED'].includes(sessions.get(link.sessionId)?.state.state));
+      if (gone.length) {
+        entry.linked = entry.linked.map(link => gone.includes(link) ? { ...link, source: 'published', fallbackReason: sessions.get(link.sessionId)?.stoppedByYou ? STOPPED_BY_YOU : 'stopped' } : link);
+        await persistExtra(entry, { links: stateLinks(entry.linked) });
+        for (const link of gone) await phase(entry, 'LINKED_PROVIDER_FAILED', `${entry.providers?.find(item => item.repository.id === link.repositoryId)?.repository.manifest.displayName ?? 'O projeto ligado'} foi parado antes de o app iniciar. O app segue com o endereço publicado.`, 'warn');
+      }
       for (const { remoteUrl, input, source } of entry.linked) if (source !== 'published') launchContext.env[input.variable] = remoteUrl;
       await startSourceSync(entry, intent, launchContext);
       entry.hostLaunch = { intent, profile: runProfile, context: launchContext };
@@ -1074,6 +1128,7 @@ export function createSessionCoordinator({
             throw new RunnerError('PROCESS_STOP_FAILED');
           }
         }
+        await removeInstalledApp(entry).catch(() => {});
         await release(entry).catch(() => { entry.cleanupUncertain = true; });
         const cause = typeof error?.details?.cause === 'string' ? error.details.cause : await stepToolCause(entry);
         await setState(entry, 'FAILED', { reason: /^[A-Z][A-Z0-9_]+$/.test(error?.code) ? error.code : 'SESSION_START_FAILED', ...(cause ? { reasonDetail: cause } : {}) });
@@ -1099,15 +1154,19 @@ export function createSessionCoordinator({
     requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
     let liveTarget = !entry.install ? await takeDevice(entry, intent, signal) : null;
     if (liveTarget) prepareControl(entry.id, intent.platform, liveTarget.id);
+    // A phone where the app needs a secure address (an earlier session said so) runs it packaged: its own origin is secure, and the Runner only observes it.
+    const packaged = Boolean(liveTarget) && isPhysicalIos(liveTarget.id) && await isPackagedPhone(root, intent.repositoryId, liveTarget.id).catch(() => false);
+    if (packaged) await runnerNote(entry, 'info', 'APP_NEEDS_SECURE_ORIGIN', errorMessages.APP_NEEDS_SECURE_ORIGIN);
     const inputs = {};
     // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
       steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
       extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
-    const live = liveTarget ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
+    if (liveTarget && !packaged) entry.liveDevice = liveTarget.id;
+    const live = liveTarget && !packaged ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
     const observed = !live && !entry.install && (await devices.listTargets(intent.platform).catch(() => [])).length
-      ? await startBranchObserver(entry, intent, await takeDevice(entry, intent, signal), runProfile) : null;
+      ? await startBranchObserver(entry, intent, await takeDevice(entry, intent, signal), runProfile, context) : null;
     // The server keeps starting while the app builds; the build stops if the server cannot start, and the install waits for the server.
     const buildAbort = new AbortController();
     const buildSignal = AbortSignal.any([signal, buildAbort.signal]);
@@ -1202,6 +1261,8 @@ export function createSessionCoordinator({
         await phase(entry, 'PHASE_INSTALL', `Instalando e abrindo ${receipt.appId} em ${target.name}.`);
         launched = await devices.installAndLaunch(intent.platform, target.id, receipt.file, receipt.appId, installOptions(entry, target, signal, intent, onLocked));
         await noteInstall(entry, intent, target, receipt, launched);
+        // Only the Install screen leaves an app that works without the Runner: a Branch or Develop app goes when its session stops.
+        if (!entry.install) entry.installedForSession = { platform: intent.platform, device: target.id, name: target.name, appId: receipt.appId, user: intent.androidUser };
       }
       await endPhase(entry);
       entry.armReachWarning?.();
@@ -1358,7 +1419,7 @@ export function createSessionCoordinator({
         planDigest, state: 'READY', readiness: 'UNVERIFIED', appReady: 'UNVERIFIED',
         updatedAt: new Date().toISOString() } };
     sessions.set(id, entry);
-    const abort = () => { entry.stopRequested = true; entry.controller.abort(); };
+    const abort = () => { entry.stopRequested = true; entry.stoppedByYou ||= signal?.reason?.message === STOPPED_BY_YOU; entry.controller.abort(); };
     signal?.addEventListener('abort', abort, { once: true });
     entry.detach = () => signal?.removeEventListener('abort', abort);
     try {
@@ -1383,9 +1444,12 @@ export function createSessionCoordinator({
     }
   }
 
-  async function stop(id) {
+  async function stop(id, { restarting = false, byYou = false } = {}) {
     const entry = sessions.get(id);
     requireCondition(entry, 'SESSION_NOT_FOUND');
+    if (!restarting) entry.stopAsked = true;
+    if (byYou) entry.stoppedByYou = true;
+    if (!restarting && !entry.stopRequested && !entry.install && !['STOPPING', 'STOPPED', 'FAILED'].includes(entry.state.state)) await phase(entry, 'SESSION_STOPPED_BY_USER', 'Sessão parada por você.').catch(() => {});
     entry.stopRequested = true;
     entry.controller.abort();
     if (entry.startPromise) await entry.startPromise.catch(() => {});
@@ -1446,6 +1510,22 @@ export function createSessionCoordinator({
     if (log.severity === 'error' || log.severity === 'fatal') { entry.lastConsoleError = String(log.message).slice(0, 240); entry.lastConsoleCause = consoleCause(log); }
     const warning = bootWarning(log, (entry.bootWarned ??= new Set()), (() => { try { return new URL(entry.pageUrl).origin; } catch { return ''; } })());
     if (warning) await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: warning.code, message: warning.message, ts: new Date().toISOString() });
+    if (entry.pageSecure === false && webCryptoFailure(log)) void runPackaged(entry);
+  }
+
+  // The Runner's address on a physical iPhone is plain HTTP, which is no secure context: an app that needs WebCrypto fails there. The session is made again with the app packaged (its own secure origin), and so is every later one on this phone.
+  async function runPackaged(entry) {
+    if (!entry.liveDevice || !entry.liveProxy || entry.packagedSwitch || entry.stopRequested || entry.install) return;
+    entry.packagedSwitch = true;
+    const note = (severity, code, message) => runnerNote(entry, severity, code, message);
+    try {
+      await rememberPackagedPhone(root, entry.state.repositoryId, entry.liveDevice);
+      if (entry.stopRequested) return;
+      await note('info', 'APP_NEEDS_SECURE_ORIGIN', errorMessages.APP_NEEDS_SECURE_ORIGIN);
+      await stop(entry.id, { restarting: true });
+      if (entry.stopAsked) return;
+      await launchLinked(entry.state.intent);
+    } catch (error) { await note('warn', 'APP_PACKAGED_RESTART_FAILED', `${errorMessages.APP_PACKAGED_RESTART_FAILED} ${failureMessage(error)}`); }
   }
 
   /** What the page script reports through the route: all of it while no inspector is attached, and only the requests the inspector did not see once one is (what a native bridge sends never crosses the WebView's network). */
@@ -1468,11 +1548,17 @@ export function createSessionCoordinator({
     for (const event of events.slice(0, 500)) {
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
       if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
+      if (event.kind === 'location' && typeof event.secure === 'boolean') entry.pageSecure = event.secure;
       const reloads = event.kind === 'navigation' ? (entry.reloadWatch ??= createReloadWatch()).load(Date.now(), event.url) : null;
       if (reloads) {
         const found = reloadLoopCause({ urls: entry.reloadWatch.recent(), lastError: entry.lastConsoleError });
         await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'PAGE_RELOAD_LOOP', message: errorMessages.PAGE_RELOAD_LOOP.replace('{count}', String(reloads)).replace('{cause}', found.text),
           detail: { cause: found.cause, addresses: entry.reloadWatch.recent().slice(-10), lastError: entry.lastConsoleError }, id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
+      }
+      // A native HTTP call the app refused on trust never reaches Rede: the device log is the only place that says why, once per session.
+      if (event.kind === 'native' && !entry.trustWarned && NATIVE_TRUST_REFUSED.test(String(event.text ?? ''))) {
+        entry.trustWarned = true;
+        await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'NATIVE_TRUST_REFUSED', message: errorMessages.NATIVE_TRUST_REFUSED, id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
       }
       const log = observedLog(event);
       if (!log) continue;

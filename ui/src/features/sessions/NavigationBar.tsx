@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, Circle, RotateCw } from 'lucide-react';
+import * as Tooltip from '@radix-ui/react-tooltip';
+import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
-import { clock } from './DeviceScreen';
+import { MediaTools } from './DeviceScreen';
 import { SavedNotice, useSaved, type Saved } from './saved-file';
 
 type Page = { url: string | null; webview: boolean; canGoBack: boolean; canGoForward: boolean; note?: string };
@@ -77,10 +78,7 @@ function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (tex
     setSaved(savedAt(result.file));
   });
   return <>
-    <span className="device-actions">
-      <button type="button" disabled={busy} onClick={capture}><Camera size={16} aria-hidden="true" />Capturar</button>
-      <button type="button" aria-pressed={since !== null} disabled={busy} onClick={toggle}><Circle size={16} aria-hidden="true" />{since !== null ? `Parar gravação ${clock(elapsed)}` : 'Gravar'}</button>
-    </span>
+    <Tooltip.Provider><MediaTools canCapture={!busy} onCapture={capture} canRecord={!busy} recording={since !== null} elapsed={elapsed} onToggle={toggle} /></Tooltip.Provider>
     {saved && <SavedNotice saved={saved} />}
   </>;
 }

@@ -341,7 +341,7 @@ E cada remote declara o que oferece, no arquivo dele:
 }
 ```
 
-Em **Nova sessão**, a seção **Projetos ligados** mostra uma linha com a chave **Do seu código** para cada item de `requires`:
+Em **Nova sessão**, a seção **Projetos ligados** mostra uma linha com um seletor **Seu código** / **Endereço publicado** para cada item de `requires`:
 
 - Ligada, a linha entrega ao app, na variável do item, o endereço `http://localhost:<porta><provides.path>`. Se o projeto já roda, o Runner reaproveita a sessão; se não, o inicia junto.
 - Desligada, a variável não é entregue e o app usa o endereço de sempre.

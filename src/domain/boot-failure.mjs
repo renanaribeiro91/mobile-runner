@@ -25,3 +25,7 @@ export function consoleCause(log) {
   const frame = [...text.matchAll(/https?:\/\/[^\s)]+\/([^/\s):]+):(\d+)/g)].find(found => !found[0].includes('/__runner/'));
   return `${line.slice(0, 160)}${frame ? ` (${frame[1]}:${frame[2]})` : ''}`;
 }
+
+/** The app called WebCrypto where the page has none: `crypto.subtle` only exists in a secure context. Only the words of a runtime error count, never a page that merely is insecure. @param {{ severity?: string, message?: unknown }} log */
+export const webCryptoFailure = log => ['error', 'fatal'].includes(String(log.severity)) &&
+  /crypto\.subtle|\bsubtle\.\w|SubtleCrypto|WebCrypto/i.test(String(log.message ?? ''));

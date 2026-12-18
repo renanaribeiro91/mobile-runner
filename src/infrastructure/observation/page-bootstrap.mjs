@@ -155,7 +155,7 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     try { Object.defineProperty(bridge, 'nativePromise', { configurable: true, enumerable: true, get: function () { return door; }, set: function (value) { door = value; if (typeof value === 'function') hookBridge(bridge); } }); } catch (e) {}
   }
   // Where the page is, for the app's address bar: a route change inside the document never crosses the network, and not every protocol announces it (the iPhone's does not).
-  function where() { try { push({ kind: 'location', url: location.href }); } catch (e) {} }
+  function where() { try { push({ kind: 'location', url: location.href, secure: window.isSecureContext !== false }); } catch (e) {} }
   try {
     ['pushState', 'replaceState'].forEach(function (name) {
       var original = history[name];

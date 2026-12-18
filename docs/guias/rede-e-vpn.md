@@ -59,17 +59,15 @@ No Live Reload, o app dentro do aparelho busca as telas num servidor que roda no
 
 | Aparelho | Caminho até o computador | Depende da rede? |
 | --- | --- | --- |
-| Emulador Android | O emulador chama o computador por um endereço próprio dele, `10.0.2.2` | Não |
-| Android de verdade, por cabo USB | O cabo leva a porta do aparelho até o computador (`adb reverse`) | Não |
+| Android (emulador, cabo USB ou depuração sem fio) | O canal do `adb` leva a porta do aparelho até o computador (`adb reverse`) | Não |
 <!--mac-->
 | Simulador do iPhone | O simulador roda dentro do computador e usa o endereço local `127.0.0.1` | Não |
 <!--/mac-->
-| Android ligado por Wi-Fi, sem fio | A rede local, pela escolha abaixo | Sim |
 <!--mac-->
 | iPhone de verdade | A rede local, pela escolha abaixo | Sim |
 <!--/mac-->
 
-No cabo USB, o aparelho chama o endereço `127.0.0.1` dele mesmo, e o cabo entrega o pedido ao computador. Por isso VPN, Wi-Fi e firewall não entram no caminho.
+No Android, o aparelho chama o endereço `127.0.0.1` dele mesmo, e o `adb` entrega o pedido ao computador. O `127.0.0.1` é um endereço seguro para o app, o que libera recursos que só funcionam assim, como a criptografia do navegador (WebCrypto). VPN, Wi-Fi e firewall não entram no caminho, com ou sem VPN corporativa.
 
 Quando o caminho é a rede local, o Runner escolhe uma destas opções, nesta ordem.
 

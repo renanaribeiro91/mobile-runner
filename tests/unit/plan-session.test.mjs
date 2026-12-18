@@ -884,13 +884,13 @@ test('disco: um limite e uma fonte, com os GB livres reais, igual ao do doutor',
   assert.equal(group(await planSession(intent, { ...options, diskStat: async () => ({ bavail: 12 * GIB, bsize: 1 }) }), 'disk').message.includes('10 GB'), false);
 });
 
-test('aviso de VPN só vale para aparelho físico em Live Reload fora do cabo USB', () => {
+test('aviso de VPN só vale para iPhone de verdade em Live Reload: todo Android passa pelo adb reverse', () => {
   const phone = { id: '00008110-000A', physical: true }, usb = { id: 'R58M123ABC', physical: true }, wifi = { id: '192.168.0.9:5555', physical: true };
   assert.equal(reachesMacOverLan({ platform: 'ios' }, phone), true);
   assert.equal(reachesMacOverLan({ platform: 'ios', install: true }, phone), false);
   assert.equal(reachesMacOverLan({ platform: 'web' }, phone), false);
   assert.equal(reachesMacOverLan({ platform: 'android' }, usb), false);
-  assert.equal(reachesMacOverLan({ platform: 'android' }, wifi), true);
+  assert.equal(reachesMacOverLan({ platform: 'android' }, wifi), false);
   assert.equal(reachesMacOverLan({ platform: 'android' }, { id: 'emulator-5554', physical: false }), false);
 });
 

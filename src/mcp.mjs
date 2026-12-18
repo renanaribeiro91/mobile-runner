@@ -403,8 +403,24 @@ const definitions = [
       return text(operations.map(installView));
     } },
   { name: 'session_stop', annotations: hints('Parar sessão', false, true, true), description: 'Para a sessão em execução e limpa o workspace dela; os logs, as capturas e as gravações ficam. O emulador ou simulador que o Runner ligou para ela é desligado quando nenhuma outra sessão o usa; um aparelho que já estava ligado e um aparelho físico ficam como estavam. Use quando a pessoa pedir para parar ou quando for rodar outra versão no lugar.',
-    inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
-    async run(args, call) { return text(await call('session.stop', { sessionId: args.session })); } },
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), users: { enum: ['publish', 'stop'], description: 'Quando outros apps usam esta sessão: "publish" (padrão) passa cada um ao endereço publicado do projeto e segue; "stop" para esses apps também. A resposta diz quem usava.' } }, required: ['session'], additionalProperties: false },
+    async run(args, call) {
+      const sessions = await call('session.list', {}).catch(() => []);
+      const all = Array.isArray(sessions) ? sessions : [];
+      const live = all.find((/** @type {any} */ item) => item.id === args.session);
+      const users = (live?.usedBy ?? []).map((/** @type {any} */ user) => all.find((/** @type {any} */ item) => item.id === user.id)).filter((/** @type {any} */ item) => item && isLive(item));
+      for (const host of users) {
+        if (args.users === 'stop') await call('session.stop', { sessionId: host.id });
+        else if (['RUNNING', 'APP_READY'].includes(host.state)) {
+          const link = host.links?.find((/** @type {any} */ item) => item.sessionId === args.session);
+          if (link) await call('session.relink', { sessionId: host.id, repositoryId: link.repositoryId, source: 'published', reason: 'stopped-by-you' });
+        }
+      }
+      const stopped = await call('session.stop', { sessionId: args.session });
+      if (!users.length) return text(stopped);
+      const named = users.map((/** @type {any} */ host) => `${host.id} (${host.platform})`).join(', ');
+      return text({ ...stopped, usedBy: users.map((/** @type {any} */ host) => host.id), note: args.users === 'stop' ? `Usada por ${named}: eles foram parados também.` : `Usada por ${named}: eles seguem rodando com o endereço publicado.` });
+    } },
   { name: 'session_link', sessionPools: [(/** @type {any} */ session) => isLive(session) && session.links?.length > 0], annotations: hints('Trocar ligação', false, false, true), description: 'Troca, numa sessão que já roda, a ligação com um projeto entre o código dele ("local") e o endereço publicado ("published"), na mesma sessão: só o servidor do app reinicia (cerca de 1 min), com o mesmo código, dependências e logs; o app no aparelho não é reinstalado, só reabre. A sessão do projeto ligado continua rodando; pare-a com session_stop se não for mais usar. Entenda pedidos como "usa o publicado do pagamentos" ou "volta para o meu código do carrinho": project é o nome ou parte dele.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão do app que usa o projeto ligado.'), project: string('Id, nome ou pasta do projeto ligado, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores).'),
       source: { enum: ['local', 'published'], description: '"local": o app usa o código do projeto ligado (inicia ou reaproveita a sessão dele). "published": o app usa o endereço publicado.' } }, required: ['session', 'project', 'source'], additionalProperties: false },
