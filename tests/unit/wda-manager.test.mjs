@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/infrastructure/control/wda-manager.mjs';
+import { announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/infrastructure/control/wda-manager.mjs';
 import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
 import { createControlRegistry } from '../../src/application/device-controls.mjs';
 
@@ -160,6 +160,32 @@ test('o agente que morre com a sessão aberta é aberto de novo no próximo pedi
   assert.equal((await second.status()).ready, true);
   assert.notEqual(Number(await read(tc.pidFile)), pid, 'abriu outro processo');
   assert.equal((await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length, 2);
+});
+
+test('o agente que fecha sozinho reabre na hora, sem esperar pedido, avisa no log e para de insistir depois do limite', async t => {
+  const tc = await toolchain(t);
+  const notices = [];
+  const manager = tc.make({ relaunchDelayMs: 50, maxRestarts: 1, onNotice: (severity, code) => notices.push([severity, code]) }); t.after(() => manager.stop());
+  await manager.ready();
+  const launches = async () => (await read(tc.log)).split('\n').filter(line => line.startsWith('test-without-building')).length;
+  assert.deepEqual(notices, [['info', 'DEVICE_CONTROL_READY']]);
+  process.kill(Number(await read(tc.pidFile)));
+  assert.ok(await until(async () => await launches() === 2 && manager.state() === 'ready'), 'reabriu sozinho');
+  assert.deepEqual(notices, [['info', 'DEVICE_CONTROL_READY'], ['warn', 'DEVICE_CONTROL_RESTART'], ['info', 'DEVICE_CONTROL_READY']]);
+  process.kill(Number(await read(tc.pidFile)));
+  assert.ok(await until(() => manager.state() === 'idle'));
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert.equal(await launches(), 2, 'passado o limite, espera o próximo pedido');
+});
+
+test('falha ao abrir avisa no log com a causa', async t => {
+  const tc = await toolchain(t, { launchFails: 'Testing failed: device is locked' });
+  const notices = [];
+  const manager = tc.make({ onNotice: (severity, code, message) => notices.push([severity, code, message]) }); t.after(() => manager.stop());
+  await assert.rejects(manager.ready());
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0][1], 'DEVICE_CONTROL_FAILED');
+  assert.match(notices[0][2], /^A tela do aparelho não abriu/);
 });
 
 test('o fim da sessão deixa o agente vivo para a próxima, e o fechar do Runner o derruba, como o registro de controles faz', async t => {
@@ -390,4 +416,16 @@ test('o build do WDA passa do prazo de silêncio enquanto escreve, morre no sil�
   const started = Date.now();
   assert.notEqual(await run("setInterval(() => console.log('x'), 40);", { idleMs: 5000, ceilingMs: 400 }), 0);
   assert.ok(Date.now() - started < 3000);
+});
+
+test('o endereço que o agente anuncia ao escutar é lido da saída, IPv4 ou IPv6', () => {
+  assert.equal(announcedAddress(['Testing started', '2026-01-01 WebDriverAgentRunner-Runner[1:2] ServerURLHere->http://192.168.0.5:8100<-ServerURLHere']), '192.168.0.5');
+  assert.equal(announcedAddress(['ServerURLHere->http://[fd00::5]:8100<-ServerURLHere']), 'fd00::5');
+  assert.equal(announcedAddress(['Testing started']), '');
+});
+
+test('linhas internas de diagnóstico do Xcode ([MT]) nunca viram motivo', () => {
+  const lines = ['2026-01-01 xcodebuild[1:2] [MT] DVTDevice: Error locating DeviceSupport directory', '2026-01-01 xcodebuild[1:2] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.'];
+  assert.equal(reasonOf(lines), '');
+  assert.equal(reasonOf([...lines, 'Testing failed: device is locked']), 'Testing failed: device is locked');
 });

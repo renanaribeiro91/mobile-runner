@@ -14,7 +14,18 @@ import { createWdaClient } from './wda-client.mjs';
 import { childRegistry } from '../process/child-registry.mjs';
 import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../native/device-failures.mjs';
 
-/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
+/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number, announced?: () => string[]) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
+/** How long an agent that announced its address may stay unreachable before the Mac's network is named as the cause. */
+const UNREACHABLE_MS = 20000;
+
+/** The address the agent printed when it started listening (`ServerURLHere->http://<address>:<port><-ServerURLHere`). @param {string[]} lines */
+export function announcedAddress(lines) {
+  for (const line of lines) {
+    const found = /ServerURLHere->https?:\/\/(\[[^\]]+\]|[^:/\s]+):\d+/.exec(line)?.[1];
+    if (found) return found.replace(/^\[|\]$/g, '');
+  }
+  return '';
+}
 
 /** The build waits while xcodebuild keeps writing; this much silence (never less than the old 20-minute total) means it is stuck, and 60 minutes in all is the ceiling. */
 export const BUILD_IDLE_MS = 20 * 60 * 1000;
@@ -23,6 +34,8 @@ const LAUNCH_CEILING_MS = 10 * 60 * 1000;
 const WAIT_MS = 60 * 1000;
 const RETRY_AFTER_FAILURE_MS = 30 * 1000;
 const RELAUNCH_DELAY_MS = 2000;
+/** How many times an agent that closed by itself is reopened at once in one session; past that it waits to be asked, so a broken device never loops. */
+const MAX_RESTARTS = 3;
 const POLL_MS = 500;
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
 const TAIL_LINES = 40;
@@ -69,7 +82,8 @@ export function runLogged(/** @type {string} */ file, /** @type {string[]} */ ar
 /** The first line that says what went wrong, without the path of the machine it happened on. @param {string[]} lines */
 export function reasonOf(lines) {
   // xcodebuild closes with a banner (`** TEST EXECUTE FAILED **`) that names the step, never the cause: the cause is the line before it.
-  const explained = lines.filter(item => item.trim() && !/^\s*\*\*.*\*\*\s*$/.test(item));
+  // `[MT]` lines are Xcode's own diagnostics (DeviceSupport lookups, run destinations) printed on every run, never the cause.
+  const explained = lines.filter(item => item.trim() && !/^\s*\*\*.*\*\*\s*$/.test(item) && !/\[MT\]/.test(item));
   const line = [...explained].reverse().find(item => /error:|fatal|failed|unable|no such|not found|certificate/i.test(item)) ?? explained.at(-1) ?? '';
   return line.replace(/\/[^\s:]+\//g, '').trim().slice(0, 200);
 }
@@ -121,12 +135,15 @@ export async function releaseParkedAgents() {
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
- *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void> }} deps
+ *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
+ *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number }} deps
  */
 export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
-  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice }) {
+  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
+  onNotice = () => {}, maxRestarts = MAX_RESTARTS }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
+  let restarts = 0;
   /** @type {Promise<any> | undefined} */
   let starting;
   /** @type {any} */
@@ -209,7 +226,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       void mine?.close().catch(() => {}); void mineScreen?.close().catch(() => {});
       if (forwarded === mine) forwarded = undefined;
       if (forwardedScreen === mineScreen) forwardedScreen = undefined;
-      if (running?.child === agent.child) { running = undefined; starting = undefined; if (phase === 'ready') phase = 'idle'; }
+      if (running?.child !== agent.child) return;
+      running = undefined; starting = undefined; if (phase === 'ready') phase = 'idle';
+      // iOS ends the test service now and then (an app install, the device locking): the agent comes back at once, not when someone next asks, a bounded number of times.
+      if (stopped || restarts >= maxRestarts) return;
+      restarts++;
+      onNotice('warn', 'DEVICE_CONTROL_RESTART', 'O controle da tela do aparelho fechou sozinho; reabrindo agora.');
+      setTimeout(() => { if (!stopped && !starting && !running) begin(); }, relaunchDelayMs).unref?.();
     });
   }
 
@@ -234,8 +257,11 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     phase = 'launching';
     const adopted = await adopt(xctestrun);
     if (adopted) return adopted;
-    forwarded = device ? await device.forward(DEVICE_PORT) : undefined;
-    forwardedScreen = device ? await device.forward(DEVICE_MJPEG_PORT) : undefined;
+    // The address the agent announces is where it listens: a name lookup can hold an address it does not (IPv6, or the phone's previous one).
+    let announced = /** @type {string[]} */ ([]);
+    let listeningSince = 0;
+    forwarded = device ? await device.forward(DEVICE_PORT, () => announced) : undefined;
+    forwardedScreen = device ? await device.forward(DEVICE_MJPEG_PORT, () => announced) : undefined;
     const port = device ? DEVICE_PORT : /** @type {number} */ (await freePort());
     const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
     screenPort = forwardedScreen?.port ?? mjpegPort;
@@ -254,6 +280,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       if (exited) throw device ? deviceFailure(run.tail(), 'WDA_UNAVAILABLE') : deviceAvailability({ message: run.tail().join('\n') }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(run.tail()) || 'o agente do iOS fechou ao abrir' });
       const status = await client.status().catch(() => undefined);
       if (status?.ready === true) break;
+      const address = announcedAddress(run.tail());
+      if (address && !listeningSince) { announced = [address]; listeningSince = now(); }
+      // Open on the phone but not reachable from this Mac: say so in seconds, not after the ceiling.
+      if (device && listeningSince && now() - listeningSince >= UNREACHABLE_MS) {
+        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
+        throw new RunnerError('WDA_UNAVAILABLE', { reason: `o agente abriu no aparelho (${announced[0]}), mas este Mac não consegue falar com ele pela rede: confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou use o cabo` });
+      }
       const unreachable = forwarded?.failure?.()?.message;
       if (unreachable === 'DEVICE_NOT_CONNECTED') {
         await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
@@ -265,10 +298,14 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
         const known = device ? iosDeviceFailure({ message: run.tail().join('\n') }, 'NONE') : undefined;
         if (known && known.code !== 'NONE') throw known;
         // The agent prints its address once it listens: then it did open on the device and only this Mac cannot reach it.
-        const listening = run.tail().some(line => /ServerURLHere->/.test(line));
+        const listening = Boolean(listeningSince);
+        // Past the ceiling the tool was still writing: it never got ready, which is not the same as falling silent.
+        const last = reasonOf(run.tail());
         throw new RunnerError('WDA_UNAVAILABLE', { reason: listening
           ? 'o agente abriu no aparelho, mas este Mac não consegue falar com ele pela rede (confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou use o cabo)'
-          : `o agente do iOS parou de responder enquanto abria (${Math.round((now() - quietSince) / 1000)} s sem resposta)`, pending: !listening });
+          : now() >= ceiling
+            ? `o agente do iOS não ficou pronto em ${Math.round(LAUNCH_CEILING_MS / 60000)} min${device ? ' (pelo cabo USB ele abre bem mais rápido que pelo Wi-Fi)' : ''}${last ? `; última mensagem do Xcode: ${last}` : ''}`
+            : `o agente do iOS parou de responder enquanto abria (${Math.round((now() - quietSince) / 1000)} s sem resposta)`, pending: !listening });
       }
       await delay(POLL_MS);
     }
@@ -283,6 +320,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
 
   function begin() {
     phase = 'building';
+    const since = now();
     starting = (async () => {
       if (typeof deviceSpec === 'function' && !device) device = await deviceSpec();
       const { program, xctestrun } = await ensureBuilt();
@@ -293,9 +331,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
         if (stopped) throw error;
         return launch(program, /** @type {string} */ (xctestrun));
       });
-    })().catch(error => {
+    })().then(client => {
+      onNotice('info', 'DEVICE_CONTROL_READY', `Tela e toques do aparelho prontos em ${Math.max(1, Math.round((now() - since) / 1000))} s.`);
+      return client;
+    }, error => {
       phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
       void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
+      if (!stopped) onNotice('warn', 'DEVICE_CONTROL_FAILED', `A tela do aparelho não abriu${error?.details?.reason ? `: ${error.details.reason}` : ''}. O Runner tenta de novo quando a tela for aberta.`);
       throw error;
     });
     void starting.catch(() => {});

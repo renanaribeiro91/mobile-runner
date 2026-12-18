@@ -115,10 +115,13 @@ const installers = {
 const inspectorDir = fileURLToPath(new URL('../dist/inspector/', import.meta.url));
 const confirmReplace = (request, signal) => actionApprovals.confirm({ op: 'replace_app', app: request.appId, device: request.deviceName ?? request.device, source: request.source }, { signal });
 function prepareControl(sessionId, platform, device) {
-  if (preparedWda.has(sessionId) || preparedInjectors.has(sessionId) || controls.peek(sessionId)) return;
+  // Asked again when the app installs: one that failed while the app built gets its new try now, not when the screen is opened.
+  const held = preparedWda.get(sessionId) ?? preparedInjectors.get(sessionId);
+  if (held) { void held.warm(); return; }
+  if (controls.peek(sessionId)) return;
   if (platform === 'android') { const injector = androidInjector(device); preparedInjectors.set(sessionId, injector); void injector.warm(); return; }
   if (platform !== 'ios') return;
-  const wda = isPhysicalIos(device) ? physicalWda(sessionId, device) : simulatorWda(device);
+  const wda = isPhysicalIos(device) ? physicalWda(sessionId, device) : simulatorWda(sessionId, device);
   preparedWda.set(sessionId, wda);
   wda.warm();
 }
@@ -241,7 +244,7 @@ function androidAdapters(sessionId, device, appId) {
 }
 // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
 function iosSimulatorAdapters(sessionId, device, appId) {
-  const wda = wdaOf(sessionId, () => simulatorWda(device));
+  const wda = wdaOf(sessionId, () => simulatorWda(sessionId, device));
   wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
@@ -251,12 +254,14 @@ function iosSimulatorAdapters(sessionId, device, appId) {
   return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen() };
 }
 // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
-const simulatorWda = device => createWdaManager({ udid: device });
-const physicalWda = (sessionId, device) => createWdaManager({ udid: device, device: async () => {
+const controlNotices = sessionId => (severity, code, message) => void noticeInSession(sessionId, code, message, severity);
+const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId) });
+const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId), device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
-      forward: port => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }), network: () => openNetworkPort({ hostname: hardware.hostname, port, extra: () => coordinator.peersOf(sessionId) }) }) }) };
+      forward: (port, announced = () => []) => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
+        network: () => openNetworkPort({ hostname: hardware.hostname, port, extra: () => [...announced(), ...coordinator.peersOf(sessionId)] }) }) }) };
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
@@ -279,8 +284,8 @@ const activityLog = async (sessionId, event) => {
   if (event.channel === 'activity') process.parentPort.postMessage({ event: 'device.activity', payload: { sessionId, message: event.message, ...event.detail } });
 };
 // A fact about the session that is neither a change the agent made nor the app's own: it goes to the session log as a warning of the Runner.
-const noticeInSession = (sessionId, code, message) => readSession(dataDir, sessionId)
-  .then(({ root }) => isLive(sessionId) && sessionLogStore({ sessionRoot: root, sessionId }).append({ channel: 'runner', severity: 'warn', code, message, ts: new Date().toISOString() })).catch(() => {});
+const noticeInSession = (sessionId, code, message, severity = 'warn') => readSession(dataDir, sessionId)
+  .then(({ root }) => isLive(sessionId) && sessionLogStore({ sessionRoot: root, sessionId }).append({ channel: 'runner', severity, code, message, ts: new Date().toISOString() })).catch(() => {});
 const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
 const stopScreen = sessionId => { screens.get(sessionId)?.stop(); screens.delete(sessionId); };
 /** The sessions whose window asked for the screen and did not close it: they are the ones that start again by themselves when the device comes back. */

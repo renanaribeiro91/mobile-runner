@@ -14,6 +14,7 @@ import { openDownload } from '../process/http-download.mjs';
 import { childRegistry } from '../process/child-registry.mjs';
 import { gradleDaemonPids } from '../process/gradle-daemons.mjs';
 import { killTree } from '../process/kill-tree.mjs';
+import { stepActivity } from '../process/step-activity.mjs';
 import { resolveBinary, spawnTarget } from '../process/resolve-binary.mjs';
 import { ownedPath } from '../security/paths.mjs';
 import { androidSdkPath } from '../native/devices.mjs';
@@ -327,7 +328,7 @@ const RAW_LOG_LIMIT_BYTES = 64 * 1024 * 1024;
 const BEAUTIFIER_EXIT_MS = 5000;
 
 /** `beautifier` ({ file, args }) only changes what is shown: the output the causes are read from, and the file `rawPath`, stay the tool's own. */
-export function runStep({ file, args, cwd, env, logStore, secretValues, workspaceRoot, signal, idleMs = 45 * 60000, ceilingMs = LONG_OPERATION_CEILING_MS, beautifier = null, rawPath = null }) {
+export function runStep({ file, args, cwd, env, logStore, secretValues, workspaceRoot, signal, idleMs = 45 * 60000, ceilingMs = LONG_OPERATION_CEILING_MS, beautifier = null, rawPath = null, quietMs = STEP_QUIET_MS, activity = stepActivity }) {
   return new Promise((resolve, reject) => {
     const target = spawnTarget(file, args, { env });
     const child = spawn(target.file, target.args, { ...target.options, cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -341,6 +342,19 @@ export function runStep({ file, args, cwd, env, logStore, secretValues, workspac
     const idle = createIdleDeadline(idleMs, expire, { ceilingMs, onCeiling: expire });
     const onAbort = () => kill();
     signal?.addEventListener('abort', onAbort, { once: true });
+    // A tool that downloads or compiles without printing looks frozen: past `quietMs` of silence, say what it is doing now.
+    let lastOutput = Date.now();
+    const working = setInterval(() => {
+      const quiet = Date.now() - lastOutput;
+      if (quiet < quietMs || !child.pid) return;
+      void activity(child.pid).catch(() => '').then(doing => {
+        if (settled || Date.now() - lastOutput < quietMs) return;
+        const minutes = Math.floor(quiet / 60000);
+        const message = redactValues(`Ainda em andamento${doing ? `: ${doing}` : ''}. Sem novas linhas há ${minutes ? `${minutes} min` : `${Math.round(quiet / 1000)} s`}.`, secretValues);
+        writes = writes.then(() => logStore.append({ channel: 'runner', severity: 'info', code: 'NATIVE_STEP_WORKING', message, ts: new Date().toISOString() })).catch(() => {});
+      });
+    }, quietMs);
+    working.unref();
     // Classify whole lines: a cause split across two reads (e.g. "> Could no" | "t GET …") would match no rule.
     const readers = { stdout: createDiagnosticLineReader(), stderr: createDiagnosticLineReader() };
     // Gradle's "* What went wrong:" body, up to "* Try:", is the cause whatever its wording.
@@ -393,16 +407,16 @@ export function runStep({ file, args, cwd, env, logStore, secretValues, workspac
       draining = null; child.stdout.resume(); child.stderr.resume(); resolve();
     }));
     const onOutput = stream => chunk => {
-      idle.touch();
+      idle.touch(); lastOutput = Date.now();
       backlog.push([stream, chunk]); backlogBytes += chunk.length;
       if (backlogBytes > OUTPUT_BACKLOG_BYTES) { child.stdout.pause(); child.stderr.pause(); }
       void drain();
     };
     child.stdout.on('data', onOutput('stdout'));
     child.stderr.on('data', onOutput('stderr'));
-    child.once('error', error => { if (!settled) { settled = true; idle.clear(); reject(new RunnerError('COMMAND_NOT_STARTED', { reason: error.code })); } });
+    child.once('error', error => { clearInterval(working); if (!settled) { settled = true; idle.clear(); reject(new RunnerError('COMMAND_NOT_STARTED', { reason: error.code })); } });
     child.once('close', async code => {
-      idle.clear(); signal?.removeEventListener('abort', onAbort);
+      clearInterval(working); idle.clear(); signal?.removeEventListener('abort', onAbort);
       await drain();
       for (const reader of Object.values(readers)) { const last = reader.finish(); if (last) { keepRaw(last); if (beautify) beautify.stdin.write(`${last}\n`); else record('stdout', last); } }
       if (beautify) {
@@ -446,6 +460,8 @@ export async function curlStallGuard(directory) {
 /** Runs every step in the isolated workspace; the first non-zero exit fails the build with its step. */
 const freeBytesOf = directory => freeBytesProbe(directory).catch(() => Infinity);
 export const NATIVE_MIN_FREE_BYTES = 3 * 1024 ** 3;
+/** Silence after which a step says what it is doing, and how often it says it again. */
+export const STEP_QUIET_MS = 30000;
 
 export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
@@ -565,7 +581,7 @@ export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, ses
         const { repairCode } = NATIVE_CAUSES[detected.cause];
         const applied = await repairNativeCause(detected, { work, platform, argv, execute, childEnv, signal });
         repairs.push({ code: repairCode, step: index + 1, action: applied?.action ?? null });
-        await log(applied ? 'warn' : 'error', repairCode, applied ? `Reparo automático: ${applied.action}; repetindo o passo uma vez.` : 'Reparo automático indisponível nesta máquina.');
+        await log(applied ? 'warn' : 'error', repairCode, applied ? `O passo ${index + 1} parou por uma falha conhecida e o Runner já corrigiu: ${applied.action}. Os erros acima foram tratados; repetindo o passo.` : 'Reparo automático indisponível nesta máquina.');
         if (!applied) throw new RunnerError(nativeFailureCode(detected.cause), { step: index + 1, exitCode: result.code, repairs });
         signal?.throwIfAborted();
         result = await execute(applied.argv ?? argv);
@@ -669,7 +685,7 @@ export async function repairNativeCause(detected, { work, platform, argv, execut
     case 'pods-download': {
       if (!detected.url) return { action: `download de ${detected.pod} repetido` };
       const saved = await recoverPodDownload({ ...detected, directory: path.join(work, '.runner-pod-download'), env: childEnv });
-      return saved ? { action: `download de ${detected.pod} retomado até completar e guardado no cache do CocoaPods` } : null;
+      return saved ? { action: `o download de ${detected.pod} parou no servidor e foi retomado até completar` } : null;
     }
     case 'derived-data-stale':
       await rm(path.join(work, DERIVED_DATA), { recursive: true, force: true });
