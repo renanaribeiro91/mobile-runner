@@ -176,7 +176,9 @@ const objectText = value => {
   const compact = JSON.stringify(shown) ?? String(shown);
   return compact.length <= 100 ? compact : JSON.stringify(shown, null, 2).replace(/\n/g, '\n    ');
 };
-const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail)}`
+/** A console line inside groups starts with their titles; the line that opens a group says so. @param {any} detail */
+const groupMark = detail => detail?.group ? (detail.group.start ? '[grupo] ' : `[${detail.group.path.join(' › ')}] `) : '';
+const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${groupMark(event.detail)}${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail)}`
   + (full && event.detail?.args?.length ? event.detail.args.map((/** @type {any} */ node, at) => `\n    objeto ${at + 1}: ${objectText(plainValue(node))}`).join('') : '');
 /** @param {Record<string, string>} headers */
 const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';

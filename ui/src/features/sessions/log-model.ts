@@ -6,7 +6,7 @@ export type Level = 'error' | 'warn' | 'info' | 'debug';
 export type StepState = 'running' | 'done' | 'failed';
 export type Step = { key: string; name: string; state: StepState; ts: string; channel: string; seconds?: number };
 export type Line = { key: string; members: LogEvent[]; step?: string };
-export type Item = { kind: 'step'; key: string; step: Step; count: number; open: boolean } | { kind: 'line'; key: string; line: Line; nested: boolean };
+export type Item = { kind: 'step'; key: string; step: Step; count: number; open: boolean } | { kind: 'group'; key: string; line: Line; count: number; open: boolean; depth: number } | { kind: 'line'; key: string; line: Line; nested: boolean; depth: number };
 
 export const channels = ['runner', 'build', 'console', 'http', 'analytics', 'android', 'ios', 'activity'];
 export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
@@ -30,10 +30,34 @@ export const searchable = (log: LogEvent) => {
   return text;
 };
 
-export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string };
+/** "Mostrar só isso" / "Esconder isso" on a field of the detail: one value of one field, kept as a removable chip. */
+export type FacetKey = 'level' | 'origin' | 'status' | 'method' | 'host' | 'code' | 'source';
+export type Facet = { key: FacetKey; value: string; mode: 'only' | 'hide' };
+export const facetLabels: Record<FacetKey, string> = { level: 'Nível', origin: 'Origem', status: 'Status', method: 'Método', host: 'Servidor', code: 'Código', source: 'Fonte' };
+export function facetValue(log: LogEvent, key: FacetKey): string {
+  switch (key) {
+    case 'level': return levelOf(log);
+    case 'origin': return log.channel;
+    case 'status': return httpParts(log)?.status ?? '';
+    case 'method': return httpParts(log)?.method ?? '';
+    case 'host': return log.detail?.host ?? '';
+    case 'code': return log.code ?? '';
+    default: return log.source ?? '';
+  }
+}
+const passesFacets = (log: LogEvent, facets: readonly Facet[]) => {
+  const only = new Map<FacetKey, boolean>();
+  for (const { key, value, mode } of facets) {
+    const same = facetValue(log, key) === value;
+    if (mode === 'hide') { if (same) return false; } else only.set(key, (only.get(key) ?? false) || same);
+  }
+  return [...only.values()].every(Boolean);
+};
+
+export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string; facets?: readonly Facet[] };
 /** One rule for what the list shows, what the chip counts promise and what Save exports. */
-export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle }: LogFilter) =>
-  (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace') && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle));
+export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle, facets = [] }: LogFilter) =>
+  (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace') && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle)) && (!facets.length || passesFacets(log, facets));
 
 /** What choosing each chip would show with the other filters (search included) kept, so a number never promises hidden lines. */
 export function chipCounts(events: LogEvent[], filter: LogFilter) {
@@ -86,7 +110,9 @@ export function deriveSteps(rows: LogEvent[], sessionState = '') {
   return { steps, stepOf };
 }
 
-const same = (a: LogEvent, b: LogEvent) => a.channel === b.channel && a.severity === b.severity && a.code === b.code && a.message === b.message;
+const groupOf = (log: LogEvent) => log.detail?.group;
+const sameGroup = (a: LogEvent, b: LogEvent) => !groupOf(a)?.start && !groupOf(b)?.start && groupOf(a)?.path.join('\n') === groupOf(b)?.path.join('\n');
+const same = (a: LogEvent, b: LogEvent) => sameGroup(a, b) && a.channel === b.channel && a.severity === b.severity && a.code === b.code && a.message === b.message;
 
 export function groupLines(events: LogEvent[], stepOf: Map<LogEvent, string>): Line[] {
   const lines: Line[] = [];
@@ -103,6 +129,24 @@ export function groupLines(events: LogEvent[], stepOf: Map<LogEvent, string>): L
   return lines;
 }
 
+/** A console group is a level of its own, as in DevTools: the line that opens it owns the lines after it that carry its title; one that starts collapsed stays closed until opened, and a search or filter opens them all. */
+function foldGroups(lines: Line[], forceOpen: boolean, opened: Map<string, boolean>, nested: boolean): Item[] {
+  const items: Item[] = [];
+  const open: Extract<Item, { kind: 'group' }>[] = [];
+  for (const line of lines) {
+    const group = groupOf(line.members[0]);
+    open.length = Math.min(open.length, group ? group.path.length - (group.start ? 1 : 0) : 0);
+    for (const parent of open) parent.count++;
+    const hidden = open.some(parent => !parent.open);
+    if (group?.start) {
+      const item: Extract<Item, { kind: 'group' }> = { kind: 'group', key: line.key, line, count: 0, open: forceOpen || (opened.get(line.key) ?? !group.collapsed), depth: open.length };
+      if (!hidden) items.push(item);
+      open.push(item);
+    } else if (!hidden) items.push({ kind: 'line', key: line.key, line, nested, depth: open.length });
+  }
+  return items;
+}
+
 export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log: LogEvent) => boolean, forceOpen: boolean, opened: Map<string, boolean>): Item[] {
   const items: Item[] = [];
   const visible = lines.filter(line => passes(line.members[0]));
@@ -111,11 +155,11 @@ export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log
     let end = at;
     while (end < visible.length && visible[end].step === visible[at].step) end++;
     const chunk = visible.slice(at, end);
-    if (!step) items.push(...chunk.map(line => ({ kind: 'line' as const, key: line.key, line, nested: false })));
+    if (!step) items.push(...foldGroups(chunk, forceOpen, opened, false));
     else {
       const open = forceOpen || (opened.get(step.key) ?? step.state !== 'done');
       items.push({ kind: 'step', key: step.key, step, count: chunk.reduce((sum, line) => sum + line.members.length, 0), open });
-      if (open) items.push(...chunk.map(line => ({ kind: 'line' as const, key: line.key, line, nested: true })));
+      if (open) items.push(...foldGroups(chunk, forceOpen, opened, true));
     }
     at = end;
   }
@@ -131,9 +175,12 @@ export function httpParts(log: LogEvent): Http | null {
   const cut = match[3].indexOf('?');
   return { method: match[1], status: match[2], path: cut < 0 ? match[3] : match[3].slice(0, cut), query: cut < 0 ? '' : match[3].slice(cut), ms: match[4] };
 }
+const statusTexts: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified', 307: 'Temporary Redirect', 308: 'Permanent Redirect', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone', 413: 'Payload Too Large', 415: 'Unsupported Media Type', 422: 'Unprocessable Entity', 429: 'Too Many Requests', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
+/** The status as DevTools writes it: the number and its standard text (200 OK, 404 Not Found). */
+export const statusLabel = (status: number) => statusTexts[status] ? `${status} ${statusTexts[status]}` : String(status);
 export const statusTone = (status: string) => /^\d/.test(status) ? `${status[0]}xx` : status === 'falhou' ? 'fail' : 'none';
 
-export const time = (ts: string) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : date.toLocaleTimeString('pt-BR'); };
+export const time = (ts: string) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : `${date.toLocaleTimeString('pt-BR')}.${String(date.getMilliseconds()).padStart(3, '0')}`; };
 export const bytes = (value: number) => {
   const shown = (amount: number) => (amount < 10 ? amount.toFixed(1) : String(Math.round(amount))).replace('.', ',');
   return value < 1024 ? `${value} B` : value < 1048576 ? `${shown(value / 1024)} KB` : `${shown(value / 1048576)} MB`;

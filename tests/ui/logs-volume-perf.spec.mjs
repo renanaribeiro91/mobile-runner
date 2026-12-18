@@ -88,10 +88,10 @@ for (const device of [false, true]) {
       const expandOnce = () => page.evaluate(async () => {
         const times = [];
         for (let round = 0; round < 8; round++) {
-          const lines = [...document.querySelectorAll('[data-testid="log-view"] .log-line')].filter(item => !item.classList.contains('log-step') && item.getAttribute('aria-expanded') === 'false');
+          const lines = [...document.querySelectorAll('[data-testid="log-view"] .log-line')].filter(item => !item.classList.contains('log-step') && item.getAttribute('aria-pressed') === 'false');
           const line = lines[(round * 3) % lines.length];
           const start = performance.now();
-          await new Promise(resolve => { const watch = new MutationObserver(() => { if (line.getAttribute('aria-expanded') === 'true' && document.querySelector('.log-detail')) { watch.disconnect(); requestAnimationFrame(() => resolve(undefined)); } }); watch.observe(document.querySelector('[data-testid="log-view"]'), { childList: true, subtree: true, attributes: true }); line.click(); });
+          await new Promise(resolve => { const watch = new MutationObserver(() => { if (line.getAttribute('aria-pressed') === 'true' && document.querySelector('.log-flyout')) { watch.disconnect(); requestAnimationFrame(() => resolve(undefined)); } }); watch.observe(document.querySelector('.logs-body'), { childList: true, subtree: true, attributes: true }); line.click(); });
           times.push(performance.now() - start);
           line.click();
           await new Promise(resolve => setTimeout(resolve, 60));

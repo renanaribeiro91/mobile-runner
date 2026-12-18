@@ -37,7 +37,10 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção d
 <!--mac-->
 - Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
 <!--/mac-->
-- Num iPhone de verdade, o aparelho precisa alcançar o computador pela mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)). No Android o caminho é o `adb`, sem depender da rede.
+- No Android o caminho é o `adb`, sem depender da rede.
+<!--mac-->
+- Num iPhone de verdade, o aparelho precisa alcançar o computador pela mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)).
+<!--/mac-->
 
 ## Passos
 
@@ -112,7 +115,9 @@ Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar
 Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no computador. O Runner escolhe o caminho pelo tipo de aparelho:
 
 - Android (emulador, cabo USB ou depuração sem fio): o `adb reverse` leva a porta do aparelho até o computador, num endereço seguro (`127.0.0.1`). VPN e Wi-Fi não entram no caminho.
+<!--mac-->
 - iPhone de verdade: o Runner usa o endereço do computador na rede local. Com a VPN ligada no macOS, esse caminho continua na rede local. Esse endereço não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
+<!--/mac-->
 
 O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e não há outro caminho. Isso depende do sistema: no macOS a medição nunca aponta desvio, e no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
 

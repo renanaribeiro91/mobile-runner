@@ -99,6 +99,7 @@ test('Logs: o que o agente faz tem a origem Agente, uma linha de 24 px com verbo
   test.setTimeout(90000);
   const runner = await start();
   const { page } = runner;
+  await page.setViewportSize({ width: 1700, height: 900 });
   try {
     const view = page.getByTestId('log-view');
     await expect(view.getByText('Tocou em "Entrar"')).toBeVisible();

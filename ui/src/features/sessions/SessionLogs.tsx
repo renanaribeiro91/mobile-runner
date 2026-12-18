@@ -2,18 +2,21 @@ import { type CSSProperties, Fragment, type ReactNode, useCallback, useDeferredV
 import { Skeleton } from '../skeleton';
 import { explain } from '../../runner-error';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, FileDown, FileUp, Link, Loader, Terminal } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, EyeOff, FileDown, FileUp, Link, ListFilter, Loader, Terminal, X } from 'lucide-react';
 import { pollStalledText, usePollHealth } from './use-poll-health';
 import { terminalStates } from './status';
 import { LevelMark, OriginIcon } from '../icons';
 import { RequestDetail, requestAsText, requestCopyText, responseCopyText, type Detail } from './RequestDetail';
-import { CopyActions, type CopyAction } from './CopyActions';
-import { curlCommand } from './curl';
+import type { CopyAction } from './CopyActions';
+import { Field, LogFlyout } from './LogFlyout';
+import { curlCommand, curlWindows, fetchCode } from './curl';
 import { watchLogs } from './watch-logs';
 import { SavedNotice, saveFile, useSaved } from './saved-file';
 import { StackTrace, ValueTree, argsAsJson, detailAsText } from './ValueTree';
-import { type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, deriveSteps, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
+import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
 
+/** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
+const QUICK_READ = 100;
 const limit = 1000; // Limite máximo aceito pelo IPC; a lista é virtualizada, então o custo não cresce com ele.
 const shortChannelLabels: Record<string, string> = { runner: 'Runner', build: 'Build', console: 'App', http: 'Rede', analytics: 'Analytics', android: 'Nativo', ios: 'Nativo', activity: 'Agente' };
 const levelLabels: Record<string, string> = { trace: 'Detalhe', debug: 'Depuração', info: 'Info', warn: 'Aviso', error: 'Erro', fatal: 'Grave' };
@@ -25,6 +28,12 @@ function isLog(value: unknown, sessionId: string): value is LogEvent {
   return item.sessionId === sessionId && typeof item.ts === 'string' &&
     channels.includes(item.channel) && severities.includes(item.severity) &&
     typeof item.message === 'string' && (item.id === undefined || typeof item.id === 'string') && (item.code === undefined || typeof item.code === 'string');
+}
+
+async function readLogs(query: object): Promise<LogEvent[]> {
+  const result = await window.runner.invoke('logs.query', query);
+  if (!Array.isArray(result) || !result.every((item: unknown) => isLog(item, (query as { sessionId: string }).sessionId))) throw new Error('Invalid logs');
+  return result as LogEvent[];
 }
 
 function sameLog(a: LogEvent, b: LogEvent) {
@@ -67,7 +76,10 @@ function Highlight({ text, needle }: { text: string; needle: string }) {
   return <>{parts}{text.slice(from)}</>;
 }
 
+const facetShown = ({ key, value }: Facet) => key === 'level' ? levelLabels[value] ?? value : key === 'origin' ? shortChannelLabels[value] ?? value : value;
 const MAX_OCCURRENCES = 100;
+/** Text selected inside the list: it is being read or copied, so the list stays as it is. */
+const selectionInside = (view: HTMLElement | null) => { const selection = getSelection(); return Boolean(view && selection && !selection.isCollapsed && selection.anchorNode && view.contains(selection.anchorNode)); };
 /** A drag that selected text in a line is for copying it: it does not open or close the line. */
 const selectedText = () => (getSelection()?.toString() ?? '') !== '';
 
@@ -108,7 +120,7 @@ type Sort = { key: 'time' | 'duration'; dir: 'asc' | 'desc' };
 const durationOf = (line: Item & { kind: 'line' }) => Number(httpParts(line.line.members[0])?.ms ?? NaN);
 /** The lines in the order asked for, flat (steps would hide lines): by time, or requests by duration with the ones without a duration last. */
 function sortedItems(lines: Line[], { key, dir }: Sort): Item[] {
-  const flat = lines.map(line => ({ kind: 'line' as const, key: line.key, line, nested: false }));
+  const flat = lines.map(line => ({ kind: 'line' as const, key: line.key, line, nested: false, depth: 0 }));
   if (key === 'time') return dir === 'desc' ? flat.reverse() : flat;
   const sign = dir === 'desc' ? -1 : 1;
   return flat.sort((a, b) => { const x = durationOf(a), y = durationOf(b); return Number.isNaN(x) ? (Number.isNaN(y) ? 0 : 1) : Number.isNaN(y) ? -1 : sign * (x - y); });
@@ -140,12 +152,17 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const [search, setSearch] = useState('');
   const [follow, setFollow] = useState(true);
   const [sort, setSort] = useState<Sort>({ key: 'time', dir: 'asc' });
-  const [open, setOpen] = useState('');
+  const [facets, setFacets] = useState<Facet[]>([]);
+  // The event shown in the side panel: kept as it was when picked, so more lines arriving never change it.
+  const [selected, setSelected] = useState<Line | null>(null);
   const [opened, setOpened] = useState<Map<string, boolean>>(new Map());
   const latest = useRef<LogEvent[] | null>(null);
   const loadedFor = useRef('');
   const savedTop = useRef(0);
   const followRef = useRef(true);
+  // What the person is doing to the list decides whether it may change under their hand: lines that arrive meanwhile wait (and are counted) instead of moving the list.
+  const touching = useRef({ pointer: false, open: false });
+  const pending = useRef(0);
   const parent = useRef<HTMLDivElement>(null);
   const needle = useDeferredValue(search).trim().toLowerCase();
   const events = useMemo(() => rows.filter(log => !isTiming(log)), [rows]);
@@ -159,9 +176,9 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const origins = useMemo(() => channels.filter(value => present.origins.has(value)), [present]);
   const { steps, stepOf } = useMemo(() => deriveSteps(rows, state), [rows, state]);
   const lines = useMemo(() => groupLines(events, stepOf), [events, stepOf]);
-  const filter = useMemo(() => ({ levels: levelSel, origins: originSel, needle }), [levelSel, originSel, needle]);
+  const filter = useMemo(() => ({ levels: levelSel, origins: originSel, needle, facets }), [levelSel, originSel, needle, facets]);
   const passes = useCallback((log: LogEvent) => passesFilter(log, filter), [filter]);
-  const filtered = levelSel.size > 0 || originSel.size > 0 || search.trim() !== '';
+  const filtered = levelSel.size > 0 || originSel.size > 0 || facets.length > 0 || search.trim() !== '';
   const counts = useMemo(() => chipCounts(events, filter), [events, filter]);
   const shown = useMemo(() => events.filter(passes).length, [events, passes]);
   const summary = ['Logs', [...originSel].map(id => shortChannelLabels[id]).join(', '), levels.filter(([id]) => levelSel.has(id)).map(([, text]) => text).join(', '), needle && `“${search.trim()}”`].filter(Boolean).join(' · ') + ` — ${shown.toLocaleString('pt-BR')} ${shown === 1 ? 'linha' : 'linhas'}`;
@@ -172,7 +189,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
 
   useEffect(() => { if (errorsRequest) { setLevelSel(new Set(['error'])); setOriginSel(new Set()); onErrorsShown?.(); } }, [errorsRequest, onErrorsShown]);
   const toggle = (set: Set<string>, value: string) => { const next = new Set(set); if (!next.delete(value)) next.add(value); return next; };
-  const clearFilters = () => { setLevelSel(new Set()); setOriginSel(new Set()); setSearch(''); };
+  const clearFilters = () => { setLevelSel(new Set()); setOriginSel(new Set()); setFacets([]); setSearch(''); };
+  const addFacet = useCallback((facet: Facet) => setFacets(current => [...current.filter(item => !(item.key === facet.key && item.value === facet.value)), facet]), []);
 
   // Like a terminal: stay on the newest line until the user scrolls up to read.
   const totalSize = virtualizer.getTotalSize();
@@ -181,7 +199,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   useEffect(() => { if (visible && follow && !sorted && items.length && totalSize) virtualizer.scrollToIndex(items.length - 1, { align: 'end' }); }, [visible, follow, sorted, items.length, totalSize, virtualizer]);
   // A hidden scroller loses its offset: it is kept on the way out and given back on the way in (the end, when following).
   useEffect(() => {
-    if (!visible) { savedTop.current = lastTop.current; return; }
+    if (!visible) { savedTop.current = lastTop.current; touching.current.pointer = false; return; }
     if (!follow && savedTop.current) parent.current?.scrollTo({ top: savedTop.current });
   // biome-ignore lint/correctness/useExhaustiveDependencies: only coming back or leaving matters, not following changes.
   }, [visible]);
@@ -206,6 +224,12 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     lastTop.current = node.scrollTop;
   }
 
+  const holding = () => touching.current.pointer || touching.current.open || selectionInside(parent.current);
+  const showLatest = useCallback(() => { pending.current = 0; setNewCount(0); if (latest.current) setRows(latest.current); }, []);
+  const release = useCallback(() => { if (pending.current && !(touching.current.pointer || touching.current.open || selectionInside(parent.current))) showLatest(); }, [showLatest]);
+  useEffect(() => { touching.current.open = selected !== null; release(); }, [selected, release]);
+  useEffect(() => { document.addEventListener('selectionchange', release); return () => document.removeEventListener('selectionchange', release); }, [release]);
+
   // A session that ended gets one last read (what it wrote while stopping) and no more polling.
   const ended = terminalStates.has(state ?? '');
   useEffect(() => { if (entries) { latest.current = entries; setRows(entries); setLoading(false); } }, [entries]);
@@ -222,18 +246,23 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       try {
         const previous = latest.current;
         const since = previous?.at(-1)?.id;
-        const result = await window.runner.invoke('logs.query', since ? { sessionId, limit, since } : { sessionId, limit });
-        if (!Array.isArray(result) || !result.every((item: unknown) => isLog(item, sessionId))) throw new Error('Invalid logs');
+        // The first read of a session is two: the newest lines first (the list is on screen in a few tens of milliseconds), then the whole window.
+        let first: LogEvent[] | null = null;
+        if (!previous) {
+          first = await readLogs({ sessionId, limit: QUICK_READ });
+          if (!active) return true;
+          latest.current = first; setRows(first); setLoading(false);
+        }
+        const received = first && first.length < QUICK_READ ? [] : await readLogs(since ? { sessionId, limit, since } : { sessionId, limit });
         if (!active) return true;
-        const received = result as LogEvent[];
         // Events are time-ordered by id, so what came after the last one seen is appended and the view keeps its newest `limit`.
-        const logs = since ? [...previous!, ...received].slice(-limit) : received;
-        const changed = since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
+        const logs = first ? (first.length < QUICK_READ ? first : received) : since ? [...previous!, ...received].slice(-limit) : received;
+        const changed = first ? logs !== first : since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
         if (changed) {
-          const added = since ? received.length : countNew(previous, logs);
+          const added = first ? 0 : since ? received.length : countNew(previous, logs);
           latest.current = logs;
-          setRows(logs);
-          if (!followRef.current) setNewCount(count => count + added);
+          if (holding()) { pending.current += added; setNewCount(count => count + added); }
+          else { if (pending.current) pending.current = 0; setRows(logs); if (!followRef.current) setNewCount(count => count + added); }
         }
         succeeded();
         answered = true;
@@ -292,16 +321,25 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const chip = (group: 'level' | 'origin', id: string, text: string, count: number, on: boolean) =>
     <button key={id} type="button" className="chip" aria-pressed={on} onClick={() => (group === 'level' ? setLevelSel : setOriginSel)(current => toggle(current, id))}>{group === 'level' ? <LevelMark level={id} /> : <OriginIcon origin={id} />}{text}<span className="count">{count}</span></button>;
 
-  function actionsOf(members: LogEvent[]): CopyAction[] {
+  /** The buttons at the end of the detail: a request is copied as a command (cURL here, the other forms in the "Copiar como" list); an event as its message, with its stack, as the object and as all of it. */
+  function actionsOf(members: LogEvent[]): { actions: CopyAction[]; menu?: CopyAction[] } {
     const first = members[0];
-    const actions: CopyAction[] = [{ id: 'line', label: members.length > 1 ? 'Copiar linhas' : 'Copiar linha', Icon: Copy, text: members.map(lineText).join('\n') }];
-    if (first.detail?.args) actions.push({ id: 'object', label: 'Copiar objeto', Icon: Braces, text: argsAsJson(first.detail.args) });
+    const all: CopyAction = { id: 'line', label: 'Copiar tudo', Icon: Copy, text: () => members.map(lineText).join('\n') + (first.channel === 'http' && loaded ? `\n${requestAsText(loaded)}` : '') };
     if (first.channel === 'http' && first.id) {
       const detail = loaded;
-      actions.push({ id: 'url', label: 'Copiar URL', Icon: Link, text: detail?.url ?? null }, { id: 'curl', label: 'Copiar como cURL', Icon: Terminal, text: detail ? curlCommand(detail) : null },
-        { id: 'response', label: 'Copiar resposta', Icon: FileDown, text: detail ? responseCopyText(detail) : null }, { id: 'request', label: 'Copiar requisição', Icon: FileUp, text: detail ? requestCopyText(detail) : null });
+      const of = (build: (value: Detail) => string | null) => detail ? () => build(detail) : null;
+      return { actions: [{ id: 'curl', label: 'Copiar cURL', Icon: Terminal, text: of(curlCommand) }],
+        menu: [{ id: 'fetch', label: 'Copiar como fetch', Icon: Braces, text: of(fetchCode) }, { id: 'curl-windows', label: 'Copiar cURL (Windows)', Icon: Terminal, text: of(curlWindows) },
+          { id: 'url', label: 'Copiar URL', Icon: Link, text: detail?.url ?? null }, { id: 'response', label: 'Copiar resposta', Icon: FileDown, text: of(responseCopyText) },
+          { id: 'request', label: 'Copiar requisição', Icon: FileUp, text: of(requestCopyText) }, { id: 'exchange', label: 'Copiar requisição e resposta', Icon: Copy, text: of(requestAsText) }, all] };
     }
-    return actions;
+    const message = plain(first.message).trim();
+    const stack = detailAsText(first.detail);
+    const actions: CopyAction[] = [{ id: 'message', label: 'Copiar mensagem', Icon: Copy, text: message }];
+    if (stack) actions.push({ id: 'stack', label: 'Copiar com a pilha', Icon: Terminal, text: `${message}\n${stack}` });
+    if (first.detail?.args) actions.push({ id: 'object', label: 'Copiar objeto', Icon: Braces, text: () => argsAsJson(first.detail?.args ?? []) });
+    if (members.length > 1) actions.push(all);
+    return { actions };
   }
 
   function renderItem(item: Item) {
@@ -316,51 +354,90 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         <span className="log-meta"><span>{item.count} {item.count === 1 ? 'linha' : 'linhas'}</span>{step.seconds !== undefined && <span>{seconds(step.seconds)}</span>}</span>
       </button>;
     }
+    if (item.kind === 'group') {
+      const { line: head } = item, first = head.members[0];
+      return <button type="button" className="log-line log-step log-group" aria-expanded={item.open} disabled={filtered} style={{ '--depth': item.depth } as CSSProperties}
+        onClick={() => setOpened(current => new Map(current).set(item.key, !item.open))}>
+        <time dateTime={first.ts}>{time(first.ts)}</time>
+        <LevelIcon severity={first.severity} />
+        <span className="log-origin"><OriginIcon origin={first.channel} />{shortChannelLabels[first.channel]}</span>
+        <span className="log-step-name"><Highlight text={preview(first.message).first} needle={needle} /> <span className="log-count">({item.count})</span></span>
+      </button>;
+    }
     const { members } = item.line;
     const last = members[members.length - 1];
     const key = item.line.key;
-    const expanded = open === key;
-    const first = members[0];
-    return <>
-      <button type="button" className="log-line" aria-expanded={expanded} onClick={() => { if (selectedText()) return; setLoaded(null); setOpen(expanded ? '' : key); }}>
-        <Cells log={last} needle={needle} net={net} count={occurrences(members)} />
-      </button>
-      {expanded && <div className="log-detail">
-        <span className="log-code" title={first.code}>{[levelLabels[first.severity], shortChannelLabels[first.channel], first.source, new Date(first.ts).toLocaleString('pt-BR')].filter(Boolean).join(' · ')}</span>
-        <CopyActions onFail={() => setNotice('Não foi possível copiar.')} actions={actionsOf(members)} />
-        {first.channel !== 'http' && <pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre>}
-        {first.channel === 'http' && first.id && <RequestDetail sessionId={sessionId} id={first.id} onLoad={setLoaded} />}
-        {first.channel === 'activity' && first.detail && <span className="log-activity" data-testid="activity-detail">{[first.detail.ok === false ? 'Não deu certo' : 'Deu certo', first.detail.ms !== undefined && `${first.detail.ms} ms`].filter(Boolean).join(' · ')}</span>}
-        {first.detail?.times && <span className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</span>}
-        {first.detail?.args && <ValueTree args={first.detail.args} />}
-        {first.detail && first.channel !== 'activity' && <StackTrace detail={first.detail} />}
-        {members.length > 1 && <ol className="log-occurrences" aria-label={`${members.length} ocorrências`}>{members.slice(-MAX_OCCURRENCES).map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}
-        {members.length > MAX_OCCURRENCES && <span className="log-code">Mostrando as últimas {MAX_OCCURRENCES} de {members.length} ocorrências. Copiar linhas leva todas.</span>}
-      </div>}
-    </>;
+    const picked = selected?.key === key;
+    const http = httpParts(last);
+    return <button type="button" className="log-line" aria-label={http ? `${http.method} ${http.path}${http.query} ${http.status}${last.detail?.viaServiceWorker ? ' via service worker' : ''}` : undefined} aria-pressed={picked} data-selected={picked || undefined} style={item.depth ? { '--depth': item.depth } as CSSProperties : undefined}
+      onClick={() => { if (selectedText()) return; setLoaded(null); setSelected(current => current?.key === key ? null : item.line); }}>
+      <Cells log={last} needle={needle} net={net} count={occurrences(members)} />
+    </button>;
   }
 
-  return <section aria-labelledby="logs-title" className="logs-panel">
+  const closeDetail = () => { setSelected(null); setLoaded(null); };
+  function moveSelection(delta: number) {
+    const lineItems = items.filter((item): item is Extract<Item, { kind: 'line' }> => item.kind === 'line');
+    const at = lineItems.findIndex(item => item.key === selected?.key);
+    const next = lineItems[at + delta];
+    if (!next) return;
+    setLoaded(null); setSelected(next.line);
+    virtualizer.scrollToIndex(items.indexOf(next), { align: 'auto' });
+  }
+  function keyboard(event: React.KeyboardEvent) {
+    if (!selected) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeDetail(); return; }
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !(event.target as HTMLElement).closest('input, textarea, select, [role="separator"]')) { event.preventDefault(); moveSelection(event.key === 'ArrowDown' ? 1 : -1); }
+  }
+
+  const detail = selected && (() => {
+    const first = selected.members[0];
+    const fail = () => setNotice('Não foi possível copiar.');
+    const when = new Date(first.ts).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' }).concat(`.${String(new Date(first.ts).getMilliseconds()).padStart(3, '0')}`);
+    const http = first.channel === 'http' && first.id;
+    return <LogFlyout title={http ? `${httpParts(first)?.method ?? 'HTTP'} ${httpParts(first)?.path ?? ''}` : preview(first.message).first || 'Evento'} onClose={closeDetail} onFail={fail} onFacet={addFacet} {...actionsOf(selected.members)}>
+      {http ? <RequestDetail sessionId={sessionId} id={first.id as string} host={first.detail?.host} onFail={fail} onLoad={setLoaded} /> : <dl className="log-fields">
+          <Field label="Nível" value={levelLabels[first.severity]} onFail={fail} facet={{ key: 'level', value: facetValue(first, 'level') }} />
+          <Field label="Origem" value={shortChannelLabels[first.channel]} onFail={fail} facet={{ key: 'origin', value: first.channel }} />
+          <Field label="Hora" value={when} onFail={fail} />
+          {first.source && <Field label="Fonte" value={first.source} onFail={fail} facet={{ key: 'source', value: first.source }} />}
+          {first.code && <Field label="Código" value={first.code} onFail={fail} facet={{ key: 'code', value: first.code }} />}
+          {first.detail?.group && <Field label="Grupo" value={first.detail.group.path.join(' › ')} onFail={fail} />}
+          {first.detail?.url && <Field label="Origem do código" value={`${first.detail.url}${first.detail.line ? `:${first.detail.line}` : ''}`} onFail={fail} />}
+          {first.channel === 'activity' && first.detail && (() => { const outcome = [first.detail.ok === false ? 'Não deu certo' : 'Deu certo', first.detail.ms !== undefined && `${first.detail.ms} ms`].filter(Boolean).join(' · '); return <Field label="Resultado" value={outcome} onFail={fail}><span data-testid="activity-detail">{outcome}</span></Field>; })()}
+          <Field label="Mensagem" value={plain(first.message).trim()} onFail={fail}><pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre></Field>
+      </dl>}
+      {first.detail?.times && <p className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</p>}
+      {first.detail?.args && <ValueTree args={first.detail.args} />}
+      {first.detail && first.channel !== 'activity' && <StackTrace detail={first.detail} />}
+      {selected.members.length > 1 && <ol className="log-occurrences" aria-label={`${selected.members.length} ocorrências`}>{selected.members.slice(-MAX_OCCURRENCES).map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}
+      {selected.members.length > MAX_OCCURRENCES && <p className="log-code">Mostrando as últimas {MAX_OCCURRENCES} de {selected.members.length} ocorrências. Copiar tudo leva todas.</p>}
+    </LogFlyout>;
+  })();
+
+  return <section aria-labelledby="logs-title" className="logs-panel" onKeyDown={keyboard}>
     <h2 id="logs-title" className="sr-only">{label ? `Logs de ${label}` : 'Logs da sessão'}</h2>
     <div className="logs-bar">
       <input type="search" aria-label="Buscar nos logs" placeholder="Buscar nos logs" value={search} onChange={event => setSearch(event.target.value)} />
-      {!follow && !sorted && <button type="button" className="link" data-testid="log-follow" onClick={() => setFollow(true)}><ArrowDownToLine size={16} aria-hidden="true" />{newCount > 0 ? `${newCount} ${newCount === 1 ? 'nova linha' : 'novas linhas'}` : 'Ir para o fim'}</button>}
+      {(!follow || newCount > 0) && !sorted && <button type="button" className="link" data-testid="log-follow" onClick={() => { showLatest(); setFollow(true); }}><ArrowDownToLine size={16} aria-hidden="true" />{newCount > 0 ? `${newCount} ${newCount === 1 ? 'nova linha' : 'novas linhas'}` : 'Ir para o fim'}</button>}
       <button type="button" className="logs-save" onClick={() => { void exportLogs(); }} disabled={saving || !rows.some(passes)}><FileDown size={16} aria-hidden="true" />Salvar logs</button>
     </div>
-    {(present.levels.size > 0 || originSel.size > 0) && <div className="log-filters">
-      {(origins.length > 1 || originSel.size > 0) && <div className="log-filter-group" data-main="true"><span className="log-filter-title" aria-hidden="true">Origem</span>
-        <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset></div>}
-      <div className="log-filter-group"><span className="log-filter-title" aria-hidden="true">Nível</span>
-        <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset></div>
+    {(present.levels.size > 0 || originSel.size > 0 || facets.length > 0) && <div className="log-filters">
+      <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset>
+      {(origins.length > 1 || originSel.size > 0) && <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset>}
+      {facets.length > 0 && <ul className="chip-set facet-chips" aria-label="Filtros do detalhe">{facets.map(facet => <li key={`${facet.key}-${facet.value}-${facet.mode}`}><button type="button" className="chip" data-mode={facet.mode} aria-label={`Remover filtro: ${facet.mode === 'only' ? 'só' : 'sem'} ${facetLabels[facet.key]} ${facet.value}`} onClick={() => setFacets(current => current.filter(item => item !== facet))}>
+        {facet.mode === 'only' ? <ListFilter size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}{facet.mode === 'only' ? 'Só' : 'Sem'} {facetLabels[facet.key]}: {facetShown(facet)}<X size={12} aria-hidden="true" /></button></li>)}</ul>}
       {filtered && <button type="button" className="link" onClick={clearFilters}><FilterX size={14} aria-hidden="true" />Limpar filtros</button>}
     </div>}
-    {(present.levels.size > 0 || originSel.size > 0) && <p className="log-summary" data-testid="log-summary"><span>{summary}</span>
-      {rows.length === limit && <span className="hint">Mostrando as últimas {limit.toLocaleString('pt-BR')} linhas; busca e filtros valem para elas. Salvar logs leva a sessão inteira.</span>}</p>}
+    {(present.levels.size > 0 || originSel.size > 0) && <p className="sr-only" data-testid="log-summary">{summary}</p>}
+    {filtered && rows.length === limit && <p className="hint log-limit">A busca e os filtros valem para as últimas {limit.toLocaleString('pt-BR')} linhas.</p>}
     {loading && <Skeleton label="Carregando logs…" rows={4} />}
     {showNotice && <p role="status" className="notice" data-tone="warn">{pollStalledText}</p>}
     <p aria-live="polite" className="hint log-notice">{notice}</p>
     {saved && <SavedNotice saved={saved} />}
     <p id={scrollHintId} className="sr-only">Use as setas ou Page Down para rolar os logs.</p>
+    <div className="logs-body" data-detail={selected ? 'open' : undefined}>
+    <div className="log-list">
     <div ref={table} className="log-table" data-net={net} style={{ '--log-origin': `calc(${originWidth}ch + 14px + var(--space-1) + var(--space-1))` } as CSSProperties}>
       {present.levels.size > 0 && <div className="log-head" data-testid="log-head">
         <SortHead id="time" label="Hora" sort={sort} onSort={setSort} />
@@ -371,7 +448,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         </> : <><span>Mensagem</span><span /></>}
       </div>}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável: precisa de foco para rolar pelo teclado. */}
-      <div ref={parent} role="log" aria-live="off" aria-label="Logs da sessão" aria-describedby={scrollHintId} tabIndex={0} data-testid="log-view" className="log-view" onScroll={scrolled}>
+      <div ref={parent} role="log" aria-live="off" aria-label="Logs da sessão" aria-describedby={scrollHintId} tabIndex={0} data-testid="log-view" className="log-view" onScroll={scrolled}
+        onPointerEnter={() => { touching.current.pointer = true; }} onPointerLeave={() => { touching.current.pointer = false; release(); }}>
         {!items.length && !loading && !stalled && <p className="log-empty">{needle ? 'Nenhum log contém esse texto.' : filtered ? 'Nenhum log para estes filtros.' : 'Ainda não há logs. Eles aparecem aqui assim que a sessão começa a rodar.'}</p>}
         <div style={{ height: totalSize, position: 'relative' }}>
           {(visible ? virtualizer.getVirtualItems() : []).map(row => {
@@ -383,6 +461,9 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
           })}
         </div>
       </div>
+    </div>
+    </div>
+    {detail}
     </div>
   </section>;
 }

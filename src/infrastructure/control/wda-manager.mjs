@@ -44,7 +44,8 @@ const DEVICE_PORT = 8100;
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
 const DEVICE_MJPEG_PORT = 9100;
 const GESTURE_SETTINGS = { animationCoolOffTimeout: 0.1, waitForIdleTimeout: 0 };
-const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 70, mjpegServerFramerate: 30, mjpegScalingFactor: 100 };
+// Half size and quality 50: the panel shows the screen at a fraction of its pixels, and taps stay measured on the full size `screen()` reports.
+export const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 50, mjpegServerFramerate: 30, mjpegScalingFactor: 50 };
 const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
 const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
 /** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */

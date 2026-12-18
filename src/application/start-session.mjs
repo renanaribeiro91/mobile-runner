@@ -27,6 +27,7 @@ import { fixedPortConflict } from './port-conflict.mjs';
 import { runProjectSteps } from './project-steps.mjs';
 import { newEventId, releaseLogStore, sessionLogStore } from '../infrastructure/observation/log-store.mjs';
 import { bodyBuffer, observedLog, requestRecord } from '../infrastructure/observation/web-events.mjs';
+import { createConsoleGroups } from '../infrastructure/observation/console-groups.mjs';
 import { createServiceWorkerGroup } from '../infrastructure/observation/service-worker-group.mjs';
 import { dnsFailureWarning } from '../infrastructure/observation/dns-failure.mjs';
 import { saveRequest } from '../infrastructure/observation/request-store.mjs';
@@ -1560,8 +1561,10 @@ export function createSessionCoordinator({
         entry.trustWarned = true;
         await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'NATIVE_TRUST_REFUSED', message: errorMessages.NATIVE_TRUST_REFUSED, id: newEventId(), ts: new Date().toISOString() }).catch(() => {});
       }
-      const log = observedLog(event);
-      if (!log) continue;
+      if (event.kind === 'navigation') entry.consoleGroups?.reset();
+      const seen = observedLog(event);
+      const log = event.kind === 'console' ? (entry.consoleGroups ??= createConsoleGroups()).take(seen ?? { message: '' }, event) : seen;
+      if (!log || !seen) continue;
       const logId = newEventId();
       if (log.channel === 'http') await saveRequest(entry.root, logId, requestRecord(event), { requestBody: bodyBuffer(event.requestBody), responseBody: bodyBuffer(event.responseBody) }).catch(() => {});
       const stamped = { ...log, id: logId, ts: log.ts ?? new Date().toISOString() };

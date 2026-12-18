@@ -50,7 +50,7 @@ async function start(data) {
 
 const open = (page, label) => page.getByTestId('session-card').filter({ hasText: label }).first().locator('.session-row').click();
 
-test('as linhas da lista mostram a ligação, e parar o app para direto, junto só com o que ele iniciou e ninguém mais usa', async () => {
+test('as linhas da lista mostram a ligação, e parar o app pergunta, com o projeto ligado que só ele usa já marcado', async () => {
   const runner = await start({ catalog: [name('carrinho', 'Carrinho'), name('portal', 'Portal')], sessions: [
     session(PROVIDER, 'carrinho', { usedBy: [{ id: FIRST, repositoryId: 'portal' }] }), session(FIRST, 'portal', { links: [{ ...link, sourceMode: 'ref', ref: 'feat/x' }], liveReload: { state: 'ACTIVE' }, commit: { branch: 'develop', message: 'ajuste do menu' } })] });
   try {
@@ -68,7 +68,9 @@ test('as linhas da lista mostram a ligação, e parar o app para direto, junto s
     }
     await runner.page.setViewportSize({ width: 1280, height: 800 });
     await runner.page.getByTestId('session-stop').click();
-    await expect(runner.page.getByRole('dialog')).toHaveCount(0);
+    const dialog = runner.page.getByRole('dialog', { name: 'Parar Portal?' });
+    await expect(dialog.getByRole('checkbox', { name: 'Carrinho' })).toBeChecked();
+    await dialog.getByRole('button', { name: 'Parar 2 sessões' }).click();
     await expect.poll(runner.stopCall).toEqual({ sessionId: FIRST, alsoStop: [PROVIDER] });
   } finally { await runner.close(); }
 });

@@ -1,4 +1,5 @@
 import { reduxHookScript } from '../inspector/redux-hook.mjs';
+import { formatConsole } from './console-format.mjs';
 
 export const OBSERVE_SCRIPT_PATH = '/__runner/observe.js';
 export const OBSERVE_REPORT_PATH = '/__runner/observe';
@@ -44,11 +45,13 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     if (value instanceof Error) return String(value.stack || value);
     try { var json = JSON.stringify(value); return json === undefined ? String(value) : json; } catch (e) { return String(value); }
   }
-  ['log', 'info', 'debug', 'warn', 'error'].forEach(function (level) {
-    var original = console[level];
+  ${formatConsole}
+  var groups = { group: 'start', groupCollapsed: 'collapsed', groupEnd: 'end' };
+  ['log', 'info', 'debug', 'warn', 'error', 'group', 'groupCollapsed', 'groupEnd'].forEach(function (name) {
+    var original = console[name], group = groups[name];
     if (typeof original !== 'function') return;
-    console[level] = function () {
-      try { push({ kind: 'console', level: level, text: [].map.call(arguments, show).join(' ') }); } catch (e) {}
+    console[name] = function () {
+      try { push({ kind: 'console', level: group ? 'log' : name, group: group, text: formatConsole([].slice.call(arguments), show).text }); } catch (e) {}
       // A log never breaks the app: WebKit's own console throws RangeError building the preview of a deep object while an inspector is attached.
       try { return original.apply(this, arguments); } catch (e) { try { push({ kind: 'console', level: 'warn', text: 'O console do aparelho não conseguiu exibir a mensagem anterior: ' + e }); } catch (ignored) {} }
     };

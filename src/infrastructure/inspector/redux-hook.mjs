@@ -67,10 +67,42 @@ export const reduxHookScript = `(function () {
       return scannedNext.apply(this, arguments);
     };
   }
+  // A production build concatenates @ngrx/store and shortens its export names, so the scan below finds nothing there. The live Store is still in Angular's root injector,
+  // reached from the Testability Angular registers on the page: the state at hand shows at once, then each action is paired with the state its reduction produced.
+  // Action k and State emission k are the same reduction, whichever subscriber runs first (a dispatch inside a reduction is reduced later), so both sides wait for each other by count.
+  function adoptStore(store) {
+    if (found.indexOf(store) >= 0) return;
+    found.push(store);
+    var id = 'ngrx' + found.length, actionCount = -1, stateCount = -1, waitingActions = {}, waitingStates = {};
+    instances[id] = { name: 'NgRx' };
+    record(id, 'INIT', null, store.source.value);
+    store.actionsObserver.subscribe(function (action) {
+      if (++actionCount === 0) return;
+      if (actionCount in waitingStates) { record(id, 'ACTION', action, waitingStates[actionCount]); delete waitingStates[actionCount]; } else waitingActions[actionCount] = action;
+    });
+    store.source.subscribe(function (state) {
+      if (++stateCount === 0) return;
+      if (stateCount in waitingActions) { record(id, 'ACTION', waitingActions[stateCount], state); delete waitingActions[stateCount]; } else waitingStates[stateCount] = state;
+    });
+  }
+  function fromInjector() {
+    var testabilities = typeof window.getAllAngularTestabilities === 'function' ? window.getAllAngularTestabilities() : [];
+    (testabilities || []).forEach(function (testability) {
+      for (var injector = testability && testability._destroyRef, depth = 0; injector && injector.records && depth < 5; injector = injector.parent, depth++) {
+        injector.records.forEach(function (entry) {
+          var value = entry && entry.value;
+          if (value && typeof value === 'object' && value.actionsObserver && value.reducerManager && value.source && typeof value.source.subscribe === 'function') adoptStore(value);
+        });
+      }
+    });
+  }
   function scan() {
     var now = Date.now();
     if (now - scannedAt < 5000) return;
     scannedAt = now;
+    if (found.length) return;
+    try { fromInjector(); } catch (e) {}
+    if (found.length) return;
     Object.keys(window).forEach(function (key) {
       var chunks = window[key], require;
       if (!/^webpackChunk/.test(key) || !Array.isArray(chunks)) return;

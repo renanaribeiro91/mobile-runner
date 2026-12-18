@@ -79,7 +79,7 @@ Com a VPN ligada, no macOS o tráfego entre o computador e o aparelho continua n
 
 O aviso de VPN só aparece por falha medida, nunca por suposição:
 
-- Em Linux, o Runner lê a rota do endereço da rede local com `ip route get` e, se ela sai por um túnel, tenta o IPv6 da mesma conexão e, sem ele, avisa “A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele: o app pode não abrir no aparelho. Conecte o Android por cabo USB ou use outra rede e inicie de novo.”
+- Em Linux, o Runner lê a rota do endereço da rede local com `ip route get` e, se ela sai por um túnel, tenta o IPv6 da mesma conexão e, sem ele, avisa “A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele: o app pode não abrir no aparelho. Use outra rede e inicie de novo.”
 - Em Windows, o Runner não lê a rota e não mostra aviso de VPN.
 - Se o aparelho usa o IPv6 porque a VPN desviou o IPv4 e não faz nenhuma requisição em 60 s, o log diz “O aparelho não fez nenhuma requisição em 60 s. A VPN deste computador desvia o IPv4 da rede local, então o app chega pelo IPv6 do Wi-Fi: confira se o aparelho está na mesma rede; se não, use outra rede ou o cabo e inicie de novo.”
 - O Runner é validado só no macOS; o que vale para Linux e Windows é o que o código faz, sem validação nesses sistemas.

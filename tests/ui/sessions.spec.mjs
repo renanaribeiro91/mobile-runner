@@ -217,6 +217,7 @@ test('sessões independentes, logs filtrados, pausa, exportação e recuperaçã
   const data = fixture();
   const runner = await start(data);
   const { page } = runner;
+  await page.setViewportSize({ width: 1700, height: 900 });
   try {
     await expect(page.getByRole('heading', { name: 'Sessões', exact: true })).toBeVisible();
     await expect(picker(page).locator('option')).toHaveCount(3);
@@ -244,10 +245,11 @@ test('sessões independentes, logs filtrados, pausa, exportação e recuperaçã
       });
     });
     await page.getByTestId('log-view').getByRole('button').first().click();
-    await page.getByRole('button', { name: 'Copiar linha' }).click();
+    await page.getByRole('button', { name: 'Copiar mensagem', exact: true }).click();
     expect(await page.evaluate(() => window.__copiedLog)).toContain('Inicial do MOB');
 
     await expect(page.getByRole('button', { name: /Pausar|Retomar/ })).toHaveCount(0);
+    await page.keyboard.press('Escape'); await page.mouse.move(0, 0);
     data.logs[MOB].push(log(MOB, 'Nova mensagem'));
     await runner.update();
     await expect(page.getByTestId('log-view')).toContainText('Nova mensagem', { timeout: 9000 });
@@ -306,7 +308,7 @@ test('limite IPC de 1000 logs, virtualização e erro recuperável da consulta',
   try {
     // The view follows the newest event, like a terminal.
     await expect(page.getByTestId('log-view')).toContainText('Evento 1204');
-    await expect(page.getByText('Mostrando as últimas 1.000 linhas; busca e filtros valem para elas. Salvar logs leva a sessão inteira.')).toBeVisible();
+    await expect(page.getByText('Mostrando as últimas')).toHaveCount(0);
     await page.getByRole('button', { name: 'Salvar logs' }).click();
     await expect.poll(() => savedLogs(runner.dataDir), { timeout: 8000 }).toContain('Evento 1204');
     const whole = await savedLogs(runner.dataDir);
@@ -391,8 +393,8 @@ test('logs repetidos viram uma linha, detalhe abre ao clicar e a origem só list
     await expect(view).not.toContainText('PORT_IN_USE');
     await view.getByRole('button', { name: /Porta em uso/ }).click();
     await expect(view).not.toContainText('PORT_IN_USE');
-    await expect(view.locator('.log-detail .log-code').first()).toHaveAttribute('title', 'PORT_IN_USE');
-    await expect(view.locator('.log-occurrence')).toHaveCount(3);
+    await expect(page.locator('.log-flyout .log-field', { hasText: 'Código' })).toContainText('PORT_IN_USE');
+    await expect(page.locator('.log-flyout .log-occurrence')).toHaveCount(3);
     await page.getByRole('button', { name: 'Erros 3', exact: true }).click();
     await expect(view.locator('[data-index]')).toHaveCount(1);
     // Each count follows the other filter: only the 3 runner errors remain visible.
@@ -410,6 +412,7 @@ test('a saída de um script do projeto chega como um bloco só: título na linha
   data.logs[MOB] = [{ ...log(MOB, lines.join('\n'), 'build', 'warn'), code: 'STEP_DIAGNOSTIC', lines, count: 2, source: 'Passo 1 de 2: npm run preparar' }];
   const runner = await start(data);
   const { page } = runner;
+  await page.setViewportSize({ width: 1700, height: 900 });
   try {
     const view = page.getByTestId('log-view');
     await expect(view.locator('[data-index]')).toHaveCount(1);
@@ -417,8 +420,8 @@ test('a saída de um script do projeto chega como um bloco só: título na linha
     await expect(view).toContainText('+3 linhas');
     await expect(view.locator('.log-count')).toHaveText('×2');
     await view.getByRole('button', { name: /Configuração incompleta/ }).click();
-    await expect(view).toContainText('Passo 1 de 2: npm run preparar');
-    await expect(view.locator('.log-full')).toHaveText(lines.join('\n'));
+    await expect(page.locator('.log-flyout')).toContainText('Passo 1 de 2: npm run preparar');
+    await expect(page.locator('.log-flyout .log-full')).toHaveText(lines.join('\n'));
   } finally { await runner.close(); }
 });
 
@@ -430,6 +433,7 @@ test('só linhas consecutivas idênticas se juntam; abrir mostra cada ocorrênci
     at(5, 'GET 200 /ping · 5 ms', 'http'), at(6, 'GET 200 /ping · 5 ms', 'http')].map((item, index) => item.channel === 'http' ? { ...item, id: `00000000${index}-0` } : item);
   const runner = await start(data);
   const { page } = runner;
+  await page.setViewportSize({ width: 1700, height: 900 });
   try {
     const view = page.getByTestId('log-view');
     await expect(view.locator('.log-line')).toHaveCount(5);
@@ -437,14 +441,14 @@ test('só linhas consecutivas idênticas se juntam; abrir mostra cada ocorrênci
     await expect(view.locator('.log-line').filter({ hasText: '/ping' })).toHaveCount(2);
     await expect(view.locator('.log-line').filter({ hasText: '×' })).toHaveCount(1);
     await view.locator('.log-line').first().click();
-    const occurrences = view.locator('.log-occurrence');
+    const occurrences = page.locator('.log-flyout .log-occurrence');
     await expect(occurrences).toHaveCount(2);
     const times = await occurrences.locator('time').allTextContents();
     expect(new Set(times).size).toBe(2);
     await page.getByRole('searchbox', { name: 'Buscar nos logs' }).fill('salvou');
     await expect(view.locator('mark').first()).toHaveText('Salvou');
     await expect(view.locator('.log-line')).toHaveCount(2);
-    await expect(view.locator('.log-occurrence mark')).toHaveCount(2);
+    await expect(page.locator('.log-flyout .log-occurrence mark')).toHaveCount(2);
     await page.getByRole('button', { name: 'Limpar filtros' }).click();
     await expect(page.getByRole('searchbox', { name: 'Buscar nos logs' })).toHaveValue('');
     await page.getByRole('button', { name: 'Salvar logs' }).click();
@@ -647,12 +651,12 @@ test('toda linha recolhida tem uma linha só e a mesma altura, com a coluna dire
     await expect(view.locator('.log-line').last().locator('.log-text')).toHaveText('com recuo e tabulação');
     await page.setViewportSize({ width: 1280, height: 800 });
     await view.locator('.log-line').nth(1).click();
-    await expect(view.locator('.log-full')).toContainText('BREAKING CHANGE: webpack < 5');
-    await expect(view.locator('.log-full')).toContainText('\t- install \'stream-browserify\'');
+    await expect(page.locator('.log-flyout .log-full')).toContainText('BREAKING CHANGE: webpack < 5');
+    await expect(page.locator('.log-flyout .log-full')).toContainText('\t- install \'stream-browserify\'');
     expect(await view.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
     await view.locator('.log-line').nth(1).click();
     await view.locator('.log-line').nth(3).click();
-    await expect(view.locator('.log-full')).toContainText(longToken);
+    await expect(page.locator('.log-flyout .log-full')).toContainText(longToken);
     expect(await view.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   } finally { await runner.close(); }
 });
@@ -668,29 +672,31 @@ test('cada linha aberta tem o mesmo grupo de cópia; Rede copia URL, cURL comple
     response: { kind: 'json', size: 10, contentType: 'application/json', text: '{"ok":true}' } } };
   const runner = await start(data);
   const { page } = runner;
+  await page.setViewportSize({ width: 1700, height: 900 });
   try {
     await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.__copied = value; } } }); });
     const view = page.getByTestId('log-view');
     await view.locator('.log-line').first().click();
-    await expect(page.getByRole('group', { name: 'Copiar' }).getByRole('button')).toHaveCount(2);
+    await expect(page.locator('.log-flyout-foot').getByRole('button')).toHaveCount(2);
     await page.getByRole('button', { name: 'Copiar objeto' }).click();
     expect(JSON.parse(await page.evaluate(() => window.__copied))).toEqual(['Track Event', { id: 7, tags: ['a'] }]);
     await expect(page.getByRole('status').filter({ hasText: 'Copiado' })).toBeVisible();
     await view.locator('.log-line').nth(1).click();
-    await expect(page.getByRole('button', { name: 'Copiar como cURL' })).toBeEnabled();
-    await expect(page.getByRole('group', { name: 'Copiar' }).getByRole('button')).toHaveCount(5);
-    await page.getByRole('button', { name: 'Copiar como cURL' }).click();
+    await expect(page.getByRole('button', { name: 'Copiar cURL' })).toBeEnabled();
+    await expect(page.locator('.log-flyout-foot').getByRole('button')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Copiar cURL' }).click();
     const curl = await page.evaluate(() => window.__copied);
     expect(curl).toBe("curl 'https://api.exemplo.com/api/pedidos?x=1' \\\n  -H 'Content-Type: application/json' \\\n  -H 'X-Nome: d'\\''Ávila' \\\n  --data-raw '{\"a\":\"it'\\''s\"}'");
-    await page.getByRole('button', { name: 'Copiar URL' }).click();
-    expect(await page.evaluate(() => window.__copied)).toBe('https://api.exemplo.com/api/pedidos?x=1');
-    await page.getByRole('button', { name: 'Copiar resposta' }).click();
-    expect(await page.evaluate(() => window.__copied)).toBe('{\n  "ok": true\n}');
-    await page.getByRole('button', { name: 'Copiar requisição' }).click();
-    expect(await page.evaluate(() => window.__copied)).toContain('X-Nome: d\'Ávila');
+    const fromMenu = async name => { await page.locator('.log-flyout-foot [aria-haspopup="menu"]').click(); await page.getByRole('menuitem', { name, exact: true }).click(); return page.evaluate(() => window.__copied); };
+    expect(await fromMenu('Copiar URL')).toBe('https://api.exemplo.com/api/pedidos?x=1');
+    expect(await fromMenu('Copiar resposta')).toBe('{\n  "ok": true\n}');
+    expect(await fromMenu('Copiar requisição')).toContain('X-Nome: d\'Ávila');
+    expect(await fromMenu('Copiar como fetch')).toBe('fetch("https://api.exemplo.com/api/pedidos?x=1", {\n  "headers": {\n    "Content-Type": "application/json",\n    "X-Nome": "d\'Ávila"\n  },\n  "body": "{\\"a\\":\\"it\'s\\"}",\n  "method": "POST"\n});');
+    expect(await fromMenu('Copiar cURL (Windows)')).toBe('curl "https://api.exemplo.com/api/pedidos?x=1" ^\n  -H "Content-Type: application/json" ^\n  -H "X-Nome: d\'Ávila" ^\n  --data-raw "{\\"a\\":\\"it\'s\\"}"');
+    expect(await fromMenu('Copiar requisição e resposta')).toContain('Cabeçalhos da resposta');
     const content = page.getByRole('group', { name: 'Ações do conteúdo' }).last();
     await expect(page.getByTestId('json-tree').last()).toHaveCSS('border-top-width', '0px');
-    await page.getByRole('group', { name: 'Formato do conteúdo' }).last().getByRole('button', { name: 'Texto' }).click();
+    await page.getByRole('group', { name: 'Formato do conteúdo' }).last().getByRole('button', { name: 'Original' }).click();
     await content.getByRole('button', { name: 'Copiar conteúdo' }).click();
     expect(await page.evaluate(() => window.__copied)).toBe('{"ok":true}');
     await expect(content.getByRole('status')).toHaveText('Copiado');

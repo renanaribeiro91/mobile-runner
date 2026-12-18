@@ -27,14 +27,8 @@
 .logs-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; }
 .logs-bar { display: flex; align-items: center; gap: var(--space-2); }
 .logs-bar input[type="search"] { flex: 1 1 160px; min-width: 0; }
-.log-filters { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-2); }
-.log-filter-group { display: contents; }
-.log-filter-title { color: var(--muted); font-size: var(--font-sm); }
-.log-filter-group[data-main] .log-filter-title { color: var(--text); font-weight: 600; }
-.log-filters > .link { grid-column: 2; justify-self: start; }
-.log-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: var(--space-2) 0 0; font-size: var(--font-sm); color: var(--muted); }
-.log-summary > span:first-child { color: var(--text); font-variant-numeric: tabular-nums; }
-.log-summary .hint { margin: 0; }
+.log-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin-top: var(--space-2); }
+.log-limit { margin: var(--space-2) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 fieldset { min-width: 0; margin: 0; padding: 0; }
 fieldset.chip-set, fieldset.log-actions { border: 0; }
 .chip-set { display: flex; flex-wrap: wrap; gap: var(--space-1); }
@@ -45,7 +39,7 @@ button.chip[aria-pressed="true"] { background: var(--surface-active); border-col
 .logs-save { margin-left: auto; }
 .log-notice { margin: var(--space-1) 0 0; }
 .log-notice:empty { margin: 0; }
-.log-table { --log-pad: var(--space-3); --log-gap: var(--space-3); --log-indent: var(--space-4); --log-time-w: 8ch; --log-level-w: 6ch; --log-meta-w: 18ch; --log-method-w: 7ch; --log-status-w: 6ch; --log-ms-w: 10ch; --log-size-w: 9ch; --log-row-h: 24px; --log-scroll-w: 0px;
+.log-table { --log-pad: var(--space-3); --log-gap: var(--space-3); --log-indent: var(--space-4); --log-time-w: 12ch; --log-level-w: 6ch; --log-meta-w: 18ch; --log-method-w: 7ch; --log-status-w: 6ch; --log-ms-w: 10ch; --log-size-w: 9ch; --log-row-h: 24px; --log-scroll-w: 0px;
   --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-meta-w); --origin-block: calc(var(--log-origin) + var(--log-gap));
   --log-gutter: calc(var(--log-pad) + var(--log-time-w) + var(--log-level-w) + 2 * var(--log-gap) + var(--origin-block));
   display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--log-bg); border: 1px solid var(--line); border-radius: var(--radius-md); margin-top: var(--space-2); font: var(--font-sm)/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--log-text); }
@@ -78,17 +72,15 @@ button.chip[aria-pressed="true"] { background: var(--surface-active); border-col
 .log-status[data-tone="5xx"], .log-status[data-tone="fail"] { color: var(--danger); }
 .log-view mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: var(--radius-sm); }
 .log-step { cursor: pointer; }
-.log-row .log-line:not(.log-step) { position: relative; }
-.log-line:not(.log-step)::before { content: ""; position: absolute; top: 9px; left: calc(var(--log-gutter) - var(--log-gap) - 1px); width: 6px; height: 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .12s ease; }
-.log-line:not(.log-step)[aria-expanded="true"]::before { transform: rotate(45deg) translate(-2px, -2px); }
 .log-step-name::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 var(--space-2) 2px 0; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .12s ease; }
 .log-step[aria-expanded="true"] .log-step-name::before { transform: rotate(45deg) translate(-2px, -2px); }
 .log-step:disabled { color: var(--text); cursor: default; }
 .log-step:disabled .log-step-name::before { visibility: hidden; }
+.log-row .log-line { --indent: calc(var(--depth, 0) * var(--space-4)); }
+.log-row .log-line:not(.log-step) .log-message { padding-left: var(--indent); }
+.log-group .log-step-name { padding-left: var(--indent); font-weight: 500; }
 .log-step-name { grid-column: 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
-.log-detail { position: relative; display: grid; gap: var(--space-1); min-height: var(--space-8); padding: 0 var(--log-pad) var(--space-2) 0; color: var(--log-text); }
-.log-detail > :not(.log-occurrences):not(.log-actions) { margin-left: var(--log-gutter); margin-right: calc(var(--space-10) * 4); min-width: 0; }
-.log-actions { position: absolute; top: 0; right: var(--log-pad); display: flex; gap: var(--space-half); }
+.log-actions { display: flex; gap: var(--space-half); }
 .log-code, .log-activity { color: var(--muted); }
 .log-code { font-variant-numeric: tabular-nums; }
 .log-actions button { width: 28px; height: 28px; padding: 0; }
@@ -225,8 +217,6 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .log-table[data-net="true"] .log-step-name { grid-column: span 2; }
 .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 3; }
 @container (max-width: 700px) {
-  /* The room kept for the copy buttons shrinks to their width. */
-  .log-detail > :not(.log-occurrences):not(.log-actions) { margin-right: calc(var(--space-8) * 2); }
   /* Method and size give way first, so the message keeps room beside the status and the duration. */
   .log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-status-w) var(--log-ms-w); }
   .log-table[data-net="true"] .col-method, .log-table[data-net="true"] .col-size { display: none; }
@@ -234,8 +224,6 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
   .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 2; }
 }
 @container (max-width: 520px) {
-  /* The detail takes the whole width: indented under the message column it would be a few characters wide. */
-  .log-detail > :not(.log-occurrences):not(.log-actions) { margin-left: var(--log-pad); }
   /* The origin is its icon only here (the chips above name it): the message keeps room for its label and its chevron. */
   .log-table { --log-pad: var(--space-2); --log-origin: 16px !important; --log-level-w: 4ch; --log-status-w: 6ch; }
   .log-table .log-origin { font-size: 0; }
@@ -304,3 +292,42 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .store-arrow, .store-kind { color: var(--muted); font-size: var(--font-sm); }
 .store-json { max-height: none; }
 .storage-scroll td.storage-data { max-width: 60ch; white-space: normal; overflow: visible; vertical-align: top; }
+
+.logs-body { display: flex; flex: 1 1 auto; min-height: 0; margin-top: var(--space-2); container: logsbody / inline-size; }
+.log-list { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; container-type: inline-size; }
+.log-list > .log-table { margin-top: 0; }
+.log-row .log-line[data-selected] { background: var(--surface-active); box-shadow: inset 2px 0 0 var(--accent); }
+.log-flyout { position: relative; display: flex; flex: none; flex-direction: column; width: var(--flyout-w, 440px); max-width: min(70%, calc(100% - 368px)); min-width: 0; margin-left: var(--space-2); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.log-resize { position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; width: 6px; cursor: col-resize; }
+.log-resize:hover, .log-resize:focus-visible { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+.log-flyout { font-family: "Inter Variable", system-ui, sans-serif; color: var(--text); }
+.log-field-value, .log-field-value .log-full, .request-headers .log-field-value, .log-flyout .tree-key, .log-flyout .value-tree, .log-flyout .stack-trace, .log-flyout .request-body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.log-flyout-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--line); }
+.log-flyout-head h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-sm); }
+.log-flyout-back { display: none; }
+.log-flyout-body { display: grid; flex: 1 1 auto; gap: var(--space-3); align-content: start; min-height: 0; padding: var(--space-2) var(--space-3) var(--space-3); overflow: auto; font-size: var(--font-sm); }
+.log-fields { display: grid; margin: 0; }
+.log-field { display: grid; grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr); gap: var(--space-2); padding: var(--space-1) 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.log-field dt { color: var(--muted); overflow-wrap: anywhere; }
+.log-field dd { display: flex; gap: var(--space-1); align-items: flex-start; min-width: 0; margin: 0; }
+.log-field-value { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.log-field-value .log-full { white-space: pre-wrap; }
+.log-field .log-actions { opacity: 0; }
+.log-field:hover .log-actions, .log-field:focus-within .log-actions { opacity: 1; }
+.log-flyout-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.log-flyout .request-detail { display: grid; gap: var(--space-2); }
+@container logsbody (max-width: 720px) {
+  .logs-body[data-detail] .log-list { display: none; }
+  .logs-body[data-detail] .log-flyout { width: 100%; max-width: 100%; margin-left: 0; }
+  .log-flyout-back { display: inline-flex; }
+  .log-resize { display: none; }
+}
+.log-flyout-head svg { width: 14px; height: 14px; }
+.log-field-tools { display: flex; flex: none; gap: var(--space-half); }
+.log-flyout-foot button { max-width: 100%; }
+.log-copy-menu { display: grid; flex-basis: 100%; gap: 0; margin: 0; padding: var(--space-1); list-style: none; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2, var(--surface)); }
+.log-copy-menu button { width: 100%; justify-content: flex-start; }
+ul.facet-chips { margin: 0; padding: 0; list-style: none; }
+button.chip[data-mode="hide"] { border-style: dashed; }
+.request-pairs { max-height: min(40vh, 320px); overflow: auto; }
+.stack-trace .frame-at { color: var(--accent); font-weight: 600; }

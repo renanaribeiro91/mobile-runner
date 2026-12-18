@@ -37,3 +37,14 @@ test('linha de sistema (trace) fica fora da lista por padrão e aparece ao escol
   assert.equal(chipCounts(rows, filter()).origins.ios, 2);
   assert.equal(chipCounts(rows, filter()).levels.debug, 1);
 });
+
+test('"Mostrar só isso" e "Esconder isso": só o valor escolhido; dois "só" do mesmo campo somam; esconder tira', () => {
+  const http = (status, host) => ({ ...log('http', 'info', `GET ${status} /a · 3 ms`), detail: { host } });
+  const lines = [http(200, 'a.com'), http(500, 'a.com'), http(404, 'b.com'), log('console', 'error', 'x')];
+  const shown = facets => lines.filter(line => passesFilter(line, filter({ facets })));
+  assert.equal(shown([{ key: 'status', value: '500', mode: 'only' }]).length, 1);
+  assert.equal(shown([{ key: 'status', value: '500', mode: 'only' }, { key: 'status', value: '404', mode: 'only' }]).length, 2);
+  assert.equal(shown([{ key: 'host', value: 'a.com', mode: 'hide' }]).length, 2);
+  assert.equal(shown([{ key: 'origin', value: 'http', mode: 'only' }, { key: 'status', value: '200', mode: 'hide' }]).length, 2);
+  assert.equal(shown([{ key: 'level', value: 'error', mode: 'only' }]).length, 1);
+});

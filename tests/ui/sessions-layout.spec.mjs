@@ -618,6 +618,7 @@ test('Sessões: centenas de linhas iguais viram uma só com ×900 alinhada como 
   const data = fixture();
   data.logs[ANDROID] = [log(ANDROID, 'Compiled successfully', 'build', 'info', 1), ...Array.from({ length: 900 }, (_, at) => log(ANDROID, 'mesma mensagem do app', 'ios', 'info', 10 + at)), log(ANDROID, 'Angular is running', 'console', 'info', 2000)];
   const runner = await start(data);
+  await runner.page.setViewportSize({ width: 1700, height: 900 });
   const view = runner.page.getByTestId('log-view');
   try {
     await expect(view.locator('.log-count')).toHaveText('×900');
@@ -634,8 +635,8 @@ test('Sessões: centenas de linhas iguais viram uma só com ×900 alinhada como 
     expect(place.timeLeft).toBe(place.plainTime);
     expect(place.countRight).toBeLessThanOrEqual(place.rowRight);
     await view.locator('.log-line', { has: runner.page.locator('.log-count') }).click();
-    await expect(view.locator('.log-occurrence')).toHaveCount(100);
-    await expect(view).toContainText('Mostrando as últimas 100 de 900');
+    await expect(runner.page.locator('.log-flyout .log-occurrence')).toHaveCount(100);
+    await expect(runner.page.locator('.log-flyout')).toContainText('Mostrando as últimas 100 de 900');
   } finally { await runner.close(); }
 });
 

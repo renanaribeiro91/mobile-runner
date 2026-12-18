@@ -2,6 +2,7 @@
 // (DevTools socket) and the iOS WebView (Web Inspector). Each transport hands over protocol messages by name; the
 // collector turns them into the same events (console, exceptions, complete requests) and delivers them in batches,
 // off the page's path. Requests leave complete (address, every header, both bodies) by the owner's decision.
+import { formatConsole } from './console-format.mjs';
 const FLUSH_MS = 500;
 const MAX_BATCH = 200;
 const MAX_QUEUE = MAX_BATCH * 5;
@@ -99,7 +100,9 @@ const nodeText = (node, indent = '') => {
   const flat = parts.join(', ');
   return flat.length <= INLINE_CHARS && !flat.includes('\n') ? `${head}${open} ${flat} ${close}` : `${head}${open}\n${parts.map(part => `${inner}${part}`).join(',\n')}\n${indent}${close}`;
 };
-const argsText = nodes => nodes.map(node => typeof node === 'string' ? node : nodeText(node)).join(' ');
+const showNode = node => typeof node === 'string' ? node : nodeText(node);
+const argsText = nodes => nodes.map(showNode).join(' ');
+const GROUPS = { startGroup: 'start', startGroupCollapsed: 'collapsed', endGroup: 'end' };
 const framesOf = (trace, lineBase = 0) => (trace?.callFrames ?? []).map(frame => ({ function: frame.functionName ?? '', url: frame.url ?? '', line: frame.lineNumber + lineBase, column: frame.columnNumber + lineBase }));
 const originOf = (url, line) => url ? ` (${url}${line ? `:${line}` : ''})` : '';
 const noBody = status => [204, 304].includes(status) || (status >= 300 && status < 400);
@@ -151,12 +154,13 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
     return node ?? { $: argumentText(argument) };
   }
   const resolveAll = arguments_ => Promise.all(arguments_.map((argument, at) => resolveArgument(argument, at < MAX_ARGS)));
-  async function consoleEvent(level, arguments_, text, frames, origin) {
-    const args = arguments_.length ? await resolveAll(arguments_) : [];
-    const joined = arguments_.length ? argsText(args) : text ?? '';
+  async function consoleEvent(level, arguments_, text, frames, origin, type) {
+    const group = GROUPS[type];
+    if (group === 'end') return { kind: 'console', level: 'log', group, text: '' };
+    const { items: args, text: joined } = arguments_.length ? formatConsole(await resolveAll(arguments_), showNode) : { items: [], text: text ?? '' };
     const url = origin?.url ?? frames[0]?.url, line = origin?.line ?? frames[0]?.line;
     const structured = args.some(node => node !== null && typeof node === 'object' && !('$' in node));
-    return { kind: 'console', level, text: joined || (level === 'error' ? `Erro sem mensagem${originOf(url, line)}` : ''), ...(structured ? { args } : {}),
+    return { kind: 'console', level: group ? 'log' : level, ...(group ? { group } : {}), text: joined || (level === 'error' ? `Erro sem mensagem${originOf(url, line)}` : ''), ...(structured ? { args } : {}),
       ...(frames.length ? { stack: frames } : {}), ...(url ? { url } : {}), ...(line ? { line } : {}) };
   }
   async function exceptionEvent(details = {}) {
@@ -193,11 +197,11 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
   }
 
   function onMessage(method, params = {}) {
-    if (method === 'Runtime.consoleAPICalled') ordered(async () => push(await consoleEvent(params.type, params.args ?? [], '', framesOf(params.stackTrace, 1))));
+    if (method === 'Runtime.consoleAPICalled') ordered(async () => push(await consoleEvent(params.type, params.args ?? [], '', framesOf(params.stackTrace, 1), undefined, params.type)));
     // WebKit reports the console through one domain: the objects come as parameters and lines already count from 1.
     else if (method === 'Console.messageAdded') {
       const message = params.message ?? {};
-      ordered(async () => push(await consoleEvent(message.level, message.parameters ?? [], message.text, framesOf(message.stackTrace), { url: message.url, line: message.line })));
+      ordered(async () => push(await consoleEvent(message.level, message.parameters ?? [], message.text, framesOf(message.stackTrace), { url: message.url, line: message.line }, message.type)));
     }
     else if (method === 'Runtime.exceptionThrown') ordered(async () => push(await exceptionEvent(params.exceptionDetails)));
     // Where the page is now, for the address bar: a full navigation (main frame) or a route change inside the document. Never a log line.

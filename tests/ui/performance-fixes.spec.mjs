@@ -92,6 +92,23 @@ test('Capturar salva pelo núcleo com o nome do projeto e avisa onde, e o aviso 
   } finally { await runner.close(); }
 });
 
+test('o espelho é pintado por um Worker: o canvas da página foi entregue a ele e recebe o quadro; a captura vem dele, em PNG', async () => {
+  test.setTimeout(90000);
+  const runner = await start({ sessions: [{ ...session(ANDROID, 'APP_READY', 5), platform: 'android', device: 'Pixel 7', appStatus: 'OPEN', screen: 'interactive' }] });
+  const { page } = runner;
+  try {
+    await page.getByRole('button', { name: 'Sessões', exact: true }).click();
+    const canvas = page.getByTestId('device-screen');
+    await expect.poll(() => canvas.evaluate(node => node.width), { timeout: 15000 }).toBe(SIDE);
+    expect(await canvas.evaluate(node => { try { node.getContext('2d'); return 'página'; } catch { return 'worker'; } })).toBe('worker');
+    await page.getByRole('toolbar', { name: 'Ações do aparelho' }).getByRole('button', { name: 'Capturar' }).click();
+    await expect.poll(() => runner.seen('recording.append').length, { timeout: 15000 }).toBeGreaterThan(0);
+    const [append] = runner.seen('recording.append');
+    expect(append.extension).toBe('png');
+    expect(append.size).toBeGreaterThan(100);
+  } finally { await runner.close(); }
+});
+
 test('Parar pergunta só quando há uma gravação em andamento; sem ela, para direto', async () => {
   test.setTimeout(90000);
   const runner = await start({ sessions: [{ ...session(ANDROID, 'APP_READY', 5), platform: 'android', device: 'Pixel 7', appStatus: 'OPEN', screen: 'interactive' }] });

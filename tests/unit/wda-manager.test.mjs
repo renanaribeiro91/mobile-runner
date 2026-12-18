@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/infrastructure/control/wda-manager.mjs';
+import { SCREEN_SETTINGS, announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/infrastructure/control/wda-manager.mjs';
 import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
 import { createControlRegistry } from '../../src/application/device-controls.mjs';
 
@@ -428,4 +428,8 @@ test('linhas internas de diagnóstico do Xcode ([MT]) nunca viram motivo', () =>
   const lines = ['2026-01-01 xcodebuild[1:2] [MT] DVTDevice: Error locating DeviceSupport directory', '2026-01-01 xcodebuild[1:2] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.'];
   assert.equal(reasonOf(lines), '');
   assert.equal(reasonOf([...lines, 'Testing failed: device is locked']), 'Testing failed: device is locked');
+});
+
+test('a tela ao vivo do iPhone vai em metade do tamanho e qualidade 50, não em JPEG cheio a 30 quadros', () => {
+  assert.deepEqual(SCREEN_SETTINGS, { mjpegServerScreenshotQuality: 50, mjpegServerFramerate: 30, mjpegScalingFactor: 50 });
 });

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 
 export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
 export type Frame = { function: string; url: string; line: number; column: number };
-export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number; viaServiceWorker?: boolean; serviceWorker?: boolean; times?: string[] };
+export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number; viaServiceWorker?: boolean; serviceWorker?: boolean; times?: string[]; group?: { path: string[]; collapsed?: boolean; start?: boolean } };
 
 const OPEN_DEPTH = 2;
 /** A structure with more entries than this starts closed, as in DevTools: opening it is one click, scrolling past it is not. */
@@ -75,12 +75,15 @@ export function DataTree({ value }: { value: unknown }) {
 /** Whether a value is structure worth a tree (an object, or a string holding JSON) rather than one line of text. */
 export const holdsData = (value: unknown) => (value !== null && typeof value === 'object') || (typeof value === 'string' && jsonValue(value) !== undefined);
 
+/** The file of a frame, where it is read first: the folders stay in the tooltip. */
+const fileOf = (url: string) => url.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? url;
+
 export function StackTrace({ detail }: { detail: LogDetail }) {
   const frames = detail.stack ?? [];
   if (!frames.length && !detail.url) return null;
   return <details className="stack-trace">
     <summary>{frames.length ? 'Pilha de chamadas' : 'Origem'}{detail.url ? ` · ${detail.url}${detail.line ? `:${detail.line}` : ''}` : ''}</summary>
-    {frames.length > 0 && <ol>{frames.map((frame, at) => <li key={at}>{frame.function || '(anônima)'} <span className="tree-atom">{frame.url}:{frame.line}:{frame.column}</span></li>)}</ol>}
+    {frames.length > 0 && <ol>{frames.map((frame, at) => <li key={at}>{frame.function || '(anônima)'} <span className="tree-atom frame-at" title={`${frame.url}:${frame.line}:${frame.column}`}>{fileOf(frame.url)}:{frame.line}</span></li>)}</ol>}
   </details>;
 }
 

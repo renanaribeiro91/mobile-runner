@@ -31,7 +31,7 @@ const NATIVE_LEVELS = { trace: 'trace', debug: 'debug', info: 'info', warn: 'war
 export function observedLog(event) {
   if (!event || typeof event !== 'object') return null;
   if (event.kind === 'console' || event.kind === 'log') {
-    const message = text(event.text);
+    const message = text(event.text) || (event.group && event.group !== 'end' ? 'Grupo' : '');
     return message ? { channel: 'console', severity: CONSOLE_LEVELS[event.level] ?? 'info', message, ...detailOf(event) } : null;
   }
   if (event.kind === 'native') {

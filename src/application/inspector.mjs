@@ -43,6 +43,35 @@ async function read(link, expression) {
 /** How the element under the pointer is outlined on the page while picking. */
 const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, paddingColor: { r: 147, g: 196, b: 125, a: 0.55 }, borderColor: { r: 255, g: 229, b: 153, a: 0.66 }, marginColor: { r: 246, g: 178, b: 107, a: 0.66 }, showInfo: true };
 
+const PICK_GROUP = 'runner-pick';
+/**
+ * The injected agent of the iPhone (chobitsu) has no `DOM.getNodeForLocation` and its overlay takes an object, not a backend id: the page itself says which element is under the point
+ * (`elementFromPoint`, in the points the screen already speaks) and the overlay outlines that object, released at once so moving the pointer keeps nothing in the page; picking runs the agent's own inspect mode at the point.
+ * @param {{ push(sessionId: string, method: string, params: object): boolean }} hub
+ * @param {import('../infrastructure/inspector/hub.mjs').PageLink} link
+ * @param {string} sessionId
+ * @param {'hover' | 'select'} action
+ */
+async function pickByObject(hub, link, sessionId, action, x, y) {
+  if (action === 'select') {
+    // chobitsu has no way to hand one node to the window (`DOM.querySelector` and `DOM.requestNode` do not push it), but its own inspect mode does: it sends the node and the way to it on the pointer's move and names it on the click.
+    // The pointer is the Runner's, so the events are made here, at the point, for whichever of the mouse or the touch listeners the page has.
+    await link.command('Overlay.setInspectMode', { mode: 'searchForNode', highlightConfig: PICK_HIGHLIGHT });
+    try {
+      const result = await link.command('Runtime.evaluate', { returnByValue: true, expression: `(function () { var root = document.documentElement, at = { clientX: ${x}, clientY: ${y}, bubbles: true, cancelable: true }, hit = document.elementFromPoint(${x}, ${y});
+        if (!hit) return false;
+        ['mousemove', 'click'].forEach(function (type) { root.dispatchEvent(new MouseEvent(type, at)); });
+        ['touchmove', 'touchend'].forEach(function (type) { var event = new Event(type, { bubbles: true, cancelable: true }), points = [{ clientX: ${x}, clientY: ${y} }]; event.touches = points; event.changedTouches = points; root.dispatchEvent(event); });
+        return true; })()` });
+      return { ok: result?.result?.value === true };
+    } finally { await link.command('Overlay.setInspectMode', { mode: 'none', highlightConfig: {} }).catch(() => {}); }
+  }
+  const { result } = await link.command('Runtime.evaluate', { expression: `document.elementFromPoint(${x}, ${y})`, objectGroup: PICK_GROUP }).catch(() => ({ result: undefined }));
+  if (!result?.objectId) return { ok: false };
+  try { await link.command('Overlay.highlightNode', { objectId: result.objectId, highlightConfig: PICK_HIGHLIGHT }); return { ok: true }; }
+  finally { void link.command('Runtime.releaseObjectGroup', { objectGroup: PICK_GROUP }).catch(() => {}); }
+}
+
 /**
  * Looks inside a session's page and storage: the inspector window, element and storage queries, the store and the app's databases. Everything attaches
  * only when asked; nothing here runs while the inspector is closed.
@@ -55,6 +84,8 @@ const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, padd
 export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf = () => undefined, now = Date.now }) {
   /** Breakpoints the agent set, by session, so one can be taken off by file and line. @type {Map<string, Map<string, string>>} */
   const breakpoints = new Map();
+  /** The links being picked on, with the screen density each answered once: moving the pointer then costs two page commands, not four. @type {WeakMap<object, Promise<number>>} */
+  const picking = new WeakMap();
   /** What the agent's debugger knows of a session: the scripts the page parsed and whether it is paused. @type {Map<string, { link: any, scripts: Map<string, any>, paused: boolean, stop: () => void }>} */
   const debuggers = new Map();
   /** One copy per session and database, held as a promise so two calls at once share it instead of each opening (and leaking) its own. @type {Map<string, { copy: Promise<Awaited<ReturnType<typeof openCopy>>>, at: number }>} */
@@ -97,8 +128,15 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf =
      */
     async pick({ sessionId, action, x = 0, y = 0 }) {
       const { link, via } = await linkOf(sessionId);
-      if (action === 'stop') { await link.command('Overlay.hideHighlight').catch(() => {}); return { ok: true }; }
-      const scale = via === 'agent' ? 1 : Number(await evaluate(link, 'devicePixelRatio').catch(() => 1)) || 1;
+      if (action === 'stop') { picking.delete(link); await link.command('Overlay.hideHighlight').catch(() => {}); return { ok: true }; }
+      // The page draws an outline only after DOM and Overlay are enabled; the density is read once per pick, not at every move of the pointer.
+      let armed = picking.get(link);
+      if (!armed) {
+        armed = Promise.all([link.command('DOM.enable').catch(() => {}), link.command('Overlay.enable').catch(() => {}), via === 'agent' ? 1 : evaluate(link, 'devicePixelRatio').catch(() => 1)]).then(([, , density]) => Number(density) || 1);
+        picking.set(link, armed);
+      }
+      const scale = await armed;
+      if (via === 'agent') return pickByObject(hub, link, sessionId, action, Math.round(x / scale), Math.round(y / scale));
       let node;
       try { node = await link.command('DOM.getNodeForLocation', { x: Math.round(x / scale), y: Math.round(y / scale), includeUserAgentShadowDOM: false }); }
       catch { throw new RunnerError('INSPECTOR_UNAVAILABLE', { reason: 'Esta página não informa o elemento sob um ponto: use o seletor do próprio painel Elementos.' }); }

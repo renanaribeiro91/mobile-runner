@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { curlCommand, shellQuote } from '../../ui/src/features/sessions/curl.ts';
+import { curlCommand, curlWindows, fetchCode, shellQuote } from '../../ui/src/features/sessions/curl.ts';
 
 const base = { method: 'GET', url: 'https://api.exemplo.com/itens?a=1&b=2', requestHeaders: {}, request: { kind: 'empty', size: 0 } };
 
@@ -34,4 +34,16 @@ test('corpo binário não é inventado: sai a nota', () => {
   const out = curlCommand({ ...base, method: 'POST', request: { kind: 'binary', size: 2048 } });
   assert.match(out, /# O corpo enviado é binário \(2048 bytes\)/);
   assert.doesNotMatch(out, /--data-raw/);
+});
+
+test('cURL do Windows: aspas duplas, aspa escapada, % protegido e continuação com ^', () => {
+  const detail = { method: 'POST', url: 'https://api.exemplo.com/p?x=1&y=100%', requestHeaders: { 'X-Nome': "d'Ávila" }, request: { kind: 'json', size: 9, text: '{"a":"b"}' } };
+  assert.equal(curlWindows(detail), 'curl "https://api.exemplo.com/p?x=1&y=100"^%"" ^\n  -H "X-Nome: d\'Ávila" ^\n  --data-raw "{\\"a\\":\\"b\\"}"');
+  assert.equal(curlWindows({ ...detail, method: 'DELETE', request: { kind: 'empty', size: 0 }, requestHeaders: {} }), 'curl "https://api.exemplo.com/p?x=1&y=100"^%"" ^\n  -X "DELETE"');
+});
+
+test('fetch: URL, cabeçalhos, corpo e método como JavaScript que roda no console', () => {
+  const code = fetchCode({ method: 'put', url: 'https://api.exemplo.com/p', requestHeaders: { A: '1' }, request: { kind: 'json', size: 2, text: '{}' } });
+  assert.equal(code, 'fetch("https://api.exemplo.com/p", {\n  "headers": {\n    "A": "1"\n  },\n  "body": "{}",\n  "method": "PUT"\n});');
+  assert.equal(fetchCode({ method: 'GET', url: 'https://a.b/', requestHeaders: {}, request: { kind: 'empty', size: 0 } }), 'fetch("https://a.b/", {\n  "headers": {},\n  "method": "GET"\n});');
 });

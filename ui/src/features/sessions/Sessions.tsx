@@ -343,12 +343,12 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
   const linksOf = (session: Session) => (session.links ?? []).map(link => ({ ...link, label: projectName(link.repositoryId), alive: !terminalStates.has(link.state),
     others: (usersOf.get(link.sessionId) ?? []).filter(other => other.id !== session.id).map(nameOf),
     othersText: (usersOf.get(link.sessionId) ?? []).filter(other => other.id !== session.id).map(other => `${nameOf(other)} (${platformName(other.platform ?? '')})`) }));
-  // Stopping asks only when there is a real choice: another session that uses it, a recording, a LAN share, a linked project another app also uses. Otherwise it stops at once; the logs stay and "Iniciar novamente" brings it back.
+  // Stopping asks only when there is a real choice: another session that uses it, a recording, a LAN share, a linked project still running (the ones only it started come checked). Otherwise it stops at once; the logs stay and "Iniciar novamente" brings it back.
   const askStop = (session: Session, { recording = false } = {}) => {
     const also = linksOf(session).filter(link => link.alive && link.startedHere && !link.others.length).map(link => link.sessionId);
     const shared = isSharing(session.id);
-    const sharedProvider = linksOf(session).some(link => link.alive && link.others.length);
-    if (!session.usedBy?.length && !recording && !shared && !sharedProvider) { void stop(session.id, also); return; }
+    const liveProvider = linksOf(session).some(link => link.alive);
+    if (!session.usedBy?.length && !recording && !shared && !liveProvider) { void stop(session.id); return; }
     setAlsoStop(new Set(also)); setAlsoHosts(new Set());
     setConfirmStop({ id: session.id, label: nameOf(session), recording, shared });
   };

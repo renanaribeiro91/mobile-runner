@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House, Minimize2, RotateCcw } from 'lucide-react';
-import { createAnnexBParser } from './annexb';
+import type { MirrorIn, MirrorOut } from './mirror-worker';
 import { errorOf, messageFor, explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
 import { Hint } from '../hint';
@@ -84,6 +84,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 }
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
+const FOCUS_READ_MS = 3000;
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
@@ -98,14 +99,17 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const [visible, setVisible] = useState(false);
   const [shown, setShown] = useState(() => !document.hidden);
   const [attempt, setAttempt] = useState(0);
+  // The last picture stays on the canvas while the window is away: coming back shows it at once and the live image replaces it, with no "opening" screen in between.
+  const picture = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another session starts without a picture.
+  useEffect(() => { picture.current = false; }, [sessionId]);
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useSaved();
   useEffect(() => { if (!notice || notice.endsWith('…')) return; const timer = setTimeout(() => setNotice(''), 8000); return () => clearTimeout(timer); }, [notice]);
   const { recording, elapsed, toggle: toggleRecording } = useRecorder(sessionId, `${fileName}-gravacao`, () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved);
   const capture = () => {
-    if (!canvas.current) return;
     setNotice('');
-    void screenshotBytes(canvas.current).then(bytes => saveFile(sessionId, 'png', `${fileName}-captura`, bytes)).then(setSaved, error => setNotice(explain(error)));
+    void shot().then(bytes => { if (!bytes) throw new Error('CORE_FAILURE'); return saveFile(sessionId, 'png', `${fileName}-captura`, bytes); }).then(setSaved, error => setNotice(explain(error)));
   };
   const mark = useAgentMark(sessionId);
   const typed = useRef('');
@@ -125,35 +129,34 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     return () => observer.disconnect();
   }, []);
 
+  // The picture is decoded and painted by a worker that owns the canvas: the window's own thread only hands it bytes, so logs, clicks and scrolling never wait for a frame.
+  const worker = useRef<Worker | null>(null);
+  const shots = useRef(new Map<number, (bytes: Uint8Array | null) => void>());
+  const shotId = useRef(0);
+  useEffect(() => {
+    const target = canvas.current; if (!target) return;
+    const mirror = new Worker(new URL('./mirror-worker.ts', import.meta.url), { type: 'module' });
+    const offscreen = target.transferControlToOffscreen();
+    mirror.postMessage({ type: 'canvas', canvas: offscreen }, [offscreen]);
+    mirror.onmessage = ({ data }: MessageEvent<MirrorOut>) => {
+      if (data.type === 'frame') { picture.current = true; setStatus(current => current === 'live' ? current : 'live'); }
+      else if (data.type === 'unsupported') setStatus('unsupported');
+      else { shots.current.get(data.id)?.(data.bytes); shots.current.delete(data.id); }
+    };
+    worker.current = mirror;
+    return () => { mirror.terminate(); worker.current = null; };
+  }, []);
+  const shot = () => new Promise<Uint8Array | null>(resolve => {
+    const id = ++shotId.current; shots.current.set(id, resolve);
+    worker.current?.postMessage({ type: 'png', id } satisfies MirrorIn);
+  });
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-opens the stream when the user clicks Reconectar.
   useEffect(() => {
     if (!streaming) return;
-    const target = canvas.current; if (!target) return;
-    const context = target.getContext('2d'); if (!context) return;
-    let decoder: VideoDecoder | null = null;
-    let decoding = false;
-    let configured = '';
-    let idle = 0;
-    let waitingKey = true;
-    const draw = (image: CanvasImageSource & { displayWidth?: number; displayHeight?: number; width?: number; height?: number }) => {
-      const width = image.displayWidth ?? image.width ?? 0; const height = image.displayHeight ?? image.height ?? 0;
-      if (target.width !== width || target.height !== height) { target.width = width; target.height = height; }
-      context.drawImage(image, 0, 0);
-      setStatus(current => current === 'live' ? current : 'live');
-    };
-    const parser = createAnnexBParser(unit => {
-      if (decoder?.state !== 'configured' || (waitingKey && !unit.key)) return;
-      if (!unit.key && decoder.decodeQueueSize > 3) { waitingKey = true; return; }
-      waitingKey = false;
-      decoder.decode(new EncodedVideoChunk({ type: unit.key ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data: unit.data }));
-    }, codec => {
-      if (codec === configured) return;
-      if (typeof VideoDecoder === 'undefined') { setStatus('unsupported'); return; }
-      decoder?.close();
-      decoder = new VideoDecoder({ output: frame => { draw(frame); frame.close(); }, error: () => { waitingKey = true; } });
-      decoder.configure({ codec, optimizeForLatency: true });
-      configured = codec; waitingKey = true;
-    });
+    const mirror = worker.current; if (!mirror) return;
+    // Coming back asks for a new key frame: starting the stream again makes the device send one, and the picture is repainted once.
+    mirror.postMessage({ type: 'start' } satisfies MirrorIn);
     const unsubscribe = window.runner.on(message => {
       if (message.event !== 'device.screen') return;
       const event = message.payload as unknown as ScreenEvent;
@@ -162,27 +165,22 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
         meta.current = { width: event.width, height: event.height, interactive: event.interactive === true };
         setDimensions({ width: event.width, height: event.height });
         setInteractive(event.interactive === true);
-      } else if (event.kind === 'h264' && event.data) {
-        parser.push(event.data);
-        clearTimeout(idle); idle = window.setTimeout(() => parser.flush(), 40);
-      } else if (event.kind === 'image' && event.data) {
-        // A frame that arrives while the previous one is still being decoded is dropped: the screen shows the newest picture, and decoding never queues up behind the page's other work.
-        if (decoding) return;
-        decoding = true;
-        void createImageBitmap(new Blob([event.data as BlobPart])).then(bitmap => { draw(bitmap); bitmap.close(); }, () => {}).finally(() => { decoding = false; });
+      } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
+        const data = event.data;
+        mirror.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
       } else if (event.kind === 'wait' && event.text) {
         setWaiting(event.text);
       } else if (event.kind === 'end') {
         setStatus('ended'); setProblem(event.reason ? `${messageFor(event.reason)}${event.detail ? ` Motivo: ${event.detail}.` : ''}` : 'A transmissão da tela terminou. Selecione Reconectar para continuar.');
       }
     });
-    setStatus('connecting'); setProblem(''); setWaiting('');
+    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
     window.runner.invoke('device.stream', { sessionId, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
     return () => {
-      unsubscribe(); clearTimeout(idle); decoder?.close();
+      unsubscribe(); mirror.postMessage({ type: 'stop' } satisfies MirrorIn);
       void window.runner.invoke('device.stream', { sessionId, action: 'stop' }).catch(() => {});
     };
   }, [sessionId, streaming, attempt]);
@@ -202,8 +200,11 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   useEffect(() => {
     if (status !== 'live') return;
     readWindow();
-    window.addEventListener('focus', readWindow);
-    return () => window.removeEventListener('focus', readWindow);
+    // Switching windows back and forth reads the device window at most once in a while: each read runs adb on the machine.
+    let last = Date.now();
+    const back = () => { if (Date.now() - last < FOCUS_READ_MS) return; last = Date.now(); readWindow(); };
+    window.addEventListener('focus', back);
+    return () => window.removeEventListener('focus', back);
   }, [status, readWindow]);
   // The device answers again after being lost: the core already restarted the picture, so the window only says it came back.
   useEffect(() => window.runner.on(message => {
@@ -473,8 +474,3 @@ export function DeviceTooltip({ label, children }: { label: string; children: Re
   </Tooltip.Portal></Tooltip.Root>;
 }
 
-async function screenshotBytes(source: HTMLCanvasElement) {
-  const blob = await new Promise<Blob | null>(resolve => source.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('CORE_FAILURE');
-  return new Uint8Array(await blob.arrayBuffer());
-}

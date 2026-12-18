@@ -30,11 +30,17 @@ const fakeCore = [
   'const born = Date.now(); const rate = data.rate;',
   'const id = n => n.toString(36).padStart(9, "0") + "-00";',
   'const channels = ["ios", "console", "http", "build", "runner"];',
-  'const make = (sessionId, n) => { const channel = channels[n % 5]; const ts = new Date(born + n).toISOString();',
+  'const recorded = process.env.MR_TEST_EVENTS ? readFileSync(process.env.MR_TEST_EVENTS, "utf8").trim().split("\\n").map(line => JSON.parse(line)) : null;',
+  'const make = (sessionId, n) => recorded ? { ...recorded[n % recorded.length], id: id(n), sessionId, ts: new Date(born + n).toISOString() } : makeSynthetic(sessionId, n);',
+  'const makeSynthetic = (sessionId, n) => { const channel = channels[n % 5]; const ts = new Date(born + n).toISOString();',
   '  if (channel === "http") return { id: id(n), sessionId, ts, channel, severity: "info", message: `GET 200 /api/items/${n} · ${n % 90} ms`, detail: { method: "GET", host: "api.example.com", status: 200 } };',
   '  if (n % 40 === 0) return { id: id(n), sessionId, ts, channel: "build", severity: "warn", code: "MFE_BUILD_DIAGNOSTIC", source: "Servidor do projeto", message: ["Aviso do compilador", "  arquivo-" + n + ".ts", "  segunda linha"].join("\\n"), lines: ["Aviso do compilador", "  arquivo-" + n + ".ts", "  segunda linha"] };',
+  '  if (channel === "console" && n % 10 === 1) return { id: id(n), sessionId, ts, channel, severity: "info", message: `native Plugin.call (#${n})`, detail: { group: { path: [`native Plugin.call (#${n})`], collapsed: true, start: true } } };',
+  '  if (channel === "console" && n % 10 === 6) return { id: id(n), sessionId, ts, channel, severity: "info", message: `{ resultado: ${n} }`, detail: { group: { path: [`native Plugin.call (#${n - 5})`] } } };',
   '  return { id: id(n), sessionId, ts, channel, severity: "info", message: `evento ${n} do aparelho com texto de tamanho realista para a linha` }; };',
+  'if (rate) setInterval(() => process.parentPort.postMessage({ event: "logs.appended", payload: { sessionId: data.sessions[0].id } }), 500);',
   'process.parentPort.on("message", ({ data: { id: rid, channel, payload } }) => {',
+  '  if (process.env.MR_TEST_CALLS) appendFileSync(process.env.MR_TEST_CALLS, Date.now() + " " + channel + "\\n");',
   '  let result = {};',
   '  if (channel === "catalog.list") result = [{ id: "loja", manifest: { displayName: "loja-app", stages: { dsv: { label: "Desenvolvimento" } } } }];',
   '  else if (channel === "settings.get") result = {};',
@@ -47,7 +53,9 @@ const fakeCore = [
   '      result = []; for (let n = after; n < total && result.length < payload.limit; n++) result.push(make(payload.sessionId, n)); }',
   '  } else if (channel === "device.stream" && payload.action === "start") {',
   '    const send = body => process.parentPort.postMessage({ event: "device.screen", payload: { sessionId: payload.sessionId, ...body } });',
-  '    setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); const frame = () => send({ kind: "image", data: Buffer.from(data.png, "base64") }); frame(); if (rate) setInterval(frame, 66); }, 100);',
+  '    if (process.env.MR_TEST_H264) { const video = readFileSync(process.env.MR_TEST_H264); const size = Math.ceil(video.length / 400); let at = 0;',
+  '      setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); setInterval(() => { const part = video.subarray(at, at + size); send({ kind: "h264", data: process.env.MR_TEST_H264_MODE === "view" ? part : new Uint8Array(part) }); at = (at + size) % video.length; }, 33); }, 100); }',
+  '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); const frame = () => send({ kind: "image", data: Buffer.from(data.png, "base64") }); frame(); if (rate) setInterval(frame, 66); }, 100);',
   '  }',
   '  process.parentPort.postMessage({ id: rid, ok: true, result });',
   '});',
@@ -88,8 +96,8 @@ const png = phonePng().toString('base64');
 async function launch(name, data) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-sessao-')));
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
-  await writeFile(path.join(dataDir, 'fixture.json'), JSON.stringify({ ...data, logs: data.logs[data.sessions[0].id], width: WIDTH, height: HEIGHT, png, rate: mode === 'perf' || mode === 'abas' ? RATE : 0 }));
-  const app = await electron.launch({ args: ['.'], cwd: repo, env: { ...process.env, MR_DATA_DIR: dataDir, ...(process.env.REAL_CORE ? {} : { MR_CORE_ENTRY: path.join(dataDir, 'fake-core.mjs') }), MR_TEST_FIXTURE: path.join(dataDir, 'fixture.json'), MR_TEST_COUNT: path.join(dataDir, 'queries.txt') } });
+  await writeFile(path.join(dataDir, 'fixture.json'), JSON.stringify({ ...data, logs: data.logs[data.sessions[0].id], width: WIDTH, height: HEIGHT, png, rate: mode === 'perf' || mode === 'abas' || mode === 'volta' ? RATE : 0 }));
+  const app = await electron.launch({ args: ['.'], cwd: repo, env: { ...process.env, MR_DATA_DIR: dataDir, ...(process.env.REAL_CORE ? {} : { MR_CORE_ENTRY: path.join(dataDir, 'fake-core.mjs') }), MR_TEST_FIXTURE: path.join(dataDir, 'fixture.json'), MR_TEST_CALLS: path.join(dataDir, 'calls.txt'), MR_TEST_COUNT: path.join(dataDir, 'queries.txt') } });
   const page = await app.firstWindow();
   page.on('pageerror', error => console.error('PAGEERROR', name, error.message));
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -184,6 +192,32 @@ if (mode === 'tamanho') {
     const metrics = async () => Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(item => [item.name, item.value]));
     await tab('Aparelho e rede').click(); await page.waitForTimeout(500); const a = await queries(); const m1 = await metrics(); await page.waitForTimeout(8000); const b = await queries(); const m2 = await metrics();
     console.log(JSON.stringify({ queriesWhileLogsHiddenFor8s: b - a, cpuPercentWhileHidden: +(((m2.TaskDuration - m1.TaskDuration) / 8) * 100).toFixed(1), scriptPercentWhileHidden: +(((m2.ScriptDuration - m1.ScriptDuration) / 8) * 100).toFixed(1), layoutPercentWhileHidden: +(((m2.LayoutDuration - m1.LayoutDuration) / 8) * 100).toFixed(1) }));
+  } finally { await run.close(); }
+} else if (mode === 'volta') {
+  // Sessão aberta com logs e espelho correndo; a janela some e volta (minimizada, ou só perdendo e ganhando o foco): conta o que o núcleo recebe e o que a tela trava na volta.
+  const run = await launch('volta', scenarios['ios-fisico']);
+  try {
+    const { page, app } = run;
+    await page.getByTestId('device-screen').waitFor({ timeout: 10000 });
+    await page.evaluate(() => { window.__long = []; new PerformanceObserver(list => { for (const entry of list.getEntries()) window.__long.push(Math.round(entry.duration)); }).observe({ entryTypes: ['longtask'] }); });
+    await page.waitForTimeout(3000);
+    const calls = async () => (await readFile(path.join(run.dataDir, 'calls.txt'), 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => line.split(' ')[1]);
+    const stamps = async () => (await readFile(path.join(run.dataDir, 'calls.txt'), 'utf8').catch(() => '')).trim().split('\n').filter(Boolean).map(line => line.split(' ')).filter(([, name]) => name === 'logs.query').map(([at]) => Number(at));
+    const count = list => list.reduce((out, name) => ({ ...out, [name]: (out[name] ?? 0) + 1 }), {});
+    const lag = () => page.evaluate(() => new Promise(resolve => { const t = performance.now(); setTimeout(() => resolve(Math.round(performance.now() - t)), 0); }));
+    const cases = [['alt-tab 5s (foco)', async () => { await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await page.waitForTimeout(5000); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); }],
+      ['minimizada 10s', async () => { await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize()); await page.waitForTimeout(10000); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].restore()); }]];
+    for (const [name, away] of cases) {
+      const before = (await calls()).length; const longBefore = (await page.evaluate(() => window.__long)).length;
+      await away();
+      const back = Date.now();
+      const firstFrame = await page.evaluate(() => new Promise(resolve => { const canvas = document.querySelector('[data-testid=device-screen]') ?? document.querySelector('canvas'); const t = performance.now(); let last = canvas?.toDataURL?.().length; const poll = () => { if (performance.now() - t > 5000) return resolve(null); requestAnimationFrame(() => (canvas?.toDataURL?.().length !== last ? resolve(Math.round(performance.now() - t)) : poll())); }; poll(); }));
+      await page.waitForTimeout(3000);
+      const after = (await calls()).slice(before);
+      const long = (await page.evaluate(() => window.__long)).slice(longBefore);
+      const queryTimes = (await stamps()).filter(at => at >= back); console.log('logs.query at (ms after return):', queryTimes.slice(0, 16).map(at => at - back).join(' '));
+      console.log(JSON.stringify({ case: name, callsAfterReturnIn3s: after.length, byChannel: count(after), mainThreadReplyMs: await lag(), longTasksAfterReturn: long, msUntilNewPicture: firstFrame }));
+    }
   } finally { await run.close(); }
 } else if (mode === 'shots') {
   for (const [name, data] of Object.entries(scenarios)) {
