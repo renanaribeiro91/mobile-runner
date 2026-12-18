@@ -2,7 +2,7 @@
   "name": "runner-copiloto",
   "displayName": "Runner Copiloto",
   "description": "Método e prova para trabalhar com o Mobile Runner: investigar defeitos, validar fluxos, depurar, corrigir código e executar specs, sempre pelas ferramentas do Runner e sem dar nada como pronto sem prova.",
-  "version": "0.1.61",
+  "version": "0.1.62",
   "author": {
     "name": "Mobile Runner"
   },

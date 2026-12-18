@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.62 — 2026-12-18
+
+### Correções
+- Disco cheio durante a instalação das dependências agora mostra a causa clara e a instalação para na hora, em vez de falhar minutos depois.
+- A limpeza automática tira instalações interrompidas e registros de falha antigos; as dependências que aceleram a próxima execução continuam guardadas.
+
 ## v0.1.61 — 2026-12-18
 
 ### Novidades
