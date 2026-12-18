@@ -115,6 +115,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O Node que o projeto usa não está instalado." | O projeto pede uma versão de Node que falta. | Clique em **Instalar Node** em **Ajustes**. |
 | "O projeto não informa uma versão do Node que o Runner reconheça." | Nenhum lugar do projeto declara a versão. | Declare `node` no arquivo do projeto ou crie um `.nvmrc`. |
 | "Não foi possível instalar as dependências." | A instalação falhou; a causa está no log. | Selecione a sessão e leia a primeira falha em **Build**. |
+| "O disco encheu durante a instalação das dependências e ela foi interrompida." | O espaço livre acabou no meio da instalação. | Em **Ajustes**, use **Liberar espaço** e rode de novo. |
 | "O projeto mudou depois da verificação." | O arquivo do projeto ou a versão mudou depois da verificação. | Clique em **Iniciar sessão** de novo. |
 | "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](arquivo-do-projeto.md)). |
 | "Falta uma ferramenta necessária." | Uma ferramenta da plataforma não está instalada. | Instale o item indicado em **Ajustes**. |
