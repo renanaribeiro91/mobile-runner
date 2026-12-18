@@ -31,6 +31,9 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
+  # macOS asks Local Network once, with this text, the first time the app reaches a device on the Wi-Fi (the iPhone's screen and taps).
+  extendInfo:
+    NSLocalNetworkUsageDescription: O Mobile Runner conecta no celular pela rede Wi-Fi para mostrar a tela e tocar no app.
 win:
   target: nsis
 linux:

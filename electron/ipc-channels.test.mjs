@@ -65,7 +65,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,
     dataDir: '/fake/data', userDataDir: '/fake/data', timeouts: (await import('../src/domain/ipc-timeouts.mjs')).timeouts, channels, validators: Object.fromEntries(channels.map(channel => [channel, () => true])),
-    createSecretStore: () => ({}), createSessionWindows: (await import('./session-windows.mjs')).createSessionWindows, handleCoreSecrets: () => false, probeAppReady() {},
+    createSecretStore: () => ({}), createSessionWindows: (await import('./session-windows.mjs')).createSessionWindows, handleCoreSecrets: () => false, handleLanConnect: () => false, probeAppReady() {},
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
     prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createAgentConnections: () => ({ refresh: async () => {} }), createWebRecorder: () => ({ stopAll: async () => {} }), createCopilotoInstall: () => ({ refresh: async () => {} }), readFileSync: () => '{"version":"0.0.0"}', process, URL, setTimeout, clearTimeout, console,

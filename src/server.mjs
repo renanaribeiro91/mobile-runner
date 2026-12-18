@@ -73,6 +73,7 @@ import { createIosDevice } from './infrastructure/control/ios-device.mjs';
 import { createAndroidOps } from './infrastructure/control/ops-android.mjs';
 import { createWebOps } from './infrastructure/control/ops-web.mjs';
 import { createWebCommandBridge } from './infrastructure/control/web-command-bridge.mjs';
+import { createLanBridge } from './infrastructure/network/lan-bridge.mjs';
 import { createInspector } from './application/inspector.mjs';
 import { createInspectorHub } from './infrastructure/inspector/hub.mjs';
 import { databasesFor } from './infrastructure/inspector/databases.mjs';
@@ -80,6 +81,8 @@ import { openCopy, sweepCopies } from './infrastructure/inspector/sqlite.mjs';
 
 export const secretBridge = createSecretBridge(process.parentPort);
 const webBridge = createWebCommandBridge(process.parentPort);
+// Connections to devices on the local network leave from main: macOS allows Local Network to the app the person sees in Settings, not to this helper.
+const lanBridge = createLanBridge(process.parentPort);
 const installations = new Map();
 const recordingFiles = new Map();
 /** "projeto-branch-captura-2026-12-12_14-30-05.png": what it is, then when; a second one in the same second gets a number. */
@@ -261,7 +264,7 @@ const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNo
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
       forward: (port, announced = () => []) => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
-        network: () => openNetworkPort({ hostname: hardware.hostname, port, extra: () => [...announced(), ...coordinator.peersOf(sessionId)] }) }) }) };
+        network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...announced(), ...coordinator.peersOf(sessionId)] }) }) }) };
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
@@ -522,7 +525,7 @@ function failureOf(error) {
 void withLoginEnv();
 
 process.parentPort.on('message', async ({ data }) => {
-  if (secretBridge.receive(data) || webBridge.receive(data)) return;
+  if (secretBridge.receive(data) || webBridge.receive(data) || lanBridge.receive(data)) return;
   const { id, channel, payload } = data;
   try {
     process.parentPort.postMessage({ id, ok: true, result: await handleRequest(channel, payload) });

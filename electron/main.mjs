@@ -16,6 +16,7 @@ import { createWakeLock } from './wake-lock.mjs';
 import { openSessionBrowser } from './session-browser.mjs';
 import { createSessionWindows } from './session-windows.mjs';
 import { handleWebCommand } from './web-control.mjs';
+import { handleLanConnect } from './lan-relay.mjs';
 import { createWebRecorder } from './web-recorder.mjs';
 import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
@@ -162,7 +163,7 @@ app.whenReady().then(async () => {
       if (restartTimes.length < 3) { restartTimes.push(now); startCore(true); } else toRenderer({ event: 'core.stopped' });
     });
     child.on('message', message => {
-    if (handleCoreSecrets(message, { secrets, core: child }) || handleWebCommand(message, { open: controlWindow, recorder: webRecorder, peek: id => { const browser = sessionWindows.get(id); return browser?.ready() ? browser.window : null; }, core: child, inspect: (id, on) => { if (on) controlWindow(id); sessionWindows.get(id)?.inspect(on); } })) return;
+    if (handleCoreSecrets(message, { secrets, core: child }) || handleLanConnect(message, { core: child }) || handleWebCommand(message, { open: controlWindow, recorder: webRecorder, peek: id => { const browser = sessionWindows.get(id); return browser?.ready() ? browser.window : null; }, core: child, inspect: (id, on) => { if (on) controlWindow(id); sessionWindows.get(id)?.inspect(on); } })) return;
     if (message.id == null && message.event === 'device.evidence') {
       // Written by the core, unknown to the watch: say it to the open Agents screen.
       if (stopAccessWatch) void agentAccess.status().then(status => toRenderer({ event: 'agents.access', payload: status }), () => {});
