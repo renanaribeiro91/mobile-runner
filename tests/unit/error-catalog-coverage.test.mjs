@@ -21,7 +21,7 @@ const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOE
 const INDIRECT_CODES = [
   'CONNECTION_REFUSED', 'DNS_FAILURE', 'TLS_FAILURE', // federation/probe.mjs
   'CORE_EXITED', 'CORE_FAILURE', // electron/main.mjs
-  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', // infrastructure/deps-cache.mjs
+  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // infrastructure/deps-cache.mjs
   'DISK_FULL', // domain/save-room.mjs
   'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // application/plan-session.mjs
   'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-runtime.mjs e toolchain-install.mjs

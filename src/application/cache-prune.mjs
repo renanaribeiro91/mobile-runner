@@ -65,9 +65,9 @@ async function pruneDependencies(root, result, { includeDependencies, cutoff, dr
     if (starting) includeDependencies = false;
     const chosen = [];
     for (const name of await readdir(depsRoot)) {
-      // Interrupted installs (`<key>.tmp-*`) are always garbage; complete caches only on request or by age, and when unreferenced.
-      const interrupted = /\.tmp-/.test(name), key = name.split('.')[0];
-      if (name.startsWith('.') || name.endsWith('.log') || referenced.has(key)) continue;
+      // Interrupted installs (`<key>.tmp-*`) and the failure logs older versions left beside them are always garbage; complete caches only on request or by age, and when unreferenced.
+      const interrupted = /\.tmp-|\.log$/.test(name), key = name.split('.')[0];
+      if (name.startsWith('.') || referenced.has(key)) continue;
       if (!(interrupted || includeDependencies || !starting && await unusedSince(path.join(depsRoot, name, '.complete'), cutoff))) continue;
       chosen.push({ interrupted, key, target: await ownedPath(depsRoot, name, { existing: true }) });
     }
@@ -259,7 +259,11 @@ export function autoClean({ root = dataDir, onFailure = error => process.stderr.
     await sweepOrphanMirrors(root, new Set(holding.map(session => session.repositoryId))).catch(onFailure);
     const result = await pruneCache({ root, groups: ['sessions', 'artifacts', 'oldVersions'] });
     for (const item of result.failed) onFailure(Object.assign(new Error(item.name), { code: item.code }));
-    if (idle) await shareDependencyFiles(root).catch(onFailure);
+    if (idle) {
+      // Only garbage (interrupted installs and old failure logs): every complete dependency cache stays, since it speeds the next run.
+      await pruneDependencies(root, { bytesFreed: 0, dependencyBytes: 0, dependencyCachesPruned: 0 }, { includeDependencies: false, cutoff: null, dryRun: false }).catch(onFailure);
+      await shareDependencyFiles(root).catch(onFailure);
+    }
   })().catch(onFailure).finally(() => { cleaning = null; });
   return cleaning;
 }

@@ -16,6 +16,7 @@ import { sanitizeLogEvent } from './observation/sanitize.mjs';
 import { installCommand } from '../domain/install-command.mjs';
 import { PACKAGE_MANAGER_VERSIONS, windowsChildEnv } from './toolchains.mjs';
 import { releaseToolchainLock, takeToolchainLock } from './toolchain-locks.mjs';
+import { DISK_FULL_OUTPUT, freeBytesOf } from './disk-free.mjs';
 
 let queue = Promise.resolve();
 
@@ -290,6 +291,8 @@ export async function dependenciesCached(key, root = dataDir) {
 }
 
 export function npmFailureCode(stderr) {
+  // A full disk breaks the install whatever else the installer printed after it.
+  if (DISK_FULL_OUTPUT.test(stderr)) return 'DEPENDENCY_DISK_FULL';
   if (/\bE(?:401|403)\b|ENEEDAUTH|ERR_PNPM_FETCH_40[13]|HTTP code 40[13]|Request failed \\?"40[13]/.test(stderr)) return 'REGISTRY_AUTH_MISSING';
   // The source commit's package.json and lockfile disagree: fix the repository, not the Runner or network.
   if (/can only install packages when your package\.json and package-lock\.json|ERR_PNPM_OUTDATED_LOCKFILE|Your lockfile needs to be updated|YN0028/.test(stderr)) return 'DEPENDENCY_LOCK_OUT_OF_SYNC';
@@ -301,24 +304,38 @@ export function npmFailureCode(stderr) {
   return 'DEPENDENCY_INSTALL_FAILED';
 }
 
+/** Below this the install cannot finish; stopping here spares the minutes npm spends failing file by file. */
+export const INSTALL_MIN_FREE_BYTES = 256 * 1024 ** 2;
+const DISK_CHECK_MS = 3000;
+
 /** Keeps only the output tail: enough for the causal error, bounded in memory. */
-function runInstaller(file, args, { cwd, env, signal }) {
+export function runInstaller(file, args, { cwd, env, signal, freeBytes = freeBytesOf }) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
     const child = spawn(file, args, { cwd, env, shell: false, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
-    let failure, stderr = '';
+    let failure, diskFull = false, stderr = '';
     // yarn Berry reports its errors on stdout.
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-16384); });
     const abort = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
+    const diskWatch = setInterval(() => {
+      freeBytes(cwd).then(free => { if (free < INSTALL_MIN_FREE_BYTES && !diskFull) { diskFull = true; abort(); } }, () => {});
+    }, DISK_CHECK_MS);
+    diskWatch.unref();
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
     child.once('error', error => { failure = error; });
     child.once('close', code => {
+      clearInterval(diskWatch);
       signal?.removeEventListener('abort', abort);
       if (signal?.aborted) reject(signal.reason);
       else if (failure) reject(failure);
-      else if (code === 0) resolve();
-      else reject(new RunnerError(npmFailureCode(stderr), installerFailure(stderr)));
+      else if (code === 0 && !diskFull) resolve();
+      else {
+        const reason = diskFull ? 'DEPENDENCY_DISK_FULL' : npmFailureCode(stderr);
+        const { cause, ...output } = installerFailure(stderr);
+        // The installer's line for a full disk is its internal code; the Runner's message already names the cause.
+        reject(new RunnerError(reason, reason === 'DEPENDENCY_DISK_FULL' ? output : { ...output, ...(cause ? { cause } : {}) }));
+      }
     });
   });
 }

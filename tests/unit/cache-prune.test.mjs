@@ -26,8 +26,10 @@ test('cache.prune frees stopped outputs and unreferenced deps but never live, un
   await holdFolder(t, uncertain);
   await mkdir(path.join(root, 'deps', 'livekey', 'node_modules'), { recursive: true }); await mkdir(path.join(root, 'deps', 'oldkey'), { recursive: true });
   await mkdir(path.join(root, 'deps', 'oldkey.tmp-1'), { recursive: true });
+  await writeFile(path.join(root, 'deps', 'gonekey.install-error.log'), 'npm error');
   await symlink(path.join(root, 'deps', 'livekey', 'node_modules'), path.join(live, 'workspace', 'node_modules'));
   const first = await pruneCache({ root });
+  assert.equal(await exists(path.join(root, 'deps', 'gonekey.install-error.log')), false, 'log de falha deixado por versão antiga é sobra');
   assert.equal(first.sessionsPruned, 1); assert.equal(first.skippedLive, 1); assert.equal(first.skippedUncertain, 1);
   assert.equal(await exists(path.join(stopped, 'workspace')), false); assert.equal(await exists(path.join(stopped, 'events.jsonl')), true);
   assert.equal(await exists(path.join(live, 'workspace')), true); assert.equal(await exists(path.join(uncertain, 'workspace')), true);
@@ -288,6 +290,20 @@ test('limpeza automática tira sobras de atualização, apps antigos e cópias d
   assert.equal(await exists(path.join(root, 'artifacts/old/app.apk')), false); assert.equal(await exists(path.join(root, 'artifacts/old/receipt.json')), true);
   assert.equal(await exists(path.join(root, 'artifacts/new/app.apk')), true);
   assert.equal(await exists(path.join(stopped, 'workspace')), false); assert.equal(await exists(path.join(stopped, 'events.jsonl')), true);
+});
+
+test('limpeza automática tira instalação interrompida e log de falha antigo, mas mantém todo cache de dependências completo, mesmo sem uso há meses', async t => {
+  const root = await fixture(t);
+  await mkdir(path.join(root, 'deps', 'oldkey', 'node_modules'), { recursive: true });
+  await writeFile(path.join(root, 'deps', 'oldkey', '.complete'), '');
+  const months = new Date(Date.now() - 120 * 86400000);
+  await utimes(path.join(root, 'deps', 'oldkey', '.complete'), months, months);
+  await mkdir(path.join(root, 'deps', 'oldkey.tmp-1'), { recursive: true });
+  await writeFile(path.join(root, 'deps', 'gonekey.install-error.log'), 'npm error');
+  const failures = [];
+  await autoClean({ root, onFailure: error => failures.push(error) });
+  assert.deepEqual(failures, []);
+  assert.deepEqual(await readdir(path.join(root, 'deps')), ['oldkey']);
 });
 
 test('limpeza automática com sessão em andamento não toca a sessão nem os apps, e ainda limpa o que é seguro', async t => {

@@ -53,6 +53,7 @@ export const errorMessages = {
   DEPENDENCY_LOCK_OUT_OF_SYNC: "As dependências do projeto estão desatualizadas em relação à lista fixa. Atualize-as no repositório do app ou escolha outra versão do código.",
   DEPENDENCY_CACHE_CORRUPT: "As dependências guardadas estavam corrompidas e a nova tentativa também falhou. Confira o registro npm e tente de novo.",
   DEPENDENCY_INSTALL_FAILED: "Não foi possível instalar as dependências. Confira os logs da sessão.",
+  DEPENDENCY_DISK_FULL: "O disco encheu durante a instalação das dependências e ela foi interrompida. Libere espaço em Ajustes (Liberar espaço) e rode de novo.",
   MFE_START_FAILED: "O servidor do projeto não ficou pronto. Confira os logs da sessão e tente novamente.",
   MFE_PROCESS_EXITED: "O servidor do projeto encerrou inesperadamente. Confira os logs da sessão.",
   CONFIG_MISSING: "Faltam variáveis do projeto. Informe os valores em Variáveis.",

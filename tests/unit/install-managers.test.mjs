@@ -13,7 +13,7 @@ import { installFor } from '../../src/application/plan-session.mjs';
 import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
 import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/application/inspect-projects.mjs';
 import { parseProjectContract, projectInstallCommand } from '../../src/application/project-contract.mjs';
-import { dependencyKey, ensureDependencies, npmFailureCode } from '../../src/infrastructure/deps-cache.mjs';
+import { dependencyKey, ensureDependencies, npmFailureCode, runInstaller } from '../../src/infrastructure/deps-cache.mjs';
 
 test('o comando padrão de instalação vem do gerenciador, do Berry e do lockfile', () => {
   assert.deepEqual(installCommand({ manager: 'npm' }), ['npm', 'ci', '--ignore-scripts']);
@@ -284,6 +284,25 @@ test('npmFailureCode reconhece lockfile fora de sincronia e credencial de pnpm e
   assert.equal(npmFailureCode('ERR_PNPM_FETCH_401 GET https://registry.example/x: Unauthorized - 401'), 'REGISTRY_AUTH_MISSING');
   assert.equal(npmFailureCode('error An unexpected error occurred: "https://registry.example/x: Request failed \\"401 Unauthorized\\""'), 'REGISTRY_AUTH_MISSING');
   assert.equal(npmFailureCode('YN0035: Package not found (404)'), 'DEPENDENCY_INSTALL_FAILED');
+});
+
+test('disco cheio na instalação vira DEPENDENCY_DISK_FULL, sem a linha interna do instalador como causa', async () => {
+  assert.equal(npmFailureCode('npm warn tar TAR_ENTRY_ERROR ENOSPC: no space left on device, write\nnpm error code E404'), 'DEPENDENCY_DISK_FULL');
+  assert.equal(npmFailureCode('ERR_PNPM_ENOSPC  No space left on device'), 'DEPENDENCY_DISK_FULL');
+  const failing = ['-e', 'console.error("npm warn tar TAR_ENTRY_ERROR ENOSPC: no space left on device, write"); process.exit(1)'];
+  await assert.rejects(runInstaller(process.execPath, failing, { cwd: process.cwd(), env: process.env }), error => {
+    assert.equal(error.code, 'DEPENDENCY_DISK_FULL');
+    assert.equal(error.details.cause, undefined);
+    assert.match(error.details.output.join('\n'), /ENOSPC/);
+    return true;
+  });
+});
+
+test('a instalação para assim que o disco fica crítico, sem esperar o instalador falhar sozinho', async () => {
+  const started = Date.now();
+  await assert.rejects(runInstaller(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: process.cwd(), env: process.env, freeBytes: async () => 100 * 1024 ** 2 }), { code: 'DEPENDENCY_DISK_FULL' });
+  assert.ok(Date.now() - started < 10000);
+  await runInstaller(process.execPath, ['-e', ''], { cwd: process.cwd(), env: process.env, freeBytes: async () => 50 * 1024 ** 3 });
 });
 
 test('Angular CLI hoisted na raiz do workspace é achada a partir da pasta do app', async t => {

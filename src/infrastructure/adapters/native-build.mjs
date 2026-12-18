@@ -3,7 +3,7 @@ import { spawn, execFile } from '../process/child.mjs';
 import { createWriteStream } from 'node:fs';
 import { promisify } from 'node:util';
 import { access, appendFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { freeBytesOf as freeBytesProbe } from '../disk-free.mjs';
+import { DISK_FULL_OUTPUT, freeBytesOf as freeBytesProbe } from '../disk-free.mjs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../domain/errors.mjs';
@@ -446,9 +446,6 @@ export async function curlStallGuard(directory) {
 /** Runs every step in the isolated workspace; the first non-zero exit fails the build with its step. */
 const freeBytesOf = directory => freeBytesProbe(directory).catch(() => Infinity);
 export const NATIVE_MIN_FREE_BYTES = 3 * 1024 ** 3;
-
-/** What xcodebuild, gradle, npm and pod print when the volume fills up under them. */
-const DISK_FULL_OUTPUT = /ENOSPC|No space left on device|There is not enough space on the disk|NSPOSIXErrorDomain Code=28/i;
 
 export async function runNativeBuild({ freeBytes = freeBytesOf, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
