@@ -173,7 +173,7 @@ const controls = createControlRegistry({ open: sessionId => {
 // The Android SDK terms are Google's: the window shows the request and only the person's yes lets an agent's install run sdkmanager --licenses.
 const actionApprovals = createApprovals({ ask: request => process.parentPort.postMessage({ event: 'device.confirmation', payload: request }) });
 void sweepCopies();
-const inspector = createInspector({ hub: createInspectorHub({ assetsDir: path.join(inspectorDir, 'ui') }), linkOf: inspectorLink,
+const inspector = createInspector({ hub: createInspectorHub({ assetsDir: path.join(inspectorDir, 'ui'), onInspectMode: (sessionId, on) => process.parentPort.postMessage({ event: 'inspector.inspectMode', payload: { sessionId, on } }) }), linkOf: inspectorLink,
   // The iPhone's WebKit Web Inspector connection (the Simulator always, the iPhone on the cable) reads what the page agent cannot: HttpOnly cookies.
   webkitOf: sessionId => coordinator.get(sessionId)?.platform === 'ios' ? coordinator.pageOf(sessionId) : undefined,
   databasesOf: async sessionId => { const live = coordinator.get(sessionId); return live ? databasesFor({ platform: live.platform, device: live.device?.id, appId: live.artifact?.appId }) : undefined; }, openCopy });

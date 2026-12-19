@@ -41,3 +41,20 @@ test('o contorno e a escolha do seletor só falam com um frontend conectado', as
   await hub.open(SESSION, { command: async () => ({}), subscribe: () => () => {} });
   try { assert.equal(hub.push(SESSION, 'Overlay.inspectNodeRequested', { backendNodeId: 1 }), false); } finally { await hub.closeAll(); }
 });
+
+test('a seta do painel Elementos avisa o Runner de ligar e desligar a escolha na tela espelhada, e o pedido segue para a página', async () => {
+  const modes = [], sent = [];
+  const hub = createInspectorHub({ assetsDir: await mkdtemp(path.join(os.tmpdir(), 'hub-')), onInspectMode: (id, on) => modes.push([id, on]) });
+  const link = { command: async method => { sent.push(method); return {}; }, subscribe: () => () => {} };
+  const { url } = await hub.open(SESSION, link);
+  const address = new URL(url);
+  const socket = new WebSocket(`ws://${address.searchParams.get('ws')}`, { headers: { origin: `http://${address.host}` } });
+  await new Promise((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); });
+  try {
+    socket.send(JSON.stringify({ id: 1, method: 'Overlay.setInspectMode', params: { mode: 'searchForNode', highlightConfig: {} } }));
+    socket.send(JSON.stringify({ id: 2, method: 'Overlay.setInspectMode', params: { mode: 'none', highlightConfig: {} } }));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.deepEqual(modes, [[SESSION, true], [SESSION, false]]);
+    assert.deepEqual(sent, ['Overlay.setInspectMode', 'Overlay.setInspectMode']);
+  } finally { socket.close(); await hub.closeAll(); }
+});

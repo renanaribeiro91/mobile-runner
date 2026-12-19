@@ -1,12 +1,8 @@
-import { Resolver } from 'node:dns/promises';
+import { askPublic, firstAddress, questionFor } from '../network/dns-fallback.mjs';
 
 const NOT_FOUND = /nome de host|hostname could not be found|ERR_NAME_NOT_RESOLVED|UnknownHost|Unable to resolve host/i;
 
-export const publicAddress = async host => {
-  const resolver = new Resolver({ timeout: 3000, tries: 1 });
-  resolver.setServers(['1.1.1.1', '8.8.8.8']);
-  return (await resolver.resolve4(host).catch(() => []))[0];
-};
+export const publicAddress = async host => firstAddress(await askPublic(questionFor(host)));
 
 /** Warning for a request that failed because the DNS this Mac uses does not know a name that exists on the public internet; null otherwise. */
 export async function dnsFailureWarning(event, resolvePublic = publicAddress) {

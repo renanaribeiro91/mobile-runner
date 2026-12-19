@@ -442,11 +442,11 @@ test('Sessões: o cabeçalho do Simulador diz o tipo e a versão do aparelho', a
   const { page } = runner;
   try {
     await expect(page.locator('.device-head .device-kind')).toHaveText('Simulador · iOS 26.5');
-    await expect(page.locator('.device-head .device-name')).toHaveText('iPhone 16 (iOS 26.5)');
+    await expect(page.locator('.device-head .device-name')).toHaveText('iPhone 16');
   } finally { await runner.close(); }
 });
 
-test('Sessões: iPhone ao vivo tem o cabeçalho do aparelho (nome com o tipo ao lado e o selo de conexão embaixo, na mesma margem) acima da tela, nos dois temas e larguras', async () => {
+test('Sessões: iPhone ao vivo tem o cabeçalho do aparelho (nome, tipo e selo de conexão numa linha só) acima da tela, nos dois temas e larguras', async () => {
   test.setTimeout(90000);
   const data = fixture();
   Object.assign(data.sessions[0], { platform: 'ios', screen: 'interactive', emulator: undefined, readiness: 'APP_LAUNCHED', liveReload: { state: 'ACTIVE' }, deviceRequests: 74, deviceLastRequestAt: Date.now(), device: 'iPhone Reneco (Wi-Fi)', deviceOs: 'iOS 26.5' });
@@ -484,9 +484,9 @@ test('Sessões: iPhone ao vivo tem o cabeçalho do aparelho (nome com o tipo ao 
         expect(parts).toHaveLength(3);
         expect(name.clipped).toBe(false);
         expect(kind.left).toBeGreaterThanOrEqual(name.right - 1);
-        // One thin bar of two lines: the name with the kind beside it, then the image's chip on the same left edge, nothing over anything.
-        expect(badge.middle).toBeGreaterThan(name.middle + 4);
-        expect(Math.abs(badge.left - name.left)).toBeLessThanOrEqual(1);
+        // One thin bar: the name, the kind beside it and the image's chip at the end, nothing over anything.
+        expect(Math.abs(badge.middle - name.middle)).toBeLessThanOrEqual(4);
+        expect(badge.left).toBeGreaterThanOrEqual(kind.right - 1);
         await expect(page.locator('.device-head .device-kind')).toHaveText('Aparelho físico · iOS 26.5');
         await shoot(page, `iphone-cabecalho-${label}-${width}`);
         await page.evaluate(() => { document.querySelector('main')?.scrollTo(0, 0); window.scrollTo(0, 0); });

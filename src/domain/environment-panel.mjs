@@ -45,9 +45,11 @@ export const ENVIRONMENT_PANEL = [
     ] },
   ] },
   { id: 'dados-do-app', title: 'Dados do app', rows: [
-    { id: 'app-apagar', label: 'Apagar', type: 'actions', danger: true, controls: [
-      { id: 'clear-data', label: 'Limpar dados', ask: 'confirm', ops: [{ kind: 'app', op: 'clear_data' }] },
-      { id: 'uninstall', label: 'Desinstalar', ask: 'confirm', ops: [{ kind: 'app', op: 'uninstall' }] },
+    { id: 'app-dados', label: 'Login e dados salvos', type: 'actions', danger: true, controls: [
+      { id: 'clear-data', label: 'Limpar dados', hint: 'Apaga o login e o que o app guardou; o app continua instalado.', ask: 'confirm', ops: [{ kind: 'app', op: 'clear_data' }] },
+    ] },
+    { id: 'app-instalado', label: 'App no aparelho', type: 'actions', danger: true, controls: [
+      { id: 'uninstall', label: 'Desinstalar', hint: 'Tira o app do aparelho, junto com os dados dele.', ask: 'confirm', ops: [{ kind: 'app', op: 'uninstall' }] },
     ] },
   ] },
 ];

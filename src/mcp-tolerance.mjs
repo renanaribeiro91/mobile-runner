@@ -193,7 +193,8 @@ export async function prepare(tool, given, call) {
   const problems = /** @type {string[]} */ ([]);
   const args = /** @type {Record<string, any>} */ ({});
   for (const [key, value] of Object.entries(isObject(given) ? given : {})) {
-    if (value === undefined || value === null || value === '') continue;
+    // An empty value is a real one to store (localStorage), not a missing field.
+    if (value === undefined || value === null || (value === '' && key !== 'value')) continue;
     const field = targetField(key, properties);
     if (!field) { problems.push(`o campo "${key}" não existe aqui e não consegui ligá-lo a nenhum campo`); continue; }
     if (field in args) { problems.push(`"${key}" repete o campo ${field}`); continue; }

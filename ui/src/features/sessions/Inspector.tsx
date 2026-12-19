@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Crosshair, Database, Layers, SquareMousePointer } from 'lucide-react';
+import { Database, Layers, SquareMousePointer } from 'lucide-react';
 import { iconSize } from '../icons';
 import { INSPECTOR_TABS } from '../../../../src/domain/inspector-text.mjs';
 import { SessionNotice } from './SessionNotice';
@@ -40,7 +40,7 @@ function InspectorFrame({ title, src }: { title: string; src: string }) {
 }
 
 /** The session's inspector: the packaged DevTools frontend (Elements with CSS) plus the Runner's own Storage and Store panels. The frontend loads only on the first open. */
-export function Inspector({ sessionId, live, platform, active = true, pick }: { sessionId: string; live: boolean; platform?: string; /** False while another tab or page is in front: the page's events stop reaching the frontend and the store stops being read. */ active?: boolean; /** Picking on the mirrored screen: present only when the session has one. */ pick?: { active: boolean; toggle: () => void } }) {
+export function Inspector({ sessionId, live, platform, active = true }: { sessionId: string; live: boolean; platform?: string; /** False while another tab or page is in front: the page's events stop reaching the frontend and the store stops being read. */ active?: boolean; }) {
   const [tab, setTab] = useState<Tab>('elements');
   const [address, setAddress] = useState('');
   const [problem, setProblem] = useState<TabProblem | null>(null);
@@ -91,7 +91,6 @@ export function Inspector({ sessionId, live, platform, active = true, pick }: { 
         {tabs.map(([id, label, Icon]) => <button key={id} type="button" role="tab" id={`inspector-tab-${id}`} aria-selected={current === id} aria-controls={`inspector-panel-${id}`} onClick={() => setTab(id)}>
           <Icon size={iconSize.md} aria-hidden="true" />{label}</button>)}
       </div>
-      {pick && current === 'elements' && <button type="button" className="ghost inspector-pick" aria-pressed={pick.active} disabled={!live || !address} title={!live ? 'O inspetor só lê uma sessão em execução.' : !address ? 'O inspetor ainda está abrindo.' : pick.active ? 'Clique na tela do aparelho para escolher; passe o mouse para ver o contorno.' : 'Escolher um elemento na tela do aparelho'} onClick={pick.toggle}><Crosshair size={iconSize.md} aria-hidden="true" />Selecionar</button>}
     </header>
     {!live && <SessionNotice tone="info" title="Sessão parada">O inspetor só lê uma sessão em execução.</SessionNotice>}
     <div className="inspector-body">

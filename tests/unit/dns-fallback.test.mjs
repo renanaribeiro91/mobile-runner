@@ -24,7 +24,7 @@ const ask = port => new Promise(resolve => {
 });
 async function run(t, systemAnswer, publicAnswer) {
   const system = await udpServer(systemAnswer), publicServer = await udpServer(publicAnswer);
-  const first = await startDnsFallback({ system: ['127.0.0.1'], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: system.port });
+  const first = await startDnsFallback({ dohServers: [], system: ['127.0.0.1'], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: system.port });
   t.after(async () => { system.socket.close(); publicServer.socket.close(); await first.stop(); });
   return { system, publicServer, first };
 }
@@ -58,7 +58,7 @@ test('NXDOMAIN do sistema com resposta pública válida devolve a resposta públ
   let calls = 0;
   socket.on('message', (_, remote) => { calls += 1; socket.send(calls === 1 ? reply(3, 0) : reply(0, 1), remote.port, remote.address); });
   await new Promise(resolve => socket.bind(0, '127.0.0.1', resolve));
-  const dnsFallback = await startDnsFallback({ system: ['127.0.0.1'], publicServers: ['127.0.0.1'], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: socket.address().port });
+  const dnsFallback = await startDnsFallback({ dohServers: [], system: ['127.0.0.1'], publicServers: ['127.0.0.1'], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: socket.address().port });
   t.after(async () => { socket.close(); await dnsFallback.stop(); });
   const answer = await ask(dnsFallback.port);
   assert.equal(answer[3] & 0x0f, 0);
@@ -70,7 +70,7 @@ test('pacote curto e resposta com outro id de transação não derrubam nem enga
   const upstream = dgram.createSocket('udp4');
   upstream.on('message', (_query, remote) => { const wrong = Buffer.from(reply(0, 1)); wrong[0] ^= 0xff; upstream.send(wrong, remote.port, remote.address); });
   await new Promise(resolve => upstream.bind(0, '127.0.0.1', resolve));
-  const dnsFallback = await startDnsFallback({ system: ['127.0.0.1'], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 300, upstreamPort: upstream.address().port });
+  const dnsFallback = await startDnsFallback({ dohServers: [], system: ['127.0.0.1'], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 300, upstreamPort: upstream.address().port });
   t.after(async () => { upstream.close(); await dnsFallback.stop(); });
   const short = dgram.createSocket('udp4');
   short.send(Buffer.from([1, 2, 3]), dnsFallback.port, '127.0.0.1', () => short.close());
@@ -88,7 +88,17 @@ test('servidor do sistema com porta ou IPv6 entre colchetes é separado em ender
 });
 test('servidor com porta própria é consultado nessa porta', async t => {
   const system = await udpServer(reply(0, 1));
-  const fallback = await startDnsFallback({ system: [`127.0.0.1:${system.port}`], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: 9 });
+  const fallback = await startDnsFallback({ dohServers: [], system: [`127.0.0.1:${system.port}`], publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 400, upstreamPort: 9 });
   t.after(async () => { system.socket.close(); await fallback.stop(); });
   assert.equal((await ask(fallback.port))?.[3] & 0x0f, 0);
+});
+
+import { firstAddress, questionFor } from '../../src/infrastructure/network/dns-fallback.mjs';
+test('endereço público: pula a pergunta e o CNAME e devolve o primeiro IPv4', () => {
+  const question = questionFor('app.exemplo.com.br');
+  const head = Buffer.from(question.subarray(0, 12)); head[3] = 0x80; head.writeUInt16BE(2, 6);
+  const cname = Buffer.concat([Buffer.from([0xc0, 12, 0, 5, 0, 1, 0, 0, 0, 60, 0, 4]), Buffer.from([1, 120, 0xc0, 12])]);
+  const a = Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 23, 50, 1, 9]);
+  assert.equal(firstAddress(Buffer.concat([head, question.subarray(12), cname, a])), '23.50.1.9');
+  assert.equal(firstAddress(question), undefined);
 });

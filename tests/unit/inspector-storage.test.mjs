@@ -59,3 +59,17 @@ test('app sem store reconhecível: uma linha de produto diz o que o Runner lê, 
   assert.equal(answer.message.includes('\n'), false);
   assert.doesNotMatch(answer.message, /não foi possível|falhou|erro/i);
 });
+
+test('localStorage e sessionStorage gravam, leem inteiro e apagam na própria página; cookies e bancos recusam edição', async () => {
+  const stores = { localStorage: new Map([['tema', 'x'.repeat(900)]]), sessionStorage: new Map() };
+  const page = (map => ({ getItem: key => map.get(key) ?? null, setItem: (key, value) => map.set(key, String(value)), removeItem: key => map.delete(key) }));
+  const running = { command: async (_method, { expression }) => ({ result: { value: new Function('localStorage', 'sessionStorage', `return ${expression}`)(page(stores.localStorage), page(stores.sessionStorage)) } }) };
+  const core = createInspector({ hub: {}, linkOf: async () => ({ link: running, via: 'web' }), databasesOf: async () => undefined, openCopy: async () => copy });
+  assert.equal((await core.storage({ sessionId: 's', kind: 'local', action: 'get', key: 'tema' })).value.length, 900);
+  assert.deepEqual(await core.storage({ sessionId: 's', kind: 'session', action: 'set', key: 'a"b', value: '' }), { kind: 'session', key: 'a"b', saved: true });
+  assert.equal(stores.sessionStorage.get('a"b'), '');
+  await core.storage({ sessionId: 's', kind: 'local', action: 'remove', key: 'tema' });
+  assert.equal(stores.localStorage.has('tema'), false);
+  await assert.rejects(core.storage({ sessionId: 's', kind: 'cookies', action: 'set', key: 'k', value: 'v' }), { code: 'ARGUMENT_INVALID' });
+  await assert.rejects(core.storage({ sessionId: 's', kind: 'local', action: 'set', key: 'k' }), { code: 'ARGUMENT_INVALID' });
+});

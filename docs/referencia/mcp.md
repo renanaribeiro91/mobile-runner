@@ -117,7 +117,7 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `app_install` | Começa a instalar uma Branch ou um arquivo, sem abrir sessão. |
 | `app_install_status` | Mostra a etapa de uma instalação, e cancela uma que ainda não chegou ao aparelho. |
 | `inspector_dom` | Lê elementos de um seletor e o CSS calculado. |
-| `inspector_storage` | Lê localStorage, sessionStorage, cookies e bancos, somente leitura. |
+| `inspector_storage` | Lê localStorage, sessionStorage, cookies e bancos; grava e apaga chaves do localStorage e do sessionStorage. |
 | `inspector_sources` | Usa o depurador do DevTools (não há aba Fontes na janela): scripts, breakpoints, passos e avaliação. |
 | `inspector_performance` | Mede memória, DOM, listeners, tempo em scripts e layout, carregamento, primeira pintura, recursos e quadros por segundo; o que o aparelho não informa vem vazio. |
 | `inspector_store` | Lê ações e estados do NgRx ou Redux, com o que cada ação mudou. |

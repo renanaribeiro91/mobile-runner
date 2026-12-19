@@ -614,6 +614,11 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
   const [picking, setPicking] = useState(false);
   useEffect(() => { if (observe !== 'inspector') setPicking(false); }, [observe]);
   useEffect(() => { if (observe === 'inspector') setInspectorOpened(session.id); }, [observe, session.id]);
+  // The Elements panel's own arrow picks on the mirrored screen, as in Chrome: the pointer is over the mirror, not the page.
+  useEffect(() => window.runner.on(message => {
+    const { sessionId: id, on } = (message.payload ?? {}) as { sessionId?: string; on?: boolean };
+    if (message.event === 'inspector.inspectMode' && id === session.id) setPicking(Boolean(on));
+  }), [session.id]);
   const [copied, setCopied] = useState<'idle' | 'ok' | 'failed'>('idle');
   useEffect(() => { if (copied === 'idle') return; const timer = setTimeout(() => setCopied('idle'), 2500); return () => clearTimeout(timer); }, [copied]);
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');
@@ -695,7 +700,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
         <Tabs.Content value="logs" forceMount hidden={running && observe !== 'logs'}>{logs}</Tabs.Content>
         {running && <>
           {/* Once opened it stays: coming back does not reload the DevTools frontend or lose the selected element. */}
-          <Tabs.Content value="inspector" forceMount hidden={observe !== 'inspector'}>{inspectorOpened === session.id && <Inspector key={`inspector-${session.id}`} sessionId={session.id} platform={session.platform} live={running} active={observe === 'inspector' && active} pick={hasDevice ? { active: picking, toggle: () => setPicking(value => !value) } : undefined} />}</Tabs.Content>
+          <Tabs.Content value="inspector" forceMount hidden={observe !== 'inspector'}>{inspectorOpened === session.id && <Inspector key={`inspector-${session.id}`} sessionId={session.id} platform={session.platform} live={running} active={observe === 'inspector' && active} />}</Tabs.Content>
           <Tabs.Content value="environment">{observe === 'environment' && <EnvironmentPanel key={`environment-${session.id}`} sessionId={session.id} platform={session.platform as 'web' | 'android' | 'ios'} screenOf={session.platform === 'web' ? session.repositoryId : undefined} />}</Tabs.Content>
           <Tabs.Content value="performance">{observe === 'performance' && <PerformancePanel key={`performance-${session.id}`} sessionId={session.id} live={running && active} />}</Tabs.Content>
         </>}

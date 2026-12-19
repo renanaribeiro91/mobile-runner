@@ -526,6 +526,8 @@ test('as ferramentas do inspetor levam os argumentos ao núcleo com o id da sess
   assert.match(dom.text, /rgb\(255, 0, 0\)/);
   const storage = await call('inspector_storage', { session: SESSION, kind: 'local' }, { 'inspector.storage': { kind: 'local', items: [{ key: 'chave', value: 'valor' }] } });
   assert.deepEqual(storage.seen.find(item => item.channel === 'inspector.storage').payload, { sessionId: SESSION, kind: 'local' });
+  const saved = await call('inspector_storage', { session: SESSION, kind: 'local', action: 'set', key: 'tema', value: '' }, { 'inspector.storage': { kind: 'local', key: 'tema', saved: true } });
+  assert.deepEqual(saved.seen.find(item => item.channel === 'inspector.storage').payload, { sessionId: SESSION, kind: 'local', action: 'set', key: 'tema', value: '' });
   const store = await call('inspector_store', { session: SESSION, state: 2, previous: 1 }, { 'inspector.store': { available: true, actions: [], last: 2 } });
   assert.deepEqual(store.seen.find(item => item.channel === 'inspector.store').payload, { sessionId: SESSION, state: 2, previous: 1 });
   const sql = await call('inspector_storage', { session: SESSION, kind: 'sqlite', action: 'query', database: 'app.db', sql: 'SELECT 1' }, { 'inspector.storage': { kind: 'sqlite', columns: ['1'], rows: [{ 1: 1 }], offset: 0, more: false } });

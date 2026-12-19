@@ -28,9 +28,9 @@ const sameSecret = (/** @type {string} */ left, /** @type {string} */ right) => 
 /**
  * Serves the packaged DevTools frontend to the window that shows it and relays its protocol messages to one session's page, over loopback with a secret
  * path per inspector. The server exists only while some inspector is open; the page link is attached only while a frontend is connected.
- * @param {{ assetsDir: string, host?: string }} options
+ * @param {{ assetsDir: string, host?: string, onInspectMode?: (sessionId: string, on: boolean) => void }} options
  */
-export function createInspectorHub({ assetsDir, host = '127.0.0.1' }) {
+export function createInspectorHub({ assetsDir, host = '127.0.0.1', onInspectMode = () => {} }) {
   /** @type {Map<string, { sessionId: string, link: PageLink, socket?: any, detach?: () => void, listen?: () => void }>} */
   const open = new Map();
   /** @type {http.Server | undefined} */
@@ -69,7 +69,7 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
     } catch { res.writeHead(404).end(); }
   }
 
-  function attach(/** @type {{ link: PageLink, socket?: any, detach?: () => void, listen?: () => void }} */ entry, /** @type {import('ws').WebSocket} */ socket) {
+  function attach(/** @type {{ sessionId: string, link: PageLink, socket?: any, detach?: () => void, listen?: () => void }} */ entry, /** @type {import('ws').WebSocket} */ socket) {
     entry.socket?.close();
     entry.detach?.();
     entry.socket = socket;
@@ -81,6 +81,8 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
       let message;
       try { message = JSON.parse(String(raw)); } catch { return; }
       if (typeof message?.id !== 'number' || typeof message.method !== 'string') return;
+      // The frontend's own "select an element" arrow: on a device the pointer is over the mirrored screen, not the page, so the Runner's picking takes it.
+      if (message.method === 'Overlay.setInspectMode') onInspectMode(entry.sessionId, message.params?.mode !== 'none');
       entry.link.command(message.method, message.params, message.sessionId).then(
         result => send({ id: message.id, result: result ?? {}, ...(message.sessionId ? { sessionId: message.sessionId } : {}) }),
         error => send({ id: message.id, error: { code: -32000, message: String(error?.message ?? error?.code ?? 'failed') }, ...(message.sessionId ? { sessionId: message.sessionId } : {}) }));

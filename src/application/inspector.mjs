@@ -128,7 +128,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf =
      */
     async pick({ sessionId, action, x = 0, y = 0 }) {
       const { link, via } = await linkOf(sessionId);
-      if (action === 'stop') { picking.delete(link); await link.command('Overlay.hideHighlight').catch(() => {}); return { ok: true }; }
+      if (action === 'stop') { picking.delete(link); hub.push(sessionId, 'Overlay.inspectModeCanceled', {}); await link.command('Overlay.hideHighlight').catch(() => {}); return { ok: true }; }
       // The page draws an outline only after DOM and Overlay are enabled; the density is read once per pick, not at every move of the pointer.
       let armed = picking.get(link);
       if (!armed) {
@@ -169,9 +169,20 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf =
       })(${JSON.stringify(selector)}, ${JSON.stringify(properties)}, ${Math.min(Math.max(1, Math.trunc(limit)), 50)})`);
     },
 
-    /** What the app keeps: localStorage, sessionStorage, cookies, and the databases (IndexedDB in the page, SQLite files on the device), listed, described and read through one door. @param {{ sessionId: string, kind: string, action?: 'databases' | 'schema' | 'query', database?: string, table?: string, sql?: string, limit?: number, offset?: number }} request */
-    async storage({ sessionId, kind, action = 'databases', database, table, sql, limit, offset }) {
+    /** What the app keeps: localStorage, sessionStorage, cookies, and the databases (IndexedDB in the page, SQLite files on the device), listed, described and read through one door. @param {{ sessionId: string, kind: string, action?: 'databases' | 'schema' | 'query' | 'get' | 'set' | 'remove', key?: string, value?: string, database?: string, table?: string, sql?: string, limit?: number, offset?: number }} request */
+    async storage({ sessionId, kind, action = 'databases', database, table, sql, limit, offset, key, value }) {
       if (!STORAGE_KINDS.includes(kind)) throw new RunnerError('ARGUMENT_INVALID', { reason: `kind: ${STORAGE_KINDS.join(', ')}.` });
+      if (['get', 'set', 'remove'].includes(action)) {
+        // Editing is the page's own key-value storage, as in the DevTools Application panel; cookies and databases stay read-only.
+        if (kind !== 'local' && kind !== 'session') throw new RunnerError('ARGUMENT_INVALID', { reason: 'Só localStorage e sessionStorage podem ser editados.' });
+        if (typeof key !== 'string' || !key.length) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga a chave.' });
+        if (action === 'set' && typeof value !== 'string') throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o valor.' });
+        const { link } = await linkOf(sessionId);
+        const store = kind === 'local' ? 'localStorage' : 'sessionStorage';
+        if (action === 'get') return { kind, key, value: await read(link, `${store}.getItem(${JSON.stringify(key)})`) };
+        await read(link, action === 'set' ? `(${store}.setItem(${JSON.stringify(key)}, ${JSON.stringify(value)}), true)` : `(${store}.removeItem(${JSON.stringify(key)}), true)`);
+        return { kind, key, ...(action === 'set' ? { saved: true } : { removed: true }) };
+      }
       if (kind === 'sqlite') {
         const source = await databasesOf(sessionId);
         if (action === 'databases') return { kind, databases: source ? await source.list() : [] };

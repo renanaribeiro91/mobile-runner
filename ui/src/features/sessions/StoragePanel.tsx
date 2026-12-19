@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Cookie, Database, HardDrive, Play, RotateCw, Table2, Timer } from 'lucide-react';
+import { ChevronRight, Cookie, Database, HardDrive, Pencil, Play, Plus, RotateCw, Table2, Timer, Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
@@ -31,6 +31,9 @@ export function StoragePanel({ sessionId, platform }: { sessionId: string; platf
   const [problem, setProblem] = useState<TabProblem | null>(null);
   const [reads, setReads] = useState(0);
   const [cookieNote, setCookieNote] = useState<string | null>(null);
+  /** The key-value pair being written: a new one (no `original`) or an existing key, with its whole value read again (the table shows it cut). */
+  const [editing, setEditing] = useState<{ key: string; value: string; original?: string } | null>(null);
+  const [writeProblem, setWriteProblem] = useState('');
   const call = useCallback((payload: Record<string, unknown>) => window.runner.invoke('inspector.storage', { sessionId, ...payload }) as Promise<any>, [sessionId]);
   const reasonOf = (failure: unknown) => explain(failure);
 
@@ -59,7 +62,17 @@ export function StoragePanel({ sessionId, platform }: { sessionId: string; platf
     return () => { live = false; };
   }, [call, selection, offset, reads]);
 
-  const choose = (next: Selection) => { setOffset(0); setSelection(next); };
+  const choose = (next: Selection) => { setOffset(0); setEditing(null); setWriteProblem(''); setSelection(next); };
+  const editable = selection.kind === 'local' || selection.kind === 'session';
+  const write = (payload: Record<string, unknown>) => call({ kind: selection.kind, ...payload }).then(() => { setEditing(null); setWriteProblem(''); setReads(count => count + 1); }, failure => setWriteProblem(reasonOf(failure)));
+  const edit = (key: string) => call({ kind: selection.kind, action: 'get', key }).then(result => { setWriteProblem(''); setEditing({ key, value: String(result.value ?? ''), original: key }); }, failure => setWriteProblem(reasonOf(failure)));
+  const save = () => {
+    if (!editing?.key) return;
+    void write({ action: 'set', key: editing.key, value: editing.value }).then(() => {
+      // A renamed key moves: the old one is taken off once the new one is saved.
+      if (editing.original && editing.original !== editing.key) void write({ action: 'remove', key: editing.original });
+    });
+  };
   const toggle = (kind: Kind, database: string) => {
     const key = keyOf(kind, database);
     if (open[key]) { setOpen(({ [key]: _closed, ...rest }) => rest); return; }
@@ -88,7 +101,14 @@ export function StoragePanel({ sessionId, platform }: { sessionId: string; platf
       </ul>
     </div>
     <div className="storage-content">
-      <div className="storage-bar"><button type="button" disabled={loading} onClick={() => { setOpen({}); setReads(count => count + 1); }}><RotateCw size={iconSize.md} aria-hidden="true" />{loading ? 'Lendo…' : 'Atualizar'}</button></div>
+      <div className="storage-bar"><button type="button" disabled={loading} onClick={() => { setOpen({}); setReads(count => count + 1); }}><RotateCw size={iconSize.md} aria-hidden="true" />{loading ? 'Lendo…' : 'Atualizar'}</button>
+        {editable && <button type="button" onClick={() => { setWriteProblem(''); setEditing({ key: '', value: '' }); }}><Plus size={iconSize.md} aria-hidden="true" />Adicionar</button>}</div>
+      {editable && editing && <form className="storage-edit" aria-label={editing.original ? `Editar ${editing.original}` : 'Adicionar valor'} onSubmit={event => { event.preventDefault(); save(); }}>
+        <label>Chave<input type="text" required value={editing.key} onChange={event => setEditing({ ...editing, key: event.target.value })} /></label>
+        <label>Valor<textarea rows={4} value={editing.value} onChange={event => setEditing({ ...editing, value: event.target.value })} /></label>
+        <div className="storage-edit-actions"><button type="submit" className="primary" disabled={!editing.key}>Salvar</button><button type="button" onClick={() => { setEditing(null); setWriteProblem(''); }}>Cancelar</button></div>
+      </form>}
+      {writeProblem && <SessionNotice tone="warn" title="Não foi possível gravar">{writeProblem}</SessionNotice>}
       {sqliteSelected && <form className="storage-query" onSubmit={event => { event.preventDefault(); if (sql.trim()) choose({ kind: 'sqlite', database: selection.database, sql }); }}>
         <input type="text" aria-label="Consulta SELECT" placeholder={`SELECT * FROM tabela  ·  ${selection.database}`} value={sql} onChange={event => setSql(event.target.value)} />
         <button type="submit"><Play size={iconSize.md} aria-hidden="true" />Executar</button>
@@ -98,8 +118,10 @@ export function StoragePanel({ sessionId, platform }: { sessionId: string; platf
       {!problem && !page && !loading && <p className="hint">Escolha uma tabela{sqliteSelected ? ' ou escreva uma consulta' : ''}.</p>}
       {page && <>
         <div className="storage-scroll">
-          <table><thead><tr>{page.columns.map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-            <tbody>{page.rows.map((row, index) => <tr key={`${offset}-${index}`}>{page.columns.map(name => holdsData(row[name]) ? <td key={name} className="storage-data"><DataTree value={row[name]} /></td> : <td key={name} title={cell(row[name])}>{cell(row[name])}</td>)}</tr>)}</tbody></table>
+          <table><thead><tr>{page.columns.map(name => <th key={name} scope="col">{name}</th>)}{editable && <th scope="col"><span className="sr-only">Ações</span></th>}</tr></thead>
+            <tbody>{page.rows.map((row, index) => <tr key={`${offset}-${index}`}>{page.columns.map(name => holdsData(row[name]) ? <td key={name} className="storage-data"><DataTree value={row[name]} /></td> : <td key={name} title={cell(row[name])}>{cell(row[name])}</td>)}
+              {editable && <td className="storage-row-actions"><button type="button" className="ghost" aria-label={`Editar ${cell(row.Chave)}`} title="Editar" onClick={() => { void edit(String(row.Chave)); }}><Pencil size={iconSize.sm} aria-hidden="true" /></button>
+                <button type="button" className="ghost" aria-label={`Apagar ${cell(row.Chave)}`} title="Apagar" onClick={() => { void write({ action: 'remove', key: String(row.Chave) }); }}><Trash2 size={iconSize.sm} aria-hidden="true" /></button></td>}</tr>)}</tbody></table>
           {!page.rows.length && <p className="hint">Sem linhas.</p>}
         </div>
         {(offset > 0 || page.more) && <div className="storage-pager"><span>{`Linhas ${page.offset + 1} a ${page.offset + page.rows.length}`}</span>

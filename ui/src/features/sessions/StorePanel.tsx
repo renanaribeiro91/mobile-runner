@@ -26,6 +26,7 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
   const [detailProblem, setDetailProblem] = useState<TabProblem | null>(null);
   const [detailTries, setDetailTries] = useState(0);
   const [raw, setRaw] = useState(false);
+  const [rawDiff, setRawDiff] = useState(false);
 
   const last = useRef(0);
   const read = useCallback(() => window.runner.invoke('inspector.store', { sessionId, since: last.current }).then(value => {
@@ -68,16 +69,19 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
       {chosen === null && <p className="hint"><RotateCw size={iconSize.sm} aria-hidden="true" /> Escolha uma ação para ver o estado depois dela e o que ela mudou.</p>}
       {chosen !== null && detailProblem && <TabNotice tab="store" problem={detailProblem} onRetry={() => { setDetailProblem(null); setDetailTries(count => count + 1); }} />}
       {chosen !== null && detail && !detailProblem && <>
-        <h3>O que mudou</h3>
-        {detail.diff?.length ? <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <><DataTree value={item.before} /><span className="store-arrow" aria-label="virou">→</span><DataTree value={item.after} /></> : item.kind === 'added' ? <><span className="store-kind">adicionado</span><DataTree value={item.after} /></> : <span className="store-kind">removido</span>}</li>)}</ul>
+        <div className="store-state-head"><h3>O que mudou</h3>{detail.diff?.length ? <FormatToggle label="Formato do que mudou" raw={rawDiff} set={setRawDiff} /> : null}</div>
+        {detail.diff?.length ? rawDiff ? <div className="store-json"><pre className="store-raw">{JSON.stringify(detail.diff, null, 2)}</pre></div> : <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <><DataTree value={item.before} /><span className="store-arrow" aria-label="virou">→</span><DataTree value={item.after} /></> : item.kind === 'added' ? <><span className="store-kind">adicionado</span><DataTree value={item.after} /></> : <span className="store-kind">removido</span>}</li>)}</ul>
           : <p className="hint">Esta ação não mudou o estado.</p>}
-        <div className="store-state-head"><h3>Estado depois da ação</h3>
-          <fieldset className="segmented"><legend className="sr-only">Formato do estado</legend>
-            <button type="button" className="segment" aria-pressed={!raw} onClick={() => setRaw(false)}>Formatado</button>
-            <button type="button" className="segment" aria-pressed={raw} onClick={() => setRaw(true)}>Original</button>
-          </fieldset></div>
+        <div className="store-state-head"><h3>Estado depois da ação</h3><FormatToggle label="Formato do estado" raw={raw} set={setRaw} /></div>
         <div className="store-json">{raw ? <pre className="store-raw">{JSON.stringify(detail.state, null, 2)}</pre> : <DataTree value={detail.state} />}</div>
       </>}
     </div>
   </div>;
+}
+
+function FormatToggle({ label, raw, set }: { label: string; raw: boolean; set: (raw: boolean) => void }) {
+  return <fieldset className="segmented"><legend className="sr-only">{label}</legend>
+    <button type="button" className="segment" aria-pressed={!raw} onClick={() => set(false)}>Formatado</button>
+    <button type="button" className="segment" aria-pressed={raw} onClick={() => set(true)}>Original</button>
+  </fieldset>;
 }

@@ -142,7 +142,6 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .inspector-tabs button:hover { color: var(--text); background: transparent; }
 .inspector-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); background: transparent; }
 .inspector-bar > button { width: 28px; height: 28px; min-height: 0; padding: 0; }
-.inspector-bar > .inspector-pick { width: auto; padding: 0 var(--space-2); display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-sm); }
 .device-frame canvas[data-picking] { cursor: crosshair; }
 .inspector-body { display: grid; flex: 1; min-height: 0; }
 .inspector-body > [role="tabpanel"] { min-height: 0; overflow: auto; }
@@ -274,7 +273,7 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .perf-grid dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
 .env-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
-.storage-bar { display: flex; justify-content: flex-end; }
+.storage-bar { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 
 .tree-key { color: var(--syn-key); }
@@ -331,6 +330,14 @@ ul.facet-chips { margin: 0; padding: 0; list-style: none; }
 button.chip[data-mode="hide"] { border-style: dashed; }
 .request-pairs { max-height: min(40vh, 320px); overflow: auto; }
 .stack-trace .frame-at { color: var(--accent); font-weight: 600; }
-.log-flyout .request-body, .log-flyout .request-detail .value-tree, .log-flyout .request-pairs { max-height: max(320px, calc(100vh - 280px)); }
+/* Inside the side panel only the panel scrolls: no box of its own that hides part of a long body. */
+.log-flyout .request-body, .log-flyout .value-tree, .log-flyout .request-pairs, .log-flyout .log-occurrences { max-height: none; overflow: auto; }
 .store-state-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .store-raw { margin: 0; white-space: pre-wrap; word-break: break-word; font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.storage-edit { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.storage-edit label { display: grid; gap: var(--space-1); font-size: var(--font-sm); color: var(--muted); }
+.storage-edit textarea { resize: vertical; font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.storage-edit-actions { display: flex; gap: var(--space-2); }
+.storage-row-actions { width: 1%; white-space: nowrap; }
+.storage-row-actions button { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }

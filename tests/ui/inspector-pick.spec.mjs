@@ -32,6 +32,8 @@ const fakeCore = [
   '    if (data.endFirst && !globalThis.ended) { globalThis.ended = true; setTimeout(() => send({ kind: "end", reason: "DEVICE_STREAM_ENDED" }), 100); }',
   '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); send({ kind: "image", data: Buffer.from(data.png, "base64") }); }, 100);',
   '  } else if (channel === "inspector.open") { result = { url: "http://127.0.0.1:9/x/ui/chii_app.html?ws=127.0.0.1:9/x/ws", via: "cdp" };',
+  '    // The Elements panel\'s own arrow, as the hub reports it once the person clicks it.',
+  '    setTimeout(() => process.parentPort.postMessage({ event: "inspector.inspectMode", payload: { sessionId: payload.sessionId, on: true } }), 300);',
   '  } else if (channel === "inspector.pick") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); if (data.refuse) { process.parentPort.postMessage({ id, ok: false, error: { code: "INSPECTOR_UNAVAILABLE", reason: "Esta página não informa o elemento sob um ponto." } }); return; }',
   '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = channel === "device.act" ? { ok: true } : { sent: true }; }',
   '  process.parentPort.postMessage({ id, ok: true, result });',
@@ -67,18 +69,15 @@ const geometry = async page => {
   return { screen, scale, at: (x, y) => ({ x: origin.x + x * scale, y: origin.y + y * scale }) };
 };
 
-test('Selecionar: o mouse sobre a tela do aparelho pede o contorno no máximo uma vez por quadro, o clique escolhe o elemento sem tocar no aparelho e desliga o modo', async () => {
+test('Seta do painel Elementos: o mouse sobre a tela do aparelho pede o contorno no máximo uma vez por quadro, o clique escolhe o elemento sem tocar no aparelho e desliga o modo', async () => {
   test.setTimeout(90000);
   const runner = await start();
   const { page } = runner;
   try {
     const { screen, at } = await geometry(page);
     await page.getByRole('tab', { name: 'Inspetor' }).click();
-    const pick = page.getByRole('button', { name: 'Selecionar' });
-    await expect(pick).toBeEnabled();
-    await pick.click();
-    await expect(pick).toHaveAttribute('aria-pressed', 'true');
     await expect(screen).toHaveAttribute('data-picking', 'true');
+    await expect(page.getByRole('button', { name: 'Selecionar' })).toHaveCount(0);
     // Sixty moves in one go: a request per frame at most, never one per move.
     const points = Array.from({ length: 60 }, (_, step) => at(50 + step, 100 + step * 2));
     await screen.evaluate((canvas, list) => { for (const point of list) canvas.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: point.x, clientY: point.y })); }, points);
@@ -89,7 +88,7 @@ test('Selecionar: o mouse sobre a tela do aparelho pede o contorno no máximo um
     expect(hovers.at(-1).payload).toMatchObject({ x: 109, y: 218 });
     const click = at(80, 160);
     await page.mouse.move(click.x, click.y); await page.mouse.down(); await page.mouse.up();
-    await expect(pick).toHaveAttribute('aria-pressed', 'false');
+    await expect(screen).not.toHaveAttribute('data-picking', 'true');
     await page.waitForTimeout(300);
     const calls = await runner.received();
     const select = calls.find(call => call.channel === 'inspector.pick' && call.payload.action === 'select');
@@ -99,18 +98,17 @@ test('Selecionar: o mouse sobre a tela do aparelho pede o contorno no máximo um
   } finally { await runner.close(); }
 });
 
-test('Selecionar: página que não informa o elemento sob um ponto mostra o motivo e desliga o modo', async () => {
+test('Seta do painel Elementos: página que não informa o elemento sob um ponto mostra o motivo e desliga o modo', async () => {
   test.setTimeout(90000);
   const runner = await start({ refuse: true });
   const { page } = runner;
   try {
-    const { at } = await geometry(page);
+    const { screen, at } = await geometry(page);
     await page.getByRole('tab', { name: 'Inspetor' }).click();
-    const pick = page.getByRole('button', { name: 'Selecionar' });
-    await pick.click();
+    await expect(screen).toHaveAttribute('data-picking', 'true');
     const point = at(100, 200);
     await page.mouse.move(point.x, point.y); await page.mouse.move(point.x + 5, point.y + 5);
     await expect(page.getByText('Esta página não informa o elemento sob um ponto.')).toBeVisible();
-    await expect(pick).toHaveAttribute('aria-pressed', 'false');
+    await expect(screen).not.toHaveAttribute('data-picking', 'true');
   } finally { await runner.close(); }
 });

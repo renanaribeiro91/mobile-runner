@@ -13,7 +13,7 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 | Ícone **Capturar a tela** | Salva uma imagem PNG da tela agora. |
 | Ícone **Gravar a tela** | Começa um vídeo da tela. O mesmo ícone vira **Parar gravação**, com um ponto vermelho e o tempo. |
 | **Reconectar** | Pede a imagem de novo quando a transmissão cai. |
-| **Selecionar** (aba **Inspetor**) | Deixa você clicar num elemento da imagem para achá-lo em **Elementos**. |
+| Seta de **Elementos** (aba **Inspetor**) | Como no Chrome: passe o mouse na imagem para ver o contorno do elemento e clique para achá-lo em **Elementos**. |
 
 ## Antes de começar
 

@@ -400,11 +400,11 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 
 /* The device area: the picture keeps the device's proportions and takes the height it is given. */
 .device-panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "head" "frame" "tools" "note"; min-width: 0; min-height: 0; height: 100%; }
-.device-head { grid-area: head; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); align-content: center; align-items: baseline; gap: 0 var(--space-2); min-width: 0; margin-bottom: var(--space-1); line-height: 1.3; }
-/* One thin bar of two lines: the name with what kind of device it is beside it (each on one line, cut with an ellipsis), and under them the one connection chip. */
+.device-head { grid-area: head; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 var(--space-2); min-width: 0; margin-bottom: var(--space-1); line-height: 1.3; }
+/* One thin bar: the name, what kind of device it is (each cut with an ellipsis) and the connection chip at the end. */
 .device-name { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-md); font-weight: 600; }
 .device-kind { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--font-sm); }
-.device-head-end { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; margin-top: var(--space-half); }
+.device-head-end { grid-column: 3; grid-row: 1; display: flex; align-items: center; align-self: center; gap: var(--space-1); min-width: 0; }
 .device-head-end .badge { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .device-head-end .hint-trigger { margin-left: 0; }
 .device-panel > p { grid-area: note; margin-top: var(--space-2); }
