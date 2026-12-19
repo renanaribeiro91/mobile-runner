@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.71 — 2026-12-19
+
+### Correções
+- Simulador do iPhone com VPN: o app abre de novo depois de buscar o endereço público, sem travar no splash.
+- O Runner lembra os endereços desviados e já os busca desde a abertura do app nas próximas sessões.
+
 ## v0.1.70 — 2026-12-19
 
 ### Correções
