@@ -1,6 +1,6 @@
 import { createReloadWatch, reloadLoopCause } from '../domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, rename, unlink, readFile } from 'node:fs/promises';
+import { mkdir, open, rename, unlink, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { transition } from '../domain/run-session.mjs';
@@ -570,18 +570,27 @@ export function createSessionCoordinator({
     for (const proxy of proxies) await proxy?.stop().catch(() => {});
   }
 
+  /** The names this Mac's DNS denied before, so the next sessions route them before the app's first request. */
+  const routedFile = () => path.join(root, 'network', 'routed-hosts.json');
+  const knownRouted = async () => { try { const list = JSON.parse(await readFile(routedFile(), 'utf8')); return Array.isArray(list) ? list.filter(name => typeof name === 'string') : []; } catch { return []; } };
+  async function rememberRouted(host) {
+    const list = await knownRouted();
+    if (list.includes(host)) return;
+    await mkdir(path.dirname(routedFile()), { recursive: true });
+    await writeFile(routedFile(), JSON.stringify([...list, host].slice(-50)));
+  }
+  const onSimulator = (platform, deviceId) => platform === 'ios' && Boolean(deviceId) && !isPhysicalIos(deviceId);
+
   /**
-   * A Simulator asks this Mac's DNS, which no per-device setting changes. Its WebView's own Web Inspector intercepts only the requests to a name that DNS does not know
+   * A Simulator asks this Mac's DNS, which no per-device setting changes. Its WebView's own Web Inspector intercepts only the requests to the names that DNS does not know
    * and sends them to the session's loopback route, which fetches them from the public address: nothing changes on the Mac or in the app, and every other request goes straight.
+   * Interception belongs to the page's target: it is armed on every page the app opens and on every new inspector connection.
    */
-  async function routeUnresolved(entry, host) {
-    const device = entry.state.device;
-    if (entry.state.platform !== 'ios' || !device?.id || isPhysicalIos(device.id) || !entry.appObserver?.page?.()) return false;
+  async function routeHosts(entry, hosts) {
     entry.hostRoute ??= startRoute().catch(() => null);
     const route = await entry.hostRoute;
-    if (!route) return false;
-    route.add(host);
-    // Interception belongs to the page's target: armed again on every page the app opens and on every new inspector connection.
+    if (!route) return null;
+    for (const host of hosts) route.add(host);
     const arm = async () => {
       const channel = entry.appObserver?.page?.();
       if (!channel) return;
@@ -594,8 +603,29 @@ export function createSessionCoordinator({
       (entry.pageWatchers ??= new Set()).add(entry.interceptWatcher);
     }
     await arm();
-    await runnerNote(entry, 'info', 'APP_HOST_ROUTED', `A DNS desta rede não conhece ${host}, que existe na internet: o Runner passou a buscá-lo pelo endereço público e recarregou o app.`);
-    await entry.appObserver?.page?.()?.command('Page.reload', {}).catch(() => {});
+    return route;
+  }
+
+  /** Names routed before on this Mac are armed as soon as the app's page attaches, before its first request: the app does not fail on them again. */
+  async function routeKnown(entry, platform, deviceId) {
+    if (!onSimulator(platform, deviceId)) return;
+    const hosts = await knownRouted();
+    if (hosts.length) await routeHosts(entry, hosts);
+  }
+
+  /** A name the DNS denied for the first time: routed from now on, remembered, and the app opens again so it loads what failed. */
+  async function routeUnresolved(entry, host) {
+    const device = entry.state.device;
+    if (!onSimulator(entry.state.platform, device?.id) || !entry.appObserver?.page?.()) return false;
+    if (!(await routeHosts(entry, [host]))) return false;
+    await rememberRouted(host).catch(() => {});
+    await runnerNote(entry, 'info', 'APP_HOST_ROUTED', `A DNS desta rede não conhece ${host}, que existe na internet: o Runner passou a buscá-lo pelo endereço público e abriu o app de novo.`);
+    // The app opens again instead of the page reloading: a reload keeps the native side (a SQLite connection, plugins) while the page starts over, and the app fails on what already exists.
+    const appId = entry.state.artifact?.appId;
+    if (appId) {
+      await devices.terminateApp(entry.state.platform, device.id, appId).catch(() => {});
+      await devices.launchApp(entry.state.platform, device.id, appId, { signal: entry.controller.signal }).catch(() => {});
+    }
     return true;
   }
 
@@ -1308,6 +1338,8 @@ export function createSessionCoordinator({
       };
       await entry.appObserver?.stop().catch(() => {});
       // The app's console and network go to the session logs for as long as it runs, on every platform (one collector, three transports).
+      // A name denied before is routed from the page's first moment, so the app loads it at once.
+      void routeKnown(entry, intent.platform, target.id).catch(() => {});
       entry.appObserver = observeApp({ platform: intent.platform, device: target.id, appId: receipt.appId, signal: entry.controller.signal,
         onPage: attached => { notePage(entry, attached, () => devices.stillRunning(intent.platform, target.id, receipt.appId)); for (const watcher of entry.pageWatchers ?? []) watcher(attached); },
         record: events => { void recordObserved(entry.id, events).catch(() => {}); },
