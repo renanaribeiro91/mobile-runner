@@ -50,7 +50,7 @@ test('"Mostrar só isso" e "Esconder isso": só o valor escolhido; dois "só" do
   assert.equal(shown([{ key: 'level', value: 'error', mode: 'only' }]).length, 1);
 });
 
-test('o log nativo do aparelho fica fora da lista por padrão (o erro dele não), aparece no chip dele, na busca e ao salvar, e o chip conta todos', () => {
+test('o log nativo fica fora da lista por padrão (o erro dele não), aparece no chip dele, na busca e ao salvar, e o chip conta todos', () => {
   const rows = [
     { channel: 'console', severity: 'info', message: 'app pronto', ts: '1' },
     { channel: 'ios', severity: 'info', message: 'SQLitePlugin init', ts: '2' },
@@ -62,4 +62,21 @@ test('o log nativo do aparelho fica fora da lista por padrão (o erro dele não)
   assert.deepEqual(rows.filter(item => passesFilter(item, { ...base, needle: 'sqlite' })).map(item => item.message), ['SQLitePlugin init']);
   assert.equal(rows.filter(item => passesFilter(item, { ...base, native: true })).length, 3);
   assert.equal(chipCounts(rows, base).origins.ios, 1);
+});
+
+test('as chamadas de plugin que a ponte do Capacitor escreve no console ficam ocultas até marcar App; o console do próprio app continua à vista', () => {
+  const group = path => ({ group: { path, collapsed: true, start: path.length === 1 } });
+  const rows = [
+    { channel: 'console', severity: 'info', message: 'native CapacitorSQLite.query (#2388)', detail: group(['native CapacitorSQLite.query (#2388)']), ts: '1' },
+    { channel: 'console', severity: 'info', message: '{ statement: "select" }', detail: { group: { path: ['native CapacitorSQLite.query (#2388)'] } }, ts: '2' },
+    { channel: 'console', severity: 'info', message: 'result FirebaseAnalytics.logEvent (#2390)', detail: group(['result FirebaseAnalytics.logEvent (#2390)']), ts: '3' },
+    { channel: 'console', severity: 'info', message: 'request https://api.exemplo.com/v1/itens', ts: '4' },
+    { channel: 'console', severity: 'error', message: 'result CapacitorSQLite.open (#2391)', detail: group(['result CapacitorSQLite.open (#2391)']), ts: '5' },
+    { channel: 'console', severity: 'info', message: 'native app pronto', ts: '6' },
+  ];
+  const base = { levels: new Set(), origins: new Set(), needle: '' };
+  assert.deepEqual(rows.filter(item => passesFilter(item, base)).map(item => item.ts), ['4', '5', '6']);
+  assert.equal(rows.filter(item => passesFilter(item, { ...base, origins: new Set(['console']) })).length, 6);
+  assert.deepEqual(rows.filter(item => passesFilter(item, { ...base, needle: 'firebase' })).map(item => item.ts), ['3']);
+  assert.equal(chipCounts(rows, base).origins.console, 6);
 });

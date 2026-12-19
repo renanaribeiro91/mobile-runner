@@ -1,5 +1,6 @@
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../skeleton';
+import { Hint } from '../hint';
 import { explain } from '../../runner-error';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, EyeOff, FileDown, FileUp, Link, ListFilter, Loader, Terminal, X } from 'lucide-react';
@@ -14,12 +15,16 @@ import { hostIsWindows } from '../platform-labels';
 import { watchLogs } from './watch-logs';
 import { SavedNotice, saveFile, useSaved } from './saved-file';
 import { StackTrace, ValueTree, argsAsJson, detailAsText } from './ValueTree';
-import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
+import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, bridgeLine, quietChannels, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
 
 /** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
 const QUICK_READ = 100;
 // While the person reads above the newest line nothing leaves the top under their eyes: the list keeps growing up to this, then trims when they follow again.
-const READING_LIMIT = 5000;
+const READING_LIMIT = 10000;
+// Following the newest line, the oldest leave in blocks, not one by one: the list changes shape rarely, out of sight at the top.
+const FOLLOW_LIMIT = 5000;
+const TRIM_BLOCK = 500;
+const keepNewest = (logs: LogEvent[], reading: boolean) => reading ? logs.slice(-READING_LIMIT) : logs.length > FOLLOW_LIMIT + TRIM_BLOCK ? logs.slice(-FOLLOW_LIMIT) : logs;
 const limit = 1000; // Limite máximo aceito pelo IPC; a lista é virtualizada, então o custo não cresce com ele.
 const shortChannelLabels: Record<string, string> = { runner: 'Runner', build: 'Build', console: 'App', http: 'Rede', analytics: 'Analytics', android: 'Nativo', ios: 'Nativo', activity: 'Agente' };
 const levelLabels: Record<string, string> = { trace: 'Detalhe', debug: 'Depuração', info: 'Info', warn: 'Aviso', error: 'Erro', fatal: 'Grave' };
@@ -181,12 +186,14 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const filter = useMemo(() => ({ levels: levelSel, origins: originSel, needle, facets }), [levelSel, originSel, needle, facets]);
   const passes = useCallback((log: LogEvent) => passesFilter(log, filter), [filter]);
   const filtered = levelSel.size > 0 || originSel.size > 0 || facets.length > 0 || search.trim() !== '';
+  // A search, a level or a detail filter may match a line inside a closed group, so they open every group; an origin never splits a group from its lines.
+  const openAll = levelSel.size > 0 || facets.length > 0 || search.trim() !== '';
   const counts = useMemo(() => chipCounts(events, filter), [events, filter]);
   const shown = useMemo(() => events.filter(passes).length, [events, passes]);
   const summary = ['Logs', [...originSel].map(id => shortChannelLabels[id]).join(', '), levels.filter(([id]) => levelSel.has(id)).map(([, text]) => text).join(', '), needle && `“${search.trim()}”`].filter(Boolean).join(' · ') + ` — ${shown.toLocaleString('pt-BR')} ${shown === 1 ? 'linha' : 'linhas'}`;
   const net = useMemo(() => events.some(log => log.channel === 'http'), [events]);
   const sorted = sort.key !== 'time' || sort.dir !== 'asc';
-  const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, filtered, opened), [sorted, sort, lines, steps, passes, filtered, opened]);
+  const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, openAll, opened), [sorted, sort, lines, steps, passes, openAll, opened]);
   const virtualizer = useVirtualizer({ count: items.length, getScrollElement: () => parent.current, estimateSize: () => 24, overscan: 12, getItemKey: index => items[index].key });
 
   useEffect(() => { if (errorsRequest) { setLevelSel(new Set(['error'])); setOriginSel(new Set()); onErrorsShown?.(); } }, [errorsRequest, onErrorsShown]);
@@ -217,12 +224,14 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   }, [items.length > 0]);
   useEffect(() => { if (sorted) { setFollow(false); parent.current?.scrollTo({ top: 0 }); } else setFollow(true); }, [sorted, sort]);
   const lastTop = useRef(0);
+  // Only a hand pauses following (wheel, keys, dragging the scrollbar): the list growing, shrinking or re-measuring rows moves the offset too, and that is no reason to stop.
+  const handAt = useRef(0);
+  const byHand = () => { handAt.current = performance.now(); };
   function scrolled() {
     const node = parent.current; if (!node || sorted) return;
     const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 40;
-    // Only the user scrolling up pauses following; re-measured rows can leave a programmatic scroll short of the end.
     if (atEnd) setFollow(true);
-    else if (node.scrollTop < lastTop.current) setFollow(false);
+    else if (node.scrollTop < lastTop.current && performance.now() - handAt.current < 400) setFollow(false);
     lastTop.current = node.scrollTop;
   }
 
@@ -233,7 +242,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   toEnd.current = () => { if (items.length) virtualizer.scrollToIndex(items.length - 1, { align: 'end' }); };
   const showLatest = useCallback(() => {
     setNewCount(0);
-    if (latest.current && latest.current.length > limit) { latest.current = latest.current.slice(-limit); setRows(latest.current); }
+    if (latest.current && latest.current.length > FOLLOW_LIMIT + TRIM_BLOCK) { latest.current = latest.current.slice(-FOLLOW_LIMIT); setRows(latest.current); }
   }, []);
   // Leaving the list while following goes back to the newest line, with what arrived meanwhile.
   const release = useCallback(() => { if (followRef.current && !holding()) { showLatest(); toEnd.current(); } }, [showLatest]);
@@ -265,7 +274,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         const received = first && first.length < QUICK_READ ? [] : await readLogs(since ? { sessionId, limit, since } : { sessionId, limit });
         if (!active) return true;
         // Events are time-ordered by id, so what came after the last one seen is appended and the view keeps its newest `limit`.
-        const logs = first ? (first.length < QUICK_READ ? first : received) : since ? [...previous!, ...received].slice(-(reading() ? READING_LIMIT : limit)) : received;
+        const logs = first ? (first.length < QUICK_READ ? first : received) : since ? keepNewest([...previous!, ...received], reading()) : received;
         const changed = first ? logs !== first : since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
         if (changed) {
           const added = first ? 0 : since ? received.length : countNew(previous, logs);
@@ -356,7 +365,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   function renderItem(item: Item) {
     if (item.kind === 'step') {
       const { step } = item;
-      return <button type="button" className="log-line log-step" aria-expanded={item.open} disabled={filtered} data-state={step.state}
+      return <button type="button" className="log-line log-step" aria-expanded={item.open} disabled={openAll} data-state={step.state}
         onClick={() => setOpened(current => new Map(current).set(step.key, !item.open))}>
         <time dateTime={step.ts}>{time(step.ts)}</time>
         <StepIcon state={step.state} />
@@ -367,7 +376,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     }
     if (item.kind === 'group') {
       const { line: head } = item, first = head.members[0];
-      return <button type="button" className="log-line log-step log-group" aria-expanded={item.open} disabled={filtered} style={{ '--depth': item.depth } as CSSProperties}
+      return <button type="button" className="log-line log-step log-group" aria-expanded={item.open} disabled={openAll} style={{ '--depth': item.depth } as CSSProperties}
         onClick={() => setOpened(current => new Map(current).set(item.key, !item.open))}>
         <time dateTime={first.ts}>{time(first.ts)}</time>
         <LevelIcon severity={first.severity} />
@@ -435,7 +444,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     </div>
     {(present.levels.size > 0 || originSel.size > 0 || facets.length > 0) && <div className="log-filters">
       <fieldset className="chip-set"><legend className="sr-only">Nível</legend>{levels.filter(([id]) => present.levels.has(id) || levelSel.has(id)).map(([id, text]) => chip('level', id, text, counts.levels[id], levelSel.has(id)))}</fieldset>
-      {(origins.length > 1 || originSel.size > 0) && <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}</fieldset>}
+      {(origins.length > 1 || originSel.size > 0) && <fieldset className="chip-set"><legend className="sr-only">Origem</legend>{origins.map(id => chip('origin', id, shortChannelLabels[id], counts.origins[id], originSel.has(id)))}
+        {(origins.some(id => quietChannels.has(id)) || events.some(bridgeLine)) && <Hint label="Linhas ocultas" text="Para não poluir a leitura, duas fontes que registram o tempo todo ficam ocultas: o log do sistema do aparelho (Nativo) e as chamadas de plugin do Capacitor no App, as linhas “native” e “result” de cada plugin. Os erros delas aparecem sempre. Para ver tudo, marque Nativo ou App, escolha um nível ou busque um texto. Salvar logs leva tudo." />}</fieldset>}
       {facets.length > 0 && <ul className="chip-set facet-chips" aria-label="Filtros do detalhe">{facets.map(facet => <li key={`${facet.key}-${facet.value}-${facet.mode}`}><button type="button" className="chip" data-mode={facet.mode} aria-label={`Remover filtro: ${facet.mode === 'only' ? 'só' : 'sem'} ${facetLabels[facet.key]} ${facet.value}`} onClick={() => setFacets(current => current.filter(item => item !== facet))}>
         {facet.mode === 'only' ? <ListFilter size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}{facet.mode === 'only' ? 'Só' : 'Sem'} {facetLabels[facet.key]}: {facetShown(facet)}<X size={12} aria-hidden="true" /></button></li>)}</ul>}
       {filtered && <button type="button" className="link" onClick={clearFilters}><FilterX size={14} aria-hidden="true" />Limpar filtros</button>}
@@ -459,7 +469,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         </> : <><span>Mensagem</span><span /></>}
       </div>}
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável: precisa de foco para rolar pelo teclado. */}
-      <div ref={parent} role="log" aria-live="off" aria-label="Logs da sessão" aria-describedby={scrollHintId} tabIndex={0} data-testid="log-view" className="log-view" onScroll={scrolled}
+      <div ref={parent} role="log" aria-live="off" aria-label="Logs da sessão" aria-describedby={scrollHintId} tabIndex={0} data-testid="log-view" className="log-view" onScroll={scrolled} onWheel={event => { if (event.deltaY < 0) byHand(); }} onKeyDown={event => { if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) byHand(); }} onPointerDown={byHand}
         onPointerEnter={() => { touching.current.pointer = true; }} onPointerLeave={() => { touching.current.pointer = false; release(); }}>
         {!items.length && !loading && !stalled && <p className="log-empty">{needle ? 'Nenhum log contém esse texto.' : filtered ? 'Nenhum log para estes filtros.' : 'Ainda não há logs. Eles aparecem aqui assim que a sessão começa a rodar.'}</p>}
         <div style={{ height: totalSize, position: 'relative' }}>

@@ -127,6 +127,10 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     return wrapped;
   }
   intercept('XMLHttpRequest', wrapXhr);
+  function withParams(url, params) {
+    try { if (params && Object.keys(params).length) { var query = new URLSearchParams(); Object.keys(params).forEach(function (key) { [].concat(params[key]).forEach(function (value) { query.append(key, value); }); }); return url + (url.indexOf('?') < 0 ? '?' : '&') + query; } } catch (e) {}
+    return url;
+  }
   // A native bridge's own HTTP plugin (Capacitor's CapacitorHttp) is called directly by apps and never crosses fetch, XMLHttpRequest or the WebView's network: when the bridge is there, the plugin's calls are reported from the one door every plugin call goes through.
   function hookBridge(bridge) {
     if (!bridge || bridge.__runnerHooked) return;
@@ -137,7 +141,7 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
         var promise = nativePromise.apply(this, arguments);
         if (plugin !== 'CapacitorHttp' || !options || typeof options.url !== 'string') return promise;
         var started = Date.now(), url = options.url, base;
-        try { if (options.params) { var query = new URLSearchParams(); Object.keys(options.params).forEach(function (key) { [].concat(options.params[key]).forEach(function (value) { query.append(key, value); }); }); url += (url.indexOf('?') < 0 ? '?' : '&') + query; } } catch (e) {}
+        url = withParams(url, options.params);
         base = { kind: 'http', method: String(options.method || (method === 'request' ? 'GET' : method)).toUpperCase(), url: url, requestHeaders: options.headers || {} };
         if (options.data !== undefined && options.data !== null) base.requestBody = { body: show(options.data) };
         return promise.then(function (answer) {
@@ -157,6 +161,34 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     var door;
     try { Object.defineProperty(bridge, 'nativePromise', { configurable: true, enumerable: true, get: function () { return door; }, set: function (value) { door = value; if (typeof value === 'function') hookBridge(bridge); } }); } catch (e) {}
   }
+  // Cordova's native HTTP plugin (cordova-plugin-advanced-http, Ionic Native HTTP) runs the request in Java or Swift, outside the WebView's network:
+  // every call (get, post, upload, download) goes through its one public door, cordova.plugin.http.sendRequest, reported here with what came back.
+  function hookCordovaHttp() {
+    var http = window.cordova && window.cordova.plugin && window.cordova.plugin.http;
+    if (!http || typeof http.sendRequest !== 'function' || http.sendRequest.__runner) return;
+    var send = http.sendRequest;
+    var wrapped = function (url, options, success, failure) {
+      if (typeof success !== 'function' || typeof failure !== 'function') return send.apply(this, arguments);
+      var opts = options || {}, started = Date.now();
+      var base = { kind: 'http', method: String(opts.method || 'get').toUpperCase(), url: withParams(String(url), opts.params), requestHeaders: opts.headers || {} };
+      if (opts.data !== undefined && opts.data !== null) base.requestBody = { body: show(opts.data) };
+      var report = function (answer, failed) {
+        try {
+          var headers = answer && answer.headers || {}, type = String(headers['content-type'] || headers['Content-Type'] || ''), data = answer && (failed ? answer.error : answer.data);
+          base.durationMs = Date.now() - started; base.responseHeaders = headers; base.mimeType = type.split(';')[0];
+          if (answer && answer.status > 0) base.status = answer.status;
+          else { base.failed = true; base.errorText = String(answer && answer.error || 'sem resposta'); }
+          if (data !== undefined && data !== null && (!type || readable.test(type))) base.responseBody = { body: show(data) };
+          push(base);
+        } catch (e) {}
+      };
+      return send.call(this, url, options, function (answer) { report(answer, false); return success.apply(this, arguments); }, function (answer) { report(answer, true); return failure.apply(this, arguments); });
+    };
+    wrapped.__runner = true;
+    http.sendRequest = wrapped;
+  }
+  hookCordovaHttp();
+  try { document.addEventListener('deviceready', hookCordovaHttp, false); } catch (e) {}
   // Where the page is, for the app's address bar: a route change inside the document never crosses the network, and not every protocol announces it (the iPhone's does not).
   function where() { try { push({ kind: 'location', url: location.href, secure: window.isSecureContext !== false }); } catch (e) {} }
   try {

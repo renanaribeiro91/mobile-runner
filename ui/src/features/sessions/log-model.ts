@@ -55,12 +55,17 @@ const passesFacets = (log: LogEvent, facets: readonly Facet[]) => {
 };
 
 export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string; facets?: readonly Facet[]; native?: boolean };
-/** The device's own system log runs all the time and drowns the app's console and network: as in Logcat (the app's process) and DevTools, its errors always show and the rest when its chip, a level or a search asks for it. */
-export const nativeChannels: ReadonlySet<string> = new Set(['android', 'ios']);
+/** The device's own system log (Nativo). */
+export const quietChannels: ReadonlySet<string> = new Set(['android', 'ios']);
+const BRIDGE = /^(native|result) [\w$]+\.[\w$]+ \(#\d+\)$/;
+/** Capacitor's bridge echoing every plugin call into the app's console: a collapsed group "native Plugin.method (#id)" on the way and "result Plugin.method (#id)" on the way back, with the options inside. */
+export const bridgeLine = (log: LogEvent) => log.channel === 'console' && (BRIDGE.test(log.message) || (log.detail?.group?.path ?? []).some((title: string) => BRIDGE.test(title)));
+/** What runs all the time and drowns network, analytics and the app's own messages: as in Logcat (the app's process) and DevTools, its errors always show and the rest when its chip (Nativo, App), a level or a search asks for it. */
+export const quiet = (log: LogEvent) => quietChannels.has(log.channel) || bridgeLine(log);
 /** One rule for what the list shows, what the chip counts promise and what Save exports. */
 export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle, facets = [], native = false }: LogFilter) =>
   (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace')
-  && (origins.size ? origins.has(log.channel) : native || levelSel.size > 0 || Boolean(needle) || !nativeChannels.has(log.channel) || ['error', 'fatal'].includes(levelOf(log)))
+  && (origins.size ? origins.has(log.channel) : native || levelSel.size > 0 || Boolean(needle) || !quiet(log) || ['error', 'fatal'].includes(levelOf(log)))
   && (!needle || searchable(log).includes(needle)) && (!facets.length || passesFacets(log, facets));
 
 /** What choosing each chip would show with the other filters (search included) kept, so a number never promises hidden lines. */

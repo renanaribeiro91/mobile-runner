@@ -111,6 +111,8 @@ test('Logs: as setas trocam o evento do painel e novas linhas não o trocam sozi
   const runner = await start({ sessions: [android] });
   const { page } = runner;
   try {
+    // The bridge's plugin call lines show with App chosen.
+    await page.getByRole('group', { name: 'Origem' }).getByRole('button', { name: /^App/ }).click();
     await row(page, 'Falha ao ler o carrinho.').click();
     await expect(panel(page).locator('.log-field-value').last()).toContainText('Falha ao ler o carrinho.');
     runner.change({ logs: [...logs, consoleLog('Chegou agora.', 9)] });
@@ -158,6 +160,8 @@ test('Logs: o grupo do console abre e fecha na lista, com a contagem, e a linha 
   const runner = await start({ sessions: [android] });
   const { page } = runner;
   try {
+    await expect(page.getByTestId('log-view').locator('.log-group')).toHaveCount(0);
+    await page.getByRole('group', { name: 'Origem' }).getByRole('button', { name: /^App/ }).click();
     const head = page.getByTestId('log-view').locator('.log-group');
     await expect(head).toContainText('native Plugin.call (#1)');
     await expect(head).toContainText('(2)');

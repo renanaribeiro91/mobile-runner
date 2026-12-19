@@ -21,7 +21,7 @@ const fakeCore = [
   '});',
 ].join('\n');
 
-async function open(device) {
+async function open(device, { noticeMs = 2000 } = {}) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-logs-real-')));
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
   const fixture = path.join(dataDir, 'fixture.json');
@@ -36,8 +36,8 @@ async function open(device) {
   // The core tells the window its session wrote lines: as under a real build, every 2 s there is something new to read.
   await app.evaluate(({ BrowserWindow }, id) => {
     const window = BrowserWindow.getAllWindows()[0];
-    globalThis.__notices = setInterval(() => window.webContents.send('runner:event', { event: 'logs.appended', payload: { sessionId: id } }), 2000);
-  }, SESSION);
+    globalThis.__notices = setInterval(() => window.webContents.send('runner:event', { event: 'logs.appended', payload: { sessionId: id.id } }), id.ms);
+  }, { id: SESSION, ms: noticeMs });
   if (device) {
     // The mirror at work: a full-size phone frame every 33 ms (30 per second), as the Simulator streams it.
     await app.evaluate(({ BrowserWindow, nativeImage }, id) => {
@@ -145,5 +145,37 @@ test('arrastar a tela do aparelho: o arrasto vai ao aparelho como um gesto só, 
     expect(sent.durationMs).toBeLessThanOrEqual(1500);
     expect(sent.path.length).toBeGreaterThan(5);
     expect(sent.path.at(-1).t).toBe(sent.durationMs);
+  } finally { await close(); }
+});
+
+for (const device of [false, true]) test(`ler subindo e voltar ao fim com linhas chegando sem parar, ${device ? 'com' : 'sem'} o espelho do aparelho: sem tela vazia, sem tarefa longa acima de 50 ms e a lista volta a seguir o fim`, async () => {
+  test.setTimeout(120000);
+  const { page, close } = await open(device, { noticeMs: 250 });
+  try {
+    await page.waitForTimeout(1500);
+    const result = await page.evaluate(() => new Promise(resolve => {
+      const view = document.querySelector('[data-testid="log-view"]');
+      const longTasks = [];
+      const observer = new PerformanceObserver(list => { for (const entry of list.getEntries()) longTasks.push(Math.round(entry.duration)); });
+      observer.observe({ entryTypes: ['longtask'] });
+      let empty = 0, frames = 0, worst = 0, last = performance.now();
+      const start = last;
+      const visible = () => { const box = view.getBoundingClientRect(); return [...view.querySelectorAll('.log-line')].some(row => { const r = row.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom; }); };
+      const tick = now => {
+        frames++; worst = Math.max(worst, now - last); last = now;
+        const t = now - start;
+        // Up for 2 s like a hand reading, then down to the end for 2 s, then 1.5 s still.
+        if (t < 2000) { view.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true })); view.scrollTop = Math.max(0, view.scrollTop - 40); }
+        else if (t < 4000) view.scrollTop += 600;
+        if (!visible()) empty++;
+        if (t < 5500) requestAnimationFrame(tick);
+        else { observer.disconnect(); resolve({ empty, frames, worstFrameMs: Math.round(worst), longTasks, atEnd: view.scrollHeight - view.scrollTop - view.clientHeight < 60 }); }
+      };
+      requestAnimationFrame(tick);
+    }));
+    console.log('ler-e-voltar', device, JSON.stringify(result));
+    expect(result.empty, 'quadros com a lista vazia').toBe(0);
+    expect(result.longTasks.filter(ms => ms > 50), 'tarefas longas acima de 50 ms').toEqual([]);
+    expect(result.atEnd, 'voltou a seguir o fim').toBe(true);
   } finally { await close(); }
 });

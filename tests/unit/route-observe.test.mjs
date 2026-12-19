@@ -212,3 +212,29 @@ test('um console do aparelho que falha ao exibir não quebra o código do app e 
   assert.deepEqual(posted.map(event => event.level), ['log', 'warn']);
   assert.match(posted[1].text, /não conseguiu exibir a mensagem anterior: RangeError/);
 });
+
+test('o HTTP nativo do Cordova (advanced-http) aparece na Rede pela porta única sendRequest, com sucesso, status de erro e falha sem resposta', async () => {
+  const posted = [], timers = [], ready = [];
+  const sandbox = {
+    console: { log() {}, info() {}, debug() {}, warn() {}, error() {} }, location: { origin: 'http://app.test:1', href: 'http://app.test:1/' }, URL, URLSearchParams, Error, JSON, Date, Object, String, Array,
+    setTimeout: fn => { timers.push(fn); return timers.length; }, setInterval: () => 1, clearInterval() {}, addEventListener() {},
+    document: { addEventListener: (type, fn) => { if (type === 'deviceready') ready.push(fn); } },
+  };
+  sandbox.fetch = async (url, init) => { if (url === OBSERVE_REPORT_PATH) { posted.push(...JSON.parse(init.body).events); return {}; } return {}; };
+  sandbox.window = sandbox;
+  vm.runInNewContext(observeScript, sandbox);
+  // The plugin arrives after the script, as Cordova loads plugins before deviceready.
+  const answers = { '/ok': [true, { status: 200, headers: { 'content-type': 'application/json' }, data: '{"a":1}' }], '/401': [false, { status: 401, headers: {}, error: 'negado' }], '/off': [false, { status: -1, error: 'The Internet connection appears to be offline.' }] };
+  sandbox.cordova = { plugin: { http: { sendRequest(url, options, success, failure) { const [ok, answer] = answers[new URL(url).pathname]; (ok ? success : failure)(answer); return 7; } } } };
+  for (const fn of ready) fn();
+  const seen = [];
+  assert.equal(sandbox.cordova.plugin.http.sendRequest('https://api.test/ok', { method: 'post', data: { x: 1 }, headers: { h: '1' }, params: { q: 'a' } }, answer => seen.push(answer.status), () => {}), 7);
+  sandbox.cordova.plugin.http.sendRequest('https://api.test/401', { method: 'get' }, () => {}, answer => seen.push(answer.status));
+  sandbox.cordova.plugin.http.sendRequest('https://api.test/off', { method: 'get' }, () => {}, answer => seen.push(answer.status));
+  for (const fn of timers.splice(0)) fn();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(seen, [200, 401, -1], 'o app recebe as mesmas respostas');
+  assert.deepEqual(posted.map(item => [item.method, item.url, item.status, item.failed ?? false]), [['POST', 'https://api.test/ok?q=a', 200, false], ['GET', 'https://api.test/401', 401, false], ['GET', 'https://api.test/off', undefined, true]]);
+  assert.deepEqual([posted[0].requestBody.body, posted[0].responseBody.body, posted[0].requestHeaders.h], ['{"x":1}', '{"a":1}', '1']);
+  assert.match(posted[2].errorText, /offline/);
+});
