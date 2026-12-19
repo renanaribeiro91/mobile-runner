@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.70 — 2026-12-19
+
+### Correções
+- Simulador do iPhone com VPN: endereço público que a DNS da VPN diz não existir agora carrega, sem senha e sem mudar nada no Mac ou no app.
+
 ## v0.1.69 — 2026-12-19
 
 ### Novidades
