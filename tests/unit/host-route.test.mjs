@@ -43,3 +43,12 @@ test('a interceptação redireciona só os nomes da rota, deixa o resto seguir e
   await interceptHosts(channel, route, { subscribed: true });
   assert.equal(handlers.length, 1);
 });
+
+test('o endereço da rota volta ao endereço que o app pediu; outros ficam como estão', async () => {
+  const route = await startHostRoute();
+  try {
+    const routed = route.urlFor('https://mfe.exemplo.com.br/5.3.5/remoteEntry.js?t=1');
+    assert.equal(route.original(routed), 'https://mfe.exemplo.com.br/5.3.5/remoteEntry.js?t=1');
+    assert.equal(route.original('http://127.0.0.1:4200/main.js'), 'http://127.0.0.1:4200/main.js');
+  } finally { await route.stop(); }
+});

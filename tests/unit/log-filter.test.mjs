@@ -30,9 +30,10 @@ test('requisição via service worker mantém caminho, query e tempo limpos na l
   assert.equal(httpParts(log('http', 'info', 'GET 200 /v1/items · 12 ms')).path, '/v1/items');
 });
 
-test('linha de sistema (trace) fica fora da lista por padrão e aparece ao escolher Depuração; os chips contam o que o clique mostra', () => {
+test('linha de sistema (trace) fica fora da lista por padrão e aparece ao escolher Depuração; do nativo, só o erro aparece sem escolher; os chips contam o que o clique mostra', () => {
   const rows = [log('ios', 'trace', 'container_query_t'), log('ios', 'info', 'Dynatrace On'), log('ios', 'error', 'falha do sistema que afeta o app')];
-  assert.deepEqual(rows.filter(item => passesFilter(item, filter())).map(item => item.message), ['Dynatrace On', 'falha do sistema que afeta o app']);
+  assert.deepEqual(rows.filter(item => passesFilter(item, filter())).map(item => item.message), ['falha do sistema que afeta o app']);
+  assert.deepEqual(rows.filter(item => passesFilter(item, filter({ origins: new Set(['ios']) }))).map(item => item.message), ['Dynatrace On', 'falha do sistema que afeta o app']);
   assert.deepEqual(rows.filter(item => passesFilter(item, filter({ levels: new Set(['debug']) }))).map(item => item.message), ['container_query_t']);
   assert.equal(chipCounts(rows, filter()).origins.ios, 2);
   assert.equal(chipCounts(rows, filter()).levels.debug, 1);
@@ -47,4 +48,18 @@ test('"Mostrar só isso" e "Esconder isso": só o valor escolhido; dois "só" do
   assert.equal(shown([{ key: 'host', value: 'a.com', mode: 'hide' }]).length, 2);
   assert.equal(shown([{ key: 'origin', value: 'http', mode: 'only' }, { key: 'status', value: '200', mode: 'hide' }]).length, 2);
   assert.equal(shown([{ key: 'level', value: 'error', mode: 'only' }]).length, 1);
+});
+
+test('o log nativo do aparelho fica fora da lista por padrão (o erro dele não), aparece no chip dele, na busca e ao salvar, e o chip conta todos', () => {
+  const rows = [
+    { channel: 'console', severity: 'info', message: 'app pronto', ts: '1' },
+    { channel: 'ios', severity: 'info', message: 'SQLitePlugin init', ts: '2' },
+    { channel: 'android', severity: 'error', message: 'ActivityManager', ts: '3' },
+  ];
+  const base = { levels: new Set(), origins: new Set(), needle: '' };
+  assert.deepEqual(rows.filter(item => passesFilter(item, base)).map(item => item.message), ['app pronto', 'ActivityManager']);
+  assert.deepEqual(rows.filter(item => passesFilter(item, { ...base, origins: new Set(['ios']) })).map(item => item.message), ['SQLitePlugin init']);
+  assert.deepEqual(rows.filter(item => passesFilter(item, { ...base, needle: 'sqlite' })).map(item => item.message), ['SQLitePlugin init']);
+  assert.equal(rows.filter(item => passesFilter(item, { ...base, native: true })).length, 3);
+  assert.equal(chipCounts(rows, base).origins.ios, 1);
 });

@@ -591,6 +591,7 @@ export function createSessionCoordinator({
     const route = await entry.hostRoute;
     if (!route) return null;
     for (const host of hosts) route.add(host);
+    entry.routedUrl = route.original;
     const arm = async () => {
       const channel = entry.appObserver?.page?.();
       if (!channel) return;
@@ -686,7 +687,7 @@ export function createSessionCoordinator({
     clearInterval(entry.firstScreenTimer);
     clearTimeout(entry.pageLostTimer); entry.pageLostTimer = null;
     const observer = entry.appObserver; entry.appObserver = null; await observer?.stop().catch(() => {});
-    const route = entry.hostRoute; entry.hostRoute = null; entry.interceptChannel = null;
+    const route = entry.hostRoute; entry.hostRoute = null; entry.interceptChannel = null; entry.routedUrl = null;
     if (entry.interceptWatcher) { entry.pageWatchers?.delete(entry.interceptWatcher); entry.interceptWatcher = null; }
     await route?.then(open => open?.stop()).catch(() => {});
     entry.appMonitor?.stop(); entry.appMonitor = null;
@@ -1612,7 +1613,9 @@ export function createSessionCoordinator({
     if (['STOPPED', 'FAILED'].includes(entry.state.state)) { await entry.swGroup?.flush(); await entry.observeStore?.close().catch(() => {}); entry.observeStore = undefined; return; }
     entry.observeStore ??= sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
     const unresolved = new Map();
-    for (const event of events.slice(0, 500)) {
+    for (const raw of events.slice(0, 500)) {
+      // A request the session's route carried is logged with the address the app asked for.
+      const event = entry.routedUrl && typeof raw.url === 'string' ? { ...raw, url: entry.routedUrl(raw.url) } : raw;
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.
       if ((event.kind === 'location' || event.kind === 'navigation') && typeof event.url === 'string' && /^https?:/i.test(event.url)) { entry.pageUrl = event.url; onLocation(id, event.url); }
       if (event.kind === 'location' && typeof event.secure === 'boolean') entry.pageSecure = event.secure;

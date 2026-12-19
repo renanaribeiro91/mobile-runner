@@ -54,14 +54,18 @@ const passesFacets = (log: LogEvent, facets: readonly Facet[]) => {
   return [...only.values()].every(Boolean);
 };
 
-export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string; facets?: readonly Facet[] };
+export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string; facets?: readonly Facet[]; native?: boolean };
+/** The device's own system log runs all the time and drowns the app's console and network: as in Logcat (the app's process) and DevTools, its errors always show and the rest when its chip, a level or a search asks for it. */
+export const nativeChannels: ReadonlySet<string> = new Set(['android', 'ios']);
 /** One rule for what the list shows, what the chip counts promise and what Save exports. */
-export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle, facets = [] }: LogFilter) =>
-  (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace') && (!origins.size || origins.has(log.channel)) && (!needle || searchable(log).includes(needle)) && (!facets.length || passesFacets(log, facets));
+export const passesFilter = (log: LogEvent, { levels: levelSel, origins, needle, facets = [], native = false }: LogFilter) =>
+  (levelSel.size ? levelSel.has(levelOf(log)) : log.severity !== 'trace')
+  && (origins.size ? origins.has(log.channel) : native || levelSel.size > 0 || Boolean(needle) || !nativeChannels.has(log.channel) || ['error', 'fatal'].includes(levelOf(log)))
+  && (!needle || searchable(log).includes(needle)) && (!facets.length || passesFacets(log, facets));
 
 /** What choosing each chip would show with the other filters (search included) kept, so a number never promises hidden lines. */
 export function chipCounts(events: LogEvent[], filter: LogFilter) {
-  const without = (drop: 'levels' | 'origins') => (log: LogEvent) => passesFilter(log, { ...filter, [drop]: drop === 'levels' ? new Set<string>(levels.map(([id]) => id)) : new Set<string>() });
+  const without = (drop: 'levels' | 'origins') => (log: LogEvent) => passesFilter(log, { ...filter, ...(drop === 'levels' ? { levels: new Set<string>(levels.map(([id]) => id)) } : { origins: new Set<string>(), native: true }) });
   const byLevel = events.filter(without('levels')), byOrigin = events.filter(without('origins'));
   return {
     levels: Object.fromEntries(levels.map(([id]) => [id, byLevel.filter(log => levelOf(log) === id).length])),

@@ -616,7 +616,7 @@ test('Sessões: os logs têm cabeçalho de colunas fixo e alinhado às células 
 test('Sessões: centenas de linhas iguais viram uma só com ×900 alinhada como as outras, e as demais linhas continuam à vista', async () => {
   test.setTimeout(90000);
   const data = fixture();
-  data.logs[ANDROID] = [log(ANDROID, 'Compiled successfully', 'build', 'info', 1), ...Array.from({ length: 900 }, (_, at) => log(ANDROID, 'mesma mensagem do app', 'ios', 'info', 10 + at)), log(ANDROID, 'Angular is running', 'console', 'info', 2000)];
+  data.logs[ANDROID] = [log(ANDROID, 'Compiled successfully', 'build', 'info', 1), ...Array.from({ length: 900 }, (_, at) => log(ANDROID, 'mesma mensagem do app', 'console', 'info', 10 + at)), log(ANDROID, 'Angular is running', 'console', 'info', 2000)];
   const runner = await start(data);
   await runner.page.setViewportSize({ width: 1700, height: 900 });
   const view = runner.page.getByTestId('log-view');

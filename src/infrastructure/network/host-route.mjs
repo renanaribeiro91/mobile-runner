@@ -41,6 +41,8 @@ export async function startHostRoute({ resolve = resolveHost, timeoutMs = 30000 
     add: (/** @type {string} */ host) => { hosts.add(host.toLowerCase()); },
     /** The route's address for a URL of an added host. @param {string} url */
     urlFor: url => { const target = new URL(url); return `http://127.0.0.1:${port}/${target.protocol.slice(0, -1)}/${target.host}${target.pathname}${target.search}`; },
+    /** The URL the page asked for, from the route's address of it; any other URL as it is. @param {string} url */
+    original: url => { const match = new RegExp(`^http://127\\.0\\.0\\.1:${port}/(https?)/(.*)$`).exec(url); return match ? `${match[1]}://${match[2]}` : url; },
     stop: () => new Promise(resolve => { server.closeAllConnections(); server.close(() => resolve(undefined)); }),
   };
 }

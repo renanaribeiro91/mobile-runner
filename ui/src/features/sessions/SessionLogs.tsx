@@ -18,6 +18,8 @@ import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems,
 
 /** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
 const QUICK_READ = 100;
+// While the person reads above the newest line nothing leaves the top under their eyes: the list keeps growing up to this, then trims when they follow again.
+const READING_LIMIT = 5000;
 const limit = 1000; // Limite máximo aceito pelo IPC; a lista é virtualizada, então o custo não cresce com ele.
 const shortChannelLabels: Record<string, string> = { runner: 'Runner', build: 'Build', console: 'App', http: 'Rede', analytics: 'Analytics', android: 'Nativo', ios: 'Nativo', activity: 'Agente' };
 const levelLabels: Record<string, string> = { trace: 'Detalhe', debug: 'Depuração', info: 'Info', warn: 'Aviso', error: 'Erro', fatal: 'Grave' };
@@ -162,8 +164,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const savedTop = useRef(0);
   const followRef = useRef(true);
   // What the person is doing to the list decides whether it may change under their hand: lines that arrive meanwhile wait (and are counted) instead of moving the list.
-  const touching = useRef({ pointer: false, open: false });
-  const pending = useRef(0);
+  const touching = useRef({ pointer: false });
   const parent = useRef<HTMLDivElement>(null);
   const needle = useDeferredValue(search).trim().toLowerCase();
   const events = useMemo(() => rows.filter(log => !isTiming(log)), [rows]);
@@ -197,7 +198,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const totalSize = virtualizer.getTotalSize();
   // Re-run when measured heights change the total: the first jump uses estimated row sizes.
   useEffect(() => { followRef.current = follow; if (follow) setNewCount(0); }, [follow]);
-  useEffect(() => { if (visible && follow && !sorted && items.length && totalSize) virtualizer.scrollToIndex(items.length - 1, { align: 'end' }); }, [visible, follow, sorted, items.length, totalSize, virtualizer]);
+  useEffect(() => { if (visible && follow && !sorted && items.length && totalSize && !holding()) virtualizer.scrollToIndex(items.length - 1, { align: 'end' }); }, [visible, follow, sorted, items.length, totalSize, virtualizer]);
   // A hidden scroller loses its offset: it is kept on the way out and given back on the way in (the end, when following).
   useEffect(() => {
     if (!visible) { savedTop.current = lastTop.current; touching.current.pointer = false; return; }
@@ -225,10 +226,17 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     lastTop.current = node.scrollTop;
   }
 
-  const holding = () => touching.current.pointer || touching.current.open || selectionInside(parent.current);
-  const showLatest = useCallback(() => { pending.current = 0; setNewCount(0); if (latest.current) setRows(latest.current); }, []);
-  const release = useCallback(() => { if (pending.current && !(touching.current.pointer || touching.current.open || selectionInside(parent.current))) showLatest(); }, [showLatest]);
-  useEffect(() => { touching.current.open = selected !== null; release(); }, [selected, release]);
+  // Reading: the pointer on the list, a text selection in it, or the list scrolled up. Then nothing scrolls by itself and nothing leaves the top.
+  const holding = () => touching.current.pointer || selectionInside(parent.current);
+  const reading = () => holding() || !followRef.current;
+  const toEnd = useRef(() => {});
+  toEnd.current = () => { if (items.length) virtualizer.scrollToIndex(items.length - 1, { align: 'end' }); };
+  const showLatest = useCallback(() => {
+    setNewCount(0);
+    if (latest.current && latest.current.length > limit) { latest.current = latest.current.slice(-limit); setRows(latest.current); }
+  }, []);
+  // Leaving the list while following goes back to the newest line, with what arrived meanwhile.
+  const release = useCallback(() => { if (followRef.current && !holding()) { showLatest(); toEnd.current(); } }, [showLatest]);
   useEffect(() => { document.addEventListener('selectionchange', release); return () => document.removeEventListener('selectionchange', release); }, [release]);
 
   // A session that ended gets one last read (what it wrote while stopping) and no more polling.
@@ -257,13 +265,14 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
         const received = first && first.length < QUICK_READ ? [] : await readLogs(since ? { sessionId, limit, since } : { sessionId, limit });
         if (!active) return true;
         // Events are time-ordered by id, so what came after the last one seen is appended and the view keeps its newest `limit`.
-        const logs = first ? (first.length < QUICK_READ ? first : received) : since ? [...previous!, ...received].slice(-limit) : received;
+        const logs = first ? (first.length < QUICK_READ ? first : received) : since ? [...previous!, ...received].slice(-(reading() ? READING_LIMIT : limit)) : received;
         const changed = first ? logs !== first : since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
         if (changed) {
           const added = first ? 0 : since ? received.length : countNew(previous, logs);
           latest.current = logs;
-          if (holding()) { pending.current += added; setNewCount(count => count + added); }
-          else { if (pending.current) pending.current = 0; setRows(logs); if (!followRef.current) setNewCount(count => count + added); }
+          // The list always takes what arrived, as DevTools does: reading only stops it from scrolling by itself, and the new lines are counted.
+          setRows(logs);
+          if (added && reading()) setNewCount(count => count + added);
         }
         succeeded();
         answered = true;
@@ -303,7 +312,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     try {
       // Requests go with their full detail (headers and bodies), loaded a few at a time so the window stays responsive.
       const source = entries || rows.length < limit ? events : (await wholeSession().catch(() => rows)).filter(log => !isTiming(log));
-      const all = source.filter(passes);
+      // Saving keeps the device's native log too: only the screen leaves it out by default.
+      const all = source.filter(log => passesFilter(log, { ...filter, native: true }));
       const parts: string[] = about.length ? [...about.map(([name, value]) => `${name}: ${value}`), ''] : [];
       for (let at = 0; at < all.length; at += 20) {
         parts.push(...await Promise.all(all.slice(at, at + 20).map(async log => {

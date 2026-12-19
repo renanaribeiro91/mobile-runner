@@ -223,10 +223,10 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
   .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 2; }
 }
 @container (max-width: 520px) {
-  /* The origin is its icon only here (the chips above name it): the message keeps room for its label and its chevron. */
-  .log-table { --log-pad: var(--space-2); --log-origin: 16px !important; --log-level-w: 4ch; --log-status-w: 6ch; }
+  /* Level and origin are their icons only here (the chips above name them): the message keeps room for its label and its chevron. */
+  .log-table { --log-pad: var(--space-2); --log-gap: var(--space-2); --log-origin: 16px !important; --log-level-w: 16px; --log-status-w: 6ch; }
   .log-table .log-origin { font-size: 0; }
-  .log-head > span:nth-child(3) { font-size: 0; }
+  .log-head > span:nth-child(2), .log-head > span:nth-child(3) { font-size: 0; }
   .log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-status-w); }
   .log-table .col-method, .log-table .col-ms, .log-table .col-size { display: none; }
   .log-wide, .log-table[data-net="true"] .log-wide { grid-column: span 2; }
@@ -330,8 +330,9 @@ ul.facet-chips { margin: 0; padding: 0; list-style: none; }
 button.chip[data-mode="hide"] { border-style: dashed; }
 .request-pairs { max-height: min(40vh, 320px); overflow: auto; }
 .stack-trace .frame-at { color: var(--accent); font-weight: 600; }
-/* Inside the side panel only the panel scrolls: no box of its own that hides part of a long body. */
-.log-flyout .request-body, .log-flyout .value-tree, .log-flyout .request-pairs, .log-flyout .log-occurrences { max-height: none; overflow: auto; }
+/* In the side panel a body takes the panel's height: its own scroll is what lets a large body draw only the lines in view. Small blocks just grow with the panel. */
+.log-flyout .request-body, .log-flyout .value-tree { max-height: max(320px, calc(100vh - 220px)); }
+.log-flyout .request-pairs, .log-flyout .log-occurrences { max-height: none; overflow: auto; }
 .store-state-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .store-raw { margin: 0; white-space: pre-wrap; word-break: break-word; font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
 
