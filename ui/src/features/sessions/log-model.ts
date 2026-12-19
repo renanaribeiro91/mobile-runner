@@ -13,7 +13,8 @@ export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 export const levels: readonly [Level, string, readonly string[]][] = [['error', 'Erros', ['error', 'fatal']], ['warn', 'Avisos', ['warn']], ['info', 'Info', ['info']], ['debug', 'Depuração', ['debug', 'trace']]];
 export const levelOf = (log: LogEvent): Level => levels.find(([, , members]) => members.includes(log.severity))![0];
 
-export const tidy = (message: string) => message.replace(/\S*\/deps\/[0-9a-f]{64}\/node_modules\//g, 'node_modules/');
+// Tried only where a word starts: from every position, a long line without spaces (JSON, tokens) costs quadratic time and froze the list.
+export const tidy = (message: string) => message.replace(/(?<!\S)\S*\/deps\/[0-9a-f]{64}\/node_modules\//g, 'node_modules/');
 
 const ansi = /\u001b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\))/g;
 export const plain = (message: string) => tidy(message).replace(ansi, '').replace(/\r\n?/g, '\n');

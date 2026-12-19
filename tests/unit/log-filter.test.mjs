@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipCounts, httpParts, passesFilter } from '../../ui/src/features/sessions/log-model.ts';
+import { chipCounts, httpParts, passesFilter, tidy } from '../../ui/src/features/sessions/log-model.ts';
 
 const log = (channel, severity, message, code) => ({ sessionId: 's', ts: '2026-01-01T00:00:00Z', channel, severity, message, ...(code ? { code } : {}) });
 const events = [log('console', 'error', 'falha ao salvar'), log('http', 'error', 'GET 500 /salvar'), log('console', 'info', 'salvo'), log('runner', 'warn', 'falha ao abrir'), log('build', 'info', 'compilou')];
@@ -79,4 +79,12 @@ test('as chamadas de plugin que a ponte do Capacitor escreve no console ficam oc
   assert.equal(rows.filter(item => passesFilter(item, { ...base, origins: new Set(['console']) })).length, 6);
   assert.deepEqual(rows.filter(item => passesFilter(item, { ...base, needle: 'firebase' })).map(item => item.ts), ['3']);
   assert.equal(chipCounts(rows, base).origins.console, 6);
+});
+
+test('linha longa sem espaço não trava a lista e o caminho de dependência continua encurtado', () => {
+  const hash = 'f'.repeat(64);
+  assert.equal(tidy(`em /u/.mobile-runner/deps/${hash}/node_modules/pkg/i.js:3`), 'em node_modules/pkg/i.js:3');
+  const started = performance.now();
+  tidy('{"token":"' + 'a'.repeat(200000) + '"}');
+  assert.ok(performance.now() - started < 50);
 });
