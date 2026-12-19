@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.74 — 2026-12-19
+
+### Correções
+- Logs: rolar a lista não trava mais o Runner com linhas longas (JSON, tokens); a rolagem fica fluida mesmo em sessões paradas.
+
 ## v0.1.73 — 2026-12-19
 
 ### Correções
