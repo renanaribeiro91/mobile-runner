@@ -59,6 +59,8 @@ import { isPackagedPhone, rememberPackagedPhone } from '../infrastructure/packag
 import { createPhaseClock } from './phase-clock.mjs';
 import { dropInstalledApp, forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../infrastructure/installed-apps.mjs';
 import { startDnsFallback } from '../infrastructure/network/dns-fallback.mjs';
+import { startHostRoute } from '../infrastructure/network/host-route.mjs';
+import { interceptHosts } from '../infrastructure/observation/host-intercept.mjs';
 import { endpointFor } from '../domain/network-endpoint.mjs';
 import { createBuildCache, nativeBuildKey } from '../infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../infrastructure/artifacts/native-inputs.mjs';
@@ -276,7 +278,7 @@ export function createSessionCoordinator({
   materializer = materializeConfig, runProfileResolver = resolveRunProfile,
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
-  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
+  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
   devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
@@ -568,6 +570,35 @@ export function createSessionCoordinator({
     for (const proxy of proxies) await proxy?.stop().catch(() => {});
   }
 
+  /**
+   * A Simulator asks this Mac's DNS, which no per-device setting changes. Its WebView's own Web Inspector intercepts only the requests to a name that DNS does not know
+   * and sends them to the session's loopback route, which fetches them from the public address: nothing changes on the Mac or in the app, and every other request goes straight.
+   */
+  async function routeUnresolved(entry, host) {
+    const device = entry.state.device;
+    if (entry.state.platform !== 'ios' || !device?.id || isPhysicalIos(device.id) || !entry.appObserver?.page?.()) return false;
+    entry.hostRoute ??= startRoute().catch(() => null);
+    const route = await entry.hostRoute;
+    if (!route) return false;
+    route.add(host);
+    // Interception belongs to the page's target: armed again on every page the app opens and on every new inspector connection.
+    const arm = async () => {
+      const channel = entry.appObserver?.page?.();
+      if (!channel) return;
+      const subscribed = entry.interceptChannel === channel;
+      entry.interceptChannel = channel;
+      await interceptHosts(channel, route, { subscribed });
+    };
+    if (!entry.interceptWatcher) {
+      entry.interceptWatcher = attached => { if (attached) void arm().catch(() => {}); };
+      (entry.pageWatchers ??= new Set()).add(entry.interceptWatcher);
+    }
+    await arm();
+    await runnerNote(entry, 'info', 'APP_HOST_ROUTED', `A DNS desta rede não conhece ${host}, que existe na internet: o Runner passou a buscá-lo pelo endereço público e recarregou o app.`);
+    await entry.appObserver?.page?.()?.command('Page.reload', {}).catch(() => {});
+    return true;
+  }
+
   // An emulator the Runner boots asks only this local DNS (the emulator ignores any server after the first); it lives while the Runner is open.
   let dnsFallback = null;
   async function emulatorDns(intent) {
@@ -625,6 +656,9 @@ export function createSessionCoordinator({
     clearInterval(entry.firstScreenTimer);
     clearTimeout(entry.pageLostTimer); entry.pageLostTimer = null;
     const observer = entry.appObserver; entry.appObserver = null; await observer?.stop().catch(() => {});
+    const route = entry.hostRoute; entry.hostRoute = null; entry.interceptChannel = null;
+    if (entry.interceptWatcher) { entry.pageWatchers?.delete(entry.interceptWatcher); entry.interceptWatcher = null; }
+    await route?.then(open => open?.stop()).catch(() => {});
     entry.appMonitor?.stop(); entry.appMonitor = null;
     await closeRoutes(entry);
     if (entry.live) { const live = entry.live; entry.live = null; await live.stop().catch(() => {}); }
@@ -1580,6 +1614,7 @@ export function createSessionCoordinator({
       const warning = await dnsFailureWarning(event).catch(() => null);
       if (!warning) return;
       entry.dnsWarned.add(hostname);
+      if (await routeUnresolved(entry, hostname).catch(() => false)) return;
       await entry.observeStore.append({ channel: 'runner', severity: 'warn', code: 'APP_HOST_UNRESOLVED', message: warning.message, ts: new Date().toISOString() }).catch(() => {});
     }));
   }

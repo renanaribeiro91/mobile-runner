@@ -100,7 +100,7 @@ Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta s
 
 Estas situações aparecem com a VPN ligada. O Runner trata cada uma, e você não faz nada.
 
-- O DNS da VPN diz que um nome público não existe, porque ele só conhece os nomes da empresa. Nesse caso o Runner pergunta a um DNS público. Isso vale para a janela do navegador do Runner e para o emulador que o Runner liga, que usa um DNS local do Runner. Um DNS que só demora para responder não é contornado.
+- O DNS da VPN diz que um nome público não existe, porque ele só conhece os nomes da empresa. Nesse caso o Runner pergunta a um DNS público, por HTTPS quando a VPN bloqueia os outros caminhos. Isso vale para a janela do navegador do Runner, para o emulador que o Runner liga (ele usa um DNS local do Runner) e para o Simulador do iPhone: lá, só as requisições daquele nome passam por uma rota do Runner no próprio Mac, sem senha e sem mudar nada no Mac nem no app. Um DNS que só demora para responder não é contornado.
 - O Android deixa o emulador sem internet quando a VPN bloqueia o teste dele. Nos emuladores que o Runner criou, ele refaz o teste por um caminho que a VPN deixa passar.
 - O computador usa um proxy, um intermediário que a empresa exige para sair para a internet. O Runner lê o proxy das Configurações de Rede e o entrega ao npm e ao Gradle, as ferramentas que baixam pacotes.
 
