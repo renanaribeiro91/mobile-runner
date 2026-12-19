@@ -148,7 +148,8 @@ test('Logs: a requisição mostra status, método, URL, tempo, tamanho e servido
     await expect(panel(page).locator('dt').filter({ hasText: /^(Status|Método|URL|Tempo|Tamanho|Servidor)$/ })).toHaveText(['Status', 'Método', 'URL', 'Tempo', 'Tamanho', 'Servidor']);
     await expect(panel(page).getByText('api.exemplo.com', { exact: true })).toBeVisible();
     await expect(panel(page).locator('details', { hasText: 'Cabeçalhos da resposta' })).toBeVisible();
-    await panel(page).getByRole('button', { name: 'Copiar cURL' }).click();
+    await panel(page).locator('[aria-haspopup="menu"]').click();
+    await panel(page).getByRole('menuitem', { name: 'Copiar cURL', exact: true }).click();
     await expect.poll(() => runner.app.evaluate(({ clipboard }) => clipboard.readText())).toContain("curl 'https://api.exemplo.com/api/itens?pagina=2'");
   } finally { await runner.close(); }
 });
@@ -367,18 +368,19 @@ test('Logs: "Mostrar só isso" e "Esconder isso" viram chips que se removem; o p
   } finally { await runner.close(); }
 });
 
-test('Logs: o menu "Copiar como" se opera pelo teclado e diz "Copiado"', async () => {
+test('Logs: o menu "Copiar" se opera pelo teclado e diz "Copiado"', async () => {
   const runner = await start({ sessions: [android] });
   const { page } = runner;
   try {
     await row(page, '/api/itens').click();
-    await expect(page.getByRole('button', { name: 'Copiar cURL' })).toBeEnabled();
     const trigger = panel(page).locator('[aria-haspopup="menu"]');
+    await expect(trigger).toHaveText('Copiar');
     await trigger.focus(); await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu', { name: 'Copiar como' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Copiar como fetch' })).toBeFocused();
+    await expect(page.getByRole('menu', { name: 'Copiar' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Copiar cURL', exact: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: 'Copiar cURL (Windows)' })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: 'Copiar como fetch' })).toBeFocused();
+    await expect(page.getByRole('menuitem', { name: /Windows/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
     await expect(trigger).toBeFocused();

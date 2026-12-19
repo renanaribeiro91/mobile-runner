@@ -331,3 +331,6 @@ ul.facet-chips { margin: 0; padding: 0; list-style: none; }
 button.chip[data-mode="hide"] { border-style: dashed; }
 .request-pairs { max-height: min(40vh, 320px); overflow: auto; }
 .stack-trace .frame-at { color: var(--accent); font-weight: 600; }
+.log-flyout .request-body, .log-flyout .request-detail .value-tree, .log-flyout .request-pairs { max-height: max(320px, calc(100vh - 280px)); }
+.store-state-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.store-raw { margin: 0; white-space: pre-wrap; word-break: break-word; font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }

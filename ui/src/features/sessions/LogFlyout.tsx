@@ -32,7 +32,7 @@ export function Field({ label, value, onFail, facet, children }: { label: string
   </div>;
 }
 
-/** What copies the whole event (or the request as a command): text buttons at the end of the detail, "Copiado" on the one just used; `menu` is the "Copiar como" list that opens in place, with the arrows, Home, End and Esc. */
+/** What copies the whole event (or the request as a command): text buttons at the end of the detail, "Copiado" on the one just used; `menu` is the "Copiar" list that opens in place, with the arrows, Home, End and Esc. */
 function Footer({ actions, menu = [], onFail }: { actions: CopyAction[]; menu?: CopyAction[]; onFail: () => void }) {
   const [done, setDone] = useState('');
   const [open, setOpen] = useState(false);
@@ -53,8 +53,8 @@ function Footer({ actions, menu = [], onFail }: { actions: CopyAction[]; menu?: 
     {actions.map(action => <button key={action.id} type="button" className="ghost" disabled={action.text === null} onClick={() => copy(action)}>
       {done === action.id ? <Check size={14} aria-hidden={true} /> : <action.Icon size={14} aria-hidden={true} />}{done === action.id ? 'Copiado' : action.label}</button>)}
     {menu.length > 0 && <button ref={trigger} type="button" className="ghost" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(current => !current)}>
-      {menuDone ? <Check size={14} aria-hidden={true} /> : <Copy size={14} aria-hidden={true} />}{menuDone ? 'Copiado' : 'Copiar como'}<ChevronDown size={14} aria-hidden={true} /></button>}
-    {open && <div ref={list} role="menu" aria-label="Copiar como" className="log-copy-menu" onKeyDown={navigate}>
+      {menuDone ? <Check size={14} aria-hidden={true} /> : <Copy size={14} aria-hidden={true} />}{menuDone ? 'Copiado' : 'Copiar'}<ChevronDown size={14} aria-hidden={true} /></button>}
+    {open && <div ref={list} role="menu" aria-label="Copiar" className="log-copy-menu" onKeyDown={navigate}>
       {menu.map(item => <button key={item.id} type="button" role="menuitem" className="ghost" disabled={item.text === null} onClick={() => { copy(item); setOpen(false); trigger.current?.focus(); }}><item.Icon size={14} aria-hidden={true} />{item.label}</button>)}
     </div>}
     <span className="sr-only" role="status">{done ? 'Copiado' : ''}</span>

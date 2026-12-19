@@ -25,6 +25,7 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
   const [detail, setDetail] = useState<Snapshot | null>(null);
   const [detailProblem, setDetailProblem] = useState<TabProblem | null>(null);
   const [detailTries, setDetailTries] = useState(0);
+  const [raw, setRaw] = useState(false);
 
   const last = useRef(0);
   const read = useCallback(() => window.runner.invoke('inspector.store', { sessionId, since: last.current }).then(value => {
@@ -70,8 +71,12 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
         <h3>O que mudou</h3>
         {detail.diff?.length ? <ul className="store-diff">{detail.diff.map(item => <li key={item.path} data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed' ? <><DataTree value={item.before} /><span className="store-arrow" aria-label="virou">→</span><DataTree value={item.after} /></> : item.kind === 'added' ? <><span className="store-kind">adicionado</span><DataTree value={item.after} /></> : <span className="store-kind">removido</span>}</li>)}</ul>
           : <p className="hint">Esta ação não mudou o estado.</p>}
-        <h3>Estado depois da ação</h3>
-        <div className="store-json"><DataTree value={detail.state} /></div>
+        <div className="store-state-head"><h3>Estado depois da ação</h3>
+          <fieldset className="segmented"><legend className="sr-only">Formato do estado</legend>
+            <button type="button" className="segment" aria-pressed={!raw} onClick={() => setRaw(false)}>Formatado</button>
+            <button type="button" className="segment" aria-pressed={raw} onClick={() => setRaw(true)}>Original</button>
+          </fieldset></div>
+        <div className="store-json">{raw ? <pre className="store-raw">{JSON.stringify(detail.state, null, 2)}</pre> : <DataTree value={detail.state} />}</div>
       </>}
     </div>
   </div>;

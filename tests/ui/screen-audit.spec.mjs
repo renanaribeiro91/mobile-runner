@@ -29,7 +29,7 @@ test('Store: depois que o app recarrega a lista recomeça; com outra página na 
       window.__calls[channel] = (window.__calls[channel] ?? 0) + 1;
       if (channel === 'session.list') return ids.map(id => ({ id, createdAt: new Date().toISOString(), repositoryId: 'app', stage: 'dsv', platform: 'web', state: 'APP_READY', status: 'APP_READY', serverUrl: 'http://127.0.0.1:4200', port: 4200 }));
       if (channel === 'catalog.list') return [repository];
-      if (channel === 'inspector.store') return { available: true, instances: 1, last: window.__store.last, actions: window.__store.actions.filter(item => item.n > (payload.since ?? 0)) };
+      if (channel === 'inspector.store') return { available: true, instances: 1, last: window.__store.last, actions: window.__store.actions.filter(item => item.n > (payload.since ?? 0)), ...(payload.state ? { state: { carrinho: { itens: 2 } }, diff: [] } : {}) };
       if (channel === 'inspector.performance') return { at: new Date().toISOString(), collected: false, heapUsedBytes: 4194304, domNodes: 10, eventListeners: 1, scriptSeconds: 0.01, layoutSeconds: 0.01 };
       return [];
     } };
@@ -41,6 +41,10 @@ test('Store: depois que o app recarrega a lista recomeça; com outra página na 
     const actions = page.getByRole('list', { name: 'Ações do store' });
     await expect(actions.getByRole('button')).toHaveCount(3);
     await actions.getByRole('button', { name: /A3/ }).click();
+    const format = page.getByRole('group', { name: 'Formato do estado' });
+    await expect(format.getByRole('button', { name: 'Formatado' })).toHaveAttribute('aria-pressed', 'true');
+    await format.getByRole('button', { name: 'Original' }).click();
+    await expect(page.locator('.store-raw')).toHaveText('{\n  "carrinho": {\n    "itens": 2\n  }\n}');
     await page.evaluate(() => { const entry = (n, type) => ({ n, type: 'ACTION', t: Date.now(), action: { type } }); window.__store = { last: 2, actions: [entry(1, 'B1'), entry(2, 'B2')] }; });
     await expect(actions.getByRole('button')).toHaveText([/B1/, /B2/], { timeout: 8000 });
     await expect(page.getByText('Escolha uma ação para ver o estado depois dela')).toBeVisible();

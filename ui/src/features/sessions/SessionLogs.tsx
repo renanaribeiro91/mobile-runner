@@ -10,6 +10,7 @@ import { RequestDetail, requestAsText, requestCopyText, responseCopyText, type D
 import type { CopyAction } from './CopyActions';
 import { Field, LogFlyout } from './LogFlyout';
 import { curlCommand, curlWindows, fetchCode } from './curl';
+import { hostIsWindows } from '../platform-labels';
 import { watchLogs } from './watch-logs';
 import { SavedNotice, saveFile, useSaved } from './saved-file';
 import { StackTrace, ValueTree, argsAsJson, detailAsText } from './ValueTree';
@@ -321,15 +322,15 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const chip = (group: 'level' | 'origin', id: string, text: string, count: number, on: boolean) =>
     <button key={id} type="button" className="chip" aria-pressed={on} onClick={() => (group === 'level' ? setLevelSel : setOriginSel)(current => toggle(current, id))}>{group === 'level' ? <LevelMark level={id} /> : <OriginIcon origin={id} />}{text}<span className="count">{count}</span></button>;
 
-  /** The buttons at the end of the detail: a request is copied as a command (cURL here, the other forms in the "Copiar como" list); an event as its message, with its stack, as the object and as all of it. */
+  /** The buttons at the end of the detail: a request lists every form in one "Copiar" menu (cURL in the form of this computer's shell); an event as its message, with its stack, as the object and as all of it. */
   function actionsOf(members: LogEvent[]): { actions: CopyAction[]; menu?: CopyAction[] } {
     const first = members[0];
     const all: CopyAction = { id: 'line', label: 'Copiar tudo', Icon: Copy, text: () => members.map(lineText).join('\n') + (first.channel === 'http' && loaded ? `\n${requestAsText(loaded)}` : '') };
     if (first.channel === 'http' && first.id) {
       const detail = loaded;
       const of = (build: (value: Detail) => string | null) => detail ? () => build(detail) : null;
-      return { actions: [{ id: 'curl', label: 'Copiar cURL', Icon: Terminal, text: of(curlCommand) }],
-        menu: [{ id: 'fetch', label: 'Copiar como fetch', Icon: Braces, text: of(fetchCode) }, { id: 'curl-windows', label: 'Copiar cURL (Windows)', Icon: Terminal, text: of(curlWindows) },
+      return { actions: [],
+        menu: [{ id: 'curl', label: 'Copiar cURL', Icon: Terminal, text: of(hostIsWindows ? curlWindows : curlCommand) }, { id: 'fetch', label: 'Copiar como fetch', Icon: Braces, text: of(fetchCode) },
           { id: 'url', label: 'Copiar URL', Icon: Link, text: detail?.url ?? null }, { id: 'response', label: 'Copiar resposta', Icon: FileDown, text: of(responseCopyText) },
           { id: 'request', label: 'Copiar requisição', Icon: FileUp, text: of(requestCopyText) }, { id: 'exchange', label: 'Copiar requisição e resposta', Icon: Copy, text: of(requestAsText) }, all] };
     }
