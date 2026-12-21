@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.76 — 2026-12-21
+
+### Correções
+- Logs: objetos que o app registra como texto no console abrem formatados, como árvore, e copiam indentados.
+
 ## v0.1.75 — 2026-12-21
 
 ### Correções
