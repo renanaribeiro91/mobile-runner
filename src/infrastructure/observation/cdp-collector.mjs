@@ -3,6 +3,7 @@
 // collector turns them into the same events (console, exceptions, complete requests) and delivers them in batches,
 // off the page's path. Requests leave complete (address, every header, both bodies) by the owner's decision.
 import { formatConsole } from './console-format.mjs';
+import { OBSERVE_SCRIPT_PATH } from './page-bootstrap.mjs';
 const FLUSH_MS = 500;
 const MAX_BATCH = 200;
 const MAX_QUEUE = MAX_BATCH * 5;
@@ -103,7 +104,8 @@ const nodeText = (node, indent = '') => {
 const showNode = node => typeof node === 'string' ? node : nodeText(node);
 const argsText = nodes => nodes.map(showNode).join(' ');
 const GROUPS = { startGroup: 'start', startGroupCollapsed: 'collapsed', endGroup: 'end' };
-const framesOf = (trace, lineBase = 0) => (trace?.callFrames ?? []).map(frame => ({ function: frame.functionName ?? '', url: frame.url ?? '', line: frame.lineNumber + lineBase, column: frame.columnNumber + lineBase }));
+// The Runner's own console wrapper is never where the app logged: its frame is left out so the stack starts at the app's code.
+const framesOf = (trace, lineBase = 0) => (trace?.callFrames ?? []).filter(frame => !String(frame.url ?? '').endsWith(OBSERVE_SCRIPT_PATH)).map(frame => ({ function: frame.functionName ?? '', url: frame.url ?? '', line: frame.lineNumber + lineBase, column: frame.columnNumber + lineBase }));
 const originOf = (url, line) => url ? ` (${url}${line ? `:${line}` : ''})` : '';
 const noBody = status => [204, 304].includes(status) || (status >= 300 && status < 400);
 

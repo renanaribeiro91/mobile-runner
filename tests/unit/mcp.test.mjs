@@ -699,3 +699,16 @@ test('o MCP vivo passa para a versão nova do Runner sem reiniciar e avisa que a
     await served;
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('session_logs mostra a pilha como o DevTools: só a origem nas linhas comuns, inteira nos erros e com detail', async () => {
+  const stack = [{ function: 'logger', url: 'http://app/main.js', line: 10, column: 5 }, { function: 'runTask', url: 'http://app/polyfills.js', line: 4068, column: 49 }];
+  const logged = [{ id: '0a1b2c3d4-1', ts: '2026-01-01T10:00:00.000Z', channel: 'console', severity: 'info', message: 'Conectado', detail: { stack } },
+    { id: '0a1b2c3d4-2', ts: '2026-01-01T10:00:01.000Z', channel: 'console', severity: 'error', message: 'Falhou', detail: { stack } }];
+  const { text } = await call('session_logs', { session: SESSION }, { 'logs.query': logged });
+  const [info, error] = text.split(/\n(?=0a1b2c3d4-2)/);
+  assert.match(info, /em logger \(http:\/\/app\/main\.js:10:5\)/);
+  assert.doesNotMatch(info, /runTask/);
+  assert.match(error, /em logger[\s\S]*em runTask/);
+  const full = await call('session_logs', { session: SESSION, detail: true }, { 'logs.query': logged });
+  assert.equal(full.text.match(/runTask/g).length, 2);
+});

@@ -68,9 +68,9 @@ const PHRASES = [
   { say: 'um resumo da sessão do pagamentos', sessions: [web, pag], tool: 'session_summary', channel: 'logs.summary', has: { sessionId: PAG } },
   { say: 'what errors did the app log', sessions: [mob], tool: 'session_logs', channel: 'logs.query', has: { sessionId: MOB } },
 
-  { say: 'toca em Entrar', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { sessionId: MOB, action: 'tap', ref: 'e12' } },
-  { say: 'digita ana@x.com no campo Email', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { sessionId: MOB, action: 'type', text: 'ana@x.com', ref: 'e13' } },
-  { say: 'clica no botão Entrar', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { action: 'tap', ref: 'e12' } },
+  { say: 'toca em Entrar', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { sessionId: MOB, action: 'tap', target: 'Entrar' } },
+  { say: 'digita ana@x.com no campo Email', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { sessionId: MOB, action: 'type', text: 'ana@x.com', target: 'Email' } },
+  { say: 'clica no botão Entrar', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { action: 'tap', target: 'Entrar' } },
   { say: 'rola pra baixo', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { action: 'scroll', direction: 'down' } },
   { say: 'o que tem na tela do android', sessions: [web, mob], tool: 'device_observe', channel: 'device.observe', has: { sessionId: MOB } },
   { say: 'aperta voltar', sessions: [mob], tool: 'device_act', channel: 'device.act', has: { action: 'press', key: 'back' } },

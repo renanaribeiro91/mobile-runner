@@ -123,8 +123,8 @@ test('runner_ask: os pedidos de exemplo chegam ao canal certo com os parâmetros
 
   const tap = runner({ sessions: [live(LOJA, 'loja-app')] });
   const tapped = await ask('toca em Entrar', tap);
-  assert.deepEqual(tap.channelCalls('device.observe')[0], { sessionId: LOJA, format: 'json', query: { text: 'Entrar' } });
-  assert.deepEqual(tap.channelCalls('device.act')[0], { sessionId: LOJA, action: 'tap', ref: 'e12', obs: 4 });
+  assert.deepEqual(tap.channelCalls('device.act')[0], { sessionId: LOJA, action: 'tap', target: 'Entrar' });
+  assert.equal(tap.channelCalls('device.observe').length, 0, 'o elemento é achado na leitura da própria ação, sem observar antes');
   assert.match(tapped.text, /Toquei/);
 
   const offline = runner({ sessions: [live(LOJA, 'loja-app')] });

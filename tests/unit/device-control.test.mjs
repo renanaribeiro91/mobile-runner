@@ -353,3 +353,49 @@ test('esperar respeita o prazo mesmo quando uma leitura da tela demora: responde
   assert.deepEqual([late.ok, late.motivo], [false, 'TIMEOUT']);
   assert.ok(Date.now() - started < 1000, `respondeu em ${Date.now() - started} ms`);
 });
+
+test('agir pelo nome acha o elemento na leitura da própria ação; nome que não existe ou se repete devolve as opções sem tocar em nada', async () => {
+  let reads = 0;
+  const web = fakeAdapter(() => [...login(), node('3', 'button', 'Entrar com Google', rect(10, 300))]);
+  const observe = web.observe; web.observe = async options => { reads++; return observe(options); };
+  const control = createDeviceControl({ web, sleep: noSleep });
+  const done = await control.send('tap', { target: 'entrar' });
+  assert.equal(done.ok, true);
+  assert.deepEqual(web.calls.map(([op, key]) => [op, key]), [['tap', '1']], 'o nome exato vence o que só contém o texto');
+  assert.equal(reads, 2, 'uma leitura antes (que também acha o elemento) e uma depois');
+  assert.equal((await control.send('tap', { target: 'com Google' })).ok, true, 'um só contém o texto: é ele');
+  const unknown = await control.send('tap', { target: 'Sair' });
+  assert.deepEqual([unknown.ok, unknown.ask, unknown.options], [false, 'NOT_FOUND', []]);
+  web.scene = () => [node('1', 'button', 'Salvar', rect(10, 100)), node('2', 'button', 'Salvar', rect(10, 200))];
+  const twice = await control.send('tap', { target: 'Salvar' });
+  assert.equal(twice.ask, 'AMBIGUOUS');
+  assert.equal(twice.options.length, 2);
+  assert.equal(web.calls.length, 2, 'nada foi tocado quando não deu para saber qual');
+});
+
+test('digitar e limpar não leem a tela antes e depois: o campo sempre muda e o resultado não depende disso', async () => {
+  let reads = 0;
+  const web = fakeAdapter(login, { clear: async () => {} });
+  const observe = web.observe; web.observe = async options => { reads++; return observe(options); };
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  reads = 0;
+  await control.send('type', { text: 'ana' });
+  await control.send('type', { ref: 'e2', text: 'ana' });
+  await control.send('clear', { ref: 'e2' });
+  assert.equal(reads, 0);
+  await control.send('tap', { ref: 'e1' });
+  assert.equal(reads, 2, 'tocar ainda diz se a tela mudou');
+});
+
+test('esperar olha de novo logo e só espaça enquanto a tela não muda; a tela parada é julgada no ritmo pedido', async () => {
+  let t = 0; const pauses = [];
+  const web = fakeAdapter(() => [node('9', 'text', 'Carregando', rect(0, 100))]);
+  const control = createDeviceControl({ web, now: () => t, sleep: async ms => { pauses.push(ms); t += ms; } });
+  await control.wait({ for: { text: 'nunca' }, timeoutMs: 2000, intervalMs: 500 });
+  assert.deepEqual(pauses.slice(0, 4), [100, 200, 400, 500]);
+  pauses.length = 0;
+  web.scene = () => [node('1', 'button', 'Pronto', rect(0, 100))];
+  await control.wait({ for: { idle: true }, timeoutMs: 2000, intervalMs: 500 });
+  assert.ok(pauses.every(ms => ms === 500), `idle no ritmo pedido: ${pauses}`);
+});

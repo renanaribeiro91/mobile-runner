@@ -17,6 +17,7 @@ const SIGNATURE_SCOPE = { scope: 'viewport' };
 // A touch lands at the centre of its element: when the on-screen keyboard is drawn over that point the touch would press a key instead.
 const TOUCHES = new Set(['tap', 'long_press', 'type', 'clear']);
 const KEYBOARD_SETTLE_MS = 500;
+const FIRST_LOOK_MS = 100;
 const INERT_ROLES = new Set(['img', 'heading', 'text']);
 const centreOf = (/** @type {{ x: number, y: number, w: number, h: number }} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 const within = (/** @type {{ x: number, y: number }} */ point, /** @type {{ x: number, y: number, w: number, h: number }} */ rect) => point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
@@ -145,6 +146,15 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     return entry;
   }
 
+  /** The one element whose name is the text (else the one that contains it), with refs given as an observation would; otherwise what to ask, with the options. */
+  function byName(/** @type {any} */ seen, /** @type {string} */ text) {
+    const found = filterNodes(assignRefs(table, seen.nodes), { text }).filter(node => node.ref);
+    const exact = found.filter(node => String(node.name ?? node.value ?? '').toLowerCase() === text.toLowerCase());
+    const chosen = exact.length === 1 ? exact : found;
+    if (chosen.length === 1) return resolveRef(table, chosen[0].ref);
+    return { ask: chosen.length ? 'AMBIGUOUS' : 'NOT_FOUND', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}"` })) };
+  }
+
   async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by, /** @type {any} */ failure) {
     if (!log || !CHANGING.has(op) || by === 'person') return;
     const target = entry ? { ref: entry.ref, ...(entry.role ? { role: entry.role } : {}), ...(entry.name ? { label: entry.name } : {}), rect: entry.rect } : undefined;
@@ -206,20 +216,27 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   /** `by` is who asks: what the agent does is told in the session's activity, what the person does on the screen is not. */
   function send(/** @type {string} */ op, /** @type {any} */ args = {}, { by = 'agent' } = {}) {
     return (by === 'person' ? enqueuePerson : enqueue)(async () => {
-      const entry = entryOf(args);
+      // An element named by its text is found on the reading the action makes anyway: no separate observation first.
+      const named = args.target !== undefined && args.ref === undefined && args.at === undefined;
+      const seen = named ? await glance() : undefined;
+      const entry = named ? byName(seen, args.target) : entryOf(args);
+      if (entry && 'ask' in entry) return { ok: false, ...entry, obs: table.obs };
       if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
       const toEntry = typeof args.to === 'string' ? entryOf({ ref: args.to }) : undefined;
       const adapter = route(op, entry);
       const started = now();
       const words = { direction: args.direction, key: args.key, url: args.url, at: !entry };
       try {
-        const before = args.check === false ? undefined : await glance().catch(() => undefined);
-        let extra = {};
         // The page scrolls an element into view itself; only a device screen has a keyboard that can cover it.
-        const target = entry && TOUCHES.has(op) && !entry.state?.focused && adapter !== web ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
+        const reach = entry && TOUCHES.has(op) && !entry.state?.focused && adapter !== web;
+        // Typing always changes the field, so text ops skip the before/after readings that only say whether the screen changed.
+        const watch = args.check !== false && !TEXT_OPS.has(op);
+        const before = seen ?? (watch || reach ? await glance().catch(() => undefined) : undefined);
+        let extra = {};
+        const target = reach ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
         else await adapter[op](target, { ...args, toEntry });
-        const after = before && await glance().catch(() => undefined);
+        const after = watch && before && await glance().catch(() => undefined);
         await record(op, args, entry, true, started, by);
         return { ok: true, resumo: activityText(op, entry, words), ...(after && (after.signature !== before?.signature || !TEXT_OPS.has(op)) ? { mudou: after.signature !== before?.signature } : {}), obs: table.obs, ...extra };
       } catch (error) {
@@ -261,7 +278,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
       const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
         (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous, last = '';
+      let previous, previousLook, last = '', pause = 0;
       const late = Symbol('late');
       for (;;) {
         // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
@@ -277,7 +294,11 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         previous = seen.signature;
         last = seen.signature.split('\n').slice(0, 12).join('\n');
         if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: last };
-        await sleep(intervalMs);
+        // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
+        const changed = seen.signature !== previousLook;
+        previousLook = seen.signature;
+        pause = want.idle ? intervalMs : changed ? Math.min(FIRST_LOOK_MS, intervalMs) : Math.min(pause * 2, intervalMs);
+        await sleep(Math.min(pause, Math.max(0, limit - now())));
       }
     });
   }

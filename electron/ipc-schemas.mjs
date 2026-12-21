@@ -209,7 +209,7 @@ export const controlValidators = {
     text: { type: 'string', minLength: 1, maxLength: 2000 }, direction: { enum: ['up', 'down', 'left', 'right'] }, amount: { type: 'number', minimum: 0, maximum: 1 },
     to: { anyOf: [elementRef, screenPoint] }, key: { enum: ['home', 'back', 'apps', 'enter', 'delete', 'tab', 'escape', 'forward', 'reload'] }, url: { type: 'string', minLength: 1, maxLength: 2048 },
     durationMs: { type: 'integer', minimum: 50, maximum: 5000 }, path: { type: 'array', minItems: 2, maxItems: 64, items: { type: 'object', required: ['x', 'y', 't'], additionalProperties: false, properties: { x: pixel, y: pixel, t: { type: 'integer', minimum: 0, maximum: 5000 } } } }, until: { type: 'object', required: ['text'], additionalProperties: false, properties: { text: { type: 'string', minLength: 1, maxLength: 200 }, gone: { type: 'boolean' } } },
-    maxScrolls: { type: 'integer', minimum: 1, maximum: 30 }, confirm: { type: 'string', maxLength: 100 }, check: { type: 'boolean' } } }),
+    maxScrolls: { type: 'integer', minimum: 1, maximum: 30 }, confirm: { type: 'string', maxLength: 100 }, check: { type: 'boolean' }, target: { type: 'string', minLength: 1, maxLength: 200 } } }),
   'device.operate': ajv.compile({ type: 'object', required: ['sessionId', 'kind', 'op'], additionalProperties: false, properties: { sessionId, kind: { enum: ['app', ...ENVIRONMENT_KINDS] },
     op: { type: 'string', pattern: '^[a-z_]{2,20}$' }, params: { type: 'object' }, confirm: { type: 'string', maxLength: 100 } } }),
   'device.wait': ajv.compile({ type: 'object', required: ['sessionId', 'for'], additionalProperties: false, properties: { sessionId,

@@ -231,3 +231,13 @@ test('sem eventos nenhum timer fica acordando; com eventos, a entrega sai sozinh
     collector.close();
   } finally { globalThis.setInterval = realSetInterval; }
 });
+
+test('a pilha começa no código do app: o envoltório de console do Runner não entra nem vira a origem da linha', async () => {
+  const { collector, settle, close } = setup({});
+  collector.onMessage('Runtime.consoleAPICalled', { type: 'warn', args: [{ type: 'string', value: 'aviso' }],
+    stackTrace: { callFrames: [{ functionName: '', url: 'http://192.168.0.4:4200/__runner/observe.js', lineNumber: 171, columnNumber: 33 }, { functionName: 'logger', url: 'http://app/main.js', lineNumber: 9, columnNumber: 4 }] } });
+  const [event] = await settle();
+  assert.deepEqual(event.stack, [{ function: 'logger', url: 'http://app/main.js', line: 10, column: 5 }]);
+  assert.deepEqual([event.url, event.line], ['http://app/main.js', 10]);
+  close();
+});

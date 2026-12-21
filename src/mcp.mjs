@@ -158,7 +158,8 @@ function buildIntent(args) {
 }
 
 /** @param {any} detail */
-const originLines = detail => (detail?.stack?.length ? detail.stack.map(frame => `${frame.function || '(anônima)'} (${frame.url}:${frame.line}:${frame.column})`) : detail?.url ? [`${detail.url}:${detail.line ?? ''}`] : []).map(item => `\n    em ${item}`).join('');
+// Like DevTools: where the line came from; the whole stack only for errors or when the objects are asked for (the session keeps it whole).
+const originLines = (detail, whole = true) => (detail?.stack?.length ? (whole ? detail.stack : detail.stack.slice(0, 1)).map(frame => `${frame.function || '(anônima)'} (${frame.url}:${frame.line}:${frame.column})`) : detail?.url ? [`${detail.url}:${detail.line ?? ''}`] : []).map(item => `\n    em ${item}`).join('');
 /** @param {number} bytes */
 const sizeText = bytes => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : bytes < 1073741824 ? `${(bytes / 1048576).toFixed(1)} MB` : `${(bytes / 1073741824).toFixed(1)} GB`;
 /** A value the page logged, as plain JSON: the collector's tagged nodes become objects, arrays and text for what has no JSON form. @param {any} node @returns {any} */
@@ -178,7 +179,7 @@ const objectText = value => {
 };
 /** A console line inside groups starts with their titles; the line that opens a group says so. @param {any} detail */
 const groupMark = detail => detail?.group ? (detail.group.start ? '[grupo] ' : `[${detail.group.path.join(' › ')}] `) : '';
-const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${groupMark(event.detail)}${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail)}`
+const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${groupMark(event.detail)}${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail, full || ['error', 'fatal'].includes(event.severity))}`
   + (full && event.detail?.args?.length ? event.detail.args.map((/** @type {any} */ node, at) => `\n    objeto ${at + 1}: ${objectText(plainValue(node))}`).join('') : '');
 /** @param {Record<string, string>} headers */
 const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';
@@ -444,7 +445,7 @@ const definitions = [
     } },
   { name: 'session_logs', sessionPools: LIVE_THEN_ENDED, annotations: hints('Logs da sessão', true), description: 'Eventos de log da sessão, um por linha: "id hora origem nível mensagem". Requisições aparecem como "GET 200 /caminho?query · 120 ms · servidor · tamanho"; use session_request com o id para ver cabeçalhos e corpos. Passe since com o último id para ler só o que veio depois; since e until delimitam um período. Com detail, os objetos do console vêm inteiros sob a linha. Veja se o app recarregou com search "carregou" na origem runner.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), say: string('O pedido nas palavras da pessoa: "o que deu erro", "as chamadas que falharam", "os avisos", "o log nativo"; os filtros abaixo, se vierem, valem por cima.'), ...logFilters,
-      detail: { type: 'boolean', description: 'Inclui, sob cada linha do console, os objetos completos que o app registrou (a pilha já vem sempre).' },
+      detail: { type: 'boolean', description: 'Inclui, sob cada linha do console, os objetos completos que o app registrou e a pilha inteira (erros já trazem a pilha; as outras linhas trazem só a origem).' },
       limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Quantidade de eventos (padrão 50). Com since, os mais antigos depois dele; sem, os mais recentes.' } }, required: ['session'], additionalProperties: false },
     async run(args, call) {
       const heard = args.say === undefined ? { filters: {} } : interpretLogs(args.say);
@@ -522,20 +523,11 @@ const definitions = [
       durationMs: { type: 'integer', minimum: 50, maximum: 5000 }, until: { type: 'object', required: ['text'], properties: { text: string('Texto a achar.'), gone: { type: 'boolean', description: 'Rola até o texto sumir.' } }, additionalProperties: false },
       maxScrolls: { type: 'integer', minimum: 1, maximum: 30 }, confirm: string('Código de aprovação de uma ação que apaga dados.'), target: string('Texto do elemento, no lugar de ref: o Runner lê a tela e acha o elemento pelo nome. Se mais de um combinar, pergunta qual.') }, required: ['session', 'action'], additionalProperties: false },
     async run(args, call) {
-      const { session, target, ...rest } = args;
-      if (target !== undefined && rest.ref === undefined && rest.at === undefined) {
-        const seen = await call('device.observe', { sessionId: session, format: 'json', query: { text: target } });
-        const nodes = (seen.nodes ?? []).filter((/** @type {any} */ node) => node.ref);
-        const exact = nodes.filter((/** @type {any} */ node) => String(node.name ?? node.value ?? '').toLowerCase() === target.toLowerCase());
-        const found = exact.length === 1 ? exact : nodes;
-        if (found.length !== 1) {
-          const options = found.map((/** @type {any} */ node) => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}"` }));
-          return found.length ? { ...text(`"${target}" aparece em mais de um elemento: ${optionList(options)}. Qual deles? Chame de novo com ref.`), ask: { field: 'ref', options } } : text(`Não achei "${target}" na tela. Leia a tela com device_observe e veja o nome do elemento.`);
-        }
-        rest.ref = found[0].ref;
-        rest.obs = seen.obs;
-      }
-      return text(actText(await call('device.act', { sessionId: session, ...compact(rest) })));
+      const { session, ...rest } = args;
+      const done = await call('device.act', { sessionId: session, ...compact(rest) });
+      if (done.ask === 'AMBIGUOUS') return { ...text(`"${rest.target}" aparece em mais de um elemento: ${optionList(done.options)}. Qual deles? Chame de novo com ref e obs ${done.obs}.`), ask: { field: 'ref', options: done.options } };
+      if (done.ask === 'NOT_FOUND') return text(`Não achei "${rest.target}" na tela. Leia a tela com device_observe e veja o nome do elemento.`);
+      return text(actText(done));
     } },
   { name: 'device_app', annotations: hints('Ciclo de vida do app', false, true, false), description: 'Ciclo de vida do app na sessão: launch, terminate, relaunch (fecha e abre de novo: recria a tela do app quando a página parou), install (.apk no Android, .app no Simulador do iOS, .ipa ou .app no iPhone), uninstall, clear_data, state, list, open_url. Sem app, vale o app da sessão. uninstall e clear_data apagam dados: a primeira chamada devolve CONFIRMATION_REQUIRED; peça a aprovação da pessoa no Runner e repita com o código em confirm. Veja device_capabilities para o que existe em cada aparelho.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), op: { enum: Object.keys(DEVICE_OPS.app) }, app: DEVICE_OPS.app.launch.props.app, path: DEVICE_OPS.app.install.props.path, url: DEVICE_OPS.app.open_url.props.url,
