@@ -5,10 +5,9 @@ import { activityText, agentLabels, stateLabels, type AgentName, type AgentState
 import { CheckRow } from '../check-row';
 import { Copiloto, type CopilotoState } from './Copiloto';
 import { Skeleton } from '../skeleton';
-import { hostIsMac } from '../platform-labels';
 
-type AccessItem = { id: string; title: string; detail: string; state?: 'ok' | 'missing'; label?: string; action?: string; steps?: string[]; url?: string };
-type AccessGroup = { id: string; name: string; items: AccessItem[] };
+type AccessItem = { id: string; title: string; purpose: string; detail?: string; state?: 'ok' | 'missing'; label?: string; optional?: boolean; action?: string; steps?: string[]; url?: string };
+type AccessGroup = { id: string; name: string; items: AccessItem[]; empty?: { text: string; steps?: string[] } };
 const accessLabels = { ok: 'Liberado', missing: 'Falta liberar' };
 
 const REFRESH_MS = 5000;
@@ -96,7 +95,6 @@ export function Agents() {
     finally { setGranting(''); loadAccess(); }
   }
 
-  const done = (access ?? []).flatMap(group => group.items.filter(entry => entry.state === 'ok').map(entry => entry.title));
   const item = agents?.[0];
   const Icon = item && icons[item.agent];
   const label = item && stateLabels[item.state];
@@ -124,18 +122,22 @@ export function Agents() {
     </div>}
     {access && <div className="agent-access">
       <h2>O que liberar</h2>
-      <p className="hint">Libere uma vez e o agente controla {hostIsMac ? 'navegador, Android e iPhone' : 'navegador e Android'} sem pedir senha a cada sessão.</p>
-      {access.map(group => ({ group, todo: group.items.filter(entry => entry.state !== 'ok') })).filter(({ todo }) => todo.length).map(({ group, todo }) => <section key={group.id} aria-label={group.name}>
+      <p className="hint">O que o agente precisa em cada aparelho para rodar e tocar no app.</p>
+      {access.map(group => <section key={group.id} aria-label={group.name}>
         <h3>{group.name}</h3>
-        <ul className="checks">{todo.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'} title={entry.title}
+        {group.empty && <div className="hint"><p>{group.empty.text}</p>{group.empty.steps && <ol className="access-steps">{group.empty.steps.map(step => <li key={step}>{step}</li>)}</ol>}</div>}
+        {group.items.length > 0 && <ul className="checks">{group.items.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'}
+          title={entry.optional ? `${entry.title} (opcional)` : entry.title}
           action={entry.state === 'missing' && entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
             : entry.url ? <a href={entry.url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Ver como fazer</a> : undefined}>
-          <span>{entry.detail}</span>
-          {grantFailure?.id === entry.id && <span role="alert">{grantFailure.message}</span>}
-          {entry.steps && <ol className="access-steps">{entry.steps.map(step => <li key={step}>{step}</li>)}</ol>}
-        </CheckRow>)}</ul>
+          {entry.state !== 'ok' && <>
+            <span>{entry.purpose}</span>
+            {entry.detail && <span>{entry.detail}</span>}
+            {grantFailure?.id === entry.id && <span role="alert">{grantFailure.message}</span>}
+            {entry.steps && <ol className="access-steps">{entry.steps.map(step => <li key={step}>{step}</li>)}</ol>}
+          </>}
+        </CheckRow>)}</ul>}
       </section>)}
-      {done.length > 0 && <p className="hint" data-testid="access-done">Já liberado: {done.join(', ')}.</p>}
     </div>}
   </section>;
 }

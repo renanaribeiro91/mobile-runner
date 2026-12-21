@@ -52,7 +52,7 @@ const deviceWatch = createDeviceWatch({ adb: adbPath,
   identity: async serial => { const file = await adbPath(); return file ? androidIdentity(await execFileText(file, ['-s', serial, 'shell', ANDROID_IDENTITY_COMMAND], 10_000)) : null; } });
 const agentAccess = createAgentAccess({ watch: deviceWatch, evidence: () => readDeviceEvidence(dataDir),
   signingTeam: async () => process.platform === 'darwin' ? (await signingTeams()).length > 0 : undefined,
-  screenRecording: () => process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') === 'granted' : undefined });
+  screenRecording: () => { const status = process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'unknown'; return status === 'unknown' ? undefined : status === 'granted'; } });
 let stopAccessWatch;
 let stopDevicesWatch;
 const runtime = runtimeOptions({ packaged: app.isPackaged, root });
