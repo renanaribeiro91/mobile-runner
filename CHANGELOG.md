@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.75 — 2026-12-21
+
+### Correções
+- Tela do aparelho: o iPhone aparece pelo cabo ou Wi-Fi sem a permissão de Rede Local, dentro ou fora da VPN.
+
 ## v0.1.74 — 2026-12-19
 
 ### Correções
