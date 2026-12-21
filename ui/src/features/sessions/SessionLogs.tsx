@@ -14,7 +14,7 @@ import { curlCommand, curlWindows, fetchCode } from './curl';
 import { hostIsWindows } from '../platform-labels';
 import { watchLogs } from './watch-logs';
 import { SavedNotice, saveFile, useSaved } from './saved-file';
-import { StackTrace, ValueTree, argsAsJson, detailAsText } from './ValueTree';
+import { StackTrace, ValueTree, argsAsJson, detailAsText, textArgs } from './ValueTree';
 import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, bridgeLine, quietChannels, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
 
 /** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
@@ -357,7 +357,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
     const stack = detailAsText(first.detail);
     const actions: CopyAction[] = [{ id: 'message', label: 'Copiar mensagem', Icon: Copy, text: message }];
     if (stack) actions.push({ id: 'stack', label: 'Copiar com a pilha', Icon: Terminal, text: `${message}\n${stack}` });
-    if (first.detail?.args) actions.push({ id: 'object', label: 'Copiar objeto', Icon: Braces, text: () => argsAsJson(first.detail?.args ?? []) });
+    const objects = first.detail?.args ?? (first.channel === 'http' ? null : textArgs(message)?.filter(part => typeof part !== 'string'));
+    if (objects?.length) actions.push({ id: 'object', label: 'Copiar objeto', Icon: Braces, text: () => argsAsJson(objects) });
     if (members.length > 1) actions.push(all);
     return { actions };
   }
@@ -428,7 +429,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
           <Field label="Mensagem" value={plain(first.message).trim()} onFail={fail}><pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre></Field>
       </dl>}
       {first.detail?.times && <p className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</p>}
-      {first.detail?.args && <ValueTree args={first.detail.args} />}
+      {(() => { const args = first.detail?.args ?? (first.channel === 'http' ? null : textArgs(plain(first.message))); return args && <ValueTree args={args} />; })()}
       {first.detail && first.channel !== 'activity' && <StackTrace detail={first.detail} />}
       {selected.members.length > 1 && <ol className="log-occurrences" aria-label={`${selected.members.length} ocorrências`}>{selected.members.slice(-MAX_OCCURRENCES).map((log, at) => <li key={at} className="log-occurrence"><Cells log={log} needle={needle} net={net} /></li>)}</ol>}
       {selected.members.length > MAX_OCCURRENCES && <p className="log-code">Mostrando as últimas {MAX_OCCURRENCES} de {selected.members.length} ocorrências. Copiar tudo leva todas.</p>}

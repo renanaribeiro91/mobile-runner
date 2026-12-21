@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { jsonParts } from './format';
 
 export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
 export type Frame = { function: string; url: string; line: number; column: number };
@@ -47,7 +48,14 @@ function Branch({ node, depth }: { node: Node; depth: number }) {
 
 /** The console values as DevTools shows them: each object opens to its keys, and a limit that cut a value says so in the value. */
 export function ValueTree({ args }: { args: Node[] }) {
-  return <div className="value-tree" data-testid="value-tree">{args.map((node, at) => <div key={at}>{typeof node === 'string' && !jsonIn(node) ? <span className="tree-text">{node}</span> : <Branch node={node} depth={0} />}</div>)}</div>;
+  const pieces = useMemo(() => args.flatMap(node => typeof node === 'string' && !jsonIn(node) ? textArgs(node) ?? [node] : [node]), [args]);
+  return <div className="value-tree" data-testid="value-tree">{pieces.map((node, at) => <div key={at}>{typeof node === 'string' && !jsonIn(node) ? <span className="tree-text">{node}</span> : <Branch node={node} depth={0} />}</div>)}</div>;
+}
+
+/** The pieces of a console line whose objects came as text, the objects as trees; null when it holds none. */
+export function textArgs(text: string): Node[] | null {
+  const parts = jsonParts(text);
+  return parts && parts.map(part => typeof part === 'string' ? part : toNode(part));
 }
 
 const toNode = (value: unknown): Node => Array.isArray(value) ? { $a: 'Array', n: value.length, p: value.map(toNode) }

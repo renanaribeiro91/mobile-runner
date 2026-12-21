@@ -394,3 +394,18 @@ test('Logs: o menu "Copiar" se opera pelo teclado e diz "Copiado"', async () => 
     await expect.poll(() => runner.app.evaluate(({ clipboard }) => clipboard.readText())).toContain('GET https://api.exemplo.com/api/itens?pagina=2');
   } finally { await runner.close(); }
 });
+
+test('Logs: objeto que chega como texto no console ("request … {…}") abre como árvore e pode ser copiado formatado', async () => {
+  const line = consoleLog('request https://api.exemplo.com/v1/auth {"method":"post","data":{"grant_type":"client_credentials"}} null', 7);
+  const runner = await start({ sessions: [android], logs: [...logs, line] });
+  const { page } = runner;
+  try {
+    await row(page, 'request https://api.exemplo.com/v1/auth').click();
+    const tree = panel(page).getByTestId('value-tree');
+    await expect(tree).toContainText('request https://api.exemplo.com/v1/auth');
+    await expect(tree.locator('.tree-key', { hasText: 'method' })).toBeVisible();
+    await expect(tree.locator('.tree-key', { hasText: 'grant_type' })).toBeVisible();
+    await panel(page).getByRole('button', { name: 'Copiar objeto' }).click();
+    await expect.poll(() => runner.app.evaluate(({ clipboard }) => clipboard.readText())).toContain('"grant_type": "client_credentials"');
+  } finally { await runner.close(); }
+});

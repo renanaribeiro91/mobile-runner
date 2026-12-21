@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { base64Info, beautifyCode, beautifyMarkup, formattedText, pairs, queryOf, shapeOf } from '../../ui/src/features/sessions/format.ts';
+import { base64Info, beautifyCode, beautifyMarkup, formattedText, jsonParts, pairs, queryOf, shapeOf } from '../../ui/src/features/sessions/format.ts';
 
 test('o tipo vem do Content-Type e, sem ele, do próprio conteúdo', () => {
   assert.equal(shapeOf('x', 'application/ld+json; charset=utf-8'), 'json');
@@ -41,4 +41,17 @@ test('o texto formatado é o que a cópia leva: JSON indentado, formulário em l
   assert.equal(formattedText('{"a":[1,2]}', 'json'), '{\n  "a": [\n    1,\n    2\n  ]\n}');
   assert.equal(formattedText('a=1&b=2', 'form'), 'a: 1\nb: 2');
   assert.equal(formattedText('qualquer', 'text'), null);
+});
+
+test('console com objetos virados texto: cada objeto sai como dado para a árvore, o resto como texto, sem travar em colchetes soltos', () => {
+  assert.deepEqual(jsonParts('request https://api.exemplo.com/v1/auth {"method":"post","data":{"a":"{b}"}} {"map":{}} null'),
+    ['request https://api.exemplo.com/v1/auth', { method: 'post', data: { a: '{b}' } }, { map: {} }, 'null']);
+  assert.deepEqual(jsonParts('[rastreio] evento: {"name":"click"}'), ['[rastreio] evento:', { name: 'click' }]);
+  assert.deepEqual(jsonParts('{"a":[1,2]}'), [{ a: [1, 2] }]);
+  assert.equal(jsonParts('[grupo] native App.removeListener (#12)'), null);
+  assert.equal(jsonParts('total 3 {não é json}'), null);
+  const started = performance.now();
+  jsonParts(`x ${'{ '.repeat(90000)}`); jsonParts(' {"a":'.repeat(30000)); jsonParts(' [1] '.repeat(30000));
+  assert.ok(performance.now() - started < 100);
+  assert.equal(jsonParts(' [1] '.repeat(30000)).filter(part => typeof part !== 'string').length, 50);
 });

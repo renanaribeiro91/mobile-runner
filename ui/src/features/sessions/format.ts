@@ -106,3 +106,48 @@ export function formattedText(text: string, shape: Shape): string | null {
     default: return null;
   }
 }
+
+/** Where the JSON that opens at `start` closes, by bracket depth outside strings; -1 when it never closes. */
+function closingOf(text: string, start: number) {
+  let depth = 0, quoted = false;
+  for (let at = start; at < text.length; at++) {
+    const char = text[at];
+    if (quoted) { if (char === '\\') at++; else if (char === '"') quoted = false; continue; }
+    if (char === '"') quoted = true;
+    else if (char === '{' || char === '[') depth++;
+    else if ((char === '}' || char === ']') && --depth === 0) return at;
+  }
+  return -1;
+}
+
+/** Failed tries per text: each one scans forward once, so a line full of stray brackets stays a few passes over it, never a frozen list. */
+const JSON_TRIES = 16;
+/** Objects pulled out of one line; past this the rest stays text, so the detail opens at once. */
+const JSON_OBJECTS = 50;
+
+/**
+ * A console line that carries objects already turned into text ("request https://… {…} {…}", "evento: {…}") as its pieces, the objects parsed so the
+ * Logs show them as a tree like any logged object; null when the text holds no object or array.
+ */
+export function jsonParts(text: string): (string | object)[] | null {
+  if (text.length > FORMAT_LIMIT) return null;
+  const parts: (string | object)[] = [];
+  let from = 0, tries = 0;
+  for (let at = 0, found = 0; at < text.length && tries < JSON_TRIES && found < JSON_OBJECTS; at++) {
+    const char = text[at];
+    if ((char !== '{' && char !== '[') || (at > 0 && !/[\s:=(,]/.test(text[at - 1]))) continue;
+    const end = closingOf(text, at);
+    if (end < 0) break;
+    let value: unknown;
+    try { value = JSON.parse(text.slice(at, end + 1)); } catch { tries++; continue; }
+    if (value === null || typeof value !== 'object') continue;
+    const before = text.slice(from, at).trim();
+    if (before) parts.push(before);
+    parts.push(value); found++;
+    from = end + 1; at = end;
+  }
+  if (from === 0) return null;
+  const rest = text.slice(from).trim();
+  if (rest) parts.push(rest);
+  return parts;
+}
