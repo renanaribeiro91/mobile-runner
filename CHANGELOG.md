@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.77 — 2026-12-21
+
+### Correções
+- No iPhone, tocar, digitar e ler a tela não trava mais por minutos quando a rede oscila: a conexão volta sozinha em segundos, com cabo ou Wi-Fi.
+- Esperar a tela respeita o tempo pedido mesmo quando uma leitura demora.
+
 ## v0.1.76 — 2026-12-21
 
 ### Correções
