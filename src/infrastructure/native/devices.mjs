@@ -13,7 +13,7 @@ import { managedAndroidSdk } from '../toolchains.mjs';
 import { once } from '../../domain/once.mjs';
 import { androidCrashCause, parseAdbDevices } from './android.mjs';
 import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
-import { localHostnameOf } from '../control/device-network.mjs';
+import { localHostnameOf, tunnelAddressOf } from '../control/device-network.mjs';
 import { androidInstallFailure, androidProfileInstallRefused, iosDeviceFailure } from './device-failures.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../process/idle-deadline.mjs';
 import { runIdle } from '../process/run-idle.mjs';
@@ -75,7 +75,8 @@ export async function physicalHardware(device) {
   const found = devices.find(item => item.identifier === coreDeviceId(device))?.hardwareProperties;
   requireCondition(found, 'DEVICE_UNREACHABLE');
   if (!found.udid) throw new RunnerError('IOS_DEVICE_NOT_TRUSTED');
-  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(devices.find(item => item.identifier === coreDeviceId(device))) };
+  const entry = devices.find(item => item.identifier === coreDeviceId(device));
+  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry) };
 }
 
 async function physicalAppProcess(device, appId, ctl = devicectl) {

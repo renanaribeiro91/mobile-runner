@@ -17,6 +17,7 @@ import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../
 /** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number, announced?: () => string[]) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
 /** How long an agent that announced its address may stay unreachable before the Mac's network is named as the cause. */
 const UNREACHABLE_MS = 20000;
+const MISSING_MS = 5000;
 
 /** The address the agent printed when it started listening (`ServerURLHere->http://<address>:<port><-ServerURLHere`). @param {string[]} lines */
 export function announcedAddress(lines) {
@@ -274,6 +275,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     // Over Wi-Fi xcodebuild takes minutes to open the agent while it keeps reporting: only silence for `launchTimeoutMs` (or the ceiling) ends the wait.
     const ceiling = now() + LAUNCH_CEILING_MS;
     let heard = run.output(), quietSince = now();
+    let missingSince = 0;
     for (;;) {
       if (stopped) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
       if (exited && device && /UI Automation/i.test(run.tail().join('\n'))) onAutomation?.(device.hardwareUdid, 'missing');
@@ -288,8 +290,10 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
         await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
         throw new RunnerError('WDA_UNAVAILABLE', { reason: `o agente abriu no aparelho (${announced[0]}), mas este Mac não consegue falar com ele pela rede: confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou use o cabo` });
       }
+      // Not found by any path: a few seconds first, the time the CoreDevice tunnel takes to come back after a network change.
       const unreachable = forwarded?.failure?.()?.message;
-      if (unreachable === 'DEVICE_NOT_CONNECTED') {
+      missingSince = unreachable === 'DEVICE_NOT_CONNECTED' ? missingSince || now() : 0;
+      if (missingSince && now() - missingSince >= MISSING_MS) {
         await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
         throw new RunnerError('IOS_DEVICE_USB_REQUIRED');
       }

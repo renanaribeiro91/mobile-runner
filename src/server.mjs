@@ -262,9 +262,14 @@ const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, onN
 const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId), device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
+    // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
+    let tunnel = hardware.tunnel;
+    let renewing;
+    const renewTunnel = () => { renewing ??= physicalHardware(device).then(found => { tunnel = found.tunnel; }, () => {}).finally(() => { renewing = undefined; }); };
     return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
       forward: (port, announced = () => []) => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
-        network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...announced(), ...coordinator.peersOf(sessionId)] }) }) }) };
+        network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...(tunnel ? [tunnel] : []), ...announced(), ...coordinator.peersOf(sessionId)] })
+          .catch(error => { if (error?.message === 'DEVICE_NOT_CONNECTED') renewTunnel(); throw error; }) }) }) };
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));

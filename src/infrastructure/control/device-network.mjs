@@ -18,6 +18,15 @@ export function localHostnameOf(device) {
   return name ? name.replace(/\.coredevice\.local$/, '.local') : undefined;
 }
 
+/**
+ * The address the iPhone has inside the tunnel CoreDevice keeps to it (the one Xcode uses), over the cable or the Wi-Fi alike: it needs no Local Network
+ * permission and no route through the LAN, so a VPN or a denied permission does not cut it. @param {any} device one entry of `devicectl list devices`
+ */
+export function tunnelAddressOf(device) {
+  const { tunnelState, tunnelIPAddress } = device?.connectionProperties ?? {};
+  return tunnelState === 'connected' && net.isIP(tunnelIPAddress ?? '') ? tunnelIPAddress : undefined;
+}
+
 /** @typedef {Promise<string[]>} Found */
 /** What each resolver answered per name: one lookup serves every forwarded connection (an mDNS lookup holds a libuv thread for seconds, so one per connection starves the process). @type {WeakMap<Function, Map<string, Found>>} */
 const known = new WeakMap();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
-import { localHostnameOf, openDeviceStream, openNetworkPort } from '../../src/infrastructure/control/device-network.mjs';
+import { localHostnameOf, openDeviceStream, openNetworkPort, tunnelAddressOf } from '../../src/infrastructure/control/device-network.mjs';
 
 const wifiPhone = async () => JSON.parse(await readFile(new URL('../fixtures/devicectl/list-devices-wifi.json', import.meta.url), 'utf8')).result.devices[0];
 const loopback = async () => ({ resolve: async () => [{ address: '127.0.0.1', family: 4 }] });
@@ -13,6 +13,14 @@ test('o nome Bonjour sai do hostname que o devicectl dá a um iPhone só por Wi-
   assert.equal(phone.connectionProperties.tunnelState, 'disconnected');
   assert.equal(localHostnameOf(phone), 'iPhone-Teste.local');
   assert.equal(localHostnameOf({ connectionProperties: {} }), undefined);
+});
+
+test('o endereço do túnel do CoreDevice vale só com o túnel conectado (o caminho que não depende da rede local nem da VPN)', async () => {
+  const phone = await wifiPhone();
+  assert.equal(tunnelAddressOf(phone), undefined);
+  assert.equal(tunnelAddressOf({ connectionProperties: { tunnelState: 'connected', tunnelIPAddress: 'fd12:3456:789a::1' } }), 'fd12:3456:789a::1');
+  assert.equal(tunnelAddressOf({ connectionProperties: { tunnelState: 'connected', tunnelIPAddress: 'nao-e-ip' } }), undefined);
+  assert.equal(tunnelAddressOf(undefined), undefined);
 });
 
 test('alcança a porta do agente por TCP no endereço do nome Bonjour, sem endereço link-local', async t => {
