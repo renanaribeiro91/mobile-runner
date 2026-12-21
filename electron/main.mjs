@@ -50,7 +50,7 @@ const deviceWatch = createDeviceWatch({ adb: adbPath,
   iphones: createIphoneReader(execFileText, { onChange: () => { if (deviceWatch.watching()) void deviceWatch.refresh(); } }),
   simulators: async () => { const text = await execFileText('/usr/bin/xcrun', ['simctl', 'list', 'devices', 'booted', '--json']); return text ? Object.values(JSON.parse(text).devices ?? {}).flat().map(device => device.udid).sort() : null; },
   identity: async serial => { const file = await adbPath(); return file ? androidIdentity(await execFileText(file, ['-s', serial, 'shell', ANDROID_IDENTITY_COMMAND], 10_000)) : null; } });
-const agentAccess = createAgentAccess({ watch: deviceWatch, evidence: () => readDeviceEvidence(dataDir),
+const agentAccess = createAgentAccess({ watch: deviceWatch, openSettings: url => shell.openExternal(url), evidence: () => readDeviceEvidence(dataDir),
   signingTeam: async () => process.platform === 'darwin' ? (await signingTeams()).length > 0 : undefined,
   screenRecording: () => { const status = process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') : 'unknown'; return status === 'unknown' ? undefined : status === 'granted'; } });
 let stopAccessWatch;

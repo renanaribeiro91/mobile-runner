@@ -165,6 +165,8 @@ const agentChoice = new Map();
 let controlForAll = false;
 void getSettings().then(value => { controlForAll = value.agentControlAll === true; }, () => {});
 onSettingsChanged(value => { controlForAll = value.agentControlAll === true; });
+// Who may touch is the agent's switch (`engaged`); the touch itself is made ready for whoever uses it: the agent that is allowed, or the person whose session screen is open.
+const wantsTouch = sessionId => engaged.has(sessionId) || wantedScreens.has(sessionId);
 const preparedWda = new Map();
 const preparedInjectors = new Map();
 const wdaOf = (sessionId, create) => { const held = preparedWda.get(sessionId); preparedWda.delete(sessionId); return held ?? create(); };
@@ -234,7 +236,7 @@ function controlOf(sessionId, by = 'person', start = true) {
   }
   return controls.of(sessionId);
 }
-const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: sessionId => controls.drop(sessionId, { keepRefs: true }),
+const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: sessionId => controls.drop(sessionId, { keepRefs: true }), inUse: sessionId => wantedScreens.has(sessionId),
   warm: sessionId => { const live = coordinator.get(sessionId); if (live) warmControl(sessionId, live.platform, live.device?.id); } });
 async function agentControl(sessionId) {
   assertControllable(sessionId);
@@ -285,15 +287,15 @@ function androidAdapters(sessionId, device, appId) {
   // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
   const injector = injectorOf(sessionId, device);
   const input = createAndroidInput({ injector, sleep: delay, fallback: action => sendInput('android', device, action),
-    report: reason => void noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `O toque rápido não está disponível neste aparelho (${reason}); o Runner usa o toque comum do Android, mais lento.`) });
-  if (engaged.has(sessionId)) void injector.warm();
+    report: reason => void noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `Os toques seguem funcionando neste aparelho, só um pouco mais devagar, porque o toque rápido não ficou pronto. Motivo: ${reason}.`) });
+  if (wantsTouch(sessionId)) void injector.warm();
   return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web, note: unlockNote(sessionId),
     capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId }), close: () => injector.stop(), warm: () => void injector.warm() };
 }
 // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
 function iosSimulatorAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => simulatorWda(sessionId, device));
-  if (engaged.has(sessionId)) wda.warm();
+  if (wantsTouch(sessionId)) wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
@@ -318,7 +320,7 @@ const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNo
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
-  if (engaged.has(sessionId)) wda.warm();
+  if (wantsTouch(sessionId)) wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
@@ -356,10 +358,23 @@ async function beginScreen(sessionId, live) {
     if (frame.kind === 'end') screens.delete(sessionId);
     process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
   });
-  const viaControl = live.platform === 'ios' && engaged.has(sessionId) && controls.peek(sessionId)?.capabilities().state === 'ready';
+  // The person's touch is prepared whenever the screen is open, whatever the agent's switch says.
+  if (['android', 'ios'].includes(live.platform)) { try { controls.of(sessionId); controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
+  const viaControl = live.platform === 'ios' && controls.peek(sessionId)?.capabilities().state === 'ready';
   const stream = live.platform !== 'ios' ? await startScreenStream(live.platform, live.device.id, emit)
     : viaControl ? startIosScreen(sessionId, emit) : startStillScreen({ capture: () => stillOf(sessionId, live.device.id), emit });
-  screens.set(sessionId, { still: live.platform === 'ios' && !viaControl, wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } });
+  const shown = { still: live.platform === 'ios' && !viaControl, wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
+  screens.set(sessionId, shown);
+  if (shown.still) void upgradeWhenReady(sessionId, live, shown);
+}
+/** The picture an iPhone shows while its control prepares is replaced by the control's own stream as soon as it is ready, with no one asking. */
+async function upgradeWhenReady(sessionId, live, shown) {
+  for (let waited = 0; waited < 15 * 60 * 1000 && screens.get(sessionId) === shown && wantedScreens.has(sessionId); waited += 1000) {
+    const state = controls.peek(sessionId)?.capabilities().state;
+    if (state === 'ready') { stopScreen(sessionId); await beginScreen(sessionId, live).catch(() => {}); return; }
+    if (state && state !== 'idle' && state !== 'preparing') return;
+    await delay(1000);
+  }
 }
 /** The device answers again after being lost: its control starts from nothing (the build it needs is kept), the window's screen restarts without a click and the window is told with `device.reconnected`. */
 const reconnectDevice = createDeviceReconnect({ live: sessionId => coordinator.get(sessionId), stopScreen, releasePrepared, drop: sessionId => controls.drop(sessionId, { keepRefs: true }), prepare: prepareControl,
@@ -760,7 +775,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (payload.retry) { assertControllable(payload.sessionId); void releasePrepared(payload.sessionId)?.catch(() => {}); void controls.drop(payload.sessionId); }
       result = by === 'agent' || payload.open || payload.retry ? controlOf(payload.sessionId, by, Boolean(payload.retry)).capabilities() : controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
       const unlit = ['android', 'ios'].includes(coordinator.get(payload.sessionId)?.platform) && !engaged.has(payload.sessionId);
-      if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: agentChoice.get(payload.sessionId) === false ? 'O controle pelo agente foi desligado nesta sessão pela pessoa: peça para ligar a chave "Controle pelo agente".' : 'O controle pelo agente está desligado nesta sessão: a primeira ação em device_observe ou device_act liga sozinha.' };
+      if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: agentChoice.get(payload.sessionId) === false ? 'O controle pelo agente foi desligado nesta sessão pela pessoa: peça para ligar "Agente pode tocar no app".' : 'O controle pelo agente está desligado nesta sessão: a primeira ação em device_observe ou device_act liga sozinha.' };
       // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
       const window = payload.window ? await coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
       if (window) result = { ...result, window };
@@ -768,7 +783,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'device.agentControl') {
       assertControllable(payload.sessionId);
       if (payload.enabled === true) { agentChoice.set(payload.sessionId, true); engage(payload.sessionId); }
-      else if (payload.enabled === false) { agentChoice.set(payload.sessionId, false); void disengage(payload.sessionId); if (wantedScreens.has(payload.sessionId)) { stopScreen(payload.sessionId); await beginScreen(payload.sessionId, coordinator.get(payload.sessionId)).catch(() => {}); } }
+      else if (payload.enabled === false) { agentChoice.set(payload.sessionId, false); void disengage(payload.sessionId); }
       result = await agentControl(payload.sessionId);
     }
     else if (channel === 'device.observe') {

@@ -137,23 +137,21 @@ Um id que não existe é recusado: `Runner Copiloto: a requisição não existe 
 
 O `resumo.md` abre com projeto, branch, commit, ambiente, plataforma, início, fim (ou "em andamento") e as notas com os passos e o que não foi verificado. O agente informa o caminho da pasta e não anexa nada no Jira sem você pedir.
 
-Enquanto a tela carrega, ela diz “Verificando o agente…”. Se o agente está trabalhando, aparece “Em uso pelo agente agora”. A tela se atualiza sozinha a cada poucos segundos enquanto está visível. Abaixo, uma dica pede: “Deixe o Mobile Runner aberto enquanto o agente trabalha.”
+Enquanto a tela carrega, ela diz “Verificando o agente…”. Depois ela tem quatro seções, nesta ordem, e se atualiza sozinha a cada poucos segundos enquanto está visível.
 
-**2. O que liberar.** Uma lista de permissões a dar uma única vez, para o agente controlar o navegador e o Android sem pedir senha a cada sessão. Ela é separada por lugar. Cada item mostra um estado: **Liberado**, **Falta liberar**, **Sem aparelho** (nenhum aparelho conectado) ou **Sem conexão** (o aparelho aparece, mas não responde). O navegador não precisa de nada.
+**1. Conexão com o agente.** Mostra o Claude Code com o estado (**Conectado**, **Não conectado**…) e o botão para conectar ou desconectar. Se o agente está trabalhando, aparece “Em uso pelo agente agora” junto ao estado. A frase da seção: “Deixe o Mobile Runner aberto enquanto o agente trabalha.”
 
-| Grupo | Item | Para que serve |
-| --- | --- | --- |
-| **Neste computador** (com o nome do sistema, como Windows 11 ou Ubuntu 24.04) | Windows: **Driver USB do Android** | O Windows só enxerga o aparelho com o driver do fabricante. |
-| | Linux: **Acesso USB ao Android** | O sistema só deixa o agente falar com o aparelho com a permissão de USB. |
-| **No Android** | **Depuração USB**, um item por aparelho conectado | O aparelho precisa autorizar este computador. O item mostra o passo que falta, como tocar em **Permitir** no aparelho. |
+**2. Copiloto.** O Runner Copiloto faz o agente investigar, validar e corrigir com prova do Runner, sem dar nada como pronto sem evidência. Mostra **Instalado** com o botão **Remover**, ou **Não instalado** com **Instalar**.
 
-Itens sem botão trazem o passo a passo na própria linha e, às vezes, o link **Ver como fazer**. A lista acompanha o cabo sozinha enquanto a tela está aberta.
+**3. Agente mexendo no app.** A chave **Deixar o agente tocar no app em todas as sessões** (padrão desligada). Ligada, o agente pode tocar, digitar e ler a tela do app em todas as sessões. Desligada, ele passa a poder na primeira ação, em cada sessão em que você não desligou a chave. Seu toque na tela da sessão não depende disso. Em cada sessão você pode desligar só aquela. O navegador não tem chave.
+
+**4. O que liberar.** “Ajustes que o agente precisa em cada aparelho; o que já está liberado aparece com ✓.” Os ajustes são separados por lugar: **Neste Mac**, cada iPhone conectado e cada Android conectado, com o nome do aparelho no título. Cada item tem o estado (**Liberado**, **Falta liberar**, **Não conectado**, **Conferir no aparelho**, **Não conferido**), uma frase do que ele permite e, quando falta algo, os passos com o caminho exato. Item liberado fica numa linha só. Sem aparelho, o grupo diz que nenhum iPhone está conectado ou que nenhum Android está conectado.
 
 <!--mac-->
-**3. No Mac.** O grupo **Neste computador** traz **Ferramentas de desenvolvedor**, com o botão **Liberar**: sem isso, o Mac pede a sua senha toda vez que o agente abre o controle do iPhone ou do Simulador. O estado **Conferir no iPhone** aparece nos itens do iPhone. O grupo **No iPhone** traz, para cada iPhone conectado, **Modo de Desenvolvimento** (Ajustes › Privacidade e Segurança) e **Automação de Interface** (Ajustes › Desenvolvedor). **Automação de Interface** mostra **Conferir no iPhone** até o controle da tela abrir nesse aparelho, porque o iPhone não informa esse ajuste: o Runner só confirma quando vê o controle abrir. Com tudo liberado, o iPhone deixa de pedir o código dele quando o agente começa a tocar e digitar no app.
+No Mac, **Neste Mac** traz **Ferramentas de desenvolvedor** (botão **Liberar**: sem isso o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador). Com um iPhone de verdade, traz também **Equipe de assinatura Apple** (sem ela o agente não abre o controle do iPhone) e, opcional, **Tela do iPhone na sessão com o controle desligado** (Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela; o botão **Abrir ajuste** abre essa tela, e, se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista e adicione de novo uma vez: as próximas atualizações mantêm o ajuste). Cada iPhone traz **Modo Desenvolvedor** (Ajustes › Privacidade e Segurança) e **Automação de Interface** (Ajustes › Desenvolvedor), que mostra **Conferir no aparelho** até o controle da tela abrir nesse aparelho, porque o iPhone não informa esse ajuste.
 <!--/mac-->
 
-Fora do Mac, a tela só tem os grupos **Neste computador** e **No Android**.
+Cada Android traz **Depuração USB** (em qualquer computador). Fora do Mac não há ajustes de computador: a tela mostra só os Androids conectados.
 
 ### O que o agente pode fazer, ferramenta por ferramenta
 
@@ -243,7 +241,7 @@ Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna
 
 #### Controle pelo agente
 
-A tela do aparelho aparece no Runner sem o controle do agente. Cada sessão tem a chave **Controle pelo agente** (Android, Simulador e iPhone), que mostra o estado real: **Desligado**, **Preparando…**, **Ligado** ou **Indisponível** com o motivo. A sessão sempre começa sem preparar o controle: a primeira ação do agente em `device_observe`, `device_act` ou `device_wait` liga o controle sozinha. Se você desligou a chave daquela sessão, o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la; o print guardado da sessão (`session_screenshot`) segue disponível sem o controle; no iPhone de verdade, o print ao vivo sem o controle vem do iPhone Mirroring, e sem ele a resposta diz o que falta abrir. Na aba **Agentes**, **Controle pelo agente em todas as sessões** (padrão desligada) faz toda sessão nova já começar com o controle preparado em segundo plano; a chave da sessão sempre vale só para aquela sessão.
+A tela do aparelho aparece no Runner sem o controle do agente. Cada sessão tem a chave **Agente pode tocar no app** (Android, Simulador e iPhone), que mostra o estado real: **Desligado**, **Preparando…**, **Ligado** ou **Indisponível** com o motivo. A chave é só a permissão do agente: seu toque na tela da sessão funciona sempre, com a chave ligada ou desligada. A primeira vez que o agente usar `device_observe`, `device_act` ou `device_wait` a chave liga sozinha. Se você desligou a chave daquela sessão, o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la; o print guardado da sessão (`session_screenshot`) segue disponível sem o controle; no iPhone de verdade, o print ao vivo sem o controle vem do iPhone Mirroring, e sem ele a resposta diz o que falta abrir. Na aba **Agentes**, a seção **Agente mexendo no app** tem **Deixar o agente tocar no app em todas as sessões** (padrão desligada): ligada, o agente pode tocar, digitar e ler a tela do app em todas as sessões. Desligada, ele passa a poder na primeira ação, em cada sessão em que você não desligou a chave. Seu toque na tela da sessão não depende disso. A chave da sessão sempre vale só para aquela sessão.
 
 <!--mac-->
 No Mac, o agente controla também o Simulator do iPhone e o iPhone de verdade.
@@ -453,8 +451,8 @@ Cada mudança que o agente faz na sessão (toque, captura, gravação, evidênci
 
 ### Liberar o controle uma vez
 
-1. Em **Neste computador**, use o botão ou o link de cada item. Resultado esperado: o item passa a **Liberado** ou mostra o passo que falta no sistema.
-2. Em **No Android**, siga os passos de **Depuração USB**. Resultado esperado: cada Android conectado aparece com o nome dele; o item passa a **Liberado** quando o aparelho autoriza este computador, ou diz o passo que falta (por exemplo, tocar em **Permitir** no aparelho). Sem aparelho, o item mostra **Sem aparelho** e o que conectar.
+1. Em **Neste Mac**, use o botão ou o link de cada item. Resultado esperado: o item passa a **Liberado** ou mostra o passo que falta no sistema.
+2. No grupo de cada Android, siga os passos de **Depuração USB**. Resultado esperado: cada Android conectado aparece com o nome dele; o item passa a **Liberado** quando o aparelho autoriza este computador, ou diz o passo que falta (por exemplo, tocar em **Permitir** no aparelho). Sem aparelho, o item mostra **Sem aparelho** e o que conectar.
 
 <!--mac-->
 No Mac, **Liberar** em **Ferramentas de desenvolvedor** abre a janela de senha do próprio macOS. Depois, o item passa a **Liberado** e o Mac deixa de pedir sua senha cada vez que o agente abre o controle do iPhone ou do Simulador.

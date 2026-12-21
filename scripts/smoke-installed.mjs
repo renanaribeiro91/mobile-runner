@@ -30,7 +30,7 @@ let trace = Promise.resolve();
 const log = createWriteStream(path.join(root, 'process.log'), { mode: 0o600 });
 try {
   await exec(await resolveBinary('codesign'), ['--verify', '--deep', '--strict', appPath], { timeout: 60000 });
-  report.codesign = 'VERIFIED_AD_HOC_LOCAL';
+  report.codesign = 'VERIFIED_LOCAL_SIGNATURE';
   report.asarSha256 = await fileHash(path.join(appPath, 'Contents/Resources/app.asar'));
   const { stdout } = await exec(await resolveBinary('plutil'), ['-extract', 'CFBundleExecutable', 'raw', path.join(appPath, 'Contents/Info.plist')]);
   const binary = await resolveBinary(stdout.trim(), { extraDirs: [path.join(appPath, 'Contents/MacOS')], env: { PATH: '' } });

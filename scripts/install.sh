@@ -62,11 +62,16 @@ step "Compilando o app"
 ARCH="$([ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] && echo arm64 || echo x64)"
 rm -rf release
 npm run build || fail "A compilação da interface falhou." "veja as mensagens acima; se o checkout tem alterações locais, rode 'git status'."
-# Sem Developer ID: assinatura ad-hoc local, sem publicar nada.
+# Sem Developer ID, sem publicar nada: o build sai com assinatura temporária e logo abaixo recebe a identidade própria deste Mac.
 CSC_IDENTITY_AUTO_DISCOVERY=false node node_modules/electron-builder/cli.js --dir --mac "--$ARCH" --publish never -c.mac.identity=- \
   || fail "O empacotamento do app falhou." "veja as mensagens acima e rode de novo."
 BUILT="$(find release -maxdepth 2 -type d -name '*.app' | head -n 1)"
 [ -n "$BUILT" ] || fail "O app compilado não foi encontrado em release/." "rode de novo; se persistir, apague a pasta release/."
+
+step "Assinando o app"
+# Uma identidade só deste Mac, criada na primeira vez no chaveiro de login: o macOS reconhece o app a cada atualização e mantém as permissões já dadas.
+node --input-type=module -e 'const [, module, app] = process.argv; const result = await (await import(module)).signApp(app); console.log(result.identity === "local" ? "App assinado com a identidade local do Mobile Runner." : `AVISO: ${result.reason}. O app segue com a assinatura temporária e o macOS pode pedir de novo as permissões (Gravação de Tela, Rede Local) a cada atualização.`);' \
+  "$SRC/src/infrastructure/code-signing.mjs" "$BUILT"
 
 step "Instalando em $APPS_DIR"
 mkdir -p "$APPS_DIR"

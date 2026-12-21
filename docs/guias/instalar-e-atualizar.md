@@ -45,7 +45,9 @@ cd mobile-runner
 scripts/install.sh
 ```
 
-A compilação leva alguns minutos. O Terminal mostra cada etapa com `==>`: conferir as ferramentas, instalar dependências, compilar o app e instalar na pasta de aplicativos.
+A compilação leva alguns minutos. O Terminal mostra cada etapa com `==>`: conferir as ferramentas, instalar dependências, compilar o app, assiná-lo e instalar na pasta de aplicativos.
+
+O app é assinado com uma identidade própria do Mobile Runner, criada uma vez no chaveiro de login deste Mac (sem conta Apple, sem senha e sem confirmação). Como todo build, instalação ou atualização, recebe a mesma identidade, o macOS continua reconhecendo o app e mantém as permissões já dadas (Gravação de Tela, Rede Local). Se o Mac não permitir criar a identidade, o instalador avisa e o app segue com a assinatura temporária: nesse caso o macOS pode pedir as permissões de novo a cada atualização. Na primeira atualização depois de uma versão com assinatura temporária, remova o Mobile Runner da lista de Gravação de Tela e adicione de novo, uma vez.
 
 Rodar o instalador de novo:
 

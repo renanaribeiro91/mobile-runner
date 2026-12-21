@@ -154,13 +154,13 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
       if (channel === 'agents.activity') return { active: 0 };
       if (channel === 'agents.access') { if (!access) throw new Error('sem resposta'); return { groups: [
         { id: 'computer', name: 'Neste Mac · macOS 26.1', items: [
-          { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Evita que o Mac peça sua senha toda vez.', detail: 'Está desligado neste Mac.', state: 'missing', action: 'Liberar' },
+          { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Evita que o Mac peça sua senha toda vez.', state: 'missing', action: 'Liberar' },
           { id: 'iphone-signing-team', title: 'Equipe de assinatura Apple', purpose: 'Permite assinar o controle.', state: 'ok' },
-          { id: 'iphone-screen-recording', title: 'Ver a tela do iPhone sem o controle', optional: true, purpose: 'Sem isso o resto funciona, e a tela aparece quando o controle está ligado.', label: 'Não liberado', detail: 'O Mobile Runner não pode gravar a tela deste Mac.', steps: ['Em Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela, ligue o Mobile Runner e abra o app de novo.', 'O Espelhamento do iPhone precisa do macOS 15 ou mais novo, iOS 18 ou mais novo e a mesma Conta Apple no Mac e no iPhone.'] }] },
-        { id: 'iphone:U1', name: 'iPhone Reneco', items: [
+          { id: 'screen-recording', title: 'Tela do iPhone na sessão com o controle desligado', optional: true, purpose: 'Mostra a tela do iPhone na sessão, pelo Espelhamento do iPhone, mesmo com o controle do agente desligado. Sem isso o resto funciona.', label: 'Não liberado', action: 'Abrir ajuste', steps: ['Abra Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela. Se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista (botão −) e adicione de novo uma vez (as próximas atualizações mantêm o ajuste); depois abra o Runner de novo.'] }] },
+        { id: 'iphone:U1', name: 'iPhone Reneco · iPhone', items: [
           { id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: 'Deixa o agente instalar o app neste iPhone e abri-lo.', state: 'ok' },
           { id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: 'Evita que o iPhone peça o código dele.', label: 'Conferir no aparelho', detail: 'O iPhone não informa isso.', steps: ['Em Ajustes › Desenvolvedor › Ativar Automação de Interface, deixe ligado.'] }] },
-        { id: 'android:S1', name: 'Pixel', items: [{ id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app.', state: 'ok' }] }] }; }
+        { id: 'android:S1', name: 'Pixel · Android', items: [{ id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app.', state: 'ok' }] }] }; }
       if (channel === 'agents.grant') throw new Error(JSON.stringify({ code: 'ARGUMENT_INVALID', prerequisites: [] }));
       return [];
     } };
@@ -168,17 +168,19 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
   try {
     await nav(page, 'Agentes').click();
     await expect(page.getByText('O que liberar')).toBeVisible();
-    await expect(page.getByText('O que o agente precisa em cada aparelho para rodar e tocar no app.')).toBeVisible();
+    await expect(page.getByText('Ajustes que o agente precisa em cada aparelho; o que já está liberado aparece com ✓.')).toBeVisible();
+    expect(await page.locator('.agent-access h2').allTextContents(), 'seções na ordem').toEqual(['Conexão com o agente', 'Agente mexendo no app', 'O que liberar']);
     const groups = await page.locator('.agent-access h3').allTextContents();
-    expect(groups, 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste Mac · macOS 26.1', 'iPhone Reneco', 'Pixel']);
-    const pixel = page.getByRole('region', { name: 'Pixel' }).locator('li');
+    expect(groups, 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste Mac · macOS 26.1', 'iPhone Reneco · iPhone', 'Pixel · Android']);
+    const pixel = page.getByRole('region', { name: 'Pixel · Android' }).locator('li');
     await expect(pixel).toHaveCount(1);
     await expect(pixel).toContainText('Liberado');
     await expect(pixel.locator('ol')).toHaveCount(0);
-    await expect(page.locator('li', { hasText: 'Ver a tela do iPhone sem o controle (opcional)' })).toContainText('Não liberado');
-    await expect(page.getByRole('region', { name: 'iPhone Reneco' }).locator('li', { hasText: 'Gravação' })).toHaveCount(0);
+    await expect(page.locator('li', { hasText: 'Tela do iPhone na sessão com o controle desligado (opcional)' })).toContainText('Não liberado');
+    await expect(page.getByRole('region', { name: 'iPhone Reneco · iPhone' }).locator('li', { hasText: 'Gravação' })).toHaveCount(0);
     await expect(page.getByText('Já liberado:')).toHaveCount(0);
     await expect(page.getByText('Nenhum Android conectado')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Abrir ajuste' })).toBeVisible();
     await page.getByRole('button', { name: 'Liberar' }).click();
     const item = page.locator('li', { hasText: 'Ferramentas de desenvolvedor' });
     await expect(item.getByRole('alert')).toBeVisible();

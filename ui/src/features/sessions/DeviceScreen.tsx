@@ -85,6 +85,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 const FOCUS_READ_MS = 3000;
+const PREPARING_TOUCH = 'Preparando o toque…';
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
@@ -241,7 +242,9 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
 
   const send = (input: Input) => {
     const request = input.action === 'power-off' ? window.runner.invoke('device.powerOff', { sessionId }) : window.runner.invoke('device.act', { sessionId, check: false, ...actOf(input) });
-    void request.catch(error => { setNotice(explain(error)); });
+    // A touch that waits for the device's control to be ready says so, and is delivered when it is.
+    const preparing = window.setTimeout(() => setNotice(PREPARING_TOUCH), 600);
+    void request.then(() => { clearTimeout(preparing); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { clearTimeout(preparing); setNotice(explain(error)); });
   };
 
   const toDevice = (event: { clientX: number; clientY: number }) => {

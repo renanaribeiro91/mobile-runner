@@ -52,3 +52,13 @@ test('a chave da sessão é da pessoa: o agente não a alcança nem pelo socket 
   assert.equal('device.agentControl' in agentValidators, false);
   assert.equal(typeof validators['device.agentControl'], 'function');
 });
+
+test('desligar a chave com a tela da sessão aberta não derruba o controle: só o agente deixa de agir', async () => {
+  const calls = [];
+  const engaged = new Set();
+  const control = createAgentControl({ engaged, release: () => {}, idle: async () => {}, drop: async id => { calls.push(['drop', id]); }, warm: () => {}, inUse: id => id === 's1' });
+  control.engage('s1'); control.engage('s2');
+  await control.disengage('s1'); await control.disengage('s2');
+  assert.deepEqual(calls, [['drop', 's2']]);
+  assert.equal(engaged.has('s1'), false);
+});

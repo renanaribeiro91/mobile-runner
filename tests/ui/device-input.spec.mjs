@@ -35,17 +35,17 @@ const fakeCore = [
   '  } else if (channel === "device.touch") {',
   '    appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
   '    if (data.touchDelay) { setTimeout(() => process.parentPort.postMessage({ id, ok: true, result: {} }), data.touchDelay); return; }',
-  '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = channel === "device.act" ? { ok: true } : { sent: true }; }',
+  '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); if (channel === "device.act" && data.actDelay) { setTimeout(() => process.parentPort.postMessage({ id, ok: true, result: { ok: true } }), data.actDelay); return; } result = channel === "device.act" ? { ok: true } : { sent: true }; }',
   '  process.parentPort.postMessage({ id, ok: true, result });',
   '});',
 ].join('\n');
 
-async function start({ endFirst = false, liveTouch = false, touchDelay = 0, platform = 'android' } = {}) {
+async function start({ endFirst = false, liveTouch = false, touchDelay = 0, actDelay = 0, platform = 'android' } = {}) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-input-')));
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
   const fixtureFile = path.join(dataDir, 'fixture.json'), calls = path.join(dataDir, 'calls.jsonl');
   await writeFile(calls, '');
-  await writeFile(fixtureFile, JSON.stringify({ endFirst, liveTouch, touchDelay, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
+  await writeFile(fixtureFile, JSON.stringify({ endFirst, liveTouch, touchDelay, actDelay, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
     sessions: [{ id: ANDROID, repositoryId: 'banco', state: 'APP_READY', stage: 'dsv', platform, createdAt: new Date().toISOString(), device: 'Pixel 7 (mobile-runner-36)', screen: 'interactive', emulator: platform === 'android', simulator: platform === 'ios', readiness: 'APP_LAUNCHED' }] }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
@@ -195,5 +195,20 @@ test('quando a transmissão da tela termina, Reconectar abre a tela de novo', as
     await expect(page.getByTestId('device-screen')).toBeVisible();
     await expect(again).toBeHidden();
     expect(await runner.streams()).toBe(2);
+  } finally { await runner.close(); }
+});
+
+test('um toque que espera o controle ficar pronto mostra "Preparando o toque…" e é entregue quando pronto', async () => {
+  const runner = await start({ actDelay: 1800 });
+  try {
+    const { page } = runner;
+    const screen = page.getByTestId('device-screen');
+    await expect(screen).toBeVisible();
+    await page.waitForTimeout(600);
+    const box = await screen.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByText('Preparando o toque…')).toBeVisible();
+    await expect(page.getByText('Preparando o toque…')).toBeHidden({ timeout: 5000 });
+    expect((await runner.received()).filter(call => call.channel === 'device.act')).toHaveLength(1);
   } finally { await runner.close(); }
 });

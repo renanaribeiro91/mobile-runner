@@ -4,7 +4,7 @@ import { explain } from '../../runner-error';
 type Control = { enabled: boolean; state: string; reason?: string };
 const SOON_MS = 3000;
 const CALM_MS = 15000;
-const ABOUT = 'Com a chave ligada, o agente vê e toca na tela deste aparelho. Desligada, a tela continua aparecendo aqui e o agente não age nela.';
+const ABOUT = 'Ligada, o agente pode tocar, digitar e ler a tela deste aparelho. Desligada, o agente não age nela. Seu toque na tela aqui não depende desta chave.';
 
 const stateText = (control: Control) => {
   if (!control.enabled) return 'Desligado';
@@ -39,7 +39,7 @@ export function AgentControl({ sessionId, active }: { sessionId: string; active:
   if (!control) return null;
   return <div className="agent-control" data-testid="agent-control">
     <label className="check-line"><input type="checkbox" role="switch" checked={control.enabled} disabled={busy} onChange={event => { void change(event.target.checked); }} />
-      <strong>Controle pelo agente</strong><span className="badge">{stateText(control)}</span></label>
+      <strong>Agente pode tocar no app</strong><span className="badge">{stateText(control)}</span></label>
     <p className="hint">{ABOUT}</p>
     {failure && <p role="alert">{failure}</p>}
   </div>;

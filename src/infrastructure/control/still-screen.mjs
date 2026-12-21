@@ -39,7 +39,7 @@ export function startStillScreen({ capture, emit, wait = ms => new Promise(resol
         if (last?.equals(data)) quiet++;
         else {
           const found = imageSize(data);
-          if (found.width !== size?.width || found.height !== size?.height) { size = found; emit({ kind: 'meta', width: found.width, height: found.height, codec: 'jpeg', interactive: false }); }
+          if (found.width !== size?.width || found.height !== size?.height) { size = found; emit({ kind: 'meta', width: found.width, height: found.height, codec: 'jpeg', interactive: true }); }
           emit({ kind: 'image', data });
           last = data; quiet = 0;
         }

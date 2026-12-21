@@ -7,6 +7,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { RunnerError } from '../domain/errors.mjs';
 import { dataDir } from '../infrastructure/paths.mjs';
+import { signApp } from '../infrastructure/code-signing.mjs';
 import { sizeOf } from '../infrastructure/disk-size.mjs';
 import { resolveBinary } from '../infrastructure/process/resolve-binary.mjs';
 import { runIdle } from '../infrastructure/process/run-idle.mjs';
@@ -115,8 +116,8 @@ export async function retargetLockfile(lockPath, registry) {
   await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
 }
 
-/** Real build: locked install + vite build + electron-builder --dir (no publish, ad-hoc signature only). */
-export async function buildApp({ sourceDir, install, signal, onProgress, logFile, env = process.env }) {
+/** Real build: locked install + vite build + electron-builder --dir (no publish) + the local signing identity. */
+export async function buildApp({ sourceDir, install, signal, onProgress, logFile, env = process.env, sign = signApp }) {
   if (process.platform === 'darwin') {
     try { await exec('/usr/bin/xcode-select', ['-p'], { shell: false, timeout: 10_000 }); }
     catch { throw new RunnerError('UPDATE_TOOLCHAIN_MISSING', { tool: 'xcode-clt' }); }
@@ -145,7 +146,13 @@ export async function buildApp({ sourceDir, install, signal, onProgress, logFile
   await run(node, [builder, '--dir', '--mac', process.arch === 'arm64' ? '--arm64' : '--x64', '--publish', 'never', '-c.mac.identity=-'], 15 * MINUTE, 'build');
   for (const folder of await readdir(path.join(sourceDir, 'release'))) {
     const apps = (await readdir(path.join(sourceDir, 'release', folder)).catch(() => [])).filter(name => name.endsWith('.app'));
-    if (apps.length) return path.join(sourceDir, 'release', folder, apps[0]);
+    if (!apps.length) continue;
+    const app = path.join(sourceDir, 'release', folder, apps[0]);
+    if (process.platform === 'darwin') {
+      const { identity, reason } = await sign(app);
+      if (identity === 'adhoc') await writeFile(logFile, `Assinatura local indisponível, o app segue com a assinatura temporária: ${reason}\n`, { flag: 'a' });
+    }
+    return app;
   }
   throw new RunnerError('UPDATE_BUILD_FAILED', { step: 'build', cause: 'app-missing', log: logFile });
 }

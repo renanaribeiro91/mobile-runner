@@ -24,10 +24,10 @@ test('o tamanho vem do cabeçalho do PNG e do JPEG', () => {
   assert.throws(() => imageSize(Buffer.from('nada')), { code: 'SCREENSHOT_FAILED' });
 });
 
-test('manda o tamanho uma vez, não interativo, e só imagens que mudaram, esperando mais enquanto a tela está parada', async () => {
+test('manda o tamanho uma vez, tocável (o toque espera o controle ficar pronto), e só imagens que mudaram, esperando mais enquanto a tela está parada', async () => {
   const { frames, waits } = await run([jpeg(100, 200, 1), jpeg(100, 200, 1), jpeg(100, 200, 1), jpeg(100, 200, 2)]);
   assert.deepEqual(frames.map(frame => frame.kind), ['meta', 'image', 'image']);
-  assert.deepEqual([frames[0].width, frames[0].height, frames[0].interactive], [100, 200, false]);
+  assert.deepEqual([frames[0].width, frames[0].height, frames[0].interactive], [100, 200, true]);
   assert.deepEqual(waits, [150, 400]);
 });
 

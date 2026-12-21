@@ -5,6 +5,7 @@ import { activityText, agentLabels, stateLabels, type AgentName, type AgentState
 import { CheckRow } from '../check-row';
 import { Copiloto, type CopilotoState } from './Copiloto';
 import { Skeleton } from '../skeleton';
+import { hostIsMac } from '../platform-labels';
 
 type AccessItem = { id: string; title: string; purpose: string; detail?: string; state?: 'ok' | 'missing'; label?: string; optional?: boolean; action?: string; steps?: string[]; url?: string };
 type AccessGroup = { id: string; name: string; items: AccessItem[]; empty?: { text: string; steps?: string[] } };
@@ -103,32 +104,39 @@ export function Agents() {
   if (!failure && (!agents || !copiloto || !access)) return <Skeleton label="Verificando o agente e este computador…" rows={4} />;
   return <section aria-label="Claude Code">
     {failure && <p role="alert">{failure}</p>}
+    <div className="agent-access">
+      <h2>Conexão com o agente</h2>
+      <p className="hint">Deixe o Mobile Runner aberto enquanto o agente trabalha.</p>
+    </div>
     {item && Icon && label && <div className="row">
       <Icon size={20} aria-hidden="true" />
       <div className="row-main"><strong>{agentLabels[item.agent]}</strong>
         {item.state === 'not-installed' && item.installUrl && <span><a href={item.installUrl} target="_blank" rel="noreferrer">Ver como instalar</a></span>}
         {failures[item.agent] && <span role="alert">{failures[item.agent]}</span>}</div>
       <span className="badge" data-tone={label.tone}>{label.text}</span>
+      {active > 0 && <span className="badge" data-tone="ok" role="status">{activityText(active)}</span>}
       {item.state === 'not-connected' && <button type="button" className="primary" disabled={working} onClick={() => { void change(item.agent, 'agents.connect'); }}><Plug size={16} aria-hidden="true" />{working ? 'Conectando…' : 'Conectar'}</button>}
       {item.state === 'outdated' && <button type="button" className="primary" disabled={working} onClick={() => { void change(item.agent, 'agents.connect'); }}><RefreshCw size={16} aria-hidden="true" />{working ? 'Atualizando…' : 'Atualizar conexão'}</button>}
       {item.state === 'connected' && <button type="button" disabled={working} onClick={() => { void change(item.agent, 'agents.disconnect'); }}><Unplug size={16} aria-hidden="true" />Desconectar</button>}
     </div>}
+    {item && item.state !== 'not-installed' && copiloto?.available && <div className="agent-access"><h2>Copiloto</h2></div>}
     {item && item.state !== 'not-installed' && copiloto && <Copiloto copiloto={copiloto} onChange={setCopiloto} />}
-    {active > 0 && <p role="status">{activityText(active)}</p>}
-    <p className="hint">Deixe o Mobile Runner aberto enquanto o agente trabalha.</p>
-    {controlAll !== null && <div className="agent-control">
-      <label className="check-line"><input type="checkbox" role="switch" checked={controlAll} onChange={event => { void changeControlAll(event.target.checked); }} /><strong>Controle pelo agente em todas as sessões</strong></label>
-      <p className="hint">Vale para Android e iPhone. Ligada, toda sessão já começa com o controle do aparelho liberado e preparado em segundo plano. Desligada, o controle liga sozinho na primeira ação do agente, a não ser que você desligue a chave da sessão.</p>
+    {controlAll !== null && <div className="agent-access">
+      <h2>Agente mexendo no app</h2>
+      <div className="agent-control">
+        <label className="check-line"><input type="checkbox" role="switch" checked={controlAll} onChange={event => { void changeControlAll(event.target.checked); }} /><strong>Deixar o agente tocar no app em todas as sessões</strong></label>
+        <p className="hint">Ligada, o agente pode tocar, digitar e ler a tela do app em todas as sessões. Desligada, ele passa a poder na primeira ação, em cada sessão em que você não desligou a chave. Seu toque na tela da sessão não depende disso.</p>
+      </div>
     </div>}
     {access && <div className="agent-access">
       <h2>O que liberar</h2>
-      <p className="hint">O que o agente precisa em cada aparelho para rodar e tocar no app.</p>
+      <p className="hint">Ajustes que o agente precisa em cada aparelho; o que já está liberado aparece com ✓.</p>
       {access.map(group => <section key={group.id} aria-label={group.name}>
         <h3>{group.name}</h3>
         {group.empty && <div className="hint"><p>{group.empty.text}</p>{group.empty.steps && <ol className="access-steps">{group.empty.steps.map(step => <li key={step}>{step}</li>)}</ol>}</div>}
         {group.items.length > 0 && <ul className="checks">{group.items.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'}
           title={entry.optional ? `${entry.title} (opcional)` : entry.title}
-          action={entry.state === 'missing' && entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
+          action={entry.state !== 'ok' && entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
             : entry.url ? <a href={entry.url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Ver como fazer</a> : undefined}>
           {entry.state !== 'ok' && <>
             <span>{entry.purpose}</span>
