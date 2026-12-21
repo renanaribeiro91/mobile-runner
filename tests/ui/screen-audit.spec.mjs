@@ -152,7 +152,7 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
       window.__calls[channel] = (window.__calls[channel] ?? 0) + 1;
       if (channel === 'agents.status') { await new Promise(resolve => setTimeout(resolve, 5500)); return { agents: [{ agent: 'claude', state: 'unknown' }] }; }
       if (channel === 'agents.activity') return { active: 0 };
-      if (channel === 'agents.access') { if (!access) throw new Error('sem resposta'); return { groups: [{ id: 'computer', name: 'Neste computador', items: [{ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', detail: 'Sem isso, o Mac pede a senha.', state: 'missing', action: 'Liberar' }] }] }; }
+      if (channel === 'agents.access') { if (!access) throw new Error('sem resposta'); return { groups: [{ id: 'computer', name: 'Neste computador', items: [{ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', detail: 'Sem isso, o Mac pede a senha.', state: 'missing', action: 'Liberar' }, { id: 'android-debugging:S1', title: 'Pixel: Depuração USB', detail: 'Ligada e autorizada.', state: 'ok' }] }] }; }
       if (channel === 'agents.grant') throw new Error(JSON.stringify({ code: 'ARGUMENT_INVALID', prerequisites: [] }));
       return [];
     } };
@@ -160,6 +160,8 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
   try {
     await nav(page, 'Agentes').click();
     await expect(page.getByText('O que liberar')).toBeVisible();
+    await expect(page.getByTestId('access-done')).toHaveText('Já liberado: Pixel: Depuração USB.');
+    await expect(page.locator('li', { hasText: 'Pixel: Depuração USB' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Liberar' }).click();
     const item = page.locator('li', { hasText: 'Ferramentas de desenvolvedor' });
     await expect(item.getByRole('alert')).toBeVisible();

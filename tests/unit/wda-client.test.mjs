@@ -87,3 +87,28 @@ test('a consulta de prontidão é curta e abandonada: um encaminhamento travado 
   assert.ok(Date.now() - started < 4000, 'status must give up within seconds, not the 30 s of a command');
   assert.equal(signals[0].aborted, true);
 });
+
+test('locked lê /wda/locked e unlock chama /wda/unlock', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push(`${init.method} ${new URL(url).pathname}`); return { ok: true, json: async () => ({ value: true }) }; };
+  const client = createWdaClient({ port: 1, fetchImpl });
+  assert.equal(await client.locked(), true);
+  await client.unlock();
+  assert.deepEqual(calls, ['GET /wda/locked', 'POST /wda/unlock']);
+});
+
+test('sem alerta, ler o alerta custa um pedido só; com alerta vêm o texto e os botões', async t => {
+  const wda = await fakeWda(); t.after(wda.close);
+  const client = createWdaClient({ port: wda.port });
+  assert.equal(await client.alert(), null);
+  assert.deepEqual(wda.state.alertCalls, ['/alert/text']);
+  wda.state.alert = { text: 'Permitir?', buttons: ['Não', 'Sim'] };
+  assert.deepEqual(await client.alert(), { text: 'Permitir?', buttons: ['Não', 'Sim'] });
+});
+
+test('o agente que não responde dentro do prazo marca que o pedido pode ter chegado; recusa de conexão não marca', async () => {
+  const slow = createWdaClient({ port: 1, fetchImpl: async (_url, { signal }) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))), timeoutMs: 20 });
+  await assert.rejects(slow.tap(1, 1), error => error.code === 'WDA_UNAVAILABLE' && error.details.maybeSent === true);
+  const refused = createWdaClient({ port: 1, fetchImpl: async () => { throw new TypeError('fetch failed'); } });
+  await assert.rejects(refused.tap(1, 1), error => error.code === 'WDA_UNAVAILABLE' && error.details.maybeSent === undefined);
+});

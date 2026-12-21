@@ -34,7 +34,7 @@ const INDIRECT_CODES = [
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
   'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // infrastructure/registry.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
-  'UPDATE_PREPARE_FAILED', // server.mjs
+  'UPDATE_PREPARE_FAILED', 'SCREENSHOT_UNAVAILABLE', // server.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
   'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em infrastructure/native/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
   'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar

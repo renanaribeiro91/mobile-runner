@@ -1,4 +1,6 @@
-export const platformLabels: Record<string, string> = { web: 'Navegador', android: 'Android', ios: 'iPhone' };
+import { PLATFORM_NAMES } from '../../../src/domain/session-report.mjs';
+
+export const platformLabels: Record<string, string> = PLATFORM_NAMES;
 
 export const hostIsMac = navigator.userAgent.includes('Macintosh');
 

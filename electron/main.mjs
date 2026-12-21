@@ -1,7 +1,7 @@
 // @ts-check
 import { execFile } from '../src/infrastructure/process/child.mjs';
 import { claudeProfiles } from '../src/infrastructure/claude-profiles.mjs';
-import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences, utilityProcess } from 'electron';
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,7 @@ import { agentInstallUrls, createAgentConnections } from './agent-connections.mj
 import { createCopilotoInstall } from './copiloto-install.mjs';
 import { resolveAgentTarget } from './agent-target.mjs';
 import { ANDROID_IDENTITY_COMMAND, accessUrls, androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
+import { signingTeams } from '../src/infrastructure/control/signing-team.mjs';
 import { createDeviceWatch } from '../src/infrastructure/native/device-watch.mjs';
 import { androidTool } from '../src/infrastructure/native/devices.mjs';
 import { readDeviceEvidence } from '../src/infrastructure/native/device-evidence.mjs';
@@ -49,7 +50,9 @@ const deviceWatch = createDeviceWatch({ adb: adbPath,
   iphones: createIphoneReader(execFileText, { onChange: () => { if (deviceWatch.watching()) void deviceWatch.refresh(); } }),
   simulators: async () => { const text = await execFileText('/usr/bin/xcrun', ['simctl', 'list', 'devices', 'booted', '--json']); return text ? Object.values(JSON.parse(text).devices ?? {}).flat().map(device => device.udid).sort() : null; },
   identity: async serial => { const file = await adbPath(); return file ? androidIdentity(await execFileText(file, ['-s', serial, 'shell', ANDROID_IDENTITY_COMMAND], 10_000)) : null; } });
-const agentAccess = createAgentAccess({ watch: deviceWatch, evidence: () => readDeviceEvidence(dataDir) });
+const agentAccess = createAgentAccess({ watch: deviceWatch, evidence: () => readDeviceEvidence(dataDir),
+  signingTeam: async () => process.platform === 'darwin' ? (await signingTeams()).length > 0 : undefined,
+  screenRecording: () => process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus('screen') === 'granted' : undefined });
 let stopAccessWatch;
 let stopDevicesWatch;
 const runtime = runtimeOptions({ packaged: app.isPackaged, root });

@@ -60,8 +60,8 @@ test('device.input saiu; device.powerOff e recording.save recusam entrada fora d
   assert.equal(validators['recording.save']({ sessionId, id, extension: 'webm' }), true);
   assert.equal(validators['recording.save']({ sessionId, id, extension: 'webm', bytes: new Uint8Array(4) }), false);
   assert.equal(validators['recording.append']({ sessionId, id, extension: 'png', name: 'app-feat-captura', bytes: new Uint8Array(4) }), true);
-  assert.equal(validators['recording.save']({ sessionId, id, extension: 'txt', name: 'app-logs' }), true);
-  assert.equal(validators['recording.append']({ sessionId, id, extension: 'txt', other: 1, bytes: new Uint8Array(4) }), false);
+  assert.equal(validators['recording.save']({ sessionId, id, extension: 'md', name: 'app-logs' }), true);
+  assert.equal(validators['recording.append']({ sessionId, id, extension: 'md', other: 1, bytes: new Uint8Array(4) }), false);
   assert.equal(validators['device.touch']({ sessionId, phase: 'move', x: 10, y: 20 }), true);
   for (const bad of [{ phase: 'drag' }, { x: -1 }, { y: 20001 }, { x: 1.5 }, { extra: 1 }]) assert.equal(validators['device.touch']({ sessionId, phase: 'down', x: 1, y: 2, ...bad }), false);
   assert.equal(validators['device.touch']({ sessionId, phase: 'down', x: 1 }), false);

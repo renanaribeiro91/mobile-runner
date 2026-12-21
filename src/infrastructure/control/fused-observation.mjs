@@ -8,10 +8,10 @@ const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.
  * is read again only when something says it changed: no earlier reading, another address, another orientation, the page not having the focus (a system alert or
  * dialog is over it), a text field focused (the keyboard is up), the page unreadable, or the native screen asked for. Otherwise the native frame and the page's place
  * measured on the last full reading are reused. A frame read under a keyboard or a dialog is never kept.
- * @param {{ readNative: (options: any) => Promise<any>, web?: any, calibrate?: boolean, unavailable: (reason: string) => Error, extra?: (nativeSeen: any) => Promise<any> }} deps
- *   `extra` adds what the native tree does not list (the Android keyboard window) after a full reading.
+ * @param {{ readNative: (options: any) => Promise<any>, web?: any, calibrate?: boolean, unavailable: (reason: string) => Error, extra?: (nativeSeen: any) => Promise<any>, covered?: () => Promise<boolean> }} deps
+ *   `extra` adds what the native tree does not list (the Android keyboard window) after a full reading; `covered` says a system alert or dialog is over the app, which a cached frame cannot show.
  */
-export function createFusedObserver({ readNative, web, calibrate = false, unavailable, extra }) {
+export function createFusedObserver({ readNative, web, calibrate = false, unavailable, extra, covered }) {
   /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, scope: string } | undefined} */
   let frame;
 
@@ -21,14 +21,17 @@ export function createFusedObserver({ readNative, web, calibrate = false, unavai
     /** @type {{ part: string, reason: string } | undefined} */
     let webMiss;
     const readWeb = () => web && wants('web') ? web.observe(options).catch((/** @type {any} */ error) => { webMiss = { part: 'web.tree', reason: reasonOf(error) }; return undefined; }) : Promise.resolve(undefined);
-    const full = () => readNative(options).catch(error => { missing.push({ part: 'native.tree', reason: reasonOf(error) }); return undefined; });
+    /** @type {any} */
+    let locked;
+    const full = () => readNative(options).catch(error => { if (error?.code === 'DEVICE_LOCKED') locked = error; missing.push({ part: 'native.tree', reason: reasonOf(error) }); return undefined; });
     const readsNative = wants('native') || !web;
     // With no frame yet both are read at once; with one, the page decides whether the native screen is read again.
-    const [first, early] = await Promise.all([readWeb(), readsNative && !frame ? full() : undefined]);
+    const [first, early, over] = await Promise.all([readWeb(), readsNative && !frame ? full() : undefined, readsNative && web && covered ? covered().catch(() => false) : false]);
     const webSeen = first;
-    const calm = webSeen && webSeen.focus !== false && webSeen.editing !== true;
+    const calm = webSeen && webSeen.focus !== false && webSeen.editing !== true && !over;
     const fresh = early ?? (readsNative && (!frame || !calm || options.source?.includes('native') || webSeen.url !== frame.url || webSeen.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
     const nativeSeen = fresh ?? (readsNative ? frame?.nativeSeen : undefined);
+    if (!nativeSeen && !webSeen && locked) throw locked;
     if (!nativeSeen && !webSeen) throw unavailable([...missing, ...(webMiss ? [webMiss] : [])].map(item => item.reason).join('; '));
     if (fresh) {
       const origin = calm ? webViewOrigin(fresh.nodes, webSeen.nodes, { calibrate }) : undefined;

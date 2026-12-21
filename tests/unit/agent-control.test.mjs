@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAgentControl } from '../../src/application/agent-control.mjs';
+import { agentChannels } from '../../src/infrastructure/agent-socket.mjs';
+import { agentValidators, controlValidators, validators } from '../../electron/ipc-schemas.mjs';
+
+const setup = ({ idle = async () => {} } = {}) => {
+  const warmed = [];
+  const calls = [];
+  const engaged = new Set();
+  const control = createAgentControl({ engaged, release: id => { calls.push(['release', id]); }, idle: async id => { calls.push(['idle', id]); await idle(); }, drop: async id => { calls.push(['drop', id]); }, warm: id => warmed.push(id) });
+  return { calls, engaged, control, warmed };
+};
+
+test('ligar de novo não muda nada: só a primeira chamada diz que ligou e prepara o controle', () => {
+  const { control, engaged, warmed } = setup();
+  assert.equal(control.engage('s1'), true);
+  assert.equal(control.engage('s1'), false);
+  assert.deepEqual([...engaged], ['s1']);
+  assert.deepEqual(warmed, ['s1']);
+});
+
+test('desligar solta o preparado, espera a operação em curso e encerra o controle', async () => {
+  let finish;
+  const running = new Promise(resolve => { finish = resolve; });
+  const { calls, control, engaged } = setup({ idle: () => running });
+  control.engage('s1');
+  const off = control.disengage('s1');
+  await Promise.resolve();
+  assert.equal(engaged.has('s1'), false);
+  assert.equal(calls.some(call => call[0] === 'drop'), false, 'com operação em curso o controle segue vivo');
+  finish();
+  await off;
+  assert.deepEqual(calls.map(call => call[0]), ['release', 'idle', 'drop']);
+});
+
+test('ligado de novo antes de terminar a operação: o controle não é encerrado', async () => {
+  let finish;
+  const { calls, control } = setup({ idle: () => new Promise(resolve => { finish = resolve; }) });
+  control.engage('s1');
+  const off = control.disengage('s1');
+  await Promise.resolve();
+  control.engage('s1');
+  finish();
+  await off;
+  assert.equal(calls.some(call => call[0] === 'drop'), false);
+});
+
+test('a chave da sessão é da pessoa: o agente não a alcança nem pelo socket nem pelos validadores que ele divide', () => {
+  assert.equal(agentChannels.has('device.agentControl'), false);
+  assert.equal('device.agentControl' in controlValidators, false);
+  assert.equal('device.agentControl' in agentValidators, false);
+  assert.equal(typeof validators['device.agentControl'], 'function');
+});

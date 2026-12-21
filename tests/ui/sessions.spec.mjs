@@ -455,7 +455,7 @@ test('só linhas consecutivas idênticas se juntam; abrir mostra cada ocorrênci
     await expect.poll(() => savedLogs(runner.dataDir)).toContain('Outra coisa');
     const saved = await savedLogs(runner.dataDir);
     expect(saved.split('Salvou o pedido').length - 1).toBe(3);
-    expect(saved.split('GET 200 /ping').length - 1).toBe(2);
+    expect(saved.match(/\| GET \| \/ping \| 200 \|/g)).toHaveLength(2);
   } finally { await runner.close(); }
 });
 
@@ -562,11 +562,14 @@ test('Salvar logs abre com os dados da sessão e leva cada requisição completa
     await expect(page.getByText('Detalhes para o suporte')).toHaveCount(0);
     await expect(page.locator('.log-line')).toHaveCount(8);
     await page.getByRole('button', { name: 'Salvar logs' }).click();
-    await expect.poll(() => savedLogs(runner.dataDir)).toContain('Identificador da sessão: ' + MOB);
+    await expect.poll(() => savedLogs(runner.dataDir)).toContain('- Gerado em: ');
     const saved = await savedLogs(runner.dataDir);
-    expect(saved.startsWith('Projeto: ')).toBe(true);
-    for (const line of ['Variante: hml', 'Aparelho: iPhone 15 · iOS 17.4', 'Tipo: Testar uma branch', 'Versão do app: 1.4.2', 'Branch pedida: feat/login', 'Início: ']) expect(saved).toContain(line);
-    expect(saved).toContain('POST 400 /e5');
+    expect(saved.startsWith('# ')).toBe(true);
+    expect(saved).toContain('- Projeto: ');
+    expect(saved).toContain('- Gerado em: ');
+    for (const title of ['## Resumo', '## Rede']) expect(saved).toContain(title);
+    for (const line of ['- Aparelho: iPhone 15', '- Plataforma: ', '- Branch: feat/login', '- Início: ', '- Fim: ', '- Estado: ']) expect(saved).toContain(line);
+    expect(saved).toMatch(/\| POST \| \/e5 \| 400 \| 5 \| \[detalhe\]\(#requisicao-6\) \|/);
     expect(saved).toContain('https://api.exemplo.com//e6?token=SEGREDO');
     expect(saved).toContain('Authorization: Bearer SEGREDO');
     expect(saved).toContain('corpo-6');

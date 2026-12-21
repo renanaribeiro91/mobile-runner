@@ -184,7 +184,7 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
     requests.delete(requestId);
     if (!request || params.canceled) return;
     const event = { kind: 'http', method: request.method, url: request.url, status: request.status, failed, errorText: failed ? params.errorText : undefined,
-      durationMs: lasted(request, params.timestamp), requestHeaders: request.requestHeaders, responseHeaders: request.responseHeaders, mimeType: request.mimeType, ...(request.viaServiceWorker ? { viaServiceWorker: true } : {}),
+      durationMs: lasted(request, params.timestamp), ...(request.initiator?.length ? { initiator: request.initiator } : {}), requestHeaders: request.requestHeaders, responseHeaders: request.responseHeaders, mimeType: request.mimeType, ...(request.viaServiceWorker ? { viaServiceWorker: true } : {}),
       ...(params.encodedDataLength > 0 ? { size: params.encodedDataLength } : {}) };
     if (STREAM_TYPES.has(request.type)) { event.bodiesNotStored = request.type; ordered(async () => push(event)); return; }
     ordered(async () => {
@@ -220,7 +220,8 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
       }
       if (params.type === 'Document' && !params.redirectResponse) ordered(async () => push({ kind: 'navigation', url: params.request?.url }));
       requests.set(params.requestId, { method: params.request?.method, url: params.request?.url, started: params.timestamp, arrivedAt: now(), type: params.type,
-        requestHeaders: { ...params.request?.headers }, postData: params.request?.postData, hasPostData: params.request?.hasPostData });
+        requestHeaders: { ...params.request?.headers }, postData: params.request?.postData, hasPostData: params.request?.hasPostData,
+        initiator: params.initiator?.stack ? framesOf(params.initiator.stack, 1) : framesOf({ callFrames: params.initiator?.stackTrace }) });
     } else if (method === 'Network.requestWillBeSentExtraInfo') { const request = requests.get(params.requestId); if (request) Object.assign(request.requestHeaders, params.headers); }
     else if (method === 'Network.responseReceived') {
       const request = requests.get(params.requestId);

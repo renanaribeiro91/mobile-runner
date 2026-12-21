@@ -53,7 +53,7 @@ test('projeto com várias combinações devolve os candidatos, nenhum diz os nom
   const many = await run({ project: 'pag' }, tie);
   assert.match(many, /mais de um projeto: pagamentos \(Pagamentos\); pagamentos-web \(Pagamentos Web\)/);
   assert.equal(tie.channels().includes('session.start'), false);
-  assert.match(await run({ project: 'xyz' }, runner()), /Não achei o projeto "xyz"\. Projetos: loja-app \(Loja Móvel\); pagamentos/);
+  assert.match(await run({ project: 'xyz' }, runner()), /Não achei o projeto "xyz"\. Qual deles: loja-app \(Loja Móvel\); pagamentos/);
   assert.match(await run({ project: 'pagamentos' }, runner()), /projeto pagamentos \(Pagamentos\)/);
 });
 
@@ -193,7 +193,7 @@ test('erro do núcleo vira isError na ferramenta e a ferramenta tem texto', asyn
   assert.equal(response.result.isError, true);
   const fake = runner();
   const ok = await handleMessage(rpc('tools/call', { name: 'session_run', arguments: { project: 'loja', platform: 'web' } }), fake.call, '');
-  assert.match(ok.result.content[0].text, /^Escolhas: projeto loja-app/);
+  assert.match(ok.result.content[0].text, /\nEscolhas: projeto loja-app/);
 });
 
 test('toda ferramenta traz anotações MCP e a classificação de leitura confere', async () => {
@@ -302,4 +302,46 @@ test('sessão que terminou sem rodar não faz esperar o tempo todo, e o único p
   const single = runner({ 'catalog.list': () => [catalog[0]] });
   const picked = await run({ waitSeconds: 0 }, single);
   assert.match(picked, /projeto loja-app \(Loja Móvel\) — o único com web/);
+});
+
+const branches = { current: { name: 'feature/pay' }, branches: [{ name: 'develop', subject: 'Ajusta login' }, { name: 'feature/pay', subject: 'Pagamento' }, { name: 'main', subject: 'Release' }] };
+const iosOne = { 'git.branches': () => branches, 'devices.list': () => [simulator] };
+
+test('testar branch sem branch pergunta com as branches reais e não inicia nada', async () => {
+  const fake = runner(iosOne);
+  const asked = [];
+  const out = await runSession({ say: 'inicia loja em testar branch', platform: 'ios' }, fake.call, { buildIntent: intent => intent, pollMs: 5, onAsk: found => asked.push(found) });
+  assert.match(out, /Falta a branch para Testar branch\. Branches recentes: develop \(Ajusta login\); feature\/pay/);
+  assert.equal(asked[0].field, 'ref');
+  assert.deepEqual(asked[0].options.map(option => option.id), ['develop', 'feature/pay', 'main']);
+  assert.equal(fake.channels().includes('session.start'), false);
+});
+
+test('testar branch com erro de digitação, branch citada e linha de início com modo, projeto e aparelho', async () => {
+  const fake = runner(iosOne);
+  const out = await runSession({ say: 'inicia loja em testar brach develop no simulador', platform: 'ios' }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
+  assert.match(out, /^Iniciou Testar branch develop · Loja Móvel · iPhone 15 \(iOS 17\)\n/);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].ref, 'develop');
+});
+
+test('essa branch usa a atual da pasta sem perguntar', async () => {
+  const fake = runner(iosOne);
+  const out = await runSession({ say: 'testa essa branch da loja', platform: 'ios' }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
+  assert.match(out, /Iniciou Testar branch feature\/pay/);
+  assert.equal(fake.calls.find(([channel]) => channel === 'session.plan')[1].ref, 'feature/pay');
+});
+
+test('sem modo dito inicia Desenvolver e diz isso; instalar nunca vira outro modo em silêncio', async () => {
+  assert.match(await run({ project: 'loja' }, runner()), /^Iniciou Desenvolver \(Live Reload\) · Loja Móvel · navegador\n/);
+  const fake = runner();
+  const out = await runSession({ say: 'instala a loja', platform: 'web' }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
+  assert.match(out, /app_install/);
+  assert.equal(fake.channels().includes('session.start'), false);
+});
+
+test('palavra comum parecida com branch não vira testar branch e o aparelho real vem da sessão', async () => {
+  const fake = runner({ 'session.list': () => [{ ...ready, device: { name: 'Pixel 8' } }] });
+  const out = await runSession({ say: 'testa a tela em branco da loja no android', platform: 'android' }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
+  assert.match(out, /^Iniciou Desenvolver \(Live Reload\) · Loja Móvel · Pixel 8\n/);
+  assert.equal(fake.calls.find(([channel]) => channel === 'git.branches'), undefined);
 });

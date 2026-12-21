@@ -1,0 +1,26 @@
+---
+name: operar
+description: "Use quando a pessoa pede para executar algo no app, sem pedir conferência de fluxo: rodar, iniciar ou entrar numa sessão, abrir o app no emulador, simulador ou iPhone, ir até uma tela, tocar, digitar ou ler a tela: roda o app, rodar o app, inicia uma sessão, inicia uma nova sessão, entra na sessão, abre o app, vai na tela, navega até, toca em, vai de novo, open the app, run the app, start a session, tap."
+---
+# Operar
+Faz no app o que a pessoa pediu, nas palavras dela, e confirma o resultado lendo a tela.
+## Regra
+```
+O QUE JÁ SE SABE NÃO SE PERGUNTA; O RESULTADO SE CONFERE NA TELA
+```
+## Quando usar
+- Use: o pedido é fazer ou ver algo no app: rodar, entrar na sessão, ir a uma tela, tocar, digitar, ler a tela.
+- Não use: conferir o resultado de um fluxo (`validar`), explicar defeito (`investigar`), cumprir spec (`executar-spec`).
+## Passos
+O Runner já instrui o método das ferramentas (`session_run` com `say`, `device_observe`, `device_act`, `device_wait`); aqui só o que fica por conta de quem opera.
+1. **Reaproveitar** — `sessions_list` antes de `session_run`: sessão em andamento do mesmo projeto, plataforma e aparelho é usada. **Saída:** id da sessão.
+2. **Fazer** — o pedido, nas palavras da pessoa. **Saída:** passo feito.
+3. **Confirmar** — `device_observe`: a tela pedida está ali. **Saída:** o que a tela mostra.
+## Pare e pergunte quando
+- O Runner devolve uma pergunta com opções e não há como decidir sozinho; em fluxo agêntico, decida o que dá para decidir e siga.
+- O passo apaga dados ou cria algo fora do pedido.
+## Nunca / Sempre
+- Nunca: perguntar o que a conversa ou o Runner já dizem; tocar por outro meio.
+- Sempre: observar antes de agir; dizer o que a tela mostra depois; relatar o que não deu.
+## Liga com
+`validar` (fluxo completo), `investigar` (algo falhou), `evidencias`.

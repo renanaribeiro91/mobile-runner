@@ -35,6 +35,7 @@ test('o registro guarda a requisição completa, sem máscara', () => {
   assert.equal(record.responseHeaders['Set-Cookie'], 'sid=2');
   assert.equal(bodyBuffer({ body: 'eyJhIjoxfQ==', base64Encoded: true }).toString(), '{"a":1}');
   assert.equal(bodyBuffer({ body: '', base64Encoded: false }), undefined);
+  assert.deepEqual(requestRecord({ kind: 'http', url: 'http://a/b', initiator: [{ function: 'load', url: 'http://a/m.js', line: 5, column: 3 }] }).initiator, [{ function: 'load', url: 'http://a/m.js', line: 5, column: 3 }]);
 });
 
 test('console e exceção viram linhas do app; evento desconhecido ou endereço não web é ignorado', () => {

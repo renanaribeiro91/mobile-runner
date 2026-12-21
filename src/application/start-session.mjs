@@ -76,6 +76,7 @@ import { isStageName } from '../domain/stage.mjs';
 import { detectSystemProxy } from '../infrastructure/network/system-proxy.mjs';
 import { caFile } from '../infrastructure/tls/corporate-ca.mjs';
 import { removeTree } from '../infrastructure/raw-fs.mjs';
+import { devicePaths } from '../domain/device-paths.mjs';
 
 const sha = /^[a-f0-9]{40,64}$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -195,9 +196,9 @@ const failureHints = {
   ANDROID_INSTALL_SIGNATURE_MISMATCH: () => 'O aparelho já tem este app instalado com outra assinatura. Desinstale o app no aparelho e tente de novo.',
   ANDROID_INSTALL_DOWNGRADE: () => 'O aparelho tem uma versão mais nova deste app e o Android não aceita voltar para a anterior. Desinstale o app no aparelho ou escolha uma versão mais nova do código.',
   ANDROID_INSTALL_NO_COMPATIBLE_ABI: () => 'Este app não tem versão para o processador do aparelho. Escolha uma compilação compatível (arm64 para aparelhos, x86_64 para emuladores).',
-  IOS_DEVELOPER_MODE_OFF: () => 'O Modo Desenvolvedor está desligado no iPhone. Ative em Ajustes > Privacidade e Segurança > Modo Desenvolvedor, reinicie o aparelho e tente de novo. Se a opção não aparece, o MDM da empresa pode bloqueá-la: fale com a TI.',
-  IOS_DEVELOPER_APP_UNTRUSTED: () => 'O iPhone não confia no desenvolvedor deste app. Abra Ajustes > Geral > VPN e Gerenciamento de Dispositivo, toque no seu perfil de desenvolvedor e escolha Confiar. Se a empresa bloqueia isso, fale com a TI.',
-  IOS_DEVICE_NOT_TRUSTED: () => 'O iPhone não confia neste computador. Desbloqueie o aparelho, toque em Confiar quando perguntar e tente de novo.',
+  IOS_DEVELOPER_MODE_OFF: () => `O Modo Desenvolvedor está desligado no iPhone. Ative em ${devicePaths.iphoneDeveloperMode}, reinicie o aparelho e tente de novo. Se a opção não aparece, o MDM da empresa pode bloqueá-la: fale com a TI.`,
+  IOS_DEVELOPER_APP_UNTRUSTED: () => `O iPhone não confia no desenvolvedor deste app. Abra ${devicePaths.iphoneTrustApp}, toque no seu perfil de desenvolvedor e escolha Confiar. Se a empresa bloqueia isso, fale com a TI.`,
+  IOS_DEVICE_NOT_TRUSTED: () => `O iPhone não confia neste computador. ${devicePaths.iphoneTrustComputer}; depois tente de novo.`,
   IOS_DEVICE_LOCKED: () => 'O iPhone continuou bloqueado por 5 minutos. Desbloqueie o aparelho, mantenha a tela ligada e tente de novo.',
   ANDROID_DEVICE_LOCKED: () => 'O aparelho continuou bloqueado por 5 minutos. Desbloqueie a tela, mantenha-a ligada e tente de novo.',
   IOS_INSTALL_BLOCKED_MDM: () => 'Uma política de MDM ou perfil de configuração bloqueia instalar apps de desenvolvedor neste iPhone. Peça liberação à TI ou use um iPhone sem restrição.',
@@ -1072,7 +1073,7 @@ export function createSessionCoordinator({
       const stageName = projectContract?.environments?.[intent.stage]?.name;
       if (stageName) entry.state = { ...entry.state, stageName };
       const appVersion = appVersionOf(await readPackageText(sourceRoot, source, repository?.manifest?.packageRoot ?? '.').catch(() => null));
-      entry.state = { ...entry.state, ...(appVersion ? { appVersion } : {}), sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}), commit: { ...(source.branch && source.branch !== 'DETACHED' ? { branch: source.branch } : {}), ...(described ? { author: described.author, message: described.subject } : {}) } };
+      entry.state = { ...entry.state, ...(appVersion ? { appVersion } : {}), sourceMode: intent.sourceMode ?? 'local', ...(repository?.checkoutPath ? { sourcePath: repository.checkoutPath } : {}), ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}), commit: { ...(source.branch && source.branch !== 'DETACHED' ? { branch: source.branch } : {}), ...(described ? { author: described.author, message: described.subject } : {}) } };
       entry.controller.signal.throwIfAborted();
       // The linked projects need only the contract: they start now, beside this app's copy, dependencies and variables, and the app waits for them where it uses them.
       const linking = resolveLinks(root, projectContract, intent.links ?? [], intent.repositoryId).then(async providers => { entry.providers = providers; return linkProviders(entry, providers); });

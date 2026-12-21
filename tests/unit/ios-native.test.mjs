@@ -100,13 +100,15 @@ test('em paisagem o WDA descreve a tela girada e as contas seguem a escala dela'
   assert.deepEqual(wda.state.calls.at(-1).body, { x: 437, y: 201 });
 });
 
-test('o agente que ainda não abriu não derruba a sessão: a observação diz o motivo e o estado é preparing', async t => {
+test('o agente que ainda não abriu não derruba a sessão: a observação diz o motivo (não é operação inexistente), o estado é preparing e as operações não aparecem como disponíveis', async t => {
   const reason = 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo';
   const manager = { ready: async () => { throw Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { reason } }); }, state: () => 'building', reason: () => reason, warm() {} };
   const native = createIosNative({ wda: manager });
   const control = createDeviceControl({ native, platform: 'ios' });
   assert.equal(control.capabilities().state, 'preparing');
-  await assert.rejects(control.observe(), error => error.code === 'OPERATION_UNSUPPORTED' && error.details.reason.includes('compilado pela primeira vez'));
+  await assert.rejects(control.observe(), error => error.code === 'WDA_UNAVAILABLE' && error.details.reason.includes('compilado pela primeira vez'));
+  const { ops } = control.capabilities();
+  assert.deepEqual([ops.tap.via, ops.tap.notReady, ops.observe.reason], [null, true, reason]);
 });
 
 test('na WebView o gesto no elemento da página é o toque nativo no lugar dele (o WebKit não tem Input) e a página segue lida pelo inspetor', async t => {
@@ -152,4 +154,45 @@ test('o cliente do WDA pega a captura da tela do próprio agente em base64', asy
   const wda = await fakeWda(); t.after(wda.close);
   const client = createWdaClient({ port: wda.port });
   assert.equal(Buffer.from(await client.screenshot(), 'base64').toString(), 'png-de-prova');
+});
+
+test('aparelho bloqueado sem senha: o Runner desbloqueia uma vez e repete o toque; com senha diz DEVICE_LOCKED', async () => {
+  const run = async passcode => {
+    let locked = true, taps = 0;
+    const client = { screen: async () => ({ scale: 1, w: 100, h: 100 }), locked: async () => locked, unlock: async () => { if (!passcode) locked = false; },
+      tap: async () => { if (locked) throw Object.assign(new Error(), { code: 'DEVICE_OPERATION_FAILED' }); taps++; } };
+    const native = createIosNative({ wda: { ready: async () => client, state: () => 'ready', reason: () => '', warm() {} }, note: (text, severity) => notes.push([text, severity]) });
+    await native.tap({ rect: { x: 0, y: 0, w: 10, h: 10 } }, {});
+    return taps;
+  };
+  const notes = [];
+  assert.equal(await run(false), 1);
+  assert.deepEqual(notes, [['Desbloqueou o aparelho', undefined]]);
+  await assert.rejects(run(true), { code: 'DEVICE_LOCKED' });
+  assert.equal(notes.at(-1)[1], 'warn');
+});
+
+test('alerta do sistema (SpringBoard) aparece na árvore com os botões e tocar no botão aceita o alerta pelo nome', async t => {
+  const { control, wda } = await device(t);
+  wda.state.alert = { text: 'Permitir que "App" rastreie sua atividade?', buttons: ['Pedir ao App para Não Rastrear', 'Permitir'] };
+  const seen = await control.observe();
+  assert.match(seen.text, /\[e\d+\] dialog "Permitir que "App" rastreie sua atividade\?"/);
+  const done = await control.send('tap', { ref: refOf(seen.text, 'button', 'Pedir ao App para Não Rastrear') });
+  assert.deepEqual(wda.state.calls.at(-1), { method: 'POST', path: '/alert/accept', body: { name: 'Pedir ao App para Não Rastrear' } });
+  assert.equal(done.resumo, 'Tocou em "Pedir ao App para Não Rastrear" no alerta do sistema');
+});
+
+test('sem alerta a árvore não ganha diálogo; com a página já lida e o quadro nativo guardado, um alerta novo força nova leitura nativa', async t => {
+  const web = JSON.parse(readFileSync(new URL('../fixtures/wda/web-observe-page.json', import.meta.url), 'utf8'));
+  const page = { observe: async () => web, url: async () => 'http://localhost/' };
+  const wda = await fakeWda({ source: 'source-webview-page.json' }); t.after(wda.close);
+  const manager = { ready: async () => createWdaClient({ port: wda.port }), state: () => 'ready', reason: () => '', warm() {} };
+  const native = createIosNative({ wda: manager, web: page, sleep: noSleep });
+  const control = createDeviceControl({ native, web: withNativeGestures(page, native), platform: 'ios', sleep: noSleep });
+  assert.doesNotMatch((await control.observe()).text, /dialog/);
+  assert.doesNotMatch((await control.observe()).text, /dialog/);
+  wda.state.alert = { text: 'Permitir notificações?', buttons: ['Não permitir', 'Permitir'] };
+  const seen = await control.observe();
+  assert.match(seen.text, /dialog "Permitir notificações\?"/);
+  assert.match(seen.text, /button "Permitir"/);
 });

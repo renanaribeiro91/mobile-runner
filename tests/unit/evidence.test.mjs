@@ -31,6 +31,18 @@ test('captura salva o PNG em artifacts/<sessão>/captures com 0600 e devolve a i
   assert.equal(dataUrl, `data:image/png;base64,${png.toString('base64')}`);
 });
 
+test('olhar a tela agora não salva arquivo e não liga o controle; capturar liga', async () => {
+  const asked = [];
+  const viewed = '22345678-1234-1234-1234-123456789abc';
+  const physical = createEvidence({ dataDir: root, live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), read: async () => ({ root, state }), logs: async () => [],
+    captureScreen: async () => png, controlScreen: async (_id, options) => { asked.push(options); return png.toString('base64'); }, startRecording: async () => ({}), freeBytes: async () => 100 * 1024 ** 3 });
+  assert.equal((await physical.view(viewed)).dataUrl, `data:image/png;base64,${png.toString('base64')}`);
+  assert.deepEqual(asked, [{ start: false }]);
+  await assert.rejects(stat(path.join(root, 'artifacts', viewed, 'captures')), { code: 'ENOENT' });
+  await physical.capture(viewed);
+  assert.deepEqual(asked.at(-1), { start: true });
+});
+
 test('iPhone físico: a captura vem do controle do aparelho e é salva igual às outras', async () => {
   const physical = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), controlScreen: async id => { assert.equal(id, sessionId); return png.toString('base64'); } }).evidence;
   const { file } = await physical.capture(sessionId);
@@ -90,16 +102,18 @@ test('pasta de evidências: resumo sem segredo, logs, capturas e vídeos', async
   await evidence.recordStop(other);
   const { dir, files } = await evidence.evidence(other, { title: 'Bug do login', notes: 'passos: abrir; token=abc123XYZ' });
   assert.equal(dir, path.join(root, 'evidence', `2026-11-20-${other.slice(0, 8)}`));
-  assert.ok(files.includes('resumo.md') && files.includes('logs.txt'));
+  assert.ok(files.includes('resumo.md') && files.includes('logs.md'));
   assert.equal(files.filter(name => name.startsWith('capturas/')).length, 1);
-  assert.equal((await readdir(dir)).sort().join(), ['capturas', 'logs.txt', 'resumo.md', ...(files.some(name => name.startsWith('videos/')) ? ['videos'] : [])].sort().join());
+  assert.equal((await readdir(dir)).sort().join(), ['capturas', 'logs.md', 'resumo.md', ...(files.some(name => name.startsWith('videos/')) ? ['videos'] : [])].sort().join());
   const resumo = await readFile(path.join(dir, 'resumo.md'), 'utf8');
   assert.match(resumo, /^# Bug do login/);
-  for (const expected of ['Projeto: fed', 'Branch: feature/x', `Commit: ${'a'.repeat(40)}`, 'Ambiente: dsv', 'Plataforma: android', 'Aparelho: emulator-5554', 'Estado: RUNNING']) assert.ok(resumo.includes(expected), expected);
+  for (const expected of ['Projeto: fed', 'Branch: feature/x', `Commit: ${'a'.repeat(40)}`, 'Ambiente: dsv', 'Plataforma: Android', 'Aparelho: emulator-5554', 'Estado: Em execução']) assert.ok(resumo.includes(expected), expected);
   assert.doesNotMatch(resumo, /abc123XYZ/);
-  const logs = await readFile(path.join(dir, 'logs.txt'), 'utf8');
+  const logs = await readFile(path.join(dir, 'logs.md'), 'utf8');
   assert.doesNotMatch(logs, /hunter2/);
   assert.match(logs, /password=\[redigido\]/);
+  assert.match(logs, /^# Bug do login\n[\s\S]*## Resumo[\s\S]*## Console[\s\S]*## Arquivos[\s\S]*- logs\.md\n- resumo\.md/);
+  assert.doesNotMatch(resumo, /## Console/);
   assert.equal((await stat(dir)).mode & 0o777, 0o700);
 });
 
@@ -116,6 +130,6 @@ test('resumo das evidências: nome do projeto, branch da pasta, ambiente pelo no
   const running = make({ read: async () => ({ root, state: local }), projectName: async id => `Nome de ${id}` }).evidence;
   const aberto = await readFile(path.join((await running.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8');
   for (const expected of [`Projeto: Nome de ${state.repositoryId}`, 'Branch: feature/login (pasta do projeto)', 'Ambiente: Desenvolvimento (dsv)', 'Fim: em andamento']) assert.ok(aberto.includes(expected), expected);
-  const stopped = make({ read: async () => ({ root, state: { ...local, state: 'STOPPED' } }) }).evidence;
-  assert.match(await readFile(path.join((await stopped.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8'), /Fim: 2026-11-20T10:00:01\.000Z/);
+  const stopped = make({ read: async () => ({ root, state: { ...local, state: 'STOPPED', updatedAt: '2026-11-20T10:00:01.000Z' } }) }).evidence;
+  assert.match(await readFile(path.join((await stopped.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8'), /Fim: 20 de novembro de 2026 às \d\d:00:01\n/);
 });

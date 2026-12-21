@@ -21,6 +21,14 @@ const NO_BUTTON = {
   volumedown: 'O Simulador do iOS não tem botões de volume: o WebDriverAgent só aperta início.',
   tab: 'A tecla Tab só existe com teclado de hardware, e o Simulador do iOS usa o do software.',
 };
+const ALERT_BUTTON = 'SystemAlertButton';
+/** The system alert is not in the app's tree: it is placed in the middle of the screen with its buttons stacked, and a button is pressed by its name (see `tap`). */
+function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /** @type {{ w: number, h: number }} */ screen) {
+  const box = { x: Math.round(screen.w * 0.15), y: Math.round(screen.h * 0.35), w: Math.round(screen.w * 0.7), h: Math.round(screen.h * 0.3) };
+  const rows = Math.max(alert.buttons.length, 1), top = box.y + Math.round(box.h * 0.4), row = Math.round(box.h * 0.6 / rows);
+  const buttons = alert.buttons.map((name, at) => ({ role: 'button', name, rect: { x: box.x, y: top + at * row, w: box.w, h: row }, source: 'native', state: { system: true, dialog: true }, actions: ['tap'], cls: ALERT_BUTTON, children: [] }));
+  return { role: 'dialog', name: alert.text || 'Alerta do sistema', rect: box, source: 'native', state: {}, actions: [], cls: 'SystemAlert', children: buttons };
+}
 const TYPED_KEYS = { enter: '\n', delete: '\b' };
 
 /**
@@ -29,9 +37,9 @@ const TYPED_KEYS = { enter: '\n', delete: '\b' };
  * WebView node, as on Android. WebKit has no input domain, so a gesture on the page is a native gesture at the element's place (see `withNativeGestures`).
  * `physical` is a real iPhone: it has volume buttons the agent can press (a Simulator does not).
  * @param {{ wda: { ready: () => Promise<any>, state: () => string, reason: () => string, warm: () => void, failure?: () => any }, web?: any, capture?: () => Promise<string>,
- *   physical?: boolean, sleep?: (ms: number) => Promise<void> }} deps
+ *   physical?: boolean, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
-export function createIosNative({ wda, web, capture, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createIosNative({ wda, web, capture, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
   /** @type {{ scale: number, w: number, h: number } | undefined} */
   let screenInfo;
 
@@ -39,12 +47,17 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     screenInfo = await client.screen();
     return screenInfo;
   }
+  /** @type {Promise<any> | undefined} */
+  let alertRead;
+  /** One alert request serves every reading that asks while it is on its way (the page-covered check and the tree read start together). */
+  const readAlert = (/** @type {any} */ client) => alertRead ??= client.alert().catch(() => null).finally(() => { alertRead = undefined; });
   const scaleOf = async (/** @type {any} */ client) => (screenInfo ?? await geometry(client)).scale;
 
   async function dump(/** @type {any} */ options) {
     const client = await wda.ready();
-    const [screen, source, active] = await Promise.all([geometry(client), client.source(), client.activeApp().catch(() => ({ bundleId: '' }))]);
-    return parseWdaSource(source, { scale: screen.scale, scope: options.scope, bundleId: active.bundleId });
+    const [screen, source, active, alert] = await Promise.all([geometry(client), client.source(), client.activeApp().catch(() => ({ bundleId: '' })), readAlert(client)]);
+    const seen = parseWdaSource(source, { scale: screen.scale, scope: options.scope, bundleId: active.bundleId });
+    return alert ? { ...seen, nodes: [...seen.nodes, alertNode(alert, seen.screen)] } : seen;
   }
 
   const centerOf = (/** @type {any} */ entry) => ({ x: Math.round(entry.rect.x + entry.rect.w / 2), y: Math.round(entry.rect.y + entry.rect.h / 2) });
@@ -84,19 +97,20 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     await sleep(KEYBOARD_MS);
   }
 
-  const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
+  const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, covered: async () => wda.state() === 'ready' && Boolean(await readAlert(await wda.ready())), unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
 
   const native = {
     observesWeb: Boolean(web),
     unsupported: { navigate: 'Abrir um endereço só funciona dentro de uma WebView que o Runner consegue ler; para abrir um link no aparelho use device_app com open_url.' },
     state: () => wda.state() === 'ready' ? 'ready' : wda.state() === 'failed' ? problemState(wda.failure?.()?.code ?? '') : 'preparing',
     problem: () => wda.failure?.()?.code ?? '',
-    reason: () => wda.failure?.() ? wda.reason() : '',
+    reason: () => wda.state() === 'ready' ? '' : wda.reason(),
 
     observe: (/** @type {any} */ options = {}) => observeFused(options),
 
     async tap(/** @type {any} */ entry, /** @type {any} */ args) {
       const client = await wda.ready();
+      if (entry?.cls === ALERT_BUTTON) return client.alertTap(entry.name);
       const { x, y } = pt(await pointOf(client, entry, args), await scaleOf(client));
       await client.tap(x, y);
     },
@@ -138,6 +152,26 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     },
     ...(capture ? { screenshot: capture } : {}),
   };
+  return withUnlock(native, wda, note);
+}
+
+const GUARDED = ['observe', 'tap', 'long_press', 'dismissKeyboard', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press'];
+/** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it. */
+function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise<any> }} */ wda, /** @type {((text: string, severity?: string) => void) | undefined} */ note) {
+  const locked = (/** @type {any} */ client) => client.locked().catch(() => false);
+  const guarded = (/** @type {Function} */ work) => async (/** @type {any[]} */ ...args) => {
+    try { return await work(...args); }
+    catch (error) {
+      if (['OPERATION_UNSUPPORTED', 'ARGUMENT_INVALID', 'STALE_REF'].includes(/** @type {any} */ (error)?.code)) throw error;
+      const client = await wda.ready().catch(() => undefined);
+      if (!client || !await locked(client)) throw error;
+      await client.unlock().catch(() => {});
+      if (await locked(client)) { note?.('O aparelho está bloqueado: desbloqueie para o agente continuar', 'warn'); throw new RunnerError('DEVICE_LOCKED'); }
+      note?.('Desbloqueou o aparelho');
+      return work(...args);
+    }
+  };
+  for (const op of GUARDED) if (typeof native[op] === 'function') native[op] = guarded(native[op]);
   return native;
 }
 

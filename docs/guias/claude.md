@@ -6,7 +6,7 @@
 
 **Quando usar:** quando você quer pedir em palavras o que faria com vários cliques, ou quando um bug precisa de evidências prontas para o ticket.
 
-O Claude Code é um assistente que trabalha no seu computador. Você conversa com ele em português, do jeito que falaria com um colega, e ele usa o Runner por você. Não precisa decorar nenhum nome de ferramenta: os nomes que aparecem neste guia estão aí para você entender o que o Claude faz, não para digitar.
+O Claude Code é um assistente que trabalha no seu computador. Você conversa com ele em português, do jeito que falaria com um colega, e ele usa o Runner por você. Não precisa decorar nenhum nome de ferramenta: os nomes que aparecem neste guia estão aí para você entender o que o agente faz, não para digitar.
 
 Ele pode:
 
@@ -21,7 +21,7 @@ Ele pode:
 | Palavra | O que significa |
 | --- | --- |
 | **MCP** | Model Context Protocol: o jeito padrão de o Claude Code usar ferramentas de outros programas. |
-| **Ferramenta** | Uma ação que o Claude pede ao Runner, como `session_run` ou `device_act`. |
+| **Ferramenta** | Uma ação que o agente pede ao Runner, como `session_run` ou `device_act`. |
 | **Sessão** | Uma execução do projeto no Runner ([Primeiros passos](primeiros-passos.md)). |
 | **Requisição** | Um pedido do app a um servidor. O Runner registra todas. |
 | **Evidência** | A pasta com resumo, logs, capturas e vídeos de uma sessão, pronta para o ticket. |
@@ -31,22 +31,22 @@ Ele pode:
 
 O Runner traz um servidor MCP.
 
-![Como o Claude usa o Runner pelo MCP: o Claude fala com o servidor MCP, que fala com o núcleo](img/runner-claude-mcp.svg)
+![Como o agente usa o Runner pelo MCP: o agente fala com o servidor MCP, que fala com o núcleo](img/runner-claude-mcp.svg)
 
 - Ao clicar em **Conectar**, o Runner registra no Claude Code um servidor chamado `mobile-runner`, no escopo do seu usuário, ou seja, para todas as suas conversas.
-- Quando o Claude precisa, ele inicia esse servidor, e o servidor pede tudo ao Mobile Runner. O aplicativo continua sendo quem prepara, executa e guarda as sessões.
+- Quando o agente precisa, ele inicia esse servidor, e o servidor pede tudo ao Mobile Runner. O aplicativo continua sendo quem prepara, executa e guarda as sessões.
 
-Se o Runner estiver fechado, o Claude o abre sozinho em segundo plano, espera até 30 segundos e repete o pedido, sem você precisar fazer nada. Só se o aplicativo não estiver instalado, ou não abrir a tempo, o Claude recebe uma mensagem dizendo o que fazer.
+Se o Runner estiver fechado, o agente o abre sozinho em segundo plano, espera até 30 segundos e repete o pedido, sem você precisar fazer nada. Só se o aplicativo não estiver instalado, ou não abrir a tempo, o agente recebe uma mensagem dizendo o que fazer.
 
 A conexão é feita uma vez por computador e acompanha cada atualização do Runner sozinha:
 
-- o comando registrado no Claude nunca muda, e ao abrir o Runner uma conexão antiga é refeita;
-- o servidor também diz ao Claude como transformar um pedido em sessão (achar o projeto, planejar, resolver pendências, iniciar, observar, provar), sem depender de outras ferramentas;
-- as sessões que o Claude inicia aparecem em **Sessões**, e você acompanha ou para qualquer uma, como se fossem suas.
+- o comando registrado no agente nunca muda, e ao abrir o Runner uma conexão antiga é refeita;
+- o servidor também diz ao agente como transformar um pedido em sessão (achar o projeto, planejar, resolver pendências, iniciar, observar, provar), sem depender de outras ferramentas;
+- as sessões que o agente inicia aparecem em **Sessões**, e você acompanha ou para qualquer uma, como se fossem suas.
 
 ### A tela Agentes
 
-**Agentes** é a tela do menu lateral onde você liga o Claude ao Runner. Abaixo do título, o texto diz “Peça ao Claude para rodar e investigar seus apps.” A tela tem três partes.
+**Agentes** é a tela do menu lateral onde você liga o agente ao Runner. Abaixo do título, o texto diz “Peça ao agente para rodar e investigar seus apps.” A tela tem três partes.
 
 **1. A linha Claude Code.** Mostra o estado da conexão e o botão que cabe a ele:
 
@@ -54,15 +54,15 @@ A conexão é feita uma vez por computador e acompanha cada atualização do Run
 | --- | --- | --- |
 | **Não instalado** | O Claude Code não está neste computador. | O link **Ver como instalar** |
 | **Não conectado** | O Claude Code existe, mas ainda não conhece o Runner. | **Conectar** (mostra **Conectando…** enquanto trabalha) |
-| **Conectado** | O Claude já usa o Runner. | **Desconectar** |
+| **Conectado** | O agente já usa o Runner. | **Desconectar** |
 | **Desatualizado** | A conexão aponta para uma pasta de dados antiga. | **Atualizar conexão** (mostra **Atualizando…**) |
 | **Não foi possível conferir agora** | O Claude Code demorou demais para responder; o Runner não sabe se está conectado e confere de novo sozinho. | Nenhum |
 
-**Runner Copiloto (opcional).** Com o Claude Code instalado, abaixo da linha dele aparece o cartão **Runner Copiloto**: um plugin que faz o Claude investigar, validar o app, depurar e corrigir com prova do Runner, sem dar nada como pronto sem evidência. **Instalar** instala o plugin pela CLI do Claude, a partir de uma cópia na pasta de dados do Runner (`copiloto/`); **Remover** desinstala e apaga essa pasta. O estado é **Instalado**, **Atualizando** (o Runner acompanha a versão do plugin sozinho ao abrir) ou **Não instalado**; se a CLI recusar, o cartão mostra o motivo que ela deu. Depois de instalar, abra uma conversa nova no Claude (ou rode `/reload-plugins`).
+**Runner Copiloto (opcional).** Com o Claude Code instalado, abaixo da linha dele aparece o cartão **Runner Copiloto**: um plugin que faz o agente investigar, validar o app, depurar e corrigir com prova do Runner, sem dar nada como pronto sem evidência. **Instalar** instala o plugin pela CLI do agente, a partir de uma cópia na pasta de dados do Runner (`copiloto/`); **Remover** desinstala e apaga essa pasta. O estado é **Instalado**, **Atualizando** (o Runner acompanha a versão do plugin sozinho ao abrir) ou **Não instalado**; se a CLI recusar, o cartão mostra o motivo que ela deu. Depois de instalar, abra uma conversa nova no agente (ou rode `/reload-plugins`).
 
 O plugin traz um agente e seis skills, todos com o prefixo `runner-copiloto`:
 
-- **O agente `runner-copiloto`** não aparece na lista de `/`: o Claude o chama sozinho quando o pedido é sobre o app no Runner, e ele escolhe a skill certa. Para chamá-lo de propósito, diga "usa o runner-copiloto para…".
+- **O agente `runner-copiloto`** não aparece na lista de `/`: o agente o chama sozinho quando o pedido é sobre o app no Runner, e ele escolhe a skill certa. Para chamá-lo de propósito, diga "usa o runner-copiloto para…".
 - **As skills** aparecem na lista de `/` e também são escolhidas sozinhas pelo pedido:
 
 | Skill | Use quando | Exemplo de pedido |
@@ -74,11 +74,11 @@ O plugin traz um agente e seis skills, todos com o prefixo `runner-copiloto`:
 | `/runner-copiloto:executar-spec` | Cumprir uma spec ou critérios de aceite, cada um com prova. | "Executa esta spec." (com o texto ou o arquivo) |
 | `/runner-copiloto:evidencias` | Fechar com o pacote de evidências para o ticket. | "Monta as evidências para o ticket." |
 
-As respostas trazem a prova do Runner (sessão, print, linha de log, requisição ou ação do Store) e dizem o que ficou sem verificar. Quando há um plano em andamento com critério sem prova, o Claude não dá o trabalho como pronto: se ele disser que terminou, o plugin o faz provar ou dizer o que falta. O plano fica em `copiloto/work/` na pasta de dados do Runner, nunca na pasta do app.
+As respostas trazem a prova do Runner (sessão, print, linha de log, requisição ou ação do Store) e dizem o que ficou sem verificar. Quando há um plano em andamento com critério sem prova, o agente não dá o trabalho como pronto: se ele disser que terminou, o plugin o faz provar ou dizer o que falta. O plano fica em `copiloto/work/` na pasta de dados do Runner, nunca na pasta do app.
 
 #### Como cada skill responde
 
-Exemplos com um projeto fictício, a Loja. Os trechos em bloco são o que o Runner devolve, no formato real; o texto em volta é a resposta do Claude.
+Exemplos com um projeto fictício, a Loja. Os trechos em bloco são o que o Runner devolve, no formato real; o texto em volta é a resposta do agente.
 
 **`investigar`** — "O total do carrinho não atualiza no navegador, investiga."
 
@@ -107,11 +107,11 @@ Causa: o servidor responde 500 ao recalcular o total, e a tela mantém o valor a
 {"origin":"http://localhost:4200","kind":"local","items":[{"key":"carrinho","value":"{\"itens\":[],\"total\":0}"}]}
 ```
 
-O app não expõe o Store neste ambiente. No localStorage, a chave `carrinho` começa vazia. O Claude cita chaves e ids e não repete tokens nem dados pessoais.
+O app não expõe o Store neste ambiente. No localStorage, a chave `carrinho` começa vazia. O agente cita chaves e ids e não repete tokens nem dados pessoais.
 
 **`corrigir-codigo`** — "Corrige o total que não atualiza e prova."
 
-O Claude mostra o antes (requisição `0mxqh2k9a-3c`, POST 500), a mudança mínima no arquivo do app e o depois, no mesmo caminho, depois da recarga do Live Reload: `POST 200 /carrinho/total` com o id novo e o print da tela com o total certo. Também diz quais testes do projeto rodou e o resultado.
+O agente mostra o antes (requisição `0mxqh2k9a-3c`, POST 500), a mudança mínima no arquivo do app e o depois, no mesmo caminho, depois da recarga do Live Reload: `POST 200 /carrinho/total` com o id novo e o print da tela com o total certo. Também diz quais testes do projeto rodou e o resultado.
 
 **`executar-spec`** — "Executa esta spec: a tela de login mostra CPF e Senha; abrir não gera requisição com erro."
 
@@ -132,36 +132,36 @@ Um id que não existe é recusado: `Runner Copiloto: a requisição não existe 
 **`evidencias`** — "Monta as evidências para o ticket."
 
 ```text
-{"dir":"~/.mobile-runner/evidence/2026-12-16-3f2a9c1e","files":["capturas/2026-12-16T14-05-02-417Z.png","logs.txt","requisicoes/ (212 arquivos)","resumo.md"]}
+{"dir":"~/.mobile-runner/evidence/2026-12-16-3f2a9c1e","files":["capturas/2026-12-16T14-05-02-417Z.png","logs.md","requisicoes/ (212 arquivos)","resumo.md"]}
 ```
 
-O `resumo.md` abre com projeto, branch, commit, ambiente, plataforma, início, fim (ou "em andamento") e as notas com os passos e o que não foi verificado. O Claude informa o caminho da pasta e não anexa nada no Jira sem você pedir.
+O `resumo.md` abre com projeto, branch, commit, ambiente, plataforma, início, fim (ou "em andamento") e as notas com os passos e o que não foi verificado. O agente informa o caminho da pasta e não anexa nada no Jira sem você pedir.
 
-Enquanto a tela carrega, ela diz “Verificando o Claude…”. Se o Claude está trabalhando, aparece “Em uso pelo Claude agora”. A tela se atualiza sozinha a cada poucos segundos enquanto está visível. Abaixo, uma dica pede: “Deixe o Mobile Runner aberto enquanto o Claude trabalha.”
+Enquanto a tela carrega, ela diz “Verificando o agente…”. Se o agente está trabalhando, aparece “Em uso pelo agente agora”. A tela se atualiza sozinha a cada poucos segundos enquanto está visível. Abaixo, uma dica pede: “Deixe o Mobile Runner aberto enquanto o agente trabalha.”
 
-**2. O que liberar.** Uma lista de permissões a dar uma única vez, para o Claude controlar o navegador e o Android sem pedir senha a cada sessão. Ela é separada por lugar. Cada item mostra um estado: **Liberado**, **Falta liberar**, **Sem aparelho** (nenhum aparelho conectado) ou **Sem conexão** (o aparelho aparece, mas não responde). O navegador não precisa de nada.
+**2. O que liberar.** Uma lista de permissões a dar uma única vez, para o agente controlar o navegador e o Android sem pedir senha a cada sessão. Ela é separada por lugar. Cada item mostra um estado: **Liberado**, **Falta liberar**, **Sem aparelho** (nenhum aparelho conectado) ou **Sem conexão** (o aparelho aparece, mas não responde). O navegador não precisa de nada.
 
 | Grupo | Item | Para que serve |
 | --- | --- | --- |
 | **Neste computador** (com o nome do sistema, como Windows 11 ou Ubuntu 24.04) | Windows: **Driver USB do Android** | O Windows só enxerga o aparelho com o driver do fabricante. |
-| | Linux: **Acesso USB ao Android** | O sistema só deixa o Claude falar com o aparelho com a permissão de USB. |
+| | Linux: **Acesso USB ao Android** | O sistema só deixa o agente falar com o aparelho com a permissão de USB. |
 | **No Android** | **Depuração USB**, um item por aparelho conectado | O aparelho precisa autorizar este computador. O item mostra o passo que falta, como tocar em **Permitir** no aparelho. |
 
 Itens sem botão trazem o passo a passo na própria linha e, às vezes, o link **Ver como fazer**. A lista acompanha o cabo sozinha enquanto a tela está aberta.
 
 <!--mac-->
-**3. No Mac.** O grupo **Neste computador** traz **Ferramentas de desenvolvedor**, com o botão **Liberar**: sem isso, o Mac pede a sua senha toda vez que o Claude abre o controle do iPhone ou do Simulador. O estado **Conferir no iPhone** aparece nos itens do iPhone. O grupo **No iPhone** traz, para cada iPhone conectado, **Modo de Desenvolvimento** (Ajustes › Privacidade e Segurança) e **Automação de Interface** (Ajustes › Desenvolvedor). **Automação de Interface** mostra **Conferir no iPhone** até o controle da tela abrir nesse aparelho, porque o iPhone não informa esse ajuste: o Runner só confirma quando vê o controle abrir. Com tudo liberado, o iPhone deixa de pedir o código dele quando o Claude começa a tocar e digitar no app.
+**3. No Mac.** O grupo **Neste computador** traz **Ferramentas de desenvolvedor**, com o botão **Liberar**: sem isso, o Mac pede a sua senha toda vez que o agente abre o controle do iPhone ou do Simulador. O estado **Conferir no iPhone** aparece nos itens do iPhone. O grupo **No iPhone** traz, para cada iPhone conectado, **Modo de Desenvolvimento** (Ajustes › Privacidade e Segurança) e **Automação de Interface** (Ajustes › Desenvolvedor). **Automação de Interface** mostra **Conferir no iPhone** até o controle da tela abrir nesse aparelho, porque o iPhone não informa esse ajuste: o Runner só confirma quando vê o controle abrir. Com tudo liberado, o iPhone deixa de pedir o código dele quando o agente começa a tocar e digitar no app.
 <!--/mac-->
 
 Fora do Mac, a tela só tem os grupos **Neste computador** e **No Android**.
 
-### O que o Claude pode fazer, ferramenta por ferramenta
+### O que o agente pode fazer, ferramenta por ferramenta
 
-Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna do meio traz pedidos que você pode digitar, formais ou informais, e a última diz o que o Claude faz e responde. O Claude entende pedidos em português do dia a dia e escolhe a ferramenta sozinho.
+Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna do meio traz pedidos que você pode digitar, formais ou informais, e a última diz o que o agente faz e responde. O agente entende pedidos em português do dia a dia e escolhe a ferramenta sozinho.
 
 #### Rodar e parar sessões
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `session_run` | "Roda a Loja no emulador e me mostra os erros de rede." Ou: "Sobe a Loja de homologação no meu celular, com o Pagamentos local." | Entende o pedido como a pessoa disse (campo `say`): projeto, "com X ligado" (o projeto ligado, pela pasta dele), plataforma, "físico", "branch Y". Acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho (as palavras "físico" e "emulador" valem), instala o que falta, planeja, inicia e espera o app ficar pronto, por até 120 segundos (no máximo 240). Diz o que escolheu e por quê. Sem branch, roda a sua pasta com Live Reload. Se já há uma sessão igual em andamento, usa essa. Para e diz o que fazer quando precisa de você: um valor de variável, uma aprovação na janela do Runner, um aparelho para conectar ou desbloquear, ou uma escolha entre opções. |
 | `session_plan` | "Vê o que falta para rodar a Loja em desenvolvimento no Android, sem iniciar." | Verifica e devolve só as pendências, cada uma com a ação possível, os passos que a sessão executa e o `planDigest`, o código da verificação que o início exige. |
@@ -173,17 +173,17 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 
 #### Projetos, versões e o computador
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `runner_status` | "O Runner está aberto? Quantas sessões tenho ativas?" | Diz se o Runner está aberto, quantos projetos ele tem e quantas sessões ativas. |
 | `projects_list` | "Quais projetos eu tenho cadastrados?" | Lista os projetos com ambientes (id e descrição), variantes e plataformas. |
 | `project_options` | "Quais branches a Loja tem? Tem alteração minha sem commit?" Ou: "Acha o commit que começa com 3f9a1c2." | Mostra branches e tags (com a atual e se há alterações na pasta), ambientes, plataformas e variantes, o que o projeto exige e os projetos ligados que podem atendê-lo, com as sessões deles já rodando. Com o início de um SHA, localiza o commit. |
 | `prerequisites_check` | "O que falta no meu computador para rodar no Android?" | Confere Git, Java, Android SDK e emulador, disco e rede (e, no Mac, as ferramentas de iOS) e devolve só o que falta ou pede atenção, com a causa e a ação. |
-| `prerequisite_install` | "Instala o Java e o Android SDK pra mim." | Instala ou conserta Node (a versão do plano), Java, Android SDK, emulador Android e Git (e, no Mac, as ferramentas de iOS). Espera até 4 minutos. Para o Android SDK e o emulador, o Runner pergunta a você, na janela, “Aceitar as licenças do Android SDK?”; só com o seu **Permitir** a instalação segue. O Claude nunca aceita os termos sozinho. |
+| `prerequisite_install` | "Instala o Java e o Android SDK pra mim." | Instala ou conserta Node (a versão do plano), Java, Android SDK, emulador Android e Git (e, no Mac, as ferramentas de iOS). Espera até 4 minutos. Para o Android SDK e o emulador, o Runner pergunta a você, na janela, “Aceitar as licenças do Android SDK?”; só com o seu **Permitir** a instalação segue. O agente nunca aceita os termos sozinho. |
 
 #### Aparelhos
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `devices_list` | "Que aparelhos Android eu tenho aí?" | Lista conectados, emuladores que dá para ligar e emuladores sem imagem instalada, e diz se a tela aparece sem sessão. Um celular sem autorização aparece como não autorizado, e você libera no aparelho. |
 | `devices_boot` | "Liga o emulador, mas ainda não abre sessão." | Liga o emulador e espera ficar pronto, sem abrir sessão. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. |
@@ -197,7 +197,7 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 
 #### Usar o app: ver, tocar, esperar e mudar o aparelho
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `device_capabilities` | "O que você consegue fazer nesse aparelho?" Ou: "Tenta o controle de novo." | Diz, por operação, o que está disponível, limitado ou indisponível, com o motivo, e o estado do controle (preparando, pronto, falhou, bloqueado, não encontrado, ocupado). Com nova tentativa, recomeça o controle. |
 | `device_observe` | "O que está aparecendo na tela agora?" | Lê a tela como uma lista de elementos, cada um com uma referência como `e12`, papel, nome e posição. Pode anexar a captura. A lista vem podada em 300 elementos, e o cabeçalho diz o que ficou de fora. |
@@ -208,18 +208,18 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 
 #### Logs, rede e resumo
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `session_summary` | "A sessão deu certo? Me resume." | Resume estado e etapa, se o app está pronto, contagens por origem e nível, quantas vezes o app carregou uma página, os últimos erros do console e as requisições com erro. Com período, compara antes e depois. |
 | `session_logs` | "Mostra o que deu erro." "As chamadas que falharam." "O log nativo." "Só as chamadas para api. com status a partir de 400." | Lê os logs com filtros por origem, gravidade, texto, período, método, servidor, faixa de status e falha. Continua de onde parou. Com detalhe, os objetos do console vêm inteiros. |
-| `session_request` | "Abre a chamada que deu 500 por inteiro." | Mostra uma requisição completa: endereço com parâmetros, status, duração, cabeçalhos e corpos, sem máscara. Corpo binário vem só com tipo, tamanho e caminho do arquivo. |
-| `session_screenshot` | "Mostra a última captura da sessão." | Devolve a última captura de tela da sessão. |
+| `session_request` | "Abre a chamada que deu 500 por inteiro." | Mostra uma requisição completa: endereço com parâmetros, status, duração, cabeçalhos e corpos, sem máscara. Corpo binário vem só com tipo, tamanho e caminho do arquivo. Traz também quem fez a chamada, no código do app quando há source map. |
+| `session_screenshot` | "Mostra a última captura da sessão." | Devolve a última captura de tela da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle. |
 
 #### Inspetor do app
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
-| `inspector_dom` | "Qual é a cor e o tamanho de fonte do botão com id pagar?" | Lê os elementos de um seletor CSS (tag, classes, texto, posição e tamanho) e o valor calculado das propriedades que você citar. |
+| `inspector_dom` | "Qual é a cor e o tamanho de fonte do botão com id pagar?" | Lê os elementos de um seletor CSS (tag, classes, texto, posição e tamanho) e o valor calculado das propriedades que você citar; com `component`, o componente de cada elemento quando o framework informa. |
 | `inspector_storage` | "Mostra o localStorage." "O que tem no banco do app?" "Quais são os cookies?" | Lê localStorage, sessionStorage, cookies, IndexedDB e SQLite; no localStorage e no sessionStorage também grava e apaga uma chave ("põe tema=escuro no localStorage"). Os bancos são só de leitura, sobre uma cópia. Em bancos, lista, mostra as tabelas e lê até 500 linhas por página. |
 | `inspector_sources` | "Põe um breakpoint na linha 40 do app.js." "Continua." "Roda isso no app: document.title." | Usa o depurador do DevTools: lista scripts, lê um arquivo, põe e tira breakpoint, pausa, continua, anda passo a passo e roda uma expressão na página. Pausas devolvem a pilha de chamadas. |
 | `inspector_performance` | "O app está vazando memória? Mede antes e depois de abrir o carrinho." | Mede memória, nós do DOM, listeners, tempo em scripts e layout, carregamento, primeira pintura, recursos e quadros por segundo; o que o aparelho não informa vem vazio. Pode coletar o lixo antes, para a memória medida ser a que a página realmente guarda. |
@@ -227,22 +227,26 @@ Cada ferramenta é uma ação que o Claude pede ao Runner. Nas tabelas, a coluna
 
 #### Provas e evidências
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `session_capture` | "Tira um print da tela agora." | Salva uma captura do aparelho na pasta de dados do Runner e mostra a imagem e o caminho. |
-| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O Claude devolve o caminho do vídeo. |
+| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O agente devolve o caminho do vídeo. |
 | `session_artifact` | "Onde está o app que você compilou?" | Devolve caminho, tipo, id do app, tamanho e sha256 do app da sessão. O caminho serve para instalar a mesma versão em outro aparelho. |
 | `session_evidence` | "Junta tudo para o ticket com o título Pagamento não confirma." | Monta a pasta de evidências e devolve o caminho. Aceita título e notas livres, como os passos para reproduzir. |
 
 #### Instalar sem abrir sessão
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `app_install` | "Instala a tag v1.4.0 da Loja no meu celular." Ou: "Instala o arquivo /Users/ana/Downloads/loja-hml.apk no emulador." | Começa a instalação, devolve na hora o id dela e confere plataforma, processador e versão do sistema antes. O app fica completo e funciona sem o Runner. Um arquivo só é instalado depois do seu sim na janela. |
 | `app_install_status` | "Como está a instalação?" "Cancela essa instalação." | Mostra a etapa de uma instalação ou de todas. Cancela a que ainda não chegou ao aparelho. Concluído com aviso quer dizer que o app foi instalado, mas não ficou aberto. |
 
+#### Controle pelo agente
+
+A tela do aparelho aparece no Runner sem o controle do agente. Cada sessão tem a chave **Controle pelo agente** (Android, Simulador e iPhone), que mostra o estado real: **Desligado**, **Preparando…**, **Ligado** ou **Indisponível** com o motivo. A sessão sempre começa sem preparar o controle: a primeira ação do agente em `device_observe`, `device_act` ou `device_wait` liga o controle sozinha. Se você desligou a chave daquela sessão, o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la; o print guardado da sessão (`session_screenshot`) segue disponível sem o controle; no iPhone de verdade, o print ao vivo sem o controle vem do iPhone Mirroring, e sem ele a resposta diz o que falta abrir. Na aba **Agentes**, **Controle pelo agente em todas as sessões** (padrão desligada) faz toda sessão nova já começar com o controle preparado em segundo plano; a chave da sessão sempre vale só para aquela sessão.
+
 <!--mac-->
-No Mac, o Claude controla também o Simulator do iPhone e o iPhone de verdade.
+No Mac, o agente controla também o Simulator do iPhone e o iPhone de verdade.
 
 **Simulador**
 
@@ -272,13 +276,13 @@ Sem equipe de assinatura
 - Nesse modo cada operação sai como limitada com o motivo, acento e símbolo não têm garantia, a página da WebView não entra na árvore, e voltar, volume, endereço e girar a tela não existem. `device_capabilities` mostra o modo e por que o agente não foi usado.
 <!--/mac-->
 
-A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários e as notas que você pedir), `logs.txt`, as capturas, os vídeos e as requisições da sessão.
+A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários, as notas que você pedir e os erros) e `logs.md` (resumo, erros, rede em tabela com link para o detalhe, console, ações do agente e arquivos; o mesmo formato do **Salvar logs**), as capturas, os vídeos e as requisições da sessão.
 
-Na web, capturar e gravar vídeo não vêm do Runner: o Claude usa `device_observe` com a captura anexada e `session_screenshot`. No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
+Na web, capturar e gravar vídeo não vêm do Runner: o agente usa `device_observe` com a captura anexada e `session_screenshot`. No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
 
 #### Pedir de qualquer jeito, liberar espaço e manter o Runner
 
-| Ferramenta | Você pede | O que o Claude faz |
+| Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `runner_ask` | "Quanto espaço o Runner ocupa?", "Limpa o espaço dos apps antigos.", "Para a sessão da Loja.", "Toca em Entrar.", "A porta 4200 está ocupada, libera.", "Atualiza o Runner." | A entrada única: recebe só o pedido, nas suas palavras (`say`), escolhe a ferramenta certa e executa, dizendo o que entendeu. Se faltar algo ou o pedido couber em duas ferramentas, responde com a pergunta e as opções reais (sessões, projetos, aparelhos, categorias de limpeza) e a resposta seguinte só completa. |
 | `cache_estimate` | "Quanto espaço o Runner ocupa?" | Mostra o que o Runner ocupa por categoria (dependências, Node, Android, registros, cópias do Live Reload e apps antigos) e quanto dá para liberar agora. |
@@ -293,47 +297,47 @@ Na web, capturar e gravar vídeo não vêm do Runner: o Claude usa `device_obser
 | `runner_update` | "Atualiza o Runner." | Confere, prepara e espera a versão nova ficar pronta, e troca só com o seu **Permitir** e sem sessão em andamento. O Runner reabre sozinho. |
 | `session_share` | "Compartilha a sessão da Loja na rede." | Abre a sessão web para outros aparelhos da sua rede por um link que expira, só com o seu **Permitir**; fecha quando pedir. |
 
-### O que você vê quando o Claude age
+### O que você vê quando o agente age
 
-- Em **Logs**, o botão **Agentes** deixa só o que o Claude fez: cada ação que muda algo, em português, como `Tocou em "Entrar"`. A linha marca **falhou** quando não deu certo, e, ao abrir, mostra **Deu certo** ou **Não deu certo** com a duração. Toque e digitação seus na tela do aparelho não entram. O texto que o Claude digita nunca aparece nessa linha.
-- Na imagem do aparelho, o ponto ou o elemento que o Claude tocou ganha um contorno por cerca de 1 segundo.
-- Para desinstalar, limpar dados, restaurar permissões, aceitar as licenças do Android SDK, liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner ou compartilhar uma sessão, o Runner abre um diálogo com o que será feito e onde, e os botões **Permitir** e **Cancelar**. Nada roda antes do seu **Permitir**, e o Claude não tem como responder ao diálogo por conta própria: se você cancela, ele não apaga, instala nem muda nada.
+- Em **Logs**, o botão **Agentes** deixa só o que o agente fez: cada ação que muda algo, em português, como `Tocou em "Entrar"`. A linha marca **falhou** quando não deu certo, e, ao abrir, mostra **Deu certo** ou **Não deu certo** com a duração. Toque e digitação seus na tela do aparelho não entram. O texto que o agente digita nunca aparece nessa linha.
+- Na imagem do aparelho, o ponto ou o elemento que o agente tocou ganha um contorno por cerca de 1 segundo.
+- Para desinstalar, limpar dados, restaurar permissões, aceitar as licenças do Android SDK, liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner ou compartilhar uma sessão, o Runner abre um diálogo com o que será feito e onde, e os botões **Permitir** e **Cancelar**. Nada roda antes do seu **Permitir**, e o agente não tem como responder ao diálogo por conta própria: se você cancela, ele não apaga, instala nem muda nada.
 <!--mac-->
 - No iPhone, uma linha sob a barra da sessão diz quando o controle está sendo preparado (na primeira vez leva alguns minutos), quando está limitado, quando usa o iPhone Mirroring (só toca e lê o texto da tela) e, no iPhone de verdade, que o agente aceita comandos de quem estiver na mesma rede Wi-Fi, sem senha, enquanto o controle está ativo. Sem nada a avisar, a linha não aparece. Com mais de uma equipe de assinatura no Mac, **Ajustes** deixa escolher a que o Runner usa para o iPhone.
 - O agente de controle do iPhone para quando a sessão acaba, falha ou o Runner fecha. No aparelho ele aceita comandos de quem alcançar a porta dele, por isso o Runner avisa sempre enquanto o controle do iPhone de verdade está ativo, com cabo ou sem.
 <!--/mac-->
 
-### O que o Claude não faz
+### O que o agente não faz
 
-- Decidir o que é seu. Informar valores de variáveis, token e certificado, mudar os **Ajustes** (registro npm, certificado, hosts permitidos) e conectar ou liberar o próprio Claude ficam só com você, em telas do Runner. O que apaga ou muda a máquina (liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner, compartilhar uma sessão) o Claude pede e você libera no diálogo. Quando um passo do Claude para num deles, a ferramenta diz qual.
+- Decidir o que é seu. Informar valores de variáveis, token e certificado, mudar os **Ajustes** (registro npm, certificado, hosts permitidos) e conectar ou liberar o próprio Claude ficam só com você, em telas do Runner. O que apaga ou muda a máquina (liberar espaço, excluir sessões, encerrar o programa de uma porta, tirar um projeto, salvar a configuração, atualizar o Runner, compartilhar uma sessão) o agente pede e você libera no diálogo. Quando um passo do agente para num deles, a ferramenta diz qual.
 - Ler seus segredos. Nenhuma ferramenta entrega os valores das variáveis nem o token do registro npm. Os logs do Runner e do build saem com segredos mascarados.
-- Esconder os dados do app em teste. O console do app e as requisições dele vêm completos, sem máscara, e podem conter tokens, cookies e até a senha que o app enviou num login. O mesmo vale para `logs.txt` e para as requisições dentro da pasta de evidências. Revise antes de compartilhar.
-- Digitar em telas do sistema, como a senha do próprio aparelho. Essa o Claude pede para você digitar.
-- Pular a verificação. Para iniciar, o Claude chama antes `session_plan`. Sem o `planDigest` atual, o início é recusado.
-- Alterar o projeto. O Claude roda e observa. Ele não edita a pasta do projeto, não troca endereços (localhost, IP) nem mexe no `.mobile-runner.json` pelo Runner.
+- Esconder os dados do app em teste. O console do app e as requisições dele vêm completos, sem máscara, e podem conter tokens, cookies e até a senha que o app enviou num login. O mesmo vale para `logs.md` e para as requisições dentro da pasta de evidências. Revise antes de compartilhar.
+- Digitar em telas do sistema, como a senha do próprio aparelho. Essa o agente pede para você digitar.
+- Pular a verificação. Para iniciar, o agente chama antes `session_plan`. Sem o `planDigest` atual, o início é recusado.
+- Alterar o projeto. O agente roda e observa. Ele não edita a pasta do projeto, não troca endereços (localhost, IP) nem mexe no `.mobile-runner.json` pelo Runner.
 
 ## Antes de começar
 
 - O Claude Code instalado no computador. Se não estiver, a página **Agentes** mostra **Não instalado** e o link **Ver como instalar**.
-- O Mobile Runner instalado pelo `scripts/install.sh`. Ele não precisa estar aberto: o Claude o abre quando precisar, mas é bom deixá-lo aberto enquanto o Claude trabalha.
-- Projetos cadastrados e variáveis preenchidas ([Cadastrar projeto](cadastrar-projeto.md) e [Escolher ambiente](ambientes.md)). O Claude usa o que já está configurado.
+- O Mobile Runner instalado pelo `scripts/install.sh`. Ele não precisa estar aberto: o agente o abre quando precisar, mas é bom deixá-lo aberto enquanto o agente trabalha.
+- Projetos cadastrados e variáveis preenchidas ([Cadastrar projeto](cadastrar-projeto.md) e [Escolher ambiente](ambientes.md)). O agente usa o que já está configurado.
 - Para aparelho de verdade, a depuração USB ligada e autorizada ([Executar no Android](android.md)).
 
 ## Passos
 
-### Conectar o Claude
+### Conectar o agente
 
 1. Abra **Agentes** no menu lateral. Resultado esperado: a linha **Claude Code** mostra um destes estados: **Não instalado**, **Não conectado**, **Conectado**, **Desatualizado** ou **Não foi possível conferir agora**.
 2. Clique em **Conectar**. Resultado esperado: o botão mostra **Conectando…**, o estado vira **Conectado** e o botão passa a ser **Desconectar**.
-3. Abra uma conversa nova no Claude Code e peça "liste os projetos do Mobile Runner". Resultado esperado: o Claude mostra os projetos cadastrados, com ambientes e plataformas.
+3. Abra uma conversa nova no Claude Code e peça "liste os projetos do Mobile Runner". Resultado esperado: o agente mostra os projetos cadastrados, com ambientes e plataformas.
 
 ### Receitas prontas
 
-Cada receita é um pedido para copiar e colar numa conversa com o Claude. Troque os nomes (Loja, Pagamentos, a tela, o e-mail) pelos seus. Use o botão **Copiar** do bloco.
+Cada receita é um pedido para copiar e colar numa conversa com o agente. Troque os nomes (Loja, Pagamentos, a tela, o e-mail) pelos seus. Use o botão **Copiar** do bloco.
 
 #### Reproduzir um bug e juntar as evidências para o ticket
 
-1. Cole o pedido abaixo. Resultado esperado: o Claude roda o app, repete os passos, grava a tela, reúne logs e requisições e devolve o caminho da pasta de evidências, com `resumo.md`, `logs.txt`, capturas e vídeo.
+1. Cole o pedido abaixo. Resultado esperado: o agente roda o app, repete os passos, grava a tela, reúne logs e requisições e devolve o caminho da pasta de evidências, com `resumo.md`, `logs.md`, capturas e vídeo.
 
 ```text
 Roda a Loja em homologação no emulador Android. Grava a tela, abre o carrinho, toca em Pagar e espera aparecer "Pedido confirmado". Se não aparecer, tira um print, abre a chamada que falhou por inteiro e junta as evidências com o título "Pagamento não confirma" e estas notas: carrinho com 2 itens, cartão de teste, toque em Pagar.
@@ -343,7 +347,7 @@ Roda a Loja em homologação no emulador Android. Grava a tela, abre o carrinho,
 
 #### Comparar antes e depois de uma mudança
 
-1. Peça a primeira medida e, depois de editar o código, a segunda. Resultado esperado: o Claude resume os dois momentos lado a lado e diz o que mudou. Com Live Reload, o app recarrega ao salvar.
+1. Peça a primeira medida e, depois de editar o código, a segunda. Resultado esperado: o agente resume os dois momentos lado a lado e diz o que mudou. Com Live Reload, o app recarrega ao salvar.
 
 ```text
 Roda a Loja em desenvolvimento no navegador, abre a tela de produtos e me dá um resumo da sessão: erros, chamadas com falha e quantas vezes a página carregou. Guarda o último id do log. Eu vou editar o código e aviso.
@@ -355,7 +359,7 @@ Salvei a alteração. Espera a tela recarregar e faz o resumo só do que veio de
 
 #### Conferir as chamadas de analytics e de rede
 
-1. Peça as chamadas filtradas por servidor. Resultado esperado: o Claude lista método, status, duração e tamanho de cada chamada e abre por inteiro a que você pedir, com cabeçalhos e corpos.
+1. Peça as chamadas filtradas por servidor. Resultado esperado: o agente lista método, status, duração e tamanho de cada chamada e abre por inteiro a que você pedir, com cabeçalhos e corpos.
 
 ```text
 Na sessão da Loja no navegador, navega até a tela de produtos, abre o primeiro item e depois me mostra todas as chamadas para o servidor de analytics. Confere se o evento de visualização foi enviado uma vez só e abre o corpo dele.
@@ -367,21 +371,21 @@ Mostra só as chamadas com status 400 ou maior, de qualquer servidor, e abre a p
 
 #### Testar um login
 
-O Claude digita as credenciais que você passar na conversa e não as guarda. O texto digitado não entra nem na linha de atividade dos logs. Mas o app envia a senha ao servidor, e a requisição de login aparece completa na aba **Rede**: não anexe os logs a um ticket sem revisar.
+O agente digita as credenciais que você passar na conversa e não as guarda. O texto digitado não entra nem na linha de atividade dos logs. Mas o app envia a senha ao servidor, e a requisição de login aparece completa na aba **Rede**: não anexe os logs a um ticket sem revisar.
 
-1. Cole o pedido com uma conta de teste. Resultado esperado: o Claude preenche e envia o login, espera a tela seguinte e diz se entrou.
+1. Cole o pedido com uma conta de teste. Resultado esperado: o agente preenche e envia o login, espera a tela seguinte e diz se entrou.
 
 ```text
 Abre a Loja em homologação no navegador e faz login com o e-mail teste.ana@exemplo.com.br e a senha que vou te passar agora: Teste@1234. Espera aparecer "Olá, Ana". Se não aparecer, me diz o erro que o app mostrou e o status da chamada de login.
 ```
 
-2. Use uma conta só para teste. Resultado esperado: nenhuma senha de produção passa pela conversa. Se a tela pedir a senha do próprio aparelho, o Claude para e pede que você digite.
+2. Use uma conta só para teste. Resultado esperado: nenhuma senha de produção passa pela conversa. Se a tela pedir a senha do próprio aparelho, o agente para e pede que você digite.
 
 #### Rodar no celular, no emulador ou no simulador
 
 A palavra que você usa decide o aparelho:
 
-| Você diz | O Claude usa |
+| Você diz | O agente usa |
 | --- | --- |
 | "no celular físico", "no meu celular" | O Android conectado por cabo. Se houver mais de um, ele pergunta qual. |
 | "no emulador" | O emulador Android; liga o primeiro disponível se nenhum estiver ligado. |
@@ -391,7 +395,7 @@ A palavra que você usa decide o aparelho:
 | "no iPhone" | O iPhone conectado, só quando você pede por ele. |
 <!--/mac-->
 
-1. Cole o pedido que combina com o que você quer. Resultado esperado: o Claude diz qual aparelho escolheu e por quê, e a sessão aparece em **Sessões**.
+1. Cole o pedido que combina com o que você quer. Resultado esperado: o agente diz qual aparelho escolheu e por quê, e a sessão aparece em **Sessões**.
 
 ```text
 Roda a Loja em desenvolvimento no meu celular físico. O Pagamentos também tem que rodar do meu código.
@@ -409,13 +413,13 @@ Roda a Loja em desenvolvimento no simulador do iPhone e me mostra os erros de co
 
 #### Instalar uma versão sem abrir sessão
 
-1. Peça a instalação de uma branch ou tag. Resultado esperado: o Claude começa a instalação, acompanha a etapa e diz quando o app foi instalado. O app fica no aparelho e funciona sem o Runner.
+1. Peça a instalação de uma branch ou tag. Resultado esperado: o agente começa a instalação, acompanha a etapa e diz quando o app foi instalado. O app fica no aparelho e funciona sem o Runner.
 
 ```text
 Instala a tag v1.4.0 da Loja em homologação no celular do meu colega, sem abrir sessão. Me avisa quando terminar.
 ```
 
-2. Para um arquivo que você já tem, passe o caminho. Resultado esperado: o Runner pergunta a você na janela; depois do seu sim, o Claude instala.
+2. Para um arquivo que você já tem, passe o caminho. Resultado esperado: o Runner pergunta a você na janela; depois do seu sim, o agente instala.
 
 ```text
 Instala o arquivo /Users/ana/Downloads/loja-hml.apk no emulador.
@@ -423,15 +427,15 @@ Instala o arquivo /Users/ana/Downloads/loja-hml.apk no emulador.
 
 ### Rodar e investigar, passo a passo
 
-1. Peça: "Rode a Loja em desenvolvimento no Android". Resultado esperado: o Claude lista os aparelhos, planeja e relata as pendências, se houver. Sem pendências, inicia a sessão, que aparece em **Sessões**.
-2. Peça: "A sessão deu certo? Resuma". Resultado esperado: o Claude responde com o estado, a etapa, os erros do console e as requisições com falha.
-3. Peça: "Abra a requisição que deu 500 por inteiro". Resultado esperado: o Claude mostra cabeçalhos e corpos.
-4. Peça: "Grave a tela, reproduza o toque em Confirmar, pare e junte as evidências com o título 'Pagamento não confirma'". Resultado esperado: o Claude devolve o caminho da pasta pronta para o ticket.
+1. Peça: "Rode a Loja em desenvolvimento no Android". Resultado esperado: o agente lista os aparelhos, planeja e relata as pendências, se houver. Sem pendências, inicia a sessão, que aparece em **Sessões**.
+2. Peça: "A sessão deu certo? Resuma". Resultado esperado: o agente responde com o estado, a etapa, os erros do console e as requisições com falha.
+3. Peça: "Abra a requisição que deu 500 por inteiro". Resultado esperado: o agente mostra cabeçalhos e corpos.
+4. Peça: "Grave a tela, reproduza o toque em Confirmar, pare e junte as evidências com o título 'Pagamento não confirma'". Resultado esperado: o agente devolve o caminho da pasta pronta para o ticket.
 5. Peça: "Pare a sessão". Resultado esperado: o estado em **Sessões** muda para **Parando** e depois **Parada**.
 
 ### Do zero até a prova, em uma frase
 
-Peça o ciclo inteiro: "Prepare o que faltar, rode a branch `develop` da Loja em desenvolvimento no emulador Android, ache por que a tela de pagamento falha e junte as evidências." O Claude segue esta sequência:
+Peça o ciclo inteiro: "Prepare o que faltar, rode a branch `develop` da Loja em desenvolvimento no emulador Android, ache por que a tela de pagamento falha e junte as evidências." O agente segue esta sequência:
 
 - confere o computador e instala o que o Runner instala (Java, Android SDK, emulador);
 - olha branches, ambientes e plataformas, e deixa o emulador pronto;
@@ -439,11 +443,11 @@ Peça o ciclo inteiro: "Prepare o que faltar, rode a branch `develop` da Loja em
 - percorre a tela, lê console e rede, abre a chamada que falhou e, depois de você editar o código, compara o antes e o depois;
 - captura, grava, monta a pasta de evidências e para a sessão ao terminar.
 
-Cada mudança que o Claude faz na sessão (toque, captura, gravação, evidência, parada) deixa uma linha em **Agentes** nos logs.
+Cada mudança que o agente faz na sessão (toque, captura, gravação, evidência, parada) deixa uma linha em **Agentes** nos logs.
 
 ### Acompanhar e manter a conexão
 
-1. Com o Claude trabalhando, olhe a página **Agentes**. Resultado esperado: aparece **Em uso pelo Claude agora**.
+1. Com o agente trabalhando, olhe a página **Agentes**. Resultado esperado: aparece **Em uso pelo agente agora**.
 2. Se você mudar a pasta de dados, o estado vira **Desatualizado**. Clique em **Atualizar conexão**. Resultado esperado: o botão mostra **Atualizando…** e o estado volta a **Conectado**.
 3. Para remover a ponte, clique em **Desconectar**. Resultado esperado: o estado passa a **Não conectado**, e as sessões já abertas continuam.
 
@@ -453,16 +457,16 @@ Cada mudança que o Claude faz na sessão (toque, captura, gravação, evidênci
 2. Em **No Android**, siga os passos de **Depuração USB**. Resultado esperado: cada Android conectado aparece com o nome dele; o item passa a **Liberado** quando o aparelho autoriza este computador, ou diz o passo que falta (por exemplo, tocar em **Permitir** no aparelho). Sem aparelho, o item mostra **Sem aparelho** e o que conectar.
 
 <!--mac-->
-No Mac, **Liberar** em **Ferramentas de desenvolvedor** abre a janela de senha do próprio macOS. Depois, o item passa a **Liberado** e o Mac deixa de pedir sua senha cada vez que o Claude abre o controle do iPhone ou do Simulador.
+No Mac, **Liberar** em **Ferramentas de desenvolvedor** abre a janela de senha do próprio macOS. Depois, o item passa a **Liberado** e o Mac deixa de pedir sua senha cada vez que o agente abre o controle do iPhone ou do Simulador.
 <!--/mac-->
 
 ### Exemplo real
 
 Você abre **Agentes**, vê **Não conectado** e clica em **Conectar**. O estado vira **Conectado**. No Claude Code, você escreve: "roda a Loja no emulador e me mostra os erros de rede".
 
-- O Claude responde que escolheu o emulador `mobile-runner-34`, planejou sem pendências e iniciou a sessão.
-- Em **Sessões**, a sessão aparece com o estado **Em execução**, e na página **Agentes** aparece **Em uso pelo Claude agora**.
-- O Claude lê as chamadas com status a partir de 400 e responde: "3 chamadas falharam: `POST /api/pedidos` com 500, duas vezes, e `GET /api/frete` com 404".
+- O agente responde que escolheu o emulador `mobile-runner-34`, planejou sem pendências e iniciou a sessão.
+- Em **Sessões**, a sessão aparece com o estado **Em execução**, e na página **Agentes** aparece **Em uso pelo agente agora**.
+- O agente lê as chamadas com status a partir de 400 e responde: "3 chamadas falharam: `POST /api/pedidos` com 500, duas vezes, e `GET /api/frete` com 404".
 
 ## Se der errado
 
@@ -470,37 +474,37 @@ Você abre **Agentes**, vê **Não conectado** e clica em **Conectar**. O estado
 
 Clique em **Atualizar conexão**.
 
-### “Não foi possível conectar o Claude. Atualize-o e tente de novo.”
+### “Não foi possível conectar o Claude Code. Atualize-o e tente de novo.”
 
 Atualize o Claude Code e clique em **Conectar** de novo.
 
-### “O Claude não está instalado neste computador. Instale-o e abra esta página de novo.”
+### “O Claude Code não está instalado neste computador. Instale-o e abra esta página de novo.”
 
 Use **Ver como instalar**, conclua a instalação e abra a página **Agentes** outra vez.
 
-### “Não foi possível remover a conexão do Claude. Tente de novo.”
+### “Não foi possível remover a conexão do Claude Code. Tente de novo.”
 
 Clique em **Desconectar** de novo.
 
-### O Claude diz que não achou o Runner
+### O agente diz que não achou o Runner
 
 - “O Mobile Runner não está instalado neste computador, então não foi possível abri-lo sozinho.” Instale o Runner com `scripts/install.sh` ([Instalar e atualizar](instalar-e-atualizar.md)) e peça de novo.
 - “O Mobile Runner não abriu a tempo.” Abra o Mobile Runner à mão, espere a janela aparecer e peça de novo.
 - “O Mobile Runner não respondeu.” Abra o Mobile Runner e peça de novo.
 
-### O Claude pede uma sessão que não existe mais
+### O agente pede uma sessão que não existe mais
 
 Peça a ele que liste as sessões de novo: ele precisa do identificador atual da sessão.
 
-### O Claude para e pede algo
+### O agente para e pede algo
 
 É o comportamento certo: ele parou porque o passo é seu. Exemplos: preencher uma variável em **Projetos**, aprovar um diálogo do Runner, desbloquear o aparelho, conectar o cabo ou escolher entre dois aparelhos. Faça o que ele disse e peça "continua".
 
-### O Claude diz que o elemento não está mais na tela
+### O agente diz que o elemento não está mais na tela
 
 A tela mudou entre a leitura e o toque. Peça "lê a tela de novo e tenta outra vez".
 
-### O Claude não consegue gravar nem capturar
+### O agente não consegue gravar nem capturar
 
 A sessão precisa estar em execução num Android. A gravação também pede 5 GB livres em disco: libere espaço em **Ajustes**, em **Liberar espaço** ([Ferramentas deste computador](pre-requisitos.md)).
 <!--mac-->
@@ -509,10 +513,10 @@ No Mac, o Simulator do iPhone também grava e captura.
 
 ### Relacionados
 
-- [Executar no Android](android.md) e [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md): o que o Claude vê e controla.
-- [Instalar o app no aparelho](instalar-no-aparelho.md): a instalação sem sessão que o Claude também faz.
-- [Gerenciar sessões](sessoes-e-aparelhos.md): os logs que o Claude lê.
-- [Exemplos de projetos](exemplos-de-projetos.md): os projetos que o Claude pode rodar.
+- [Executar no Android](android.md) e [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md): o que o agente vê e controla.
+- [Instalar o app no aparelho](instalar-no-aparelho.md): a instalação sem sessão que o agente também faz.
+- [Gerenciar sessões](sessoes-e-aparelhos.md): os logs que o agente lê.
+- [Exemplos de projetos](exemplos-de-projetos.md): os projetos que o agente pode rodar.
 
 **Pedido informal.** 
-Qualquer pedido pode ir em `say`, nas suas palavras, em português ou inglês, sem acento e do jeito informal: `runner_ask` aceita tudo e escolhe a ferramenta, e cada ferramenta também lê `say` e diz o que entendeu; campos preenchidos valem por cima da frase e a resposta avisa quando os dois divergem. Nenhuma ferramenta devolve erro por causa de como o pedido foi escrito. Campos em português ou com outro nome (`projeto`, `sessao`, `ligados`, `text`), números e sim ou não escritos como texto, `linkTo` como um nome só, "navegador" no lugar de `web`, projeto e sessão pelo nome ou por parte do id: tudo é entendido, e a resposta diz o que foi lido de outro jeito. Sem `session`, vale a única sessão em execução (a resposta diz qual); com mais de uma, a resposta lista as sessões. Quando falta algo ou há mais de uma opção, a resposta é uma pergunta com as opções reais, guarda o que já foi entendido, e a chamada seguinte só acrescenta o que faltou. Quando o Claude declara que sabe perguntar (`elicitation` do MCP), a pergunta com opções chega a você como uma escolha na própria conversa. Uma ação que apaga nunca roda por palavra solta: sem clareza o Claude pergunta, e mesmo com clareza o Runner pede o seu **Permitir**. Erro continua só para falha de verdade: aparelho desconectado, compilação que quebrou.
+Qualquer pedido pode ir em `say`, nas suas palavras, em português ou inglês, sem acento e do jeito informal: `runner_ask` aceita tudo e escolhe a ferramenta, e cada ferramenta também lê `say` e diz o que entendeu; campos preenchidos valem por cima da frase e a resposta avisa quando os dois divergem. Nenhuma ferramenta devolve erro por causa de como o pedido foi escrito. Campos em português ou com outro nome (`projeto`, `sessao`, `ligados`, `text`), números e sim ou não escritos como texto, `linkTo` como um nome só, "navegador" no lugar de `web`, projeto e sessão pelo nome ou por parte do id: tudo é entendido, e a resposta diz o que foi lido de outro jeito. Sem `session`, vale a única sessão em execução (a resposta diz qual); com mais de uma, a resposta lista as sessões. Quando falta algo ou há mais de uma opção, a resposta é uma pergunta com as opções reais, guarda o que já foi entendido, e a chamada seguinte só acrescenta o que faltou. A pergunta com opções chega ao agente em texto, com as opções numeradas, e ele pergunta a você na própria conversa. Uma ação que apaga nunca roda por palavra solta: sem clareza o agente pergunta, e mesmo com clareza o Runner pede o seu **Permitir**. Erro continua só para falha de verdade: aparelho desconectado, compilação que quebrou.

@@ -1,11 +1,4 @@
-import { TERMINAL_STATES } from '../../../../src/domain/session-states.mjs';
-
-// One main state per session (label + color); how far the start got goes in small text beside it.
-export const mainStatus: Record<string, [string, string | undefined]> = {
-  CREATED: ['Iniciando', 'warn'], STAGING: ['Iniciando', 'warn'], STARTING: ['Iniciando', 'warn'], CHECKING: ['Verificando', 'warn'],
-  RUNNING: ['Em execução', 'ok'], APP_READY: ['Em execução', 'ok'], STOPPING: ['Parando', 'warn'], STOP_FAILED: ['Não parou', 'danger'], STOPPED: ['Parada', undefined],
-  SUCCEEDED: ['Concluída', 'ok'], FAILED: ['Falhou', 'danger'], BLOCKED: ['Bloqueada', 'danger'], NOT_RUN: ['Não executada', undefined],
-};
+import { TERMINAL_STATES, mainStatus } from '../../../../src/domain/session-states.mjs';
 
 /** A session in one of these states changes no more: its logs are read once, not polled. */
 export const terminalStates = TERMINAL_STATES;

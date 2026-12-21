@@ -32,10 +32,10 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     let response;
     try {
       response = await fetchImpl(`${base}${path}`, { method, signal: AbortSignal.timeout(limitMs), ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
-    } catch { throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS não respondeu' }); }
+    } catch (error) { throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS não respondeu', ...(/** @type {any} */ (error)?.name === 'TimeoutError' ? { maybeSent: true } : {}) }); }
     /** @type {any} */
     let payload;
-    try { payload = await response.json(); } catch { throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS respondeu algo ilegível' }); }
+    try { payload = await response.json(); } catch { throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS respondeu algo ilegível', maybeSent: true }); }
     const value = payload?.value;
     if (!response.ok || value?.error) {
       const message = String(value?.message ?? value?.error ?? `HTTP ${response.status}`);
@@ -70,6 +70,22 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
       await Promise.race([Promise.allSettled([...inflight]), new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS))]);
       if (id) await call('DELETE', `/session/${id}`);
     },
+    /** Whether the phone's screen is locked. */
+    locked: async () => (await call('GET', '/wda/locked')) === true,
+    /** Unlocks a phone that has no passcode; with one it changes nothing. */
+    unlock: () => call('POST', '/wda/unlock'),
+    /** The system alert in front (SpringBoard's too: tracking, permissions) as `{ text, buttons }`, or null when there is none: the text is asked first, so a screen without alert costs one request. */
+    async alert() {
+      try {
+        const text = await inSession('GET', '/alert/text');
+        const buttons = await inSession('GET', '/wda/alert/buttons');
+        return { text: String(text ?? ''), buttons: Array.isArray(buttons) ? buttons.map(String) : [] };
+      } catch (error) {
+        if (/** @type {any} */ (error)?.wdaError === 'no such alert') return null;
+        throw error;
+      }
+    },
+    alertTap: (/** @type {string} */ name) => inSession('POST', '/alert/accept', { name }),
     status: () => call('GET', '/status', undefined, Math.min(STATUS_TIMEOUT_MS, timeoutMs)),
     /** `{ scale, w, h }`: pixels per point and the screen size in points in the current orientation. */
     async screen() {

@@ -58,3 +58,9 @@ test('o teclado do Android vira um nó com o lugar que o sistema diz, só enquan
   assert.equal(keyboardNode(shown.replace('visible=true', 'visible=false')), undefined, 'pedido mas não visível não cobre nada');
   assert.equal(keyboardNode(''), undefined);
 });
+
+test('diálogo do sistema é só permissão, instalador e gms; barra de status, configurações e launcher não', () => {
+  const node = (pkg, text) => `<node text="${text}" class="android.widget.Button" package="${pkg}" clickable="true" enabled="true" bounds="[0,0][10,10]" displayed="true" />`;
+  const { nodes } = parseUiDump(`<hierarchy rotation="0">${node('com.android.permissioncontroller', 'Permitir')}${node('com.android.settings', 'Wi-Fi')}${node('com.android.launcher3', 'Chrome')}${node('com.android.systemui', 'Configurações rápidas')}</hierarchy>`);
+  assert.deepEqual(nodes.map(item => [item.state.system, item.state.dialog]), [[true, true], [true, undefined], [true, undefined], [true, undefined]]);
+});

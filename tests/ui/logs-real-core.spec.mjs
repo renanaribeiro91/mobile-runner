@@ -53,7 +53,7 @@ test('Electron exibe, filtra e exporta eventos persistidos pelo Core real', asyn
     await page.getByRole('button', { name: /^Build \d/ }).click();
     await expect(page.getByTestId('log-view')).not.toContainText('Sessão finalizada');
     const savedLogs = async () => {
-      const name = (await readdir(path.join(dataDir, 'recordings')).catch(() => [])).find(item => item.endsWith('.txt'));
+      const name = (await readdir(path.join(dataDir, 'recordings')).catch(() => [])).find(item => item.endsWith('.md'));
       return name ? readFile(path.join(dataDir, 'recordings', name), 'utf8') : '';
     };
     await page.getByRole('button', { name: 'Salvar logs' }).click();

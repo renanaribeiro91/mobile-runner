@@ -80,7 +80,7 @@ test('Automação de Interface vem da evidência por aparelho: o controle abriu 
 
 test('o iPhone sai do devicectl só com o que o aparelho informa; iPhone de outra natureza e JSON inválido ficam de fora', () => {
   const simulator = { ...phone(), hardwareProperties: { reality: 'virtual', platform: 'iOS', udid: 'S' } };
-  assert.deepEqual(readIphones(devicectl(phone(), simulator)), [{ id: 'CORE-1', udid: 'UDID-1', name: 'iPhone Teste', os: '27.2', developerMode: 'enabled', connection: 'localNetwork', connected: true }]);
+  assert.deepEqual(readIphones(devicectl(phone(), simulator)), [{ id: 'CORE-1', udid: 'UDID-1', name: 'iPhone Teste', os: '27.2', developerMode: 'enabled', paired: true, connection: 'localNetwork', connected: true }]);
   assert.equal(readIphones('não é json'), null);
   assert.equal(readIphones(devicectl({ ...phone(), connectionProperties: { tunnelState: 'disconnected' } }))[0].connected, false);
 });
@@ -211,4 +211,31 @@ test('todo link que o Windows e o Linux oferecem está nos endereços que a jane
     const [computer] = (await createAgentAccess({ platform, adb: async () => null, exec: fakeExec({}) }).status()).groups;
     for (const item of computer.items) assert.ok(Object.values(accessUrls).includes(item.url), item.id);
   }
+});
+
+test('iPhone: confiança, equipe de assinatura e Gravação de Tela entram só quando o Mac informa; sem confiança o aparelho não mostra o resto', () => {
+  const phones = [{ id: 'C1', udid: 'U1', name: 'iPhone A', developerMode: 'enabled', connected: true, paired: true }, { id: 'C2', udid: 'U2', name: 'iPhone B', developerMode: 'enabled', connected: true, paired: false }];
+  const by = Object.fromEntries(iphoneItems(phones, {}, { signingTeam: false, screenRecording: true }).map(item => [item.id, item]));
+  assert.equal(by['iphone-trust:U2'].state, 'missing');
+  assert.match(by['iphone-trust:U2'].steps[0], /toque em Confiar/);
+  assert.equal(by['iphone-developer-mode:U2'], undefined);
+  assert.equal(by['iphone-signing-team'].state, 'missing');
+  assert.match(by['iphone-signing-team'].steps[0], /Xcode › Ajustes › Contas/);
+  assert.equal(by['iphone-screen-recording'].state, 'ok');
+  assert.equal(Object.keys(Object.fromEntries(iphoneItems(phones).map(item => [item.id, 1]))).some(id => /signing|screen/.test(id)), false);
+  assert.match(by['iphone-developer-mode:U1'].title, /Modo Desenvolvedor/);
+});
+
+test('o iPhone com pareamento recusado vem como não confiado; a equipe de assinatura é lida uma vez por janela de cache', async () => {
+  const json = JSON.stringify({ result: { devices: [{ identifier: 'C1', hardwareProperties: { reality: 'physical', platform: 'iOS', udid: 'U1' }, deviceProperties: { name: 'iPhone A' }, connectionProperties: { transportType: 'wired', pairingState: 'unpaired' } }] } });
+  assert.equal(readIphones(json)[0].paired, false);
+  let reads = 0; let clock = 0;
+  const connected = JSON.stringify({ result: { devices: [{ identifier: 'C1', hardwareProperties: { reality: 'physical', platform: 'iOS', udid: 'U1' }, deviceProperties: { name: 'iPhone A', developerModeStatus: 'enabled' }, connectionProperties: { transportType: 'wired', pairingState: 'paired' } }] } });
+  const access = createAgentAccess({ platform: 'darwin', adb: async () => null, exec: fakeExec({ '/usr/bin/xcrun devicectl': connected }), signingTeam: async () => { reads += 1; return true; }, screenRecording: () => false, now: () => clock });
+  const iphone = async () => (await access.status()).groups.find(group => group.id === 'iphone').items.map(item => item.id);
+  assert.ok((await iphone()).includes('iphone-signing-team'));
+  assert.ok((await iphone()).includes('iphone-screen-recording'));
+  assert.equal(reads, 1);
+  clock = 61_000; await iphone();
+  assert.equal(reads, 2);
 });

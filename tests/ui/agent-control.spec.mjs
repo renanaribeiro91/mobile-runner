@@ -30,11 +30,12 @@ const fakeCore = [
   '  try {',
   '    const data = fixture();',
   '    let result = {};',
-  '    if (["device.act", "device.approve", "settings.set"].includes(channel) || (channel === "device.capabilities" && payload.retry)) appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
+  '    if (["device.act", "device.approve", "settings.set"].includes(channel) || (channel === "device.capabilities" && payload.retry) || (channel === "device.agentControl" && payload.enabled !== undefined)) appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
   '    if (channel === "catalog.list") result = [];',
   '    else if (channel === "settings.get") result = payload.signingTeams && data.teamsFail ? (() => { throw new Error("RUNNER_IO_FAILURE"); })() : payload.signingTeams ? { iosSigningTeam: data.chosenTeam ?? null, signingTeams: data.teams ?? [] } : {};',
   '    else if (channel === "session.list") result = data.sessions;',
   '    else if (channel === "device.capabilities") result = data.caps?.[payload.sessionId] ?? { state: "idle" };',
+  '    else if (channel === "device.agentControl") { if (payload.enabled !== undefined) data.agent = payload.enabled ? { enabled: true, state: "ready" } : { enabled: false, state: "idle" }; result = data.agent ?? { enabled: false, state: "idle" }; }',
   '    else if (channel === "device.act" && data.actRefusal) { const error = new Error("OPERATION_UNSUPPORTED"); error.reason = data.actRefusal; throw error; }',
   '    else if (channel === "logs.query") {',
   '      const matches = (data.logs?.[payload.sessionId] ?? []).map((item, index) => ({ id: String(index).padStart(9, "0") + "-0", ...item })).filter(item => (!payload.channel || item.channel === payload.channel) && (!payload.since || item.id > payload.since));',
@@ -61,7 +62,8 @@ const baseFixture = () => ({
     activity(3, 'Digitou no campo E-mail', { verb: 'type' }),
     activity(4, 'Tocou em "Continuar"', { verb: 'tap', ok: false, ms: 2400 }, 'warn'),
     activity(5, 'Abriu /consultas', { verb: 'navigate', url: '/consultas', ms: 340 }),
-    activity(6, 'Mudou a localização', { verb: 'operate', op: 'location.set', ms: 85 })] },
+    activity(6, 'Mudou a localização', { verb: 'operate', op: 'location.set', ms: 85 }),
+    activity(7, 'Não agiu: o controle pelo agente está desligado nesta sessão', { verb: 'refused', ok: undefined, ms: undefined }, 'warn')] },
 });
 
 async function start(data = baseFixture(), { theme } = {}) {
@@ -111,10 +113,11 @@ test('Logs: o que o agente faz tem a origem Agente, uma linha de 24 px com verbo
     await expect(row.locator('.log-origin')).toHaveText('Agente');
     await expect(rows.filter({ hasText: 'Tocou em "Continuar"' }).getByText('falhou')).toBeVisible();
     await expect(rows.filter({ hasText: 'Tocou em "Entrar"' }).getByText('falhou')).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'Não agiu' }).getByText('falhou')).toHaveCount(0);
 
     const chips = page.getByRole('group', { name: 'Origem' });
     await chips.getByRole('button', { name: /Agente/ }).click();
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(6);
     await expect(view.getByText('Aberto no aparelho')).toHaveCount(0);
     await chips.getByRole('button', { name: /Agente/ }).click();
     await expect(view.getByText('Aberto no aparelho')).toBeVisible();
@@ -125,6 +128,8 @@ test('Logs: o que o agente faz tem a origem Agente, uma linha de 24 px com verbo
     await expect(page.getByTestId('activity-detail')).toHaveText('Não deu certo · 2400 ms');
     await rows.filter({ hasText: 'Abriu /consultas' }).click();
     await expect(page.getByTestId('activity-detail')).toHaveText('Deu certo · 340 ms');
+    await rows.filter({ hasText: 'Não agiu' }).click();
+    await expect(page.getByTestId('activity-detail')).toHaveCount(0);
     for (const [button, label] of themes) {
       await page.getByRole('button', { name: button }).click();
       await page.waitForTimeout(200);
@@ -302,6 +307,31 @@ test('Cabeçalho da sessão: uma linha calma diz que o controle do iPhone está 
   } finally { await runner.close(); }
 });
 
+test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desliga só aquela sessão, e a da aba Agentes fica nos ajustes do Runner', async () => {
+  test.setTimeout(90000);
+  const data = baseFixture();
+  data.sessions = [{ id: IPHONE, repositoryId: 'banco', state: 'APP_READY', appStatus: 'OPEN', stage: 'dsv', platform: 'ios', createdAt: new Date(now - 60000).toISOString(), device: 'iPhone Reneco', deviceOs: 'iOS 26.5', screen: 'interactive', readiness: 'APP_LAUNCHED' }];
+  data.logs = {};
+  const runner = await start(data);
+  const { page } = runner;
+  const control = page.getByTestId('agent-control');
+  try {
+    await expect(control).toContainText('Controle pelo agente');
+    await expect(control).toContainText('Desligado');
+    await expect(control).not.toContainText('Claude');
+    await control.getByRole('switch').click();
+    await expect(control).toContainText('Ligado');
+    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload)).toEqual([{ sessionId: IPHONE, enabled: true }]);
+    await control.getByRole('switch').click();
+    await expect(control).toContainText('Desligado');
+    await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
+    const all = page.getByRole('switch', { name: 'Controle pelo agente em todas as sessões' });
+    await expect(all).not.toBeChecked();
+    await all.check();
+    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentControlAll: true });
+  } finally { await runner.close(); }
+});
+
 const GADGETS = [
   ['android', 'Pixel 7', 'Android 15'],
   ['ios', 'iPhone Reneco', 'iOS 26.5'],
@@ -436,7 +466,7 @@ test('Logs: rede com servidor e tamanho e atividade do agente alinham na mesma g
         await page.waitForTimeout(400);
         await view.scrollIntoViewIfNeeded();
         const rows = view.locator('.log-line');
-        await expect(rows).toHaveCount(10);
+        await expect(rows).toHaveCount(11);
         const geometry = await view.evaluate(node => ({ over: node.scrollWidth - node.clientWidth,
           heights: [...node.querySelectorAll('.log-line')].map(item => Math.round(item.getBoundingClientRect().height)),
           rights: [...node.querySelectorAll('.log-line')].map(item => Math.round([...item.children].filter(cell => cell.getClientRects().length).at(-1).getBoundingClientRect().right)),

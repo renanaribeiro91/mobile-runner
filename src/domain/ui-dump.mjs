@@ -3,6 +3,7 @@
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const SYSTEM_PACKAGE = /^(android|com\.android\.(systemui|settings|permissioncontroller|packageinstaller|launcher3|inputmethod\.latin|providers\.[a-z.]+)|com\.google\.android\.(permissioncontroller|packageinstaller|inputmethod\.latin|gms)|com\.samsung\.android\.(app\.launcher|honeyboard|permissioncontroller)|com\.sec\.android\.[a-z.]+)$/;
+const DIALOG_PACKAGE = /^(android|com\.android\.(permissioncontroller|packageinstaller)|com\.google\.android\.(permissioncontroller|packageinstaller|gms))$/;
 /** @type {[RegExp, string][]} */
 const ROLES = [
   [/(^|\.)(ImageButton|Button|MaterialButton|AppCompatButton|FloatingActionButton)$/, 'button'], [/(^|\.)(EditText|AutoCompleteTextView|TextInputEditText|AppCompatEditText)$/, 'textbox'],
@@ -38,6 +39,7 @@ function nodeOf(item) {
   for (const [flag, attribute] of [['focused', 'focused'], ['checked', 'checked'], ['selected', 'selected'], ['scrollable', 'scrollable']]) if (item[attribute] === 'true') /** @type {any} */ (state)[flag] = true;
   if (item.password === 'true') /** @type {any} */ (state).secure = true;
   if (SYSTEM_PACKAGE.test(item.package ?? '')) /** @type {any} */ (state).system = true;
+  if (DIALOG_PACKAGE.test(item.package ?? '')) /** @type {any} */ (state).dialog = true;
   const actions = [];
   if (clickable || ['button', 'checkbox', 'radio', 'switch', 'combobox'].includes(role)) actions.push('tap');
   if (textbox) actions.push('type');

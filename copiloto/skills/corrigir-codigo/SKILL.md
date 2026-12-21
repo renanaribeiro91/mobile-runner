@@ -12,9 +12,8 @@ NENHUMA MUDANÇA SEM O ANTES E O DEPOIS PROVADOS NO MESMO CAMINHO
 - Use: causa já dita ou mudança pedida com critério verificável.
 - Não use: causa desconhecida (`investigar`).
 ## Passos
-O comando `state.mjs` é o de "Comandos: estado = …" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (a cópia que o Runner instala na pasta de dados dele).
 1. **Antes** — reproduza no Runner (`session_run` ou sessão aberta); `session_capture` e ids de log ou requisição. **Saída:** prova do estado atual.
-2. **Entender** — leia o código ao redor e siga o estilo do projeto. **Saída:** arquivos que a causa exige.
+2. **Entender** — ache o código por "Achar no código" do agente, leia o código ao redor e siga o estilo do projeto. **Saída:** arquivos que a causa exige.
 3. **Mudar** — o mínimo que resolve, sem refatorar o vizinho; nada do Copiloto entra na pasta do app. **Saída:** arquivos alterados.
 4. **Depois** — `session_rerun` ou Live Reload (`session_logs`, busca "carregou"); repita o caminho do antes e capture. **Saída:** prova depois.
 5. **Provar e testar** — com plano ativo, `state.mjs provar`; rode os testes do projeto que a mudança alcança. **Saída:** prova gravada e resultado dos testes.

@@ -50,7 +50,7 @@ try {
   await page.getByRole('tab', { name: 'Configuração' }).click(); await page.waitForTimeout(1200); await shots('projeto-configuracao');
   await nav('Ajustes'); await page.waitForTimeout(1500); await shots('ajustes');
   await nav('Ajuda'); await page.waitForTimeout(1000); await shots('ajuda');
-  await nav('Agentes'); await page.getByText('Verificando o Claude').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}); await page.waitForTimeout(800); await shots('claude');
+  await nav('Agentes'); await page.getByText('Verificando o agente').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}); await page.waitForTimeout(800); await shots('claude');
 } finally { await writeFile(path.join(output, 'medidas.json'), JSON.stringify(rows, null, 1)); await app.close(); }
 const bad = rows.filter(row => row.mainOverflow > 1 || row.pageOverflow > 1 || row.outside.length);
 console.log(`${rows.length} medidas, ${bad.length} com defeito`);

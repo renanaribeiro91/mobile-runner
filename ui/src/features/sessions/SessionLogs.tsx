@@ -7,6 +7,7 @@ import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, Ey
 import { pollStalledText, usePollHealth } from './use-poll-health';
 import { terminalStates } from './status';
 import { LevelMark, OriginIcon } from '../icons';
+import { sessionReport } from '../../../../src/domain/session-report.mjs';
 import { RequestDetail, requestAsText, requestCopyText, responseCopyText, type Detail } from './RequestDetail';
 import type { CopyAction } from './CopyActions';
 import { Field, LogFlyout } from './LogFlyout';
@@ -323,15 +324,16 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       const source = entries || rows.length < limit ? events : (await wholeSession().catch(() => rows)).filter(log => !isTiming(log));
       // Saving keeps the device's native log too: only the screen leaves it out by default.
       const all = source.filter(log => passesFilter(log, { ...filter, native: true }));
-      const parts: string[] = about.length ? [...about.map(([name, value]) => `${name}: ${value}`), ''] : [];
-      for (let at = 0; at < all.length; at += 20) {
-        parts.push(...await Promise.all(all.slice(at, at + 20).map(async log => {
-          if (log.channel !== 'http' || !log.id) return lineText(log);
+      const requests: Record<string, Detail> = {};
+      const wanted = all.filter(log => log.channel === 'http' && log.id);
+      for (let at = 0; at < wanted.length; at += 20) {
+        await Promise.all(wanted.slice(at, at + 20).map(async log => {
           const detail = await window.runner.invoke('session.request', { sessionId, id: log.id }).catch(() => null) as Detail | null;
-          return detail ? `${line(log)}\n${requestAsText(detail)}` : line(log);
-        })));
+          if (detail) requests[log.id!] = detail;
+        }));
       }
-      setSaved(await saveFile(sessionId, 'txt', fileName, new TextEncoder().encode(parts.join('\n') + '\n')));
+      const report = sessionReport({ title: label || fileName, facts: about, events: all, requests, generatedAt: new Date().toISOString() });
+      setSaved(await saveFile(sessionId, 'md', fileName, new TextEncoder().encode(report + '\n')));
       setNotice('');
     } catch (error) { setNotice(explain(error)); }
     finally { setSaving(false); }
@@ -425,7 +427,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
           {first.code && <Field label="Código" value={first.code} onFail={fail} facet={{ key: 'code', value: first.code }} />}
           {first.detail?.group && <Field label="Grupo" value={first.detail.group.path.join(' › ')} onFail={fail} />}
           {first.detail?.url && <Field label="Origem do código" value={`${first.detail.url}${first.detail.line ? `:${first.detail.line}` : ''}`} onFail={fail} />}
-          {first.channel === 'activity' && first.detail && (() => { const outcome = [first.detail.ok === false ? 'Não deu certo' : 'Deu certo', first.detail.ms !== undefined && `${first.detail.ms} ms`].filter(Boolean).join(' · '); return <Field label="Resultado" value={outcome} onFail={fail}><span data-testid="activity-detail">{outcome}</span></Field>; })()}
+          {first.channel === 'activity' && first.detail && (() => { const outcome = [first.detail.ok !== undefined && (first.detail.ok ? 'Deu certo' : 'Não deu certo'), first.detail.ms !== undefined && `${first.detail.ms} ms`].filter(Boolean).join(' · '); if (!outcome) return null; return <Field label="Resultado" value={outcome} onFail={fail}><span data-testid="activity-detail">{outcome}</span></Field>; })()}
           <Field label="Mensagem" value={plain(first.message).trim()} onFail={fail}><pre className="log-full"><Highlight text={plain(first.message).trim()} needle={needle} /></pre></Field>
       </dl>}
       {first.detail?.times && <p className="log-code" data-testid="sw-times">{first.detail.times.length} ocorrências: {first.detail.times.map(time).join(' · ')}</p>}

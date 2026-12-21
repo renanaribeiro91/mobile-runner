@@ -25,6 +25,14 @@ export function sessionCode(session) {
   return ref ? [codeLabel({ ref, local, version: session.appVersion }), session.commitSha?.slice(0, 7)].filter(Boolean).join(' · ') : '';
 }
 
+/**
+ * The line that says what a run is starting, in the MCP answer and in the Logs: mode (with the branch it tests), project, variant and where it opens.
+ * Where it opens is the device's name, or what the Runner picks for that platform.
+ * @param {{ ref?: string, project?: string, variant?: string, platform?: string, device?: string }} parts
+ */
+export const startLine = ({ ref, project, variant, platform, device }) => [ref ? `Testar branch ${ref}` : 'Desenvolver (Live Reload)', project, variant,
+  device ?? (platform === 'ios' ? 'iPhone ou Simulador escolhido pelo Runner' : platform === 'android' ? 'aparelho Android escolhido pelo Runner' : 'navegador')].filter(Boolean).join(' · ');
+
 /** What every list, detail and the MCP call a run: the same names the Nova sessão shows for each way of starting one. */
 export const kindLabels = Object.freeze({ dev: 'Desenvolver', branch: 'Testar uma branch', install: 'Instalação' });
 

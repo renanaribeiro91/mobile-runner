@@ -18,6 +18,15 @@ function setup(results = {}) {
 const object = id => ({ type: 'object', objectId: id, preview: { subtype: undefined, properties: [] } });
 const value = node => ({ result: { type: 'object', value: node } });
 
+test('a requisição leva a pilha de quem a chamou, no formato do console', async () => {
+  const { collector, settle } = setup();
+  collector.onMessage('Network.requestWillBeSent', { requestId: '1', request: { url: 'http://app/api', method: 'GET', headers: {} }, timestamp: 1, type: 'Fetch',
+    initiator: { type: 'script', stack: { callFrames: [{ functionName: 'load', url: 'http://app/main.js', lineNumber: 4, columnNumber: 2 }] } } });
+  collector.onMessage('Network.loadingFinished', { requestId: '1', timestamp: 2 });
+  const [event] = await settle();
+  assert.deepEqual(event.initiator, [{ function: 'load', url: 'http://app/main.js', line: 5, column: 3 }]);
+});
+
 test('console de objeto aninhado sai completo, em texto e estruturado, e o objeto é liberado', async () => {
   const { collector, sent, settle, close } = setup({ a: async () => value(tree) });
   collector.onMessage('Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: 'Track Event:' }, object('a')],

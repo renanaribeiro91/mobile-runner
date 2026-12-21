@@ -1,5 +1,5 @@
 // @ts-check
-import { fold, words } from './resolution.mjs';
+import { distance, fold, words } from './resolution.mjs';
 
 /**
  * A request to run an app in the person's words ("sobe a loja com pagamentos ligado na branch feature/x no iphone físico") as the arguments of session_run.
@@ -10,18 +10,33 @@ import { fold, words } from './resolution.mjs';
 const PLATFORMS = [[/\b(android|emulador android)\b/, 'android'], [/\b(iphone|ipad|ios|simulador|simulator)\b/, 'ios'], [/\b(web|navegador|browser|chrome|safari|firefox|site)\b/, 'web']];
 const ENVIRONMENT_WORDS = /\b(prod|producao|production|hml|homolog|homologacao|dev|desenvolvimento|development|staging|stage|qa|uat)\b/;
 const FILLER = new Set(['roda', 'rode', 'rodar', 'abre', 'abrir', 'sobe', 'subir', 'inicia', 'iniciar', 'executa', 'testa', 'testar', 'quero', 'preciso', 'por', 'favor', 'pra', 'para', 'o', 'a', 'os', 'as', 'um', 'uma', 'app', 'aplicativo', 'projeto', 'no', 'na', 'nos', 'nas', 'em', 'do', 'da', 'de', 'meu', 'minha', 'live', 'reload', 'liveload', 'local', 'pasta', 'codigo', 'fisico', 'physical', 'emulador', 'emulator', 'simulador', 'simulator', 'e', 'ai']);
+const NOT_A_REF = new Set([...FILLER, 'atual', 'essa', 'esta', 'este', 'esse', 'corrente', 'current', 'variante', 'variant', 'ambiente', 'com', 'ligado', 'ligada', 'junto', 'usando', 'ate', 'branch']);
+const CURRENT_WORDS = /\b(essa|esta|esse|este|atual|corrente|current|checkout)\b/;
+const NOT_BRANCH = new Set(['branco', 'branca', 'brancos', 'brancas', 'banco', 'bancos', 'brinca', 'brincar', 'blanch']);
+const isBranchWord = (/** @type {string} */ word) => word === 'ramo' || word === 'branches' || word === 'branchs' || (word.length >= 5 && !NOT_BRANCH.has(word) && distance(word, 'branch') <= 1);
 const LINK_CUE = /\b(ligad[oa]s?(?: (?:a|ao|com|na|no))?|junto com|usando|com)\b/;
 
 /**
  * @param {string} text
- * @returns {{ project?: string, linkTo: { project: string, ref?: string }[], platform?: string, environment?: string, device?: string, ref?: string, linkCue: boolean, rest: string[] }}
+ * @returns {{ mode?: 'branch' | 'install', current?: boolean, project?: string, linkTo: { project: string, ref?: string }[], platform?: string, environment?: string, device?: string, ref?: string, linkCue: boolean, rest: string[] }}
  */
 export function interpretRun(text) {
   /** @type {ReturnType<typeof interpretRun>} */
   const heard = { linkTo: [], linkCue: false, rest: [] };
-  const ref = text.match(/\b(?:branch|ramo|tag)\s+([\w./-]+)/i) ?? text.match(/\b(?:na|no)\s+([\w.-]+\/[\w./-]+)/i);
-  if (ref) heard.ref = ref[1];
-  const said = words(ref ? text.replace(ref[0], ' ') : text).join(' ').replace(/\bao\b/g, 'a o');
+  const tokens0 = text.split(/\s+/);
+  const at = tokens0.findIndex(token => isBranchWord(fold(token)));
+  const after = at >= 0 ? tokens0[at + 1]?.replace(/^[^\w./-]+|[^\w./-]+$/g, '') : undefined;
+  const named = after && !NOT_A_REF.has(fold(after)) && !PLATFORMS.some(([pattern]) => pattern.test(fold(after))) && !ENVIRONMENT_WORDS.test(fold(after)) ? after : undefined;
+  const tagged = text.match(/\btag\s+([\w./-]+)/i)?.[1];
+  const slashed = text.match(/\b(?:na|no)\s+([\w.-]+\/[\w./-]+)/i);
+  const refText = named ?? tagged ?? slashed?.[1];
+  if (refText) heard.ref = refText;
+  const said0 = words(text).join(' ');
+  const mode = refText || at >= 0 ? 'branch' : /\binstal/.test(said0) ? 'install' : undefined;
+  if (mode) heard.mode = mode;
+  if (at >= 0 && !refText && CURRENT_WORDS.test(said0)) heard.current = true;
+  const stripped = [at >= 0 ? tokens0[at] : '', named ?? '', slashed?.[0] ?? '', tagged ? `tag ${tagged}` : ''].filter(Boolean).reduce((rest, piece) => rest.replace(piece, ' '), text);
+  const said = words(stripped).join(' ').replace(/\bao\b/g, 'a o');
   for (const [pattern, platform] of PLATFORMS) if (pattern.test(said)) { heard.platform = platform; break; }
   const device = said.match(/\b(fisico|physical)\b/)?.[1] ? 'físico' : said.match(/\b(emulador|emulator)\b/) ? 'emulador' : said.match(/\b(simulador|simulator)\b/) ? 'simulador' : undefined;
   if (device) heard.device = device;

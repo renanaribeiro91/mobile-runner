@@ -45,5 +45,5 @@ try {
   const space = page.locator('summary', { hasText: 'Liberar espaço' });
   if (await space.count()) { await space.click(); await page.waitForTimeout(1500); await shots('ajustes-liberar-espaco'); }
   await nav('Ajuda'); await page.waitForTimeout(1000); await shots('ajuda');
-  await nav('Agentes'); await page.getByText('Verificando o Claude').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}); await page.waitForTimeout(800); await shots('claude', () => page.getByText('Verificando o Claude').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}));
+  await nav('Agentes'); await page.getByText('Verificando o agente').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}); await page.waitForTimeout(800); await shots('claude', () => page.getByText('Verificando o Claude').waitFor({ state: 'hidden', timeout: 20000 }).catch(() => {}));
 } finally { await app.close(); }

@@ -55,6 +55,16 @@ test('session_start envia só intenção e digest e erro do núcleo vira isError
   assert.match(response.result.content[0].text, /^PREFLIGHT_STALE: /);
 });
 
+test('controle pelo agente desligado na sessão: o agente recebe uma linha, sem erro, pedindo para ligar a chave', async () => {
+  const SESSION_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  for (const [name, args] of [['device_observe', {}], ['device_act', { action: 'tap', target: 'Entrar' }], ['device_wait', { for: { idle: true } }]]) {
+    const response = await handleMessage(rpc('tools/call', { name, arguments: { session: SESSION_ID, ...args } }), async channel => { if (channel === 'catalog.list') return REGISTRY; throw Object.assign(new Error(), { code: 'AGENT_CONTROL_OFF' }); }, '');
+    assert.notEqual(response.result.isError, true, name);
+    assert.match(response.result.content[0].text, /^O controle pelo agente está desligado nesta sessão\. .*"Controle pelo agente"/, name);
+    assert.equal(response.result.content[0].text.includes('\n'), false, name);
+  }
+});
+
 test('ferramenta desconhecida e sessions_list', async () => {
   const call = async () => sessions;
   assert.equal((await handleMessage(rpc('tools/call', { name: 'x', arguments: {} }), call, '')).error.code, -32602);
@@ -235,6 +245,18 @@ test('session_request devolve a requisição completa e o binário só por tipo,
   assert.match(text, /image\/png · 2\.0 KB · arquivo: \/dados\/x\.response\.body/);
   const missing = await call('session_request', { session: SESSION, id: '0a1b2c3d9-0' }, { 'session.request': null });
   assert.equal(missing.error, true); assert.match(missing.text, /^REQUEST_NOT_FOUND/);
+});
+
+test('session_request mostra quem chamou e session_logs aponta o código do app quando há source map', async () => {
+  const frame = { function: 'load', url: 'http://app/main.js', line: 5, column: 3, source: { file: 'src/app/api.ts', line: 12, column: 9 } };
+  const detail = { method: 'GET', url: 'https://api.exemplo.com/a', status: 500, requestHeaders: {}, responseHeaders: {}, initiator: [frame], request: { kind: 'empty', size: 0 }, response: { kind: 'empty', size: 0 } };
+  assert.match((await call('session_request', { session: SESSION, id: '0a1b2c3d6-0' }, { 'session.request': detail })).text, /Chamada por:\n  load \(src\/app\/api\.ts:12:9\)/);
+  const error = { id: '0a1b2c3d1-0', ts: '2026-01-01T10:00:00.000Z', channel: 'console', severity: 'error', message: 'falhou', detail: { stack: [frame] } };
+  const mappedLogs = (await call('session_logs', { session: SESSION }, { 'logs.query': [error] })).text;
+  assert.match(mappedLogs, /em load \(src\/app\/api\.ts:12:9\)/);
+  assert.doesNotMatch(mappedLogs, /Sem source map/);
+  const raw = { ...error, detail: { stack: [{ ...frame, source: undefined }] } };
+  assert.match((await call('session_logs', { session: SESSION }, { 'logs.query': [raw] })).text, /em load \(http:\/\/app\/main\.js:5:3\)[\s\S]*Sem source map servido pelo app/);
 });
 
 test('session_summary pede ao núcleo o resumo do período filtrado e mostra navegações, erros e a marca para ler adiante', async () => {

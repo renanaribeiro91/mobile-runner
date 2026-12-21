@@ -3,6 +3,7 @@ import { chmod, copyFile, readdir, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from '../infrastructure/disk-free.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
+import { reportFacts, sessionReport } from '../domain/session-report.mjs';
 import { isPhysicalIos } from '../infrastructure/native/devices.mjs';
 import { sanitizeLogEvent } from '../infrastructure/observation/sanitize.mjs';
 import { ownedPath, privateDirectory } from '../infrastructure/security/paths.mjs';
@@ -23,7 +24,7 @@ export const evidencePayloads = {
 /**
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
  * @param {{ dataDir: string, live: (id: string) => any, read: (id: string) => Promise<{ root: string, state: any }>, logs: (query: object) => Promise<any[]>,
- *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
+ *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string, options?: { start?: boolean }) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
  *   webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
  */
 export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, webRecord, projectName = async id => id,
@@ -41,14 +42,23 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
   };
   const store = async (/** @type {string} */ sessionId, /** @type {string} */ kind) => privateDirectory(dataDir, `artifacts/${sessionId}/${kind}`);
 
-  async function capture(/** @type {string} */ sessionId) {
+  /** The picture of the live screen as a PNG, without saving it or switching the device control on (`start` false). */
+  async function screenOf(/** @type {string} */ sessionId, /** @type {boolean} */ start) {
     const session = liveSession(sessionId);
-    const directory = await store(sessionId, 'captures');
     // The browser and a physical iPhone have no capture command; their picture comes from the screen control (base64 PNG), the one device_observe shows.
     const fromControl = session.platform === 'web' || Boolean(session.device?.id && isPhysicalIos(session.device.id));
     if (fromControl && !controlScreen) throw new RunnerError('CAPTURE_UNSUPPORTED');
-    const png = fromControl ? Buffer.from(await /** @type {(id: string) => Promise<string>} */ (controlScreen)(sessionId), 'base64') : await captureScreen(session.platform, nativeDevice(session));
-    const file = path.join(directory, `${stampOf(now())}.png`);
+    return fromControl ? Buffer.from(await /** @type {NonNullable<typeof controlScreen>} */ (controlScreen)(sessionId, { start }), 'base64') : await captureScreen(session.platform, nativeDevice(session));
+  }
+
+  /** Looks at the screen now: nothing is saved and nothing is started. */
+  async function view(/** @type {string} */ sessionId) {
+    return { dataUrl: `data:image/png;base64,${(await screenOf(sessionId, false)).toString('base64')}` };
+  }
+
+  async function capture(/** @type {string} */ sessionId) {
+    const png = await screenOf(sessionId, true);
+    const file = path.join(await store(sessionId, 'captures'), `${stampOf(now())}.png`);
     await writeFile(file, png, { mode: 0o600, flag: 'wx' });
     return { file, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
   }
@@ -94,8 +104,7 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     const directory = await privateDirectory(dataDir, folder);
     const files = [];
     const put = async (/** @type {string} */ name, /** @type {string | Buffer} */ data) => { await writeFile(await ownedPath(directory, name), data, { mode: 0o600 }); files.push(name); };
-    const events = await logs({ sessionId }).catch(() => []);
-    await put('logs.txt', events.map(event => `${event.ts} ${event.severity} ${event.channel} ${['console', 'http'].includes(event.channel) ? event.message : clean(event.message)}`).join('\n') + '\n');
+    const events = (await logs({ sessionId }).catch(() => [])).map(event => ['console', 'http'].includes(event.channel) ? event : { ...event, message: clean(event.message) });
     for (const [kind, folderName] of [['captures', 'capturas'], ['videos', 'videos']]) {
       const source = await ownedPath(dataDir, `artifacts/${sessionId}/${kind}`, { existing: true }).catch(() => null);
       const names = source ? await readdir(source).catch(() => []) : [];
@@ -120,21 +129,16 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
       }
       files.push(`requisicoes/ (${requestNames.length} arquivos)`);
     }
-    const local = state.intent?.sourceMode === 'local' || !state.intent?.ref;
-    const branch = local ? `${state.commit?.branch ? `${state.commit.branch} ` : ''}(pasta do projeto)` : state.intent.ref;
-    const ended = ['STOPPED', 'FAILED'].includes(state.state) ? events.at(-1)?.ts ?? '-' : 'em andamento';
-    const resumo = [
-      `# ${clean(title) || `Evidência da sessão ${sessionId.slice(0, 8)}`}`, '',
-      `- Projeto: ${state.repositoryId ? await projectName(state.repositoryId) : '-'}`, `- Branch: ${branch}`, `- Commit: ${state.commitSha ?? '-'}`,
-      `- Ambiente: ${state.stageName && state.stageName !== state.stage ? `${state.stageName} (${state.stage})` : state.stage ?? '-'}`,
-      `- Plataforma: ${state.platform ?? '-'}`, `- Aparelho: ${state.device?.name ?? '-'}`, `- Início: ${state.createdAt ?? '-'}`,
-      `- Fim: ${ended}`, `- Estado: ${state.state ?? '-'}`, `- Gerado em: ${now().toISOString()}`, '',
-      ...(notes ? ['## Notas', '', clean(notes), ''] : []),
-      '## Arquivos', '', ...[...files, 'resumo.md'].map(name => `- ${name}`), '',
-    ].join('\n');
-    await put('resumo.md', resumo);
+    const report = {
+      title: clean(title) || `Evidência da sessão ${sessionId.slice(0, 8)}`, events, notes: notes && clean(notes), generatedAt: now().toISOString(),
+      facts: reportFacts({ ...state, stage: state.stageName && state.stageName !== state.stage ? `${state.stageName} (${state.stage})` : state.stage, device: state.device?.name,
+        sourceMode: state.intent?.sourceMode, ref: state.intent?.ref, branch: state.commit?.branch }, { project: state.repositoryId ? await projectName(state.repositoryId) : '' }),
+    };
+    const listed = [...files, 'logs.md', 'resumo.md'];
+    await put('logs.md', sessionReport({ ...report, requestLink: id => requestNames.includes(`${id}.json`) ? `requisicoes/${id}.json` : undefined, files: listed }));
+    await put('resumo.md', sessionReport({ ...report, brief: true, files: listed }));
     return { dir: directory, files };
   }
 
-  return { capture, recordStart, recordStop, stopAll, evidence };
+  return { capture, view, recordStart, recordStop, stopAll, evidence };
 }

@@ -9,7 +9,7 @@ test('settings guarda só o que o Runner usa e recusa chaves desconhecidas, incl
   const root = await fixture(t);
   await setSettings({ logMaxBytes: 1024 }, root);
   const saved = await readFile(path.join(root, 'settings.json'), 'utf8');
-  assert.deepEqual(Object.keys(await getSettings(root)).sort(), ['allowRegistryTlsRelaxation', 'iosSigningTeam', 'logMaxBytes', 'registryUrl', 'remoteHostAllowlist', 'schemaVersion']);
+  assert.deepEqual(Object.keys(await getSettings(root)).sort(), ['agentControlAll', 'allowRegistryTlsRelaxation', 'iosSigningTeam', 'logMaxBytes', 'registryUrl', 'remoteHostAllowlist', 'schemaVersion']);
   await assert.rejects(setSettings({ linkedEnvFiles: {} }, root), { code: 'CONFIG_INVALID' });
   await assert.rejects(setSettings({ registryUrl: 'https://user:secret@example.invalid/' }, root), { code: 'CONFIG_INVALID' });
   assert.equal(await readFile(path.join(root, 'settings.json'), 'utf8'), saved);
@@ -25,7 +25,7 @@ test('ajuste que sumiu do esquema é descartado e valor inválido volta ao padr�
   assert.equal(seen.logMaxBytes, 2048);
   assert.equal('linkedEnvFiles' in seen, false);
   const saved = JSON.parse(await readFile(file, 'utf8'));
-  assert.deepEqual(Object.keys(saved).sort(), ['allowRegistryTlsRelaxation', 'iosSigningTeam', 'logMaxBytes', 'registryUrl', 'remoteHostAllowlist', 'schemaVersion']);
+  assert.deepEqual(Object.keys(saved).sort(), ['agentControlAll', 'allowRegistryTlsRelaxation', 'iosSigningTeam', 'logMaxBytes', 'registryUrl', 'remoteHostAllowlist', 'schemaVersion']);
   await writeFile(file, 'isto não é json');
   assert.equal((await getSettings(root)).logMaxBytes, 52428800);
 });

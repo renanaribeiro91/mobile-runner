@@ -2,7 +2,7 @@
 // Unified screen tree: the shape every adapter returns, the stable refs the agent acts on, the limits that keep it small and the
 // short texts that describe an action. Pure: no IO, no clock.
 
-export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000 };
+export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000, pastRefs: 500 };
 const CONTENT_BAND = [0.06, 0.92];
 const DIRECTIONS = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
 const KEYS = { home: 'Início', back: 'Voltar', apps: 'Apps recentes', enter: 'Enter', delete: 'Apagar', tab: 'Tab', forward: 'Avançar', reload: 'Recarregar', escape: 'Esc' };
@@ -31,17 +31,18 @@ function fingerprintOf(node, parent, index) {
   return `${parent}/${node.source}|${node.id ?? ''}|${node.cls ?? node.role}|${node.name ?? ''}#${index}`;
 }
 
-/** Refs only grow: a ref that died is never handed out again. */
+/** Refs only grow: a ref that died is never handed out again, and its identity is kept (`past`) so the element can be found again. */
 export function createRefTable() {
-  return { next: 1, obs: 0, entries: /** @type {Map<string, any>} */ (new Map()) };
+  return { next: 1, obs: 0, entries: /** @type {Map<string, any>} */ (new Map()), past: /** @type {Map<string, any>} */ (new Map()) };
 }
 
 /**
  * Gives every node of a new observation its ref: the one of the node it matches in the previous observation
  * (same fingerprint, the closest rectangle on a tie), or a fresh one. Refs that matched nothing die.
+ * Only a reading the agent receives is counted (`count`); one the Runner makes to find an element by name keeps the refs true without moving `obs`.
  * @param {ReturnType<typeof createRefTable>} table @param {any[]} roots
  */
-export function assignRefs(table, roots) {
+export function assignRefs(table, roots, { count = true } = {}) {
   const previous = new Map();
   for (const entry of table.entries.values()) previous.set(entry.fp, [...(previous.get(entry.fp) ?? []), entry]);
   const claimed = new Set();
@@ -61,12 +62,14 @@ export function assignRefs(table, roots) {
     const distance = (/** @type {any} */ entry) => Math.hypot(center(entry.rect).x - here.x, center(entry.rect).y - here.y);
     const ref = free.sort((a, b) => distance(a) - distance(b))[0]?.ref ?? `e${table.next++}`;
     claimed.add(ref);
-    entries.set(ref, { ref, fp, key: node.key, source: node.source, role: node.role, name: node.name, rect: node.rect, state: node.state, size: typeof node.value === 'string' ? node.value.length : 0 });
+    entries.set(ref, { ref, fp, key: node.key, id: node.id, source: node.source, role: node.role, cls: node.cls, name: node.name, rect: node.rect, state: node.state, size: typeof node.value === 'string' ? node.value.length : 0 });
     return { ref, ...node, children: visitAll(node.children ?? [], fp) };
   };
   const tree = visitAll(roots, '');
+  for (const [ref, entry] of table.entries) if (!entries.has(ref)) table.past.set(ref, entry);
+  for (const ref of table.past.keys()) { if (table.past.size <= LIMITS.pastRefs) break; table.past.delete(ref); }
   table.entries = entries;
-  table.obs++;
+  if (count) table.obs++;
   return tree;
 }
 
@@ -172,10 +175,10 @@ export function compactText(nodes, header) {
 }
 
 /**
- * @param {{ obs: number, platform: string, screen?: { w: number, h: number }, count: number, omitted: number, missing?: { part: string, reason: string }[] }} facts
+ * @param {{ obs: number, platform: string, screen?: { w: number, h: number }, count: number, omitted: number, missing?: { part: string, reason: string }[], rootGone?: boolean }} facts
  */
-export const observationHeader = ({ obs, platform, screen, count, omitted, missing = [] }) =>
-  [`obs ${obs}`, platform, ...(screen ? [`${screen.w}x${screen.h}`] : []), `${count} nós`, ...(omitted ? [`omitidos ${omitted}`] : []),
+export const observationHeader = ({ obs, platform, screen, count, omitted, missing = [], rootGone = false }) =>
+  [`obs ${obs}`, platform, ...(screen ? [`${screen.w}x${screen.h}`] : []), `${count} nós`, ...(omitted ? [`omitidos ${omitted}`] : []), ...(rootGone ? ['o root pedido não está na tela: a tela inteira'] : []),
     ...(missing.length ? [`sem: ${missing.map(item => `${item.part} (${item.reason})`).join(', ')}`] : [])].join(' · ');
 
 /** What the middle of the screen shows: same text, same place twice in a row means the content ended. @param {any[]} nodes @param {{ h: number }} [screen] */
@@ -192,14 +195,19 @@ export function safeUrl(raw) {
 
 /**
  * The line the timeline shows for an action. Typed text, field values and addresses' parameters never go into it.
- * @param {string} op @param {{ role?: string, name?: string }} [target] @param {{ direction?: string, key?: string, url?: string, to?: string, at?: boolean }} [extra]
+ * @param {string} op @param {{ role?: string, name?: string, reencontrado?: string, state?: { dialog?: boolean } }} [target] @param {{ direction?: string, key?: string, url?: string, to?: string, at?: boolean }} [extra]
  */
 export function activityText(op, target = {}, extra = {}) {
+  return `${actionText(op, target, extra)}${target.reencontrado ? ' (reencontrado na tela atual)' : ''}`;
+}
+
+/** @param {string} op @param {any} target @param {any} extra */
+function actionText(op, target, extra) {
   const label = target.name ? `"${target.name}"` : target.role ? `o elemento ${target.role}` : extra.at ? 'a tela' : 'o elemento';
   const field = target.name ? `campo ${target.name}` : 'campo';
   const way = extra.direction ? DIRECTIONS[/** @type {keyof typeof DIRECTIONS} */ (extra.direction)] ?? extra.direction : '';
   switch (op) {
-    case 'tap': return `Tocou em ${label}`;
+    case 'tap': return `Tocou em ${label}${target.state?.dialog && target.role === 'button' ? ' no alerta do sistema' : ''}`;
     case 'long_press': return `Segurou ${label}`;
     case 'type': return `Digitou no ${field}`;
     case 'clear': return `Limpou o ${field}`;

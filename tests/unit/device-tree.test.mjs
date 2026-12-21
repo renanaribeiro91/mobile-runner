@@ -100,6 +100,9 @@ test('o texto da atividade é em PT-BR e não leva o que foi digitado nem parâm
   assert.equal(activityText('press', {}, { key: 'home' }), 'Apertou Início');
   assert.equal(activityText('navigate', {}, { url: 'https://x.test/consultas?token=abc#f' }), 'Abriu /consultas');
   assert.equal(activityText('tap', undefined, { at: true }), 'Tocou em a tela');
+  assert.equal(activityText('tap', { role: 'button', name: 'Entrar', reencontrado: '"Entrar"' }), 'Tocou em "Entrar" (reencontrado na tela atual)');
+  assert.equal(activityText('tap', { role: 'button', name: 'Permitir', state: { dialog: true } }), 'Tocou em "Permitir" no alerta do sistema');
+  assert.equal(activityText('tap', { role: 'button', name: 'Wi-Fi', state: { system: true } }), 'Tocou em "Wi-Fi"');
   assert.deepEqual(safeUrl('https://u:p@x.test/a/b?q=1'), { url: 'https://x.test/a/b', path: '/a/b' });
   assert.equal(safeUrl('javascript:alert(1)'), null);
 });

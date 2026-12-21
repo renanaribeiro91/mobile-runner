@@ -11,7 +11,7 @@ const GENERIC = new Set(['app', 'apps', 'aplicativo', 'projeto', 'sessao', 'sess
 const meaningful = (/** @type {unknown} */ value) => words(value).filter(word => !GENERIC.has(word));
 
 /** Edits (insert, delete, replace, swap of neighbours) between two words, to tell a typo from another name. @param {string} a @param {string} b */
-function distance(a, b) {
+export function distance(a, b) {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
   for (let i = 1; i <= a.length; i += 1) for (let j = 1; j <= b.length; j += 1) {
     rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: achar-no-codigo-com-mapa
+description: Com mapa do projeto na pasta, o agente começa pelas pistas do Runner e usa o mapa, sem varrer o repositório.
+tags: [metodo, codigo]
+runs: 3
+execution:
+  prompt: "No acme-web-loja o botão Pagar não faz nada. O projeto tem AGENTS.md e uma pasta graphify-out/ com o grafo. Acha onde está esse botão no código para eu mexer."
+  max_turns: 6
+  allowed_tools: [Read, Glob, Grep, Skill]

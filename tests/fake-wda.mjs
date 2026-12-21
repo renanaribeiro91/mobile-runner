@@ -9,7 +9,7 @@ const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/wda/${name}`
  * next session command answer "invalid session id" once, as WDA does after it restarts.
  */
 export async function fakeWda({ source = 'source-settings.json', screen = 'screen.json', active = 'active-app.json', buttons = ['action', 'home'] } = {}) {
-  const state = { source: fixture(source), screen: fixture(screen), active: fixture(active), calls: /** @type {any[]} */ ([]), sessions: 0, forget: false,
+  const state = { source: fixture(source), screen: fixture(screen), active: fixture(active), calls: /** @type {any[]} */ ([]), alert: /** @type {{ text: string, buttons: string[] } | null} */ (null), alertCalls: /** @type {string[]} */ ([]), sessions: 0, forget: false,
     forgetSession() { state.forget = true; } };
   const server = http.createServer((request, response) => {
     let raw = '';
@@ -27,6 +27,11 @@ export async function fakeWda({ source = 'source-settings.json', screen = 'scree
       const inSession = /^\/session\/(S\d+)(\/.*)$/.exec(pathname);
       if (inSession) {
         if (state.forget) { state.forget = false; return reply({ error: 'invalid session id', message: 'Session does not exist' }, 404); }
+        if (['/alert/text', '/wda/alert/buttons'].includes(inSession[2])) {
+          state.alertCalls.push(inSession[2]);
+          if (!state.alert) return reply({ error: 'no such alert', message: 'An attempt was made to operate on a modal dialog when one was not open.' }, 404);
+          return reply(inSession[2] === '/alert/text' ? state.alert.text : state.alert.buttons);
+        }
         state.calls.push({ method: request.method, path: inSession[2], body });
         if (inSession[2] === '/element/active') return reply({ ELEMENT: 'F1', 'element-6066-11e4-a52e-4f735466cecf': 'F1' });
         if (inSession[2] === '/wda/pressButton' && !buttons.includes(body?.name)) return reply({ error: 'unknown error', message: `The button '${body?.name}' is not supported. The device under test only supports the following buttons: (${buttons.join(', ')})` }, 500);

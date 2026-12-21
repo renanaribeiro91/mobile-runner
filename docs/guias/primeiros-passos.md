@@ -44,7 +44,7 @@ O menu lateral do Runner tem seis telas, e este guia usa quatro delas:
 | **Nova sessão** | Escolher o que rodar e iniciar. |
 | **Sessões** | Acompanhar, abrir e parar o que está rodando. |
 
-As outras duas são **Agentes** (usar o Claude, em [Usar com o Claude](claude.md)) e **Ajuda** (estes guias).
+As outras duas são **Agentes** (usar o agente, em [Usar com o agente](claude.md)) e **Ajuda** (estes guias).
 
 ## Passos
 

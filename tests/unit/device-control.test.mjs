@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
 import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { createRefTable } from '../../src/domain/device-tree.mjs';
 import { fixture } from '../helpers.mjs';
 
 const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });
@@ -55,18 +56,85 @@ test('observe devolve o texto compacto com o cabeçalho e age pelo ref, na fonte
   assert.deepEqual(only.nodes.map(item => item.name), ['Entrar', 'CPF']);
 });
 
-test('ref morto ou de outra leitura vira STALE_REF', async () => {
+test('ref morto ou de outra leitura nunca vira erro: ref vivo vale, sumido devolve o que há na tela', async () => {
   let page = login;
   const web = fakeAdapter(() => page());
   const control = createDeviceControl({ web, sleep: noSleep });
   await control.observe();
-  await assert.rejects(control.send('tap', { ref: 'e99' }), { code: 'STALE_REF' });
+  const unknown = await control.send('tap', { ref: 'e99' });
+  assert.deepEqual([unknown.ok, unknown.ask], [false, 'NOT_FOUND']);
+  assert.deepEqual(unknown.options.map(option => option.name), ['button "Entrar"', 'textbox "CPF"']);
   page = () => [node('2', 'textbox', 'CPF', rect(10, 200), { actions: ['type'] })];
   await control.observe();
-  await assert.rejects(control.send('tap', { ref: 'e1' }), { code: 'STALE_REF' });
-  await assert.rejects(control.send('type', { ref: 'e2', obs: 1, text: 'x' }), { code: 'STALE_REF' });
-  assert.equal((await control.send('type', { ref: 'e2', obs: 2, text: 'x' })).ok, true);
-  await assert.rejects(control.observe({ root: 'e1' }), { code: 'STALE_REF' });
+  const gone = await control.send('tap', { ref: 'e1' });
+  assert.deepEqual([gone.ok, gone.ask, gone.options.map(option => option.name)], [false, 'NOT_FOUND', ['textbox "CPF"']]);
+  assert.equal((await control.send('type', { ref: 'e2', obs: 1, text: 'x' })).ok, true);
+  assert.equal((await control.observe({ root: 'e1' })).obs > 0, true);
+  assert.equal(web.calls.length, 1);
+});
+
+test('ref que morreu é reencontrado na tela atual pela identidade, com uma leitura só e dito em uma linha', async () => {
+  let page = login;
+  let reads = 0;
+  const web = fakeAdapter(() => { reads++; return page(); });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  page = () => [node('7', 'button', 'Entrar', rect(10, 100)), node('2', 'textbox', 'CPF', rect(10, 200), { actions: ['type'] })];
+  await control.observe();
+  reads = 0;
+  const done = await control.send('tap', { ref: 'e1', obs: 1 });
+  assert.equal(done.ok, true);
+  assert.equal(done.resumo, 'Tocou em "Entrar" (reencontrado na tela atual)');
+  assert.deepEqual(web.calls.at(-1).slice(0, 2), ['tap', '7']);
+  assert.equal(reads, 2);
+});
+
+test('elemento movido é reencontrado onde está só se for o único igual; com vários, a ação com efeito recebe a lista curta só com eles', async () => {
+  let page = () => [node('1', 'button', 'Excluir', rect(10, 100)), node('2', 'button', 'Ajuda', rect(10, 400))];
+  const web = fakeAdapter(() => page(), { tap: async (entry, args) => {
+    if (!page().some(candidate => candidate.key === entry.key)) throw Object.assign(new Error(), { code: 'STALE_REF' });
+    web.calls.push(['tap', entry.key, args]);
+  } });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  page = () => [node('5', 'button', 'Excluir', rect(10, 130)), node('6', 'button', 'Ajuda', rect(10, 420))];
+  const moved = await control.send('tap', { ref: 'e1' });
+  assert.equal(moved.ok, true);
+  assert.equal(web.calls.at(-1)[1], '5');
+  page = () => [node('8', 'button', 'Ajuda', rect(10, 100)), node('9', 'button', 'Ajuda', rect(10, 140)), node('3', 'link', 'Sobre', rect(10, 600))];
+  const ambiguous = await control.send('tap', { ref: 'e2' });
+  assert.deepEqual([ambiguous.ok, ambiguous.ask, ambiguous.options.map(option => option.name)], [false, 'AMBIGUOUS', ['button "Ajuda"', 'button "Ajuda"']]);
+  assert.equal(web.calls.length, 1);
+});
+
+test('dois iguais, um claramente mais perto: a ação com efeito não escolhe sozinha; a espera (sem efeito) escolhe', async () => {
+  let page = () => [node('1', 'button', 'Excluir', rect(10, 100)), node('2', 'button', 'Excluir', rect(10, 400))];
+  const web = fakeAdapter(() => page(), { tap: async entry => { if (!page().some(candidate => candidate.key === entry.key)) throw Object.assign(new Error(), { code: 'STALE_REF' }); } });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  page = () => [node('5', 'button', 'Excluir', rect(10, 130)), node('6', 'button', 'Excluir', rect(10, 420))];
+  const act = await control.send('tap', { ref: 'e1' });
+  assert.deepEqual([act.ok, act.ask], [false, 'AMBIGUOUS']);
+  assert.equal((await control.wait({ for: { ref: 'e1' }, timeoutMs: 100, intervalMs: 100 })).ok, true);
+});
+
+test('devolver a lista curta não registra falha da ação; uma falha de verdade registra', async () => {
+  const events = [];
+  let page = login;
+  const web = fakeAdapter(() => page(), { tap: async entry => { if (!page().some(candidate => candidate.key === entry.key)) throw Object.assign(new Error(), { code: 'STALE_REF' }); } });
+  const control = createDeviceControl({ web, log: async event => { events.push(event); }, sleep: noSleep });
+  await control.observe();
+  page = () => [node('2', 'textbox', 'CPF', rect(10, 200), { actions: ['type'] })];
+  assert.equal((await control.send('tap', { ref: 'e1' })).ask, 'NOT_FOUND');
+  assert.deepEqual(events, []);
+});
+
+test('observe com root que sumiu mostra a tela inteira e diz isso no cabeçalho', async () => {
+  const control = createDeviceControl({ web: fakeAdapter(login), sleep: noSleep });
+  const first = await control.observe();
+  assert.doesNotMatch(first.text, /root pedido/);
+  const gone = await control.observe({ root: 'e99' });
+  assert.match(gone.text.split('\n')[0], /o root pedido não está na tela: a tela inteira/);
 });
 
 test('ações de um mesmo aparelho andam em fila, uma de cada vez', async () => {
@@ -127,6 +195,7 @@ test('a linha de atividade passa pelo esquema real do log da sessão', async t =
   assert.equal(navigate.detail.url, 'https://app.test/a');
   await assert.rejects(store.append({ channel: 'activity', severity: 'info', message: 'x', ts: new Date().toISOString() }), { code: 'LOG_RECORD_INVALID' });
   await assert.rejects(store.append({ channel: 'activity', severity: 'info', message: 'x', ts: new Date().toISOString(), detail: { verb: 'tap', ok: true, ms: 1, text: 'vazou' } }), { code: 'LOG_RECORD_INVALID' });
+  for (const verb of ['start', 'refused', 'engage', 'unlock', 'reconnect']) await store.append({ channel: 'activity', severity: verb === 'refused' ? 'warn' : 'info', message: 'nota do agente', ts: new Date().toISOString(), detail: { verb } });
   await store.close();
 });
 
@@ -398,4 +467,61 @@ test('esperar olha de novo logo e só espaça enquanto a tela não muda; a tela 
   web.scene = () => [node('1', 'button', 'Pronto', rect(0, 100))];
   await control.wait({ for: { idle: true }, timeoutMs: 2000, intervalMs: 500 });
   assert.ok(pauses.every(ms => ms === 500), `idle no ritmo pedido: ${pauses}`);
+});
+
+test('o controle que recomeça com as mesmas referências continua a contagem de leituras e aceita o ref lido antes', async () => {
+  const refs = createRefTable();
+  const first = createDeviceControl({ web: fakeAdapter(login), refs, sleep: noSleep });
+  assert.match((await first.observe()).text, /^obs 1 /);
+  const second = createDeviceControl({ web: fakeAdapter(login), refs, sleep: noSleep });
+  const again = await second.observe();
+  assert.match(again.text, /^obs 2 /);
+  assert.equal((await second.send('tap', { ref: 'e1', obs: 2 })).ok, true);
+});
+
+test('tocar só diz que a tela mudou quando as duas leituras ao redor do toque deram certo', async () => {
+  let reads = 0;
+  let failFrom = Infinity;
+  let gapFrom = Infinity;
+  const web = fakeAdapter(login, { observe: async () => { reads += 1; if (reads >= failFrom) throw new Error('agente caiu'); return { screen, nodes: reads % 2 ? login() : login().slice(1), partial: reads >= gapFrom ? [{ part: 'native.tree', reason: 'falhou' }] : undefined }; } });
+  const control = createDeviceControl({ web, sleep: noSleep });
+  await control.observe();
+  failFrom = reads + 2;
+  const lost = await control.send('tap', { ref: 'e1' });
+  assert.deepEqual([lost.ok, lost.confirmado, 'mudou' in lost], [true, false, false]);
+  failFrom = Infinity;
+  gapFrom = reads + 2;
+  const partial = await control.send('tap', { ref: 'e1' });
+  assert.deepEqual([partial.confirmado, 'mudou' in partial], [false, false]);
+});
+
+test('tocar por nome não envelhece o que o agente leu: o ref e o obs seguem valendo com a tela igual, e morrem só se o elemento sumiu', async () => {
+  let page = login;
+  const control = createDeviceControl({ web: fakeAdapter(() => page()), sleep: noSleep });
+  const read = await control.observe();
+  const cpf = read.text.match(/\[(e\d+)\] textbox "CPF"/)[1];
+  const named = await control.send('tap', { target: 'Entrar' });
+  assert.equal(named.obs, read.obs);
+  assert.equal((await control.send('tap', { ref: cpf, obs: read.obs })).ok, true);
+  assert.match((await control.observe()).text, /^obs 2 /);
+  page = () => [node('1', 'button', 'Entrar', rect(10, 100))];
+  await control.send('tap', { target: 'Entrar' });
+  const lost = await control.send('tap', { ref: cpf });
+  assert.deepEqual([lost.ok, lost.ask], [false, 'NOT_FOUND']);
+});
+
+test('controle caído ou abrindo nunca vira OPERATION_UNSUPPORTED: a observação devolve o erro do controle', async () => {
+  const down = Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { reason: 'a sessão terminou' } });
+  const native = { observe: async () => { throw down; } };
+  const web = { observe: async () => { throw Object.assign(new Error(), { code: 'WEBVIEW_NOT_DEBUGGABLE' }); } };
+  await assert.rejects(createDeviceControl({ native, web, platform: 'ios' }).observe(), { code: 'WDA_UNAVAILABLE' });
+});
+
+test('capabilities com o controle preparando ou bloqueado: as operações do aparelho não esperam por ele, o resto fica indisponível com o motivo', () => {
+  for (const state of ['preparing', 'blocked', 'failed']) {
+    const native = { tap() {}, observe() {}, state: () => state, reason: () => 'motivo real' };
+    const { ops, operations } = createDeviceControl({ native, platform: 'ios', operations: { via: 'x', 'app.launch': { run() {} } } }).capabilities();
+    assert.deepEqual([ops.tap.via, ops.tap.notReady, ops.tap.reason], [null, true, 'motivo real'], state);
+    assert.equal(operations['app.launch'].via, 'x');
+  }
 });

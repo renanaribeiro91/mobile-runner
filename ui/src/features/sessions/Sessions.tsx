@@ -9,6 +9,7 @@ import { SelectionBar } from './SelectionBar';
 import { installCodeParts, kindLabel, sessionCodeParts } from '../../../../src/domain/version-label.mjs';
 import { DeviceScreen, type DeviceControls } from './DeviceScreen';
 import { LinkedProjects, type LinkView } from './LinkedProjects';
+import { AgentControl } from './AgentControl';
 import { ControlStatus } from './ControlStatus';
 import { DeviceLostNotice } from './DeviceLostNotice';
 import { PageStoppedNotice } from './PageStoppedNotice';
@@ -25,6 +26,7 @@ import { PollHealthSlot, pollStalledText, usePollHealth } from './use-poll-healt
 import { stageLabel, type StageMap } from '../stages';
 import { statusOf, terminalStates } from './status';
 import { isUncertain } from '../../../../src/domain/session-states.mjs';
+import { reportFacts } from '../../../../src/domain/session-report.mjs';
 import { InstallWorkspace } from './InstallWorkspace';
 import { ALL, KindTag, SpaceBar } from './SpaceBar';
 import { StopAlso, stopLabel } from './StopAlso';
@@ -86,7 +88,6 @@ function failureOf(session: Session) {
   if (!isUncertain(session) && session.state !== 'FAILED' && session.state !== 'BLOCKED') return '';
   return `${messageFor(session.reason ?? 'CORE_FAILURE')}${session.reasonDetail ? ` Causa: ${session.reasonDetail}` : ''}`;
 }
-const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
 function validArtifact(artifact: Session['artifact']) {
   return artifact === undefined || (typeof artifact === 'object' && /^[^/\\\0]{1,200}$/.test(artifact.name) &&
@@ -480,29 +481,8 @@ const unchanged = (before: Session[], after: Session[]) => before.length === aft
 const HISTORY_PAGE = 50;
 const when = (at?: string) => at ? new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const whenFull = (at?: string) => at ? new Date(at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' }) : undefined;
-function sessionDetails(session: Session, project: string, stage: string): [string, string][] {
-  // Live Reload keeps following the folder: the commit recorded is the one it started from.
-  const start = session.sourceMode === 'local' ? ' de partida' : '';
-  return [
-    ['Projeto', project],
-    ['Ambiente', stage],
-    ...(session.variant ? [['Variante', session.variant] as [string, string]] : []),
-    ['Plataforma', platformName(session.platform ?? '')],
-    ...(session.device ? [['Aparelho', [session.device, session.deviceOs].filter(Boolean).join(' · ')] as [string, string]] : []),
-    ...(session.deviceProfile ? [['Perfil do app', session.deviceProfile] as [string, string]] : []),
-    ['Tipo', kindLabel(session)],
-    ...(session.appVersion ? [['Versão do app', session.appVersion] as [string, string]] : []),
-    ...(session.sourceMode === 'ref' && session.ref ? [['Branch pedida', session.ref] as [string, string]] : []),
-    ...(session.createdAt ? [['Início', whenFull(session.createdAt) ?? ''] as [string, string]] : []),
-    ...(session.commit?.branch ? [['Branch', session.commit.branch] as [string, string]] : []),
-    ...(session.commit?.author ? [[`Autor do commit${start}`, session.commit.author] as [string, string]] : []),
-    ...(session.commit?.message ? [[`Mensagem do commit${start}`, session.commit.message] as [string, string]] : []),
-    ...(session.commitSha ? [[session.sourceMode === 'local' ? 'Commit de partida (SHA)' : 'Versão do código (SHA)', session.commitSha] as [string, string]] : []),
-    ...(session.reason ? [['Código do problema', session.reason] as [string, string]] : []),
-    ...(session.artifact ? [['App gerado', `${session.artifact.name} · ${megabytes(session.artifact.bytes)}`] as [string, string]] : []),
-    ['Identificador da sessão', session.id],
-  ];
-}
+const sessionDetails = (session: Session, project: string, stage: string) =>
+  reportFacts({ ...session, stage, device: session.device, branch: session.commit?.branch }, { project });
 
 const LINKED_STEP: [string, string[]] = ['Projetos ligados', ['PHASE_LINKED_START', 'PHASE_LINKED_PROVIDER', 'PHASE_LINKED_WAIT']];
 const PHASE_STEPS: [label: string, codes: string[]][] = [
@@ -674,6 +654,7 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
         action={<><button type="button" disabled={relinking(link.repositoryId)} onClick={() => relink(link.repositoryId)}><RotateCcw size={iconSize.md} aria-hidden="true" />Iniciar de novo</button>
           <button type="button" disabled={relinking(link.repositoryId)} onClick={() => switchLink(link.repositoryId, 'published')}>Usar o endereço publicado</button></>}>O app ficou sem ele.</SessionNotice>)}
       {failureOf(session) && <SessionNotice alert tone="danger" title="A sessão não chegou ao fim" action={session.state === 'FAILED' ? <button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button> : undefined}>{failureOf(session)}</SessionNotice>}
+      {running && session.platform !== 'web' && session.appStatus !== 'DEVICE_LOST' && <AgentControl sessionId={session.id} active={active} />}
       {running && session.platform !== 'web' && session.appStatus !== 'DEVICE_LOST' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
       {running && liveState === 'FAILED' && <SessionNotice tone="warn" title={session.sourceMode === 'ref' ? 'O app não está recebendo as telas do Runner' : 'O Live Reload não está funcionando'} testId="live-reload-failed"
         action={session.liveReload?.action === 'restart' ? <button type="button" disabled={stopping} onClick={askStop}>Parar para iniciar de novo</button> : undefined}>{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}

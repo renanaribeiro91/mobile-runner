@@ -1,8 +1,8 @@
 # MCP e canais do agente
 
-O servidor MCP (`src/mcp.mjs`) fala com o núcleo pelo socket local `agent.sock`, que aceita só os canais abaixo (`src/infrastructure/agent-socket.mjs`), validados pelos esquemas da janela (`electron/ipc-schemas.mjs`). Para o uso, veja [Usar com o Claude](../guias/claude.md); para os canais da janela, o [IPC](ipc.md).
+O servidor MCP (`src/mcp.mjs`) fala com o núcleo pelo socket local `agent.sock`, que aceita só os canais abaixo (`src/infrastructure/agent-socket.mjs`), validados pelos esquemas da janela (`electron/ipc-schemas.mjs`). Para o uso, veja [Usar com o agente](../guias/claude.md); para os canais da janela, o [IPC](ipc.md).
 
-O Claude inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho fixo que o Runner reescreve a cada versão; as pastas de `<dataDir>/runtime` ficam só com a versão atual e a anterior. No `initialize`, o servidor devolve `instructions` curtas: qualquer pedido pode ir em `say`, `runner_ask` aceita tudo, e a pergunta com opções se responde chamando de novo; depois, `session_run` e as ferramentas de tela, captura e logs.
+O agente inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho fixo que o Runner reescreve a cada versão; as pastas de `<dataDir>/runtime` ficam só com a versão atual e a anterior. No `initialize`, o servidor devolve `instructions` curtas: qualquer pedido pode ir em `say`, `runner_ask` aceita tudo, e a pergunta com opções se responde chamando de novo; depois, `session_run` e as ferramentas de tela, captura e logs.
 
 ## Entrada única e `say` em toda ferramenta
 
@@ -10,7 +10,7 @@ O Claude inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho 
 
 Toda ferramenta traz `say` e o `prepare` de `src/mcp-tolerance.mjs` preenche com ele o que faltou (plataforma, ref, aparelho, ambiente, porta, caminho, endereço e os campos de cada ferramenta), acha projeto e sessão pelas palavras e responde `Entendi da frase: …`. Os campos estruturados valem por cima e, quando divergem da frase, a resposta diz. `session_run`, `session_logs`, `inspector_storage`, `inspector_sources` e `device_environment` leem `say` por conta própria.
 
-Quando falta algo ou há mais de uma opção, a resposta é uma pergunta comum (sem `isError`) com as opções reais. O servidor guarda o que entendeu por conexão (10 minutos): a chamada seguinte de `runner_ask` só com a resposta ("a dos pagamentos", "os apps antigos") completa o pedido; um pedido novo e claro ignora a pergunta aberta. Se o cliente declara `elicitation` no `initialize` (MCP 2025-06-18), a pergunta com 2 a 25 opções vai por `elicitation/create` com um campo `enum` e `enumNames`; quem recusa ou cancela recebe a pergunta como resposta, e o cliente que não declara só recebe a resposta.
+Quando falta algo ou há mais de uma opção, a resposta é uma pergunta comum (sem `isError`) com as opções reais. O servidor guarda o que entendeu por conexão (10 minutos): a chamada seguinte de `runner_ask` só com a resposta ("a dos pagamentos", "os apps antigos") completa o pedido; um pedido novo e claro ignora a pergunta aberta. A pergunta volta no texto da ferramenta: uma linha, as opções reais numeradas com o valor exato a reenviar (`ref: "develop"`), a recomendada primeiro quando houver, e a orientação ao agente de perguntar à pessoa com a própria ferramenta de pergunta e chamar de novo com a resposta. O servidor não abre formulário no cliente.
 
 Um nome nunca é escolhido por semelhança parcial: sessão, aparelho, variante, projeto ligado e ambiente só valem quando o texto casa com clareza (inteiro, por palavras inteiras ou por uma palavra que só um candidato tem); fora disso a resposta pergunta com as opções reais. Entender um nome não tem efeito colateral: nada liga aparelho. Lista vazia onde falta escolha (`items` de `cache_prune`) é falta, não "tudo", e número fora da faixa de um identificador (porta, linha, status) é pergunta; só durações e contagens são trazidas para a faixa.
 
@@ -64,7 +64,7 @@ Canais da janela que o agente não alcança, e por quê:
 | --- | --- |
 | `secrets.set`, `secrets.reveal`, `secrets.importEnv`, `secrets.exportEnv` | Valores de variáveis e segredos ficam fora do agente. `project_variables` mostra só o nome e se está preenchida, e a pessoa preenche na aba **Variáveis**. |
 | `settings.get`, `settings.set` | Registro npm e hosts permitidos mudam o que o Runner baixa e acessa: só a pessoa, em **Ajustes**. |
-| `agents.status`, `agents.connect`, `agents.disconnect`, `agents.access`, `agents.grant`, `agents.watch`, `agents.activity` | É a própria conexão e as permissões do Claude com o Runner: o agente não se autoriza. |
+| `agents.status`, `agents.connect`, `agents.disconnect`, `agents.access`, `agents.grant`, `agents.watch`, `agents.activity` | É a própria conexão e as permissões do agente com o Runner: o agente não se autoriza. |
 | `device.approve` | É o sim da pessoa; não existe no socket do agente. |
 | `inspector.open`, `inspector.close`, `inspector.pause`, `inspector.pick` | Estado visual do inspetor e seleção com o ponteiro na janela; o agente usa `inspector_dom`, `inspector_sources` e as outras. |
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
@@ -72,7 +72,7 @@ Canais da janela que o agente não alcança, e por quê:
 
 ## Lista das 56 ferramentas
 
-Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o Claude](../guias/claude.md).
+Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude.md).
 
 | Ferramenta | Para que serve |
 | --- | --- |
@@ -84,11 +84,11 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `session_verify` | Confere se os processos de uma sessão que não confirmou a parada já terminaram. |
 | `session_link` | Troca, numa sessão que roda, a ligação com um projeto entre `local` (o código dele) e `published` (o endereço publicado): só o servidor do app reinicia, na mesma sessão. Acha o projeto pelas palavras da pessoa ("usa o publicado do pagamentos"). A sessão do projeto ligado continua rodando. |
 | `session_rerun` | Roda de novo uma sessão encerrada, com as mesmas escolhas. Com uma sessão igual já em andamento, devolve ela (`existing: true`, com uma nota), como `session_run`. |
-| `sessions_list` | Lista as sessões, com tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
-| `session_summary` | Resume a sessão: estado, contagens, erros do console e requisições com falha. |
-| `session_logs` | Lê os logs com filtros e continua de onde parou. |
-| `session_request` | Abre uma requisição da sessão web por inteiro. |
-| `session_screenshot` | Devolve a última captura da sessão. |
+| `sessions_list` | Lista as sessões, com pasta do projeto (`folder`), tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
+| `session_summary` | Resume a sessão: estado, contagens, pasta do projeto, erros do console e requisições com falha. |
+| `session_logs` | Lê os logs com filtros e continua de onde parou. A pilha vem com arquivo:linha do código do app quando o servidor da sessão serve o source map (`file.js.map` ou o endereço que o script anuncia); sem ele, uma linha avisa e as posições são do arquivo servido. |
+| `session_request` | Abre uma requisição da sessão (navegador, Android ou iPhone) por inteiro, com a pilha de quem a chamou (iniciador) quando o aparelho informa. |
+| `session_screenshot` | Devolve a última captura da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle do aparelho. |
 | `session_capture` | Tira uma captura da tela do aparelho agora. |
 | `session_record_start` | Começa a gravação da tela (uma por sessão). |
 | `session_record_stop` | Para a gravação e devolve o caminho do vídeo. |
@@ -108,7 +108,7 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `device_restart` | Liga de novo o aparelho virtual (emulador ou Simulador) que desligou, sem janela, e abre o app. |
 | `device_start_over` | Começa o app da sessão do zero no aparelho (Android, Simulador e iPhone): sai do aparelho com os dados, o build da sessão é instalado de novo e abre. Apaga dados: pede o sim da pessoa na janela (`confirm`). |
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
-| `device_capabilities` | Diz o que o Claude pode fazer no aparelho e o que está limitado, com o motivo. |
+| `device_capabilities` | Diz o que o agente pode fazer no aparelho e o que está limitado, com o motivo. |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. |
 | `device_act` | Toca, digita, rola, desliza e abre endereços. |
 | `device_wait` | Espera um texto, um elemento ou uma página aparecer ou sumir. |
@@ -116,7 +116,7 @@ Todas as ferramentas do servidor, na ordem em que o Claude as vê. As que mexem 
 | `device_environment` | Muda rede, localização, permissões, tema, tamanho de fonte e outros do aparelho ou da página. |
 | `app_install` | Começa a instalar uma Branch ou um arquivo, sem abrir sessão. |
 | `app_install_status` | Mostra a etapa de uma instalação, e cancela uma que ainda não chegou ao aparelho. |
-| `inspector_dom` | Lê elementos de um seletor e o CSS calculado. |
+| `inspector_dom` | Lê elementos de um seletor e o CSS calculado; com `component`, diz o componente que desenha cada elemento quando o framework expõe (Angular, React e Vue em desenvolvimento). |
 | `inspector_storage` | Lê localStorage, sessionStorage, cookies e bancos; grava e apaga chaves do localStorage e do sessionStorage. |
 | `inspector_sources` | Usa o depurador do DevTools (não há aba Fontes na janela): scripts, breakpoints, passos e avaliação. |
 | `inspector_performance` | Mede memória, DOM, listeners, tempo em scripts e layout, carregamento, primeira pintura, recursos e quadros por segundo; o que o aparelho não informa vem vazio. |

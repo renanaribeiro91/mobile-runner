@@ -33,14 +33,14 @@ const ask = async (name, args, fake = runner()) => {
 };
 
 const paths = [
-  ['o pedido da pessoa em say, sem projeto nem plataforma', 'session_run', { say: 'roda o app no android' }, /Falta o projeto\. Projetos: loja-app \(Loja Móvel\); pagamentos/],
-  ['iphone físico sem projeto', 'session_run', { say: 'abre no iphone físico' }, /Falta o projeto/],
-  ['palavra de projeto desconhecida', 'session_run', { say: 'sobe o carrinho no android' }, /Não achei o projeto "carrinho"\. Projetos: loja-app/],
-  ['dois projetos combinam', 'session_run', { project: 'pag', platform: 'web' }, /"pag" combina com mais de um projeto: pagamentos \(Pagamentos\); pagamentos-web/],
-  ['projeto e ligado no say, sem plataforma: guarda o entendido e pede só a plataforma', 'session_run', { say: 'sobe a loja com pagamentos ligado na branch feature/x' }, /Entendi: projeto loja-app \(Loja Móvel\)\. Falta a plataforma\. Plataformas do projeto: web, android/],
-  ['plataforma e ligado no say, várias variantes: pergunta só a variante', 'session_run', { say: 'loja com pagamentos ligado no navegador, dev' }, /ligado a pagamentos \(Pagamentos\) \(pasta dele\).*Falta a variante\. Variantes de loja-app \(Loja Móvel\): azul \(Loja Azul\); verde/s],
-  ['"web, prod" sem projeto', 'session_run', { say: 'web, prod' }, /Falta o projeto/],
-  ['chamada vazia', 'session_run', {}, /Falta o projeto/],
+  ['o pedido da pessoa em say, sem projeto nem plataforma', 'session_run', { say: 'roda o app no android' }, /Qual projeto\?\n1\. Loja Móvel - project: "loja-app"\n2\. Pagamentos - project: "pagamentos"/],
+  ['iphone físico sem projeto', 'session_run', { say: 'abre no iphone físico' }, /Qual projeto\?\n1\./],
+  ['palavra de projeto desconhecida', 'session_run', { say: 'sobe o carrinho no android' }, /Não achei o projeto "carrinho"\. Qual deles\?\n1\. Loja Móvel/],
+  ['dois projetos combinam', 'session_run', { project: 'pag', platform: 'web' }, /"pag" combina com mais de um projeto\. Qual deles\?\n1\. Pagamentos - project: "pagamentos"\n2\. Pagamentos Web/],
+  ['projeto e ligado no say, sem plataforma: guarda o entendido e pede só a plataforma', 'session_run', { say: 'sobe a loja com pagamentos ligado na branch feature/x' }, /Entendi: projeto loja-app \(Loja Móvel\)\. Em qual plataforma\?\n1\. web - platform: "web"\n2\. android/],
+  ['plataforma e ligado no say, várias variantes: pergunta só a variante', 'session_run', { say: 'loja com pagamentos ligado no navegador, dev' }, /ligado a pagamentos \(Pagamentos\) \(pasta dele\)\. Qual variante do app\?\n1\. Loja Azul - variant: "azul"\n2\. Loja Verde/],
+  ['"web, prod" sem projeto', 'session_run', { say: 'web, prod' }, /Qual projeto\?\n1\./],
+  ['chamada vazia', 'session_run', {}, /Qual projeto\?\n1\./],
   ['campo em português e valor "navegador"', 'session_run', { projeto: 'loja', plataforma: 'navegador', ambiente: 'dev', variante: 'azul', waitSeconds: '0' }, /Escolhas: projeto loja-app.*plataforma web.*ambiente dev/s],
   ['waitSeconds como texto', 'session_run', { project: 'loja', platform: 'web', environment: 'dev', variant: 'verde', waitSeconds: '0' }, /Sessão aaaaaaaa.*pronta/s, runner([live(A, 'loja-app')])],
   ['linkTo como texto simples', 'session_run', { project: 'loja', platform: 'web', environment: 'dev', variant: 'azul', linkTo: 'pagamentos', waitSeconds: 0 }, /ligado a pagamentos \(Pagamentos\)/],
@@ -51,7 +51,7 @@ const paths = [
   ['valor fora das opções', 'session_plan', { project: 'loja', environment: 'dev', platform: 'windows' }, /platform: "windows" \(opções: web, android, ios\)/],
   ['sem sessão rodando', 'device_observe', {}, /Não há sessão em execução/],
   ['uma sessão rodando, sem informar qual', 'device_observe', {}, /Usei a sessão aaaaaaaa.*Loja Móvel.*a única em execução.*obs 1/s, runner([live(A, 'loja-app')])],
-  ['duas sessões rodando, sem informar qual', 'device_observe', {}, /Há mais de uma sessão em execução\. Qual delas\?\n- aaaaaaaa.*\n- bbbbbbbb/, runner([live(A, 'loja-app'), live(B, 'pagamentos')])],
+  ['duas sessões rodando, sem informar qual', 'device_observe', {}, /Há mais de uma sessão em execução\. Qual delas\?\n1\. Loja Móvel web - session: "aaaaaaaa.*\n2\. Pagamentos web/, runner([live(A, 'loja-app'), live(B, 'pagamentos')])],
   ['sessão pelo nome do projeto', 'session_logs', { session: 'pagamentos' }, /Sem eventos/, runner([live(A, 'loja-app'), live(B, 'pagamentos')])],
   ['sessão pelo começo do id', 'session_summary', { session: 'bbbbbbbb' }, /Sessão bbbbbbbb/, runner([live(A, 'loja-app'), live(B, 'pagamentos')])],
   ['sessão que não existe', 'session_stop', { session: 'xyz' }, /Não achei a sessão "xyz"/, runner([live(A, 'loja-app')])],
@@ -59,7 +59,7 @@ const paths = [
   ['booleano em texto', 'inspector_performance', { gc: 'sim' }, /\{\}/, runner([live(A, 'loja-app')])],
   ['kind e say ausentes no ambiente do aparelho', 'device_environment', {}, /falta say \(o pedido em palavras\) ou kind e op/, runner([live(A, 'loja-app')])],
   ['ação em palavras comuns', 'device_act', { action: 'clique', ref: 'e1' }, /./, runner([live(A, 'loja-app')])],
-  ['aparelho sem plataforma', 'devices_list', {}, /falta platform.*platform: android, ios/s],
+  ['aparelho sem plataforma', 'devices_list', {}, /Em qual plataforma\?\n1\. android - platform: "android"\n2\. ios/],
   ['plataforma em palavras', 'devices_list', { platform: 'iphone' }, /\[\]/],
   ['instalar sem nada', 'app_install', {}, /Campos:/],
   ['cancelar sem dizer qual instalação', 'app_install_status', { cancel: true }, /Campos:/],
@@ -76,7 +76,7 @@ for (const [title, name, args, expected, fake] of paths) {
 test('o pedido completo do dono vira sessão com o projeto ligado pela pasta dele; a pergunta de variante é respondida só com a variante', async () => {
   const fake = runner();
   const first = await ask('session_run', { say: 'loja com pagamentos ligado, live reload', platform: 'web', environment: 'dev', waitSeconds: 0 }, fake);
-  assert.match(first.text, /Falta a variante/);
+  assert.match(first.text, /Qual variante do app\?/);
   assert.equal(fake.seen.some(([channel]) => channel === 'session.start'), false);
   const second = await ask('session_run', { say: 'loja com pagamentos ligado, live reload', platform: 'web', environment: 'dev', variant: 'azul', waitSeconds: 0 }, fake);
   assert.match(second.text, /ligado a pagamentos \(Pagamentos\) \(pasta dele\)/);

@@ -8,12 +8,16 @@ const DUMP_TIMEOUT_MS = 20000;
 const DUMP_TARGETS = ['/dev/tty', '/dev/stdout'];
 const RETRY_AFTER_IDLE_MS = 5000;
 const KEYBOARD_MS = 400;
+const FACTS_MS = 300;
 const REASONS = {
   IDLE: 'a tela nunca fica parada (animação ou vídeo) e o Android não entrega a árvore assim',
   NO_ROOT: 'o Android não entregou a árvore agora (tela em transição)',
   EMPTY: 'o aparelho devolveu uma resposta vazia no lugar da árvore',
   UNREACHABLE: 'o aparelho não respondeu ao pedido da árvore',
 };
+/** A failed reading is worth waking the screen only when the device did not answer or answered nothing. */
+const WAKES = new Set([REASONS.UNREACHABLE, REASONS.EMPTY]);
+const SYSTEM_DIALOG = /mCurrentFocus=Window\{\S+ \S+ (?:android|com\.(?:google\.)?android\.(?:permissioncontroller|packageinstaller|systemui)|com\.google\.android\.gms)\//;
 const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
 
 /**
@@ -23,15 +27,44 @@ const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
  * `adb(args)` runs adb on this device and returns its output; `input(action)` sends one gesture; `touch(phase, x, y)` is one event of a finger that follows the person's,
  * and `liveTouch()` says whether it can still be had.
  * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, input: (action: any) => Promise<void>, touch?: (phase: any, x: number, y: number) => Promise<void>, liveTouch?: () => boolean, web?: any, capture?: () => Promise<string>,
- *   now?: () => number, sleep?: (ms: number) => Promise<void> }} deps
+ *   now?: () => number, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
-export function createAndroidNative({ adb, input, touch, liveTouch, web, capture, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function createAndroidNative({ adb, input: sendInput, touch, liveTouch, web, capture, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
   /** @type {{ w: number, h: number } | undefined} */
   let lastScreen;
   let blockedUntil = 0;
   let blockedBy = '';
+  /** @type {{ at: number, text: Promise<string> } | undefined} */
+  let facts;
+  const input = (/** @type {any} */ action) => { facts = undefined; return sendInput(action); };
+  /** The keyboard window and the window in focus come from one adb call, shared by the readings made within a moment (a gesture ends the sharing). */
+  const windowFacts = () => {
+    if (!facts || now() - facts.at > FACTS_MS) facts = { at: now(), text: adb(['shell', "dumpsys window | grep -E 'type=ime|mCurrentFocus'"], 5000) };
+    return facts.text;
+  };
+
+  /** A screen that is off is woken; one still behind a lock the person must open is reported. Whether anything changed says if the failed reading is worth repeating. */
+  async function wake() {
+    const power = await adb(['shell', 'dumpsys', 'power']).catch(() => '');
+    const asleep = /mWakefulness=(Asleep|Dozing)/.test(power);
+    if (asleep) await adb(['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']).catch(() => {});
+    const covered = async () => /\b(?:mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing|isStatusBarKeyguard)=true\b/.test(await adb(['shell', 'dumpsys', 'window']).catch(() => ''));
+    if (!await covered()) return asleep;
+    await adb(['shell', 'wm', 'dismiss-keyguard']).catch(() => {});
+    if (await covered()) { note?.('O aparelho está bloqueado: desbloqueie para o agente continuar', 'warn'); throw new RunnerError('DEVICE_LOCKED'); }
+    note?.('Desbloqueou o aparelho');
+    return true;
+  }
 
   async function dump() {
+    try { return await read(); }
+    catch (error) {
+      if (!WAKES.has(error?.details?.reason) || !await wake()) throw error;
+      return read();
+    }
+  }
+
+  async function read() {
     if (now() < blockedUntil) throw new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason: blockedBy });
     let parsed;
     for (const target of DUMP_TARGETS) {
@@ -52,7 +85,12 @@ export function createAndroidNative({ adb, input, touch, liveTouch, web, capture
 
   /** The keyboard's place while it is on screen: one adb call, never a failure of the observation. */
   async function keyboardOnScreen() {
-    try { return keyboardNode(await adb(['shell', "dumpsys window | grep 'type=ime'"], 5000)); } catch { return undefined; }
+    try { return keyboardNode(await windowFacts()); } catch { return undefined; }
+  }
+
+  /** Whether a system dialog (permissions, installer, system UI, "app not responding") has the focus: the app's cached screen is not what is in front. */
+  async function systemDialogInFront() {
+    return SYSTEM_DIALOG.test(await windowFacts());
   }
 
   async function screenSize() {
@@ -95,7 +133,7 @@ export function createAndroidNative({ adb, input, touch, liveTouch, web, capture
   }
 
   // The keyboard is its own window that the tree does not list: it joins a full reading so that a touch under it is known before it is made.
-  const observeFused = createFusedObserver({ readNative: dump, web, extra: keyboardOnScreen, unavailable: reason => new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason }) });
+  const observeFused = createFusedObserver({ readNative: dump, web, extra: keyboardOnScreen, covered: systemDialogInFront, unavailable: reason => new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason }) });
 
   return {
     observesWeb: Boolean(web),

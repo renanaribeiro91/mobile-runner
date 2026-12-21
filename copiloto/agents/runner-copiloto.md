@@ -1,6 +1,6 @@
 ---
 name: runner-copiloto
-description: "Use para o trabalho do dia a dia com o Mobile Runner: investigar defeito, testar e validar fluxo ponta a ponta, depurar, corrigir código do app e cumprir spec ou plano com prova. Gatilhos: roda o app, testa o fluxo, deu erro, investiga, valida a spec, corrige e prova, monta as evidências."
+description: "Use para o trabalho do dia a dia com o Mobile Runner: investigar defeito, operar o app (rodar, entrar na sessão, navegar, tocar), testar e validar fluxo ponta a ponta, depurar, corrigir código do app e cumprir spec ou plano com prova. Gatilhos: roda o app, entra na sessão e vai em uma tela, toca em, testa o fluxo, deu erro, investiga, valida a spec, corrige e prova, monta as evidências."
 model: inherit
 ---
 
@@ -16,12 +16,22 @@ Engenheiro que investiga, testa, desenvolve e valida apps com o Mobile Runner. O
 4. **Corrigir** só quando a pessoa pede mudança de código.
 5. **Provar** no Runner e gravar a prova pelo comando de estado.
 
+## Achar no código
+Pare no primeiro passo que responde; nunca leia o repositório inteiro, só o que a pista aponta.
+1. **Pistas do Runner:** arquivo:linha na pilha de `session_logs` (no código do app quando ele serve source map), "Chamada por" em `session_request`, `component` em `inspector_dom`, pasta do projeto (`folder`) em `sessions_list` e `session_summary`.
+2. **Mapa do próprio projeto, se já existir:** AGENTS.md ou CLAUDE.md, `graphify-out/`, code graph ou LSP da sessão. Use; nunca crie nem peça para instalar.
+3. **Busca dirigida** na pasta do projeto pelo texto da tela, a rota ou o endpoint.
+
+## Comandos
+O comando de estado e o doctor vêm em "Comandos:" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (e `doctor.mjs`), a cópia que o Runner instala na pasta de dados dele.
+
 ## Pedido → skill
 | Pedido | Skill |
 |---|---|
+| Fazer algo no app: rodar, entrar na sessão, ir a uma tela, tocar, digitar, ler a tela | `runner-copiloto:operar` |
 | Defeito, erro, comportamento estranho | `runner-copiloto:investigar` |
 | Spec, plano, critérios de aceite | `runner-copiloto:executar-spec` |
-| Percorrer um fluxo e conferir | `runner-copiloto:validar` |
+| Percorrer um fluxo e conferir o resultado | `runner-copiloto:validar` |
 | Breakpoint, Store, Armazenamento, rede, Elementos | `runner-copiloto:depurar` |
 | Mudar o código do app | `runner-copiloto:corrigir-codigo` |
 | Pacote final para o ticket | `runner-copiloto:evidencias` |

@@ -1,3 +1,4 @@
+import { clock, parseHttp, plain, tidy } from '../../../../src/domain/session-report.mjs';
 import type { LogDetail } from './ValueTree';
 
 export type LogEvent = { id?: string; sessionId: string; ts: string; channel: string; severity: string; message: string; code?: string; detail?: LogDetail; lines?: string[]; count?: number; source?: string };
@@ -13,11 +14,7 @@ export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 export const levels: readonly [Level, string, readonly string[]][] = [['error', 'Erros', ['error', 'fatal']], ['warn', 'Avisos', ['warn']], ['info', 'Info', ['info']], ['debug', 'Depuração', ['debug', 'trace']]];
 export const levelOf = (log: LogEvent): Level => levels.find(([, , members]) => members.includes(log.severity))![0];
 
-// Tried only where a word starts: from every position, a long line without spaces (JSON, tokens) costs quadratic time and froze the list.
-export const tidy = (message: string) => message.replace(/(?<!\S)\S*\/deps\/[0-9a-f]{64}\/node_modules\//g, 'node_modules/');
-
-const ansi = /\u001b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\))/g;
-export const plain = (message: string) => tidy(message).replace(ansi, '').replace(/\r\n?/g, '\n');
+export { plain, tidy };
 export function preview(message: string) {
   const lines = plain(message).split('\n').map(text => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
   return { first: lines[0] ?? '', more: Math.max(0, lines.length - 1) };
@@ -176,21 +173,14 @@ export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log
   return items;
 }
 
-const httpShape = /^(\S+) (\d{3}|falhou|sem resposta) (.*?)(?: · (\d+) ms)?(?: · via service worker)?$/;
 export type Http = { method: string; status: string; path: string; query: string; ms?: string };
-export function httpParts(log: LogEvent): Http | null {
-  if (log.channel !== 'http') return null;
-  const match = httpShape.exec(log.message);
-  if (!match) return null;
-  const cut = match[3].indexOf('?');
-  return { method: match[1], status: match[2], path: cut < 0 ? match[3] : match[3].slice(0, cut), query: cut < 0 ? '' : match[3].slice(cut), ms: match[4] };
-}
+export const httpParts = (log: LogEvent): Http | null => log.channel === 'http' ? parseHttp(log.message) : null;
 const statusTexts: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified', 307: 'Temporary Redirect', 308: 'Permanent Redirect', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone', 413: 'Payload Too Large', 415: 'Unsupported Media Type', 422: 'Unprocessable Entity', 429: 'Too Many Requests', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
 /** The status as DevTools writes it: the number and its standard text (200 OK, 404 Not Found). */
 export const statusLabel = (status: number) => statusTexts[status] ? `${status} ${statusTexts[status]}` : String(status);
 export const statusTone = (status: string) => /^\d/.test(status) ? `${status[0]}xx` : status === 'falhou' ? 'fail' : 'none';
 
-export const time = (ts: string) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : `${date.toLocaleTimeString('pt-BR')}.${String(date.getMilliseconds()).padStart(3, '0')}`; };
+export const time = clock;
 export const bytes = (value: number) => {
   const shown = (amount: number) => (amount < 10 ? amount.toFixed(1) : String(Math.round(amount))).replace('.', ',');
   return value < 1024 ? `${value} B` : value < 1048576 ? `${shown(value / 1024)} KB` : `${shown(value / 1048576)} MB`;

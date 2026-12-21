@@ -30,7 +30,7 @@ export function Copiloto({ copiloto, onChange }: { copiloto: CopilotoState; onCh
     <div className="row">
       <Sparkles size={20} aria-hidden="true" />
       <div className="row-main"><strong>Runner Copiloto</strong>
-        <span>Faz o Claude investigar, validar e corrigir com prova do Runner, sem dar nada como pronto sem evidência.</span>
+        <span>Faz o agente investigar, validar e corrigir com prova do Runner, sem dar nada como pronto sem evidência.</span>
         {failure && <span role="alert">{failure}</span>}</div>
       <span className="badge" data-tone={label.tone}>{label.text}</span>
       {copiloto.state === 'not-installed' && <button type="button" className="primary" disabled={working} aria-busy={working} onClick={() => { void change('copiloto.install'); }}>

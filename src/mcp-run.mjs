@@ -1,5 +1,6 @@
 // @ts-check
 import { errorMessages } from './domain/error-messages.mjs';
+import { startLine } from './domain/version-label.mjs';
 import { bestMatch, fold, label, optionList, resolveTerm, words } from './domain/resolution.mjs';
 import { interpretRun, variantsIn } from './domain/run-words.mjs';
 import { TERMINAL_STATES } from './domain/session-states.mjs';
@@ -12,6 +13,7 @@ const PLAN_ROUNDS = 3;
 const DEV_NAMES = /^(dev|desenv|development|desenvolvimento|local)$/;
 const PHYSICAL_TERMS = new Set(['fisico', 'physical']);
 const VIRTUAL_TERMS = new Set(['emulador', 'emulator', 'simulador', 'simulator']);
+const RECENT_BRANCHES = 6;
 const FAILED_STATES = new Set([...TERMINAL_STATES, 'STOPPING', 'STOP_FAILED']);
 
 /** @typedef {{ field: string, options: Named[] }} Ask */
@@ -39,7 +41,7 @@ function findProject(term, items, loose = false) {
   if ('many' in found) throw new Stop(`"${term}" combina com mais de um projeto: ${options(found.many)}. Qual deles?`, { field: 'project', options: found.many });
   const near = loose ? bestMatch(term, items) : null;
   if (near) return near;
-  throw new Stop(`Não achei o projeto "${term}". ${items.length ? `Projetos: ${options(items)}. Qual deles?` : 'Nenhum projeto cadastrado.'}`, items.length > 1 ? { field: 'project', options: items } : undefined);
+  throw new Stop(`Não achei o projeto "${term}". ${items.length ? (items.length > 1 ? `Qual deles: ${options(items)}?` : `Só há ${options(items)}.`) : 'Nenhum projeto cadastrado.'}`, items.length > 1 ? { field: 'project', options: items } : undefined);
 }
 
 export const isPhysical = (/** @type {any} */ device) => typeof device.physical === 'boolean' ? device.physical : device.state === 'ATTACHED' && !/^emulator-/.test(device.id) && !/^[A-F0-9-]{36}$/i.test(device.id);
@@ -49,16 +51,16 @@ const physicalHelp = platform => platform === 'ios'
   ? 'Nenhum iPhone físico conectado. A pessoa precisa ligar o aparelho por cabo ou Wi-Fi, desbloquear e tocar em Confiar neste computador.'
   : 'Nenhum aparelho Android físico conectado. A pessoa precisa conectar o cabo, desbloquear e autorizar a depuração USB.';
 
-/** @param {string} term @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<{ id: string, why?: string }>} */
+/** @param {string} term @param {string} platform @param {(channel: string, payload: object) => Promise<any>} call @returns {Promise<{ id: string, name?: string, why?: string }>} */
 async function chooseDevice(term, platform, call, boot = false) {
   /** @type {any[]} */
   const devices = await call('devices.list', { platform });
   const termWords = words(term);
   const exact = devices.find(device => device.id === term);
-  if (exact) return { id: exact.id };
+  if (exact) return { id: exact.id, name: exact.name };
   const one = (/** @type {string} */ kind, /** @type {any[]} */ found, /** @type {string} */ why) => {
-    if (found.length > 1) throw new Stop(`Mais de um ${kind}: ${options(found)}. Qual deles? Chame de novo com o id em device.`, { field: 'device', options: found });
-    return { id: found[0].id, why: `${found[0].name ?? found[0].id} — ${why}` };
+    if (found.length > 1) throw new Stop(`Mais de um ${kind}: ${options(found)}. Qual deles?`, { field: 'device', options: found });
+    return { id: found[0].id, name: found[0].name, why: `${found[0].name ?? found[0].id} — ${why}` };
   };
   if (termWords.some(word => PHYSICAL_TERMS.has(word))) {
     const found = devices.filter(device => device.state === 'ATTACHED' && isPhysical(device));
@@ -73,9 +75,10 @@ async function chooseDevice(term, platform, call, boot = false) {
     const chosen = one('aparelho virtual que dá para ligar', bootable, boot ? 'único virtual disponível, ligado agora' : 'único virtual disponível');
     if (!boot) return chosen;
     const booted = await call('devices.boot', { platform, device: chosen.id });
-    return { id: booted?.id ?? chosen.id, why: chosen.why };
+    return { id: booted?.id ?? chosen.id, name: chosen.name, why: chosen.why };
   }
-  return { id: pick('Aparelho', term, devices.filter(device => device.state !== 'IMAGE_MISSING'), 'device').id };
+  const named = pick('Aparelho', term, devices.filter(device => device.state !== 'IMAGE_MISSING'), 'device');
+  return { id: named.id, name: named.name };
 }
 
 /** The only platform a project runs on that the field takes, when it has just one. @param {string} project @param {{ enum?: string[] } | undefined} field @param {(channel: string, payload: object) => Promise<any>} call */
@@ -158,15 +161,16 @@ const isBuiltOnly = (/** @type {any} */ session) => session.state === 'RUNNING' 
 
 /**
  * Waits for the session to be ready, failed or out of time; returns the line that tells the agent what happened and what to use next.
- * @param {string} id @param {number} seconds @param {number} pollMs @param {(channel: string, payload: object) => Promise<any>} call
+ * @param {string} id @param {number} seconds @param {number} pollMs @param {(channel: string, payload: object) => Promise<any>} call @param {{ session?: any }} [seen] the session as last read
  */
-async function waitFor(id, seconds, pollMs, call) {
+async function waitFor(id, seconds, pollMs, call, seen = {}) {
   const end = Date.now() + seconds * 1000;
   /** @type {any} */
   let session;
   for (;;) {
     session = (await call('session.list', {})).find((/** @type {any} */ item) => item.id === id);
     if (!session) return `Sessão ${id} não encontrada. Veja sessions_list.`;
+    seen.session = session;
     if (isReady(session) || notOpened(session) || isBuiltOnly(session) || FAILED_STATES.has(session.state) || Date.now() >= end) break;
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
@@ -239,6 +243,18 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     const narrowed = args.project && args.platform && onPlatform.length < projects.length ? resolveTerm(args.project, onPlatform) : null;
     const project = !args.project ? candidates[0] : narrowed && 'item' in narrowed ? narrowed.item : findProject(args.project, projects, true);
     chosen.push(`projeto ${label(project)}${args.project ? '' : ` — o único${args.platform ? ` com ${args.platform}` : ''}`}`);
+    if (heard?.mode === 'install' && !args.ref) throw new Stop(`${chosen.length ? `Entendi: ${chosen.join('; ')}. ` : ''}Instalar o app no aparelho é com app_install; session_run roda Testar branch (informe a branch) ou Desenvolver (a pasta do projeto, com Live Reload). Qual dos dois?`);
+    const testBranch = heard?.mode === 'branch' || Boolean(args.ref);
+    if (testBranch && !args.ref) {
+      /** @type {any} */
+      const refs = await call('git.branches', { repositoryId: project.id });
+      if (heard?.current && refs.current?.name) args.ref = refs.current.name;
+      else {
+        const recent = (refs.branches ?? []).slice(0, RECENT_BRANCHES).map((/** @type {any} */ branch) => ({ id: branch.name, name: branch.subject }));
+        throw ask('a branch para Testar branch', recent.length ? `Branches recentes: ${options(recent)}.` : 'O projeto não tem branches.', 'ref', recent);
+      }
+      chosen.push(`branch ${args.ref} — a atual da pasta`);
+    }
     const selection = { repositoryId: project.id, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }) };
     const projectOptions = await call('session.options', selection);
     if (!projectOptions) throw new Stop(`O projeto ${label(project)} não tem configuração para rodar. Use project_options para ver o motivo.`);
@@ -293,8 +309,11 @@ export async function runSession(rawArgs, call, { buildIntent, pollMs = 2000, on
     const intent = buildIntent({ project: project.id, environment: environment.id, platform: args.platform, variant: variant?.id, ref: args.ref, device: device?.id, linkTo });
     const started = await planAndStart(intent, call);
     if (started.existing) chosen.push('já havia uma sessão igual em andamento: usei ela em vez de abrir outra');
-    const head = `Escolhas: ${chosen.join('; ')}.`;
-    return `${head}\n${await waitFor(started.id, seconds, pollMs, call)}`;
+    /** @type {{ session?: any }} */
+    const seen = {};
+    const outcome = await waitFor(started.id, seconds, pollMs, call, seen);
+    const named = device?.name ?? seen.session?.device?.name;
+    return `Iniciou ${startLine({ ref: args.ref, project: project.name ?? project.id, variant: variant ? variant.name ?? variant.id : undefined, platform: args.platform, device: named })}\nEscolhas: ${chosen.join('; ')}.\n${outcome}`;
   } catch (error) {
     if (error instanceof Stop) { if (error.ask) onAsk?.(error.ask); return error.message; }
     throw error;

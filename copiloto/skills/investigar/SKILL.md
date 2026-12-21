@@ -12,11 +12,10 @@ NENHUMA CAUSA SEM REPRODUÇÃO E PROVA DO RUNNER
 - Use: defeito relatado, "funcionava e parou", falha intermitente.
 - Não use: mudança já decidida (`corrigir-codigo`) ou fluxo sem defeito (`validar`).
 ## Passos
-O comando `state.mjs` é o de "Comandos: estado = …" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (a cópia que o Runner instala na pasta de dados dele).
 1. **Reproduzir** — `runner_status`, `sessions_list` (reaproveite sessão do mesmo projeto e plataforma) ou `session_run`; siga o relato com `device_observe`, `device_act`, `device_wait`. **Saída:** id da sessão e os passos que reproduzem.
 2. **Registrar o antes** — `session_capture` e `session_summary` (erros do console e requisições com erro). **Saída:** caminho da captura e ids dos eventos.
 3. **Isolar** — `session_logs` com `since` no último id antes do passo suspeito; `session_request` nas requisições com erro. **Saída:** a linha de log ou a requisição que diverge.
-4. **Dizer a causa** — uma frase, lendo só o código que o rastro aponta; estado interno pede `depurar`. **Saída:** causa e o que a derrubaria.
+4. **Dizer a causa** — uma frase, achando o código por "Achar no código" do agente e lendo só o que a pista aponta; estado interno pede `depurar`. **Saída:** causa e o que a derrubaria.
 5. **Provar** — a observação que sustenta a causa; com plano ativo, anexe com `state.mjs provar`. **Saída:** prova gravada.
 ## Pare e pergunte quando
 - O defeito não reproduz depois de tentar o relato por inteiro.

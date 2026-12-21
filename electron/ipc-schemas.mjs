@@ -31,7 +31,7 @@ validators['secrets.status'] = ajv.compile({ oneOf: [
   { type: 'object', required: ['scope'], properties: { scope: { type: 'string', maxLength: 128 } }, additionalProperties: false },
   { type: 'object', required: ['repositoryId', 'stage', 'platform', 'variant'], properties: { repositoryId: { type: 'string', maxLength: 128 }, stage: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,30}$' }, platform: { enum: ['web', 'android', 'ios'] }, variant: { type: 'string', maxLength: 128 } }, additionalProperties: false },
 ] });
-validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' } }, additionalProperties: false });
+validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' }, agentControlAll: { type: 'boolean' } }, additionalProperties: false });
 validators['settings.get'] = ajv.compile({ type: 'object', properties: { signingTeams: { type: 'boolean' } }, additionalProperties: false });
 
 const sessionId = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };
@@ -127,7 +127,7 @@ validators['devices.create'] = ajv.compile({ type: 'object', required: ['platfor
 validators['devices.delete'] = ajv.compile({ type: 'object', required: ['platform', 'device'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' } }, additionalProperties: false });
 // Recordings arrive as bytes, which JSON Schema cannot describe: chunks are checked by hand, capped at 16 MiB each.
 // Files the person saves from a session (recording, capture, logs) go through the same two calls; `name` is what the file is called before the date.
-validators['recording.save'] = ajv.compile({ type: 'object', required: ['sessionId', 'id', 'extension'], properties: { sessionId, id: sessionId, extension: { enum: ['mp4', 'webm', 'png', 'txt'] }, name: { type: 'string', maxLength: 160 } }, additionalProperties: false });
+validators['recording.save'] = ajv.compile({ type: 'object', required: ['sessionId', 'id', 'extension'], properties: { sessionId, id: sessionId, extension: { enum: ['mp4', 'webm', 'png', 'md'] }, name: { type: 'string', maxLength: 160 } }, additionalProperties: false });
 validators['recording.append'] = payload => !!payload && typeof payload === 'object' && Object.keys(payload).filter(key => key !== 'name').sort().join() === 'bytes,extension,id,sessionId' &&
   validators['recording.save']({ sessionId: payload.sessionId, id: payload.id, extension: payload.extension, ...(payload.name === undefined ? {} : { name: payload.name }) }) &&
   payload.bytes instanceof Uint8Array && payload.bytes.byteLength > 0 && payload.bytes.byteLength <= 2 ** 24;
@@ -188,7 +188,7 @@ export const agentValidators = {
   'inspector.sources': ajv.compile({ type: 'object', required: ['sessionId', 'action'], additionalProperties: false, properties: { sessionId, action: { enum: ['scripts', 'source', 'breakpoint_set', 'breakpoint_remove', 'pause', 'resume', 'step_over', 'step_into', 'step_out', 'evaluate'] },
     url: { type: 'string', minLength: 1, maxLength: 500 }, scriptId: { type: 'string', maxLength: 50 }, line: { type: 'integer', minimum: 1, maximum: 10000000 }, condition: { type: 'string', maxLength: 1000 }, breakpointId: { type: 'string', maxLength: 300 }, expression: { type: 'string', minLength: 1, maxLength: 5000 } } }),
   'inspector.dom': ajv.compile({ type: 'object', required: ['sessionId', 'selector'], additionalProperties: false, properties: { sessionId, selector: { type: 'string', minLength: 1, maxLength: 500 },
-    properties: { type: 'array', maxItems: 40, items: { type: 'string', pattern: '^-{0,2}[a-z][a-z0-9-]{1,60}$' } }, limit: { type: 'integer', minimum: 1, maximum: 50 } } }),
+    properties: { type: 'array', maxItems: 40, items: { type: 'string', pattern: '^-{0,2}[a-z][a-z0-9-]{1,60}$' } }, limit: { type: 'integer', minimum: 1, maximum: 50 }, component: { type: 'boolean' } } }),
   'install.run': ajv.compile({ type: 'object', additionalProperties: false,
     properties: { intent: sessionIntent, path: installPath, device: { type: 'string', pattern: devicePattern }, androidUser: sessionIntent.properties.androidUser, confirm: uuid },
     oneOf: [{ required: ['intent'], not: { anyOf: [{ required: ['path'] }, { required: ['device'] }, { required: ['confirm'] }] } }, { required: ['path', 'device'], not: { required: ['intent'] } }] }),
@@ -218,3 +218,5 @@ export const controlValidators = {
     timeoutMs: { type: 'integer', minimum: 1, maximum: 60000 }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000 } } }),
 };
 Object.assign(validators, controlValidators);
+// The person's switch: only the window has it, so it is not part of the set the agent shares.
+validators['device.agentControl'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, enabled: { type: 'boolean' } }, additionalProperties: false });

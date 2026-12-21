@@ -193,3 +193,58 @@ test('o adaptador do Android entrega o dedo ao vivo e a capacidade do injetor s�
   assert.equal(createDeviceControl({ native: plain, platform: 'android' }).capabilities().liveTouch, false);
   assert.equal(createDeviceControl({ native, platform: 'android' }).capabilities().liveTouch, true);
 });
+
+test('tela apagada sem senha: o Runner acorda o aparelho e lê de novo; atrás de bloqueio seguro diz DEVICE_LOCKED', async () => {
+  const run = async ({ secure }) => {
+    const keys = [];
+    let asleep = true, locked = secure;
+    const adb = async args => {
+      if (args[0] === 'exec-out') { if (asleep || locked) return ''; return fixture('home.xml'); }
+      if (args.includes('dumpsys') && args.includes('power')) return asleep ? 'mWakefulness=Asleep' : 'mWakefulness=Awake';
+      if (args.includes('dumpsys') && args.includes('window')) return locked ? 'isKeyguardShowing=true' : '';
+      if (args.includes('KEYCODE_WAKEUP')) { asleep = false; keys.push('wake'); }
+      return '';
+    };
+    const native = createAndroidNative({ adb, input: async () => {}, sleep: noSleep });
+    return { seen: await native.observe({ scope: 'viewport' }), keys };
+  };
+  assert.deepEqual((await run({ secure: false })).keys, ['wake']);
+  await assert.rejects(run({ secure: true }), { code: 'DEVICE_LOCKED' });
+});
+
+test('diálogo do sistema na frente (permissão): o quadro nativo guardado não vale e a árvore é lida de novo', async () => {
+  let focus = 'mCurrentFocus=Window{1a2b u0 com.example.app/com.example.app.MainActivity}';
+  const adbCalls = [];
+  const adb = async args => { adbCalls.push(args); if (args[0] === 'exec-out') return fixture('webview.xml'); return args.at(-1).includes('mCurrentFocus') ? focus : ''; };
+  const page = { observe: async () => ({ screen: { w: 1080, h: 2000, scale: 2.625 }, nodes: [webNode('7', 'Entrar', { x: 100, y: 120, w: 400, h: 100 })], loading: false }) };
+  let clock = 0;
+  const native = createAndroidNative({ adb, input: async () => {}, web: page, sleep: noSleep, now: () => clock });
+  const dumps = () => adbCalls.filter(args => args[0] === 'exec-out').length;
+  const facts = () => adbCalls.filter(args => String(args.at(-1)).includes('mCurrentFocus')).length;
+  await native.observe(); await native.observe();
+  assert.equal(dumps(), 1, 'a tela calma reaproveita o quadro nativo');
+  assert.equal(facts(), 1, 'teclado e janela em foco vêm de uma chamada só, repartida entre leituras seguidas');
+  clock = 1000;
+  focus = 'mCurrentFocus=Window{9f u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity}';
+  await native.observe();
+  assert.equal(dumps(), 2, 'o diálogo do sistema força nova leitura');
+});
+
+test('leitura que falha por tela em transição não acorda o aparelho; sem resposta, sim', async () => {
+  const calls = [];
+  const adb = async args => { calls.push(args.join(' ')); if (args[0] === 'exec-out') throw new Error('adb'); return ''; };
+  const native = createAndroidNative({ adb, input: async () => {}, sleep: noSleep });
+  await assert.rejects(native.observe(), { code: 'NATIVE_TREE_UNAVAILABLE' });
+  assert.ok(calls.some(call => call.includes('dumpsys power')), 'sem resposta do aparelho: confere se dorme');
+  const quiet = [];
+  const idle = createAndroidNative({ adb: async args => { quiet.push(args.join(' ')); return args[0] === 'exec-out' ? '<hierarchy rotation="0"></hierarchy>' : ''; }, input: async () => {}, sleep: noSleep });
+  await assert.rejects(idle.observe(), { code: 'NATIVE_TREE_UNAVAILABLE' });
+  assert.ok(quiet.some(call => call.includes('dumpsys power')), 'resposta vazia: confere se dorme');
+});
+
+test('tela em transição (sem raiz) não pergunta ao aparelho se dorme', async () => {
+  const calls = [];
+  const native = createAndroidNative({ adb: async args => { calls.push(args.join(' ')); return args[0] === 'exec-out' ? 'ERROR: null root node returned by UiTestAutomationBridge.' : ''; }, input: async () => {}, sleep: noSleep });
+  await assert.rejects(native.observe(), { code: 'NATIVE_TREE_UNAVAILABLE' });
+  assert.equal(calls.some(call => call.includes('dumpsys power')), false);
+});

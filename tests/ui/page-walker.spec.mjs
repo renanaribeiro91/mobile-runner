@@ -113,7 +113,7 @@ test('agir por ref gera eventos confiáveis: toque no shadow DOM, digitação no
 
     const after = await control.observe({ format: 'json' });
     expect(find(after.nodes, 'button', 'Entrar')).toBeFalsy();
-    await expect(control.send('tap', { ref: entrar.ref })).rejects.toMatchObject({ code: 'STALE_REF' });
+    await expect(control.send('tap', { ref: entrar.ref })).resolves.toMatchObject({ ok: false, ask: 'NOT_FOUND' });
     
   } finally { await context.close(); }
 });

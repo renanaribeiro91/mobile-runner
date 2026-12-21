@@ -52,6 +52,13 @@ export function Agents() {
     finally { setBusy(null); }
   }
 
+  const [controlAll, setControlAll] = useState<boolean | null>(null);
+  useEffect(() => { window.runner.invoke('settings.get', {}).then(value => setControlAll((value as { agentControlAll?: boolean }).agentControlAll === true)).catch(() => setControlAll(false)); }, []);
+  async function changeControlAll(on: boolean) {
+    setControlAll(on);
+    try { await window.runner.invoke('settings.set', { agentControlAll: on }); } catch (error) { setControlAll(!on); setFailure(explain(error)); }
+  }
+
   const [access, setAccess] = useState<AccessGroup[] | null>(null);
   const [granting, setGranting] = useState('');
   const [grantFailure, setGrantFailure] = useState<{ id: string; message: string } | null>(null);
@@ -89,12 +96,13 @@ export function Agents() {
     finally { setGranting(''); loadAccess(); }
   }
 
+  const done = (access ?? []).flatMap(group => group.items.filter(entry => entry.state === 'ok').map(entry => entry.title));
   const item = agents?.[0];
   const Icon = item && icons[item.agent];
   const label = item && stateLabels[item.state];
   const working = item !== undefined && busy === item.agent;
   // The tab appears whole: the Claude link, the Copiloto and what to allow arrive together, never one after another.
-  if (!failure && (!agents || !copiloto || !access)) return <Skeleton label="Verificando o Claude e este computador…" rows={4} />;
+  if (!failure && (!agents || !copiloto || !access)) return <Skeleton label="Verificando o agente e este computador…" rows={4} />;
   return <section aria-label="Claude Code">
     {failure && <p role="alert">{failure}</p>}
     {item && Icon && label && <div className="row">
@@ -109,13 +117,17 @@ export function Agents() {
     </div>}
     {item && item.state !== 'not-installed' && copiloto && <Copiloto copiloto={copiloto} onChange={setCopiloto} />}
     {active > 0 && <p role="status">{activityText(active)}</p>}
-    <p className="hint">Deixe o Mobile Runner aberto enquanto o Claude trabalha.</p>
+    <p className="hint">Deixe o Mobile Runner aberto enquanto o agente trabalha.</p>
+    {controlAll !== null && <div className="agent-control">
+      <label className="check-line"><input type="checkbox" role="switch" checked={controlAll} onChange={event => { void changeControlAll(event.target.checked); }} /><strong>Controle pelo agente em todas as sessões</strong></label>
+      <p className="hint">Vale para Android e iPhone. Ligada, toda sessão já começa com o controle do aparelho liberado e preparado em segundo plano. Desligada, o controle liga sozinho na primeira ação do agente, a não ser que você desligue a chave da sessão.</p>
+    </div>}
     {access && <div className="agent-access">
       <h2>O que liberar</h2>
       <p className="hint">Libere uma vez e o agente controla {hostIsMac ? 'navegador, Android e iPhone' : 'navegador e Android'} sem pedir senha a cada sessão.</p>
-      {access.map(group => <section key={group.id} aria-label={group.name}>
+      {access.map(group => ({ group, todo: group.items.filter(entry => entry.state !== 'ok') })).filter(({ todo }) => todo.length).map(({ group, todo }) => <section key={group.id} aria-label={group.name}>
         <h3>{group.name}</h3>
-        <ul className="checks">{group.items.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'} title={entry.title}
+        <ul className="checks">{todo.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'} title={entry.title}
           action={entry.state === 'missing' && entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
             : entry.url ? <a href={entry.url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Ver como fazer</a> : undefined}>
           <span>{entry.detail}</span>
@@ -123,6 +135,7 @@ export function Agents() {
           {entry.steps && <ol className="access-steps">{entry.steps.map(step => <li key={step}>{step}</li>)}</ol>}
         </CheckRow>)}</ul>
       </section>)}
+      {done.length > 0 && <p className="hint" data-testid="access-done">Já liberado: {done.join(', ')}.</p>}
     </div>}
   </section>;
 }

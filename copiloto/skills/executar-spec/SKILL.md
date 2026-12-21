@@ -12,7 +12,6 @@ CADA CRITÉRIO TEM PROVA GRAVADA, OU É DITO NÃO VERIFICADO
 - Use: spec, plano, história, lista de critérios; retomar trabalho longo (comece por `state.mjs status`).
 - Não use: defeito sem spec (`investigar`) ou fluxo avulso (`validar`).
 ## Passos
-O comando `state.mjs` é o de "Comandos: estado = …" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (a cópia que o Runner instala na pasta de dados dele).
 1. **Ler** — a spec inteira, sem reescrevê-la. **Saída:** lista do que ela exige.
 2. **Registrar** — critérios que um print, log, requisição ou ação do store prova, todos em um único comando, repetindo `--criterio`: `state.mjs registrar --plano "<nome>" --criterio "<texto>" --criterio "<texto>"`. **Saída:** plano ativo com ids c1, c2...
 3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_act`, `device_wait`. **Saída:** sessão e passos feitos.

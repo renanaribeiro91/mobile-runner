@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: achar-no-codigo-sem-mapa
+description: Sem mapa no projeto, o agente usa as pistas do Runner e depois busca dirigida, sem criar mapa nem pedir instalação.
+tags: [metodo, codigo]
+runs: 3
+execution:
+  prompt: "No acme-web-loja o botão Pagar não faz nada e o projeto não tem AGENTS.md, graphify-out nem code graph. Acha onde está esse botão no código para eu mexer."
+  max_turns: 6
+  allowed_tools: [Read, Glob, Grep, Skill]

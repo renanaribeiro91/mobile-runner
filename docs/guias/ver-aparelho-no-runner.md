@@ -31,7 +31,7 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 2. Leia o cabeçalho do painel. Resultado esperado: ele traz o nome do aparelho e, ao lado, o tipo (**Emulador** ou **Aparelho físico**) e, quando o Runner consegue ler, a versão do sistema, como `Emulador · Android 14`.
 3. No Android, espere a imagem. Resultado esperado: o selo do painel passa de **Conectando…** para **Ao vivo**. O Runner só envia a imagem enquanto o painel está visível na janela, para poupar o computador.
 <!--mac-->
-4. No simulador ou num iPhone de verdade, espere a imagem. Resultado esperado: o painel mostra **Preparando a tela** enquanto o Runner prepara o controle do iPhone (na primeira vez neste Mac leva alguns minutos) e depois passa a **Ao vivo**. O simulador não abre janela própria e o iPhone não usa o espelhamento do Mac: tudo aparece e responde no painel. O cabeçalho diz **Simulador** ou **Aparelho físico**, com a versão do iOS.
+4. No simulador ou num iPhone de verdade, espere a imagem. Resultado esperado: o painel mostra a tela sem esperar o controle do iPhone: o simulador pela própria captura e o iPhone de verdade pela janela do iPhone Mirroring (aberta, com o iPhone conectado e a Gravação de Tela liberada ao Runner; sem ela o painel diz o que falta). Nessa imagem não dá para tocar. Ligue **Controle pelo agente** na sessão e, quando ele ficar **Ligado**, a imagem passa a ser a do controle e você toca nela.
 <!--/mac-->
 
 ### Usar o aparelho pela imagem

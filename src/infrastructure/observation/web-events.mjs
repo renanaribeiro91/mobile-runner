@@ -69,7 +69,7 @@ export function requestRecord(event) {
   return { method: METHODS.has(event.method) ? event.method : 'OTHER', url: String(event.url), status: finite(event.status), durationMs: finite(event.durationMs),
     failed: event.failed === true, errorText: typeof event.errorText === 'string' ? event.errorText : undefined,
     requestHeaders: headers(event.requestHeaders), responseHeaders: headers(event.responseHeaders), mimeType: typeof event.mimeType === 'string' ? event.mimeType : undefined,
-    bodiesNotStored: typeof event.bodiesNotStored === 'string' ? event.bodiesNotStored : undefined, ...(event.viaServiceWorker === true ? { viaServiceWorker: true } : {}) };
+    bodiesNotStored: typeof event.bodiesNotStored === 'string' ? event.bodiesNotStored : undefined, ...(Array.isArray(event.initiator) && event.initiator.length ? { initiator: event.initiator.slice(0, 20).map(frame => ({ function: text(frame.function), url: text(frame.url), line: finite(frame.line), column: finite(frame.column) })) } : {}), ...(event.viaServiceWorker === true ? { viaServiceWorker: true } : {}) };
 }
 
 /** A body as the window sent it: text, or base64 for what is not text. */

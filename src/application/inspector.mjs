@@ -43,6 +43,22 @@ async function read(link, expression) {
 /** How the element under the pointer is outlined on the page while picking. */
 const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, paddingColor: { r: 147, g: 196, b: 125, a: 0.55 }, borderColor: { r: 255, g: 229, b: 153, a: 0.66 }, marginColor: { r: 246, g: 178, b: 107, a: 0.66 }, showInfo: true };
 
+/** The component that owns an element, as the framework exposes it in development (Angular, React, Vue); nothing when it does not. Runs in the page. */
+const componentProbe = `function (el) {
+  var out, name = function (type) { return type && (type.displayName || type.name) || undefined; };
+  try {
+    if (window.ng && window.ng.getOwningComponent) { var owner = window.ng.getOwningComponent(el); if (owner) return { framework: 'angular', name: owner.constructor && owner.constructor.name }; }
+    var vue = el.__vueParentComponent;
+    if (vue && vue.type) return { framework: 'vue', name: name(vue.type) || vue.type.__name, file: vue.type.__file };
+    if (el.__vue__ && el.__vue__.$options) return { framework: 'vue', name: el.__vue__.$options.name, file: el.__vue__.$options.__file };
+    var key = Object.keys(el).filter(function (item) { return item.indexOf('__reactFiber$') === 0; })[0];
+    for (var fiber = key && el[key]; fiber && !out; fiber = fiber.return) {
+      if (typeof fiber.type === 'function' || (fiber.type && typeof fiber.type === 'object')) out = { framework: 'react', name: name(fiber.type) || name(fiber.type.type) || name(fiber.type.render), file: fiber._debugSource && fiber._debugSource.fileName, line: fiber._debugSource && fiber._debugSource.lineNumber };
+    }
+  } catch (error) {}
+  return out;
+}`;
+
 const PICK_GROUP = 'runner-pick';
 /**
  * The injected agent of the iPhone (chobitsu) has no `DOM.getNodeForLocation` and its overlay takes an object, not a backend id: the page itself says which element is under the point
@@ -153,20 +169,21 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf =
     /** @param {string} sessionId */
     async close(sessionId) { breakpoints.delete(sessionId); debuggers.get(sessionId)?.stop(); debuggers.delete(sessionId); await hub.close(sessionId); await dropCopies(sessionId); },
 
-    /** Elements that match, with the computed value of the properties asked for. @param {{ sessionId: string, selector: string, properties?: string[], limit?: number }} request */
-    async dom({ sessionId, selector, properties = DEFAULT_PROPS, limit = 5 }) {
+    /** Elements that match, with the computed value of the properties asked for. @param {{ sessionId: string, selector: string, properties?: string[], limit?: number, component?: boolean }} request */
+    async dom({ sessionId, selector, properties = DEFAULT_PROPS, limit = 5, component = false }) {
       if (typeof selector !== 'string' || !selector.length || selector.length > 500) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga um seletor CSS.' });
       if (!properties.every(name => /^-{0,2}[a-z][a-z0-9-]{1,60}$/.test(name)) || properties.length > 40) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Propriedades CSS inválidas (até 40).' });
       const { link } = await linkOf(sessionId);
-      return read(link, `(function (selector, props, limit) {
+      return read(link, `(function (selector, props, limit, withComponent) {
         var list = Array.prototype.slice.call(document.querySelectorAll(selector));
+        var componentOf = ${componentProbe};
         return { total: list.length, items: list.slice(0, limit).map(function (el) {
           var style = getComputedStyle(el), box = el.getBoundingClientRect(), computed = {};
           props.forEach(function (name) { computed[name] = style.getPropertyValue(name); });
           return { tag: el.tagName.toLowerCase(), id: el.id || undefined, classes: Array.prototype.slice.call(el.classList), text: (el.textContent || '').trim().slice(0, 200),
-            rect: { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }, computed: computed };
+            rect: { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }, computed: computed, component: withComponent ? componentOf(el) : undefined };
         }) };
-      })(${JSON.stringify(selector)}, ${JSON.stringify(properties)}, ${Math.min(Math.max(1, Math.trunc(limit)), 50)})`);
+      })(${JSON.stringify(selector)}, ${JSON.stringify(properties)}, ${Math.min(Math.max(1, Math.trunc(limit)), 50)}, ${component === true})`);
     },
 
     /** What the app keeps: localStorage, sessionStorage, cookies, and the databases (IndexedDB in the page, SQLite files on the device), listed, described and read through one door. @param {{ sessionId: string, kind: string, action?: 'databases' | 'schema' | 'query' | 'get' | 'set' | 'remove', key?: string, value?: string, database?: string, table?: string, sql?: string, limit?: number, offset?: number }} request */

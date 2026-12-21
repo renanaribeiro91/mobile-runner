@@ -11,4 +11,4 @@ export const stateLabels: Record<AgentState['state'], { text: string; tone?: 'ok
   unknown: { text: 'Não foi possível conferir agora', tone: 'warn' },
 };
 
-export const activityText = (active: number) => active === 0 ? '' : 'Em uso pelo Claude agora';
+export const activityText = (active: number) => active === 0 ? '' : 'Em uso pelo agente agora';

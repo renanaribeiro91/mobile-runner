@@ -8,7 +8,7 @@ const source = readFileSync(new URL('../../ui/src/features/agents/agent-commands
 const exports = {};
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
 
-test('uso agora: só diz se o Claude está usando o Runner', () => {
+test('uso agora: só diz se o agente está usando o Runner', () => {
   assert.equal(exports.activityText(0), '');
-  assert.equal(exports.activityText(2), 'Em uso pelo Claude agora');
+  assert.equal(exports.activityText(2), 'Em uso pelo agente agora');
 });

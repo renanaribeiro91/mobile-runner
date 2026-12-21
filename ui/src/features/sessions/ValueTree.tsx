@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
+import { argsAsJson, detailAsText, jsonValue } from '../../../../src/domain/session-report.mjs';
 import { jsonParts } from './format';
+
+export { argsAsJson, detailAsText };
 
 export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
 export type Frame = { function: string; url: string; line: number; column: number };
@@ -10,18 +13,11 @@ const OPEN_DEPTH = 2;
 const LARGE = 8;
 const PREVIEW_KEYS = 4;
 const PAGE = 100;
-const JSON_TEXT_MAX = 1_000_000;
 type Structure = Extract<Node, { p: unknown }>;
 const isStructure = (node: Node): node is Structure => node !== null && typeof node === 'object' && !('$' in node);
 const title = (node: Structure) => '$a' in node ? `${node.$a}(${node.n})` : node.$o || 'Object';
 const preview = (node: Structure) => '$a' in node ? title(node) : `${title(node)} { ${node.p.slice(0, PREVIEW_KEYS).map(([key]) => key).join(', ')}${node.p.length > PREVIEW_KEYS ? ', …' : ''} }`;
 
-/** The object or array a string holds as JSON (an API answer logged as text), or null. */
-function jsonValue(text: string): object | undefined {
-  const start = text.trimStart()[0];
-  if ((start !== '{' && start !== '[') || text.length > JSON_TEXT_MAX) return undefined;
-  try { return JSON.parse(text); } catch { return undefined; }
-}
 const jsonIn = (text: string): Node | null => { const value = jsonValue(text); return value === undefined ? null : toNode(value); };
 
 function Leaf({ node, depth = 0 }: { node: Node; depth?: number }) {
@@ -66,11 +62,6 @@ export function parseJsonNode(text: string): Node | null {
   try { return toNode(JSON.parse(text)); } catch { return null; }
 }
 
-/** What a value is in the saved file and the copied text: a string that holds JSON is the JSON itself. */
-const toValue = (node: Node): unknown => node === null || typeof node !== 'object' ? (typeof node === 'string' ? jsonValue(node) ?? node : node) : '$' in node ? node.$ : '$a' in node ? node.p.map(toValue) : Object.fromEntries(node.p.map(([key, item]) => [key, toValue(item)]));
-
-export const argsAsJson = (args: Node[]) => JSON.stringify(args.length === 1 ? toValue(args[0]) : args.map(toValue), null, 2);
-
 export function JsonTree({ node }: { node: Node }) {
   return <div className="value-tree" data-testid="json-tree">{typeof node === 'object' && node !== null ? <Branch node={node} depth={0} /> : <Leaf node={node} />}</div>;
 }
@@ -94,7 +85,3 @@ export function StackTrace({ detail }: { detail: LogDetail }) {
     {frames.length > 0 && <ol>{frames.map((frame, at) => <li key={at}>{frame.function || '(anônima)'} <span className="tree-atom frame-at" title={`${frame.url}:${frame.line}:${frame.column}`}>{fileOf(frame.url)}:{frame.line}</span></li>)}</ol>}
   </details>;
 }
-
-/** The detail as plain text for Salvar logs: the call stack under the line. */
-export const detailAsText = (detail?: LogDetail) => (detail?.stack ?? []).map(frame => `    em ${frame.function || '(anônima)'} (${frame.url}:${frame.line}:${frame.column})`).join('\n')
-  || (detail?.url ? `    em ${detail.url}${detail.line ? `:${detail.line}` : ''}` : '');

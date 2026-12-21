@@ -1,0 +1,70 @@
+[
+ {
+  "pedido": "entra na sessao que esta em andamento no runner e vai em buscar produtos e ofertas",
+  "skill": "operar"
+ },
+ {
+  "pedido": "inicia uma nova sessao agora com emulador ios do projeto loja variante homologacao em testar branch",
+  "skill": "operar"
+ },
+ {
+  "pedido": "vai de novo",
+  "skill": "operar"
+ },
+ {
+  "pedido": "roda o app no android e toca em Entrar",
+  "skill": "operar"
+ },
+ {
+  "pedido": "can you open the app on the simulator and tap Login",
+  "skill": "operar"
+ },
+ {
+  "pedido": "o checkout deu erro depois de pagar, investiga",
+  "skill": "investigar"
+ },
+ {
+  "pedido": "valida o fluxo de cadastro ponta a ponta",
+  "skill": "validar"
+ },
+ {
+  "pedido": "executa a spec com estes criterios de aceite",
+  "skill": "executar-spec"
+ },
+ {
+  "pedido": "pausa aqui e olha o store e o localStorage",
+  "skill": "depurar"
+ },
+ {
+  "pedido": "corrige o codigo do botao e prova",
+  "skill": "corrigir-codigo"
+ },
+ {
+  "pedido": "monta as evidencias para o ticket",
+  "skill": "evidencias"
+ },
+ {
+  "pedido": "explica a diferenca entre map e forEach em JavaScript",
+  "skill": null
+ },
+ {
+  "pedido": "renomeia essa funcao e atualiza os imports",
+  "skill": null
+ },
+ {
+  "pedido": "escreve um teste unitario para o parser de datas",
+  "skill": null
+ },
+ {
+  "pedido": "testa o fluxo de login",
+  "skill": "validar"
+ },
+ {
+  "pedido": "vai na tela de login",
+  "skill": "operar"
+ },
+ {
+  "pedido": "por que o login não funciona",
+  "skill": "investigar"
+ }
+]

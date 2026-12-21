@@ -164,7 +164,7 @@ test('runner_ask: pedido ambíguo ou incompleto vira pergunta com as opções re
   const fake = runner({ sessions: [live(LOJA, 'loja-app'), live(PAGAMENTOS, 'pagamentos')] });
   const first = await ask('para a sessão', fake, connection);
   assert.notEqual(first.isError, true);
-  assert.match(first.text, /mais de uma sessão em execução[\s\S]*Loja Móvel, web[\s\S]*Pagamentos, web/);
+  assert.match(first.text, /mais de uma sessão em execução[\s\S]*1\. Loja Móvel web - session:[\s\S]*2\. Pagamentos web - session:/);
   assert.equal(fake.channelCalls('session.stop').length, 0);
   const second = await ask('a dos pagamentos', fake, connection);
   assert.deepEqual(fake.channelCalls('session.stop'), [{ sessionId: PAGAMENTOS }]);
@@ -191,7 +191,7 @@ test('runner_ask: pedido ambíguo ou incompleto vira pergunta com as opções re
   assert.match(all.text, /CONFIRMATION_REQUIRED/);
   const two = runner();
   const ambiguous = await ask('remove o projeto pag', two, connection);
-  assert.match(ambiguous.text, /falta project[\s\S]*pagamentos \(Pagamentos\); pagamentos-web \(Pagamentos Web\)/);
+  assert.match(ambiguous.text, /Qual projeto\?\n1\. Loja Móvel[\s\S]*2\. Pagamentos - project: "pagamentos"\n3\. Pagamentos Web - project: "pagamentos-web"/);
   assert.equal(two.channelCalls('catalog.remove').length, 0);
   await ask('pagamentos-web', two, connection);
   assert.deepEqual(two.channelCalls('catalog.remove')[0], { id: 'pagamentos-web' });
@@ -251,7 +251,7 @@ test('ações novas: cada uma usa o canal do núcleo e os parâmetros da tela', 
   const fake = runner({ sessions: [live(LOJA, 'loja-app'), stopped(PARADA, 'loja-app'), stopped(PARADA_2, 'pagamentos')] });
   await use('cache_prune', { items: ['dependencies', 'copies'], confirm: CODE }, fake);
   assert.deepEqual(fake.channelCalls('cache.prune')[0], { groups: ['dependencies', 'installerCaches', 'gitCache', 'workingCopies'], confirm: CODE });
-  assert.match((await use('cache_prune', {}, fake)).text, /falta items[\s\S]*dependencies \(Dependências dos projetos\)/);
+  assert.match((await use('cache_prune', {}, fake)).text, /falta items\.\n1\. Dependências dos projetos - items: "dependencies"/);
   const all = await use('session_remove', { stopped: true, confirm: CODE }, fake);
   assert.deepEqual(fake.channelCalls('session.remove')[0], { sessionIds: [PARADA, PARADA_2], confirm: CODE });
   assert.match(all.text, /Excluí 1 sessão/);
@@ -340,51 +340,34 @@ test('anotações e esquemas das ferramentas novas: confirmação nas que apagam
   assert.equal(JSON.stringify(byName.project_variables.inputSchema).includes('value'), false);
 });
 
-test('elicitação: com cliente que sabe perguntar, a escolha vem da pessoa; sem ele, a pergunta volta como resposta', async () => {
+test('pergunta de escolha volta como texto limpo: opções numeradas, valor a reenviar e orientação ao agente', async () => {
   const fake = runner();
-  const asked = [];
-  const connection = { elicit: async (message, schema) => { asked.push([message, schema]); return { action: 'accept', content: { session: PAGAMENTOS } }; } };
-  const reply = await use('session_stop', {}, fake, connection);
-  assert.equal(asked.length, 1);
-  assert.match(asked[0][0], /mais de uma sessão em execução/);
-  assert.deepEqual(asked[0][1], { type: 'object', required: ['session'], properties: { session: { type: 'string', title: 'Sessão', enum: [LOJA, PAGAMENTOS], enumNames: ['Loja Móvel web', 'Pagamentos web'] } } });
-  assert.deepEqual(fake.channelCalls('session.stop'), [{ sessionId: PAGAMENTOS }]);
-  assert.match(reply.text, /STOPPING/);
-
-  const declined = runner();
-  const refused = await use('session_stop', {}, declined, { elicit: async () => ({ action: 'decline' }) });
-  assert.match(refused.text, /mais de uma sessão em execução/);
-  assert.equal(declined.channelCalls('session.stop').length, 0);
-  const without = await use('session_stop', {}, runner());
-  assert.match(without.text, /mais de uma sessão em execução/);
-  const broken = await use('session_stop', {}, runner(), { elicit: async () => { throw new Error('cliente caiu'); } });
-  assert.match(broken.text, /mais de uma sessão em execução/);
+  const reply = await use('session_stop', {}, fake);
+  const lines = reply.text.split('\n');
+  assert.match(lines[0], /mais de uma sessão em execução/);
+  assert.ok(!lines[0].includes(LOJA), 'a pergunta não repete a lista');
+  assert.equal(lines[1], `1. Loja Móvel web - session: ${JSON.stringify(LOJA)}`);
+  assert.equal(lines[2], `2. Pagamentos web - session: ${JSON.stringify(PAGAMENTOS)}`);
+  assert.match(lines[3], /Pergunte à pessoa com a sua ferramenta de pergunta e chame de novo/);
+  assert.doesNotMatch(reply.text, /Claude/);
+  assert.equal(fake.channelCalls('session.stop').length, 0);
 });
 
-test('pelo stdio: o servidor só pergunta se o cliente declarou elicitation no initialize', async () => {
-  for (const declares of [true, false]) {
-    const input = new PassThrough(), output = new PassThrough();
-    const lines = [];
-    output.on('data', chunk => lines.push(...String(chunk).split('\n').filter(Boolean).map(line => JSON.parse(line))));
-    const fake = runner();
-    const serving = serveMcp({ input, output, call: fake.call });
-    const send = message => input.write(`${JSON.stringify(message)}\n`);
-    const waitFor = async match => { for (let turn = 0; turn < 200 && !lines.some(match); turn += 1) await new Promise(resolve => setTimeout(resolve, 5)); return lines.find(match); };
-    send(rpc('initialize', { protocolVersion: '2025-06-18', capabilities: declares ? { elicitation: {} } : {}, clientInfo: { name: 't', version: '1' } }, 1));
-    await waitFor(line => line.id === 1);
-    send(rpc('tools/call', { name: 'session_stop', arguments: {} }, 2));
-    if (declares) {
-      const request = await waitFor(line => line.method === 'elicitation/create');
-      assert.ok(request, 'o servidor pergunta');
-      assert.deepEqual(request.params.requestedSchema.properties.session.enum, [LOJA, PAGAMENTOS]);
-      send({ jsonrpc: '2.0', id: request.id, result: { action: 'accept', content: { session: LOJA } } });
-    }
-    const final = await waitFor(line => line.id === 2);
-    if (declares) assert.deepEqual(fake.channelCalls('session.stop'), [{ sessionId: LOJA }]);
-    else { assert.match(final.result.content[0].text, /mais de uma sessão em execução/); assert.equal(lines.some(line => line.method === 'elicitation/create'), false); }
-    input.end();
-    await serving;
-  }
+test('o servidor não abre formulário no cliente, mesmo que ele declare elicitation', async () => {
+  const input = new PassThrough(), output = new PassThrough();
+  const lines = [];
+  output.on('data', chunk => lines.push(...String(chunk).split('\n').filter(Boolean).map(line => JSON.parse(line))));
+  const serving = serveMcp({ input, output, call: runner().call });
+  const send = message => input.write(`${JSON.stringify(message)}\n`);
+  const waitFor = async match => { for (let turn = 0; turn < 200 && !lines.some(match); turn += 1) await new Promise(resolve => setTimeout(resolve, 5)); return lines.find(match); };
+  send(rpc('initialize', { protocolVersion: '2025-06-18', capabilities: { elicitation: {} }, clientInfo: { name: 't', version: '1' } }, 1));
+  await waitFor(line => line.id === 1);
+  send(rpc('tools/call', { name: 'session_stop', arguments: {} }, 2));
+  const final = await waitFor(line => line.id === 2);
+  assert.match(final.result.content[0].text, /1\. Loja Móvel web - session: /);
+  assert.equal(lines.some(line => line.method === 'elicitation/create'), false);
+  input.end();
+  await serving;
 });
 
 test('session_link pelo pedido informal: o projeto ligado sai das palavras e a sessão que o usa é a única com ligação', async () => {
@@ -402,8 +385,7 @@ test('revisão 1: ambiente dito que não casa ou casa vários pergunta, e nunca 
   for (const say of ['roda a loja no web em hml', 'roda a loja no web em prod']) {
     const fake = runner({ answers: { 'session.options': () => options2({ dev: {}, homolog: {} }) } });
     const reply = await use('session_run', { say }, fake);
-    assert.match(reply.text, /Falta o ambiente\./, say);
-    assert.match(reply.text, /não é um ambiente do projeto\. Ambientes: dev; homolog/, say);
+    assert.match(reply.text, /não é um ambiente do projeto\. Em qual ambiente\?\n1\. dev - environment: "dev"\n2\. homolog - environment: "homolog"/, say);
     assert.equal(fake.channelCalls('session.plan').length, 0, say);
   }
   const many = runner({ answers: { 'session.options': () => options2({ 'prod-a': {}, 'prod-b': {} }) } });
@@ -431,7 +413,7 @@ test('revisão 4: resolver o aparelho nunca liga nada, e o apagar acha o aparelh
   assert.deepEqual(pro.channelCalls('devices.delete'), [{ platform: 'android', device: 'avd:Pixel_7_Pro' }]);
   const unnamed = runner({ answers: { 'devices.list': () => pixels, 'devices.delete': () => ({ deleted: true }) } });
   const question = await ask('apaga o emulador android', unnamed);
-  assert.match(question.text, /falta device/);
+  assert.match(question.text, /Em qual aparelho\?\n1\. Pixel 7 - device: "avd:Pixel_7"/);
   assert.equal(unnamed.channelCalls('devices.delete').length, 0);
   const planned = runner({ answers: { 'devices.list': () => [pixels[0]], 'devices.boot': () => ({ id: 'emulator-5556' }) } });
   await use('session_plan', { project: 'loja-app', environment: 'dev', platform: 'android', device: 'emulador' }, planned);
@@ -458,7 +440,7 @@ test('revisão 5: nome que não casa com clareza pergunta, em vez de escolher o 
 test('revisão 6: lista de categorias vazia é falta, e tudo só quando a pessoa diz tudo', async () => {
   const fake = runner();
   const empty = await use('cache_prune', { items: [] }, fake);
-  assert.match(empty.text, /falta items[\s\S]*dependencies \(Dependências dos projetos\)/);
+  assert.match(empty.text, /falta items\.\n1\. Dependências dos projetos - items: "dependencies"/);
   assert.equal(fake.channelCalls('cache.prune').length, 0);
   assert.deepEqual(hear('cache_prune', 'limpa tudo').fields.items.sort(), ['android', 'copies', 'dependencies', 'iphone', 'node', 'old', 'records']);
   assert.deepEqual((await use('cache_prune', { items: [] }, fake)).isError, undefined);
