@@ -36,7 +36,7 @@ test('com dois Simuladores ligados, o console vem só do socket do aparelho da s
 const frame = (selector, argument) => { const body = encodeBinary({ __selector: selector, __argument: argument }); const head = Buffer.alloc(4); head.writeUInt32BE(body.length); return Buffer.concat([head, body]); };
 
 /** A Web Inspector that speaks the real framing and the target-based protocol, with one page of one app. */
-async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.app', extraApps = {}, pageIds = [1] } = {}) {
+async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.app', extraApps = {}, pageIds = [1], silent = [] } = {}) {
   const sockets = new Set(), seen = [];
   const server = net.createServer(socket => {
     sockets.add(socket);
@@ -55,7 +55,7 @@ async function fakeInspector(directory, { withPage = true, bundleKey = 'br.com.a
           const outer = JSON.parse(Buffer.from(argumentOf.WIRSocketDataKey).toString());
           const request = JSON.parse(outer.params.message);
           seen.push(request.method);
-          toTarget({ id: request.id, result: request.method === 'Network.getResponseBody' ? { body: '{"ok":true}', base64Encoded: false } : {} });
+          if (!silent.includes(request.method)) toTarget({ id: request.id, result: request.method === 'Network.getResponseBody' ? { body: '{"ok":true}', base64Encoded: false } : {} });
           if (request.method === 'Network.enable') setTimeout(() => {
             toTarget({ method: 'Console.messageAdded', params: { message: { level: 'error', text: 'falhou no iPhone' } } });
             toTarget({ method: 'Network.requestWillBeSent', params: { requestId: 'r1', request: { method: 'POST', url: 'https://api/x?t=1', headers: { Cookie: 'sid=1' }, postData: 'a=1' }, timestamp: 5 } });
@@ -204,4 +204,25 @@ test('sem inspetor a busca recua até 2x o ritmo base e volta ao base quando o q
   assert.ok(Math.max(...gaps) < 60 * 2 + 40, `o recuo passou de 2x: ${gaps.join(', ')}`);
   const first = calls.findIndex(call => call.mode === 'transport');
   assert.ok(first > 0 && calls[first + 1].at - calls[first].at < 60 + 35, 'depois da mudança volta ao ritmo base');
+});
+
+test('comando sem resposta falha sozinho em CDP_TIMEOUT: com o canal vivo a conexão fica; com o canal mudo ela cai e volta sozinha', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'wir-')); t.after(() => rm(dir, { recursive: true, force: true }));
+  const inspector = await fakeInspector(dir, { silent: ['Runtime.evaluate'] }); t.after(() => inspector.close());
+  const observer = startIosObserver({ openSocket: async () => net.createConnection(inspector.file), bundleId: 'br.com.app', record() {}, pollMs: 30, settleMs: 50, commandTimeoutMs: 200 });
+  t.after(() => observer.stop());
+  const attached = async () => { for (let tries = 0; !observer.page() && tries < 100; tries++) await new Promise(resolve => setTimeout(resolve, 20)); return observer.page(); };
+  const live = await attached();
+  const chatter = setInterval(() => inspector.emit({ method: 'Target.dispatchMessageFromTarget', params: { targetId: 'page-1', message: JSON.stringify({ method: 'Console.messageAdded', params: { message: { level: 'log', text: 'vivo' } } }) } }), 50);
+  const started = Date.now();
+  await assert.rejects(live.command('Runtime.evaluate', { expression: '1' }), { code: 'CDP_TIMEOUT' });
+  clearInterval(chatter);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(observer.page(), live, 'canal que segue falando não é derrubado');
+  assert.deepEqual(await live.command('Runtime.callFunctionOn', {}), {});
+  await assert.rejects(live.command('Runtime.evaluate', { expression: '1' }), { code: 'CDP_TIMEOUT' });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const again = await attached();
+  assert.notEqual(again, live, 'canal mudo cai e reconecta sozinho');
+  assert.deepEqual(await again.command('Runtime.callFunctionOn', {}), {});
 });

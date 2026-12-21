@@ -261,9 +261,13 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
       const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
         (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous;
+      let previous, last = '';
+      const late = Symbol('late');
       for (;;) {
-        const seen = await glance();
+        // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
+        let timer;
+        const seen = await Promise.race([glance(), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
+        if (seen === late) return { ok: false, motivo: 'TIMEOUT', resumo: last };
         const found = selective ? find(seen.nodes) : undefined;
         const matched = !selective || (want.gone ? !found : Boolean(found));
         const there = want.url === undefined || (typeof web?.url === 'function' && has(String(await web.url()), want.url));
@@ -271,7 +275,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
           return { ok: true, ...(found && !want.gone ? { achado: `${found.role}${found.name ? ` "${found.name}"` : ''}` } : {}) };
         }
         previous = seen.signature;
-        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: seen.signature.split('\n').slice(0, 12).join('\n') };
+        last = seen.signature.split('\n').slice(0, 12).join('\n');
+        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: last };
         await sleep(intervalMs);
       }
     });

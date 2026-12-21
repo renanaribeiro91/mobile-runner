@@ -339,3 +339,17 @@ test('toque da pessoa não espera a leitura do agente: segue na hora e na ordem 
   await reading; await agentTap;
   assert.equal(agentDone, true);
 });
+
+test('esperar respeita o prazo mesmo quando uma leitura da tela demora: responde no tempo e libera a fila', async () => {
+  let slow = false;
+  const web = fakeAdapter(() => [node('9', 'text', 'Carregando', rect(0, 100))]);
+  const observe = web.observe;
+  web.observe = async options => { if (slow) await new Promise(resolve => setTimeout(resolve, 5000)); return observe(options); };
+  const control = createDeviceControl({ web, sleep: ms => new Promise(resolve => setTimeout(resolve, ms)) });
+  await control.observe();
+  slow = true;
+  const started = Date.now();
+  const late = await control.wait({ for: { text: 'nunca' }, timeoutMs: 200, intervalMs: 100 });
+  assert.deepEqual([late.ok, late.motivo], [false, 'TIMEOUT']);
+  assert.ok(Date.now() - started < 1000, `respondeu em ${Date.now() - started} ms`);
+});

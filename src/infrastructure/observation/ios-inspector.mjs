@@ -8,6 +8,7 @@ import { decodeBinary, encodeBinary } from './plist.mjs';
 const POLL_MS = 2000;
 // Nothing tells when an app opens its inspector, so it is looked for again, each time a little later (up to this many times `pollMs`) while it does not attach; a change of what is found (the app opened, its page appeared) goes back to `pollMs`.
 const BACKOFF_FACTOR = 2;
+const COMMAND_TIMEOUT_MS = 5000;
 const wait = (ms, signal) => new Promise(resolve => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true }); });
 
 /** The Simulator's Web Inspector socket: launchd_sim holds `com.apple.webinspectord_sim.socket` under /private/var/tmp (older macOS: /private/tmp). With a `pid`, only the one that launchd_sim process holds. */
@@ -60,9 +61,9 @@ const isWebPage = page => !page.WIRTypeKey || /WebPage|Page|JavaScript/i.test(pa
  * `transport` (the inspector could not be opened), `cable` (the device is not on the cable, the only path to its inspector), `no-app` (the inspector does not list the app: Web Inspector off or the app closed) or `no-page`
  * (the app is listed but its WebView has not loaded a page yet). Recording starts by itself as soon as the page appears.
  * @param {{ openSocket(): Promise<import('node:net').Socket>, bundleId: string, record(events: object[]): void, log?(message: string): void,
- *   onUnavailable?(reason: 'transport' | 'cable' | 'no-app' | 'no-page'): void, onPage?(attached: boolean): void, signal?: AbortSignal, pollMs?: number, settleMs?: number, findTries?: number }} options
+ *   onUnavailable?(reason: 'transport' | 'cable' | 'no-app' | 'no-page'): void, onPage?(attached: boolean): void, signal?: AbortSignal, pollMs?: number, settleMs?: number, findTries?: number, commandTimeoutMs?: number }} options
  */
-export function startIosObserver({ openSocket, bundleId, record, log = () => {}, onUnavailable = () => {}, onPage = () => {}, signal, pollMs = POLL_MS, settleMs = 1500, findTries = 225 }) {
+export function startIosObserver({ openSocket, bundleId, record, log = () => {}, onUnavailable = () => {}, onPage = () => {}, signal, pollMs = POLL_MS, settleMs = 1500, findTries = 225, commandTimeoutMs = COMMAND_TIMEOUT_MS }) {
   const stopped = new AbortController();
   if (signal?.aborted) stopped.abort(); else signal?.addEventListener('abort', () => stopped.abort(), { once: true });
   let announced = false, reported = false, told, current;
@@ -70,7 +71,7 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
     const channel = wirChannel(await openSocket());
     stopped.signal.addEventListener('abort', () => channel.close(), { once: true });
     const connection = randomUUID().toUpperCase(), sender = randomUUID().toUpperCase();
-    let appId, pageId, targetId, nextId = 0, resolveListing, collector, shared;
+    let appId, pageId, targetId, nextId = 0, resolveListing, collector, shared, heard = Date.now();
     const inner = new Map();
     void channel.closed.then(() => { for (const call of inner.values()) call.reject(new RunnerError('CDP_DISCONNECTED')); inner.clear(); });
     const listing = new Promise(resolve => { resolveListing = resolve; });
@@ -78,9 +79,15 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
     const rawSend = message => channel.send('_rpc_forwardSocketData:', { WIRConnectionIdentifierKey: connection, WIRApplicationIdentifierKey: appId, WIRPageIdentifierKey: pageId, WIRSenderKey: sender,
       WIRSocketDataKey: Buffer.from(JSON.stringify(message)) });
     // From iOS 13 the page is a "target": commands travel wrapped and replies come back wrapped.
+    // A reply that never comes (the page swapped during a navigation) fails the one command, as on Android, instead of holding every reading behind it.
     const send = (method, params = {}) => new Promise((resolve, reject) => {
       const id = ++nextId;
-      inner.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        inner.delete(id); reject(new RunnerError('CDP_TIMEOUT'));
+        // Nothing at all came from the phone while waiting: the link is dead (Wi-Fi dropped), so it is closed now and the attach loop reconnects instead of waiting minutes for TCP to notice.
+        if (Date.now() - heard >= commandTimeoutMs) channel.close();
+      }, commandTimeoutMs);
+      inner.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
       if (targetId) rawSend({ id: ++nextId, method: 'Target.sendMessageToTarget', params: { targetId, message: JSON.stringify({ id, method, params }) } });
       else rawSend({ id, method, params });
     });
@@ -99,6 +106,7 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
     collector = createCollector({ command: shared.command, emit: record });
     shared.subscribe(collector.onMessage);
     channel.onMessage = (selector, argument) => {
+      heard = Date.now();
       if (selector === '_rpc_reportConnectedApplicationList:' || selector === '_rpc_applicationConnected:') {
         const list = argument.WIRApplicationDictionaryKey ?? { [argument.WIRApplicationIdentifierKey]: argument };
         for (const [id, app] of Object.entries(list)) apps.set(id, app);
