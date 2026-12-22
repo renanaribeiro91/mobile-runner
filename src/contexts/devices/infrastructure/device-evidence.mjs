@@ -1,4 +1,5 @@
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 
 const file = (/** @type {string} */ dataDir) => path.join(dataDir, 'device-evidence.json');

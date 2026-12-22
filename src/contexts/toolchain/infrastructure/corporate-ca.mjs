@@ -1,7 +1,8 @@
 // @ts-check
 import { execFile } from '../../../shared/process/child.mjs';
 import { X509Certificate, createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { connect, rootCertificates } from 'node:tls';

@@ -1,5 +1,6 @@
 import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
-import { readFile, lstat, access, mkdir, mkdtemp, open, rename, unlink, realpath, rm, readdir } from 'node:fs/promises';
+import { readFile, lstat, access, mkdir, mkdtemp, open, unlink, realpath, rm, readdir } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { constants } from 'node:fs';
 import { execFile } from '../../../shared/process/child.mjs';

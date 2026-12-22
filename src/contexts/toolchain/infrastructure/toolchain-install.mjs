@@ -1,6 +1,7 @@
 import { constants, existsSync } from 'node:fs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
-import { access, chmod, cp, lstat, mkdir, readdir, mkdtemp, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { access, chmod, cp, lstat, mkdir, readdir, mkdtemp, realpath, rm, unlink, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { execFile, spawn } from '../../../shared/process/child.mjs';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';

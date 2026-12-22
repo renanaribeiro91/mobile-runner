@@ -2,7 +2,7 @@
 import { contactSession } from '../../observation/infrastructure/logs/control.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { ownerIdentified, probeFolder, recordedPidAlive, probeProcesses, stopProcesses } from '../infrastructure/session-processes.mjs';
@@ -10,7 +10,7 @@ import { LIVE_STATES, TERMINAL_STATES, isUncertain } from '../../../shared/domai
 import { ownedPath, privateDirectory, writePrivate } from '../../../shared/files/owned-paths.mjs';
 import { releaseLogStore, sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
 import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { removeTree } from '../../../shared/files/raw-fs.mjs';
+import { removeTree, rename } from '../../../shared/files/raw-fs.mjs';
 
 export const OWNER = 'mobile-runner';
 // Sessions written before the app was renamed carry `<prefix>-mobile-runner`; their journal is immutable, so the owner is accepted as is.

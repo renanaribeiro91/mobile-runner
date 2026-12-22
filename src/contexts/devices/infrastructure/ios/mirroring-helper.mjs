@@ -1,7 +1,8 @@
 // @ts-check
 import { execFile } from '../../../../shared/process/child.mjs';
 import { createHash } from 'node:crypto';
-import { access, mkdir, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, writeFile } from 'node:fs/promises';
+import { rename } from '../../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';

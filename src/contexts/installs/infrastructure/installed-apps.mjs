@@ -1,5 +1,6 @@
 // @ts-check
-import { readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
@@ -13,7 +14,8 @@ let queue = Promise.resolve();
 /** One entry per device, app id and Android user: two profiles of a phone hold two separate installs. */
 const keyOf = (/** @type {string} */ device, /** @type {string} */ appId, /** @type {string | number | undefined} */ user) => `${device}|${appId}${user === undefined ? '' : `|${user}`}`;
 
-const readKnown = async root => /** @type {Record<string, Installed>} */ (await readFile(path.join(root, FILE), 'utf8').then(text => JSON.parse(text), () => ({})));
+// Missing or unreadable, nothing is known to be installed: the next session installs its app again and writes a good record.
+const readKnown = async root => /** @type {Record<string, Installed>} */ (await readFile(path.join(root, FILE), 'utf8').then(text => JSON.parse(text)).then(known => known && typeof known === 'object' && !Array.isArray(known) ? known : {}).catch(() => ({})));
 
 /** Changes the record of what is on the devices; writes are one at a time and a failure never reaches the caller. */
 function update(root, change) {

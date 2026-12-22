@@ -1,5 +1,6 @@
 // @ts-check
-import { cp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors.mjs';

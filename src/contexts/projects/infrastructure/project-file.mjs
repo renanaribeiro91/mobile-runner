@@ -1,4 +1,5 @@
-import { lstat, open, readFile, realpath, rename, unlink } from 'node:fs/promises';
+import { lstat, open, readFile, realpath, unlink } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { requireCondition } from '../../../shared/domain/errors.mjs';

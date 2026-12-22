@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
 import { execFile, spawn } from '../../src/shared/process/child.mjs';
-import { removeTree } from '../../src/shared/files/raw-fs.mjs';
+import { createRename, removeTree } from '../../src/shared/files/raw-fs.mjs';
 
 test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais nos outros sistemas', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, ['-p', '6*7']);
@@ -32,4 +32,20 @@ test('removeTree apaga a árvore inteira e só aceita pasta que não existe quan
   await assert.rejects(readFile(path.join(tree, 'f')), { code: 'ENOENT' });
   await removeTree(path.join(root, 'a'));
   await assert.rejects(removeTree(path.join(root, 'a'), { force: false }), { code: 'ENOENT' });
+});
+
+test('Windows: trocar um arquivo que outro programa segura por um instante tenta de novo; outro erro, ou outro sistema, responde na hora', async () => {
+  const held = (times, code = 'EPERM') => { let calls = 0; return { calls: () => calls, move: async () => { if (++calls <= times) throw Object.assign(new Error(code), { code }); } }; };
+  const waits = [1, 1, 1];
+  const brief = held(2, 'EBUSY');
+  await createRename({ move: brief.move, platform: 'win32', waits })('a', 'b');
+  assert.equal(brief.calls(), 3);
+  const forever = held(Infinity);
+  await assert.rejects(createRename({ move: forever.move, platform: 'win32', waits })('a', 'b'), { code: 'EPERM' });
+  assert.equal(forever.calls(), 4);
+  for (const [platform, code] of [['win32', 'ENOENT'], ['darwin', 'EPERM'], ['linux', 'EBUSY']]) {
+    const once = held(1, code);
+    await assert.rejects(createRename({ move: once.move, platform, waits })('a', 'b'), { code });
+    assert.equal(once.calls(), 1);
+  }
 });

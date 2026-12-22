@@ -1,7 +1,8 @@
 // @ts-check
 import { execFile } from '../../../shared/process/child.mjs';
 import { createHash } from 'node:crypto';
-import { access, cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';

@@ -1,6 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { access, constants, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, constants, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { rename } from '../src/shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GUI_PATH_DIRS, managedBinDirs } from '../src/contexts/toolchain/infrastructure/toolchains.mjs';

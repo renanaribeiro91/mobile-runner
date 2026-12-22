@@ -1,5 +1,6 @@
 // @ts-check
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { rename } from '../files/raw-fs.mjs';
 import path from 'node:path';
 import { processIdentity } from '../files/runner-lock.mjs';
 import { killTree } from './kill-tree.mjs';

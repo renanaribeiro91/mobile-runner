@@ -1,5 +1,6 @@
 // @ts-check
-import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises';
+import { mkdir, open, readFile, unlink } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';

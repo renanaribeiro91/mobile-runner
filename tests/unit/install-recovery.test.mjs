@@ -120,6 +120,16 @@ test('o build que o Runner instalou fica marcado no aparelho; outro build, ou um
   assert.equal(await installedStamp(root, 'R58M', 'br.com.exemplo.app', 'work'), undefined);
 });
 
+test('registro do que está instalado estragado vale como "não sei": a sessão segue e a próxima instalação grava um bom', async t => {
+  const root = await fixture(t);
+  for (const broken of ['{"R58M|br', 'null', '[]']) {
+    await writeFile(path.join(root, 'installed-apps.json'), broken);
+    assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), undefined);
+    await swapInstalledApp(root, 'R58M', 'br.com.exemplo.app', 'producao', 'a'.repeat(64));
+    assert.equal(await installedBuild(root, 'R58M', 'br.com.exemplo.app'), 'a'.repeat(64));
+  }
+});
+
 test('o app está no aparelho só quando o aparelho confirma; qualquer dúvida é "não está"', async () => {
   const device = 'iphone:00008110-001A2B3C4D5E';
   const answer = apps => async () => ({ apps });

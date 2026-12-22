@@ -1,6 +1,7 @@
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { watch, constants } from 'node:fs';
-import { copyFile, lstat, mkdir, realpath, readdir, rename, rm, readFile, } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, realpath, readdir, rm, readFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { execFile } from '../../../shared/process/child.mjs';
 import { promisify } from 'node:util';
 import { randomUUID, createHash } from 'node:crypto';

@@ -1,7 +1,8 @@
 import { parseNpmrc, readUserNpmrc, registryTlsEnv } from './registry.mjs';
 import { createHash } from 'node:crypto';
 import yaml from 'js-yaml';
-import { readFile, mkdir, symlink, copyFile, stat, open, rename, rm, access, lstat, realpath, readdir, writeFile, chmod, utimes } from 'node:fs/promises';
+import { readFile, mkdir, symlink, copyFile, stat, open, rm, access, lstat, realpath, readdir, writeFile, chmod, utimes } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { constants } from 'node:fs';
 import { spawn } from '../../../shared/process/child.mjs';
 import { randomUUID } from 'node:crypto';

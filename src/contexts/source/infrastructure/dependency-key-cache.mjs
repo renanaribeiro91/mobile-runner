@@ -1,6 +1,7 @@
 // @ts-check
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 
 const validEntry = value => /^[a-f0-9]{64}$/.test(value?.key) && typeof value.lockfileAbsent === 'boolean';

@@ -1,5 +1,6 @@
 import { STAGE_SOURCE } from '../../../shared/domain/stage.mjs';
-import { readFile, mkdir, open, rename, unlink } from 'node:fs/promises';
+import { readFile, mkdir, open, unlink } from 'node:fs/promises';
+import { rename } from '../../../shared/files/raw-fs.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { execFile } from '../../../shared/process/child.mjs';
 import { promisify } from 'node:util';
