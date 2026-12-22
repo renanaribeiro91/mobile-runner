@@ -6,7 +6,7 @@ import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
 import { namedNodes, whereabouts } from '../domain/named-nodes.mjs';
-import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TOUCHES } from './device-control.constants.mjs';
+import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TIMEOUT_NODES, TOUCHES } from './device-control.constants.mjs';
 
 /** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
 export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
@@ -320,13 +320,15 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
       const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
         (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous, previousLook, last = '', pause = 0, unseen, failures = 0;
+      let previous, previousLook, last, pause = 0, unseen, failures = 0;
       const late = Symbol('late');
+      // What is on the screen instead, as an observation tells it: the caller sees a dialog or another page at once, with refs to act on, and does not read the screen again.
+      const timedOut = () => ({ ok: false, motivo: 'TIMEOUT', resumo: last ? compactText(pruneTree(assignRefs(table, last.nodes, { count: false }), { maxNodes: TIMEOUT_NODES }).nodes, '').trim() : '', ...(unseen ? { naoLido: unseen } : {}) });
       for (;;) {
         // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
         let timer;
         const seen = await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
-        if (seen === late) return { ok: false, motivo: 'TIMEOUT', resumo: last, ...(unseen ? { naoLido: unseen } : {}) };
+        if (seen === late) return timedOut();
         // One lost reading is not the answer: it is read again, and only a control that keeps failing is told.
         if (seen.error) {
           if (++failures >= LOST_READINGS || now() >= limit) throw seen.error;
@@ -342,8 +344,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
           return { ok: true, ...(found && !want.gone ? { achado: `${found.role}${found.name ? ` "${found.name}"` : ''}` } : {}) };
         }
         previous = seen.signature;
-        last = seen.signature.split('\n').slice(0, 12).join('\n');
-        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: last, ...(unseen ? { naoLido: unseen } : {}) };
+        last = seen;
+        if (now() >= limit) return timedOut();
         // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
         const changed = seen.signature !== previousLook;
         previousLook = seen.signature;

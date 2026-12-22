@@ -53,7 +53,7 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
   async function prepare(/** @type {any} */ entry) {
     const seen = await callPage({ op: 'prepare', key: entry.key });
     if (seen.error === 'STALE') throw new RunnerError('STALE_REF');
-    if (seen.error) throw new RunnerError('ELEMENT_NOT_ACTIONABLE', { reason: NOT_ACTIONABLE[seen.error] ?? 'não recebe a ação' });
+    if (seen.error) throw new RunnerError('ELEMENT_NOT_ACTIONABLE', { reason: seen.by ? `"${seen.by}" está por cima dele` : NOT_ACTIONABLE[seen.error] ?? 'não recebe a ação' });
     scale = seen.dpr;
     return seen;
   }

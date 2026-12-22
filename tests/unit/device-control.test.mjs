@@ -223,7 +223,8 @@ test('esperar: acha o texto, espera sumir, exige tela parada e carregada, e no t
   assert.equal((await control.wait({ for: { text: 'Carregando', gone: true }, intervalMs: 500 })).ok, true);
   const late = await control.wait({ for: { text: 'nunca' }, timeoutMs: 1000, intervalMs: 500 });
   assert.deepEqual([late.ok, late.motivo], [false, 'TIMEOUT']);
-  assert.match(late.resumo, /Pronto/);
+  assert.match(late.resumo, /^\[e\d+\] button "Pronto"/, 'diz o que há na tela, com a referência para agir');
+  assert.equal((await control.send('tap', { ref: /e\d+/.exec(late.resumo)[0] })).ok, true);
   step = 5; web.loading = true;
   assert.equal((await control.wait({ for: { idle: true }, timeoutMs: 1500, intervalMs: 500 })).ok, false, 'página ainda carregando não é parada');
   web.loading = false;

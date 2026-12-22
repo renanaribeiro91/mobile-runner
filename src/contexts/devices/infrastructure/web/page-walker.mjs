@@ -14,6 +14,10 @@ export function pageWalker(request) {
   const TAG_ROLES = { A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox', IMG: 'img', H1: 'heading', H2: 'heading', H3: 'heading', H4: 'heading', H5: 'heading', H6: 'heading',
     UL: 'list', OL: 'list', LI: 'listitem', NAV: 'navigation', MAIN: 'main', HEADER: 'banner', FOOTER: 'contentinfo', FORM: 'form', TABLE: 'table', DIALOG: 'dialog', SUMMARY: 'button', LABEL: 'label' };
   const MAX_VISITED = 20000;
+  // Frameworks (Stencil, under Ionic) replace `childNodes` and `parentNode` on their elements to hide what they drew: only the browser's own getters tell what is really there.
+  const real = (name) => /** @type {any} */ (Object.getOwnPropertyDescriptor(Node.prototype, name)).get;
+  const childrenGetter = real('childNodes'), parentGetter = real('parentNode');
+  const childrenOf = (node) => childrenGetter.call(node);
   let visited = 0;
 
   function idOf(el) {
@@ -45,8 +49,8 @@ export function pageWalker(request) {
     const style = getComputedStyle(node);
     if (style.display === 'none' || style.visibility === 'hidden') return '';
     const parts = [];
-    let children = node.tagName === 'SLOT' ? node.assignedNodes({ flatten: true }) : (node.shadowRoot || node).childNodes;
-    if (node.tagName === 'SLOT' && !children.length) children = node.childNodes;
+    let children = node.tagName === 'SLOT' ? node.assignedNodes({ flatten: true }) : childrenOf(node.shadowRoot || node);
+    if (node.tagName === 'SLOT' && !children.length) children = childrenOf(node);
     for (let i = 0; i < children.length && budget.left > 0; i++) { const part = textOf(children[i], budget); if (part) parts.push(part); }
     return parts.join(' ');
   }
@@ -87,8 +91,8 @@ export function pageWalker(request) {
     const px = (n) => Math.round(n * dpr);
 
     function walk(parent, offset, inNamed, out) {
-      let list = parent.tagName === 'SLOT' ? parent.assignedNodes({ flatten: true }) : parent.childNodes;
-      if (parent.tagName === 'SLOT' && !list.length) list = parent.childNodes;
+      let list = parent.tagName === 'SLOT' ? parent.assignedNodes({ flatten: true }) : childrenOf(parent);
+      if (parent.tagName === 'SLOT' && !list.length) list = childrenOf(parent);
       for (let i = 0; i < list.length; i++) emit(list[i], offset, inNamed, out);
     }
     function emit(node, offset, inNamed, out) {
@@ -128,11 +132,11 @@ export function pageWalker(request) {
       if (hidden) { for (let c = 0; c < children.length; c++) out.push(children[c]); return; }
       let own = '';
       if (!node.shadowRoot && role === 'generic') {
-        for (let k = 0; k < node.childNodes.length; k++) if (node.childNodes[k].nodeType === 3) own += ' ' + (node.childNodes[k].nodeValue || '');
+        for (const child of childrenOf(node)) if (child.nodeType === 3) own += ' ' + (child.nodeValue || '');
         own = collapse(own);
       }
       const tag = node.tagName.toLowerCase();
-      const closed = tag.indexOf('-') > 0 && !node.shadowRoot && !node.firstChild && rect.width > 0 && !!window.customElements.get(tag);
+      const closed = tag.indexOf('-') > 0 && !node.shadowRoot && !childrenOf(node).length && rect.width > 0 && !!window.customElements.get(tag);
       const secure = node.tagName === 'INPUT' && (node.getAttribute('type') || '').toLowerCase() === 'password';
       const textbox = role === 'textbox' || role === 'combobox' || role === 'slider';
       const actions = [];
@@ -164,8 +168,12 @@ export function pageWalker(request) {
 
   // Up the tree the way the screen composes it: a slotted child belongs to its slot, a shadow root to its host.
   function composedContains(outer, inner) {
-    for (let node = inner; node; node = node.assignedSlot || node.parentNode || node.host) if (node === outer) return true;
+    for (let node = inner; node; node = node.assignedSlot || parentGetter.call(node) || node.host) if (node === outer) return true;
     return false;
+  }
+  // The label of a button that is a component is text of the host, shown inside the button by a slot: the browser answers the host for a point over it, and nothing covers the button.
+  function isOwnLabel(el, hit) {
+    return Boolean(hit.shadowRoot) && Array.from(childrenOf(hit)).some((child) => child.nodeType === 3 && child.assignedSlot && composedContains(el, child));
   }
   // The element really on top at a point, through every shadow root on the way down.
   function topmostAt(doc, x, y) {
@@ -200,8 +208,8 @@ export function pageWalker(request) {
       if (!rect.width || !rect.height || getComputedStyle(el).visibility === 'hidden') return { error: 'HIDDEN' };
       cx = rect.left + rect.width / 2; cy = rect.top + rect.height / 2;
       const hit = topmostAt(el.ownerDocument, cx, cy);
-      if (hit && composedContains(el, hit)) break;
-      if (Date.now() >= end) return { error: 'COVERED' };
+      if (hit && (composedContains(el, hit) || isOwnLabel(el, hit))) break;
+      if (Date.now() >= end) return { error: 'COVERED', by: hit ? (nameOf(hit, roleOf(hit)) || textOf(hit, { left: 60 })).slice(0, 60) : undefined };
       await new Promise(resolve => setTimeout(resolve, 150));
     }
     const offset = offsetOf(el.ownerDocument.defaultView);

@@ -12,3 +12,5 @@ export const FIRST_LOOK_MS = 100;
 /** Readings in a row a wait may lose before the control is told as failing. */
 export const LOST_READINGS = 3;
 export const INERT_ROLES = new Set(['img', 'heading', 'text']);
+/** How much of the screen a wait that ran out of time shows. */
+export const TIMEOUT_NODES = 60;

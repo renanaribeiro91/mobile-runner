@@ -14,7 +14,13 @@ const page = `<!doctype html><html><body style="margin:0;height:3200px">
   customElements.define('x-card', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
     '<button id="go">Entrar</button><input aria-label="CPF"><slot></slot>'; this.shadowRoot.getElementById('go').onclick = event => log('entrar', event); } });
   customElements.define('x-sealed', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<button>Escondido</button>'; } });
+  // The two shapes of an Ionic page: a button whose label is slotted text, and a field without a shadow root whose framework hides the children it drew.
+  customElements.define('x-button', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
+    '<style>button{width:200px;height:40px;position:relative}</style><button><span><slot></slot></span></button>'; } });
+  customElements.define('x-input', class extends HTMLElement { connectedCallback() { this.innerHTML = '<label><span>Usuário</span><input aria-label="Usuário"></label>';
+    Object.defineProperty(this, 'childNodes', { get: () => [] }); Object.defineProperty(this, 'firstChild', { get: () => null }); Object.defineProperty(this, 'children', { get: () => [] }); } });
 </script>
+<x-input></x-input><x-button onclick="log('continuar', event)">Continuar</x-button>
 <h1>Consulta</h1>
 <x-card>Texto cru<span>Texto no slot</span></x-card>
 <x-sealed style="display:block;height:30px"></x-sealed>
@@ -49,6 +55,22 @@ async function open() {
   return { tab, control, context: { close: () => cdp.detach() } };
 }
 const find = (nodes, role, name) => flatten(nodes).find(node => node.role === role && node.name === name);
+
+test('página Ionic: o botão com rótulo no slot recebe o toque e o campo que esconde os filhos é lido e preenchido', async () => {
+  const { control, tab, context } = await open();
+  try {
+    const seen = await control.observe({ format: 'json', scope: 'all', maxNodes: 1000 });
+    expect(find(seen.nodes, 'textbox', 'Usuário')).toBeTruthy();
+    expect(await control.send('type', { target: 'Usuário', text: 'ana' })).toMatchObject({ ok: true });
+    expect(await tab.evaluate(() => document.querySelector('x-input input').value)).toBe('ana');
+    const tapped = await control.send('tap', { ref: find(seen.nodes, 'button', 'Continuar').ref });
+    expect(tapped.ok).toBe(true);
+    expect(await tab.evaluate(() => window.events)).toEqual([{ id: 'continuar', trusted: true }]);
+    // What really covers it still refuses the tap.
+    await tab.evaluate(() => { const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:9'; document.body.append(veil); });
+    await expect(control.send('tap', { target: 'Continuar' })).rejects.toMatchObject({ code: 'ELEMENT_NOT_ACTIONABLE' });
+  } finally { await context.close(); }
+});
 
 test('o leitor atravessa shadow root aberto, slot e iframe da mesma origem, e marca o que não alcança', async () => {
   const { control, tab, context } = await open();
