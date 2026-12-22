@@ -277,6 +277,13 @@ test('notificação sobre o app: o toque do agente no topo espera ela sair e nun
   assert.equal(taps(), 3);
 });
 
+test('notificação entrando: um olhar que diz app no topo não basta para tocar, ela é recolhida antes', async t => {
+  const { control, wda } = await device(t, { deps: { appId: 'com.apple.mobilesafari' } });
+  Object.assign(wda.state, { arriving: [false], banner: 1000, bannerStays: true });
+  await control.send('tap', { at: { x: 600, y: 300 } });
+  assert.deepEqual(wda.state.calls.map(call => call.path).filter(path => ['/actions', '/wda/tap'].includes(path)), ['/actions', '/wda/tap']);
+});
+
 test('o texto que não entrou na primeira é digitado de novo, uma vez só; a notificação que não sai é dispensada', async t => {
   const { control, wda } = await device(t, { source: 'source-safari-typing.json', deps: { appId: 'com.apple.mobilesafari' } });
   const ref = refOf((await control.observe()).text, 'textbox', 'Endereço');

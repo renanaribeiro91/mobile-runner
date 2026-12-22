@@ -9,10 +9,11 @@ const fixture = name => readFileSync(new URL(`../fixtures/uiautomator/${name}`, 
 const noSleep = async () => {};
 const webNode = (key, name, rect) => ({ key, role: 'button', name, rect, source: 'web', actions: ['tap'], children: [] });
 
+const shade = region => `      5: name='485e533 NotificationShade', id=155, displayId=0, inputConfig=NOT_FOCUSABLE | TRUSTED_OVERLAY, frame=[0,0][1080,2400], touchableRegion=${region}, ownerPid=889\n`;
 function device({ dump = fixture('webview.xml'), web, clock = { t: 0 } } = {}) {
   const adbCalls = [], inputs = [];
-  const state = { dump };
-  const adb = async args => { adbCalls.push(args); if (args[0] === 'exec-out') return state.dump; if (args.includes('size')) return 'Physical size: 1080x2400\n'; return ''; };
+  const state = { dump, banner: 0, looks: 0, region: '[42,0][1038,473]' };
+  const adb = async args => { adbCalls.push(args); if (args[0] === 'exec-out') return state.dump; if (args.at(-1).includes('dumpsys input')) { state.looks++; return state.banner-- > 0 ? shade(state.region) : ''; } if (args.includes('size')) return 'Physical size: 1080x2400\n'; return ''; };
   const page = web ?? { observe: async () => ({ screen: { w: 1080, h: 2000, scale: 2.625 }, nodes: [webNode('7', 'Entrar', { x: 100, y: 120, w: 400, h: 100 })], loading: false }), calls: [],
     async tap(entry) { this.calls.push(['tap', entry.key]); } };
   const native = createAndroidNative({ adb, input: async action => { inputs.push(action); }, web: page, now: () => clock.t, sleep: noSleep });
@@ -247,4 +248,32 @@ test('tela em transição (sem raiz) não pergunta ao aparelho se dorme', async 
   const native = createAndroidNative({ adb: async args => { calls.push(args.join(' ')); return args[0] === 'exec-out' ? 'ERROR: null root node returned by UiTestAutomationBridge.' : ''; }, input: async () => {}, sleep: noSleep });
   await assert.rejects(native.observe(), { code: 'NATIVE_TREE_UNAVAILABLE' });
   assert.equal(calls.some(call => call.includes('dumpsys power')), false);
+});
+
+const SWIPED = { action: 'swipe', x: 540, y: 331, x2: 540, y2: 0, durationMs: 150 };
+test('com uma notificação sobre o app, o toque do agente ali a recolhe, espera ela sair e nunca a abre', async () => {
+  const { control, inputs, state } = device();
+  await control.observe();
+  state.banner = 3;
+  await control.send('tap', { at: { x: 540, y: 200 } });
+  assert.deepEqual([state.looks, inputs], [4, [SWIPED, { action: 'tap', x: 540, y: 200 }]]);
+  inputs.length = 0; state.banner = 1000;
+  await assert.rejects(control.send('tap', { at: { x: 540, y: 200 } }), { code: 'NOTIFICATION_OVER_APP' });
+  assert.deepEqual(inputs, Array(4).fill(SWIPED), 'só recolhe: nada foi tocado');
+});
+
+test('fora da área da notificação, na página, com a gaveta aberta ou pela mão da pessoa, o toque sai na hora', async () => {
+  const { control, inputs, state, page } = device();
+  const seen = await control.observe();
+  state.banner = 1000;
+  await control.send('tap', { at: { x: 20, y: 200 } });
+  await control.send('tap', { at: { x: 540, y: 600 } });
+  assert.equal(state.looks, 2);
+  await control.send('tap', { at: { x: 540, y: 1500 } });
+  await control.send('tap', { ref: refOf(seen.text, 'Entrar') });
+  await control.send('tap', { at: { x: 540, y: 200 } }, { by: 'person' });
+  assert.equal(state.looks, 2, 'nem pergunta ao aparelho');
+  state.region = '[-1080,-2400][2160,4800]';
+  await control.send('tap', { at: { x: 540, y: 200 } });
+  assert.deepEqual([inputs.length, page.calls.length], [5, 1]);
 });

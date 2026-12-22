@@ -15,8 +15,10 @@ export const NO_BUTTON = {
   volumedown: 'O Simulador do iOS não tem botões de volume: o WebDriverAgent só aperta início.',
   tab: 'A tecla Tab só existe com teclado de hardware, e o Simulador do iOS usa o do software.',
 };
-/** A banner takes the top of the screen and leaves by itself in about 5 s. */
-export const BANNER_SHARE = 0.2, BANNER_LOOKS = 16, BANNER_LEAVES = 12, BANNER_LOOK_MS = 500;
+/** The share of the screen, from the top, that a notification banner can cover. */
+export const BANNER_SHARE = 0.2;
+/** While a banner slides in, iOS says for about 200 ms that the app is on top again: the top counts as free only when two looks this far apart agree. */
+export const BANNER_ARRIVING_MS = 250;
 /** Looks at a field that still shows what it had before the text is taken for lost: a slow page updates it a little later. */
 export const TYPED_LOOKS = 3;
 export const ALERT_BUTTON = 'SystemAlertButton';

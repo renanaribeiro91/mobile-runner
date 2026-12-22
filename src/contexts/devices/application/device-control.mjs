@@ -263,7 +263,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         const before = view.seen ?? (watch || reach ? await glance().catch(() => undefined) : undefined);
         let extra = {}, unconfirmed = false;
         const target = reach ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
-        if (by !== 'person' && TOUCHES.has(op)) await native?.clearOfBanner?.(target, args);
+        // A touch made inside the page does not go through the screen, so nothing over the app gets in its way.
+        if (by !== 'person' && TOUCHES.has(op) && adapter !== web) await native?.clearOfBanner?.(target, args);
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
         else unconfirmed = (await adapter[op](target, { ...args, toEntry }))?.confirmado === false;
         const after = watch && before && await glance().catch(() => undefined);

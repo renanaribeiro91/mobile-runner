@@ -3,6 +3,7 @@ import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { glidePoints } from '../../domain/device-tree.mjs';
 import { createFusedObserver } from '../fused-observation.mjs';
 import { keyboardNode, parseUiDump } from '../../domain/ui-dump.mjs';
+import { createBannerGuard } from './android-banner.mjs';
 
 const DUMP_TIMEOUT_MS = 20000;
 const DUMP_TARGETS = ['/dev/tty', '/dev/stdout'];
@@ -110,6 +111,8 @@ export function createAndroidNative({ adb, input: sendInput, touch, liveTouch, w
     return { x: Math.round(size.w / 2), y: Math.round(size.h / 2) };
   };
 
+  const banner = createBannerGuard({ adb, input, sleep });
+
   /** A finger movement across the container (or the screen): `finger` is where the finger goes, `amount` the share of the length. */
   async function glide(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {string} */ action) {
     const screen = await screenSize();
@@ -146,6 +149,9 @@ export function createAndroidNative({ adb, input: sendInput, touch, liveTouch, w
     /** Closes the keyboard (Back only closes it when it is up, and it is, or this is not asked). */
     async dismissKeyboard() { await input({ action: 'key', key: 'back' }); },
 
+    async clearOfBanner(/** @type {any} */ entry, /** @type {any} */ args) {
+      if (entry || args.at) await banner.clear(await pointOf(entry, args), await screenSize());
+    },
     async tap(/** @type {any} */ entry, /** @type {any} */ args) { const { x, y } = await pointOf(entry, args); await input({ action: 'tap', x, y }); },
     async long_press(/** @type {any} */ entry, /** @type {any} */ args) { const { x, y } = await pointOf(entry, args); await input({ action: 'long_press', x, y, durationMs: args.durationMs }); },
     async type(/** @type {any} */ entry, /** @type {any} */ args) {

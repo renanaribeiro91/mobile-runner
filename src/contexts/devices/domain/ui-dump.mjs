@@ -91,3 +91,16 @@ export function keyboardNode(output) {
   }
   return undefined;
 }
+
+/**
+ * The area a notification banner takes from the app, from the input windows Android lists (`dumpsys input`). Without a banner the notification window
+ * takes no touch; with the notification drawer open it takes the whole screen, and then the drawer itself is what is being used.
+ * @param {string} windows @param {{ w: number, h: number }} screen
+ * @returns {{ x: number, y: number, w: number, h: number } | undefined}
+ */
+export function bannerArea(windows, screen) {
+  const found = /NotificationShade'.*?touchableRegion=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(windows);
+  if (!found) return undefined;
+  const [left, top, right, bottom] = found.slice(1).map(Number);
+  return right > left && bottom > top && bottom < screen.h ? { x: left, y: top, w: right - left, h: bottom - top } : undefined;
+}
