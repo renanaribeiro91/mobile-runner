@@ -57,7 +57,7 @@ import { startLine } from './contexts/projects/domain/version-label.mjs';
 import { createAgentControl } from './contexts/devices/application/agent-control.mjs';
 import { createDeviceReconnect } from './contexts/devices/application/device-reconnect.mjs';
 import { latestImageFirst, startControlScreen } from './contexts/devices/application/control-screen.mjs';
-import { liveReloadOf } from './contexts/source/domain/live-reload.mjs';
+import { publicSession } from './contexts/sessions/application/public-session.mjs';
 import { LIVE_STATES, isUncertain } from './shared/domain/session-states.mjs';
 import { createAndroidNative } from './contexts/devices/infrastructure/android/android-native.mjs';
 import { createAndroidInput } from './contexts/devices/infrastructure/android/android-input.mjs';
@@ -520,24 +520,6 @@ const emitSession = payload => {
   if (payload?.state && !CONTROL_STATES.has(payload.state)) { wantedScreens.delete(payload.id); stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };
-const publicSession = session => ({ ...Object.fromEntries(
-  ['id', 'state', 'status', 'sequence', 'deviceRequests', 'deviceLastRequestAt', 'remoteRequests', 'createdAt', 'repositoryId', 'stage', 'stageName', 'platform', 'variant', 'commitSha', 'commit', 'readiness', 'appReady', 'appInspector', 'appStatus', 'cleanup', 'port', 'pid', 'planDigest', 'links', 'sourceMode', 'ref', 'appVersion', 'sourcePath']
-    .filter(key => session[key] !== undefined).map(key => [key, session[key]]),
-), ...(/^[A-Z][A-Z0-9_]{2,100}$/.test(session.reason ?? '') ? { reason: session.reason } : {}),
-  ...(typeof session.reasonDetail === 'string' ? { reasonDetail: session.reasonDetail.slice(0, 200) } : {}),
-  ...(liveReloadOf(session) ? { liveReload: liveReloadOf(session) } : {}),
-  ...(Array.isArray(session.appWarnings) ? { appWarnings: session.appWarnings.length } : {}),
-  ...(session.artifact ? { artifact: { name: path.basename(session.artifact.file), kind: session.artifact.kind, sha256: session.artifact.sha256,
-    bytes: session.artifact.bytes, appId: session.artifact.appId, signature: session.artifact.signature } } : {}),
-  ...(session.device?.name ? { device: session.device.name } : {}), ...(session.device?.os ? { deviceOs: session.device.os } : {}), ...(session.device?.profile ? { deviceProfile: session.device.profile } : {}), ...(session.screenshot ? { hasScreenshot: true } : {}),
-  // Every device is shown and touched inside the window: Android through adb, iPhone and Simulator through WebDriverAgent.
-  ...(session.device?.id ? { screen: 'interactive' } : {}),
-  ...(session.device?.id?.startsWith('emulator-') ? { emulator: true } : {}),
-  ...(session.platform === 'ios' && session.device?.id && !isPhysicalIos(session.device.id) ? { simulator: true } : {}),
-  // Only loopback dev-server URLs reach the renderer.
-  ...Object.fromEntries(['serverUrl', 'remoteUrl'].filter(key => /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}(\/[\w.~%/-]*)?$/.test(session[key] ?? ''))
-    .map(key => [key, session[key]])) });
-
 /** Starts in the background and answers at once; progress arrives as session.changed events. */
 // Accepted sessions are listed from the moment they are accepted, before their first state reaches disk.
 const starting = new Map();
