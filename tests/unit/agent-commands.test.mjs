@@ -7,7 +7,7 @@ import ts from 'typescript';
 const source = readFileSync(new URL('../../ui/src/features/agents/agent-commands.ts', import.meta.url), 'utf8');
 const exports = {};
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
-const { controlLabel, controlAbout } = exports;
+const { controlLabel, controlAbout, controlProblem } = exports;
 
 test('a chave da sessão: cada estado do core vira o selo do EXPERIENCE', () => {
   assert.deepEqual({ ...controlLabel({ enabled: false, declined: false, state: 'idle' }) }, { text: 'Automático' });
@@ -19,7 +19,7 @@ test('a chave da sessão: cada estado do core vira o selo do EXPERIENCE', () => 
 
 test('selo da chave: no máximo duas palavras, a explicação fica no texto', () => {
   for (const state of [null, { enabled: false, declined: false, state: 'idle' }, { enabled: false, declined: true, state: 'idle' }, { enabled: true, declined: false, state: 'idle' }, { enabled: true, declined: false, state: 'ready' }, { enabled: true, declined: false, state: 'failed', reason: 'o agente está abrindo. Tente de novo.' }]) assert.ok(controlLabel(state).text.split(' ').length <= 2, controlLabel(state).text);
-  assert.match(controlAbout({ enabled: true, declined: false, state: 'failed', reason: 'o agente está abrindo. Tente de novo.' }, 'ios'), /não está disponível agora: o agente está abrindo\./);
+  assert.match(controlProblem({ enabled: true, declined: false, state: 'failed', reason: 'o agente está abrindo. Tente de novo.' }), /não está disponível agora: o agente está abrindo\./);
 });
 
 test('o texto da chave diz o estado atual e a linha da plataforma, a mesma da aba; indisponível acrescenta o motivo', () => {
