@@ -215,6 +215,32 @@ const requestText = detail => [`${detail.method} ${detail.url}`, detail.failed ?
   ...(detail.initiator?.length ? ['Chamada por:', ...detail.initiator.map((/** @type {any} */ frame) => `  ${frame.function || '(anônima)'} (${frameAt(frame)})`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
   '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
   '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+const LOGS_CHARS = 20000, LOG_LINE_CHARS = 1500, LOG_DETAIL_CHARS = 8000;
+/**
+ * The events within what an agent can read at once: a huge line is cut and a long answer stops, always with the id that brings the rest. One event asked for alone comes whole.
+ * @param {any[]} events @param {{ full: boolean, forward: boolean }} options `forward` reads on from a mark, so what is left out is the newest; otherwise the oldest
+ */
+function logsText(events, { full, forward }) {
+  if (!events.length) return 'Sem eventos.';
+  const alone = events.length === 1, each = full ? LOG_DETAIL_CHARS : LOG_LINE_CHARS;
+  const lines = events.map(event => { const line = logLine(event, full); return alone || line.length <= each ? line : `${line.slice(0, each)}… (+${line.length - each} caracteres; inteiro com until: "${event.id}", limit: 1${full ? '' : ', detail: true'})`; });
+  let used = 0;
+  const fits = (/** @type {string} */ line) => alone || (used += line.length + 1) <= LOGS_CHARS;
+  const cut = (forward ? lines : [...lines].reverse()).findIndex(line => !fits(line));
+  const kept = cut < 0 ? lines.length : cut;
+  const shown = forward ? events.slice(0, kept) : events.slice(events.length - kept);
+  const text = (forward ? lines.slice(0, kept) : lines.slice(lines.length - kept)).join('\n');
+  const left = events.length - kept;
+  return `${left && !forward ? `(${left} mais antigos ficaram fora para a resposta caber; leia-os com until: "${events[left - 1].id}")\n` : ''}${text}${unmappedNote(shown)}\nÚltimo id: ${shown[shown.length - 1].id}${left && forward ? ` (faltam ${left}: continue com since)` : ''}`;
+}
+/** Where each term is, with each project's folder said once. @param {{ results: any[], projects: any[], unread?: string[] }} found */
+const codeText = ({ results, projects, unread }) => [
+  ...projects.map(place => `${place.project} = ${place.root}${place.sha ? ` (commit ${place.sha.slice(0, 7)}, pode ser diferente da pasta)` : ''}`),
+  ...results.flatMap(({ term, places, more }) => ['', `"${term}"${places.length ? '' : ': não achei. Tente um trecho menor, a rota ou o endereço da chamada.'}`,
+    ...places.map((/** @type {any} */ place) => `- ${place.project} ${place.file}:${place.line} · ${place.partial ? 'parecido, ' : ''}${place.why}${place.code ? ` · código em ${place.code}` : ''}\n  ${place.text}`),
+    ...(more ? [`  e mais ${more} ${more === 1 ? 'arquivo' : 'arquivos'}`] : [])]),
+  ...(unread?.length ? ['', `Não consegui ler: ${unread.join(', ')}.`] : []),
+].join('\n').trim();
 /** Whether the app is open, from what the Runner follows on each platform: the browser check, or the app on the device. @param {any} session @param {string | undefined} url */
 function appText(session, url) {
   const at = url ? `; endereço ${url}` : '';
@@ -299,7 +325,7 @@ const sleep = (/** @type {number} */ ms) => new Promise(resolve => setTimeout(re
 /** What a session tool reads from: the sessions that run, and failing those the ones that ended (their logs, evidence and files stay). */
 const LIVE_THEN_ENDED = [isLive, isEnded];
 
-/** @type {{ name: string, annotations: object, description: string, inputSchema: any, choices?: Record<string, { id: string, name?: string }[]>, sessionPools?: ((session: any) => boolean)[], fillsEnvironment?: boolean, deviceFits?: (device: any) => boolean, requiredWhen?: (args: any) => string[], run: (args: any, call: (channel: string, payload: object) => Promise<any>, version: string, connection?: Connection) => Promise<any> }[]} */
+/** @type {{ name: string, annotations: object, description: string, inputSchema: any, choices?: Record<string, { id: string, name?: string }[]>, sessionPools?: ((session: any) => boolean)[], fillsEnvironment?: boolean, sessionOptional?: boolean, deviceFits?: (device: any) => boolean, requiredWhen?: (args: any) => string[], run: (args: any, call: (channel: string, payload: object) => Promise<any>, version: string, connection?: Connection) => Promise<any> }[]} */
 const definitions = [
   { name: 'runner_ask', annotations: hints('Pedir ao Runner', false, true, false), description: 'Entrada única: diga o pedido da pessoa nas palavras dela, em português ou inglês, e o Runner escolhe a ferramenta certa e executa ("quanto espaço o runner ocupa", "limpa o espaço dos apps antigos", "para a sessão da loja", "mostra os erros de rede", "toca em Entrar", "deixa sem internet", "roda a loja no android com pagamentos ligado", "atualiza o runner", "cadastra o projeto da pasta ~/x", "a porta 4200 está ocupada, libera"). Diz o que entendeu. Se faltar algo ou houver mais de uma possibilidade, responde com a pergunta e as opções reais (sessões, projetos, aparelhos, categorias de limpeza), sem erro: responda chamando runner_ask de novo só com a resposta. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner: repita o mesmo pedido com confirm igual ao código recebido.',
     inputSchema: { type: 'object', properties: { say: string('O pedido, como a pessoa disse, ou a resposta à pergunta anterior.'), confirm: string(CONFIRM) }, required: ['say'], additionalProperties: false },
@@ -488,7 +514,7 @@ const definitions = [
       const heard = args.say === undefined ? { filters: {} } : interpretLogs(args.say);
       if ('options' in heard) return text(optionsText(args.say, heard.options));
       const events = await call('logs.query', { sessionId: args.session, ...filterPayload({ ...heard.filters, ...compact(args) }), limit: Math.min(args.limit ?? 50, 200) });
-      return text(events.length ? `${events.map((/** @type {any} */ event) => logLine(event, args.detail === true)).join('\n')}${unmappedNote(events)}\nÚltimo id: ${events[events.length - 1].id}` : 'Sem eventos.');
+      return text(logsText(events, { full: args.detail === true, forward: args.since !== undefined }));
     } },
   { name: 'session_request', sessionPools: LIVE_THEN_ENDED, annotations: hints('Requisição HTTP', true), description: 'Uma requisição HTTP da sessão (navegador, Android ou iPhone), completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. Traz também quem fez a chamada (a pilha do iniciador, no código do app quando há source map). O id vem de session_logs.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), id: string('Id do evento http em session_logs.') }, required: ['session', 'id'], additionalProperties: false },
@@ -672,6 +698,13 @@ const definitions = [
     async run(args, call) {
       const done = await call('catalog.remove', { id: args.project, ...(args.confirm ? { confirm: args.confirm } : {}) });
       return text(done.removed ? `O projeto ${args.project} saiu da lista.` : `O projeto ${args.project} não estava na lista.`);
+    } },
+  { name: 'code_find', sessionOptional: true, annotations: hints('Achar no código', true), description: 'Acha onde um fluxo está no código, sem ler o repositório: mande de uma vez, em terms, os textos da tela, as rotas, os endereços das chamadas e os erros. Devolve até 3 lugares por termo, com projeto, arquivo, linha, trecho e motivo (define a rota, faz a chamada, texto da tela, usa a tradução). Com session, procura no código que a sessão roda (a pasta ou o commit da branch) e nos projetos ligados a ela; depois nos outros cadastrados. Só lê. Use antes de abrir arquivos e abra só o trecho apontado.',
+    inputSchema: { type: 'object', properties: { terms: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10, description: 'O que procurar, um item por termo: "Meus pedidos", "/pedidos/12", "GET https://api.exemplo.com/pedidos", "Cannot read properties".' },
+      session: string('Id da sessão do app, quando há uma.'), project: string('Id ou nome do projeto, quando não há sessão. Sem os dois, procura em todos os cadastrados.') }, required: ['terms'], additionalProperties: false },
+    async run(args, call) {
+      const done = await call('code.find', compact({ sessionId: args.session, repositoryId: args.session ? undefined : args.project, terms: args.terms }));
+      return text(codeText(done));
     } },
   { name: 'contract_read', annotations: hints('Ler a configuração do projeto', true), description: 'Lê o .mobile-runner.json do projeto (o contrato: ambientes, plataformas, passos e variáveis) numa versão (ref) ou na pasta. Devolve o contrato lido, o que a versão oferece, os scripts do package.json, o problema se o arquivo é inválido e um rascunho quando o projeto ainda não tem arquivo. Use antes de contract_save.',
     inputSchema: { type: 'object', properties: { project: string('Id ou nome do projeto (projects_list).'), ref: string('Branch, tag ou SHA. Sem ele, a pasta do projeto.') }, required: ['project'], additionalProperties: false },

@@ -24,7 +24,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 56);
+  assert.equal(list.result.tools.length, 57);
   assert.equal(list.result.tools[0].name, 'runner_ask');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -293,6 +293,31 @@ test('session_request mostra quem chamou e session_logs aponta o código do app 
   assert.doesNotMatch(mappedLogs, /Sem source map/);
   const raw = { ...error, detail: { stack: [{ ...frame, source: undefined }] } };
   assert.match((await call('session_logs', { session: SESSION }, { 'logs.query': [raw] })).text, /em load \(http:\/\/app\/main\.js:5:3\)[\s\S]*Sem source map servido pelo app/);
+});
+
+test('session_logs cabe no que o agente lê: corta a linha enorme e a resposta longa, sempre com o id que traz o resto', async () => {
+  const event = (/** @type {number} */ at, /** @type {string} */ message) => ({ id: `0a1b2c3d${at}-0`, ts: '2026-01-01T10:00:00.000Z', channel: 'console', severity: 'info', message });
+  const read = async (/** @type {any[]} */ events, args = {}) => (await call('session_logs', { session: SESSION, ...args }, { 'logs.query': events })).text;
+  const huge = await read([event(1, 'x'.repeat(90000)), event(2, 'curta')]);
+  assert.ok(huge.length < 2000);
+  assert.match(huge, /inteiro com until: "0a1b2c3d1-0", limit: 1, detail: true/);
+  assert.ok((await read([event(1, 'x'.repeat(90000))], { until: '0a1b2c3d1-0', limit: 1, detail: true })).length > 90000);
+  const many = Array.from({ length: 9 }, (_, at) => event(at, `${at}`.repeat(5000)));
+  const newest = await read(many, { detail: true });
+  assert.match(newest, /^\(\d mais antigos ficaram fora .*until: "0a1b2c3d\d-0"\)/);
+  assert.match(newest, /Último id: 0a1b2c3d8-0$/);
+  const onward = await read(many, { detail: true, since: '0a1b2c300-0' });
+  assert.match(onward, /Último id: 0a1b2c3d2-0 \(faltam 6: continue com since\)$/);
+});
+
+test('code_find mostra onde cada termo está, a pasta uma vez só, e diz o que não achou', async () => {
+  const found = { projects: [{ project: 'loja', root: '/work/loja' }], results: [
+    { term: '/pedidos', more: 2, places: [{ project: 'loja', file: 'src/app.routes.ts', line: 4, text: "path: 'pedidos'", why: 'define a rota' }] }, { term: 'Nada', more: 0, places: [] }] };
+  const { seen, text } = await call('code_find', { session: SESSION, terms: ['/pedidos', 'Nada'] }, { 'code.find': found });
+  assert.deepEqual(seen.find(item => item.channel === 'code.find').payload, { sessionId: SESSION, terms: ['/pedidos', 'Nada'] });
+  assert.match(text, /^loja = \/work\/loja\n/);
+  assert.match(text, /- loja src\/app\.routes\.ts:4 · define a rota\n {2}path: 'pedidos'\n {2}e mais 2 arquivos/);
+  assert.match(text, /"Nada": não achei/);
 });
 
 test('session_summary diz a situação do app pelo que o Runner acompanha em cada plataforma', async () => {

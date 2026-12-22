@@ -740,6 +740,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (by === 'agent') actionApprovals.require(`save_contract:${payload.repositoryId}:${createHash('sha256').update(JSON.stringify(payload.contract)).digest('hex')}`, payload.confirm, { op: 'save_contract', project: await projectName(payload.repositoryId) });
       result = await (await import('./contexts/projects/application/contract-file.mjs')).saveProjectContract(payload);
     }
+    else if (channel === 'code.find') result = await (await import('./contexts/sessions/application/code-of-session.mjs')).findCodeFor(payload, { root: dataDir });
     else if (channel === 'git.branches') {
       const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);
       await watchProject(payload.repositoryId);

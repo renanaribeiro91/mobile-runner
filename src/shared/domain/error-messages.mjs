@@ -45,6 +45,8 @@ export const errorMessages = {
   NATIVE_BUILD_FAILED: 'Não foi possível gerar o aplicativo para o aparelho. Confira a etapa e os registros da sessão.',
   TOOLCHAIN_UNSUPPORTED: "O projeto pede uma ferramenta ou um sistema que este computador não tem.",
   GIT_REF_INVALID: "Essa versão do código não existe. Escolha outra.",
+  CODE_SEARCH_FAILED: "Não foi possível procurar no código do projeto. Confira se a pasta dele ainda existe e tente de novo.",
+  CODE_SEARCH_TERMS: "Diga de 1 a 10 termos curtos, de uma linha cada: o texto da tela, a rota, o endereço da chamada ou o erro.",
   GIT_REFERENCE_UNAVAILABLE: "Não foi possível atualizar as versões do projeto. Tente de novo ou escolha outra versão do código.",
   NODE_RUNTIME_MISSING: "O Node que o projeto usa não está instalado. Instale o Node para continuar.",
   NODE_DOWNLOAD_INTERRUPTED: "A rede da empresa interrompeu o download do Node. Tente de novo em outra rede ou instale o Node pelo instalador oficial.",

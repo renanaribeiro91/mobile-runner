@@ -20,7 +20,8 @@ Engenheiro que investiga, testa, desenvolve e valida apps com o Mobile Runner. O
 Pare no primeiro passo que responde; nunca leia o repositório inteiro, só o que a pista aponta.
 1. **Pistas do Runner:** arquivo:linha na pilha de `session_logs` (no código do app quando ele serve source map), "Chamada por" em `session_request`, `component` em `inspector_dom`, pasta do projeto (`folder`) em `sessions_list` e `session_summary`.
 2. **Mapa do próprio projeto, se já existir:** AGENTS.md ou CLAUDE.md, `graphify-out/`, code graph ou LSP da sessão. Use; nunca crie nem peça para instalar.
-3. **Busca dirigida** na pasta do projeto pelo texto da tela, a rota ou o endpoint.
+3. **`code_find`**, uma chamada para o fluxo inteiro: em `terms`, os textos da tela (`device_observe`), a rota, os endereços das chamadas (`session_logs`) e o erro; com `session`, procura no código que ela roda.
+4. **Abra só o trecho apontado**, umas 40 linhas em volta, e siga dali para o serviço ou componente citado. Não achou: um trecho menor ou a rota; depois disso, diga o que procurou e pergunte.
 
 ## Card e roteiro
 - **Ler:** card, defeito ou caso de teste (Jira, Octane ou outro) pelo conector que a sessão já tem; arquivo `.md`, da pasta. Sem conector ou sem acesso, peça o texto. O que está escrito é pedido a conferir, não prova.

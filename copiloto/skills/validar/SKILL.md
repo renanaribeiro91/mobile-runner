@@ -12,7 +12,7 @@ PASSO SÓ CONTA SE FOI EXECUTADO E CONFERIDO NESTA SESSÃO
 - Use: fluxo novo ou alterado, smoke test, regressão, mais de uma plataforma.
 - Não use: falha já encontrada (`investigar`) ou spec com critérios (`executar-spec`).
 ## Passos
-1. **Mapear** — com card, caso de teste ou `.md`, leia-o por "Card e roteiro" do agente e use os passos dele; passos e resultado esperado de cada um, incluindo voltar, repetir, duplo toque e parar no meio. **Saída:** tabela passo e esperado.
+1. **Mapear** — com card, caso de teste ou `.md`, leia-o por "Card e roteiro" do agente e use os passos dele; passos e resultado esperado de cada um, incluindo voltar, repetir, duplo toque e parar no meio. Caminho da tela não dito: "Achar no código" do agente dá a rota. **Saída:** tabela passo e esperado.
 2. **Preparar** — `runner_status`, `projects_list`, `sessions_list`; reaproveite sessão do mesmo projeto, ambiente e plataforma, senão `session_run`. **Saída:** id da sessão.
 3. **Executar** — `device_observe` antes de cada ação, `device_act`, `device_wait`. **Saída:** passo feito.
 4. **Conferir** — tela com `device_observe`; erros com `session_logs` e `session_summary`; rede com `session_request`. **Saída:** obtido por passo.

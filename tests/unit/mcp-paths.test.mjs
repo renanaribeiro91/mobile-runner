@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, tools } from '../../src/mcp.mjs';
+import { prepare } from '../../src/mcp-tolerance.mjs';
 import { interpretRun } from '../../src/shared/domain/run-words.mjs';
 import { bestMatch, resolveTerm } from '../../src/shared/domain/resolution.mjs';
 
@@ -109,4 +110,21 @@ test('resolução: id, nome, palavras, trecho e a melhor combinação de uma fra
   assert.ok(resolveTerm('xyz', items).none);
   assert.equal(bestMatch('quero a loja funcionando', items).id, 'loja-app');
   assert.equal(bestMatch('o app de pagamentos', items), null);
+});
+
+test('sem nada em execução, ler usa a última sessão encerrada e diz isso; agir sobre uma encerrada ainda pergunta qual', async () => {
+  const ended = (id, createdAt) => ({ ...live(id, 'loja-app'), state: 'STOPPED', createdAt });
+  const tool = name => tools.find(item => item.name === name);
+  const call = async channel => channel === 'session.list' ? [ended(A, '2026-12-01T10:00:00.000Z'), ended(B, '2026-12-02T10:00:00.000Z')] : [];
+  const read = await prepare(tool('session_logs'), {}, call);
+  assert.equal(read.args.session, B);
+  assert.match(read.notes.join(), /Nada está em execução: usei a última sessão/);
+  assert.match(JSON.stringify(await prepare(tool('session_rerun'), {}, call)), /Mais de uma sessão serve\. Qual delas/);
+});
+
+test('code_find não pergunta por sessão: usa a que está rodando, e sem ela procura em todos os projetos', async () => {
+  const tool = tools.find(item => item.name === 'code_find');
+  const sessions = list => async channel => channel === 'session.list' ? list : [];
+  assert.equal((await prepare(tool, { terms: ['Entrar'] }, sessions([live(A, 'loja-app')]))).args.session, A);
+  for (const list of [[], [live(A, 'loja-app'), live(B, 'pagamentos')]]) assert.equal((await prepare(tool, { terms: ['Entrar'] }, sessions(list))).args.session, undefined);
 });

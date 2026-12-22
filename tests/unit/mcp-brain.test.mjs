@@ -64,7 +64,7 @@ const PHRASES = {
   session_capture: 'tira um print', session_record_start: 'começa a gravar', session_record_stop: 'para a gravação', session_evidence: 'monta as evidências',
   cache_estimate: 'quanto espaço o runner ocupa', cache_prune: 'limpa o espaço dos apps antigos', session_remove: 'apaga a sessão parada', port_free: 'a porta 4200 está ocupada, libera',
   project_add: 'cadastra o projeto da pasta ~/x', project_remove: 'remove o projeto pagamentos', contract_read: 'mostra o contrato do projeto', contract_save: 'salva o contrato do projeto',
-  runner_update: 'atualiza o runner', session_share: 'compartilha a sessão na rede', project_variables: 'quais variáveis faltam',
+  code_find: 'onde fica no código "Meus pedidos"', runner_update: 'atualiza o runner', session_share: 'compartilha a sessão na rede', project_variables: 'quais variáveis faltam',
 };
 
 test('toda ferramenta, menos a de entrada, tem uma frase que o roteador entende e leva a ela', () => {
@@ -329,7 +329,7 @@ test('anotações e esquemas das ferramentas novas: confirmação nas que apagam
     assert.equal(byName[name].annotations.destructiveHint, true, name);
     assert.ok('confirm' in byName[name].inputSchema.properties, name);
   }
-  for (const name of ['cache_estimate', 'contract_read', 'project_variables']) assert.deepEqual([byName[name].annotations.readOnlyHint, byName[name].annotations.destructiveHint], [true, false], name);
+  for (const name of ['cache_estimate', 'code_find', 'contract_read', 'project_variables']) assert.deepEqual([byName[name].annotations.readOnlyHint, byName[name].annotations.destructiveHint], [true, false], name);
   for (const tool of tools) {
     assert.ok('say' in tool.inputSchema.properties, tool.name);
     assert.ok(tool.description.length > 40, tool.name);

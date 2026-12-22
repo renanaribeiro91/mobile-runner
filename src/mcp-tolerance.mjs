@@ -133,15 +133,22 @@ export async function resolveSession(term, call, phrase, pools = [isLive]) {
   if (term && UUID.test(term)) return { id: term };
   const [sessions, catalog] = await Promise.all([call('session.list', {}), call('catalog.list', {})]);
   const names = new Map(/** @type {any[]} */ (catalog).map(project => [project.id, project.manifest?.displayName ?? project.id]));
-  const active = pools.map(fits => /** @type {any[]} */ (sessions).filter(fits)).find(group => group.length) ?? [];
+  const at = pools.findIndex(fits => /** @type {any[]} */ (sessions).some(fits));
+  const active = at < 0 ? [] : /** @type {any[]} */ (sessions).filter(pools[at]);
+  const running = active.some(isLive);
   const options = (/** @type {any[]} */ list) => list.map(session => ({ id: session.id, name: sessionName(session, names) }));
   const named = (/** @type {any[]} */ list) => list.map(session => ({ id: session.id, name: `${sessionName(session, names)} ${/** @type {Record<string, string>} */ (PLATFORM_WORDS)[session.platform] ?? ''}`, folder: session.repositoryId }));
   if (!term) {
     const spoken = phrase && active.length > 1 ? bestMatch(phrase, named(active)) : null;
     if (spoken) return { id: spoken.id, note: `Usei a sessão ${sessionLine(active.find(session => session.id === spoken.id), names)} pelo que você disse.` };
-    if (active.length === 1) return { id: active[0].id, note: `Usei a sessão ${sessionLine(active[0], names)}, a única em execução.` };
+    if (active.length === 1) return { id: active[0].id, note: `Usei a sessão ${sessionLine(active[0], names)}, a única ${running ? 'em execução' : 'que serve'}.` };
     if (!active.length) return { question: 'Não há sessão em execução. Para abrir uma, use session_run com o pedido da pessoa (o app, a plataforma e, se for o caso, o projeto ligado).' };
-    return { question: `Há mais de uma sessão em execução. Qual delas?\n${active.map(session => `- ${sessionLine(session, names)}`).join('\n')}\nChame de novo com session.`, ask: { field: 'session', options: options(active) } };
+    // Reading what already ended, with nothing running, is about the last one; an action on an ended session still asks which.
+    if (at > 0 && !running) {
+      const last = active.reduce((latest, session) => String(session.createdAt ?? '') > String(latest.createdAt ?? '') ? session : latest);
+      return { id: last.id, note: `Nada está em execução: usei a última sessão, ${sessionLine(last, names)}.` };
+    }
+    return { question: `${running ? 'Há mais de uma sessão em execução' : 'Mais de uma sessão serve'}. Qual delas?\n${active.map(session => `- ${sessionLine(session, names)}`).join('\n')}\nChame de novo com session.`, ask: { field: 'session', options: options(active) } };
   }
   for (const pool of [active, sessions]) {
     const found = resolveTerm(term, named(pool));
@@ -270,11 +277,10 @@ export async function prepare(tool, given, call) {
     if ('question' in found) return reply(found.question, found.ask);
     args.device = found.id;
   }
-  if ('session' in properties && !isRun) {
+  if ('session' in properties && !isRun && !(tool.sessionOptional && !args.session && args.project)) {
     const found = await resolveSession(args.session, call, phrase, tool.sessionPools);
-    if ('question' in found) return reply(found.question, found.ask);
-    if (found.note) notes.push(found.note);
-    args.session = found.id;
+    if ('question' in found && (!tool.sessionOptional || args.session)) return reply(found.question, found.ask);
+    if ('id' in found) { if (found.note) notes.push(found.note); args.session = found.id; }
   }
   const missing = /** @type {string[]} */ ([...(tool.inputSchema.required ?? []), ...(tool.requiredWhen?.(args) ?? [])]).filter(field => (args[field] === undefined || (Array.isArray(args[field]) && !args[field].length)) && !(field === 'say'));
   const oneOf = tool.inputSchema.oneOf && !args.say && !(args.kind && args.op) ? ['say (o pedido em palavras) ou kind e op'] : [];

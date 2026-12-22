@@ -40,6 +40,7 @@ Antes de qualquer ferramenta rodar (`src/mcp-tolerance.mjs`), os argumentos são
 
 | Canais | Uso |
 | --- | --- |
+| `code.find` | Onde cada termo está no código. Lê com o Git a pasta do projeto ou, numa sessão de branch, o commit que ela roda; nunca escreve, e deixa fora arquivos ignorados, gerados, de teste e de segredo. |
 | `catalog.list`, `session.options`, `session.linkable`, `git.branches` | Projetos, versões e ligações. |
 | `doctor.run`, `doctor.install` | Ferramentas do computador. Com `wait: true`, `doctor.install` espera o fim da instalação (até 4 minutos) e devolve `installed`, `waiting`, `failed` com `code`, `cancelled` ou `started` se ainda roda; repetir a chamada continua esperando. No socket do agente, `android-sdk` e `android-emulator` não aceitam `acceptLicenses`: sem `confirm` o núcleo pede à pessoa na janela e responde `CONFIRMATION_REQUIRED` com o código; só um `confirm` aprovado por ela (uso único, dois minutos) roda a instalação. |
 | `devices.list`, `session.plan`, `session.start`, `session.stop`, `session.verify`, `session.rerun`, `session.relink`, `session.list` | Aparelhos e sessões. `session.list` traz `liveReload` (`state`, `code`, `action`), o mesmo campo que a janela lê, e `sessions_list` e `session_summary` o mostram. |
@@ -70,7 +71,7 @@ Canais da janela que o agente não alcança, e por quê:
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
 | `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
 
-## Lista das 56 ferramentas
+## Lista das 57 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude.md).
 
@@ -86,7 +87,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `session_rerun` | Roda de novo uma sessão encerrada, com as mesmas escolhas. Com uma sessão igual já em andamento, devolve ela (`existing: true`, com uma nota), como `session_run`. |
 | `sessions_list` | Lista as sessões, com pasta do projeto (`folder`), tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
 | `session_summary` | Resume a sessão: estado, contagens, pasta do projeto, erros do console e requisições com falha. |
-| `session_logs` | Lê os logs com filtros e continua de onde parou. A pilha vem com arquivo:linha do código do app quando o servidor da sessão serve o source map (`file.js.map` ou o endereço que o script anuncia); sem ele, uma linha avisa e as posições são do arquivo servido. |
+| `session_logs` | Lê os logs com filtros e continua de onde parou. A resposta tem até 20 mil caracteres: linha enorme vem cortada, com o id que a traz inteira, e o que não coube vem dito. A pilha vem com arquivo:linha do código do app quando o servidor da sessão serve o source map (`file.js.map` ou o endereço que o script anuncia); sem ele, uma linha avisa e as posições são do arquivo servido. |
 | `session_request` | Abre uma requisição da sessão (navegador, Android ou iPhone) por inteiro, com a pilha de quem a chamou (iniciador) quando o aparelho informa. |
 | `session_screenshot` | Devolve a última captura da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle do aparelho. |
 | `session_capture` | Tira uma captura da tela do aparelho agora. |
@@ -94,6 +95,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `session_record_stop` | Para a gravação e devolve o caminho do vídeo. |
 | `session_artifact` | Devolve o app que a sessão compilou, com caminho e sha256. |
 | `session_evidence` | Monta a pasta de evidências para o ticket. |
+| `code_find` | Acha no código, de uma vez, os textos da tela, rotas, chamadas e erros: até 3 lugares por termo, com arquivo, linha, trecho e motivo. Texto que vem de tradução leva a quem usa a chave. |
 | `runner_status` | Diz se o Runner está aberto, quantos projetos e sessões ativas há. |
 | `projects_list` | Lista os projetos, com ambientes, variantes e plataformas. |
 | `project_options` | Mostra branches, tags, ambientes, plataformas e projetos ligados de um projeto. |
