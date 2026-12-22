@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import os from 'node:os';
@@ -145,8 +145,23 @@ test('openApp leva o MR_DATA_DIR ao app que abre e não inventa a variável quan
   assert.deepEqual(openArguments('/Apps/Mobile Runner.app', {}), ['-g', '/Apps/Mobile Runner.app']);
 });
 
-test('openApp fora do macOS pede para abrir o Runner em vez de dizer que não está instalado', async () => {
-  for (const platform of ['win32', 'linux']) await assert.rejects(openApp('/inexistente', platform), { code: 'RUNNER_NOT_OPEN' });
+test('openApp no Windows e no Linux abre o programa que o app deixou anotado; sem anotação, ou se ele saiu do lugar, pede para a pessoa abrir', async t => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-')));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'bin'));
+  const program = path.join(root, 'Mobile Runner'), opened = path.join(root, 'abriu');
+  for (const platform of ['win32', 'linux']) {
+    await rm(path.join(root, 'bin/app-path'), { force: true });
+    await assert.rejects(openApp(undefined, platform, root), { code: 'RUNNER_NOT_OPEN' });
+    await writeFile(path.join(root, 'bin/app-path'), path.join(root, 'saiu-do-lugar'));
+    await assert.rejects(openApp(undefined, platform, root), { code: 'RUNNER_NOT_OPEN' });
+    await writeFile(program, `#!/bin/sh\n: > '${opened}'\n`, { mode: 0o755 });
+    await writeFile(path.join(root, 'bin/app-path'), program);
+    if (process.platform === 'win32') continue;
+    await openApp(undefined, platform, root);
+    for (let tries = 0; tries < 100 && !await access(opened).then(() => true, () => false); tries++) await new Promise(resolve => setTimeout(resolve, 20));
+    await rm(opened);
+  }
 });
 
 test('openApp sem o app na pasta de instalação diz que não está instalado; waitForRunner sem socket estoura o prazo', async () => {

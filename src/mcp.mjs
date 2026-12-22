@@ -15,7 +15,7 @@ import { APP_STATUS_NOTICES, APP_STATUS_OPS } from './contexts/sessions/domain/a
 import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from './contexts/devices/domain/device-ops.mjs';
 import { timeouts } from './shared/domain/ipc-timeouts.mjs';
 import { LIVE_STATES, hasEnded, isUncertain } from './shared/domain/session-states.mjs';
-import { dataDir } from './shared/files/paths.mjs';
+import { APP_PATH_FILE, dataDir } from './shared/files/paths.mjs';
 import { agentSocketPath } from './contexts/agents/infrastructure/agent-socket.mjs';
 import { resolveBinary } from './shared/process/resolve-binary.mjs';
 import { askRunner } from './mcp-ask.mjs';
@@ -98,9 +98,21 @@ function connectOnce(channel, payload, root) {
 /** The app opens with the same data folder the agent was configured with, so both talk through the same socket. */
 export const openArguments = (bundle, env = process.env) => ['-g', ...(env.MR_DATA_DIR ? ['--env', `MR_DATA_DIR=${env.MR_DATA_DIR}`] : []), bundle];
 
-/** Opens the installed app in the background; the app's single-instance lock keeps it from starting a second core. Only macOS has the bundle this opens: elsewhere the person opens the app. */
-export async function openApp(appsDir = process.env.MR_APPS_DIR, platform = process.platform) {
-  if (platform !== 'darwin') throw new ToolError('RUNNER_NOT_OPEN');
+/** Windows and Linux: the program the app wrote down when it configured the agent. Never opened there, or moved since, the person opens it. */
+async function openProgram(root) {
+  const program = (await readFile(path.join(root, APP_PATH_FILE), 'utf8').catch(() => '')).trim();
+  if (!path.isAbsolute(program) || !await access(program).then(() => true, () => false)) throw new ToolError('RUNNER_NOT_OPEN');
+  const { ELECTRON_RUN_AS_NODE: _node, ...env } = process.env;
+  await new Promise((resolve, reject) => {
+    const child = spawn(program, [], { detached: true, shell: false, stdio: 'ignore', env });
+    child.once('error', () => reject(new ToolError('RUNNER_DID_NOT_START')));
+    child.once('spawn', () => { child.unref(); resolve(undefined); });
+  });
+}
+
+/** Opens the installed app in the background; the app's single-instance lock keeps it from starting a second core. */
+export async function openApp(appsDir = process.env.MR_APPS_DIR, platform = process.platform, root = dataDir) {
+  if (platform !== 'darwin') return openProgram(root);
   // Where the installer put it (install.json), then the two folders it can choose.
   const installed = appsDir ? null : await readFile(path.join(dataDir, 'install.json'), 'utf8').then(text => JSON.parse(text).appPath, () => null);
   const candidates = appsDir ? [path.join(appsDir, APP_NAME)]

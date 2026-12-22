@@ -39,7 +39,7 @@ const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.insta
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let agentTargetPromise;
-const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir }).catch(error => { agentTargetPromise = undefined; throw error; });
+const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir, appPath: app.isPackaged ? process.env.APPIMAGE ?? process.execPath : undefined }).catch(error => { agentTargetPromise = undefined; throw error; });
 const profiles = () => claudeProfiles(dataDir);
 const agentConnections = createAgentConnections({ target: agentTarget, profiles });
 const webRecorder = createWebRecorder({ BrowserWindow, dataDir });

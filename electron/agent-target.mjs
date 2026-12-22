@@ -8,6 +8,7 @@ import { GUI_PATH_DIRS, managedBinDirs } from '../src/contexts/toolchain/infrast
 import { RunnerError } from '../src/shared/domain/errors.mjs';
 import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
 import { resolveEngineEntry } from '../src/shared/process/engine-entry.mjs';
+import { APP_PATH_FILE } from '../src/shared/files/paths.mjs';
 import { ownedPath, privateDirectory } from '../src/shared/files/owned-paths.mjs';
 
 const STALE_STAGE_MS = 60 * 60 * 1000;
@@ -56,8 +57,9 @@ export async function managedNode(dataDir, platform = process.platform) {
 /**
  * The command an agent runs for the Runner's MCP server: a real Node binary and a launcher at a path that never
  * changes; the launcher forwards to the current CLI entry, so the registration survives every update.
+ * `appPath` is this app's own program, kept where the agent finds it to open a closed Runner (Windows and Linux have no fixed place for it).
  */
-export async function resolveAgentTarget({ dataDir, resolveNode = resolveBinary, resolveEntry = resolveEngineEntry }) {
+export async function resolveAgentTarget({ dataDir, appPath, resolveNode = resolveBinary, resolveEntry = resolveEngineEntry }) {
   const command = await resolveNode('node', { extraDirs: [...GUI_PATH_DIRS, ...managedBinDirs] }).catch(async () => {
     const managed = await managedNode(dataDir);
     if (!managed) throw new RunnerError('AGENT_NODE_MISSING');
@@ -72,6 +74,7 @@ export async function resolveAgentTarget({ dataDir, resolveNode = resolveBinary,
     try { await writeFile(temporary, source, { flag: 'wx', mode: 0o600 }); await rename(temporary, launcher); }
     finally { await rm(temporary, { force: true }); }
   }
+  if (appPath) await writeFile(await ownedPath(dataDir, APP_PATH_FILE), appPath, { mode: 0o600 }).catch(() => {});
   const current = await runtimeFolderOf(dataDir, entry);
   if (current) await keepRuntimes(dataDir, current).catch(() => {});
   return { command, args: [launcher, 'mcp'], env: { MR_DATA_DIR: dataDir } };
