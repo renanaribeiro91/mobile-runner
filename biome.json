@@ -38,7 +38,8 @@
       },
       "a11y": {
         "noNoninteractiveTabindex": "warn",
-        "useAriaPropsSupportedByRole": "warn"
+        "useAriaPropsSupportedByRole": "warn",
+        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["Switch"] } }
       }
     }
   },

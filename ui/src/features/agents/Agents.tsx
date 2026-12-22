@@ -7,6 +7,7 @@ import { Copiloto, type CopilotoState } from './Copiloto';
 import { Step } from './Step';
 import { useAgentActivity } from './use-agent-activity';
 import { Skeleton } from '../skeleton';
+import { Switch } from '../switch';
 import { hostIsMac } from '../platform-labels';
 
 type AccessItem = { id: string; title: string; purpose: string; detail?: string; state: 'ok' | 'missing' | 'unknown'; where: string; action?: string; steps?: string[]; url?: string };
@@ -149,7 +150,7 @@ export function Agents() {
 
     <Step name="Controle do aparelho pelo agente" marker="4" description={CONTROL_ABOUT}
       badge={<span className="badge" data-tone={controlAll ? 'ok' : undefined}>{controlAll ? controlStates.on.name : controlStates.auto.name}</span>}
-      action={<label className="agent-switch"><span>Ligar em todas</span><input type="checkbox" role="switch" checked={controlAll === true} onChange={event => { void changeControlAll(event.target.checked); }} /></label>}
+      action={<label className="agent-switch"><span>Ligar em todas</span><Switch checked={controlAll === true} onChange={event => { void changeControlAll(event.target.checked); }} /></label>}
       alert={controlFailure ? <p role="alert">{controlFailure}</p> : undefined}>
       <ul className="agent-list agent-facts">
         {Object.values(controlStates).map(state => <li key={state.name}><strong>{state.name}</strong><span className="hint">{state.text}</span></li>)}

@@ -23,7 +23,7 @@ async function launch(initial) {
     window.__state = first;
     window.__calls = [];
     const listeners = new Set();
-    window.__emit = (event, payload) => listeners.forEach(listener => listener({ event, payload }));
+    window.__emit = (event, payload) => { for (const listener of listeners) listener({ event, payload }); };
     const fail = code => { throw new Error(JSON.stringify({ code, prerequisites: [] })); };
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     window.runner = { on: listener => { listeners.add(listener); return () => listeners.delete(listener); }, invoke: async (channel, payload) => {

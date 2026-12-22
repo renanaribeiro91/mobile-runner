@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { explain } from '../../runner-error';
 import { controlAbout, controlLabel, type AgentControlState, type Platform } from '../agents/agent-commands';
 import { useAgentActivity } from '../agents/use-agent-activity';
+import { Switch } from '../switch';
 
 const SOON_MS = 3000;
 const CALM_MS = 15000;
@@ -40,7 +41,7 @@ export function AgentControl({ sessionId, active, platform }: { sessionId: strin
     <div className="row agent-row session">
       <div className="row-main"><strong>Controle pelo agente</strong><span>{controlAbout(control, platform)}</span></div>
       <span className="badge" data-tone={shown.tone}>{shown.text}</span>
-      <input type="checkbox" role="switch" checked={control?.enabled ?? false} disabled={busy || !control} onChange={event => { void change(event.target.checked); }} aria-label="Controle pelo agente" />
+      <Switch checked={control?.enabled ?? false} disabled={busy || !control} onChange={event => { void change(event.target.checked); }} aria-label="Controle pelo agente" />
     </div>
     {failure && <p role="alert">{failure}</p>}
   </div>;
