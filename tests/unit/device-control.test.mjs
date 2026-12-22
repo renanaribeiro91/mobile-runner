@@ -434,7 +434,7 @@ test('agir pelo nome acha o elemento na leitura da própria ação; nome que nã
   assert.equal(reads, 2, 'uma leitura antes (que também acha o elemento) e uma depois');
   assert.equal((await control.send('tap', { target: 'com Google' })).ok, true, 'um só contém o texto: é ele');
   const unknown = await control.send('tap', { target: 'Sair' });
-  assert.deepEqual([unknown.ok, unknown.ask, unknown.options], [false, 'NOT_FOUND', []]);
+  assert.deepEqual([unknown.ok, unknown.ask, unknown.options.map(option => option.name)], [false, 'NOT_FOUND', ['button "Entrar"', 'textbox "CPF"', 'button "Entrar com Google"']]);
   web.scene = () => [node('1', 'button', 'Salvar', rect(10, 100)), node('2', 'button', 'Salvar', rect(10, 200))];
   const twice = await control.send('tap', { target: 'Salvar' });
   assert.equal(twice.ask, 'AMBIGUOUS');
@@ -537,4 +537,20 @@ test('esperar sumir: a página que já foi lida e agora falhou não prova que o 
   assert.deepEqual([lost.ok, lost.naoLido], [false, 'WEBVIEW_NOT_DEBUGGABLE']);
   web.observe = read; web.scene = () => [];
   assert.equal((await control.wait({ for: { text: 'Entrar', gone: true }, timeoutMs: 1000, intervalMs: 500 })).ok, true);
+});
+
+test('o nome escolhe o que se pode tocar, dentro do diálogo aberto primeiro, sem ligar para acento ou espaço; empate diz onde cada um está', async () => {
+  const label = (key, name, at) => node(key, 'text', name, at, { actions: [] });
+  let page = () => [label('1', 'Confirmação', rect(0, 0)), node('2', 'button', 'Confirmação', rect(0, 100)), node('3', 'button', 'Confirmação de dados', rect(0, 200))];
+  const web = fakeAdapter(() => page());
+  const control = createDeviceControl({ web, sleep: noSleep });
+  const touched = async target => { const done = await control.send('tap', { target }); return done.ok ? web.calls.at(-1)[1] : done; };
+  assert.equal(await touched('confirmacao'), '2');
+  page = () => [node('4', 'listitem', undefined, rect(0, 0), { children: [label('5', 'Meus  dados', rect(5, 5))] }), label('6', 'Meus dados', rect(0, 300))];
+  assert.equal(await touched('meus dados'), '5', 'o texto dentro de algo tocável vence o texto solto');
+  page = () => [node('7', 'button', 'Continuar', rect(0, 0)), node('8', 'dialog', 'Aviso', rect(0, 100, 300, 300), { actions: [], children: [node('9', 'button', 'Continuar', rect(0, 200))] })];
+  assert.equal(await touched('Continuar'), '9');
+  page = () => [label('a', 'Casa', rect(0, 0)), node('b', 'button', 'Editar', rect(0, 50)), label('c', 'Trabalho', rect(0, 400)), node('d', 'button', 'Editar', rect(0, 450))];
+  const tie = await touched('Editar');
+  assert.deepEqual([tie.ask, tie.options.map(option => option.name)], ['AMBIGUOUS', ['button "Editar" (perto de "Casa", em 50,70)', 'button "Editar" (perto de "Trabalho", em 50,470)']]);
 });

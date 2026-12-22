@@ -4,7 +4,7 @@ import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { createApprovals } from '../../../shared/domain/approvals.mjs';
 import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
-import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
+import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl, namedNodes, whereabouts } from '../domain/device-tree.mjs';
 
 /** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
 export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
@@ -182,13 +182,13 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     return { ask: pool.length ? 'AMBIGUOUS' : 'NOT_FOUND', options: pool.length ? labelled(pool) : actionable(nodes) };
   }
 
-  /** The one element whose name is the text (else the one that contains it), with refs given as an observation would; otherwise what to ask, with the options. */
+  /** The one element the text names (`namedNodes`), with refs given as an observation would; otherwise what to ask, with the options. */
   function byName(/** @type {any} */ seen, /** @type {string} */ text) {
-    const found = filterNodes(assignRefs(table, seen.nodes, { count: false }), { text }).filter(node => node.ref);
-    const exact = found.filter(node => String(node.name ?? node.value ?? '').toLowerCase() === text.toLowerCase());
-    const chosen = exact.length === 1 ? exact : found;
+    const nodes = assignRefs(table, seen.nodes, { count: false });
+    const chosen = namedNodes(nodes, text);
     if (chosen.length === 1) return resolveRef(table, chosen[0].ref);
-    return { ask: chosen.length ? 'AMBIGUOUS' : 'NOT_FOUND', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}"` })) };
+    if (!chosen.length) return { ask: 'NOT_FOUND', options: actionable(flatten(nodes).filter(node => node.ref)) };
+    return { ask: 'AMBIGUOUS', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}" (${whereabouts(node, nodes)})` })) };
   }
 
   async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by, /** @type {any} */ failure) {
