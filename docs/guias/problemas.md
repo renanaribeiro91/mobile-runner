@@ -141,6 +141,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | --- | --- | --- |
 | "O Runner parou de responder e as sessões foram encerradas." | O núcleo do Runner parou. | Clique em **Reabrir o Runner** e inicie as sessões de novo. |
 | "Há uma sessão em andamento." ao fechar | Você fechou o Runner com sessão rodando. | **Cancelar** mantém tudo; **Fechar e parar** encerra as sessões e o app que roda nelas. |
+| "O Mobile Runner não abriu" | O Runner encontrou um problema antes de mostrar a janela. | Feche e abra de novo. Se continuar, reinstale: projetos e sessões ficam guardados. O motivo fica em `erros-inesperados.log`, na pasta de dados (`~/.mobile-runner`). |
 
 ### Relacionados
 

@@ -13,6 +13,7 @@ import { readReceipt } from './contexts/build/infrastructure/artifacts/collect.m
 import { ownedPath } from './shared/files/owned-paths.mjs';
 import { access, appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from './shared/files/disk-free.mjs';
+import { createStrayErrorLog, onStrayError } from './shared/process/stray-errors.mjs';
 import { saveRoomError } from './contexts/housekeeping/domain/save-room.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -667,6 +668,9 @@ function failureOf(error) {
 
 // The terminal's own environment is read in the background once, so the first build or fetch finds it ready.
 void withLoginEnv();
+
+// From here on the core serves sessions: one stray failure is written down instead of ending all of them. Before this line a failure still ends it, and the window says so.
+onStrayError(createStrayErrorLog({ root: dataDir, origin: 'motor' }));
 
 process.parentPort.on('message', async ({ data }) => {
   if (secretBridge.receive(data) || webBridge.receive(data) || lanBridge.receive(data)) return;

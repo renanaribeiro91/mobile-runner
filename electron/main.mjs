@@ -6,6 +6,7 @@ import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dataDir, userDataDir } from '../src/shared/files/paths.mjs';
+import { STRAY_ERRORS_FILE, createStrayErrorLog, onStrayError } from '../src/shared/process/stray-errors.mjs';
 import { timeouts } from '../src/shared/domain/ipc-timeouts.mjs';
 import { channels } from './ipc-channels.mjs';
 import { validators } from './ipc-schemas.mjs';
@@ -38,6 +39,17 @@ const androidLicenseUrl = 'https://developer.android.com/studio/terms';
 const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), androidLicenseUrl]);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Electron's own answer to an unexpected error is a box with the program's internals. With the window open the Runner writes it down and goes on; before that there is nothing to go on with.
+let opened = false;
+const recordStray = createStrayErrorLog({ root: dataDir, origin: 'janela' });
+onStrayError(error => {
+  recordStray(error);
+  if (opened) return;
+  dialog.showErrorBox('O Mobile Runner não abriu', /** @type {any} */ (error)?.message === 'DATA_DIR_INVALID'
+    ? `A pasta de dados do Runner não pode ser usada: ${dataDir}. Ela e as pastas dentro dela precisam ser pastas comuns, não atalhos para outro lugar.`
+    : `Feche o Runner e abra de novo. Se continuar, reinstale: seus projetos e sessões ficam guardados. O motivo está em ${path.join(dataDir, STRAY_ERRORS_FILE)}.`);
+  app.exit(1);
+});
 let agentTargetPromise;
 const agentTarget = () => agentTargetPromise ??= resolveAgentTarget({ dataDir, appPath: app.isPackaged ? process.env.APPIMAGE ?? process.execPath : undefined }).catch(error => { agentTargetPromise = undefined; throw error; });
 const profiles = () => claudeProfiles(dataDir);
@@ -281,6 +293,7 @@ app.whenReady().then(async () => {
   window.on('closed', () => { window = null; for (const id of sessionWindows.ids()) closeSessionBrowser(id); });
   if (runtime.devServerUrl) await window.loadURL(runtime.devServerUrl);
   else await window.loadURL('runner://app/index.html');
+  opened = true;
   // The registered command never changes; refresh points the launcher at this version and repairs an outdated registration.
   // An instance on another data folder (a test or proof run) must not repoint the person's Claude at that folder.
   if (dataDir === userDataDir) {

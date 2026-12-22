@@ -38,8 +38,8 @@ test('error decoder reads the envelope and falls back to CORE_FAILURE', () => {
 });
 
 test('main rejects pending work on exit, limits restarts and restricts security handlers', async () => {
-  const app = new EventEmitter();
-  Object.assign(app, { isPackaged: true, setPath() {}, requestSingleInstanceLock: () => true, whenReady: () => Promise.resolve(), quit() {} });
+  const app = new EventEmitter(); const exits = []; const boxes = []; const recorded = []; let stray;
+  Object.assign(app, { isPackaged: true, setPath() {}, requestSingleInstanceLock: () => true, whenReady: () => Promise.resolve(), quit() {}, exit: code => exits.push(code) });
   const handlers = new Map(); const children = []; const opened = []; const events = []; const webCommands = [];
   const makeSession = () => ({ webRequest: { onHeadersReceived(fn) { this.handler = fn; } },
     setPermissionRequestHandler(fn) { this.request = fn; }, setPermissionCheckHandler(fn) { this.check = fn; },
@@ -59,8 +59,8 @@ test('main rejects pending work on exit, limits restarts and restricts security 
   const utilityProcess = { fork: () => { const child = new EventEmitter(); child.postMessage = message => { child.last = message; }; children.push(child); return child; } };
   const source = readFileSync(new URL('./main.mjs', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('import.meta.url', "'file:///fake/electron/main.mjs'");
-  const dialog = {}; let running = 0;
-  const ctx = { app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+  const dialog = { showErrorBox: (title, text) => boxes.push([title, text]) }; let running = 0;
+  const ctx = { STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,
@@ -74,7 +74,11 @@ test('main rejects pending work on exit, limits restarts and restricts security 
     execFile() {}, resolveAgentTarget: async () => ({}), androidTool: async () => null, ANDROID_IDENTITY_COMMAND: '', androidIdentity: () => null, createIphoneReader: () => async () => [], readDeviceEvidence: async () => ({}),
     createDeviceWatch: () => ({ watching: () => false }), createWakeLock: () => ({ note() {}, clear() {}, count: () => running }), powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false }, createAgentAccess: () => ({ subscribe: () => () => {} }) };
   vm.runInNewContext(source, ctx);
+  stray(new Error('DATA_DIR_INVALID'));
+  assert.match(boxes[0][1], /\/fake\/data/); assert.deepEqual(exits, [1]);
   await new Promise(resolve => setImmediate(resolve));
+  stray(new Error('solto'));
+  assert.equal(recorded.length, 2); assert.equal(boxes.length, 1); assert.deepEqual(exits, [1]);
   const sender = { sender: win.webContents, senderFrame: win.webContents.mainFrame };
   const pending = handlers.get('session.plan')(sender, {});
   const rejected = assert.rejects(pending, error => JSON.parse(error.message).code === 'CORE_EXITED');
