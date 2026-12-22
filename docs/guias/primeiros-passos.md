@@ -31,6 +31,7 @@ O exemplo deste guia usa um app chamado Loja, clonado em `~/Projetos/loja-app`, 
 ## Antes de começar
 
 - O Mobile Runner está instalado e aberto ([Instalar e atualizar](instalar-e-atualizar.md)).
+- Não é preciso rodar `npm install` no projeto: o Runner instala as dependências numa cópia, em cada sessão, e as reaproveita na próxima.
 - Você tem uma pasta local com um projeto Git de um app Angular ou Ionic. Para conferir, abra a pasta no Terminal e rode `git status`: se aparece a branch, a pasta é um projeto Git.
 - Se a empresa exige VPN (a conexão segura com a rede interna) para o registro npm, de onde vêm as dependências, e para o Git, ligue-a antes ([Rede e VPN](rede-e-vpn.md)).
 - O projeto tem um arquivo `.mobile-runner.json`, que diz ao Runner o que rodar. Se não tiver, a etapa 2 abre o editor com um modelo ([Configurar o projeto](arquivo-do-projeto.md)).

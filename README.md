@@ -52,7 +52,7 @@ scripts/install.sh
 O script:
 
 1. Confere macOS, Xcode, Git, Node e a versão exigida pelo projeto.
-2. Instala as dependências com `npm ci`.
+2. Instala as dependências com `npm ci`. Não é preciso rodar `npm install` antes.
 3. Compila o app nesta máquina.
 4. Instala o app na pasta Aplicativos (`/Applications/Mobile Runner.app`) e o abre. Se o seu usuário não pode gravar ali, usa `~/Applications`, a pasta Aplicativos dentro da sua pasta pessoal.
 5. Guarda a instalação em `~/.mobile-runner`. Só o arquivo `install.json` é escrito ali pela instalação.

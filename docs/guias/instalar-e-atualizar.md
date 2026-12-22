@@ -33,7 +33,7 @@ O instalador (`scripts/install.sh`) é só para macOS, o único sistema validado
 ### Instalar
 
 1. Abra o Terminal e execute `git clone https://github.com/renanaribeiro91/mobile-runner.git mobile-runner`. Resultado esperado: a pasta `mobile-runner` é criada.
-2. Entre na pasta com `cd mobile-runner` e execute `scripts/install.sh`. Resultado esperado: o script confere as ferramentas, instala as dependências, compila o app, o instala na pasta Aplicativos (`/Applications`; se o seu usuário não pode gravar ali, em `~/Applications`) e o abre. No fim, mostra uma linha como "Pronto: Mobile Runner 0.1.34 instalado em /Applications/Mobile Runner.app (240s)." com a versão, o caminho e o tempo. Se havia uma instalação em outra pasta, ela é removida.
+2. Entre na pasta com `cd mobile-runner` e execute `scripts/install.sh`. Não rode `npm install` antes: o script já instala as dependências. Resultado esperado: o script confere as ferramentas, instala as dependências, compila o app, o instala na pasta Aplicativos (`/Applications`; se o seu usuário não pode gravar ali, em `~/Applications`) e o abre. No fim, mostra uma linha como "Pronto: Mobile Runner 0.1.34 instalado em /Applications/Mobile Runner.app (240s)." com a versão, o caminho e o tempo. Se havia uma instalação em outra pasta, ela é removida.
 3. Abra o Mobile Runner pelo Launchpad e entre em **Ajustes**. Resultado esperado: a tela mostra as ferramentas encontradas e o contador de itens prontos.
 4. Siga [Primeiros passos](primeiros-passos.md). Resultado esperado: você cadastra um projeto e roda a primeira sessão.
 
@@ -45,7 +45,17 @@ cd mobile-runner
 scripts/install.sh
 ```
 
-A compilação leva alguns minutos. O Terminal mostra cada etapa com `==>`: conferir as ferramentas, instalar dependências, compilar o app, assiná-lo e instalar na pasta de aplicativos.
+Tudo leva alguns minutos. O Terminal mostra cada etapa com `==>`, e o script faz todas sozinho:
+
+| Etapa no Terminal | O que o script faz por você |
+| --- | --- |
+| **Verificando pré-requisitos** | Confere o sistema, o Git, o Node.js e o npm. |
+| **Instalando dependências (npm ci)** | Baixa as bibliotecas do Runner. O `npm ci` é o `npm install` que respeita as versões exatas gravadas no projeto. |
+| **Compilando o app** | Roda `npm run build` e monta o aplicativo. |
+| **Assinando o app** | Dá ao app a identidade que o sistema reconhece nas próximas versões. |
+| **Instalando em** /Applications | Copia o app para a pasta Aplicativos e o abre. |
+
+Os seus projetos também não pedem `npm install`: em cada sessão, o Runner instala as dependências numa cópia do projeto, pelo lockfile, e as guarda para a próxima.
 
 O app é assinado com uma identidade própria do Mobile Runner, criada uma vez no chaveiro de login deste Mac (sem conta Apple, sem senha e sem confirmação). Como todo build, instalação ou atualização, recebe a mesma identidade, o macOS continua reconhecendo o app e mantém as permissões já dadas (Gravação de Tela, Rede Local). Se o Mac não permitir criar a identidade, o instalador avisa e o app segue com a assinatura temporária: nesse caso o macOS pode pedir as permissões de novo a cada atualização. Na primeira atualização depois de uma versão com assinatura temporária, remova o Mobile Runner da lista de Gravação de Tela e adicione de novo, uma vez.
 
