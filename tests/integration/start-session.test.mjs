@@ -1975,7 +1975,7 @@ test('Sessão que falha ao preparar o aparelho não deixa o emulador ligado pelo
   const context = await setup(t, {
     contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } } },
     installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
-    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador', booted: true }), listTargets: async () => [], shutdownTarget: async (...call) => { shut.push(call); } },
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador', booted: true }), listTargets: async () => [], reversePort: async () => async () => {}, shutdownTarget: async (...call) => { shut.push(call); } },
     nativeBuilder: async () => { throw new RunnerError('NATIVE_BUILD_FAILED'); },
   });
   const native = { ...intent, platform: 'android', sourceMode: 'local' };

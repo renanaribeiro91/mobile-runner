@@ -137,7 +137,7 @@ test('A aba Inspetor abre Elementos (DevTools), Armazenamento (local, sessão, c
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(item => item.getTitle() === 'mr-proof').webContents.executeJavaScript('dispatch("carrinho/adicionar"); dispatch("carrinho/adicionar")'));
     await expect(runner.getByRole('button', { name: /carrinho\/adicionar/ }).first()).toBeVisible({ timeout: 8000 });
     await runner.getByRole('button', { name: /carrinho\/adicionar/ }).last().click();
-    await expect(runner.getByText('O que mudou')).toBeVisible();
+    await expect(runner.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
     await runner.screenshot({ path: path.join(shots, 'inspetor-store-escuro.png') });
 
     const layout = path.join(repo, '.godmode/runs/m4/layout');
