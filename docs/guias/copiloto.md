@@ -61,7 +61,7 @@ Pedido: "O total do carrinho não atualiza, investiga."
 > - **Onde no código:** `src/app/carrinho/carrinho.service.ts:48`.
 > - **Como reproduzir:** 1. Abrir o carrinho com 1 item. 2. Tocar em Aumentar quantidade.
 > - **Prova:** sessão `3f2a9c1e`, requisição `0mxqh2k9a-3c` (`POST 500 /carrinho/total`) e captura das 14:02.
-> - **Não verificado:** Android e iPhone.
+> - **Não verificado:** no celular.
 > - **Próximo passo:** enviar a quantidade como número. Quer que eu corrija?
 
 #### `validar`: conferir um caminho inteiro
@@ -96,7 +96,7 @@ Pedido: "Corrige o total do carrinho e prova."
 > - **Antes:** `POST 500 /carrinho/total`, total parado em R$ 40,00 (requisição `0mxqh2k9a-3c`, captura das 14:02).
 > - **Depois:** `POST 200 /carrinho/total`, total de R$ 80,00 (requisição `0mxqj71fd-1b`, captura das 14:21).
 > - **Testes:** os 12 do carrinho passaram.
-> - **Não verificado:** Android e iPhone. Nada foi enviado ao repositório.
+> - **Não verificado:** no celular. Nada foi enviado ao repositório.
 
 #### `executar-spec`: cumprir critérios
 
@@ -121,7 +121,7 @@ Pedido: "Monta as evidências para o ticket."
 > - **Pasta:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e`, com o resumo, 1 captura e 1 vídeo.
 > - **Texto para o ticket:**
 >
->   Testado em loja-web, branch feature/carrinho, Homologação, navegador. O total do carrinho não muda ao aumentar a quantidade: o servidor responde erro 500. Para reproduzir: abrir o carrinho com 1 item e tocar em Aumentar quantidade. Não verificado: Android e iPhone.
+>   Testado em loja-web, branch feature/carrinho, Homologação, navegador. O total do carrinho não muda ao aumentar a quantidade: o servidor responde erro 500. Para reproduzir: abrir o carrinho com 1 item e tocar em Aumentar quantidade. Não verificado: no celular.
 > - **Antes de anexar:** use `resumo.md`, `capturas/` e `videos/`. Os outros arquivos trazem o tráfego completo do app.
 
 O `resumo.md` dessa pasta fica assim:

@@ -6830,7 +6830,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Monta a pasta de evidências da sessão (resumo.md e logs.md no padrão do Runner, capturas e vídeos), pronta para anexar no Jira.",
+   "description": "Monta a pasta de evidências da sessão (resumo.md, logs.md, capturas, vídeos e requisicoes/). Para o ticket: resumo.md, capturas e vídeos; logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais.",
    "inputSchema": {
     "type": "object",
     "properties": {
