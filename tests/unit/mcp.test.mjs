@@ -295,6 +295,16 @@ test('session_request mostra quem chamou e session_logs aponta o código do app 
   assert.match((await call('session_logs', { session: SESSION }, { 'logs.query': [raw] })).text, /em load \(http:\/\/app\/main\.js:5:3\)[\s\S]*Sem source map servido pelo app/);
 });
 
+test('session_summary diz a situação do app pelo que o Runner acompanha em cada plataforma', async () => {
+  const summary = { total: 0, byChannel: {}, bySeverity: {}, consoleErrors: [], failedRequests: [], navigations: { count: 0 } };
+  const appLine = async (/** @type {object} */ session) => (await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, serverUrl: 'http://localhost:4201', ...session }], 'logs.summary': summary })).text.match(/^App: .*$/m)[0];
+  const device = { platform: 'android', state: 'RUNNING', readiness: 'APP_LAUNCHED', appReady: 'UNVERIFIED', device: 'Pixel 8' };
+  assert.equal(await appLine({ ...device, appStatus: 'OPEN' }), 'App: aberto em Pixel 8; endereço http://localhost:4201');
+  assert.match(await appLine({ ...device, appStatus: 'CLOSED' }), /^App: .+ Para resolver: device_app /);
+  assert.equal(await appLine({ ...device, state: 'STOPPED', appStatus: 'OPEN' }), 'App: a sessão não está mais em execução');
+  assert.equal(await appLine({ platform: 'web', state: 'RUNNING', readiness: 'HTTP_READY', appReady: 'UNVERIFIED' }), 'App: ainda abrindo em http://localhost:4201');
+});
+
 test('session_summary pede ao núcleo o resumo do período filtrado e mostra navegações, erros e a marca para ler adiante', async () => {
   const navigated = { id: '0a1b2c3d9-0', ts: '2026-11-28T10:00:09.000Z', channel: 'runner', severity: 'info', code: 'APP_NAVIGATED', message: 'O app abriu localhost:4200/home' };
   const summary = { total: 5, from: '2026-11-28T10:00:01.000Z', to: '2026-11-28T10:00:09.000Z', byChannel: { runner: 2, console: 1, http: 2 }, bySeverity: { info: 3, warn: 1, error: 1 }, phase: events[0], consoleErrors: [events[1]], failedRequests: [events[3]], navigations: { count: 2, last: navigated }, lastId: navigated.id };

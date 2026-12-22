@@ -215,13 +215,25 @@ const requestText = detail => [`${detail.method} ${detail.url}`, detail.failed ?
   ...(detail.initiator?.length ? ['Chamada por:', ...detail.initiator.map((/** @type {any} */ frame) => `  ${frame.function || '(anônima)'} (${frameAt(frame)})`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
   '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
   '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+/** Whether the app is open, from what the Runner follows on each platform: the browser check, or the app on the device. @param {any} session @param {string | undefined} url */
+function appText(session, url) {
+  const at = url ? `; endereço ${url}` : '';
+  const problem = appView(session);
+  if (!LIVE_STATES.has(session.state)) return 'a sessão não está mais em execução';
+  if (problem) return `${problem.message}${problem.action ? ` Para resolver: ${problem.action}.` : ''}`;
+  if (session.state === 'APP_READY') return `pronto${url ? ` em ${url}` : ''}`;
+  if (session.appReady === 'FAILED') return `${notOpenedText(session)}${at}`;
+  if (session.appStatus === 'OPEN') return `aberto em ${session.device ?? 'aparelho'}${at}`;
+  if (session.readiness === 'ARTIFACT_READY') return 'gerado, sem abrir em um aparelho';
+  return url ? `ainda abrindo em ${url}` : 'ainda abrindo';
+}
 /** @param {any} session @param {any} summary */
 function summaryText(session, summary) {
   const url = session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined);
   const { phase, navigations } = summary;
   return [`Sessão ${session.id}: ${session.state}${session.reason ? ` (${session.reason}${session.reasonDetail ? `: ${session.reasonDetail}` : ''})` : ''}`, codeView(session).code ? `Código: ${codeView(session).code}` : '', phase ? `Etapa: ${phase.message}` : '',
     session.liveReload ? `Live Reload: ${session.liveReload.state}${session.liveReload.code ? ` (${errorMessages[session.liveReload.code] ?? session.liveReload.code})` : ''}` : '',
-    `App: ${session.state === 'APP_READY' ? `pronto${url ? ` em ${url}` : ''}` : session.appReady === 'FAILED' ? `${notOpenedText(session)}${url ? `; endereço ${url}` : ''}` : url ? `ainda não confirmado em ${url}` : 'sem endereço'}`,
+    `App: ${appText(session, url)}`,
     session.sourcePath ? `Pasta do projeto: ${session.sourcePath}` : '', `Eventos no período: ${summary.total}${summary.from ? ` (de ${summary.from.slice(11, 19)} a ${summary.to.slice(11, 19)})` : ''}`, `Por origem: ${JSON.stringify(summary.byChannel)}`, `Por nível: ${JSON.stringify(summary.bySeverity)}`,
     navigations.count ? `O app carregou página ${navigations.count} ${navigations.count === 1 ? 'vez' : 'vezes'} no período (recarga incluída). Última: ${logLine(navigations.last)}` : 'O app não carregou página nova no período.',
     '', 'Últimos erros do console:', ...(summary.consoleErrors.length ? [...summary.consoleErrors.map((/** @type {any} */ event) => logLine(event)), unmappedNote(summary.consoleErrors).trim()].filter(Boolean) : ['(nenhum)']),
