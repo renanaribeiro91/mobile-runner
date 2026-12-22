@@ -78,6 +78,8 @@ Abaixo, uma linha por plataforma diz como o controle funciona: no navegador o ag
 <!--mac-->
 
 No Mac aparecem também as linhas do iPhone e do Simulador: o automatizador aparece na tela do aparelho enquanto está ligado e, desligado, a tela da sessão fica só para ver.
+
+O automatizador sai do aparelho sozinho cerca de 20 segundos depois que a última sessão que o usa termina; rodar de novo antes disso aproveita o que já está aberto. Desligar a chave tira na hora. Ele só continua enquanto outra sessão no mesmo aparelho precisar dele, ou enquanto o app de um iPhone de verdade falar com o computador por meio dele.
 <!--/mac-->
 
 <!--mac-->
@@ -192,7 +194,7 @@ No Mac, o agente controla também o Simulator do iPhone e o iPhone de verdade.
 - `device_app` instala um `.app` e não limpa dados (o Simulador não tem comando para isso). `device_environment` também muda o tamanho do texto e a barra de status.
 - Localização, permissões, tamanho do texto, barra de status, notificação, endereço e ciclo do app usam o `simctl`. Rede, tamanho da tela e biometria dizem que o Simulador não tem comando para isso.
 - Botão voltar, apps recentes e volume não existem no Simulador (o agente só aperta início).
-- O Runner compila uma vez, sem assinatura, o agente WebDriverAgent (fixado em um pacote npm conferido por SHA-512), guarda-o na pasta de dados do Runner, nunca no checkout do app, abre-o só em loopback com a sessão e o fecha ao parar.
+- O Runner compila uma vez, sem assinatura, o agente WebDriverAgent (fixado em um pacote npm conferido por SHA-512), guarda-o na pasta de dados do Runner, nunca no checkout do app, abre-o só em loopback com a sessão e o fecha cerca de 20 segundos depois que a última sessão naquele aparelho termina.
 - Na primeira vez a compilação leva alguns minutos e `device_capabilities` mostra o estado `preparing`; se passar de 1 minuto, vira `failed` com o motivo e `retry` tenta de novo. Sem Xcode ou com falha de compilação, a sessão roda e as ferramentas dizem o motivo.
 
 **iPhone de verdade**

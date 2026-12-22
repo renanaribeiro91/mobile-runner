@@ -43,6 +43,8 @@ const POLL_MS = 500;
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
 const TAIL_LINES = 40;
 const SESSION_CLOSE_MS = 3000;
+/** How long an agent nobody uses stays on the device: enough for running the session again to take it over, short enough for the phone to be free of it. */
+const PARKED_MS = 20 * 1000;
 const DEVICE_PORT = 8100;
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
 const DEVICE_MJPEG_PORT = 9100;
@@ -116,35 +118,54 @@ async function freePort() {
 const builds = new Map();
 
 /** @typedef {{ port: number, failure?: () => any, close: () => Promise<void> }} Forward */
-/** @typedef {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any, xctestrun: string, forwarded?: Forward, forwardedScreen?: Forward, screenPort: number, relayToken?: string }} Agent */
+/** @typedef {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any, xctestrun: string, forwarded?: Forward, forwardedScreen?: Forward, screenPort: number, relayToken?: string, closeApp?: () => Promise<unknown>, inUse?: () => boolean, parkedMs?: number, timer?: NodeJS.Timeout }} Agent */
 
-/** The agent a finished session left running, one per device: the next session on the same device and build takes it over instead of opening another (about two minutes over Wi-Fi). Still recorded in the child registry, so quitting the Runner ends it. */
+/** The agent a session let go of, one per device: the next session on the same device and build takes it over instead of opening another (about two minutes over Wi-Fi). It closes by itself once nobody uses that device's agent. Still recorded in the child registry, so quitting the Runner ends it. */
 const parked = /** @type {Map<string, Agent>} */ (new Map());
+/** The agents closing now, by device: a new one waits, or the old one's goodbye would close it. */
+const closing = /** @type {Map<string, Promise<void>>} */ (new Map());
 
-async function discard(/** @type {Agent} */ agent) {
-  if (agent.child.pid) await killTree(agent.child.pid).catch(() => {});
+/** The runner app closes before the xcodebuild that hosts it is killed: killed first, the agent can take SpringBoard down with it. */
+async function discard(/** @type {Partial<Agent>} */ agent) {
+  await Promise.race([agent.closeApp?.().catch(() => {}), delay(SESSION_CLOSE_MS, undefined, { ref: false })]);
+  // The end of the process closes its forwards (`watch`).
+  if (agent.child?.pid) { await killTree(agent.child.pid).catch(() => {}); return; }
   await agent.forwarded?.close().catch(() => {}); await agent.forwardedScreen?.close().catch(() => {});
 }
 
-/** Ends every agent left running for the next session. */
-export async function releaseParkedAgents() {
-  const left = [...parked.values()];
-  parked.clear();
-  await Promise.all(left.map(discard));
+function endParked(/** @type {string} */ id) {
+  const agent = parked.get(id);
+  if (!agent) return closing.get(id);
+  parked.delete(id); clearTimeout(agent.timer);
+  const ended = discard(agent).finally(() => { if (closing.get(id) === ended) closing.delete(id); });
+  closing.set(id, ended);
+  return ended;
 }
+
+function park(/** @type {string} */ id, /** @type {Agent} */ agent) {
+  parked.set(id, agent);
+  const look = () => { agent.timer = setTimeout(() => { if (parked.get(id) !== agent) return; if (agent.inUse?.()) look(); else void endParked(id); }, agent.parkedMs ?? PARKED_MS).unref(); };
+  look();
+}
+
+/** Ends now every agent nobody uses, without waiting its time: the person turned the control off. */
+export const releaseIdleAgents = () => Promise.all([...parked].filter(([, agent]) => !agent.inUse?.()).map(([id]) => endParked(id)));
+
+/** Ends every agent left running for the next session. */
+export const releaseParkedAgents = () => Promise.all([...new Set([...parked.keys(), ...closing.keys()])].map(id => endParked(id)));
 
 /**
  * Builds, starts and stops the WebDriverAgent that drives one iOS Simulator, or with `device` one physical iPhone (built signed with the person's team and
- * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session, parked for the next one on the same device and build (`stop({ keep: false })` and `releaseParkedAgents()` end it).
+ * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
- *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number }} deps
+ *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number }} deps
  */
 export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
-  onNotice = () => {}, maxRestarts = MAX_RESTARTS }) {
+  onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
   let restarts = 0;
@@ -247,9 +268,10 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
   /** The agent a previous session on this device left running, only if it is the same build and still answers ready; otherwise it is ended. */
   async function adopt(/** @type {string} */ xctestrun) {
     const id = device?.hardwareUdid ?? udid;
+    await closing.get(id);
     const kept = parked.get(id);
     if (!kept) return undefined;
-    parked.delete(id);
+    parked.delete(id); clearTimeout(kept.timer);
     const status = kept.xctestrun === xctestrun ? await kept.client.status().catch(() => undefined) : undefined;
     if (status?.ready !== true) { await discard(kept); return undefined; }
     ({ forwarded, forwardedScreen, screenPort } = kept);
@@ -330,6 +352,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     return client;
   }
 
+  /** Asks the device to close the runner app the agent left on it. */
+  async function closeApp() {
+    if (deviceSpec) { if (device) await terminateOnDevice?.(`${device.bundleId}.xctrunner`); return; }
+    const program = await tool(xcrun, 'xcrun').catch(() => undefined);
+    if (program) await runLogged(program, ['simctl', 'terminate', udid, RUNNER_BUNDLE_ID], { env, timeoutMs: 15000, spawnImpl }).done;
+  }
+
   function begin() {
     phase = 'building';
     const since = now();
@@ -401,7 +430,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       const { scale, w, h } = await client.screen();
       return { url: `http://${LOOPBACK}:${screenPort}`, size: { width: Math.round(w * scale), height: Math.round(h * scale) } };
     },
-    /** Ends this session's WDA session and keeps the agent running for the next session on the device (`keep: false` ends the agent and the runner app it left on the device); the build stays cached. The session and the runner app close before the xcodebuild that hosts them is killed: killed under a live session, the agent takes SpringBoard down with it. */
+    /** Ends this session's WDA session and leaves the agent for the next session on the device for a short while (`keep: false` ends it now); the build stays cached. */
     async stop({ keep = true } = {}) {
       stopped = true;
       const current = running;
@@ -410,19 +439,16 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       if (current && keep) {
         // Only the WDA session ends: the runner app and its xcodebuild stay up for the next session, so nothing here can take SpringBoard down.
         const id = device?.hardwareUdid ?? udid, old = parked.get(id);
-        parked.set(id, current);
         forwarded = undefined; forwardedScreen = undefined;
-        void current.done.then(() => { if (parked.get(id) === current) parked.delete(id); });
-        if (old && old !== current) await discard(old);
+        if (old) { parked.delete(id); clearTimeout(old.timer); }
+        park(id, Object.assign(current, { closeApp, inUse, parkedMs }));
+        void current.done.then(() => { if (parked.get(id) === current) { parked.delete(id); clearTimeout(current.timer); } });
+        // Both share the runner app: only the old one's process goes.
+        if (old && old !== current) await discard({ ...old, closeApp: undefined });
         return;
       }
-      if (deviceSpec) { if (device) await terminateOnDevice?.(`${device.bundleId}.xctrunner`).catch(() => {}); }
-      else {
-        const program = await tool(xcrun, 'xcrun').catch(() => undefined);
-        if (program) await runLogged(program, ['simctl', 'terminate', udid, RUNNER_BUNDLE_ID], { env, timeoutMs: 15000, spawnImpl }).done;
-      }
-      if (current?.child.pid) await killTree(current.child.pid).catch(() => {});
-      await forwarded?.close().catch(() => {}); forwarded = undefined; await forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
+      await discard({ child: current?.child, forwarded, forwardedScreen, closeApp });
+      forwarded = undefined; forwardedScreen = undefined;
     },
   };
 }

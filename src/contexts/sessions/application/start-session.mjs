@@ -1835,6 +1835,8 @@ export function createSessionCoordinator({
   return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, closeDeviceOutside, restartDevice: restartDeviceOfSession, deviceWindow, startOver, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
     /** Hears the app's WebView page attach and drop (it restarts); returns the way to stop listening. */
     watchPage(id, watcher) { const entry = sessions.get(id); if (!entry) return () => {}; (entry.pageWatchers ??= new Set()).add(watcher); return () => entry.pageWatchers.delete(watcher); },
+    /** Every session this Runner holds, as last saved. */
+    states: () => [...sessions.values()].flatMap(entry => entry.state ? [entry.state] : []),
     get(id) {
       const entry = sessions.get(id);
       return entry?.state && { ...entry.state, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}), ...(entry.remoteProxies?.length ? { remoteRequests: remoteRequests(entry) } : {}) };

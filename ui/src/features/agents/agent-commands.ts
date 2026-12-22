@@ -34,7 +34,7 @@ export const controlStates = {
 export const platformControl: Record<'web' | Platform, { name: string; text: string }> = {
   web: { name: 'Navegador', text: 'No navegador, o agente controla a página pela própria janela da sessão, sem automatizador e sem chave.' },
   android: { name: 'Android', text: 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.' },
-  ios: { name: 'iPhone e Simulador', text: 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.' },
+  ios: { name: 'iPhone e Simulador', text: 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina.' },
 };
 
 /** Why the control the person or the agent switched on is not working now; empty while it works, prepares or is off. */

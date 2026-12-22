@@ -65,7 +65,7 @@ import { createTouchInjector } from './contexts/devices/infrastructure/android/t
 import { createCdpPage } from './contexts/devices/infrastructure/web/cdp-page.mjs';
 import { createIosNative, iosKeyRefusal, withNativeGestures } from './contexts/devices/infrastructure/ios/ios-native.mjs';
 import { createSimctlOps } from './contexts/devices/infrastructure/ios/ops-simctl.mjs';
-import { createWdaManager, releaseParkedAgents } from './contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { createWdaManager, releaseIdleAgents, releaseParkedAgents } from './contexts/devices/infrastructure/ios/wda-manager.mjs';
 import { recordAutomation } from './contexts/devices/infrastructure/device-evidence.mjs';
 import { chooseTeam, signingTeams } from './contexts/devices/infrastructure/ios/signing-team.mjs';
 import { createPortForward } from './contexts/devices/infrastructure/ios/usbmux-forward.mjs';
@@ -249,7 +249,7 @@ function controlOf(sessionId, by = 'person', start = true) {
   }
   return controls.of(sessionId);
 }
-const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: sessionId => controls.drop(sessionId, { keepRefs: true }), inUse: sessionId => coordinator.get(sessionId)?.platform === 'android' && wantedScreens.has(sessionId),
+const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => coordinator.get(sessionId)?.platform === 'android' && wantedScreens.has(sessionId),
   warm: sessionId => { const live = coordinator.get(sessionId); if (live) warmControl(sessionId, live.platform, live.device?.id); } });
 async function agentControl(sessionId) {
   assertControllable(sessionId);
@@ -320,8 +320,13 @@ function iosSimulatorAdapters(sessionId, device, appId) {
 }
 // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
 const controlNotices = sessionId => (severity, code, message) => void noticeInSession(sessionId, code, message, severity);
-const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId) });
-const physicalWda = (sessionId, device) => remember(sessionId, createWdaManager({ udid: device, onNotice: controlNotices(sessionId), device: async () => {
+/** The sessions whose app reaches this Mac through the agent on the iPhone. */
+const tunnels = new Set();
+/** Whether some session still needs the agent of this device: its control is on, its app's route goes through it, or it is opening there (or on a device not known yet) and may ask for it at once. */
+const agentInUse = device => coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
+  && (engaged.has(session.id) || tunnels.has(session.id) || session.state === 'READY' || session.state === 'STARTING'));
+const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
+const physicalWda = (sessionId, device) => remember(sessionId, createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId), device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
@@ -346,6 +351,7 @@ const remember = (sessionId, wda) => { sessionWda.set(sessionId, wda); return wd
 async function openIosReverse(sessionId, device, { onState = () => {} } = {}) {
   if (!sessionWda.has(sessionId)) warmControl(sessionId, 'ios', device);
   const { open } = await sessionWda.get(sessionId).relay();
+  tunnels.add(sessionId);
   // The control may replace the agent later (switch on, retry): the secret is always that of the session's agent now. A tunnel that falls asks for the agent
   // again (a no-op while it runs), so an agent that ended is opened anew and the tunnel comes back by itself.
   return createIosReverse({ open, token: () => sessionWda.get(sessionId)?.relayToken() ?? '',
@@ -510,7 +516,7 @@ const estimateCache = groups => {
 const emitSession = payload => {
   estimates.clear();
   if (payload?.state === 'STOPPED') void cleanAutomatically();
-  if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void releasePrepared(payload.id)?.catch(() => {}); sessionWda.delete(payload.id); engaged.delete(payload.id); agentChoice.delete(payload.id); mirrors.delete(payload.id); origins.delete(payload.id); }
+  if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void releasePrepared(payload.id)?.catch(() => {}); sessionWda.delete(payload.id); tunnels.delete(payload.id); engaged.delete(payload.id); agentChoice.delete(payload.id); mirrors.delete(payload.id); origins.delete(payload.id); }
   if (payload?.state && !CONTROL_STATES.has(payload.state)) { wantedScreens.delete(payload.id); stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };

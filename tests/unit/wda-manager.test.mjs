@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { SCREEN_SETTINGS, announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseParkedAgents } from '../../src/contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { SCREEN_SETTINGS, announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseIdleAgents, releaseParkedAgents } from '../../src/contexts/devices/infrastructure/ios/wda-manager.mjs';
 import { createWdaClient } from '../../src/contexts/devices/infrastructure/ios/wda-client.mjs';
 import { createControlRegistry } from '../../src/contexts/devices/application/device-controls.mjs';
 
@@ -239,6 +239,53 @@ test('a segunda sessão no mesmo aparelho e build assume o agente que ficou vivo
   assert.equal(Number(await read(tc.pidFile)), pid);
   await second.stop({ keep: false });
   assert.ok(await until(() => !alive(pid)));
+});
+
+test('ninguém mais usando o aparelho: o automatizador sai sozinho, fechando o app dele antes do processo', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make({ parkedMs: 50, inUse: () => false });
+  await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  await manager.stop();
+  assert.ok(await until(() => !alive(pid)), 'saiu sem o Runner fechar');
+  assert.match(await read(tc.xcrunLog), /simctl terminate UDID-1 com\.facebook\.WebDriverAgentRunner\.xctrunner alive=yes/);
+});
+
+test('outra sessão ainda usa o automatizador do aparelho: ele fica, e sai quando ela também termina', async t => {
+  const tc = await toolchain(t);
+  let used = true, looks = 0;
+  const manager = tc.make({ parkedMs: 50, inUse: () => { looks++; return used; } });
+  await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  await manager.stop();
+  assert.ok(await until(() => looks >= 3));
+  await releaseIdleAgents();
+  assert.ok(alive(pid), 'desligar a chave de uma sessão não tira o automatizador da outra');
+  used = false;
+  assert.ok(await until(() => !alive(pid)));
+});
+
+test('desligar a chave tira o automatizador na hora, sem esperar o prazo', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make({ inUse: () => false });
+  await manager.ready();
+  const pid = Number(await read(tc.pidFile));
+  await manager.stop();
+  await releaseIdleAgents();
+  assert.ok(await until(() => !alive(pid), 5000));
+});
+
+test('sessão que abre enquanto o automatizador anterior fecha espera ele sair e abre o seu', async t => {
+  const tc = await toolchain(t);
+  const first = tc.make({ inUse: () => false }); await first.ready();
+  const pid = Number(await read(tc.pidFile));
+  await first.stop();
+  void releaseIdleAgents();
+  const second = tc.make(); t.after(() => second.stop());
+  await second.ready();
+  assert.ok(!alive(pid));
+  assert.equal(await launchesOf(tc), 2);
+  assert.ok(alive(Number(await read(tc.pidFile))));
 });
 
 test('o agente que ficou vivo e não responde mais é derrubado, e a sessão abre um novo', async t => {
