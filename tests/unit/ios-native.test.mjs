@@ -262,3 +262,28 @@ test('digitar no campo: toca só quando o teclado não está nele, e texto que n
   wda.state.fieldStuck = true;
   await assert.rejects(control.send('type', { ref, text: 'ghi' }), { code: 'TYPE_NO_EFFECT' });
 });
+
+test('notificação sobre o app: o toque do agente no topo espera ela sair e nunca a abre; embaixo toca na hora; a pessoa toca quando quiser', async t => {
+  const { control, wda } = await device(t, { deps: { appId: 'com.apple.mobilesafari' } });
+  const taps = () => wda.state.calls.filter(call => call.path === '/wda/tap').length;
+  wda.state.banner = 3;
+  assert.equal((await control.send('tap', { at: { x: 600, y: 300 } })).ok, true);
+  assert.deepEqual([wda.state.banner < 1, taps()], [true, 1]);
+  wda.state.banner = 1000;
+  await assert.rejects(control.send('tap', { at: { x: 600, y: 300 } }), { code: 'NOTIFICATION_OVER_APP' });
+  assert.equal(taps(), 1);
+  await control.send('tap', { at: { x: 600, y: 1800 } });
+  await control.send('tap', { at: { x: 600, y: 300 } }, { by: 'person' });
+  assert.equal(taps(), 3);
+});
+
+test('o texto que não entrou na primeira é digitado de novo, uma vez só; a notificação que não sai é dispensada', async t => {
+  const { control, wda } = await device(t, { source: 'source-safari-typing.json', deps: { appId: 'com.apple.mobilesafari' } });
+  const ref = refOf((await control.observe()).text, 'textbox', 'Endereço');
+  wda.state.fieldStuck = 1;
+  assert.equal((await control.send('type', { ref, text: 'abc' })).confirmado, undefined);
+  assert.equal(wda.state.fieldValue, 'abc');
+  Object.assign(wda.state, { banner: 1000, bannerStays: true });
+  assert.equal((await control.send('tap', { at: { x: 600, y: 300 } })).ok, true);
+  assert.deepEqual(finger(wda.state.calls.findLast(call => call.path === '/actions')).map(([, y]) => y), [80.4, 0]);
+});

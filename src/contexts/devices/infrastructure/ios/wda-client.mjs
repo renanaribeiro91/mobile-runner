@@ -120,6 +120,8 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     /** WDA's own settings, such as the live screen's quality and frame rate. */
     async settings(/** @type {Record<string, unknown>} */ values) { await inSession('POST', '/appium/settings', { settings: values }); told = { ...told, ...values }; },
     pressButton: (/** @type {string} */ name) => inSession('POST', '/wda/pressButton', { name }),
+    /** The app at the top of the screen, whatever the agent was told to prefer (asked outside the session): a notification banner answers as the system, not as the app under it. */
+    appOnTop: async () => String((await call('GET', '/wda/activeAppInfo'))?.bundleId ?? ''),
     /** The field that has the keyboard, with its place in points; null when none has. */
     async activeField() { const id = await activeId(); return id ? { id, rect: await inSession('GET', `/element/${id}/rect`) } : null; },
     /** What the field shows, to compare only: a password comes as dots and is never told. */

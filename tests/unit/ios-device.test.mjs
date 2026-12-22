@@ -88,3 +88,15 @@ test('depois do Mirroring, o agente do aparelho é tentado de novo e a sessão v
   holder.failure = undefined; holder.state = 'ready';
   assert.equal(device.mode(), 'wda');
 });
+
+test('no iPhone físico o toque do agente também espera a notificação sair e sabe recolher o teclado', async () => {
+  const { calls, pair, control } = setup();
+  assert.equal(pair.native.clearOfBanner, undefined);
+  const native = { ...noteAs(calls, 'wda'), state: () => 'ready', clearOfBanner: async () => { calls.push('espera'); }, dismissKeyboard: async () => { calls.push('teclado'); } };
+  const real = createIosDevice({ wda: { failure: () => undefined }, native, mirroring: {}, ops: OPS });
+  const agent = createDeviceControl({ native: real.native, platform: 'ios' });
+  await agent.send('tap', { at: { x: 1, y: 1 }, check: false });
+  await real.native.dismissKeyboard();
+  assert.deepEqual(calls, ['espera', 'wda.tap', 'teclado']);
+  assert.equal(control.capabilities().ops.clearOfBanner, undefined);
+});

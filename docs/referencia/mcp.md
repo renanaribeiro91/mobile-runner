@@ -110,7 +110,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
 | `device_capabilities` | Diz o que o agente pode fazer no aparelho e o que está limitado, com o motivo. |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. |
-| `device_act` | Toca, digita, rola, desliza e abre endereços. No iPhone, digitar confere se o campo mudou e responde `TYPE_NO_EFFECT` quando o texto não entrou. Rolar nunca aciona os gestos das bordas da tela. |
+| `device_act` | Toca, digita, rola, desliza e abre endereços. No iPhone, digitar confere se o campo mudou e tenta de novo uma vez antes de responder `TYPE_NO_EFFECT`. Com uma notificação sobre o topo do app, o toque ali espera ela sair ou a dispensa, sem abri-la. Rolar nunca aciona os gestos das bordas da tela. |
 | `device_wait` | Espera um texto, um elemento ou uma página aparecer ou sumir. `gone` só responde que sumiu com a tela do app lida por inteiro; senão, devolve `TIMEOUT` com o motivo. |
 | `device_app` | Abre, fecha, instala, desinstala e limpa dados do app. Apagar pede aprovação. |
 | `device_environment` | Muda rede, localização, permissões, tema, tamanho de fonte e outros do aparelho ou da página. |

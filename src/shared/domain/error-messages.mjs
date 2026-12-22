@@ -126,6 +126,7 @@ export const errorMessages = {
   APP_CLOSED_ON_DEVICE: "O app foi fechado no aparelho. A sessão continua ativa: abra o app de novo no aparelho para voltar a ver o console e a rede dele.",
   DEVICE_DISCONNECTED: "O aparelho não está mais conectado a este computador. A sessão continua ativa: reconecte o aparelho, ou ligue o emulador, e abra o app.",
   APP_OPEN_AGAIN: "O app voltou a abrir no aparelho.",
+  NOTIFICATION_OVER_APP: "Uma notificação está cobrindo o topo do app e não saiu sozinha. Nada foi tocado. Dispense a notificação no aparelho ou espere ela sair e tente de novo.",
   TYPE_NO_EFFECT: "O texto foi enviado, mas o campo não mudou. Confira se o campo está liberado, se já está cheio e se é ele que está com o teclado.",
   TARGET_COVERED: "O elemento está coberto pelo teclado ou fora da tela, e o Runner não conseguiu liberá-lo. Nada foi tocado. Role até o elemento ou feche o teclado e leia a tela de novo.",
   APP_PAGE_STOPPED: "A página do app parou: o app continua aberto no aparelho, mas a tela dele não responde. Recarregue o app; se continuar parada, abra o app de novo. A sessão continua ativa e o console e a rede voltam sozinhos.",

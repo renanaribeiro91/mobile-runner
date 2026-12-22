@@ -52,6 +52,7 @@ const agentMessages = {
   STALE_REF: 'Esse elemento não está mais na tela. Observe a tela de novo com device_observe e use as referências novas.',
   DEVICE_OPERATION_FAILED: 'O aparelho ou o navegador recusou a mudança. Veja o motivo, confira com device_capabilities se esta operação existe aqui e tente de novo.',
   WEB_COMMAND_DENIED: 'O Runner recusou um comando do navegador que não está na lista permitida. Use as ações de device_act.',
+  NOTIFICATION_OVER_APP: 'Uma notificação está cobrindo o topo do app e não saiu sozinha. Nada foi tocado. Espere ela sair e tente de novo.',
   TYPE_NO_EFFECT: 'O texto foi enviado, mas o campo não mudou. Leia a tela com device_observe: o campo pode estar bloqueado, já estar cheio ou não ser o que está com o teclado.',
   TARGET_COVERED: 'O elemento está coberto pelo teclado ou fora da tela, e o Runner não conseguiu liberá-lo. Nada foi tocado. Role até o elemento (device_act scroll) ou feche o teclado e leia a tela de novo com device_observe.',
   OPERATION_UNSUPPORTED: 'Esta operação não existe neste aparelho ou navegador. Use device_capabilities para saber o que funciona.',

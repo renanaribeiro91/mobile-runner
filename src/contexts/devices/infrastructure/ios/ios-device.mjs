@@ -1,6 +1,9 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 
+/** What the control asks of the device around a touch, besides the operations a person can ask for. */
+const HELPERS = ['dismissKeyboard', 'clearOfBanner'];
+
 /** What stops the agent of the phone from being signed or trusted: only these send the session to the iPhone Mirroring. A locked phone or a cable out is the same for both ways, so it is reported, not worked around. */
 export const FALLBACK_CODES = new Set(['WDA_NO_SIGNING_TEAM', 'WDA_SIGNING_FAILED', 'WDA_BUILD_FAILED', 'IOS_DEVELOPER_APP_UNTRUSTED']);
 /** How long a session on the Mirroring waits before asking the agent of the phone to start again (a signing or trust problem the person has fixed meanwhile). */
@@ -50,7 +53,7 @@ export function createIosDevice({ wda, native, web, mirroring, ops, now = Date.n
     get unsupported() { return active().unsupported; },
     get degraded() { return active().degraded; },
   };
-  for (const op of ops) Object.defineProperty(device, op, { enumerable: true, get: () => typeof active()[op] === 'function' ? delegate(op) : undefined });
+  for (const op of [...ops, ...HELPERS]) Object.defineProperty(device, op, { enumerable: true, get: () => typeof active()[op] === 'function' ? delegate(op) : undefined });
 
   if (!web) return { native: device, web: undefined };
   /** @type {Record<string, any>} */

@@ -4,22 +4,13 @@ import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { createApprovals } from '../../../shared/domain/approvals.mjs';
 import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
-import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl, namedNodes, whereabouts } from '../domain/device-tree.mjs';
+import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
+import { namedNodes, whereabouts } from '../domain/named-nodes.mjs';
+import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TOUCHES } from './device-control.constants.mjs';
 
 /** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
 export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
 const CHANGING = new Set(OPS.filter(op => !['observe', 'screenshot'].includes(op)));
-// Typed text often lives where the tree cannot read it (closed shadow roots, secure fields): an unchanged tree does not prove nothing happened.
-const TEXT_OPS = new Set(['type', 'clear']);
-const SESSION_SOURCES = { web: 'web', native: 'native', ocr: 'native' };
-const MAX_SCROLLS = 30;
-const OFFERED = 10;
-const SIGNATURE_SCOPE = { scope: 'viewport' };
-// A touch lands at the centre of its element: when the on-screen keyboard is drawn over that point the touch would press a key instead.
-const TOUCHES = new Set(['tap', 'long_press', 'type', 'clear']);
-const KEYBOARD_SETTLE_MS = 500;
-const FIRST_LOOK_MS = 100;
-const INERT_ROLES = new Set(['img', 'heading', 'text']);
 const centreOf = (/** @type {{ x: number, y: number, w: number, h: number }} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 const within = (/** @type {{ x: number, y: number }} */ point, /** @type {{ x: number, y: number, w: number, h: number }} */ rect) => point.x >= rect.x && point.x <= rect.x + rect.w && point.y >= rect.y && point.y <= rect.y + rect.h;
 const keyboardOf = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => node.role === 'keyboard' && node.rect);
@@ -272,6 +263,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         const before = view.seen ?? (watch || reach ? await glance().catch(() => undefined) : undefined);
         let extra = {}, unconfirmed = false;
         const target = reach ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
+        if (by !== 'person' && TOUCHES.has(op)) await native?.clearOfBanner?.(target, args);
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
         else unconfirmed = (await adapter[op](target, { ...args, toEntry }))?.confirmado === false;
         const after = watch && before && await glance().catch(() => undefined);
@@ -327,13 +319,20 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
       const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
         (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous, previousLook, last = '', pause = 0, unseen;
+      let previous, previousLook, last = '', pause = 0, unseen, failures = 0;
       const late = Symbol('late');
       for (;;) {
         // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
         let timer;
-        const seen = await Promise.race([glance(), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
+        const seen = await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
         if (seen === late) return { ok: false, motivo: 'TIMEOUT', resumo: last, ...(unseen ? { naoLido: unseen } : {}) };
+        // One lost reading is not the answer: it is read again, and only a control that keeps failing is told.
+        if (seen.error) {
+          if (++failures >= LOST_READINGS || now() >= limit) throw seen.error;
+          await sleep(Math.min(intervalMs, Math.max(0, limit - now())));
+          continue;
+        }
+        failures = 0;
         unseen = want.gone ? unread(seen) : undefined;
         const found = selective ? find(seen.nodes) : undefined;
         const matched = !selective || (want.gone ? !found && !unseen : Boolean(found));

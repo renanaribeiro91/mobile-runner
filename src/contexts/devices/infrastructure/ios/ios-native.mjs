@@ -4,24 +4,10 @@ import { glidePoints } from '../../domain/device-tree.mjs';
 import { createFusedObserver } from '../fused-observation.mjs';
 import { parseWdaSource, toPoints } from '../../domain/wda-tree.mjs';
 import { problemState } from '../../domain/device-states.mjs';
+import { createBannerGuard } from './ios-banner.mjs';
+import { createIosTyping } from './ios-typing.mjs';
+import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, EDGE, EDGE_RISE, FINGER, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
 
-const KEYBOARD_MS = 400;
-const LONG_PRESS_S = 1;
-const DRAG_HOLD_MS = 600;
-const DRAG_MOVE_MS = 400;
-const SWIPE_MS = 220;
-// The bottom edge of an iPhone: a finger that starts here and rises is the system's Home gesture, which the automation cannot inject, so it is the Home button.
-const EDGE = 0.05;
-const EDGE_RISE = 0.15;
-const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
-const NO_BUTTON = {
-  back: 'O iOS não tem botão Voltar: toque no botão Voltar que o app mostra na tela.',
-  apps: 'O iOS não tem uma tecla de apps recentes que o Runner consiga apertar.',
-  volumeup: 'O Simulador do iOS não tem botões de volume: o WebDriverAgent só aperta início.',
-  volumedown: 'O Simulador do iOS não tem botões de volume: o WebDriverAgent só aperta início.',
-  tab: 'A tecla Tab só existe com teclado de hardware, e o Simulador do iOS usa o do software.',
-};
-const ALERT_BUTTON = 'SystemAlertButton';
 /** The system alert is not in the app's tree: it is placed in the middle of the screen with its buttons stacked, and a button is pressed by its name (see `tap`). */
 function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /** @type {{ w: number, h: number }} */ screen) {
   const box = { x: Math.round(screen.w * 0.15), y: Math.round(screen.h * 0.35), w: Math.round(screen.w * 0.7), h: Math.round(screen.h * 0.3) };
@@ -29,7 +15,6 @@ function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /**
   const buttons = alert.buttons.map((name, at) => ({ role: 'button', name, rect: { x: box.x, y: top + at * row, w: box.w, h: row }, source: 'native', state: { system: true, dialog: true }, actions: ['tap'], cls: ALERT_BUTTON, children: [] }));
   return { role: 'dialog', name: alert.text || 'Alerta do sistema', rect: box, source: 'native', state: {}, actions: [], cls: 'SystemAlert', children: buttons };
 }
-const TYPED_KEYS = { enter: '\n', delete: '\b' };
 /** The refusal for a key the iPhone does not have (null when it has it): the Back button, for one. Raised without opening the automator. @param {string} key @param {boolean} physical */
 export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (key === 'volumeup' || key === 'volumedown')) || Object.hasOwn(TYPED_KEYS, key) ? null
   : new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_BUTTON[/** @type {keyof typeof NO_BUTTON} */ (key)] ?? 'O iOS só aperta início, enter e apagar.' });
@@ -104,14 +89,9 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     await client.gesture([{ ...pt({ x: path.x, y: path.y }, scale), t: 0 }, { ...pt({ x: path.x2, y: path.y2 }, scale), t: args.durationMs ?? SWIPE_MS }]);
   }
 
-  async function focus(/** @type {any} */ client, /** @type {any} */ entry) {
-    if (!entry) return;
-    const { x, y } = pt(centerOf(entry), await scaleOf(client));
-    const { rect } = await client.activeField().catch(() => null) ?? {};
-    if (rect && x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) return;
-    await client.tap(x, y);
-    await sleep(KEYBOARD_MS);
-  }
+  const placeOf = async (/** @type {any} */ client, /** @type {any} */ entry, /** @type {any} */ args = {}) => pt(await pointOf(client, entry, args), await scaleOf(client));
+  const typing = createIosTyping({ placeOf, sleep });
+  const banner = createBannerGuard({ appId, placeOf, sleep, screenOf: async client => screenInfo ?? await geometry(client) });
 
   const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, covered: async () => wda.state() === 'ready' && Boolean(await readAlert(await wda.ready())), unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
 
@@ -135,24 +115,14 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
       const { x, y } = pt(await pointOf(client, entry, args), await scaleOf(client));
       await client.touchAndHold(x, y, (args.durationMs ?? LONG_PRESS_S * 1000) / 1000);
     },
-    async dismissKeyboard() { await (await wda.ready()).dismissKeyboard(); },
-    async type(/** @type {any} */ entry, /** @type {any} */ args) {
-      const client = await wda.ready();
-      await focus(client, entry);
-      const field = await client.activeField().catch(() => null);
-      const before = field ? await client.fieldValue(field.id).catch(() => undefined) : undefined;
-      await client.keys(args.text);
-      if (before === undefined || !args.text) return { confirmado: false };
-      let after = await client.fieldValue(field.id).catch(() => undefined);
-      if (after === before) { await sleep(KEYBOARD_MS); after = await client.fieldValue(field.id).catch(() => undefined); }
-      if (after === before) throw new RunnerError('TYPE_NO_EFFECT');
-      return after === undefined ? { confirmado: false } : undefined;
+    async clearOfBanner(/** @type {any} */ entry, /** @type {any} */ args) {
+      if (appId && (entry || args.at)) await banner.clear(await agent(), entry, args);
     },
+    async dismissKeyboard() { await (await wda.ready()).dismissKeyboard(); },
+    type: async (/** @type {any} */ entry, /** @type {any} */ args) => typing.type(await wda.ready(), entry, args),
     async clear(/** @type {any} */ entry) {
       if (!entry) throw new RunnerError('ARGUMENT_INVALID');
-      const client = await wda.ready();
-      await focus(client, entry);
-      await client.clearActive();
+      await typing.clear(await wda.ready(), entry);
     },
     scroll: (/** @type {any} */ entry, /** @type {any} */ args) => glide(entry, args, FINGER[/** @type {keyof typeof FINGER} */ (args.direction)]),
     async swipe(/** @type {any} */ entry, /** @type {any} */ args) {

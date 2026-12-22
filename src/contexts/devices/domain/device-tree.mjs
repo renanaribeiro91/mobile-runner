@@ -2,6 +2,8 @@
 // Unified screen tree: the shape every adapter returns, the stable refs the agent acts on, the limits that keep it small and the
 // short texts that describe an action. Pure: no IO, no clock.
 
+import { plainText } from '../../../shared/text/plain-text.mjs';
+
 export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000, pastRefs: 500 };
 const CONTENT_BAND = [0.06, 0.92];
 const SYSTEM_EDGE = 0.06;
@@ -11,7 +13,7 @@ const FLAGS = ['disabled', 'focused', 'checked', 'selected', 'secure', 'system',
 
 /** @param {string} text @param {number} max */
 const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
-const center = (/** @type {any} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+export const center = (/** @type {any} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 
 /**
  * One adapter node, cleaned: strings clipped, values of secure fields dropped, rect rounded.
@@ -131,47 +133,11 @@ export function pruneTree(raw, { maxNodes = LIMITS.maxNodes } = {}) {
   return { nodes: capNodes(limited, Math.min(Math.max(maxNodes, 1), LIMITS.maxNodesCeiling), tally), omitted: tally.omitted };
 }
 
-/** Text as people compare it: accents, case and spacing do not count. */
-const plain = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
-
 /** Nodes whose name or value contains the text (any case, with or without accents) and, when asked, with that role. @param {any[]} nodes @param {{ text?: string, role?: string }} query */
 export function filterNodes(nodes, { text, role }) {
-  const needle = plain(text);
+  const needle = plainText(text);
   return flatten(nodes).filter(node => !node.note && (!role || node.role === role) &&
-    (!needle || plain(node.name).includes(needle) || plain(node.value).includes(needle))).map(node => ({ ...node, children: [] }));
-}
-
-/**
- * The elements a name means, best meaning first: that exact name on something that can be acted on, inside something that can, or anywhere; else the ones that contain it, in the same order.
- * Only the first meaning that has any is returned, and an open dialog that has one answers alone. More than one means the name is not enough.
- * @param {any[]} nodes @param {string} text @returns {any[]}
- */
-export function namedNodes(nodes, text) {
-  const needle = plain(text);
-  /** @type {{ node: any, exact: boolean, acts: boolean, inside: boolean, dialog: boolean }[]} */
-  const found = [];
-  const walk = (/** @type {any[]} */ list, /** @type {boolean} */ inside, /** @type {boolean} */ dialog) => {
-    for (const node of list) {
-      const acts = Boolean(node.actions?.length), within = dialog || node.role === 'dialog';
-      const names = [plain(node.name), plain(node.value)];
-      if (node.ref && !node.note && names.some(name => name.includes(needle))) found.push({ node, exact: names.includes(needle), acts, inside, dialog: within });
-      walk(node.children ?? [], inside || acts, within);
-    }
-  };
-  walk(nodes, false, false);
-  const open = found.filter(item => item.dialog);
-  const pool = open.length ? open : found;
-  const meanings = [true, false].flatMap(exact => [pool.filter(item => item.exact === exact && item.acts), pool.filter(item => item.exact === exact && item.inside), pool.filter(item => item.exact === exact)]);
-  return (meanings.find(items => items.length) ?? []).map(item => item.node);
-}
-
-/** What tells apart elements that share a name: the nearest other text and the place. @param {any} node @param {any[]} nodes */
-export function whereabouts(node, nodes) {
-  const at = center(node.rect);
-  const away = (/** @type {any} */ other) => Math.hypot(center(other.rect).x - at.x, center(other.rect).y - at.y);
-  const inside = new Set(flatten(node.children ?? []));
-  const [near] = flatten(nodes).filter(other => other.name && other.name !== node.name && other.rect && !inside.has(other) && !flatten(other.children ?? []).includes(node)).sort((a, b) => away(a) - away(b));
-  return `${near ? `perto de "${near.name}", ` : ''}em ${Math.round(at.x)},${Math.round(at.y)}`;
+    (!needle || plainText(node.name).includes(needle) || plainText(node.value).includes(needle))).map(node => ({ ...node, children: [] }));
 }
 
 /** @param {any[]} nodes @param {string} ref */

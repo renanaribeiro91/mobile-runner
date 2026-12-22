@@ -10,7 +10,7 @@ const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/wda/${name}`
  */
 export async function fakeWda({ source = 'source-settings.json', screen = 'screen.json', active = 'active-app.json', buttons = ['action', 'home'] } = {}) {
   const state = { source: fixture(source), screen: fixture(screen), active: fixture(active), calls: /** @type {any[]} */ ([]), alert: /** @type {{ text: string, buttons: string[] } | null} */ (null), alertCalls: /** @type {string[]} */ ([]), sessions: 0, forget: false,
-    fieldRect: { x: 0, y: 0, width: 0, height: 0 }, fieldValue: '', fieldStuck: false,
+    banner: 0, bannerStays: false, fieldRect: { x: 0, y: 0, width: 0, height: 0 }, fieldValue: '', fieldStuck: 0,
     forgetSession() { state.forget = true; } };
   const server = http.createServer((request, response) => {
     let raw = '';
@@ -22,7 +22,7 @@ export async function fakeWda({ source = 'source-settings.json', screen = 'scree
       if (request.method === 'GET' && pathname === '/status') return reply(fixture('status.json').value);
       if (request.method === 'GET' && pathname === '/screenshot') return reply(Buffer.from('png-de-prova').toString('base64'));
       if (request.method === 'GET' && pathname === '/wda/screen') return reply(state.screen.value);
-      if (request.method === 'GET' && pathname === '/wda/activeAppInfo') return reply(state.active.value);
+      if (request.method === 'GET' && pathname === '/wda/activeAppInfo') return reply(state.banner-- > 0 ? { bundleId: 'com.apple.springboard', name: '' } : state.active.value);
       if (request.method === 'GET' && pathname === '/source' && search === '?format=json') return reply(state.source.value);
       if (request.method === 'POST' && pathname === '/session') { state.sessions++; return reply({ sessionId: `S${state.sessions}`, capabilities: {} }); }
       const inSession = /^\/session\/(S\d+)(\/.*)$/.exec(pathname);
@@ -36,9 +36,10 @@ export async function fakeWda({ source = 'source-settings.json', screen = 'scree
         if (inSession[2] === '/source') return reply(state.source.value);
         if (inSession[2] === '/wda/activeAppInfo') return reply(state.active.value);
         state.calls.push({ method: request.method, path: inSession[2], body });
+        if (state.bannerStays && inSession[2] === '/actions') state.banner = 0;
         if (inSession[2] === '/element/F1/rect') return reply(state.fieldRect);
         if (inSession[2] === '/element/F1/attribute/value') return reply(state.fieldValue);
-        if (inSession[2] === '/wda/keys' && !state.fieldStuck) state.fieldValue += body.value.join('');
+        if (inSession[2] === '/wda/keys' && (state.fieldStuck === true || state.fieldStuck-- > 0) === false) state.fieldValue += body.value.join('');
         if (inSession[2] === '/element/active') return reply({ ELEMENT: 'F1', 'element-6066-11e4-a52e-4f735466cecf': 'F1' });
         if (inSession[2] === '/wda/pressButton' && !buttons.includes(body?.name)) return reply({ error: 'unknown error', message: `The button '${body?.name}' is not supported. The device under test only supports the following buttons: (${buttons.join(', ')})` }, 500);
         return reply(null);

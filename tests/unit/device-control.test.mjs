@@ -554,3 +554,13 @@ test('o nome escolhe o que se pode tocar, dentro do diálogo aberto primeiro, se
   const tie = await touched('Editar');
   assert.deepEqual([tie.ask, tie.options.map(option => option.name)], ['AMBIGUOUS', ['button "Editar" (perto de "Casa", em 50,70)', 'button "Editar" (perto de "Trabalho", em 50,470)']]);
 });
+
+test('esperar: uma leitura perdida não encerra a espera; o controle que segue falhando é dito', async () => {
+  let t = 0, broken = 2;
+  const web = fakeAdapter(login), read = web.observe;
+  web.observe = async () => { if (broken-- > 0) throw Object.assign(new Error(), { code: 'WDA_UNAVAILABLE' }); return read(); };
+  const control = createDeviceControl({ web, now: () => t, sleep: async ms => { t += ms; } });
+  assert.equal((await control.wait({ for: { text: 'Entrar' } })).ok, true);
+  broken = 1000;
+  await assert.rejects(control.wait({ for: { text: 'Entrar' } }), { code: 'WDA_UNAVAILABLE' });
+});
