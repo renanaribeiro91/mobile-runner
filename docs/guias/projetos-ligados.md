@@ -117,7 +117,7 @@ Com **Seu código** escolhido, o `loja-host` recebe `MFE_CARRINHO_URL=http://loc
 
 ### Exemplo completo
 
-O host e o remote com `provides` e `requires`, passo a passo, estão no caso 3 de [Exemplos de projetos](exemplos-de-projetos.md).
+O host e o remote com `provides` e `requires`, passo a passo, estão no caso 5 de [Exemplos de projetos](exemplos-de-projetos.md).
 
 ## Antes de começar
 
@@ -220,6 +220,6 @@ O Runner só inicia sozinho um projeto com um único ambiente `web`. Deixe um am
 
 ### Relacionados
 
-- [Exemplos de projetos](exemplos-de-projetos.md): o caso 3, host e remote completos.
+- [Exemplos de projetos](exemplos-de-projetos.md): o caso 5, os dois projetos completos.
 - [Configurar o projeto](arquivo-do-projeto.md): o `provides` e o `requires` campo a campo.
 - [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md): a linha do projeto ligado em **Sessões**.

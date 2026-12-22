@@ -2,55 +2,47 @@
 
 ## Para que serve
 
-**O que é:** modelos completos de `.mobile-runner.json` para copiar.
+**O que é:** cinco projetos fictícios, do mais simples ao mais completo, com o `.mobile-runner.json` inteiro para copiar.
 
-**Quando usar:** ao configurar um app pela primeira vez, ou quando quer ver como um caso parecido com o seu foi escrito.
-
-Cinco casos reais de configuração, do mais simples ao mais completo. Cada um mostra o cenário, a estrutura de pastas, o `.mobile-runner.json` completo, os scripts do `package.json` que ele chama, o que escolher em **Nova sessão** e o que o Runner faz em cada fase. Use como modelo: copie o caso mais próximo do seu app e troque os nomes.
-
-Os casos usam nomes genéricos: `loja-web`, `loja-app`, `loja-host` e `mfe-carrinho`. Os scripts (`start`, `build`, `env:gerar` e outros) são nomes que o próprio projeto define; o Runner só chama o que estiver no contrato.
-
-Campo a campo, o formato está em [Configurar o projeto](arquivo-do-projeto.md). Ligação entre dois projetos está em [Projetos ligados](projetos-ligados.md).
+**Quando usar:** ao configurar um app pela primeira vez, ou para ver como se escreve um caso parecido com o seu.
 
 ### Qual caso é o meu?
 
 | Meu app | Caso |
 | --- | --- |
-| Angular, só no navegador | [Caso 1](#caso-1-app-angular-no-navegador) |
-| Ionic com Capacitor, no navegador e no Android | [Caso 2](#caso-2-app-ionic-angular-com-capacitor) |
-| Um app que carrega telas de outro projeto | [Caso 3](#caso-3-micro-front-end-angular-com-host-e-remote) |
-| Vários ambientes, com valores diferentes em cada um | [Caso 4](#caso-4-varios-ambientes-e-variaveis-do-cofre) |
-| O app precisa de um arquivo de configuração gerado antes do build | [Caso 5](#caso-5-script-de-preparo-que-gera-o-environmentts) |
+| Angular, só no navegador | [Caso 1](#caso-1-angular-no-navegador) |
+| Ionic, no navegador e no celular | [Caso 2](#caso-2-ionic-no-navegador-e-no-celular) |
+| Tem desenvolvimento, homologação e produção, cada um com a sua API | [Caso 3](#caso-3-varios-ambientes-com-variaveis) |
+| O mesmo código gera dois apps, um por marca | [Caso 4](#caso-4-duas-marcas-no-mesmo-codigo) |
+| Carrega telas de outro projeto (microfrontend) | [Caso 5](#caso-5-microfrontend-com-dois-projetos) |
+
+Seu app pode juntar casos: um Ionic com vários ambientes usa o arquivo do caso 2 com as variáveis do caso 3.
 
 ## Antes de começar
 
-- Cada projeto cadastrado ([Cadastrar projeto](cadastrar-projeto.md)).
-- Os scripts citados existem no `package.json` da versão que você vai rodar. Se faltar um, a verificação em **Nova sessão** lista o nome.
-- As variáveis do ambiente preenchidas na aba **Variáveis** ([Escolher ambiente](ambientes.md)).
+- O projeto cadastrado ([Cadastrar projeto](cadastrar-projeto.md)).
+- O `package.json` aberto. No arquivo do Runner você escreve **nomes de scripts** que já existem ali, nunca comandos.
 
 ## Passos
 
-Cada caso segue a mesma ordem. As fases são as de **Sessões**: **Copiar código**, **Dependências**, **Preparar** e **Iniciar**.
+1. Copie o arquivo do caso mais parecido com o seu. Resultado esperado: você tem um ponto de partida que o Runner aceita.
+2. Troque os nomes dos scripts pelos do seu `package.json` e a versão do Node pela do seu projeto. Resultado esperado: todo nome em `scripts` existe no `package.json`.
+3. Em **Projetos**, abra o projeto, vá para **Configuração**, cole e clique em **Salvar no projeto** (ou **Criar configuração**, se ele ainda não tem o arquivo). Resultado esperado: o Runner aceita, ou mostra a linha a corrigir.
+4. Em **Nova sessão**, escolha o projeto e o que cada caso indica. Resultado esperado: o app abre, e **Sessões** mostra cada etapa.
 
-1. Escolha o caso mais parecido com o seu app. Resultado esperado: você tem a estrutura e o `.mobile-runner.json` de referência para copiar.
-2. Troque os nomes, os scripts e as portas pelos do seu projeto, conferindo o `package.json` da versão que vai rodar. Resultado esperado: nenhum script do arquivo fica fora do `package.json`.
-3. Confira cada campo com [Configurar o projeto](arquivo-do-projeto.md) e salve em **Configuração**. Resultado esperado: o arquivo é aceito e a aba **Visão geral** mostra o ambiente e a plataforma que você configurou.
+O que cada campo aceita, com todos os limites, está em [Configurar o projeto](arquivo-do-projeto.md).
 
-### Caso 1: app Angular no navegador
+### Caso 1: Angular no navegador
 
-- Cenário: um app Angular comum, rodando como página web no ambiente de desenvolvimento.
-- Estrutura:
+**O projeto:** `loja-web`, um site em Angular. No dia a dia, quem desenvolve roda `npm run start`.
+
+O `package.json` dele tem:
 
 ```
-loja-web/
-  angular.json
-  package.json
-  package-lock.json
-  .mobile-runner.json
-  src/
+"start": "ng serve"
 ```
 
-- `.mobile-runner.json`:
+O `.mobile-runner.json`:
 
 ```json
 {
@@ -65,47 +57,34 @@ loja-web/
 }
 ```
 
-- Campos: `schemaVersion` é a versão do formato, sempre `3`. `node` é a versão do Node que o projeto pede; `"22"` vale para qualquer 22.x. `environments.dsv` é o ambiente, com o id livre. `name` é o nome que aparece para quem escolhe. `web.scripts` lista os scripts em ordem; como há um só, ele é o servidor. `port` é a porta fixa; sem ela, o Runner usa a porta que o `angular.json` declara.
-- Scripts chamados: `"start": "ng serve"` no `package.json`:
+| Linha | O que faz |
+| --- | --- |
+| `schemaVersion` | Versão do formato. É sempre `3`. |
+| `node` | O Node que o projeto usa. O Runner baixa essa versão só para ele, sem mexer na sua. |
+| `dsv` | O apelido do ambiente. Você escolhe. |
+| `name` | O nome que aparece na tela. |
+| `web` | O que rodar no navegador. |
+| `scripts` | Os scripts, em ordem. No navegador, o último é o servidor. |
+| `port` | A porta do servidor. Sem ela, vale a do `angular.json`. |
 
-```json
-{
-  "name": "loja-web",
-  "scripts": {
-    "start": "ng serve",
-    "build": "ng build"
-  }
-}
-```
+**Na tela:** projeto `loja-web`, plataforma **Navegador**, **Desenvolver**. Com um ambiente só, não há o que escolher.
 
-- Em **Nova sessão**: **Projeto** `loja-web`; **Plataforma** **Navegador**; **Desenvolver** (ou **Testar uma branch**, com a **Branch ou tag** escolhida). O campo **Ambiente** não aparece, porque há um só.
-- O que acontece em cada fase:
-  - **Copiar código**: a cópia de trabalho recebe o último commit e, em Live Reload, as alterações da sua pasta.
-  - **Dependências**: as dependências entram pelo lockfile, na versão do Node do campo `node`.
-  - **Preparar**: não há passo antes do servidor, porque o último script é o servidor.
-  - **Iniciar**: o `ng serve` sobe na porta 4200. Quando aparece **Pronto no navegador**, **Abrir** mostra o app.
+**O que acontece:** o Runner copia o código, instala as dependências, roda `start` e abre `http://localhost:4200`. Ao salvar um arquivo, a página recarrega.
 
-### Caso 2: app Ionic Angular com Capacitor
+### Caso 2: Ionic no navegador e no celular
 
-- Cenário: um app Ionic com Angular e Capacitor. No navegador ele roda pelo servidor; no Android, o Runner compila o projeto nativo e instala o app.
-<!--mac-->
-No Mac, o mesmo projeto também roda no iPhone e no simulador, com o Xcode no lugar do Gradle.
-<!--/mac-->
-- Estrutura:
+**O projeto:** `loja-app`, um app Ionic com Capacitor, com a pasta `android` e a pasta `ios`.
+
+O `package.json` dele tem:
 
 ```
-loja-app/
-  angular.json
-  capacitor.config.ts
-  package.json
-  package-lock.json
-  .mobile-runner.json
-  android/
-  ios/
-  src/
+"start": "ng serve",
+"build": "ng build",
+"copiar:android": "cap copy android",
+"copiar:ios": "cap copy ios"
 ```
 
-- `.mobile-runner.json`:
+O `.mobile-runner.json`:
 
 ```json
 {
@@ -115,107 +94,51 @@ loja-app/
     "dsv": {
       "name": "Desenvolvimento",
       "web": { "scripts": ["start"], "port": 4200 },
-      "android": { "scripts": ["build", "cap:android"] },
-      "ios": { "scripts": ["build", "cap:ios"] }
+      "android": { "scripts": ["build", "copiar:android"] },
+      "ios": { "scripts": ["build", "copiar:ios"] }
     }
   }
 }
 ```
 
-- Campos: cada plataforma tem a sua lista de `scripts`. Em `android` e `ios`, todos os scripts são passos que terminam, e depois deles o Runner compila o projeto nativo sozinho. `flavor` (Android) é opcional: sem ele, o Runner usa o flavor de mesmo nome do ambiente, se existir, ou o build de depuração padrão.
+| Linha | O que faz |
+| --- | --- |
+| `web` | O servidor. No celular ele também é usado, para as mudanças chegarem ao salvar. |
+| `android` | Gera o app web e o copia para a pasta `android`. |
+| `ios` | O mesmo, para a pasta `ios`. |
+
+Compilar, ligar o aparelho, instalar e abrir é com o Runner. Não coloque `cap run`, `cap open` nem Gradle nos scripts, e deixe o servidor só em `web`: no celular, todo script precisa terminar.
+
+**Na tela:** projeto `loja-app`, plataforma **Android** e o aparelho. Pode ser um celular conectado ou um emulador, que o Runner liga.
 <!--mac-->
-`scheme` (iPhone) também é opcional: sem ele, o Runner usa o scheme `App`, ou o único compartilhado.
-<!--/mac-->
-- Ponto importante: quando o ambiente declara scripts de preparo, eles substituem o padrão do Capacitor. Por isso `cap:android` precisa chamar `cap copy`. Atualize o `cap update` dentro dele, se o projeto usa.
-- Scripts chamados:
-  - `"start": "ng serve"`, o servidor do navegador, que também serve o Live Reload no aparelho;
-  - `"build": "ng build"`, o build web;
-  - `"cap:android": "npx cap copy android"`, e `"cap:ios": "npx cap copy ios"`. Use `copy`; o Runner não usa `cap sync`.
-- Em **Nova sessão**, com **Desenvolver**:
-  - **Navegador**: o servidor do `start` sobe, e **Abrir** mostra o app.
-  - **Android**: o campo **Aparelho** aparece. O app instalado busca as telas no servidor do `start` do mesmo ambiente, então a mudança salva chega sem reinstalar.
-<!--mac-->
-- **iPhone**: o mesmo caminho do Android, com o aparelho do Mac; o app compila pelo Xcode.
-<!--/mac-->
-- Em **Nova sessão**, com **Instalar o app**, **De uma branch** e uma **Branch ou tag** (uma tag, por exemplo): o Runner compila o commit e instala o app no aparelho com **Instalar no aparelho**. Esse app funciona sem o Runner e não tem Live Reload.
-- O que acontece em cada fase (Android, Live Reload):
-  - **Copiar código**: a cópia recebe o commit da branch e as alterações da pasta.
-  - **Dependências**: dependências pelo lockfile.
-  - **Preparar**: roda `build`, depois `cap:android`, que copia o build web para `android/`.
-  - **Iniciar**: o Runner compila com o Gradle (`assembleDebug`), liga o emulador ou usa o celular, instala e abre. O servidor do `start` continua no ar para o Live Reload.
-<!--mac-->
-No iPhone, a preparação é a mesma e o Runner roda o `xcodebuild` com o scheme no lugar do Gradle.
+
+No Mac, escolha **iPhone** para um iPhone ou um simulador. O caminho é o mesmo, com o Xcode no lugar do Gradle.
 <!--/mac-->
 
-### Caso 3: micro front-end Angular com host e remote
+**O que acontece:** o Runner roda `build` e `copiar:android`, compila, instala e abre o app no aparelho. A tela do aparelho aparece em **Sessões**.
 
-- Cenário: `loja-host` é o app principal e carrega a tela do carrinho do remote `mfe-carrinho` por Module Federation. Os dois são cadastrados, e o host liga o remote ao rodar.
-- Estrutura, em duas pastas:
+### Caso 3: vários ambientes, com variáveis
 
-```
-loja-host/
-  angular.json
-  webpack.config.js
-  .mobile-runner.json
-mfe-carrinho/
-  angular.json
-  webpack.config.js
-  .mobile-runner.json
-```
+**O projeto:** `loja-web` cresceu. Agora tem três ambientes, cada um com a sua API, e a homologação e a produção usam uma chave de mapa.
 
-- `.mobile-runner.json` do remote (`mfe-carrinho`, quem oferece):
-
-```json
-{
-  "schemaVersion": 3,
-  "environments": {
-    "dsv": {
-      "name": "Desenvolvimento",
-      "web": { "scripts": ["start"], "port": 4201 }
-    }
-  },
-  "provides": { "name": "remote:carrinho", "path": "/remoteEntry.js", "label": "Carrinho" }
-}
-```
-
-- `.mobile-runner.json` do host (`loja-host`, quem usa):
-
-```json
-{
-  "schemaVersion": 3,
-  "environments": {
-    "dsv": {
-      "name": "Desenvolvimento",
-      "web": { "scripts": ["start"], "port": 4200 }
-    }
-  },
-  "requires": [{ "name": "remote:carrinho", "variable": "MFE_CARRINHO_URL" }]
-}
-```
-
-- Campos: `provides` declara o endereço que o remote oferece; `name` precisa ser igual ao `name` do `requires` do host, com as mesmas maiúsculas e minúsculas. `path` é o caminho a partir do endereço do servidor, e `label` é o nome mostrado na tela. `requires` lista o que o host usa; `variable` é a variável que recebe o endereço. O nome da variável é livre dentro das regras, e o código do host é quem a lê.
-- Como o Runner entrega o endereço: com `start` no remote, o Runner sobe o remote na porta 4201 e o host recebe `http://localhost:4201/remoteEntry.js` em `MFE_CARRINHO_URL`. Sem `provides` do lado do remote, nada é entregue, e o host usa o endereço padrão dele.
-- Quando o projeto usa Module Federation, o Runner gera esse contrato sozinho ao cadastrar, a partir do `webpack.config.js` com `ModuleFederationPlugin` ou `withModuleFederationPlugin`. Confira o gerado antes de usar.
-- Scripts chamados: `"start"` em cada projeto, com o `webpack.config.js` do Angular que expõe (remote) ou consome (host) o remote. No host, o `webpack.config.js` lê a variável no build:
+O endereço da API não fica no código. Um script do projeto lê as variáveis e escreve o `environment.ts` antes de o app subir:
 
 ```js
-remotes: {
-  carrinho: `carrinho@${process.env.MFE_CARRINHO_URL || 'http://localhost:4201/remoteEntry.js'}`,
-},
+import { writeFileSync } from 'node:fs';
+
+const { API_URL = '', MAPS_KEY = '' } = process.env;
+writeFileSync('src/environments/environment.ts',
+  `export const environment = ${JSON.stringify({ apiUrl: API_URL, mapsKey: MAPS_KEY }, null, 2)};\n`);
 ```
 
-- Em **Nova sessão**, escolha `loja-host`, **Navegador** e **Ambiente** `dsv`. A seção **Projetos ligados** aparece com uma linha para `remote:carrinho`, que lista os projetos cadastrados que oferecem esse nome. Escolha **Seu código** no seletor da linha: aparece o campo da branch ou tag do `mfe-carrinho`.
-- O que acontece em cada fase:
-  - **Copiar código**: cada projeto recebe a própria cópia de trabalho.
-  - **Dependências**: as dependências de cada um, pelo lockfile.
-  - **Preparar**: o host espera o remote ficar pronto. Em **Sessões**, a linha do remote aparece como `mfe-carrinho: iniciando…` e, depois, como `pronto em` um tempo, ou `reaproveitado` se o remote já estava rodando.
-  - **Iniciar**: o host sobe na porta 4200 com a variável `MFE_CARRINHO_URL` já preenchida. Parar o host não para o remote se outro projeto ainda o usa.
+O `package.json` dele tem:
 
-### Caso 4: vários ambientes e variáveis do cofre
+```
+"env:gerar": "node scripts/gerar-environment.mjs",
+"start": "ng serve"
+```
 
-- Cenário: um app Angular web com três ambientes comuns, `dsv`, `hml` e `prd`. Cada um tem a própria API. A chave de API vale só em homologação e produção.
-- Estrutura: a mesma do caso 1, mais um script que gera o arquivo de ambiente (caso 5 explica esse script em detalhe).
-- `.mobile-runner.json`:
+O `.mobile-runner.json`:
 
 ```json
 {
@@ -228,85 +151,138 @@ remotes: {
   },
   "variables": [
     { "name": "API_URL" },
-    { "name": "AUTH_CLIENT_ID" },
-    { "name": "API_KEY", "environments": ["hml", "prd"] },
-    { "name": "SENTRY_DSN", "environments": ["prd"], "optional": true }
+    { "name": "MAPS_KEY", "environments": ["hml", "prd"], "optional": true }
   ]
 }
 ```
 
-- Campos: `variables` lista só os nomes. `environments` numa variável diz em quais ambientes ela vale; sem a lista, ela vale em todos. `optional: true` diz que o app funciona sem ela. Produção é um ambiente como os outros, sem confirmação extra.
-- Segredos: o contrato não tem campo de segredo. Todo valor fica no cofre do Runner, guardado por projeto e ambiente (no macOS, no Keychain), e nunca no arquivo nem no log. Na aba **Variáveis**, o olho mostra o valor salvo; **Exportar para arquivo** gera um arquivo com os valores só quando a pessoa pede.
-- Scripts chamados: `"env:gerar": "node scripts/gerar-environment.mjs"`, e `"start": "ng serve"`.
-- Em **Nova sessão**: **Ambiente** aparece com `dsv`, `hml` e `prd`. Em **Variáveis**, cada ambiente mostra só as variáveis que valem nele: `API_KEY` não aparece em `dsv`.
-- O que acontece em cada fase:
-  - **Copiar código**: o código sai do commit ou da pasta, como nos outros casos.
-  - **Dependências**: dependências pelo lockfile.
-  - **Preparar**: o Runner entrega as variáveis do ambiente como variáveis de ambiente do processo, e `env:gerar` lê `process.env`. Se `API_KEY` não tiver valor no Runner em `hml`, o Runner não a envia e vale o que o projeto já define.
-  - **Iniciar**: o `ng serve` sobe com o arquivo gerado.
+| Linha | O que faz |
+| --- | --- |
+| `scripts` | Primeiro gera o arquivo, depois sobe o servidor. |
+| `variables` | Só os **nomes**. O arquivo vai para o Git, então nenhum valor entra aqui. |
+| `API_URL` | Vale nos três ambientes, com um valor em cada. |
+| `MAPS_KEY` | Vale só em homologação e produção. |
+| `optional` | O app funciona sem ela. |
 
-### Caso 5: script de preparo que gera o environment.ts
+**Na tela:** no projeto, aba **Variáveis**, preencha os valores de cada ambiente. Em **Nova sessão**, escolha o **Ambiente**.
 
-- Cenário: o app Angular precisa de `src/environments/environment.ts` com os valores do ambiente. O projeto tem um script que lê as variáveis e escreve o arquivo. Esse caso usa o app Ionic do caso 2 com o mesmo script antes do build nativo.
-- Estrutura:
+**O que acontece:** o Runner entrega os valores daquele ambiente ao script, que gera o `environment.ts` na cópia de trabalho. A sua pasta não muda.
+
+### Caso 4: duas marcas no mesmo código
+
+**O projeto:** `loja-app` agora gera dois apps, Loja e Loja Empresas. Cada marca tem os seus scripts e, no Android, o seu flavor (a versão do app definida no Gradle).
+
+O `package.json` dele tem:
 
 ```
-loja-app/
-  package.json
-  .mobile-runner.json
-  scripts/
-    gerar-environment.mjs
-  src/
-    environments/
-      environment.ts
+"start:loja": "ng serve --configuration loja",
+"start:empresas": "ng serve --configuration empresas",
+"build:loja": "ng build --configuration loja",
+"build:empresas": "ng build --configuration empresas",
+"copiar:android": "cap copy android"
 ```
 
-- Script do projeto, `scripts/gerar-environment.mjs`:
-
-```js
-import { writeFileSync } from 'node:fs';
-
-const valor = nome => process.env[nome] ?? '';
-writeFileSync('src/environments/environment.ts',
-  `export const environment = {\n  apiUrl: '${valor('API_URL')}',\n  authClientId: '${valor('AUTH_CLIENT_ID')}',\n};\n`);
-```
-
-- `.mobile-runner.json`: o mesmo do caso 2, com `env:gerar` antes de cada passo:
+O `.mobile-runner.json`:
 
 ```json
 {
   "schemaVersion": 3,
   "node": "22",
   "environments": {
-    "dsv": {
-      "name": "Desenvolvimento",
-      "web": { "scripts": ["env:gerar", "start"], "port": 4200 },
-      "android": { "scripts": ["env:gerar", "build", "cap:android"] }
-    }
+    "dsv": { "name": "Desenvolvimento" }
   },
-  "variables": [
-    { "name": "API_URL" },
-    { "name": "AUTH_CLIENT_ID" }
-  ]
+  "variants": {
+    "loja": {
+      "name": "Loja",
+      "environments": {
+        "dsv": {
+          "web": { "scripts": ["start:loja"], "port": 4200 },
+          "android": { "scripts": ["build:loja", "copiar:android"], "flavor": "loja" }
+        }
+      }
+    },
+    "empresas": {
+      "name": "Loja Empresas",
+      "environments": {
+        "dsv": {
+          "web": { "scripts": ["start:empresas"], "port": 4201 },
+          "android": { "scripts": ["build:empresas", "copiar:android"], "flavor": "empresas" }
+        }
+      }
+    }
+  }
 }
 ```
 
-- Scripts chamados: `"env:gerar": "node scripts/gerar-environment.mjs"`, `"build": "ng build"`, `"cap:android": "npx cap copy android"`, e `"start": "ng serve"`.
-- Em **Nova sessão**: o caminho é o do caso 2. O script roda antes do servidor e antes do build.
-- Pontos que o Runner garante: o arquivo é gerado na cópia de trabalho da sessão, não na sua pasta. Os valores vêm da aba **Variáveis**, nunca do `.env` da pasta.
-- O que acontece em cada fase:
-  - **Copiar código**: a cópia recebe o commit ou a pasta.
-  - **Dependências**: dependências pelo lockfile.
-  - **Preparar**: `env:gerar` escreve o `environment.ts`; depois `build` e `cap:android` rodam em ordem. Se um script falhar, a etapa para no primeiro erro e os seguintes não rodam.
-  - **Iniciar**: no navegador, o `start` sobe o servidor; no Android, o Runner compila com o Gradle e instala.
+| Linha | O que faz |
+| --- | --- |
+| `environments` | Com marcas, guarda só o nome de cada ambiente. |
+| `variants` | Uma entrada por marca. |
+| `variants.loja.environments.dsv` | O que rodar para a Loja em Desenvolvimento. |
+| `flavor` | Qual versão do app o Android compila. |
+| `port` | Portas diferentes, para as duas marcas rodarem ao mesmo tempo. |
+
+**Na tela:** depois do projeto, escolha a marca em **Variante**.
+
+**O que acontece:** o Runner roda só os scripts daquela marca. Uma combinação que não está no arquivo aparece desabilitada.
+
+### Caso 5: microfrontend, com dois projetos
+
+**Os projetos:** `loja-host` é o app principal e mostra a tela do carrinho, que vem de `mfe-carrinho`. Os dois estão cadastrados no Runner.
+
+O arquivo de quem **oferece** a tela, `mfe-carrinho`:
+
+```json
+{
+  "schemaVersion": 3,
+  "node": "22",
+  "environments": {
+    "dsv": { "name": "Desenvolvimento", "web": { "scripts": ["start"], "port": 4201 } }
+  },
+  "provides": { "name": "remote:carrinho", "path": "/remoteEntry.js", "label": "Carrinho" }
+}
+```
+
+O arquivo de quem **usa** a tela, `loja-host`:
+
+```json
+{
+  "schemaVersion": 3,
+  "node": "22",
+  "environments": {
+    "dsv": { "name": "Desenvolvimento", "web": { "scripts": ["start"], "port": 4200 } }
+  },
+  "requires": [{ "name": "remote:carrinho", "variable": "MFE_CARRINHO_URL" }]
+}
+```
+
+| Linha | O que faz |
+| --- | --- |
+| `provides.name` e `requires.name` | O nome combinado. Precisa ser igual nos dois. |
+| `path` | O arquivo que o carrinho entrega. |
+| `label` | O nome que aparece na tela. |
+| `variable` | A variável em que o `loja-host` recebe o endereço do carrinho. |
+
+O código do `loja-host` precisa ler essa variável, com o endereço publicado como reserva. No `webpack.config.js`:
+
+```js
+remotes: {
+  carrinho: `carrinho@${process.env.MFE_CARRINHO_URL || 'https://loja.exemplo.com.br/carrinho/remoteEntry.js'}`,
+},
+```
+
+**Na tela:** projeto `loja-host`. Em **Projetos ligados**, na linha do carrinho, escolha **Seu código** para rodar o `mfe-carrinho` junto, ou **Endereço publicado** para usar o que já está no ar.
+
+**O que acontece:** o Runner sobe o carrinho, espera ficar pronto e inicia o `loja-host` com o endereço `http://localhost:4201/remoteEntry.js`. O passo a passo está em [Projetos ligados](projetos-ligados.md).
 
 ## Se der errado
 
-| O que aparece | Causa | O que fazer |
+| O que acontece | Por quê | O que fazer |
 | --- | --- | --- |
-| O script do contrato não aparece no `package.json` | O nome em `scripts` não existe na versão do código. | Crie o script ou corrija o nome no `.mobile-runner.json`. A verificação lista o nome. |
-| O app abre sem o valor da API | O script de preparo não rodou, ou não lê `process.env`. | Confira a ordem em `scripts`: o script de preparo vem antes do servidor ou do build. |
-| O remote não aparece em **Projetos ligados** | O `name` de `provides` e de `requires` não são iguais, ou o remote não está cadastrado. | Use o mesmo texto nos dois arquivos e cadastre o remote. |
-| O Android não instala com `cap:android` | O script não tem `cap copy`, então o projeto nativo não recebeu o build web. | Inclua `npx cap copy android` no script do ambiente. |
+| O Runner diz que um script não existe | O nome em `scripts` não está no `package.json` dessa versão | Corrija o nome ou crie o script. |
+| O app abre sem o endereço da API | O script que gera o arquivo não rodou antes, ou a variável está vazia | Coloque-o antes de `start` ou `build` e confira a aba **Variáveis**. |
+| O app no celular abre uma versão antiga | Falta gerar ou copiar o app web | Em `android` e `ios`, use os dois scripts: gerar e depois copiar. |
+| A sessão no celular não sai de uma etapa | Um dos scripts é um servidor e nunca termina | Deixe `start` só em `web`. |
+| O projeto ligado não aparece | O `name` é diferente nos dois arquivos, ou o outro projeto não está cadastrado | Use o mesmo texto e cadastre o projeto. |
 
 Para outros erros, veja [Resolver problemas](problemas.md).

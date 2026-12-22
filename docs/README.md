@@ -18,7 +18,7 @@ Cada guia segue o mesmo caminho: para que serve, antes de começar, passos com o
 - [Configurar o projeto](guias/arquivo-do-projeto.md): escrever o `.mobile-runner.json`, propriedade por propriedade
 - [Escolher ambiente](guias/ambientes.md): trocar entre ambientes e preencher as variáveis de cada um
 - [Projetos ligados](guias/projetos-ligados.md): rodar do seu código um projeto que o app usa (microfrontend, API)
-- [Exemplos de projetos](guias/exemplos-de-projetos.md): cinco casos completos de configuração, do app web ao Ionic com micro front-end
+- [Exemplos de projetos](guias/exemplos-de-projetos.md): cinco projetos fictícios com o arquivo inteiro: navegador, Ionic, vários ambientes, duas marcas e microfrontend
 
 ## Rodar
 
