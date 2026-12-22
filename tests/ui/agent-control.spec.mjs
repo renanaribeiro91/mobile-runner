@@ -35,7 +35,7 @@ const fakeCore = [
   '    else if (channel === "settings.get") result = payload.signingTeams && data.teamsFail ? (() => { throw new Error("RUNNER_IO_FAILURE"); })() : payload.signingTeams ? { iosSigningTeam: data.chosenTeam ?? null, signingTeams: data.teams ?? [] } : {};',
   '    else if (channel === "session.list") result = data.sessions;',
   '    else if (channel === "device.capabilities") result = data.caps?.[payload.sessionId] ?? { state: "idle" };',
-  '    else if (channel === "device.agentControl") { if (payload.enabled !== undefined) data.agent = payload.enabled ? { enabled: true, state: "ready" } : { enabled: false, state: "idle" }; result = data.agent ?? { enabled: false, state: "idle" }; }',
+  '    else if (channel === "device.agentControl") { if (payload.enabled !== undefined) data.agent = payload.enabled ? { enabled: true, declined: false, state: "ready" } : { enabled: false, declined: true, state: "idle" }; result = data.agent ?? { enabled: false, state: "idle" }; }',
   '    else if (channel === "device.act" && data.actRefusal) { const error = new Error("OPERATION_UNSUPPORTED"); error.reason = data.actRefusal; throw error; }',
   '    else if (channel === "logs.query") {',
   '      const matches = (data.logs?.[payload.sessionId] ?? []).map((item, index) => ({ id: String(index).padStart(9, "0") + "-0", ...item })).filter(item => (!payload.channel || item.channel === payload.channel) && (!payload.since || item.id > payload.since));',
@@ -316,21 +316,56 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
   const { page } = runner;
   const control = page.getByTestId('agent-control');
   try {
+    await expect(control).toContainText('Agente nesta sessão');
+    await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await expect(control).toContainText('Controle pelo agente');
-    await expect(control).toContainText('Desligado, nada do Runner roda no aparelho e o agente não age.');
-    await expect(control).toContainText('Desligado');
+    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await expect(control).toContainText('Automático');
+    await expect(control).toContainText('Liga na primeira vez que o agente olhar ou mexer na tela.');
     await expect(control).not.toContainText('Claude');
+    const edges = await control.locator('.agent-row .badge').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().right)));
+    expect(edges[0], 'selo do agente e da chave na mesma coluna').toBe(edges[1]);
+    await shoot(page, 'sessao-iphone-automatico');
+    await runner.emit([{ event: 'agents.activity', payload: { active: true, sessions: [IPHONE] } }]);
+    await expect(control.getByTestId('agent-acting')).toHaveText('Agindo');
+    await shoot(page, 'sessao-iphone-agindo');
+    await runner.emit([{ event: 'agents.activity', payload: { active: false, sessions: [] } }]);
+    await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Ligado');
+    await expect(control).toContainText('O agente pode ler a tela, tocar e digitar.');
+    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await shoot(page, 'sessao-iphone-ligado');
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload)).toEqual([{ sessionId: IPHONE, enabled: true }]);
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
+    await expect(control).toContainText('O agente não mexe nesta sessão.');
+    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await shoot(page, 'sessao-iphone-desligado');
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
-    const all = page.getByRole('switch', { name: 'Controle pelo agente em todas as sessões' });
+    const all = page.getByRole('switch', { name: 'Ligar em todas' });
     await expect(all).not.toBeChecked();
-    await expect(page.getByText('até lá, no iPhone e no Simulador nada do Runner roda no aparelho')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Controle do aparelho pelo agente' }).getByText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado.')).toBeVisible();
     await all.check();
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentControlAll: true });
+  } finally { await runner.close(); }
+});
+
+test('Controle pelo agente no Android: a chave só decide se o agente age; o seu toque nunca depende dela', async () => {
+  test.setTimeout(90000);
+  const data = baseFixture();
+  data.logs = {};
+  const runner = await start(data);
+  const control = runner.page.getByTestId('agent-control');
+  try {
+    await expect(control).toContainText('Automático');
+    await expect(control).toContainText('No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
+        await shoot(runner.page, 'sessao-android-automatico');
+    await control.getByRole('switch').click();
+    await expect(control).toContainText('Ligado');
+    await control.getByRole('switch').click();
+    await expect(control).toContainText('Desligado');
+    await expect(control).toContainText('No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
   } finally { await runner.close(); }
 });
 

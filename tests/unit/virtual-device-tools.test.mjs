@@ -198,7 +198,7 @@ test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já es
   await openSimulatorWindow(udid, { platform: 'darwin', exec: async (file, args) => { calls.push([path.basename(file), args]); return ''; } });
   assert.deepEqual(calls, [['open', ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid]]]);
   await assert.rejects(openSimulatorWindow(udid, { platform: 'linux', exec: async () => '' }), { code: 'DEVICE_OPEN_UNSUPPORTED' });
-  await assert.rejects(openSimulatorWindow('--evil', { platform: 'darwin', exec: async () => '' }), { code: 'INPUT_UNSUPPORTED' });
+  await assert.rejects(openSimulatorWindow('--evil', { platform: 'darwin', exec: async () => '' }), { code: 'DEVICE_ACTION_UNAVAILABLE' });
   await assert.rejects(openSimulatorWindow(udid, { platform: 'darwin', exec: async () => { throw new Error('falhou'); } }), { code: 'DEVICE_OPEN_FAILED' });
 });
 
@@ -292,7 +292,7 @@ esac`);
   assert.match(argv, /^-avd mobile-runner-pixel_8-api35 /);
   assert.doesNotMatch(argv, /-no-window/);
   assert.match(argv, /-no-audio/);
-  await assert.rejects(reopenEmulatorWithWindow('192.168.0.5:5555'), { code: 'INPUT_UNSUPPORTED' });
+  await assert.rejects(reopenEmulatorWithWindow('192.168.0.5:5555'), { code: 'DEVICE_ACTION_UNAVAILABLE' });
 });
 
 test('emulador com ou sem janela no Windows: o lock não nomeia o processo, a linha de comando vem pelo nome do aparelho virtual', async t => {

@@ -1,4 +1,4 @@
-// The Agents tab "O que liberar" against the real adb and devicectl of this computer: screenshots, and the processes the Runner starts while the tab is open vs closed.
+// The Agents tab "Acessos no Mac e nos aparelhos" against the real adb and devicectl of this computer: screenshots, and the processes the Runner starts while the tab is open vs closed.
 // Usage: node tests/ui/capture-agentes.mjs [outputDir] [seconds]   (needs `npm run build` first)
 import { createRequire } from 'node:module';
 import { execFile } from 'node:child_process';
@@ -37,14 +37,14 @@ try {
   await page.getByRole('navigation').getByRole('button', { name: 'Projetos', exact: true }).click();
   await measure('aba fechada');
   await page.getByRole('navigation').getByRole('button', { name: 'Agentes', exact: true }).click();
-  await page.getByText('O que liberar').waitFor({ timeout: 30000 });
+  await page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' }).waitFor({ timeout: 30000 });
   await page.waitForTimeout(5000);
   for (const [theme, button] of [['dark', 'Tema escuro'], ['light', 'Tema claro']]) {
     await page.getByRole('button', { name: button }).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(output, `agentes-${theme}.png`), fullPage: true });
   }
-  console.log(await page.locator('.agent-access').textContent());
+  console.log(await page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' }).textContent());
   await measure('aba aberta (visível)');
   await page.getByRole('navigation').getByRole('button', { name: 'Projetos', exact: true }).click();
   await measure('aba fechada de novo');

@@ -86,7 +86,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 const FOCUS_READ_MS = 3000;
 const PREPARING_TOUCH = 'Preparando o toque…';
-const NO_TOUCH = 'Para tocar por aqui, ligue Controle pelo agente — ou use a janela do Simulador.';
+const NO_TOUCH = 'No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.';
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);

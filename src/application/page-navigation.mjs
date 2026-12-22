@@ -33,6 +33,8 @@ export async function readPage({ run, platform, url = null, serverUrl }) {
  */
 export async function navigatePage({ run, platform, control, action, url }) {
   const by = 'person';
+  // No reading before the key: on iOS the Back key is refused as missing, and a reading would open the device automator for nothing.
+  const back = () => control.send('press', { key: 'back', check: false }, { by });
   if (action === 'go') {
     const address = String(url ?? '').trim();
     if (HTTP_ADDRESS.test(address) && run) {
@@ -49,10 +51,10 @@ export async function navigatePage({ run, platform, control, action, url }) {
     else {
       const target = history?.entries?.[history.currentIndex + (action === 'back' ? -1 : 1)];
       if (target) await run('Page.navigateToHistoryEntry', { entryId: target.id });
-      else if (action === 'back' && platform !== 'web') await control.send('press', { key: 'back' }, { by });
+      else if (action === 'back' && platform !== 'web') await back();
       else throw new RunnerError('OPERATION_UNSUPPORTED', { reason: action === 'back' ? 'Não há página anterior no histórico.' : 'Não há página seguinte no histórico.' });
     }
-  } else if (action === 'back') await control.send('press', { key: 'back' }, { by });
+  } else if (action === 'back') await back();
   else throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'Esta tela não é uma página: só o botão Voltar vale aqui.' });
   return { done: true };
 }

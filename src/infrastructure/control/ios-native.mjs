@@ -30,6 +30,9 @@ function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /**
   return { role: 'dialog', name: alert.text || 'Alerta do sistema', rect: box, source: 'native', state: {}, actions: [], cls: 'SystemAlert', children: buttons };
 }
 const TYPED_KEYS = { enter: '\n', delete: '\b' };
+/** The refusal for a key the iPhone does not have (null when it has it): the Back button, for one. Raised without opening the automator. @param {string} key @param {boolean} physical */
+export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (key === 'volumeup' || key === 'volumedown')) || Object.hasOwn(TYPED_KEYS, key) ? null
+  : new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_BUTTON[/** @type {keyof typeof NO_BUTTON} */ (key)] ?? 'O iOS só aperta início, enter e apagar.' });
 
 /**
  * Sees and drives an iOS Simulator through WebDriverAgent (`wda.ready()` answers with the client of the running agent). The tree comes from `/source`, whose
@@ -144,11 +147,14 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
       await finger(client, await pointOf(client, entry, args), to, { holdMs: args.durationMs ?? DRAG_HOLD_MS, moveMs: DRAG_MOVE_MS });
     },
     async press(/** @type {any} */ _entry, /** @type {any} */ args) {
+      const refusal = iosKeyRefusal(args.key, physical);
+      // A key the iPhone does not have is refused before the automator is asked for: refusing must never start it.
+      if (refusal) throw refusal;
+      const volume = physical && (args.key === 'volumeup' || args.key === 'volumedown');
       const client = await wda.ready();
       if (args.key === 'home') return client.pressButton('home');
-      if (physical && (args.key === 'volumeup' || args.key === 'volumedown')) return client.pressButton(args.key === 'volumeup' ? 'volumeUp' : 'volumeDown');
-      if (Object.hasOwn(TYPED_KEYS, args.key)) return client.keys(TYPED_KEYS[/** @type {keyof typeof TYPED_KEYS} */ (args.key)]);
-      throw new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_BUTTON[/** @type {keyof typeof NO_BUTTON} */ (args.key)] ?? 'O iOS só aperta início, enter e apagar.' });
+      if (volume) return client.pressButton(args.key === 'volumeup' ? 'volumeUp' : 'volumeDown');
+      return client.keys(TYPED_KEYS[/** @type {keyof typeof TYPED_KEYS} */ (args.key)]);
     },
     ...(capture ? { screenshot: capture } : {}),
   };

@@ -8,7 +8,7 @@ import { devicePaths } from '../src/domain/device-paths.mjs';
 /** Links the access items offer; the window opens only addresses it knows. */
 export const accessUrls = Object.freeze({ usbRules: 'https://developer.android.com/studio/run/device' });
 
-/** @typedef {{ id: string, title: string, purpose: string, detail?: string, state?: 'ok' | 'missing', label?: string, action?: string, steps?: string[], url?: string }} AccessItem */
+/** @typedef {{ id: string, title: string, purpose: string, detail?: string, state: 'ok' | 'missing' | 'unknown', where: string, action?: string, steps?: string[], url?: string }} AccessItem */
 /** @typedef {{ id: string, name: string, items: AccessItem[] }} AccessGroup */
 
 const run = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout = 60_000) => new Promise(resolve => {
@@ -55,17 +55,17 @@ const SCREEN_RECORDING_SETTINGS = 'x-apple.systempreferences:com.apple.preferenc
 const IPHONE_UI_AUTOMATION = [`Em ${devicePaths.iphoneUiAutomation}, deixe ligado.`, 'O menu Desenvolvedor só aparece com o Modo Desenvolvedor ligado.'];
 
 /**
- * One group per connected Android phone, named by its model, with only what is missing: `device` is reachable and allowed (no item: ready), `unauthorized` waits for Permitir on the phone,
+ * One group per connected Android phone, named by its model, with what it needs allowed, always the USB debugging item: `device` is reachable and allowed (state ok), `unauthorized` waits for Permitir on the phone,
  * `no permissions` is a Linux USB rule. A phone that is still connecting or does not answer is not connected, so it has no group.
  * @param {{ serial: string, state: string, manufacturer?: string | null, model?: string | null }[] | null} devices @returns {AccessGroup[]}
  */
 export function androidGroups(devices) {
   return (devices ?? []).flatMap(phone => {
     const xiaomi = phone.manufacturer && XIAOMI.test(phone.manufacturer) ? [XIAOMI_STEP] : [];
-    const base = { id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.', state: /** @type {const} */ ('missing') };
+    const base = { id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.', where: 'No celular', state: /** @type {const} */ ('missing') };
     /** @type {AccessItem[]} */
     let items;
-    if (phone.state === 'device') items = [];
+    if (phone.state === 'device') items = [{ ...base, state: 'ok' }];
     else if (phone.state === 'unauthorized') items = [{ ...base, detail: 'O aparelho está esperando você autorizar este computador.', steps: ['Desbloqueie o aparelho e toque em Permitir na pergunta sobre este computador.', ...xiaomi] }];
     else if (phone.state === 'no permissions') items = [{ ...base, detail: 'O Linux não liberou o acesso USB a este aparelho.', url: accessUrls.usbRules, steps: ['Adicione seu usuário ao grupo plugdev e instale a regra udev do fabricante do aparelho.', 'Reconecte o cabo e confira de novo.'] }];
     else return [];
@@ -128,8 +128,8 @@ export function createIphoneReader(exec = run, { onChange = () => {}, now = Date
 }
 
 /**
- * One group per connected iPhone, named by the phone, with only what is missing: the trust of this computer, Developer Mode when the phone says it is off, and UI Automation only when
- * the phone asked for the passcode when the control agent opened (the phone does not report it). What the phone has not told is not listed; a phone with no open connection has no group.
+ * One group per connected iPhone, named by the phone, with all it needs: the trust of this computer, Developer Mode, and UI Automation (the phone reports it only when it asked for the passcode as the control opened).
+ * What the phone has not told is `unknown`, never claimed; a phone with no open connection has no group.
  * @param {{ id: string, udid: string, name: string, developerMode: string, connected: boolean, paired?: boolean }[] | null} phones
  * @param {Record<string, { automation: 'ok' | 'missing', at: number }>} evidence by udid @returns {AccessGroup[]}
  */
@@ -137,14 +137,20 @@ export function iphoneGroups(phones, evidence = {}) {
   const modePurpose = 'Deixa o agente instalar o app neste iPhone e abri-lo.';
   const automationPurpose = 'Evita que o iPhone peça o código dele toda vez que o agente toca e digita no app.';
   return (phones ?? []).filter(phone => phone.connected).map(phone => {
+    const seen = evidence[phone.udid];
+    const trusted = phone.paired !== false;
+    const mode = !trusted ? 'unknown' : phone.developerMode === 'enabled' ? 'ok' : phone.developerMode === 'disabled' ? 'missing' : 'unknown';
+    const automation = trusted ? seen?.automation ?? 'unknown' : 'unknown';
     /** @type {AccessItem[]} */
-    const items = [];
-    if (phone.paired === false) items.push({ id: 'iphone-trust', title: 'Confiar neste computador', purpose: modePurpose, state: 'missing', detail: 'O iPhone ainda não confia neste computador.', steps: [`${devicePaths.iphoneTrustComputer}.`] });
-    else {
-      if (phone.developerMode === 'disabled') items.push({ id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: modePurpose, state: 'missing', steps: IPHONE_DEVELOPER_MODE });
-      const seen = evidence[phone.udid];
-      if (seen?.automation === 'missing') items.push({ id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: automationPurpose, state: 'missing', detail: `O iPhone pediu isso ao abrir o controle, às ${hhmm(seen.at)}.`, steps: IPHONE_UI_AUTOMATION });
-    }
+    const items = [
+      !trusted
+        ? { id: 'iphone-trust', title: 'Confiar neste computador', purpose: modePurpose, where: 'No iPhone', state: 'missing', detail: 'O iPhone ainda não confia neste computador.', steps: [`${devicePaths.iphoneTrustComputer}.`] }
+        : { id: 'iphone-trust', title: 'Confiar neste computador', purpose: modePurpose, where: 'No iPhone', state: 'ok' },
+      { id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: modePurpose, where: 'No iPhone', state: mode, ...(mode === 'missing' ? { steps: IPHONE_DEVELOPER_MODE } : {}) },
+      { id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: automationPurpose, where: 'No iPhone', state: automation,
+        ...(automation === 'missing' && seen ? { detail: `O iPhone pediu isso ao abrir o controle, às ${hhmm(seen.at)}.`, steps: IPHONE_UI_AUTOMATION } : {}),
+        ...(automation === 'unknown' ? { detail: 'O iPhone só informa isso quando o controle do aparelho abre.' } : {}) },
+    ];
     return { id: `iphone:${phone.udid}`, name: `${phone.name} · iPhone`, items };
   });
 }
@@ -157,16 +163,19 @@ export function mirroringGap(system, appPresent) {
 }
 
 /**
- * What this Mac lacks for the agent, only what was read and is missing. Developer Tools matter only with Xcode installed (it is what asks for the password). Screen Recording shows only when a physical
+ * What this Mac allows the agent, each item with what was read (allowed or missing). Developer Tools matter only with Xcode installed (it is what asks for the password). Screen Recording shows only when a physical
  * iPhone is connected and the Mac has no usable signing team: then the iPhone Mirroring is the control, and it needs the permission. The signing team itself is the Runner's business, never listed.
  * @param {{ tools: string | null, xcode: boolean, signingTeam: boolean | undefined, screenRecording: boolean | undefined, mirroringGap?: string | null, physicalIphone?: boolean }} read @returns {AccessItem[]}
  */
 export function macItems({ tools, xcode, signingTeam, screenRecording, mirroringGap: gap = null, physicalIphone = true }) {
   /** @type {AccessItem[]} */
   const items = [];
-  if (xcode && tools !== null && !/\benabled\b/i.test(tools)) items.push({ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', state: 'missing', action: 'Liberar' });
-  if (physicalIphone && signingTeam === false && screenRecording === false) items.push({ id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', state: 'missing', action: 'Abrir ajuste',
-    steps: [`Abra ${devicePaths.macScreenRecording}. Se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista (botão −) e adicione de novo uma vez (as próximas atualizações mantêm o ajuste); depois abra o Runner de novo.`, ...gap ? [gap] : []] });
+  if (xcode && tools !== null) {
+    const ready = /\benabled\b/i.test(tools);
+    items.push({ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', where: 'No Mac', state: ready ? 'ok' : 'missing', ...(ready ? {} : { action: 'Liberar' }) });
+  }
+  if (physicalIphone && signingTeam === false && screenRecording !== undefined) items.push({ id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', where: 'No Mac', state: screenRecording ? 'ok' : 'missing',
+    ...screenRecording ? {} : { action: 'Abrir ajuste', steps: [`Abra ${devicePaths.macScreenRecording}. Se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista (botão −) e adicione de novo uma vez (as próximas atualizações mantêm o ajuste); depois abra o Runner de novo.`, ...gap ? [gap] : []] } });
   return items;
 }
 

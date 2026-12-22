@@ -981,7 +981,7 @@ export function androidInputPlan(input) {
       for (let left = input.length + CLEAR_MARGIN; left > 0; left -= CLEAR_BATCH) batches.push(step(['keyevent', ...Array(Math.min(left, CLEAR_BATCH)).fill('KEYCODE_DEL')]));
       return { steps: [step(['keyevent', 'KEYCODE_MOVE_END']), ...batches] };
     }
-    default: throw new RunnerError('INPUT_UNSUPPORTED');
+    default: throw new RunnerError('DEVICE_ACTION_UNAVAILABLE');
   }
 }
 
@@ -990,7 +990,7 @@ export function androidInputPlan(input) {
  * iPhone and Simulator take their gestures through WebDriverAgent, not here.
  */
 export async function sendInput(platform, device, input, { adb, exec = run, sleep = delay } = {}) {
-  requireCondition(platform === 'android' && deviceId.test(device), 'INPUT_UNSUPPORTED');
+  requireCondition(platform === 'android' && deviceId.test(device), 'DEVICE_ACTION_UNAVAILABLE');
   const { steps, fallback } = androidInputPlan(input);
   const tool = adb ?? await androidTool('adb');
   const perform = async list => {
@@ -1006,14 +1006,14 @@ export async function sendInput(platform, device, input, { adb, exec = run, slee
 
 /** Turns off a virtual device the Runner turned on: an emulator by its serial, a Simulator by its id. A physical device is never touched. */
 export async function shutdownTarget(platform, device) {
-  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'DEVICE_ACTION_UNAVAILABLE');
   if (platform === 'ios') await run(await xcrun(), ['simctl', 'shutdown', device], 60000);
   else await powerOffEmulator(device);
 }
 
 /** Shuts an emulator down. */
 export async function powerOffEmulator(device, { adb, exec = run } = {}) {
-  requireCondition(deviceId.test(device) && device.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(device) && device.startsWith('emulator-'), 'DEVICE_ACTION_UNAVAILABLE');
   await exec(adb ?? await androidTool('adb'), ['-s', device, 'emu', 'kill'], 10000);
 }
 
@@ -1032,7 +1032,7 @@ export async function avdHeadless(name, { avdHome = defaultAvdHome(), readArgs =
 
 /** Whether adb still lists this emulator: it is not when its process ended (the person closed its window with the X). */
 export async function emulatorAttached(serial) {
-  requireCondition(deviceId.test(serial), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(serial), 'DEVICE_ACTION_UNAVAILABLE');
   return parseAdbDevices(await run(await androidTool('adb'), ['devices'])).some(device => device.id === serial && device.attached);
 }
 
@@ -1047,7 +1047,7 @@ export async function emulatorHasWindow(serial) {
  * cannot be shown (a different, headless program), and one with a window cannot lose it. An emulator whose window the person closed is already gone and only starts (`avd` names its virtual device then).
  */
 export async function restartEmulator(serial, { avd, window = true, signal, idleMs, onRepair, dnsServers = [], list = listTargets, patienceMs = 60000, pollMs = 500 } = {}) {
-  requireCondition(deviceId.test(serial) && serial.startsWith('emulator-'), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(serial) && serial.startsWith('emulator-'), 'DEVICE_ACTION_UNAVAILABLE');
   const adb = await androidTool('adb');
   const name = (await avdNameOf(adb, serial)) || avd?.replace(/^avd:/, '');
   requireCondition(name && /^[A-Za-z0-9._-]+$/.test(name), 'DEVICE_UNREACHABLE');
@@ -1068,7 +1068,7 @@ export const reopenEmulatorWithWindow = (serial, options) => restartEmulator(ser
 /** Opens the Simulator app on a device that is already running, without restarting anything. */
 export async function openSimulatorWindow(udid, { exec = run, platform = process.platform } = {}) {
   requireCondition(platform === 'darwin', 'DEVICE_OPEN_UNSUPPORTED');
-  requireCondition(/^[A-F0-9-]{36}$/i.test(udid), 'INPUT_UNSUPPORTED');
+  requireCondition(/^[A-F0-9-]{36}$/i.test(udid), 'DEVICE_ACTION_UNAVAILABLE');
   await exec(await resolveBinary('open', { extraDirs: ['/usr/bin'] }), ['-a', 'Simulator', '--args', '-CurrentDeviceUDID', udid], 15000).catch(error => { throw toolFailure('DEVICE_OPEN_FAILED', error, 'Simulador'); });
 }
 
@@ -1112,13 +1112,13 @@ export async function closeSimulatorWindow({ exec = run, platform = process.plat
 
 /** Runs adb against one device; the output comes back as text. */
 export const adbRunner = (device, { exec = run } = {}) => {
-  requireCondition(deviceId.test(device), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(device), 'DEVICE_ACTION_UNAVAILABLE');
   return async (args, timeout = 10000) => exec(await androidTool('adb'), ['-s', device, ...args], timeout);
 };
 
 /** Runs `xcrun simctl <verb> <this Simulator> ...args` (the device always goes right after the verb); the output comes back as text. */
 export const simctlRunner = (device, { exec = run } = {}) => {
-  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'INPUT_UNSUPPORTED');
+  requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'DEVICE_ACTION_UNAVAILABLE');
   return async (verb, args, timeout = 30000) => exec(await xcrun(), ['simctl', verb, device, ...args], timeout);
 };
 

@@ -45,14 +45,14 @@ export const RUNNER_CLOSED = line('o Mobile Runner está fechado', 'Chame runner
 const RUNNER_SLOW = line('o Runner demorou para responder', 'Tente de novo');
 
 /** One request to the Runner's agent socket. Rejects with `closed: true` only when nothing listens, with `timeout: true` when it listens but is slow. */
-export function askRunner(dataDir, channel, payload = {}, timeoutMs = 5000) {
+export function askRunner(dataDir, channel, payload = {}, timeoutMs = 5000, quiet = false) {
   return new Promise((resolve, reject) => {
     const connection = net.createConnection(socketPath(dataDir));
     let buffer = '';
     const finish = (settle, value) => { clearTimeout(timer); connection.destroy(); settle(value); };
     const timer = setTimeout(() => finish(reject, Object.assign(new Error(RUNNER_SLOW), { timeout: true })), timeoutMs);
     connection.setEncoding('utf8');
-    connection.once('connect', () => connection.write(`${JSON.stringify({ id: 1, channel, payload })}\n`));
+    connection.once('connect', () => connection.write(`${JSON.stringify({ id: 1, channel, payload, ...(quiet ? { quiet } : {}) })}\n`));
     connection.once('error', error => finish(reject, ['ECONNREFUSED', 'ENOENT'].includes(error.code) ? Object.assign(new Error(RUNNER_CLOSED), { closed: true }) : error));
     connection.on('data', chunk => {
       buffer += chunk;
@@ -69,7 +69,7 @@ export function askRunner(dataDir, channel, payload = {}, timeoutMs = 5000) {
 
 /** 'aberto', 'fechado' (nothing listens) or 'lento' (listens, no answer in time). The session-start probe stays quick. */
 export async function runnerEstado(dataDir, timeoutMs = 1500) {
-  try { await askRunner(dataDir, 'session.list', {}, timeoutMs); return 'aberto'; } catch (error) { return error.closed ? 'fechado' : error.timeout ? 'lento' : 'aberto'; }
+  try { await askRunner(dataDir, 'session.list', {}, timeoutMs, true); return 'aberto'; } catch (error) { return error.closed ? 'fechado' : error.timeout ? 'lento' : 'aberto'; }
 }
 
 export const runnerOpen = async dataDir => (await runnerEstado(dataDir)) !== 'fechado';

@@ -40,7 +40,7 @@ const agentMessages = {
   DEVICE_CLOSE_RESTART_REQUIRED: 'O emulador só perde a janela se reiniciar: ele reinicia sem janela e o app abre de novo. Se a pessoa concorda, chame device_close_outside de novo com restart: true.',
   DEVICE_RESTART_REQUIRED: 'O emulador só mostra a janela se reiniciar: ele reinicia com janela e o app é instalado de novo. Se a pessoa concorda, chame device_open_outside de novo com restart: true.',
   SCREENSHOT_UNAVAILABLE: 'Não há print guardado e a tela não pôde ser capturada agora. Se o aparelho estiver bloqueado, peça para a pessoa desbloqueá-lo e chame session_capture.',
-  CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo do iPhone físico por aqui. Para o print, use session_capture; para o vídeo, Gravar na janela do Runner.',
+  CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo deste aparelho por aqui. Para o print, use session_capture; para o vídeo, Gravar na janela do Runner.',
   RECORDING_ALREADY_RUNNING: 'Já há uma gravação nesta sessão. Use session_record_stop para encerrar.',
   RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
   RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',
@@ -78,7 +78,7 @@ function connectOnce(channel, payload, root) {
     const finish = (/** @type {(value: any) => void} */ settle, /** @type {any} */ value) => { clearTimeout(timer); connection.destroy(); settle(value); };
     const timer = setTimeout(() => finish(reject, new ToolError('RUNNER_NOT_OPEN')), callTimeout(channel));
     connection.setEncoding('utf8');
-    connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload }) + '\n'); });
+    connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload, ...(channel === 'agents.profile' ? { quiet: true } : {}) }) + '\n'); });
     connection.on('error', (/** @type {any} */ error) => finish(reject, Object.assign(new ToolError('RUNNER_NOT_OPEN'), { unreachable: !connected && (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') })));
     connection.on('close', () => finish(reject, new ToolError('RUNNER_NOT_OPEN')));
     connection.on('data', chunk => {

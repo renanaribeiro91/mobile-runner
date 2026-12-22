@@ -55,21 +55,40 @@ test('pedido maior que 1 MiB fecha a conexão', async () => {
   } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('active conta chamada em andamento ou recente; conexão aberta sem uso não conta', async () => {
+test('atividade: conexão aberta sem uso não conta; chamada do agente e da sessão avisa a transição e o fim da tolerância; quiet nunca conta', async () => {
   if (process.platform === 'win32') return;
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-sock-')));
-  const socket = await startAgentSocket({ dataDir: root, handle: async () => ({}) });
+  const events = [];
+  const socket = await startAgentSocket({ dataDir: root, handle: async () => ({}), onActivity: activity => events.push(activity), recentMs: 150 });
   try {
-    assert.equal(socket.active(), 0);
+    assert.deepEqual(socket.activity(), { active: false, sessions: [] });
     const first = net.createConnection(socket.path);
-    const second = net.createConnection(socket.path);
-    await Promise.all([once(first, 'connect'), once(second, 'connect')]);
+    await once(first, 'connect');
     await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(socket.active(), 0);
-    first.destroy(); second.destroy();
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(socket.active(), 0);
-    await exchange(socket.path, JSON.stringify({ id: 1, channel: 'catalog.list' }) + '\n');
-    assert.equal(socket.active(), 1);
+    first.destroy();
+    await exchange(socket.path, JSON.stringify({ id: 1, channel: 'agents.profile', quiet: true }) + '\n');
+    await exchange(socket.path, JSON.stringify({ id: 2, channel: 'session.list', quiet: true }) + '\n');
+    assert.deepEqual(events, []);
+    await exchange(socket.path, JSON.stringify({ id: 3, channel: 'catalog.list' }) + '\n');
+    assert.deepEqual(socket.activity(), { active: true, sessions: [] });
+    await exchange(socket.path, JSON.stringify({ id: 4, channel: 'device.act', payload: { sessionId: 'aaa' } }) + '\n');
+    assert.deepEqual(socket.activity(), { active: true, sessions: ['aaa'] });
+    assert.deepEqual(events, [{ active: true, sessions: [] }, { active: true, sessions: ['aaa'] }]);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.deepEqual(socket.activity(), { active: false, sessions: [] });
+    assert.deepEqual(events.at(-1), { active: false, sessions: [] });
+    assert.equal(events.length, 3);
+  } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('um aviso de atividade que lança não impede a resposta nem deixa a chamada contada como em andamento', async () => {
+  if (process.platform === 'win32') return;
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-sock-')));
+  const socket = await startAgentSocket({ dataDir: root, handle: async () => ({ ok: 1 }), onActivity: () => { throw new Error('janela fechada'); }, recentMs: 50 });
+  try {
+    const answer = JSON.parse(await exchange(socket.path, JSON.stringify({ id: 1, channel: 'catalog.list' }) + '\n'));
+    assert.deepEqual(answer, { id: 1, ok: true, result: { ok: 1 } });
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.deepEqual(socket.activity(), { active: false, sessions: [] });
   } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
 });

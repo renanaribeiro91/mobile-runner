@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fakeWda } from '../fake-wda.mjs';
 import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
-import { createIosNative, withNativeGestures } from '../../src/infrastructure/control/ios-native.mjs';
+import { createIosNative, iosKeyRefusal, withNativeGestures } from '../../src/infrastructure/control/ios-native.mjs';
 import { createDeviceControl } from '../../src/application/device-control.mjs';
+import { navigatePage } from '../../src/application/page-navigation.mjs';
 
 const noSleep = async () => {};
 const refOf = (text, role, name) => text.match(new RegExp(`\\[(e\\d+)\\] ${role} "${name}"`))[1];
@@ -195,4 +196,23 @@ test('sem alerta a árvore não ganha diálogo; com a página já lida e o quadr
   const seen = await control.observe();
   assert.match(seen.text, /dialog "Permitir notificações\?"/);
   assert.match(seen.text, /button "Permitir"/);
+});
+
+test('com o controle desligado nada sobe o automatizador do iPhone: capabilities lê o estado sem pedir, e uma tecla que o iPhone não tem é recusada antes de pedir', async () => {
+  let asked = 0;
+  const manager = { ready: async () => { asked += 1; throw new Error('não deveria abrir'); }, state: () => 'idle', reason: () => 'Preparando', warm() { asked += 1; } };
+  const native = createIosNative({ wda: manager, sleep: noSleep });
+  const control = createDeviceControl({ native, platform: 'ios', sleep: noSleep });
+  assert.equal(control.capabilities().state, 'preparing');
+  await assert.rejects(control.send('press', { key: 'back', check: false }, { by: 'person' }), { code: 'OPERATION_UNSUPPORTED' });
+  assert.equal(asked, 0);
+  await assert.rejects(navigatePage({ run: null, platform: 'ios', control, action: 'back' }), { code: 'OPERATION_UNSUPPORTED' });
+  assert.equal(asked, 0, 'o Voltar da pessoa no iPhone é recusado como botão que não existe, sem abrir o automatizador');
+  assert.equal(iosKeyRefusal('back', true).code, 'OPERATION_UNSUPPORTED');
+  assert.match(iosKeyRefusal('volumeup', false).details.reason, /volume/i);
+  assert.equal(iosKeyRefusal('home', false), null);
+  assert.equal(iosKeyRefusal('volumeup', true), null);
+  const sent = [];
+  await navigatePage({ run: null, platform: 'android', control: { send: async (...args) => { sent.push(args); } }, action: 'back' });
+  assert.deepEqual(sent[0][1], { key: 'back', check: false });
 });

@@ -341,7 +341,7 @@ export async function main(args = process.argv.slice(2)) {
     // Never print raw OS errors, arguments, URL values or child output.
     const failure = error instanceof RunnerError;
     // The catalog sentence names the action; `reason` is the detected package manager (static inspection value).
-    const message = failure ? errorMessages[error.code] : undefined;
+    const message = failure ? (['ARGUMENT_INVALID', 'COMMAND_INVALID'].includes(error.code) ? `${errorMessages[error.code]} Rode o comando com --help para ver o uso correto.` : errorMessages[error.code]) : undefined;
     const reason = failure && error.code === 'PACKAGE_LAYOUT_UNSUPPORTED' && typeof error.details?.reason === 'string' ? `Detectado: ${error.details.reason}.` : undefined;
     process.stdout.write(JSON.stringify({ status: 'FAILED', code: failure ? error.code : 'RUNNER_IO_FAILURE', ...(message ? { message } : {}), ...(reason ? { detail: reason } : {}), ...(error instanceof RunnerError && Array.isArray(error.details?.prerequisites) ? { prerequisites: error.details.prerequisites } : {}) }) + '\n');
     process.exitCode = 1;

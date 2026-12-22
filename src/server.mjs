@@ -60,7 +60,7 @@ import { createAndroidNative } from './infrastructure/control/android-native.mjs
 import { createAndroidInput } from './infrastructure/control/android-input.mjs';
 import { createTouchInjector } from './infrastructure/control/touch-injector.mjs';
 import { createCdpPage } from './infrastructure/control/cdp-page.mjs';
-import { createIosNative, withNativeGestures } from './infrastructure/control/ios-native.mjs';
+import { createIosNative, iosKeyRefusal, withNativeGestures } from './infrastructure/control/ios-native.mjs';
 import { createSimctlOps } from './infrastructure/control/ops-simctl.mjs';
 import { createWdaManager, releaseParkedAgents } from './infrastructure/control/wda-manager.mjs';
 import { recordAutomation } from './infrastructure/native/device-evidence.mjs';
@@ -228,6 +228,15 @@ function actingOf(sessionId, by, start = true) {
     throw error;
   }
 }
+/** On an iPhone or Simulator the person's touch and typing go through the device automator: with the control off they are refused instead of starting it, and a key the iPhone does not have is refused as missing. */
+function assertPersonMayTouch(sessionId, by, action, args = {}) {
+  assertControllable(sessionId);
+  const live = coordinator.get(sessionId);
+  if (by !== 'person' || live?.platform !== 'ios') return;
+  const refusal = action === 'press' ? iosKeyRefusal(args.key, isPhysicalIos(live.device?.id)) : null;
+  if (refusal) throw refusal;
+  if (!engaged.has(sessionId)) throw new RunnerError('IOS_CONTROL_OFF');
+}
 function controlOf(sessionId, by = 'person', start = true) {
   assertControllable(sessionId);
   if (by === 'agent' && ['android', 'ios'].includes(coordinator.get(sessionId)?.platform)) {
@@ -244,7 +253,7 @@ async function agentControl(sessionId) {
   const enabled = engaged.has(sessionId);
   const caps = enabled ? controls.of(sessionId).capabilities() : undefined;
   if (caps?.state === 'ready' && screens.get(sessionId)?.still && wantedScreens.has(sessionId)) { stopScreen(sessionId); await beginScreen(sessionId, live).catch(() => {}); }
-  return { enabled, general: controlForAll, state: caps?.state ?? 'idle', ...(caps?.code ? { code: caps.code } : {}), ...(caps?.reason ? { reason: caps.reason } : {}), ...(caps?.action ? { action: caps.action } : {}) };
+  return { enabled, declined: agentChoice.get(sessionId) === false, general: controlForAll, state: caps?.state ?? 'idle', ...(caps?.code ? { code: caps.code } : {}), ...(caps?.reason ? { reason: caps.reason } : {}), ...(caps?.action ? { action: caps.action } : {}) };
 }
 /** The picture of the screen is the device control's own: asking for it is the agent's action (it turns the control on), and a session whose switch was turned off answers that the control is off. A look that must not turn anything on (`start` false) needs the control already on. */
 async function printOf(sessionId, { start = true } = {}) {
@@ -412,7 +421,7 @@ let updateState = { step: 'idle' };
 const sortedKey = list => [...list].sort().join(',');
 /** The name the window shows for a project, read without failing: a broken registration is still named, by its id. */
 const projectName = async id => (await listRepositories(dataDir, { withBroken: true }).catch(() => [])).find(entry => entry.id === id)?.manifest?.displayName ?? id;
-const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await childRegistry.reap(); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf }).catch(() => null); })
+const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await childRegistry.reap(); await installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: handleAgentRequest, failure: failureOf, onActivity: payload => process.parentPort.postMessage({ event: 'agents.activity', payload }) }).catch(() => null); })
   .then(() => null, error => error);
 const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : fallback;
 // The window learns the core is usable again (first start or after a crash restart).
@@ -804,8 +813,8 @@ async function handleRequest(channel, payload, by = 'person') {
       const control = controlOf(sessionId, by);
       result = { ...await control.observe(options), ...(screenshot ? { screenshot: await control.screenshot() } : {}) };
     }
-    else if (channel === 'device.act') { const { sessionId, action, ...args } = payload; result = await actingOf(sessionId, by).send(action, args, { by }); screens.get(sessionId)?.wake?.(); }
-    else if (channel === 'device.touch') { const { sessionId, phase, x, y } = payload; await controlOf(sessionId).touch({ phase, x, y }); screens.get(sessionId)?.wake?.(); result = {}; }
+    else if (channel === 'device.act') { const { sessionId, action, ...args } = payload; assertPersonMayTouch(sessionId, by, action, args); result = await actingOf(sessionId, by).send(action, args, { by }); screens.get(sessionId)?.wake?.(); }
+    else if (channel === 'device.touch') { const { sessionId, phase, x, y } = payload; assertPersonMayTouch(sessionId, by); await controlOf(sessionId).touch({ phase, x, y }); screens.get(sessionId)?.wake?.(); result = {}; }
     else if (channel === 'device.operate') { const { sessionId, kind, op, ...args } = payload; result = await actingOf(sessionId, by, false).operate(kind, op, args, { by, confirmed: by === 'person' }); }
     else if (channel === 'inspector.open') result = await inspector.open(payload.sessionId);
     else if (channel === 'inspector.close') { await inspector.close(payload.sessionId); result = { closed: true }; }
@@ -931,7 +940,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'logs.summary') result = await summarizeSessionLogs(payload);
     else if (channel === 'session.request') result = await readRequest((await readSession(dataDir, payload.sessionId)).root, payload.id);
     else if (channel === 'session.requestExport') await exportBody((await readSession(dataDir, payload.sessionId)).root, payload.id, payload.part, payload.path);
-    else if (channel === 'agents.activity') result = { active: agentSocket?.active() ?? 0 };
+    else if (channel === 'agents.activity') result = agentSocket?.activity() ?? { active: false, sessions: [] };
     else if (channel === 'agents.profile') result = { recorded: await recordClaudeProfile(dataDir, payload?.configDir) };
     else if (channel === 'session.capture') {
       // The person who left the control off chose that: the capture button does not switch it on.

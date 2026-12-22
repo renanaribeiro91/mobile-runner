@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { callTimeout, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
+import { runnerEstado } from '../../copiloto/scripts/lib.mjs';
 import { agentChannels, startAgentSocket } from '../../src/infrastructure/agent-socket.mjs';
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
 import { errorMessages } from '../../src/domain/error-messages.mjs';
@@ -179,6 +180,19 @@ test('através de um socket falso: sucesso, erro do núcleo e canal fora da allo
   } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
 });
 
+test('o initialize do MCP e a conferência do Copiloto não contam como o agente em uso; a chamada de ferramenta conta', async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-')));
+  const events = [];
+  const socket = await startAgentSocket({ dataDir: root, handle: async () => [], onActivity: activity => events.push(activity) });
+  try {
+    await callRunner('agents.profile', {}, root);
+    await runnerEstado(root);
+    assert.deepEqual(events, []);
+    await callRunner('catalog.list', {}, root);
+    assert.deepEqual(events, [{ active: true, sessions: [] }]);
+  } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
+});
+
 test('ferramentas de evidência mapeiam para os canais do núcleo', async () => {
   const calls = [];
   const call = async (channel, payload) => { calls.push([channel, payload]); return channel === 'session.capture' ? { file: '/d/c.png', dataUrl: 'data:image/png;base64,QUJD' } : { ok: true }; };
@@ -190,7 +204,7 @@ test('ferramentas de evidência mapeiam para os canais do núcleo', async () => 
   await run('session_evidence', { session: SID, title: 'T', notes: 'N' });
   assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start' }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
   const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: SID } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
-  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo do iPhone físico por aqui\./);
+  assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo deste aparelho por aqui\./);
 });
 
 test('variante do projeto chega à intenção e aparece em projects_list', async () => {

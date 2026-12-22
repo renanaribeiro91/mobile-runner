@@ -55,11 +55,17 @@ test('limpar campo longo apaga tudo, em lotes de teclas', async () => {
 });
 
 test('iOS e ids inválidos são recusados; desligar emulador e adbRunner montam o argv', async () => {
-  await assert.rejects(sendInput('ios', 'SIM-1', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...recorder() }), error => error.code === 'INPUT_UNSUPPORTED');
-  await assert.rejects(sendInput('android', 'a; rm', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...recorder() }), error => error.code === 'INPUT_UNSUPPORTED');
+  await assert.rejects(sendInput('ios', 'SIM-1', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...recorder() }), error => error.code === 'DEVICE_ACTION_UNAVAILABLE');
+  await assert.rejects(sendInput('android', 'a; rm', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...recorder() }), error => error.code === 'DEVICE_ACTION_UNAVAILABLE');
   const off = recorder();
   await powerOffEmulator('emulator-5554', { adb: ADB, exec: off.exec });
   assert.deepEqual(off.calls, [[ADB, '-s', 'emulator-5554', 'emu', 'kill']]);
-  await assert.rejects(powerOffEmulator('R58M123', { adb: ADB, exec: off.exec }), error => error.code === 'INPUT_UNSUPPORTED');
-  assert.throws(() => adbRunner('x y'), error => error.code === 'INPUT_UNSUPPORTED');
+  await assert.rejects(powerOffEmulator('R58M123', { adb: ADB, exec: off.exec }), error => error.code === 'DEVICE_ACTION_UNAVAILABLE');
+  assert.throws(() => adbRunner('x y'), error => error.code === 'DEVICE_ACTION_UNAVAILABLE');
+});
+
+test('o aparelho que responde com erro ao comando de tela é falha de entrada (INPUT_UNSUPPORTED); aparelho sem a ação é outro código', async () => {
+  const failing = { exec: async () => 'Error: input failed', sleep: async () => {} };
+  await assert.rejects(sendInput('android', 'emulator-5554', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...failing }), { code: 'INPUT_UNSUPPORTED' });
+  await assert.rejects(sendInput('ios', 'SIM-1', { action: 'tap', x: 1, y: 1 }, { adb: ADB, ...failing }), { code: 'DEVICE_ACTION_UNAVAILABLE' });
 });

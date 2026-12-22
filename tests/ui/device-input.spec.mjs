@@ -222,7 +222,7 @@ test('Simulador com o controle desligado: tocar na tela avisa como tocar, sem pe
     await page.waitForTimeout(600);
     const box = await screen.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByText('Para tocar por aqui, ligue Controle pelo agente — ou use a janela do Simulador.')).toBeVisible();
+    await expect(page.getByText('No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.')).toBeVisible();
     expect((await runner.received()).filter(call => call.channel === 'device.act' || call.channel === 'device.touch')).toHaveLength(0);
   } finally { await runner.close(); }
 });

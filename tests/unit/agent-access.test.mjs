@@ -37,7 +37,7 @@ test('com a vigia ligada o status usa o retrato dela e não abre processo para o
   await access.status(); const first = calls.length; await access.status();
   assert.equal(calls.length, first);
   assert.ok(!calls.some(call => call === 'adb' || call.includes('xcrun')), calls.join('\n'));
-  assert.deepEqual((await access.status()).groups.filter(group => group.id !== 'computer').map(group => [group.id, group.items.length]), [['iphone:U1', 0], ['android:A1', 0]]);
+  assert.deepEqual((await access.status()).groups.filter(group => group.id !== 'computer').map(group => [group.id, group.items.length]), [['iphone:U1', 3], ['android:A1', 1]]);
 });
 
 test('o Android é nomeado pelo modelo e o iPhone pelo nome; aparelho que não responde não gera grupo', () => {
@@ -61,8 +61,8 @@ test('iPhone no cabo com o túnel ocioso conta como conectado e a vigia o entreg
   assert.equal(readIphones(devicectl(unreachable))[0].connected, false);
   const access = createAgentAccess({ platform: 'darwin', adb: async () => null, exec: fakeExec({ '/usr/bin/xcrun devicectl list': devicectl(idle) }) });
   const items = await itemsOf(access);
-  assert.deepEqual(Object.keys(items), []);
-  assert.ok((await access.status()).groups.some(group => group.id === 'iphone:UDID-1' && group.items.length === 0));
+  assert.deepEqual(Object.keys(items).map(key => items[key].state), ['ok', 'ok', 'unknown'], 'a automação só o iPhone diz ao abrir o controle');
+  assert.ok((await access.status()).groups.some(group => group.id === 'iphone:UDID-1'));
 });
 
 test('Modo de Desenvolvimento ausente: a lista sai na hora, a leitura de detalhes vai ao fundo (10 s) e o modo chega pelo aviso, guardado até a conexão mudar', async () => {
@@ -108,7 +108,7 @@ test('leitura de detalhes que falha ou volta sem o modo não fica guardada: tent
   clock = 9000; answer = JSON.stringify({ result: { deviceProperties: { developerModeStatus: 'disabled' } } }); await read(); await settle();
   assert.equal(details, 4);
   assert.equal((await read())[0].developerMode, 'disabled');
-  assert.deepEqual(iphoneGroups([{ id: 'C1', udid: 'U1', name: 'iPhone A', developerMode: 'unknown', connected: true }])[0].items, [], 'o que o iPhone não disse não é listado');
+  assert.equal(iphoneGroups([{ id: 'C1', udid: 'U1', name: 'iPhone A', developerMode: 'unknown', connected: true }])[0].items.find(item => item.id === 'iphone-developer-mode').state, 'unknown', 'o que o iPhone não disse não é afirmado');
 });
 
 test('Windows 11 é reconhecido pelo build, não pelo nome do produto', () => {
@@ -121,7 +121,7 @@ test('com a vigia ligada e a primeira leitura ainda a caminho, o status espera p
   let ios = null;
   const watch = { watching: () => true, snapshot: () => ({ android: [], ios }), subscribe: () => () => {}, refresh: async () => { calls.push('refresh'); ios = [{ id: 'C1', udid: 'U1', name: 'iPhone A', developerMode: 'enabled', connected: true }]; } };
   const access = createAgentAccess({ platform: 'darwin', watch, exec: async (file, args) => { calls.push(`${file} ${args[0]}`); return null; } });
-  assert.ok((await access.status()).groups.some(group => group.id === 'iphone:U1' && group.items.length === 0));
+  assert.ok((await access.status()).groups.some(group => group.id === 'iphone:U1' && group.items.length === 3));
   assert.ok(!calls.some(call => call.includes('xcrun')), calls.join('\n'));
 });
 
@@ -134,9 +134,9 @@ test('liberar ferramentas de desenvolvedor com sucesso limpa o cache do computad
     return file.includes('sw_vers') ? '26.1' : null;
   };
   const access = createAgentAccess({ platform: 'darwin', adb: async () => null, exec });
-  assert.deepEqual((await access.status()).groups[0].items.map(item => item.id), ['developer-tools']);
+  assert.deepEqual((await access.status()).groups[0].items.map(item => [item.id, item.state]), [['developer-tools', 'missing']]);
   assert.deepEqual(await access.grant('developer-tools'), { granted: true });
-  assert.deepEqual((await access.status()).groups[0].items, []);
+  assert.deepEqual((await access.status()).groups[0].items.map(item => [item.id, item.state]), [['developer-tools', 'ok']]);
 });
 test('Abrir ajuste abre a tela de Gravação de Tela do macOS pelo endereço conhecido', async () => {
   const opened = [];
@@ -153,7 +153,7 @@ test('sem equipe e com iPhone físico, a Gravação de Tela entra; a equipe é l
   const screen = async () => (await access.status()).groups[0].items.find(item => item.id === 'screen-recording')?.state;
   assert.equal(await screen(), 'missing');
   recording = true;
-  assert.equal(await screen(), undefined, 'liberar some sem esperar o cache');
+  assert.equal(await screen(), 'ok', 'liberar vira Liberado sem esperar o cache');
   assert.equal(reads, 1);
   clock = 61_000; await screen();
   assert.equal(reads, 2);
@@ -162,12 +162,12 @@ test('sem equipe e com iPhone físico, a Gravação de Tela entra; a equipe é l
 
 const xcodeExec = (extra = {}) => fakeExec({ '/usr/bin/sw_vers': '26.1', '/usr/bin/xcode-select': '/Applications/Xcode.app/Contents/Developer', '/usr/sbin/DevToolsSecurity -status': 'Developer mode is currently enabled.', ...extra });
 
-test('sem aparelho conectado e com o Mac pronto, o status traz só o grupo do Mac, sem itens (a tela diz "Nada a liberar neste Mac"); nada de estado vazio por aparelho', async () => {
+test('sem aparelho conectado e com o Mac pronto, o status traz só o grupo do Mac, com o item liberado; nada de grupo vazio por aparelho', async () => {
   const { groups } = await createAgentAccess({ platform: 'darwin', adb: async () => '/sdk/adb', signingTeam: async () => true, screenRecording: () => true, exec: xcodeExec({ '/sdk/adb devices': 'List of devices attached\n', '/usr/bin/xcrun devicectl': devicectl() }) }).status();
-  assert.deepEqual(groups.map(group => [group.id, group.items.length]), [['computer', 0]]);
+  assert.deepEqual(groups.map(group => [group.id, group.items.map(item => item.state)]), [['computer', ['ok']]]);
 });
 
-test('Ferramentas de desenvolvedor: só aparecem com Xcode instalado e leitura provada; desligadas viram item com Liberar', async () => {
+test('Ferramentas de desenvolvedor: só aparecem com Xcode instalado e leitura provada; desligadas viram item com Liberar, ligadas ficam Liberado', async () => {
   const off = { '/usr/sbin/DevToolsSecurity -status': 'Developer mode is currently disabled.' };
   const missing = await createAgentAccess({ platform: 'darwin', adb: async () => null, exec: xcodeExec(off) }).status();
   assert.deepEqual(missing.groups[0].items.map(item => [item.id, item.state, item.action]), [['developer-tools', 'missing', 'Liberar']]);
@@ -183,7 +183,7 @@ test('no Windows e no Linux: sem grupo do computador nem de iPhone; só o Androi
     assert.deepEqual(groups.map(group => group.name), ['A1 · Android', 'B2 · Android'], platform);
     assert.equal(groups[0].items[0].state, 'missing');
     assert.ok(Object.values(accessUrls).includes(groups[0].items[0].url));
-    assert.deepEqual(groups[1].items, [], 'conectado e pronto: sem item');
+    assert.deepEqual(groups[1].items.map(item => item.state), ['ok'], 'conectado e pronto: item liberado');
   }
   assert.deepEqual((await createAgentAccess({ platform: 'linux', adb: async () => null, exec: fakeExec({}) }).status()).groups, []);
   await assert.rejects(createAgentAccess({ platform: 'linux' }).grant('developer-tools'), { code: 'ARGUMENT_INVALID' });
@@ -200,27 +200,30 @@ test('cada aparelho conectado é um grupo com o nome dele; autorizar e Xiaomi t�
   assert.equal(items['android:R58M123/android-debugging'].state, 'missing');
   assert.match(items['android:R58M123/android-debugging'].steps[0], /toque em Permitir/);
   assert.equal(items['android:R58M123/android-debugging'].steps.length, 1);
-  assert.equal(items['android:XM0001/android-debugging'], undefined);
+  assert.equal(items['android:XM0001/android-debugging'].state, 'ok');
   assert.equal(items['iphone:UDID-1/iphone-developer-mode'].state, 'missing');
   assert.equal(items['iphone:UDID-1/iphone-developer-mode'].title, 'Modo Desenvolvedor');
 });
 
-test('Modo Desenvolvedor só aparece quando o iPhone diz desligado; Automação de Interface só quando o iPhone pediu o código; o que não se sabe não aparece', () => {
+test('todo iPhone lista Confiar, Modo Desenvolvedor e Automação de Interface; falta só quando o iPhone disse, e o que ele não disse é não conferido', () => {
   const base = { name: 'iPhone', connected: true };
   const groups = iphoneGroups([{ ...base, id: 'C1', udid: 'U1', developerMode: 'enabled' }, { ...base, id: 'C2', udid: 'U2', developerMode: 'disabled' }, { ...base, id: 'C3', udid: 'U3', developerMode: 'unknown' }, { ...base, id: 'C4', udid: 'U4', developerMode: 'enabled' }],
     { U1: { automation: 'ok', at: 1 }, U4: { automation: 'missing', at: Date.UTC(2026, 11, 3, 15, 4) } });
-  assert.deepEqual(groups.map(group => group.items.map(item => item.id)), [[], ['iphone-developer-mode'], [], ['iphone-ui-automation']]);
-  assert.match(groups[3].items[0].steps[0], /Desenvolvedor › Ativar Automação de Interface/);
-  assert.match(groups[1].items[0].steps[0], /Modo Desenvolvedor/);
+  const states = group => group.items.map(item => item.state);
+  assert.deepEqual(groups[0].items.map(item => item.id), ['iphone-trust', 'iphone-developer-mode', 'iphone-ui-automation']);
+  assert.deepEqual(groups.map(states), [['ok', 'ok', 'ok'], ['ok', 'missing', 'unknown'], ['ok', 'unknown', 'unknown'], ['ok', 'ok', 'missing']]);
+  assert.match(groups[3].items[2].steps[0], /Desenvolvedor › Ativar Automação de Interface/);
+  assert.match(groups[1].items[1].steps[0], /Modo Desenvolvedor/);
+  assert.ok(groups.every(group => group.items.every(item => item.where === 'No iPhone')));
 });
 
-test('iPhone sem confiança mostra só a confiança; o que é do Mac nunca fica sob o iPhone', () => {
+test('iPhone sem confiança: só a confiança falta e o resto fica não conferido; o que é do Mac nunca fica sob o iPhone', () => {
   const groups = iphoneGroups([{ id: 'C1', udid: 'U1', name: 'iPhone A', developerMode: 'disabled', connected: true, paired: false }], { U1: { automation: 'missing', at: 1 } });
-  assert.deepEqual(groups[0].items.map(item => item.id), ['iphone-trust']);
+  assert.deepEqual(groups[0].items.map(item => [item.id, item.state]), [['iphone-trust', 'missing'], ['iphone-developer-mode', 'unknown'], ['iphone-ui-automation', 'unknown']]);
   assert.match(groups[0].items[0].steps[0], /toque em Confiar/);
 });
 
-test('itens do Mac: Gravação de Tela só quando falta e o Espelhamento é o caminho (iPhone físico, sem equipe, permissão desligada); a equipe nunca é item', () => {
+test('itens do Mac: Gravação de Tela só quando o Espelhamento é o caminho (iPhone físico, sem equipe), liberada ou faltando; a equipe nunca é item', () => {
   const ids = items => items.map(item => item.id);
   const none = macItems({ tools: 'Developer mode is currently disabled.', xcode: true, signingTeam: false, screenRecording: false });
   assert.deepEqual(ids(none), ['developer-tools', 'screen-recording']);
@@ -229,10 +232,10 @@ test('itens do Mac: Gravação de Tela só quando falta e o Espelhamento é o ca
   assert.equal(none[1].action, 'Abrir ajuste');
   assert.match(none[1].steps[0], /Gravação do Áudio do Sistema e da Tela.*remova-o da lista.*adicione de novo/);
   assert.match(macItems({ tools: '', xcode: false, signingTeam: false, screenRecording: false, mirroringGap: 'falta X' })[0].steps[1], /falta X/);
-  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: true, screenRecording: false })), [], 'com equipe o Espelhamento não é o caminho');
-  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: false, screenRecording: true })), [], 'permissão dada: sem item');
-  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: false, screenRecording: false, physicalIphone: false })), [], 'sem iPhone físico nada disso aparece');
-  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: undefined, screenRecording: undefined })), [], 'leitura vazia não vira bloqueio');
+  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: true, screenRecording: false })), ['developer-tools'], 'com equipe o Espelhamento não é o caminho');
+  assert.deepEqual(macItems({ tools: 'enabled', xcode: true, signingTeam: false, screenRecording: true }).map(item => [item.id, item.state, item.action]), [['developer-tools', 'ok', undefined], ['screen-recording', 'ok', undefined]], 'permissão dada: Liberado, sem ação');
+  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: false, screenRecording: false, physicalIphone: false })), ['developer-tools'], 'sem iPhone físico a Gravação não aparece');
+  assert.deepEqual(ids(macItems({ tools: 'enabled', xcode: true, signingTeam: undefined, screenRecording: undefined })), ['developer-tools'], 'leitura vazia não vira bloqueio');
   assert.equal(none.some(item => /equipe/i.test(item.title)), false);
   assert.match(mirroringGap('macOS 14.7', true), /macOS 15 ou mais novo; este Mac está no macOS 14/);
   assert.match(mirroringGap('macOS 26.1', false), /iPhone Mirroring não está/);

@@ -151,43 +151,41 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
     window.runner = { on: () => () => {}, invoke: async channel => {
       window.__calls[channel] = (window.__calls[channel] ?? 0) + 1;
       if (channel === 'agents.status') { await new Promise(resolve => setTimeout(resolve, 5500)); return { agents: [{ agent: 'claude', state: 'unknown' }] }; }
-      if (channel === 'agents.activity') return { active: 0 };
+      if (channel === 'agents.activity') return { active: false, sessions: [] };
+      if (channel === 'copiloto.status') return { available: true, state: 'not-installed' };
+      if (channel === 'settings.get') return { agentControlAll: false };
       if (channel === 'agents.access') { if (!access) throw new Error('sem resposta'); return { groups: [
         { id: 'computer', name: 'Neste Mac · macOS 26.1', items: [
-          { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', state: 'missing', action: 'Liberar' },
-          { id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', state: 'missing', action: 'Abrir ajuste', steps: ['Abra Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela.'] }] },
-        { id: 'iphone:U1', name: 'iPhone Reneco · iPhone', items: [] },
-        { id: 'android:S1', name: 'Pixel · Android', items: [] }] }; }
+          { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', where: 'No Mac', state: 'missing', action: 'Liberar' },
+          { id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', where: 'No Mac', state: 'missing', action: 'Abrir ajuste', steps: ['Abra Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela.'] }] },
+        { id: 'iphone:U1', name: 'Reneco · iPhone', items: [{ id: 'iphone-trust', title: 'Confiar neste computador', purpose: 'Deixa o agente instalar o app neste iPhone e abri-lo.', where: 'No iPhone', state: 'ok' }] },
+        { id: 'android:S1', name: 'Pixel · Android', items: [{ id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.', where: 'No celular', state: 'ok' }] }] }; }
       if (channel === 'agents.grant') throw new Error(JSON.stringify({ code: 'ARGUMENT_INVALID', prerequisites: [] }));
       return [];
     } };
   });
   try {
     await nav(page, 'Agentes').click();
-    await expect(page.getByText('O que liberar')).toBeVisible();
-    expect(await page.locator('.agent-access h2').allTextContents(), 'seções na ordem').toEqual(['Conexão com o agente', 'Agente mexendo no app', 'O que liberar']);
-    expect(await page.locator('.agent-access h3').allTextContents(), 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste Mac · macOS 26.1', 'iPhone Reneco · iPhone', 'Pixel · Android']);
-    for (const name of ['iPhone Reneco · iPhone', 'Pixel · Android']) {
-      const region = page.getByRole('region', { name });
-      await expect(region.locator('li')).toHaveCount(0);
-      await expect(region).toContainText('✓ Pronto para o agente');
-    }
-    await expect(page.getByRole('region', { name: 'Neste Mac · macOS 26.1' }).locator('ul.checks > li')).toHaveCount(2);
-    await expect(page.locator('li', { hasText: 'Gravação de Tela' })).toContainText('Falta liberar');
+    await expect(page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' })).toBeVisible({ timeout: 10000 });
+    expect(await page.locator('.agent-step h2').allTextContents(), 'passos na ordem').toEqual(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'Controle do aparelho pelo agente']);
+    expect(await page.locator('.access-group h3').allTextContents(), 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste MacmacOS 26.1', 'RenecoiPhone', 'PixelAndroid']);
+    const access = page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' });
+    await expect(access.locator('.access-item')).toHaveCount(4);
+    await expect(access.locator('.access-item', { hasText: 'Gravação de Tela' })).toContainText('Falta liberar');
+    await expect(access.locator('.access-item', { hasText: 'Depuração USB' })).toContainText('Liberado');
     await expect(page.getByText('Equipe de assinatura Apple')).toHaveCount(0);
-    await expect(page.getByText('Nenhum Android conectado')).toHaveCount(0);
+    await expect(page.getByText('Nenhum celular conectado')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Abrir ajuste' })).toBeVisible();
     if (process.env.AGENTES_SHOT) await page.screenshot({ path: process.env.AGENTES_SHOT, fullPage: true });
     await page.getByRole('button', { name: 'Liberar' }).click();
-    const item = page.locator('li', { hasText: 'Ferramentas de desenvolvedor' });
+    const item = access.locator('.access-item', { hasText: 'Ferramentas de desenvolvedor' });
     await expect(item.getByRole('alert')).toBeVisible();
     await page.evaluate(() => window.__failAccess());
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await page.waitForTimeout(300);
-    await expect(page.getByText('O que liberar')).toBeVisible();
-    await expect(item.getByRole('alert')).toBeVisible();
+    await expect(access).toContainText('Não deu para conferir os acessos agora. O Runner tenta de novo sozinho.');
+    await expect(page.getByText('Tudo pronto para o agente')).toHaveCount(0);
 
-    await expect(page.getByText('Não foi possível conferir agora')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Não conferido').first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Não conectado', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Conectar' })).toHaveCount(0);
     await page.waitForTimeout(5200);
@@ -195,20 +193,21 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
   } finally { await app.close(); await server.close(); }
 });
 
-test('Agentes: sem aparelho conectado e com o Mac pronto, "O que liberar" mostra só "✓ Nada a liberar neste Mac"', async () => {
+test('Agentes: sem aparelho conectado e com o Mac pronto, o passo de acessos mostra o Mac liberado e "Nenhum celular conectado" com a orientação', async () => {
   const { app, server, page } = await launch(() => {
     window.runner = { on: () => () => {}, invoke: async channel => {
       if (channel === 'agents.status') return { agents: [{ agent: 'claude', state: 'connected' }] };
-      if (channel === 'agents.activity') return { active: 0 };
-      if (channel === 'agents.access') return { groups: [{ id: 'computer', name: 'Neste Mac · macOS 26.1', items: [] }] };
+      if (channel === 'agents.activity') return { active: false, sessions: [] };
+      if (channel === 'copiloto.status') return { available: true, state: 'installed' };
+      if (channel === 'settings.get') return { agentControlAll: false };
+      if (channel === 'agents.access') return { groups: [{ id: 'computer', name: 'Neste Mac · macOS 26.1', items: [{ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha.', where: 'No Mac', state: 'ok' }] }] };
       return [];
     } };
   });
   try {
     await nav(page, 'Agentes').click();
-    await expect(page.getByText('✓ Nada a liberar neste Mac')).toBeVisible();
-    await expect(page.locator('.agent-access h3')).toHaveCount(0);
-    await expect(page.getByText('Pronto para o agente')).toHaveCount(0);
-    await expect(page.getByText('Em uso pelo agente agora')).toHaveCount(0);
+    await expect(page.getByText('Tudo pronto para o agente')).toBeVisible();
+    await expect(page.locator('.access-group h3')).toHaveText([/^Neste Mac/, 'Nenhum celular conectado']);
+    await expect(page.getByText('Em uso', { exact: true })).toHaveCount(0);
   } finally { await app.close(); await server.close(); }
 });

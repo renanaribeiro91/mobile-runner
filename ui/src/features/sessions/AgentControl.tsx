@@ -1,49 +1,47 @@
 import { useEffect, useState } from 'react';
 import { explain } from '../../runner-error';
+import { controlAbout, controlLabel, type AgentControlState, type Platform } from '../agents/agent-commands';
+import { useAgentActivity } from '../agents/use-agent-activity';
 
-type Control = { enabled: boolean; state: string; reason?: string };
 const SOON_MS = 3000;
 const CALM_MS = 15000;
-const ABOUT = {
-  ios: 'Ligado, o agente pode agir e você pode tocar por aqui. Desligado, nada do Runner roda no aparelho e o agente não age.',
-  android: 'Desligado, o agente não age nesta sessão; seu toque continua funcionando.',
-};
 
-const stateText = (control: Control) => {
-  if (!control.enabled) return 'Desligado';
-  if (control.state === 'ready') return 'Ligado';
-  if (control.state === 'idle' || control.state === 'preparing') return 'Preparando…';
-  return `Indisponível${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}`;
-};
-
-export function AgentControl({ sessionId, active, platform }: { sessionId: string; active: boolean; platform: 'ios' | 'android' }) {
-  const [control, setControl] = useState<Control | null>(null);
+export function AgentControl({ sessionId, active, platform }: { sessionId: string; active: boolean; platform: Platform }) {
+  const [control, setControl] = useState<AgentControlState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const acting = useAgentActivity().sessions.includes(sessionId);
   useEffect(() => {
     if (!active) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => window.runner.invoke('device.agentControl', { sessionId }).then(
-      value => { if (!live) return; const found = value as Control; setControl(found); timer = setTimeout(read, found.enabled && found.state !== 'ready' ? SOON_MS : CALM_MS); },
+      value => { if (!live) return; const found = value as AgentControlState; setControl(found); timer = setTimeout(read, found.enabled && found.state !== 'ready' ? SOON_MS : CALM_MS); },
       () => { if (live) timer = setTimeout(read, CALM_MS); });
     void read();
-    // The agent switching the control on itself is read at once, not at the next calm turn.
+    // What changes the control's state (the agent switching it on, a reconnection, a refusal) is read at once, not at the next calm turn.
     const unsubscribe = window.runner.on(message => {
       const event = message.payload as { sessionId?: string; verb?: string } | undefined;
-      if (message.event === 'device.activity' && event?.sessionId === sessionId && (event.verb === 'engage' || event.verb === 'reconnect')) { clearTimeout(timer); void read(); }
+      if (message.event === 'device.activity' && event?.sessionId === sessionId && ['engage', 'reconnect', 'refused'].includes(event.verb ?? '')) { clearTimeout(timer); void read(); }
     });
     return () => { live = false; clearTimeout(timer); unsubscribe(); };
   }, [sessionId, active]);
   async function change(enabled: boolean) {
     setBusy(true); setFailure('');
-    try { setControl(await window.runner.invoke('device.agentControl', { sessionId, enabled }) as Control); } catch (error) { setFailure(explain(error)); } finally { setBusy(false); }
+    try { setControl(await window.runner.invoke('device.agentControl', { sessionId, enabled }) as AgentControlState); } catch (error) { setFailure(explain(error)); } finally { setBusy(false); }
   }
-  if (!control) return null;
-  return <div className="agent-control" data-testid="agent-control">
-    <label className="check-line"><input type="checkbox" role="switch" checked={control.enabled} disabled={busy} onChange={event => { void change(event.target.checked); }} />
-      <strong>Controle pelo agente</strong><span className="badge">{stateText(control)}</span></label>
-    <p className="hint">{ABOUT[platform]}</p>
+  const shown = controlLabel(control);
+  return <div className="agent-session" data-testid="agent-control">
+    <div className="row agent-row session">
+      <div className="row-main"><strong>Agente nesta sessão</strong></div>
+      <span className="badge" data-tone={acting ? 'accent' : undefined} data-live={acting || undefined} data-testid="agent-acting">{acting ? 'Agindo' : 'Parado'}</span>
+      <span />
+    </div>
+    <div className="row agent-row session">
+      <div className="row-main"><strong>Controle pelo agente</strong><span>{controlAbout(control, platform)}</span></div>
+      <span className="badge" data-tone={shown.tone}>{shown.text}</span>
+      <input type="checkbox" role="switch" checked={control?.enabled ?? false} disabled={busy || !control} onChange={event => { void change(event.target.checked); }} aria-label="Controle pelo agente" />
+    </div>
     {failure && <p role="alert">{failure}</p>}
   </div>;
 }
