@@ -6,6 +6,8 @@ if (process.type === 'browser') {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,MacWebContentsOcclusion');
   const { showInactive, maximize } = BrowserWindow.prototype;
   const fullScreen = new WeakSet();
+  // Electron's own answer is an error box on the person's screen that holds the process: a test ends and says why in its output instead.
+  process.on('uncaughtException', error => { console.error(error); app.exit(1); });
   BrowserWindow.prototype.show = function () { showInactive.call(this); };
   BrowserWindow.prototype.focus = function () {};
   BrowserWindow.prototype.maximize = function () { showInactive.call(this); maximize.call(this); };

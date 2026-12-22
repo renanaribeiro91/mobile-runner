@@ -37,6 +37,7 @@ async function open(device, { noticeMs = 2000 } = {}) {
   await app.evaluate(({ BrowserWindow }, id) => {
     const window = BrowserWindow.getAllWindows()[0];
     globalThis.__notices = setInterval(() => window.webContents.send('runner:event', { event: 'logs.appended', payload: { sessionId: id.id } }), id.ms);
+    window.once('closed', () => clearInterval(globalThis.__notices));
   }, { id: SESSION, ms: noticeMs });
   if (device) {
     // The mirror at work: a full-size phone frame every 33 ms (30 per second), as the Simulator streams it.
@@ -47,6 +48,7 @@ async function open(device, { noticeMs = 2000 } = {}) {
       const window = BrowserWindow.getAllWindows()[0];
       window.webContents.send('runner:event', { event: 'device.screen', payload: { sessionId: id, kind: 'meta', width, height, interactive: true } });
       globalThis.__mirror = setInterval(() => window.webContents.send('runner:event', { event: 'device.screen', payload: { sessionId: id, kind: 'image', data: jpeg } }), 33);
+      window.once('closed', () => clearInterval(globalThis.__mirror));
     }, SESSION);
     await page.waitForTimeout(1000);
   }
