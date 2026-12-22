@@ -4,7 +4,7 @@ import path from 'node:path';
 import { chmod, lstat, mkdir, readlink, symlink, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
 import { resolveBinary, spawnTarget } from '../../src/shared/process/resolve-binary.mjs';
-import { portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/shared/process/port-listeners.mjs';
+import { portOwner, portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/shared/process/port-listeners.mjs';
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
 import { windowsChildEnv } from '../../src/shared/process/windows-env.mjs';
@@ -62,10 +62,10 @@ test('Windows: o dono da porta vem do netstat, em qualquer idioma, e é comparad
   const calls = [];
   const run = async (name, args) => { calls.push([name, args]); return name === 'netstat' ? NETSTAT : '999 4321\n4321 1\n555 1\n'; };
   assert.deepEqual(await portOwnership(4200, 999, { platform: 'win32', runCommand: run }), { listeners: [999], foreign: [] });
-  assert.deepEqual(calls, [['netstat', ['-ano', '-p', 'tcp']]]);
+  assert.deepEqual(calls, [['netstat', ['-ano']]]);
   calls.length = 0;
   assert.deepEqual(await portOwnership(4200, 4321, { platform: 'win32', runCommand: run }), { listeners: [999], foreign: [] });
-  assert.deepEqual(calls, [['netstat', ['-ano', '-p', 'tcp']], ['powershell', WINDOWS_PROCESS_TABLE]]);
+  assert.deepEqual(calls, [['netstat', ['-ano']], ['powershell', WINDOWS_PROCESS_TABLE]]);
   assert.deepEqual(await portOwnership(4200, 777, { platform: 'win32', runCommand: run }), { listeners: [999], foreign: [999] });
   assert.deepEqual(await portOwnership(4999, 1, { platform: 'win32', runCommand: run }), { listeners: [], foreign: [] });
 });
@@ -84,6 +84,24 @@ test('Linux: o dono da porta vem de /proc, sem lsof nem ps', async t => {
   assert.deepEqual(await portOwnership(4200, 4321, { platform: 'linux', procRoot: proc }), { listeners: [123], foreign: [] });
   assert.deepEqual(await portOwnership(4200, 55, { platform: 'linux', procRoot: proc }), { listeners: [123], foreign: [123] });
   assert.deepEqual(await portOwnership(4201, 55, { platform: 'linux', procRoot: proc }), { listeners: [], foreign: [] });
+});
+
+test('dono da porta com nome e de quem ele veio nos três sistemas; sem ouvinte ou sem permissão, ninguém', async t => {
+  const windows = async (name, args) => ({ netstat: NETSTAT, tasklist: '"node.exe","999","Console","1","45.000 K"\r\n', powershell: '999 4321\r\n4321 1\r\n' })[name] ?? assert.fail(`${name} ${args}`);
+  assert.deepEqual(await portOwner(4200, { platform: 'win32', runCommand: windows }), { pid: 999, name: 'node.exe', starters: [4321, 1] });
+  assert.equal(await portOwner(4999, { platform: 'win32', runCommand: windows }), null);
+  const slow = async name => { if (name !== 'netstat') throw new Error('negado'); return NETSTAT; };
+  assert.deepEqual(await portOwner(4200, { platform: 'win32', runCommand: slow }), { pid: 999, name: 'outro programa', starters: [] });
+  const proc = await fixture(t);
+  await mkdir(path.join(proc, 'net'), { recursive: true });
+  await mkdir(path.join(proc, '123/fd'), { recursive: true });
+  await writeFile(path.join(proc, 'net/tcp6'), 'sl\n 0: 00000000000000000000000001000000:1068 0:0000 0A 0:0 00:0 0 1000 0 555 1\n');
+  await symlink('socket:[555]', path.join(proc, '123/fd/3'));
+  await writeFile(path.join(proc, '123/stat'), '123 (node (dev)) S 100 4321 4321 0\n');
+  assert.deepEqual(await portOwner(4200, { platform: 'linux', procRoot: proc }), { pid: 123, name: 'node dev', starters: [4321] });
+  const mac = async (name, args) => name === 'lsof' ? 'p42\n' : args[1] === 'comm=' ? '/usr/local/bin/node\n' : ' 4321\n';
+  assert.deepEqual(await portOwner(4200, { platform: 'darwin', runCommand: mac }), { pid: 42, name: 'node', starters: [4321] });
+  assert.equal(await portOwner(4200, { platform: 'darwin', runCommand: async () => { throw new Error('negado'); } }), null);
 });
 
 test('macOS: lsof e ps com os mesmos argumentos de sempre', async () => {

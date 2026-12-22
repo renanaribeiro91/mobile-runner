@@ -35,7 +35,7 @@ import { navigatePage, readPage } from './contexts/devices/application/page-navi
 import { currentLocation } from './contexts/devices/application/device-location.mjs';
 import { createShares } from './contexts/device-route/application/share.mjs';
 import { fixedPortConflict, protectedPortOwner, stopPortOwner } from './contexts/sessions/application/port-conflict.mjs';
-import { portOwner } from './shared/process/port-owner.mjs';
+import { portOwner } from './shared/process/port-listeners.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';

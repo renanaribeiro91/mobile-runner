@@ -757,7 +757,7 @@ test('app empacotado sem pasta profiles confere o próprio código pela proveni�
 
 test('porta fixa ocupada nunca é trocada: bloqueia e mostra quem a usa', async t => {
   const { options, intent } = await setup(t);
-  const owners = { runner: { pid: 700, pgid: 700, name: 'node' }, outside: { pid: 812, pgid: 812, name: 'python3' } };
+  const owners = { runner: { pid: 700, name: 'node', starters: [700] }, outside: { pid: 812, name: 'python3', starters: [812] } };
   const sessions = [{ id: 's-1', state: 'RUNNING', repositoryId: intent.repositoryId, processOwner: { pid: 700 } }];
   const plan = async owner => group(await planSession(intent, { ...options, portProbe: async port => port !== 4201,
     portConflict: (root, port) => fixedPortConflict(root, port, { ownerOf: async () => owner, sessionsOf: async () => sessions }) }), 'port');

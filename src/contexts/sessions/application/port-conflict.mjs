@@ -1,7 +1,7 @@
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { findRepository } from '../../projects/application/catalog.mjs';
 import { listSessions } from './session.mjs';
-import { portOwner } from '../../../shared/process/port-owner.mjs';
+import { portOwner } from '../../../shared/process/port-listeners.mjs';
 import { LIVE_STATES as LIVE } from '../../../shared/domain/session-states.mjs';
 
 
@@ -9,7 +9,7 @@ import { LIVE_STATES as LIVE } from '../../../shared/domain/session-states.mjs';
 export async function fixedPortConflict(root, port, { ownerOf = portOwner, sessionsOf = listSessions } = {}) {
   const owner = await ownerOf(port);
   const session = (await sessionsOf(root)).find(candidate => LIVE.has(candidate.state) &&
-    (owner ? [owner.pid, owner.pgid].includes(candidate.processOwner?.pid) : candidate.port === port));
+    (owner ? [owner.pid, ...owner.starters].includes(candidate.processOwner?.pid) : candidate.port === port));
   if (session) {
     const project = (await findRepository(root, session.repositoryId, { optional: true }))?.manifest.displayName ?? session.repositoryId;
     return { message: `A porta ${port} está ocupada pela sessão de ${project}.`, action: { kind: 'stop-session', sessionId: session.id, label: 'Parar sessão' } };
