@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findCode } from '../../src/contexts/source/application/find-code.mjs';
+import { searchPlaces } from '../../src/contexts/sessions/application/code-of-session.mjs';
 import { readTerm } from '../../src/contexts/source/domain/code-search.mjs';
 
 const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim();
@@ -81,4 +82,11 @@ test('o endereço perde servidor, consulta e ids; o termo que começa com traço
   assert.deepEqual(readTerm('Entrar ou sair').tries, ['Entrar ou sair']);
   const { root } = await project(t, { 'a.ts': "run('--upload-pack')\n" });
   assert.deepEqual(spots((await find({ root }, '--upload-pack'))[0]), ['a.ts:1']);
+});
+
+test('cada projeto da sessão é lido como ela o roda: o principal na pasta, o ligado no commit da branch dele; os demais vêm depois', () => {
+  const registered = ['outro', 'pagamentos', 'loja'].map(id => ({ id, checkoutPath: `/work/${id}` }));
+  const { places, others } = searchPlaces(registered, [{ repositoryId: 'loja', sourceMode: 'local', commitSha: 'a1' }, { repositoryId: 'pagamentos', sourceMode: 'ref', commitSha: 'b2' }, { repositoryId: 'removido' }]);
+  assert.deepEqual(places, [{ project: 'loja', root: '/work/loja' }, { project: 'pagamentos', root: '/work/pagamentos', sha: 'b2' }]);
+  assert.deepEqual(others, [{ project: 'outro', root: '/work/outro' }]);
 });

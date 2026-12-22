@@ -4,18 +4,33 @@ import { findCode } from '../../source/application/find-code.mjs';
 import { readSession } from './session.mjs';
 
 /**
- * Searches the code a session really runs (the folder, or the commit of a Branch session) and the projects linked to it, then the other registered projects.
- * Without a session, the folder of the project named; without either, every registered project.
+ * Where to search, the code that runs first: each project a session runs is read as it runs it (the folder, or the commit of a branch); the others, in their folders.
+ * @param {any[]} registered @param {{ repositoryId: string, sourceMode?: string, commitSha?: string }[]} running the main project first, then the linked ones
+ */
+export function searchPlaces(registered, running) {
+  const place = (/** @type {any} */ item, /** @type {any} */ run) => run?.sourceMode === 'ref' && run.commitSha ? { project: item.id, root: item.checkoutPath, sha: run.commitSha } : { project: item.id, root: forSourceMode(item, 'local').checkoutPath };
+  const byId = new Map(registered.map(item => [item.id, item]));
+  return {
+    places: running.filter(run => byId.has(run.repositoryId)).map(run => place(byId.get(run.repositoryId), run)),
+    others: registered.filter(item => !running.some(run => run.repositoryId === item.id)).map(item => place(item, undefined)),
+  };
+}
+
+/** What a session runs: its project and, for each linked one, the session that serves it. @param {string} root @param {string} sessionId */
+async function runningIn(root, sessionId) {
+  const { state } = await readSession(root, sessionId);
+  const linked = await Promise.all((state.links ?? []).map(async (/** @type {any} */ link) => link.sessionId ? (await readSession(root, link.sessionId).catch(() => undefined))?.state ?? link : link));
+  return [state, ...linked];
+}
+
+/**
+ * Searches what a session runs and then the other registered projects; without a session, the project named; without either, all of them.
  * @param {{ sessionId?: string, repositoryId?: string, terms: string[] }} request @param {{ root: string }} options
  */
 export async function findCodeFor({ sessionId, repositoryId, terms }, { root }) {
-  const state = sessionId ? (await readSession(root, sessionId)).state : undefined;
-  const main = state?.repositoryId ?? repositoryId;
-  if (main) await findRepository(root, main);
+  if (repositoryId) await findRepository(root, repositoryId);
+  const running = sessionId ? await runningIn(root, sessionId) : repositoryId ? [{ repositoryId }] : [];
   const registered = (await listRepositories(root, { withBroken: true })).filter(item => !item.problem);
-  const near = new Set([main, ...(state?.links ?? []).map((/** @type {any} */ link) => link.repositoryId)].filter(Boolean));
-  const placeOf = (/** @type {any} */ item) => state?.sourceMode === 'ref' && item.id === main ? { project: item.id, root: item.checkoutPath, sha: state.commitSha } : { project: item.id, root: forSourceMode(item, 'local').checkoutPath };
-  const places = registered.filter(item => near.has(item.id)).sort((a, b) => Number(b.id === main) - Number(a.id === main)).map(placeOf);
-  const rest = registered.filter(item => !near.has(item.id)).map(placeOf);
-  return near.size ? findCode({ terms, places, others: rest }) : findCode({ terms, places: rest });
+  const { places, others } = searchPlaces(registered, running);
+  return places.length ? findCode({ terms, places, others }) : findCode({ terms, places: others });
 }
