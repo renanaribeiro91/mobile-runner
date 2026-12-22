@@ -174,6 +174,7 @@ const screenPoint = { type: 'object', required: ['x', 'y'], properties: { x: pix
 const uuid = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };
 /** What an agent may send where the window's own schema is stricter or different: an agent never accepts a license itself, it repeats the code the person granted. */
 export const agentValidators = {
+  'agents.profile': ajv.compile({ type: 'object', required: ['configDir'], properties: { configDir: { type: 'string', maxLength: 4096 } }, additionalProperties: false }),
   'cache.prune': ajv.compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true, minItems: 1 }, confirm: uuid }, additionalProperties: false }),
   'session.remove': ajv.compile({ type: 'object', required: ['sessionIds'], properties: { sessionIds: { type: 'array', items: sessionId, minItems: 1, maxItems: 1000, uniqueItems: true }, confirm: uuid }, additionalProperties: false }),
   'device.startOver': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, confirm: uuid }, additionalProperties: false }),
