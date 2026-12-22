@@ -1,18 +1,22 @@
 // @ts-check
 import { composeObservation, webViewOrigin } from '../domain/device-tree.mjs';
 
+const holdsPage = (/** @type {any} */ node) => node.role === 'webview' || (node.children ?? []).some(holdsPage);
+/** Whether the app draws something of its own around the page (a bar with a title, a tab): it may change with the page's address. */
+const hasOwnBars = (/** @type {any[]} */ nodes) => nodes.some(node => node.role !== 'webview' && (Boolean(node.name) && !holdsPage(node) || hasOwnBars(node.children ?? [])));
+
 const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.code ?? 'falhou';
 
 /**
  * The reading of a device whose app shows a page (AD-44): the page is read every time (it is the cheap, faithful part); the native screen around it, the slow part,
- * is read again only when something says it changed: no earlier reading, another address, another orientation, the page not having the focus (a system alert or
+ * is read again only when something says it changed: no earlier reading, another address in an app that draws its own bars around the page or whose page changed height, another orientation, the page not having the focus (a system alert or
  * dialog is over it), a text field focused that may have moved the screen (`heldStill`), the page unreadable, or the native screen asked for. Otherwise the native frame and the page's place
  * measured on the last full reading are reused. A frame read under a keyboard or a dialog is never kept.
  * @param {{ readNative: (options: any) => Promise<any>, web?: any, calibrate?: boolean, unavailable: (reason: string) => Error, extra?: (nativeSeen: any) => Promise<any>, covered?: () => Promise<boolean> }} deps
  *   `extra` adds what the native tree does not list (the Android keyboard window) after a full reading and while a field is focused; `covered` says a system alert or dialog is over the app, which a cached frame cannot show.
  */
 export function createFusedObserver({ readNative, web, calibrate = false, unavailable, extra, covered }) {
-  /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, height: number, scope: string } | undefined} */
+  /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, height: number, scope: string, bars: boolean } | undefined} */
   let frame;
 
   return async function observe(/** @type {any} */ options = {}) {
@@ -33,13 +37,13 @@ export function createFusedObserver({ readNative, web, calibrate = false, unavai
     const keyboard = inFront && !calm && frame && extra ? await extra(frame.nativeSeen) : undefined;
     // The keyboard either shrinks the page, which stays where it was, or pushes the whole screen up at the same height: only then does the frame lie.
     const heldStill = inFront && !calm && frame && extra && (!keyboard || webSeen.screen?.h < frame.height);
-    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || webSeen.url !== frame.url || webSeen.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
+    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || webSeen.url !== frame.url && (frame.bars || webSeen.screen?.h !== frame.height) || webSeen.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
     const nativeSeen = fresh ?? (readsNative ? frame?.nativeSeen : undefined);
     if (!nativeSeen && !webSeen && locked) throw locked;
     if (!nativeSeen && !webSeen) throw unavailable([...missing, ...(webMiss ? [webMiss] : [])].map(item => item.reason).join('; '));
     if (fresh) {
       const origin = calm ? webViewOrigin(fresh.nodes, webSeen.nodes, { calibrate }) : undefined;
-      frame = origin ? { nativeSeen: fresh, origin, url: webSeen.url, orientation: webSeen.screen?.orientation, height: webSeen.screen?.h, scope: options.scope } : undefined;
+      frame = origin ? { nativeSeen: fresh, origin, url: webSeen.url, orientation: webSeen.screen?.orientation, height: webSeen.screen?.h, scope: options.scope, bars: hasOwnBars(fresh.nodes) } : undefined;
     }
     const seen = composeObservation({ nativeSeen, webSeen, webMiss, missing, calibrate, origin: fresh ? undefined : frame?.origin });
     const added = fresh && extra ? await extra(fresh) : keyboard;

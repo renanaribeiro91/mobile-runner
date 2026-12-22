@@ -28,7 +28,19 @@ test('a página calma reaproveita a moldura nativa e o lugar medido: a árvore n
   assert.ok(flatten(second.nodes).some(node => node.name === 'Voltar'));
 });
 
-test('campo em foco, página sem foco, outro endereço, outra orientação ou pedido do nativo leem o nativo de novo', async () => {
+test('app que é só a página: trocar de tela dentro dele não relê o nativo; se a página mudou de altura, relê', async () => {
+  const bare = () => ({ screen, nodes: [{ role: 'window', name: 'Loja', rect: { x: 0, y: 0, w: 400, h: 800 }, children: [{ role: 'webview', name: 'Loja', rect: { x: 0, y: 0, w: 400, h: 800 }, children: [] }] }] });
+  for (const [height, expected] of [[800, 1], [700, 2]]) {
+    let reads = 0, next = page();
+    const observe = createFusedObserver({ readNative: async () => { reads++; return bare(); }, web: { observe: async () => next }, unavailable: reason => new Error(reason) });
+    await observe({ scope: 'viewport' });
+    next = page({ url: 'http://app/pedidos', screen: { ...screen, h: height } });
+    await observe({ scope: 'viewport' });
+    assert.equal(reads, expected);
+  }
+});
+
+test('campo em foco, página sem foco, outro endereço com barra do próprio app, outra orientação ou pedido do nativo leem o nativo de novo', async () => {
   for (const [change, options] of [[{ editing: true }, {}], [{ focus: false }, {}], [{ url: 'http://app/outra' }, {}], [{ screen: { ...screen, orientation: 'landscape' } }, {}], [{}, { source: ['native', 'web'] }], [{}, { scope: 'all' }]]) {
     const { observe, calls, set } = setup();
     await observe({ scope: 'viewport' });
