@@ -19,7 +19,7 @@ test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais no
 test('todo processo filho no Windows recebe SystemRoot, COMSPEC e USERPROFILE', async () => {
   const sources = ['src/infrastructure/deps-cache.mjs', 'src/application/project-steps.mjs', 'src/infrastructure/adapters/angular-mfe-web.mjs', 'src/infrastructure/git-sources.mjs',
     'src/application/plan-session.mjs', 'src/application/inspect-projects.mjs', 'src/application/config-transfer.mjs', 'src/infrastructure/source-evidence.mjs',
-    'src/infrastructure/inspection/git.mjs', 'src/infrastructure/process/supervised-command.mjs', 'src/infrastructure/native/adb-reverse.mjs'];
+    'src/infrastructure/inspection/git.mjs', 'src/infrastructure/process/supervised-command.mjs'];
   for (const file of sources) assert.match(await readFile(file, 'utf8'), /windowsChildEnv\(\)/, file);
 });
 

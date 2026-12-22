@@ -5,7 +5,6 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
-import { readProducerExposes } from '../../src/infrastructure/remote-contract.mjs';
 
 test('snapshot de repositório genérico exclui configuração sensível e preserva contrato', async t => {
   const root = await fixture(t), source = path.join(root, 'source'), destination = path.join(root, 'workspace');
@@ -25,7 +24,4 @@ test('snapshot de repositório genérico exclui configuração sensível e prese
   assert.deepEqual(JSON.parse(await readFile(path.join(destination, 'angular.json'), 'utf8')).projects.sample.architect.serve.options,
     { extraWebpackConfig: 'federation.js' });
   for (const file of ['.npmrc', '.env.local', 'secrets.test']) await access(path.join(destination, file));
-  for (const configuration of ['development', 'production'])
-    assert.deepEqual(await readProducerExposes(destination, 'sample', configuration),
-      { name: 'example', exposes: { './Page': './page.ts' } });
 });

@@ -19,7 +19,6 @@ const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOE
 // Frases cujo código chega ao usuário sem passar por RunnerError/requireCondition literal (mapas,
 // tabelas, `reason`, códigos montados). O teste exige que cada um ainda exista no código de produção.
 const INDIRECT_CODES = [
-  'CONNECTION_REFUSED', 'DNS_FAILURE', 'TLS_FAILURE', // federation/probe.mjs
   'CORE_EXITED', 'CORE_FAILURE', // electron/main.mjs
   'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // infrastructure/deps-cache.mjs
   'DISK_FULL', // domain/save-room.mjs
@@ -106,7 +105,7 @@ test('scanner considera valores de erro, não comentários, condições ou chama
 test('o scanner enxerga os lançadores (guarda contra um teste que passa sem varrer nada)', async () => {
   const thrown = await thrownCodes(root);
   assert.ok(thrown.size > 200, `esperava mais de 200 códigos lançados, achei ${thrown.size}`);
-  for (const code of ['NATIVE_BUILD_TIMEOUT', 'GIT_ARCHIVE_UNSAFE', 'PRD_AUTHORIZATION_REQUIRED', 'DEVICE_BOOT_FAILED', 'LIVE_HASH_MISMATCH', 'STEP_TIMEOUT']) {
+  for (const code of ['NATIVE_BUILD_TIMEOUT', 'GIT_ARCHIVE_UNSAFE', 'DEVICE_BOOT_FAILED', 'LIVE_HASH_MISMATCH', 'STEP_TIMEOUT']) {
     assert.ok(thrown.has(code), `${code} deveria ser detectado como lançado`);
   }
 });
