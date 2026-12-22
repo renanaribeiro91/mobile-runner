@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { explain } from '../../runner-error';
-import { controlAbout, controlLabel, type AgentControlState, type Platform } from '../agents/agent-commands';
+import { controlAbout, controlLabel, controlProblem, type AgentControlState, type Platform } from '../agents/agent-commands';
 import { useAgentActivity } from '../agents/use-agent-activity';
+import { Hint } from '../hint';
 import { Switch } from '../switch';
 
 const SOON_MS = 3000;
@@ -32,17 +33,14 @@ export function AgentControl({ sessionId, active, platform }: { sessionId: strin
     try { setControl(await window.runner.invoke('device.agentControl', { sessionId, enabled }) as AgentControlState); } catch (error) { setFailure(explain(error)); } finally { setBusy(false); }
   }
   const shown = controlLabel(control);
+  const problem = controlProblem(control);
   return <div className="agent-session" data-testid="agent-control">
-    <div className="row agent-row session">
-      <div className="row-main"><strong>Agente nesta sessão</strong></div>
-      <span className="badge" data-tone={acting ? 'accent' : undefined} data-live={acting || undefined} data-testid="agent-acting">{acting ? 'Agindo' : 'Parado'}</span>
-      <span />
-    </div>
-    <div className="row agent-row session">
-      <div className="row-main"><strong>Controle pelo agente</strong><span>{controlAbout(control, platform)}</span></div>
-      <span className="badge" data-tone={shown.tone}>{shown.text}</span>
-      <Switch checked={control?.enabled ?? false} disabled={busy || !control} onChange={event => { void change(event.target.checked); }} aria-label="Controle pelo agente" />
-    </div>
+    <strong>Controle pelo agente</strong>
+    <Hint label="Controle pelo agente" text={controlAbout(control, platform)} />
+    <span className="badge" data-tone={shown.tone}>{shown.text}</span>
+    <Switch checked={control?.enabled ?? false} disabled={busy || !control} onChange={event => { void change(event.target.checked); }} aria-label="Controle pelo agente" />
+    <span className="agent-session-now">Agente nesta sessão <span className="badge" data-tone={acting ? 'accent' : undefined} data-live={acting || undefined} data-testid="agent-acting">{acting ? 'Agindo' : 'Parado'}</span></span>
+    {problem && <p className="hint">{problem}</p>}
     {failure && <p role="alert">{failure}</p>}
   </div>;
 }

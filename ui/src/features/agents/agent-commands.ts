@@ -37,11 +37,15 @@ export const platformControl: Record<'web' | Platform, { name: string; text: str
   ios: { name: 'iPhone e Simulador', text: 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.' },
 };
 
-/** What the switch of a session explains: the state it is in, the reason when the control is unavailable, and its platform's line. */
+/** Why the control the person or the agent switched on is not working now; empty while it works, prepares or is off. */
+export function controlProblem(control: AgentControlState | null): string {
+  if (!control?.enabled || ['ready', 'idle', 'preparing'].includes(control.state)) return '';
+  return `O controle do aparelho não está disponível agora${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}.`;
+}
+
+/** What the switch of a session explains: the state it is in and its platform's line. */
 export function controlAbout(control: AgentControlState | null, platform: Platform): string {
-  const unavailable = control?.enabled && !['ready', 'idle', 'preparing'].includes(control.state);
-  const state = !control ? '' : !control.enabled ? (control.declined ? controlStates.off.text : controlStates.auto.text)
-    : unavailable ? `O controle do aparelho não está disponível agora${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}.`
+  const state = !control || controlProblem(control) ? '' : !control.enabled ? (control.declined ? controlStates.off.text : controlStates.auto.text)
     : control.state === 'ready' ? controlStates.on.text : 'O automatizador está sendo preparado.';
   return [state, platformControl[platform].text].filter(Boolean).join(' ');
 }

@@ -307,6 +307,16 @@ test('Cabeçalho da sessão: uma linha calma diz que o controle do iPhone está 
   } finally { await runner.close(); }
 });
 
+/** The ⓘ beside the switch opens by keyboard and by pointer, and says the state and what it means on this platform. */
+async function explains(control, ...texts) {
+  const tooltip = control.page().getByRole('tooltip');
+  await control.getByRole('button', { name: 'Sobre Controle pelo agente' }).focus();
+  for (const text of texts) await expect(tooltip).toContainText(text);
+  await control.page().keyboard.press('Escape');
+  await expect(tooltip).toHaveCount(0);
+  await control.getByRole('switch').focus();
+}
+
 test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desliga só aquela sessão, e a da aba Agentes fica nos ajustes do Runner', async () => {
   test.setTimeout(90000);
   const data = baseFixture();
@@ -319,12 +329,10 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
     await expect(control).toContainText('Agente nesta sessão');
     await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await expect(control).toContainText('Controle pelo agente');
-    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await expect(control).toContainText('Automático');
-    await expect(control).toContainText('Liga na primeira vez que o agente olhar ou mexer na tela.');
+    await explains(control, 'Liga na primeira vez que o agente olhar ou mexer na tela.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await expect(control).not.toContainText('Claude');
-    const edges = await control.locator('.agent-row .badge').evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().right)));
-    expect(edges[0], 'selo do agente e da chave na mesma coluna').toBe(edges[1]);
+    expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(32);
     await shoot(page, 'sessao-iphone-automatico');
     await runner.emit([{ event: 'agents.activity', payload: { active: true, sessions: [IPHONE] } }]);
     await expect(control.getByTestId('agent-acting')).toHaveText('Agindo');
@@ -333,14 +341,12 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
     await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Ligado');
-    await expect(control).toContainText('O agente pode ler a tela, tocar e digitar.');
-    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await explains(control, 'O agente pode ler a tela, tocar e digitar.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await shoot(page, 'sessao-iphone-ligado');
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload)).toEqual([{ sessionId: IPHONE, enabled: true }]);
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
-    await expect(control).toContainText('O agente não mexe nesta sessão.');
-    await expect(control).toContainText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await explains(control, 'O agente não mexe nesta sessão.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await shoot(page, 'sessao-iphone-desligado');
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
     const all = page.getByRole('switch', { name: 'Ligar em todas' });
@@ -359,13 +365,13 @@ test('Controle pelo agente no Android: a chave só decide se o agente age; o seu
   const control = runner.page.getByTestId('agent-control');
   try {
     await expect(control).toContainText('Automático');
-    await expect(control).toContainText('No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
+    await explains(control, 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
         await shoot(runner.page, 'sessao-android-automatico');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Ligado');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
-    await expect(control).toContainText('No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
+    await explains(control, 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
   } finally { await runner.close(); }
 });
 

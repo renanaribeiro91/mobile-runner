@@ -365,15 +365,14 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 @media (max-width: 700px) { .session-tabs [role="tab"]:not([aria-selected="true"]) { font-size: 0; gap: 0; padding: 0 var(--space-3); } }
 /* Wide windows: the work area of the open session is as tall as the window. */
 @media (min-width: 1101px) {
-  main:has(.page:not([hidden]) .session-space) { padding-block: var(--space-4) var(--space-4); }
-  .page:has(.session-space) { gap: var(--space-2); }
+  main:has(.page:not([hidden]) .session-space) { display: flex; flex-direction: column; padding-block: var(--space-4) var(--space-4); }
+  .page:not([hidden]):has(.session-space) { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
   /* With an item open, the room goes to what it shows: its name and fields already say where you are. */
   .page:has(.session-space) > .page-description { display: none; }
-  .page:has(.session-space) > section { padding: var(--space-3) var(--space-4); }
-  /* Only the work area has a window-sized height; support details and previous sessions open below it and the page scrolls. */
-  .session-space > .session-work { height: max(480px, calc(100vh - 224px)); }
-  /* The address bar above the work area takes its own height (the bar and the gap) out of the window-sized room. */
-  .session-space:has(> .nav-bar) > .session-work { height: max(480px, calc(100vh - 265px)); }
+  .page:has(.session-space) > section { flex: 1; display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); }
+  /* The work area takes whatever the lines above it leave of the window, never less than it needs; its content scrolls inside it and never stretches it. */
+  .session-space { flex: 1; display: flex; flex-direction: column; margin-top: var(--space-1); }
+  .session-space > .session-work { flex: 1 0 480px; contain: size; }
 }
 @media (max-width: 1100px) {
   .session-head { display: none; }
@@ -481,7 +480,6 @@ code.wrap { overflow-wrap: anywhere; }
 
 .row.agent-row { display: grid; grid-template-columns: minmax(0, 1fr) 172px 148px; gap: var(--space-2) var(--space-4); align-items: center; }
 .row.agent-row.access-item { grid-template-columns: minmax(0, 1fr) 110px 172px 148px; }
-.row.agent-row.session { grid-template-columns: minmax(0, 1fr) 172px 40px; }
 .agent-row .badge { justify-self: end; align-self: center; margin: 0; max-width: 100%; white-space: nowrap; }
 .agent-badge, .agent-action { display: flex; justify-content: flex-end; min-width: 0; }
 .agent-action > button { width: 148px; }
@@ -492,7 +490,10 @@ code.wrap { overflow-wrap: anywhere; }
 .row-main .agent-num { color: var(--muted); font-size: var(--font-sm); font-weight: 600; }
 .row-main .agent-num[data-tone="ok"] { color: var(--ok); }
 .row-main .agent-num[data-tone="warn"] { color: var(--warn); }
-.agent-session .row { padding: var(--space-1) 0; }
+.agent-session { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--font-sm); }
+.agent-session .hint-trigger { margin-left: 0; }
+.agent-session-now { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--muted); }
+.agent-session > p { flex-basis: 100%; margin: 0; }
 .agent-summary .row { flex-wrap: nowrap; padding: 0; }
 .agent-summary p { margin: var(--space-2) 0 0; }
 .agent-list { margin: 0; }
@@ -513,7 +514,7 @@ code.wrap { overflow-wrap: anywhere; }
 @keyframes agent-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .badge[data-live]::before { animation: none; } }
 @media (max-width: 720px) {
-  .row.agent-row, .row.agent-row.access-item, .row.agent-row.session { grid-template-columns: minmax(0, 1fr); }
+  .row.agent-row, .row.agent-row.access-item { grid-template-columns: minmax(0, 1fr); }
   .agent-row .badge, .agent-badge, .agent-action { justify-self: start; justify-content: flex-start; }
   .agent-list > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-half); }
 }
