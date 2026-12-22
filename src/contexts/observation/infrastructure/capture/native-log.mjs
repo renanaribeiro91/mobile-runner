@@ -1,7 +1,8 @@
 // @ts-check
 import { execFile, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
 import { promisify } from 'node:util';
-import { androidTool, appPid } from '../../../devices/infrastructure/devices.mjs';
+import { appPid } from '../../../devices/infrastructure/devices.mjs';
+import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 
 const exec = promisify(execFile);

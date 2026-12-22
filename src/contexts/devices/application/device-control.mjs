@@ -1,7 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { createApprovals } from '../../agents/application/approvals.mjs';
+import { createApprovals } from '../../../shared/domain/approvals.mjs';
 import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';

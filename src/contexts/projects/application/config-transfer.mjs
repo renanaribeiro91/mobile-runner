@@ -9,9 +9,9 @@ import { loadConfigurationContract } from '../infrastructure/config-contracts.mj
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
-import { backupConfiguration } from '../../housekeeping/infrastructure/data-migrations.mjs';
+import { backupConfiguration } from '../../settings/infrastructure/config-backup.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 
 const exec = promisify(execFile);
 const name = { type: 'string', minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9_][A-Za-z0-9_.-]*$' };

@@ -13,7 +13,7 @@ import { openDownload, readText } from '../../../shared/process/http-download.mj
 import { downloadVerified, downloadFailure as nodeDownloadFailure } from '../../../shared/process/download-verified.mjs';
 import { extractArchive } from '../../../shared/process/safe-extract.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { GUI_PATH_DIRS } from '../../build/infrastructure/angular-mfe-web.mjs';
+import { GUI_PATH_DIRS } from './toolchains.mjs';
 import { caFile } from './corporate-ca.mjs';
 
 const exec = promisify(execFile);

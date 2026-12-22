@@ -58,7 +58,3 @@ export const toolSearchDirs = (/** @type {string[]} */ first = []) => [...first,
 /** Reads `xcrun simctl list runtimes`: an iOS runtime counts only when it is available on this Mac. */
 export const hasIosRuntime = (/** @type {string} */ text) => text.split(/\r?\n/).some(line => /iOS\s+[\d.]+.*\(/i.test(line) && !/unavailable/i.test(line));
 
-const WINDOWS_ENV_KEYS = ['USERPROFILE', 'TEMP', 'TMP', 'SystemRoot', 'COMSPEC', 'LOCALAPPDATA', 'APPDATA', 'PATHEXT'];
-/** What a Windows child process needs beyond PATH to find its profile, temp folder and shell; empty elsewhere. */
-export const windowsChildEnv = (platform = process.platform, source = process.env) => platform !== 'win32' ? {} :
-  Object.fromEntries(WINDOWS_ENV_KEYS.filter(key => source[key] !== undefined).map(key => [key, source[key]]));

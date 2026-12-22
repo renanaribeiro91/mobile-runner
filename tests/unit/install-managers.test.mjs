@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { installCommand } from '../../src/contexts/toolchain/domain/install-command.mjs';
-import { angularCliPath } from '../../src/contexts/build/infrastructure/angular-cli.mjs';
+import { angularCliPath } from '../../src/contexts/toolchain/infrastructure/angular-cli.mjs';
 import { nativeEnv } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { installFor } from '../../src/contexts/sessions/application/plan-session.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
@@ -439,7 +439,7 @@ test('a CLI do Angular fora da sessão, com a pasta de dependências inexistente
   await mkdir(path.join(root, 'workspace/node_modules/@angular'), { recursive: true });
   await mkdir(app, { recursive: true });
   await symlink(path.join(outside, 'cli'), path.join(root, 'workspace/node_modules/@angular/cli'));
-  const script = `import { angularCliPath } from ${JSON.stringify(new URL('../../src/contexts/build/infrastructure/angular-cli.mjs', import.meta.url).href)};
+  const script = `import { angularCliPath } from ${JSON.stringify(new URL('../../src/contexts/toolchain/infrastructure/angular-cli.mjs', import.meta.url).href)};
     try { await angularCliPath(${JSON.stringify(app)}, ${JSON.stringify(root)}); console.log('ok'); } catch (error) { console.log(error.code); }`;
   const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: path.join(root, 'absent-data-dir') } });
   assert.equal(stdout.trim(), 'RUNNER_OWNERSHIP_REQUIRED');

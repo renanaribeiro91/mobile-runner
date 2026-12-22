@@ -1,11 +1,6 @@
+import { OBSERVE_REPORT_PATH, AGENT_SCRIPT_PATH, AGENT_BELL_PATH } from '../../../device-route/domain/observed-page.mjs';
 import { reduxHookScript } from '../inspector/redux-hook.mjs';
 import { formatConsole } from '../logs/console-format.mjs';
-
-export const OBSERVE_SCRIPT_PATH = '/__runner/observe.js';
-export const OBSERVE_REPORT_PATH = '/__runner/observe';
-export const AGENT_SCRIPT_PATH = '/__runner/agent/script.js';
-export const AGENT_BELL_PATH = '/__runner/agent/bell';
-export const AGENT_WS_PATH = '/__runner/agent/ws';
 
 /**
  * What the Runner's route adds to the HTML it serves to a device, so the app's console, errors and requests to other hosts reach the session logs
@@ -211,12 +206,3 @@ export const routeObserveScript = `${reduxHookScript};\n${observeScript}`;
 
 /** The same observer baked into a packaged app: it reports to the Runner at `beaconUrl` and does nothing, silently, when that address does not answer. */
 export const beaconScript = beaconUrl => scriptFor(beaconUrl);
-
-/** The HTML with the observer script as the first thing in the page, so it runs before the app's own scripts. */
-export function injectObserver(html) {
-  const tag = `<script src="${OBSERVE_SCRIPT_PATH}"></script>`;
-  const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + tag + html.slice(head.index + head[0].length);
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
-  return doctype ? html.slice(0, doctype[0].length) + tag + html.slice(doctype[0].length) : tag + html;
-}

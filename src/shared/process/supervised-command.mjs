@@ -4,7 +4,7 @@ import { spawnGuardian } from './spawn-guardian.mjs';
 import { resolveBinary } from './resolve-binary.mjs';
 import { dataDir } from '../files/paths.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from './idle-deadline.mjs';
-import { windowsChildEnv } from '../../contexts/toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from './windows-env.mjs';
 /** Reuses the existing web adapter's IPC guardian: disconnect tears down the owned process group. */
 const DEFAULT_IDLE_MS = 30 * 60 * 1000;
 const NPM_CODE = /^npm (?:error|ERR!) code ([A-Z][A-Z0-9_]{1,60})$/;

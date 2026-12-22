@@ -1,6 +1,6 @@
 import { constants, existsSync } from 'node:fs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
-import { access, chmod, cp, lstat, mkdir, readdir, mkdtemp, open, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { access, chmod, cp, lstat, mkdir, readdir, mkdtemp, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises';
 import { execFile, spawn } from '../../../shared/process/child.mjs';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -19,11 +19,12 @@ import { releaseToolchainLock, takeToolchainLock } from '../../../shared/files/t
 import { killTree } from '../../../shared/process/kill-tree.mjs';
 import { runIdle } from '../../../shared/process/run-idle.mjs';
 import { forgetToolProbes } from './tool-probes.mjs';
-import { forgetJdkChoices } from '../../build/infrastructure/native-build.mjs';
+import { forgetJdkChoices } from './jdk.mjs';
 import { resolveJava } from './java-runtime.mjs';
-import { androidSdkPath, hostAvdArchitecture, runnerAvdName } from '../../devices/infrastructure/devices.mjs';
+import { androidSdkPath, hostAvdArchitecture, runnerAvdName } from './android-sdk.mjs';
 import { findSdkManager } from './sdkmanager.mjs';
-import { JDK_MAJORS, hasIosRuntime, javaBinary, managedAndroidSdk, managedCocoaPodsDir, managedJdkDir, managedJdkHome, managedWdaDir, managedXcbeautifyDir, toolchainRoot, windowsChildEnv } from './toolchains.mjs';
+import { JDK_MAJORS, hasIosRuntime, javaBinary, managedAndroidSdk, managedCocoaPodsDir, managedJdkDir, managedJdkHome, managedWdaDir, managedXcbeautifyDir, toolchainRoot } from './toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { caFile } from './corporate-ca.mjs';
 import { javaTrustOptions } from './java-truststore.mjs';
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretEnvironment, interpretLogs, interpretStorage, words } from '../../src/shared/domain/phrases.mjs';
+import { interpretEnvironment, interpretLogs, interpretStorage, words, interpretSources } from '../../src/shared/domain/phrases.mjs';
 
 const steps = text => interpretEnvironment(text).steps?.map(step => `${step.kind}.${step.op}${step.params ? ` ${JSON.stringify(step.params)}` : ''}`);
 
@@ -51,7 +51,6 @@ test('os logs entendem "o que deu erro", "as chamadas que falharam" e o log nati
 
 test('words tira acento, caixa e pontuação', () => assert.equal(words('  Notificação,  TESTE!! '), 'notificacao, teste'));
 
-import { interpretSources } from '../../src/shared/domain/phrases.mjs';
 test('as Fontes entendem breakpoint, pausa, continua e "roda isso no app", em português e em inglês', () => {
   assert.deepEqual(interpretSources('põe um breakpoint na linha 40 do app.js').request, { action: 'breakpoint_set', url: 'app.js', line: 40 });
   assert.deepEqual(interpretSources('set a breakpoint at line 12 in main.ts').request, { action: 'breakpoint_set', url: 'main.ts', line: 12 });

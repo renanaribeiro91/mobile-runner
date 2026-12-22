@@ -1,5 +1,7 @@
-import { angularCliPath } from './angular-cli.mjs';
-import { spawn } from '../../../shared/process/child.mjs';
+import { killOwnedGroup } from '../../../shared/process/owned-group.mjs';
+import { resolveCommand, sessionWorkspace } from '../../toolchain/infrastructure/project-command.mjs';
+import { buildDiagnostics, redactableValues } from '../../../shared/text/build-diagnostics.mjs';
+import { angularCliPath } from '../../toolchain/infrastructure/angular-cli.mjs';
 import { access, readFile, realpath } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
@@ -8,15 +10,13 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs
 import { expandForSpawn } from '../../../shared/domain/pipeline.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
-import { killTree } from '../../../shared/process/kill-tree.mjs';
 import { processIdentity } from '../../../shared/files/runner-lock.mjs';
-import { redactValues, sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { createOutputBlocks } from '../../../shared/process/output-blocks.mjs';
 import { LONG_OPERATION_CEILING_MS } from '../../../shared/process/idle-deadline.mjs';
 import { portOwnership } from '../../../shared/process/port-listeners.mjs';
 import { spawnGuardian } from '../../../shared/process/spawn-guardian.mjs';
-import { resolveBinary, spawnTarget } from '../../../shared/process/resolve-binary.mjs';
-import { GUI_PATH_DIRS, managedBinDirs, windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { GUI_PATH_DIRS, } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { inside, privateDirectory } from '../../../shared/files/owned-paths.mjs';
 
 const safeName = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -26,16 +26,6 @@ const configurationName = /^[A-Za-z0-9_.-]{1,60}$/;
 export const protectedEnv = new Set(['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'XDG_CACHE_HOME', 'MR_MFE_GUARDIAN', 'ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'NODE_TLS_REJECT_UNAUTHORIZED']);
 // No dot-segments, so the announced address is the one the server normalizes it to.
 const OUTPUT_PATH = /^\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))(?!.*%2[eE])[A-Za-z0-9_.~%/-]{0,255}$/;
-
-async function killOwnedGroup(pid, startedAt) {
-  if (startedAt && await processIdentity(pid) === startedAt) return killTree(pid);
-  // A missing leader may have left descendants, but its PGID is no longer safe to signal.
-  if (process.platform !== 'win32' && Number.isSafeInteger(pid) && pid > 1) {
-    try { process.kill(-pid, 0); }
-    catch (error) { if (error.code === 'ESRCH') return; }
-  }
-  throw new RunnerError('PROCESS_OWNERSHIP_UNVERIFIED');
-}
 
 const PORT_OWNER_GRACE_MS = 3000;
 // Readiness is asked often at first, so a quick server is seen at once, and less often while a long compile runs.
@@ -82,33 +72,10 @@ async function remoteResponds(url) {
   } catch { return false; }
 }
 
-// Custom run profiles never go through a shell: known launchers use the project's
-// resolved Node; anything else must be a script file inside the staged workspace.
 /** Where a declared command listens: the port the Runner reserved, as the command and its scripts read it. */
 export const serverVariables = port => ({ MR_PORT: String(port), MR_HOST: 'localhost', MR_PUBLIC_URL: `http://localhost:${port}` });
 /** What a ${NAME} in the contract's commands expands to: the Runner's names plus PORT and HOST, which only exist as placeholders and never reach the process env. */
 export const argumentVariables = port => ({ ...serverVariables(port), PORT: String(port), HOST: 'localhost' });
-
-export async function resolveCommand(command, { work, nodePath, npmCliPath, cliPath }) {
-  requireCondition(Array.isArray(command) && command.length > 0 && command.length <= 64 &&
-    command.every(arg => typeof arg === 'string' && arg.length > 0 && arg.length <= 1024 && !arg.includes('\0')), 'COMMAND_INVALID');
-  const [head, ...rest] = command;
-  if (head === 'node') return { file: nodePath, args: rest };
-  if (head === 'ng') return { file: nodePath, args: [await cliPath(), ...rest] };
-  if (head === 'npm' || head === 'npx') {
-    requireCondition(typeof npmCliPath === 'string' && path.isAbsolute(npmCliPath), 'NODE_RUNTIME_MISSING');
-    return { file: nodePath, args: [head === 'npm' ? npmCliPath : path.join(path.dirname(npmCliPath), 'npx-cli.js'), ...rest] };
-  }
-  requireCondition(!path.isAbsolute(head) && !head.split(/[\\/]/).includes('..'), 'COMMAND_INVALID');
-  // A bare program name (python3, bash, make, yarn...) comes from PATH, then from what the Runner installed; a path is a project file.
-  if (!/[\\/]/.test(head)) return { file: await resolveBinary(head, { extraDirs: GUI_PATH_DIRS }).catch(() => resolveBinary(head, { extraDirs: managedBinDirs })), args: rest };
-  const script = await realpath(path.join(work, head)).catch(() => { throw new RunnerError('COMMAND_INVALID'); });
-  requireCondition(inside(work, script), 'COMMAND_INVALID');
-  return { file: script, args: rest };
-}
-
-// Apps launched from Finder/Dock get a minimal PATH; package-manager tools usually live here.
-export { GUI_PATH_DIRS };
 
 // Dev servers may bind IPv4 or IPv6 loopback; any non-error HTTP answer means serving.
 async function httpResponds(port, readyPath) {
@@ -122,153 +89,8 @@ async function httpResponds(port, readyPath) {
   return false;
 }
 
-// Only recognized build diagnostics become readable lines; any other output may hold
-// unrecognizable secrets and stays a byte count. Known secret values are removed verbatim.
-const DIAGNOSTICS = [
-  // A shell that cannot find the tool a script calls (exit 127), a missing module or a busy port: the cause of a start that dies at once.
-  [/(?:command not found|: not found|No such file or directory|Cannot find module|MODULE_NOT_FOUND|\bENOENT\b|already in use|EADDRINUSE)/, 'error'],
-  // Compilers report causes as `<file>: error: ...`; without these lines a failed native build has no explanation.
-  [/(?:^|: )(?:fatal )?error: |^The following build commands failed:|^> Task :\S+ FAILED$/, 'error'],
-  [/^(✘ \[ERROR\]|ERROR\b|Error: |error TS\d+|(?:✖ )?Failed to compile|FAILURE: |\* What went wrong:|BUILD FAILED|\*\* BUILD FAILED \*\*|e: |\S+\.(?:swift|m|kt|java|gradle):\d+(?::\d+)?: error\b|\[!\] |\S+\.(?:ts|html|s?css|js|mjs):\d+:\d+ - error\b)/, 'error'],
-  // Gradle's "What went wrong" body: without these lines a failed build has no cause in the log.
-  [/^(Execution failed for task|A problem occurred|Could not (?:resolve|find|determine|get|create|open|read)|Caused by: |Failed to |> (?:Could not|Failed|A failure|A problem|Execution failed|Unable to|Compilation failed|There were failing|Received status code|Connect to |Connect timed out|Read timed out|Connection refused|No route to host|Proxy|PKIX path|Remote host terminated|No cached version|\S*Exception\b))/, 'error'],
-  // Project scripts in Portuguese ("[runner] ERRO: ...") must not vanish from the log either.
-  [/^(?:\[[^\]]{1,30}\] )?(?:ERRO|Erro|FALHA|Falha)\b|^❌/, 'error'],
-  [/^(?:\[[^\]]{1,30}\] )?(?:AVISO|Aviso|ATENÇÃO)\b|^⚠/, 'warn'],
-  [/^(▲ \[WARNING\]|WARNING\b|Warning: )/, 'warn'],
-  [/^(BUILD SUCCESSFUL|\*\* BUILD SUCCEEDED \*\*|> Task :\S+(?: (?:FAILED|NO-SOURCE))?$|Pod installation complete|\[capacitor\]|✔ Copying|✔ copy |✔ |Application bundle generation (complete|failed)|Compiled successfully|Build at: |Initial (chunk files|total)|Watch mode enabled|\*\* Angular Live Development Server)/, 'info'],
-];
 // The builder's own verdict that the first build failed: a watching server stays up without the app, so waiting for it is pointless.
 const BUILD_FAILED = /^(?:✖ )?Failed to compile|^Application bundle generation failed/;
-
-// The public facts the Runner itself sets (runnerVariables in start-session); any other CI_*/MR_* may be a team secret.
-const LOOPBACK_URL = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d{1,5})?(?:\/[A-Za-z0-9_.~%/-]*)?$/;
-const NETWORK_ADDRESS = /^(?:\d{1,5}|localhost|\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?)$/;
-const RUNNER_PUBLIC_VARIABLES = new Set(['MR_ENVIRONMENT', 'MR_PLATFORM', 'MR_VARIANT', 'MR_SESSION_ID', 'MR_GIT_SHA', 'MR_GIT_REF',
-  'CI_PLATFORM', 'CI_GIT_COMMIT_SHA', 'CI_GIT_REF', 'CI_GIT_REF_TYPE', 'CI_BUILD_ID', 'CI_AUTOMATED_BUILD']);
-/** Values hidden from logs: everything from the user's environment except the Runner's own public facts. Longest first, so a value never leaks around a shorter one it contains. */
-export function redactableValues(env) {
-  // A loopback address (a linked session's output) or a bare host or port carries no secret; hiding it would only blur diagnostics.
-  return Object.entries(env).filter(([key, value]) => !RUNNER_PUBLIC_VARIABLES.has(key) && typeof value === 'string' && value.length >= 4 && !LOOPBACK_URL.test(value) && !NETWORK_ADDRESS.test(value))
-    .map(([, value]) => value)
-    // A value that spans lines (a certificate, a key) is also hidden line by line: its lines reach the output in separate reads.
-    .flatMap(value => value.includes('\n') ? [value, ...value.split(/\r?\n/).filter(piece => piece.trim().length >= 4)] : [value])
-    .sort((a, b) => b.length - a.length);
-}
-/** The folder every session path is shortened against, so a log reads the same wherever the package manager linked a file. */
-export const sessionWorkspace = sessionRoot => path.join(sessionRoot, 'workspace');
-/** Every line is kept, in order; `fallback` is the severity of lines no rule recognizes (the body of a block already known to be the cause). */
-export function buildDiagnostics(text, secretValues = [], workspace = '', fallback = 'info') {
-  let clean = text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r/g, '\n');
-  clean = redactValues(clean, secretValues);
-  if (workspace) clean = clean.split(workspace + path.sep).join('<workspace>/');
-  const lines = []; let dropped = 0;
-  for (const raw of clean.split('\n')) {
-    const line = raw.trimEnd();
-    if (!line.trim()) continue;
-    const severity = DIAGNOSTICS.find(([pattern]) => pattern.test(line.trim()))?.[1] ?? fallback;
-    if (lines.length >= 100) { dropped++; continue; }
-    lines.push({ severity, message: sanitizeLogEvent({ message: line.slice(0, 2000) }).message });
-  }
-  return { lines, dropped };
-}
-
-// IPC diagnostics are framed by complete lines so secrets split across OS reads
-// are redacted before any text reaches the persistent log store.
-export function createDiagnosticLineReader(maxBytes = 16384) {
-  let pending = Buffer.alloc(0);
-  let oversized = false;
-  return {
-    push(chunk) {
-      const lines = [];
-      let start = 0;
-      for (let i = 0; i < chunk.length; i++) {
-        if (chunk[i] !== 10 && chunk[i] !== 13) continue;
-        const part = chunk.subarray(start, i);
-        if (!oversized && pending.length + part.length <= maxBytes) {
-          lines.push(Buffer.concat([pending, part]).toString('utf8'));
-        }
-        pending = Buffer.alloc(0);
-        oversized = false;
-        start = i + 1;
-      }
-      const rest = chunk.subarray(start);
-      if (!oversized && pending.length + rest.length <= maxBytes) pending = Buffer.concat([pending, rest]);
-      else { pending = Buffer.alloc(0); oversized = true; }
-      return lines;
-    },
-    finish() {
-      const line = !oversized && pending.length ? pending.toString('utf8') : null;
-      pending = Buffer.alloc(0);
-      oversized = false;
-      return line;
-    },
-  };
-}
-
-// This module is its own IPC guardian, so an unexpected supervisor disconnect
-// also terminates the detached Angular process group (including grandchildren).
-if (process.env.MR_MFE_GUARDIAN === '1' && typeof process.send === 'function') {
-  let child;
-  let stopping;
-  let cleanupFailed = false;
-  let closed = false;
-  let childIdentity;
-  const stop = () => {
-    if (stopping) return stopping;
-    stopping = child?.pid ? childIdentity.then(startedAt => killOwnedGroup(child.pid, startedAt))
-      .catch(() => { cleanupFailed = true; }) : Promise.resolve();
-    return stopping;
-  };
-  process.on('disconnect', () => { void stop(); });
-  process.on('SIGTERM', () => { void stop(); });
-  process.on('SIGINT', () => { void stop(); });
-  process.on('message', message => {
-    if (message?.type === 'stop') {
-      void stop().then(() => { if (!child && process.connected) process.disconnect(); });
-      return;
-    }
-    if (message?.type !== 'start' || child || stopping) return;
-    try {
-      const target = spawnTarget(message.file, message.args, { env: message.env });
-      child = spawn(target.file, target.args, {
-        ...target.options, cwd: message.workspace, env: message.env, shell: false,
-        detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      childIdentity = new Promise(resolve => {
-        child.once('spawn', () => resolve(processIdentity(child.pid).catch(() => null)));
-        child.once('error', () => resolve(null));
-      });
-      const readers = Object.fromEntries(['stdout', 'stderr'].map(stream => [stream, createDiagnosticLineReader()]));
-      for (const stream of ['stdout', 'stderr']) child[stream].on('data', chunk => {
-        if (!process.connected) return;
-        process.send({ type: 'output', stream, bytes: chunk.length });
-        const lines = readers[stream].push(chunk);
-        if (lines.length) process.send({ type: 'diagnostic', stream, lines });
-      });
-      child.once('spawn', () => { if (process.connected) process.send({ type: 'started', pid: child.pid }); });
-      child.once('error', () => { process.exitCode = 1; });
-      child.once('close', async (code, signal) => {
-        if (closed) return;
-        closed = true;
-        for (const stream of ['stdout', 'stderr']) {
-          const line = readers[stream].finish();
-          if (line !== null && process.connected) process.send({ type: 'diagnostic', stream, lines: [line] });
-        }
-        if (stopping) await stopping;
-        // A terminated Angular parent may have left workers in its process group.
-        else if (process.platform !== 'win32' && child.pid) {
-          try { await killOwnedGroup(child.pid, await childIdentity); } catch { cleanupFailed = true; }
-        }
-        if (process.connected) process.send({ type: 'exit', code, signal, cleanupFailed }, () => process.disconnect());
-        process.exitCode = !cleanupFailed && (stopping || code === 0) ? 0 : 1;
-      });
-    } catch {
-      process.exitCode = 1;
-      if (process.connected) process.disconnect();
-    }
-  });
-}
 
 /**
  * Start a staged Angular MFE. Staging, dependency installation and config

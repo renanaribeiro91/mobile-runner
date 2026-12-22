@@ -3,12 +3,13 @@ import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { androidDeviceName, isCreatedAvd, isCreatedSimulator, parseAvdModels, parseSimulatorChoices, parseSystemImages, screenSize, simulatorDeviceName } from '../domain/virtual-devices.mjs';
 import { execFile } from '../../../shared/process/child.mjs';
 import { resolveBinary, spawnTarget } from '../../../shared/process/resolve-binary.mjs';
 import { javaTrustOptions } from '../../toolchain/infrastructure/java-truststore.mjs';
-import { androidSdks, androidTool, avdRunning, hostAvdArchitecture } from './devices.mjs';
+import { avdRunning } from './devices.mjs';
+import { androidSdks, androidTool, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { androidAbi, sdkJavaHome, sdkTool, sdkToolEnv } from '../../toolchain/infrastructure/toolchain-install.mjs';
 
 const exec = promisify(execFile);

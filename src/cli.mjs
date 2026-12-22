@@ -22,7 +22,7 @@ import { doctorHost } from './contexts/prerequisites/application/doctor.mjs';
 import { ANDROID_USER_CHOICE } from './contexts/devices/infrastructure/android/android-profiles.mjs';
 import { createShares } from './contexts/device-route/application/share.mjs';
 import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy } from './contexts/projects/application/catalog.mjs';
-import { planSession } from './contexts/sessions/application/plan-session.mjs';
+import { planner } from './planner.mjs';
 import { createSessionCoordinator } from './contexts/sessions/application/start-session.mjs';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
 import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
@@ -223,7 +223,7 @@ export async function execute(command, options, { signal, onEvent, secretBridge 
   if (command === 'projects.draft') { requireCondition(typeof options.path === 'string', 'ARGUMENT_INVALID'); return draftProjectContract(path.resolve(options.path)); }
   if (command === 'session.list') return { sessions: await listSessions(dataDir) };
   if (command === 'session.stop') { requireCondition(typeof options.session === 'string', 'ARGUMENT_INVALID'); return stopSession(dataDir, options.session); }
-  if (command === 'session.plan') return planSession(await sessionIntent(options));
+  if (command === 'session.plan') return planner(await sessionIntent(options));
   if (command === 'session.start') {
     requireCondition(/^[a-f0-9]{64}$/.test(options['plan-digest'] ?? ''), 'ARGUMENT_INVALID');
     const intent = await sessionIntent(options);
@@ -231,7 +231,7 @@ export async function execute(command, options, { signal, onEvent, secretBridge 
     // Start verifies the digest; neither operation may happen in a no-write dry-run.
     if (options['dry-run']) return { status: 'NOT_RUN', reason: 'DRY_RUN', preflight: 'NOT_VERIFIED' };
     await reconcileOrphanSessions(dataDir);
-    const coordinator = createSessionCoordinator();
+    const coordinator = createSessionCoordinator({ planner });
     const { stop, ...session } = await coordinator.start(intent, { planDigest: options['plan-digest'], signal });
     await onEvent?.(session);
     // LAN exposure only on explicit --share; it ends with the session.

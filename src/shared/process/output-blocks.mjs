@@ -1,4 +1,4 @@
-import { buildDiagnostics } from '../../contexts/build/infrastructure/angular-mfe-web.mjs';
+import { buildDiagnostics } from '../text/build-diagnostics.mjs';
 
 const RANK = { info: 0, warn: 1, error: 2 };
 const MAX_BLOCK_LINES = 300;

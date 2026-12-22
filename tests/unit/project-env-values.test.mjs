@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
-import { resolveConfiguration } from '../../src/contexts/projects/application/configuration.mjs';
+import { resolveConfiguration, exportEnvText, importEnvFile } from '../../src/contexts/projects/application/configuration.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const field = name => ({ name, sensitivity: 'secret', stages: ['qa'], platforms: ['web'], destination: { kind: 'process-env' }, consumers: ['script.js:1'], status: 'VERIFIED' });
@@ -58,7 +58,6 @@ test('os scripts recebem exatamente as variáveis do contrato com valor no Runne
   assert.deepEqual(applied, ['API_KEY'], 'só o que o Runner aplicou é citado; o que ficou sem valor não é relatado')
 });
 
-import { exportEnvText, importEnvFile } from '../../src/contexts/projects/application/configuration.mjs';
 import { parseEnvText } from '../../src/contexts/projects/infrastructure/project-env-files.mjs';
 test('importar um .env escolhido grava as variáveis do contrato, substitui o que estava salvo e aponta o que o arquivo tem fora do contrato', async t => {
   const { root, contract } = await setup(t, '');

@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/prom
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { acquireRunnerLock } from '../../src/shared/files/runner-lock.mjs';
-import { backupConfiguration, migrateDataDir } from '../../src/contexts/housekeeping/infrastructure/data-migrations.mjs';
+import { migrateDataDir } from '../../src/contexts/housekeeping/infrastructure/data-migrations.mjs';
+import { backupConfiguration } from '../../src/contexts/settings/infrastructure/config-backup.mjs';
 
 async function put(root, name, contents) {
   const file = path.join(root, name);

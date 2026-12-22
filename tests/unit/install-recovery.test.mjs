@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { appInstalled, cableSerialFor, installApp, installOnIphone, removeIphoneApp } from '../../src/contexts/devices/infrastructure/devices.mjs';
 import { androidInstallFailure, iosDeviceFailure } from '../../src/contexts/devices/infrastructure/device-failures.mjs';
-import { createApprovals } from '../../src/contexts/agents/application/approvals.mjs';
+import { createApprovals } from '../../src/shared/domain/approvals.mjs';
 import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../../src/contexts/installs/infrastructure/installed-apps.mjs';
 import { fixture } from '../helpers.mjs';
 

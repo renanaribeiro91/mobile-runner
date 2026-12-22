@@ -1,8 +1,7 @@
+import { readRevisionFile, readPackageText, readContractText } from '../../projects/application/revision-files.mjs';
 import { createHash } from 'node:crypto';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import { readFile, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
 import { portFree } from '../../../shared/process/ports.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,9 +14,7 @@ import { readProjectFile } from '../../projects/infrastructure/project-file.mjs'
 import { inspectProjects, inspectRepositoryPath, installSpec, packageLayoutProblem } from '../../projects/application/inspect-projects.mjs';
 import { listSessions, withLinkUsers } from './session.mjs';
 import { LIVE_STATES } from '../../../shared/domain/session-states.mjs';
-import { inspectGitSource, listGitRefs, readHead, readRef } from '../../source/infrastructure/git-sources.mjs';
-import { pruneCache } from '../../housekeeping/application/cache-prune.mjs';
-import { stageGitSource } from '../../source/infrastructure/git-sources.mjs';
+import { inspectGitSource, listGitRefs, readHead, readRef, stageGitSource } from '../../source/infrastructure/git-sources.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { dependenciesCached, dependencyKey } from '../../source/infrastructure/deps-cache.mjs';
 import { withDependencyKeyCache } from '../../source/infrastructure/dependency-key-cache.mjs';
@@ -33,7 +30,7 @@ import { gitBlobFact, packageEvidence, runnerManifestEvidence, runnerSourceHash 
 import { computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
 import { getPlanDigestKey } from '../infrastructure/plan-digest-key.mjs';
 import { argumentVariables } from '../../build/infrastructure/angular-mfe-web.mjs';
-import { toolSearchDirs, windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
 import { androidProfile, chooseTarget, findTarget, listTargets } from '../../devices/infrastructure/devices.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { ANDROID_USER_CHOICE } from '../../devices/infrastructure/android/android-profiles.mjs';
@@ -49,8 +46,6 @@ const DEVICE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
 // Measured on real builds: Android finished from ~5 GiB free, Xcode failed mid-build below 8.
 const NATIVE_BUILD_MIN_GIB = { android: 5, ios: 8 };
-const exec = promisify(execFile);
-const revisionFiles = new Map();
 // An inspection reads blobs of one exact commit, so its result never changes for that commit: repeated plans reuse it.
 const inspections = new Map();
 export function inspectedRevision(checkout, sha, bare = false) {
@@ -66,47 +61,10 @@ export async function installFor(repository, sha, projectContract, sourceRoot = 
   const { packageLayout } = await inspectedRevision(sourceRoot, sha, sourceRoot !== repository.checkoutPath);
   return installSpec(packageLayout, repository.manifest.packageRoot ?? '.', projectInstallCommand(projectContract));
 }
-export async function readRevisionFile(checkout, sha, name, optional = false) {
-  const key = JSON.stringify([checkout, sha, name]);
-  if (!revisionFiles.has(key)) {
-    const git = await resolveBinary('git');
-    const options = { timeout: 20000, maxBuffer: 4 * 1024 * 1024, env: { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0', GIT_CONFIG_NOSYSTEM: '1' } };
-    const prefix = ['--literal-pathspecs', '-C', checkout];
-    const listing = (await exec(git, [...prefix, 'ls-tree', '-z', sha, '--', name], options)).stdout;
-    let value = null;
-    if (listing) {
-      const record = /^(100(?:644|755) blob [a-f0-9]{40,64})\t([^\0]+)\0$/.exec(listing);
-      if (!record || record[2] !== name) throw Object.assign(new Error(), { code: 'CONTRACT_DRIFT' });
-      value = (await exec(git, [...prefix, 'show', `${sha}:${name}`], options)).stdout;
-    }
-    if (value !== null && Buffer.byteLength(value) > 256 * 1024) return value;
-    if (revisionFiles.size >= 64) revisionFiles.delete(revisionFiles.keys().next().value);
-    revisionFiles.set(key, value);
-  }
-  const value = revisionFiles.get(key);
-  if (value === null && !optional) throw Object.assign(new Error(), { code: 'CONTRACT_DRIFT' });
-  return value;
-}
-
 /** The version a plan shows: read by the same rule as the session start (the folder for Live Reload, the commit for a Branch). */
 export async function shownVersionOf(root, source, packageRoot) {
   const version = source ? appVersionOf(await readPackageText(root, source, packageRoot ?? '.').catch(() => null)) : undefined;
   return version ? { appVersion: version } : {};
-}
-
-/** The project's package.json as the version a selection means reads it: from disk for the working folder, from the commit otherwise (cached per commit, one read). */
-export async function readPackageText(root, source, packageRoot = '.') {
-  const name = path.posix.join(packageRoot, 'package.json');
-  return source.mode === 'local' ? readProjectFile(root, name) : readRevisionFile(root, source.sha, name, true);
-}
-
-/**
- * The contract text of the version a selection means: the file as it is on disk for the working folder (so a
- * contract just saved runs before it is committed), the committed file for a branch.
- */
-export async function readContractText(root, source, packageRoot = '.') {
-  const name = path.posix.join(packageRoot, PROJECT_CONTRACT_FILE);
-  return source.mode === 'local' ? readProjectFile(root, name) : readRevisionFile(root, source.sha, name, true);
 }
 
 const UNREACHABLE_STATES = ['OFFLINE', 'UNAVAILABLE', 'DISCONNECTED'];
@@ -346,7 +304,7 @@ export async function planSession(input, options = {}) {
     portProbe = portFree, portConflict = fixedPortConflict, runtimeResolver = resolveNode,
     stageSource = stageGitSource, fingerprintDependencies = dependencyKey,
     toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe() }, deviceList = listTargets,
-    registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = pruneCache, deviceHost = chooseDeviceHost, install = input?.install === true,
+    registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = null, deviceHost = chooseDeviceHost, install = input?.install === true,
   } = options;
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.
   if (input?.fresh === true) forgetToolProbes();
@@ -770,7 +728,7 @@ export async function planSession(input, options = {}) {
     let freedText = '';
     // Below what a native build usually needs, the Runner first frees what it can rebuild (the same safe prune as "Liberar espaço").
     if (nativeMinimum && free < nativeMinimum * GIB) {
-      const pruned = await pruneSafe({ root, groups: ['sessions', 'artifacts'] }).catch(() => null);
+      const pruned = await pruneSafe?.({ root, groups: ['sessions', 'artifacts'] }).catch(() => null);
       if (pruned?.bytesFreed > 0) { space = await diskStat(root); free = space.bavail * space.bsize; freedText = ` Liberei ${gibText(pruned.bytesFreed)} GB de cópias e apps antigos do Runner.`; }
     }
     return diskVerdict(free, { nativeMinimumGib: nativeMinimum, build: selection.platform === 'ios' ? 'iOS' : 'Android', freedText });

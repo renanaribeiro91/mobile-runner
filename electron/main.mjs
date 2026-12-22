@@ -30,7 +30,7 @@ import { resolveAgentTarget } from './agent-target.mjs';
 import { ANDROID_IDENTITY_COMMAND, accessUrls, androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
 import { signingTeams } from '../src/contexts/devices/infrastructure/ios/signing-team.mjs';
 import { createDeviceWatch } from '../src/contexts/devices/infrastructure/device-watch.mjs';
-import { androidTool } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { androidTool } from '../src/contexts/toolchain/infrastructure/android-sdk.mjs';
 import { readDeviceEvidence } from '../src/contexts/devices/infrastructure/device-evidence.mjs';
 
 // Same address as the terms link in the install dialog.

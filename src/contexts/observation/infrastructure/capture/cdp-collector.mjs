@@ -3,7 +3,7 @@
 // collector turns them into the same events (console, exceptions, complete requests) and delivers them in batches,
 // off the page's path. Requests leave complete (address, every header, both bodies) by the owner's decision.
 import { formatConsole } from '../logs/console-format.mjs';
-import { OBSERVE_SCRIPT_PATH } from './page-bootstrap.mjs';
+import { OBSERVE_SCRIPT_PATH } from '../../../device-route/domain/observed-page.mjs';
 const FLUSH_MS = 500;
 const MAX_BATCH = 200;
 const MAX_QUEUE = MAX_BATCH * 5;

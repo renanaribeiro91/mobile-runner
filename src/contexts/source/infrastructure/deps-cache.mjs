@@ -14,7 +14,8 @@ import { cloneTree } from './clone-tree.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { installCommand } from '../../toolchain/domain/install-command.mjs';
-import { PACKAGE_MANAGER_VERSIONS, windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { PACKAGE_MANAGER_VERSIONS } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../shared/files/toolchain-locks.mjs';
 import { DISK_FULL_OUTPUT, freeBytesOf } from '../../../shared/files/disk-free.mjs';
 

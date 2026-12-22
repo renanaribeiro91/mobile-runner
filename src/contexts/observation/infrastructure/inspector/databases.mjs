@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { adbRunner, androidTool, coreDeviceId, devicectl, isPhysicalIos, simctlRunner } from '../../../devices/infrastructure/devices.mjs';
+import { adbRunner, coreDeviceId, devicectl, isPhysicalIos, simctlRunner } from '../../../devices/infrastructure/devices.mjs';
+import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
 
 const exec = promisify(execFile);

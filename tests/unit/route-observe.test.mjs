@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
 import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
-import { injectObserver, observeScript, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
+import { observeScript, routeObserveScript } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
+import { injectObserver, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../src/contexts/device-route/domain/observed-page.mjs';
 import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
 
 const page = '<!doctype html><html><head><title>app</title></head><body>oi</body></html>';
@@ -12,7 +13,7 @@ async function route(t, handler) {
   const target = http.createServer(handler);
   await new Promise(resolve => target.listen(0, '127.0.0.1', resolve));
   const events = [];
-  const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1', observe: { onEvents: batch => events.push(...batch) } });
+  const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1', observe: { script: routeObserveScript, onEvents: batch => events.push(...batch) } });
   t.after(async () => { await share.stop(); target.close(); });
   const origin = new URL(share.url).origin;
   await fetch(share.url, { redirect: 'manual' });
@@ -109,7 +110,7 @@ test('requisição que o servidor do app não atendeu aparece na Rede como falha
   const dead = http.createServer(); await new Promise(resolve => dead.listen(0, '127.0.0.1', resolve));
   const closed = dead.address().port; await new Promise(resolve => dead.close(resolve));
   const events = [];
-  const share = await startShareProxy({ targetPort: closed, address: '127.0.0.1', observe: { onEvents: batch => events.push(...batch) } });
+  const share = await startShareProxy({ targetPort: closed, address: '127.0.0.1', observe: { script: routeObserveScript, onEvents: batch => events.push(...batch) } });
   t.after(() => share.stop());
   await fetch(share.url, { redirect: 'manual' });
   const origin = new URL(share.url).origin;

@@ -2,7 +2,7 @@
 import { execFile } from '../../../shared/process/child.mjs';
 import { access } from 'node:fs/promises';
 import { promisify } from 'node:util';
-import { installedJdk } from '../../build/infrastructure/native-build.mjs';
+import { installedJdk } from './jdk.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { JDK_MAJORS, javaBinary, toolSearchDirs } from './toolchains.mjs';
 

@@ -7,7 +7,7 @@ import { resolveBinary, spawnTarget } from '../../src/shared/process/resolve-bin
 import { portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/shared/process/port-listeners.mjs';
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
-import { windowsChildEnv } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../src/shared/process/windows-env.mjs';
 import { linuxFirewall, linuxFirewallItem, probeEnv, windowsFirewall, windowsFirewallItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
 import { linkEntries } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
 import { lanInterface } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';

@@ -4,9 +4,9 @@ import { access, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, r
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { requireCondition, RunnerError } from '../../../shared/domain/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { inside, ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
+import { requireCondition, RunnerError } from '../domain/errors.mjs';
+import { dataDir } from '../files/paths.mjs';
+import { inside, ownedPath, privateDirectory } from '../files/owned-paths.mjs';
 
 const require = createRequire(import.meta.url);
 const MAX_FILES = 100_000;

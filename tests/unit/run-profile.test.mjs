@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { resolveRunProfile } from '../../src/contexts/projects/application/catalog.mjs';
 import { projectRegistryConfig, resolveRegistryUrl, FALLBACK_REGISTRY_URL } from '../../src/contexts/source/infrastructure/registry.mjs';
-import { resolveCommand } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { resolveCommand } from '../../src/contexts/toolchain/infrastructure/project-command.mjs';
 import { computeConfigDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 

@@ -427,7 +427,7 @@ test('WebDriverAgent: pacote que não confere com o SHA-512 fixado é descartado
 
 test('o instalador usa o SDK que a detecção usa quando ele existe e é gravável; variável apontando para pasta inexistente é ignorada', async t => {
   const { installTargetSdk } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
-  const { androidSdkPath } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
+  const { androidSdkPath } = await import('../../src/contexts/toolchain/infrastructure/android-sdk.mjs');
   const own = await fixture(t);
   assert.equal(await installTargetSdk({ ANDROID_HOME: own }), own);
   assert.equal(androidSdkPath({ ANDROID_HOME: path.join(own, 'nao-existe'), ANDROID_SDK_ROOT: own }), own);
@@ -495,7 +495,7 @@ test('cancelar a instalação no Windows derruba a árvore de processos, mas nun
 });
 
 test('arquitetura do computador: sysctl que falha não vira x64 em silêncio', async () => {
-  const { hostAvdArchitecture } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
+  const { hostAvdArchitecture } = await import('../../src/contexts/toolchain/infrastructure/android-sdk.mjs');
   const mac = ask => hostAvdArchitecture({ platform: 'darwin', arch: 'x64', ask });
   assert.equal(await mac(async () => '1\n'), 'arm64', 'Node sob Rosetta, chip Apple');
   assert.equal(await mac(async () => '0\n'), 'x64');

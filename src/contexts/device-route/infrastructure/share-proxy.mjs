@@ -6,7 +6,7 @@ import { WebSocketServer } from 'ws';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { SHARE_TTL_MS, shareEntryPath, shareUrl } from '../domain/share.mjs';
 import { lanAddress } from './endpoint-resolver.mjs';
-import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver, routeObserveScript } from '../../observation/infrastructure/capture/page-bootstrap.mjs';
+import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver } from '../domain/observed-page.mjs';
 
 const digest = value => createHash('sha256').update(value).digest();
 const MAX_BODY = 8 * 1024 * 1024;
@@ -19,7 +19,7 @@ const sameSecret = (left, right) => timingSafeEqual(digest(left), digest(right))
  * Opt-in LAN exposure of a loopback dev server: a forwarding proxy bound to one LAN address on an
  * ephemeral port. Opening the tokened link authorizes that device by address, because Capacitor's
  * native proxy drops cookies; everyone else gets nothing. Expiry and revocation close every connection.
- * With `observe`, every request that passes is reported as an event (the DevTools collector's shape) and the HTML it serves carries a small script that
+ * With `observe` (`{ onEvents, script }`), every request that passes is reported as an event (the DevTools collector's shape) and the HTML it serves carries a small script that
  * reports the page's console, errors and requests to other hosts back through the same route: the app is observed with nothing set on the device.
  */
 export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false }) {
@@ -54,7 +54,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
     }
     if (!authorized(req)) { refused(req); res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Link de compartilhamento inválido ou expirado.'); return; }
     const route = (req.url ?? '').split('?')[0];
-    if (observe && route === OBSERVE_SCRIPT_PATH) { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(routeObserveScript); return; }
+    if (observe && route === OBSERVE_SCRIPT_PATH) { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(observe.script); return; }
     if (observe && route === OBSERVE_REPORT_PATH && req.method === 'POST') {
       const chunks = []; let size = 0;
       req.on('data', chunk => { size += chunk.length; if (size <= MAX_BODY) chunks.push(chunk); });

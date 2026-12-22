@@ -1,6 +1,6 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from './errors.mjs';
 
 const MAX_ENTRIES = 10;
 export const GRANT_TTL_MS = 2 * 60 * 1000;

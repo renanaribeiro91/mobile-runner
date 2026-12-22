@@ -7,7 +7,7 @@ import { RunnerError, requireCondition } from '../../../../shared/domain/errors.
 import { fileHash } from '../../../source/infrastructure/snapshot.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/files/owned-paths.mjs';
-import { androidSdkPath, androidTool } from '../../../devices/infrastructure/devices.mjs';
+import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { DERIVED_DATA } from '../native-build.mjs';
 
 const exec = promisify(execFile);

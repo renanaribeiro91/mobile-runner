@@ -1,7 +1,8 @@
 import { execFile } from '../src/shared/process/child.mjs';
 import { access as fileAccess, readFile } from 'node:fs/promises';
 import os from 'node:os';
-import { androidTool, iphoneReachable } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { iphoneReachable } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { androidTool } from '../src/contexts/toolchain/infrastructure/android-sdk.mjs';
 import { parseAdbLine } from '../src/contexts/devices/infrastructure/android/android.mjs';
 import { devicePaths } from '../src/shared/domain/device-paths.mjs';
 

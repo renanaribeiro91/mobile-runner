@@ -1,6 +1,7 @@
 import { execFile } from '../../../../shared/process/child.mjs';
 import { promisify } from 'node:util';
-import { androidTool, isPhysicalIos, physicalUdid } from '../../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos, physicalUdid } from '../../../devices/infrastructure/devices.mjs';
+import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { startAndroidObserver } from './android-webview.mjs';
 import { startIosObserver, openSimulatorSocket } from './ios-inspector.mjs';
 import { openDeviceSocket } from '../../../devices/infrastructure/ios/ios-device-socket.mjs';

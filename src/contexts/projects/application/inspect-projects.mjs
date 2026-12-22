@@ -11,7 +11,8 @@ import { inspectCodemagic } from '../infrastructure/inspection/codemagic.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { commandText } from '../../../shared/domain/pipeline.mjs';
 import { installCommand } from '../../toolchain/domain/install-command.mjs';
-import { PACKAGE_MANAGER_VERSIONS, windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { PACKAGE_MANAGER_VERSIONS } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 
 const posix = path.posix;
 const at = (root, name) => root === '.' ? name : posix.join(root, name);

@@ -235,7 +235,7 @@ test('ligar o emulador de novo depois do X: sobe sem janela pelo nome do aparelh
   const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
   const sysdir = 'system-images/android-35/google_apis/arm64-v8a/';
   await mkdir(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
-  const abi = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).hostAvdArchitecture;
+  const abi = (await import('../../src/contexts/toolchain/infrastructure/android-sdk.mjs')).hostAvdArchitecture;
   await writeFile(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd/config.ini'), `abi.type=${await abi() === 'arm64' ? 'arm64-v8a' : 'x86_64'}\nimage.sysdir.1=${sysdir}\n`);
   await mkdir(path.join(own, sysdir), { recursive: true });
   await script(path.join(own, 'platform-tools/adb'), `case "$*" in
@@ -267,7 +267,7 @@ test('abrir o emulador com janela: lança sem -no-window depois de o antigo sair
   const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
   const sysdir = 'system-images/android-35/google_apis/arm64-v8a/';
   await mkdir(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
-  const abi = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).hostAvdArchitecture;
+  const abi = (await import('../../src/contexts/toolchain/infrastructure/android-sdk.mjs')).hostAvdArchitecture;
   await writeFile(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd/config.ini'), `abi.type=${await abi() === 'arm64' ? 'arm64-v8a' : 'x86_64'}\nimage.sysdir.1=${sysdir}\n`);
   await mkdir(path.join(own, sysdir), { recursive: true });
   // O adb vê o emulador até receber o `emu kill`; depois só o que for lançado de novo aparece.

@@ -6,7 +6,8 @@ import { createInstaller } from './contexts/installs/application/install-app.mjs
 import { isActive as isActiveInstall } from './contexts/installs/domain/install-operation.mjs';
 import { readInstallable } from './contexts/build/infrastructure/native/package-info.mjs';
 import * as nativeDevices from './contexts/devices/infrastructure/devices.mjs';
-import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './contexts/devices/infrastructure/devices.mjs';
+import { adbRunner, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './contexts/devices/infrastructure/devices.mjs';
+import { androidTool } from './contexts/toolchain/infrastructure/android-sdk.mjs';
 import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './contexts/devices/infrastructure/virtual-devices.mjs';
 import { readReceipt } from './contexts/build/infrastructure/artifacts/collect.mjs';
 import { ownedPath } from './shared/files/owned-paths.mjs';
@@ -48,7 +49,8 @@ import { startAgentSocket } from './contexts/agents/infrastructure/agent-socket.
 import { createEvidence, evidencePayloads } from './contexts/observation/application/evidence.mjs';
 import { agentValidators, controlValidators, validators } from '../electron/ipc-schemas.mjs';
 import { OPS, createDeviceControl } from './contexts/devices/application/device-control.mjs';
-import { createApprovals } from './contexts/agents/application/approvals.mjs';
+import { planner } from './planner.mjs';
+import { createApprovals } from './shared/domain/approvals.mjs';
 import { CONTROL_STATES, createControlRegistry } from './contexts/devices/application/device-controls.mjs';
 import { startLine } from './contexts/projects/domain/version-label.mjs';
 import { createAgentControl } from './contexts/devices/application/agent-control.mjs';
@@ -138,7 +140,7 @@ function warmControl(sessionId, platform, device) {
   preparedWda.set(sessionId, wda);
   wda.warm();
 }
-const coordinator = createSessionCoordinator({ secretBridge, confirmReplace,
+const coordinator = createSessionCoordinator({ planner, secretBridge, confirmReplace,
   prepareControl, openIosReverse,
   onDeviceBack: sessionId => reconnectDevice(sessionId), onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
@@ -580,11 +582,7 @@ function launchSession(intent, planDigest) {
 }
 
 async function planSessionIntent(intent, options = {}) {
-  // The planner is supplied by the application layer; load it when used so
-  // an independent planner change does not prevent the core from starting.
-  const { planSession } = await import('./contexts/sessions/application/plan-session.mjs');
-  if (typeof planSession !== 'function') throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
-  const report = await planSession(intent, { secretBridge, ...options });
+  const report = await planner(intent, { secretBridge, ...options });
   if (!report || !['READY', 'BLOCKED', 'INCOMPLETE'].includes(report.status) ||
       !Array.isArray(report.items) || (report.status === 'READY'
         ? typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)

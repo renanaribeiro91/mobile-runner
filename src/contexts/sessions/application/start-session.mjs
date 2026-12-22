@@ -1,3 +1,4 @@
+import { routeObserveScript } from '../../observation/infrastructure/capture/page-bootstrap.mjs';
 import { createReloadWatch, reloadLoopCause } from '../../source/domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, rename, unlink, readFile, writeFile } from 'node:fs/promises';
@@ -8,7 +9,8 @@ import { OWNER } from './session.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { ownedPath, inside, writePrivate } from '../../../shared/files/owned-paths.mjs';
 import { listRepositories, forSourceMode, resolveRunProfile } from '../../projects/application/catalog.mjs';
-import { installFor, planSession, readContractText, readPackageText, readRevisionFile, resolveLinks, runningProvider } from './plan-session.mjs';
+import { installFor, planSession, resolveLinks, runningProvider } from './plan-session.mjs';
+import { readContractText, readPackageText, readRevisionFile } from '../../projects/application/revision-files.mjs';
 import { parseProjectContract, providedOutput, withContractNode, withContractEnvironments, withContractPlatforms, withProjectFields } from '../../projects/application/project-contract.mjs';
 import { resolveProjectRun } from '../../projects/domain/project-run.mjs';
 import { dirtyPaths, findCommit, inspectGitSource, isSecretPath, stageGitSource } from '../../source/infrastructure/git-sources.mjs';
@@ -41,7 +43,7 @@ import { collectArtifact } from '../../build/infrastructure/artifacts/collect.mj
 import { once } from '../../../shared/domain/once.mjs';
 import { appVersionOf } from '../../projects/domain/version-label.mjs';
 import { registryFailure } from '../../toolchain/domain/check-copy.mjs';
-import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, ensureTarget, installAndLaunch, installApp, installStamp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort, emulatorAttached, emulatorHasWindow } from '../../devices/infrastructure/devices.mjs';
+import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, ensureTarget, installAndLaunch, installApp, installStamp, isBlankPng, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort, emulatorAttached, emulatorHasWindow, isPhysicalIos } from '../../devices/infrastructure/devices.mjs';
 import { APP_STATUS_NOTICES } from '../domain/app-status.mjs';
 import { monitorApp } from '../../devices/infrastructure/app-monitor.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../domain/plan-digest.mjs';
@@ -71,7 +73,6 @@ import { openWarning } from '../../installs/domain/install-operation.mjs';
 import { readInstallable } from '../../build/infrastructure/native/package-info.mjs';
 import { embedObserver } from '../../build/infrastructure/native/branch-observer.mjs';
 import { startObserverEndpoint } from '../../observation/infrastructure/capture/observer-endpoint.mjs';
-import { isPhysicalIos } from '../../devices/infrastructure/devices.mjs';
 import { isStageName } from '../../../shared/domain/stage.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { caFile } from '../../toolchain/infrastructure/corporate-ca.mjs';
@@ -1033,7 +1034,7 @@ export function createSessionCoordinator({
     entry.livePeers = routes.peers;
     routes.agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
     // The route reports what the app does through it (its requests, and its console and other hosts through the page script); the inspector, when attached, already sees all of it.
-    routes.observe = { onEvents: events => routed(entry, events) };
+    routes.observe = { onEvents: events => routed(entry, events), script: routeObserveScript };
     entry.remoteProxies = [];
     // One bridge per link, through which the device reaches that provider; switching a link to the published address closes it and back opens it again.
     // `reopen(next)` listens again at the address of a new route (same port and token) when the Mac's network changes.

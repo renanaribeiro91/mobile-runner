@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { angularCliPath } from '../../build/infrastructure/angular-cli.mjs';
-import { resolveCommand, sessionWorkspace } from '../../build/infrastructure/angular-mfe-web.mjs';
+import { angularCliPath } from '../../toolchain/infrastructure/angular-cli.mjs';
+import { resolveCommand, sessionWorkspace } from '../../toolchain/infrastructure/project-command.mjs';
 import { supervisedCommand } from '../../../shared/process/supervised-command.mjs';
 import { privateDirectory } from '../../../shared/files/owned-paths.mjs';
-import { windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 
 // A step may take as long as it writes output; this much silence means it is stuck (never less than the old total limit of 30 minutes).
 const STEP_IDLE_MS = 30 * 60 * 1000;

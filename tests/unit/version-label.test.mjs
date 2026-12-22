@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appVersionOf, codeLabel, installCodeParts, kindLabel, kindLabels, sessionCode, sessionCodeParts } from '../../src/contexts/projects/domain/version-label.mjs';
-import { readPackageText, shownVersionOf } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { shownVersionOf } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { readPackageText } from '../../src/contexts/projects/application/revision-files.mjs';
 import { labelOf, versionNameOf } from '../../src/contexts/build/infrastructure/native/package-info.mjs';
 import { fixture } from '../helpers.mjs';
 

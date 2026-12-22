@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDiagnosticLineReader, buildDiagnostics } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { createDiagnosticLineReader, buildDiagnostics } from '../../src/shared/text/build-diagnostics.mjs';
 
 test('frames across chunks and UTF-8 byte boundaries before redaction', () => {
   const reader = createDiagnosticLineReader();
@@ -35,7 +35,7 @@ test('cabeçalho de script do npm não é erro', () => {
 });
 
 test('variáveis públicas do Runner não são tratadas como segredo nos logs', async () => {
-  const { redactableValues } = await import('../../src/contexts/build/infrastructure/angular-mfe-web.mjs');
+  const { redactableValues } = await import('../../src/shared/text/build-diagnostics.mjs');
   assert.deepEqual(redactableValues({ API_TOKEN: 'abc12345', MR_PLATFORM: 'android', CI_BUILD_ID: 'id-123456', SHORT: 'abc' }), ['abc12345']);
   assert.deepEqual(redactableValues({ MFE_CHECKOUT_URL: 'http://127.0.0.1:4202/remoteEntry.js', API_TOKEN: 'abc12345' }), ['abc12345']);
   assert.deepEqual(redactableValues({ HOST: '0.0.0.0', PORT: '14200', BIND: 'localhost', API_TOKEN: 'abc12345' }), ['abc12345']);
@@ -59,7 +59,7 @@ test('"command not found" de um script que morre na hora vira linha de erro no l
 });
 
 test('valor entregue com várias linhas também é escondido linha a linha, onde quer que cada linha apareça', async () => {
-  const { redactableValues } = await import('../../src/contexts/build/infrastructure/angular-mfe-web.mjs');
+  const { redactableValues } = await import('../../src/shared/text/build-diagnostics.mjs');
   const values = redactableValues({ CHAVE: 'LINHA_UM_SEGREDO\nLINHA_DOIS_SEGREDO', CURTA: 'abc' });
   assert.ok(values.includes('LINHA_UM_SEGREDO\nLINHA_DOIS_SEGREDO'));
   assert.equal(buildDiagnostics('veio LINHA_DOIS_SEGREDO sozinha', values).lines[0].message, 'veio [redigido] sozinha');

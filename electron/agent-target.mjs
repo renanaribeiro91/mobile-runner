@@ -3,12 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { access, constants, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GUI_PATH_DIRS } from '../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { GUI_PATH_DIRS, managedBinDirs } from '../src/contexts/toolchain/infrastructure/toolchains.mjs';
 import { RunnerError } from '../src/shared/domain/errors.mjs';
 import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
-import { resolveEngineEntry } from '../src/contexts/build/infrastructure/engine-entry.mjs';
+import { resolveEngineEntry } from '../src/shared/process/engine-entry.mjs';
 import { ownedPath, privateDirectory } from '../src/shared/files/owned-paths.mjs';
-import { managedBinDirs } from '../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 const STALE_STAGE_MS = 60 * 60 * 1000;
 const launcherSource = entry => `const { main } = await import(${JSON.stringify(pathToFileURL(entry).href)});\nawait main(process.argv.slice(2));\n`;

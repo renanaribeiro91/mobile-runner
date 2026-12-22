@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dataDir } from '../src/shared/files/paths.mjs';
 import { labels as L } from './videos/lib/labels.mjs';
-import { androidTool } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { androidTool } from '../src/contexts/toolchain/infrastructure/android-sdk.mjs';
 
 const exec = promisify(execFile);
 const [hostId, platform, device, variant = '', remoteId = ''] = process.argv.slice(2);

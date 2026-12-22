@@ -1,4 +1,5 @@
-import { angularCliPath } from './angular-cli.mjs';
+import { installedJdk, jdkFor } from '../../toolchain/infrastructure/jdk.mjs';
+import { angularCliPath } from '../../toolchain/infrastructure/angular-cli.mjs';
 import { spawn, execFile } from '../../../shared/process/child.mjs';
 import { createWriteStream } from 'node:fs';
 import { promisify } from 'node:util';
@@ -17,17 +18,18 @@ import { killTree } from '../../../shared/process/kill-tree.mjs';
 import { stepActivity } from '../../observation/infrastructure/logs/step-activity.mjs';
 import { resolveBinary, spawnTarget } from '../../../shared/process/resolve-binary.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
-import { androidSdkPath } from '../../devices/infrastructure/devices.mjs';
+import { androidSdkPath } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { findSdkManager } from '../../toolchain/infrastructure/sdkmanager.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 import { adoptSdkDir, carryLocalFiles, carryNativeProject } from './native/local-files.mjs';
 import { patchAdvancedHttpHeaders } from './native/ios-compat.mjs';
 import { javaProxyOptions } from '../../../shared/network/system-proxy.mjs';
-import { javaBinary, managedJdkHome } from '../../toolchain/infrastructure/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../../toolchain/infrastructure/toolchains.mjs';
 import { createBuildPresenter } from '../../observation/domain/build-log.mjs';
 import { createOutputBlocks } from '../../../shared/process/output-blocks.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../../../shared/process/idle-deadline.mjs';
-import { createDiagnosticLineReader, GUI_PATH_DIRS, redactableValues, resolveCommand, sessionWorkspace } from './angular-mfe-web.mjs';
+import { resolveCommand, sessionWorkspace } from '../../toolchain/infrastructure/project-command.mjs';
+import { createDiagnosticLineReader, redactableValues } from '../../../shared/text/build-diagnostics.mjs';
 import { commandText, defaultNativeSteps } from '../../../shared/domain/pipeline.mjs';
 
 const exists = file => access(file).then(() => true, () => false);
@@ -78,19 +80,6 @@ export function detectNativeCause(output, step = {}) {
   return null;
 }
 
-// macOS ships java_home to pick an installed JDK by major version; the JDK the Runner installed comes after the user's own.
-export async function installedJdk(major, { platform = process.platform, ask = args => execFileAsync('/usr/libexec/java_home', args, { timeout: 5000 }) } = {}) {
-  if (!Number.isInteger(major)) return null;
-  if (platform === 'darwin') {
-    // Without --failfast, java_home answers the default JDK when this major is absent: the home's own release file has the last word.
-    try {
-      const home = (await ask(['--failfast', '-v', String(major)])).stdout.trim();
-      if (home && await javaHomeMajor(home) === major) return home;
-    } catch { /* Try the Runner's JDK. */ }
-  }
-  const home = managedJdkHome(major);
-  return access(javaBinary(home)).then(() => home, () => null);
-}
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
 /** Java major an Android Gradle Plugin version needs (Appflow's mapping); unknown versions get the newest. */
@@ -130,33 +119,7 @@ export async function requiredJavaMajor(work, env = {}) {
   return /^\d{1,2}$/.test(override) ? Number(override) : androidJavaMajor(work);
 }
 
-const jdkChoices = new Map();
-/** Forgets the chosen JDKs: called when the Runner installs one, which may be the very version a project needs. */
-export const forgetJdkChoices = () => jdkChoices.clear();
-
-/**
- * The JDK the Android build runs with: JAVA_HOME as given, else the project's major, else the newest installed fallback.
- * Asked twice per build (the native digest and the build itself), so a found JDK is kept while its folder is still there.
- */
-export async function chooseJdk(work, env, installed = installedJdk) {
-  const needed = await requiredJavaMajor(work, env);
-  const key = `${work}\0${env.JAVA_HOME ?? ''}\0${needed}`;
-  const kept = jdkChoices.get(key);
-  // A fallback (not the major the project needs) is looked for again: the right JDK may have been installed by hand since.
-  if (kept && (kept.given || kept.major === needed) && await access(javaBinary(kept.home)).then(() => true, () => false)) return kept;
-  const choice = await pickJdk(needed, env, installed);
-  if (choice.home) jdkChoices.set(key, choice); else jdkChoices.delete(key);
-  return choice;
-}
-
-async function pickJdk(needed, env, installed) {
-  if (env.JAVA_HOME) return { home: env.JAVA_HOME, needed, major: await javaHomeMajor(env.JAVA_HOME), given: true };
-  for (const major of [needed, ...[21, 17, 11].filter(candidate => candidate !== needed)]) {
-    const home = await installed(major);
-    if (home) return { home, needed, major, given: false };
-  }
-  return { home: null, needed, major: null, given: false };
-}
+export const chooseJdk = async (work, env, installed) => jdkFor(work, await requiredJavaMajor(work, env), env, installed);
 
 /** What compiles the Android app besides its own files: the JDK actually picked and the SDK's build tools and platforms. Null when no JDK is found. */
 export async function androidToolchain(work, env = {}) {
@@ -166,11 +129,6 @@ export async function androidToolchain(work, env = {}) {
   const sdk = androidSdkPath(childEnv);
   const listed = folder => readdir(path.join(sdk, folder)).then(names => names.sort(), () => []);
   return { jdk: home, release: await readFile(path.join(home, 'release'), 'utf8').catch(() => null), sdk, buildTools: await listed('build-tools'), platforms: await listed('platforms') };
-}
-
-export async function javaHomeMajor(home) {
-  const version = (await readFile(path.join(home, 'release'), 'utf8').catch(() => '')).match(/^JAVA_VERSION="(?:1\.)?(\d+)/m);
-  return version ? Number(version[1]) : null;
 }
 
 /** The names of the flavors declared in `productFlavors { ... }` (brace-balanced, whatever the indentation); null when the file declares none. */

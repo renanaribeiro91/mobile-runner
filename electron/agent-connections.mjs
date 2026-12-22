@@ -3,7 +3,7 @@ import { execFile } from '../src/shared/process/child.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { GUI_PATH_DIRS } from '../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { GUI_PATH_DIRS } from '../src/contexts/toolchain/infrastructure/toolchains.mjs';
 import { RunnerError } from '../src/shared/domain/errors.mjs';
 import { resolveBinary, spawnTarget } from '../src/shared/process/resolve-binary.mjs';
 import { profileEnv } from '../src/contexts/agents/infrastructure/claude-profiles.mjs';

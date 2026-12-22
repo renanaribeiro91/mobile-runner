@@ -8,7 +8,7 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { requireCondition, RunnerError } from '../../../shared/domain/errors.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { windowsChildEnv } from '../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 
 /** Local files that are not in the version and never go into a session workspace: credentials and keys seeded from the folder or live-synced. */

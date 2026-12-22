@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { platformOfFile } from '../../../installs/domain/install-compat.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { androidTool } from '../../../devices/infrastructure/devices.mjs';
+import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 
 const exec = promisify(execFile);
 const tool = async (name, args, input) => {
