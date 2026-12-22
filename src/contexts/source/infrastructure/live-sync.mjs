@@ -7,10 +7,13 @@ import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { requireCondition, RunnerError } from '../../../shared/domain/errors.mjs';
-import { inspectGitSource, isSecretPath } from './git-sources.mjs';
+import { isSecretPath } from './git-sources.mjs';
+import { createBranchGuard } from './branch-guard.mjs';
 
 const exec = promisify(execFile);
 const forbidden = new Set(['.env', '.env.local', '.npmrc', '.git', '.runner']);
+/** Git worked in the folder while a file was being read: never leaves this module, the file is simply read again. */
+const SOURCE_MOVED = new Error('source moved');
 const code = value => typeof value === 'string' && /^[A-Z_]{3,64}$/.test(value) ? value : 'LIVE_SYNC_FAILED';
 const hash = data => createHash('sha256').update(data).digest('hex');
 function normalize(relative) {
@@ -50,7 +53,7 @@ async function sourceFile(sourceRoot, relative) {
   }
   return file;
 }
-async function cloneAtomic(source, destination, sessionRoot) {
+async function cloneAtomic(source, destination, sessionRoot, beforeReplace) {
   const tmp = await ownedPath(sessionRoot, path.relative(sessionRoot, destination) + '.live-' + randomUUID());
   try {
     if (process.platform === 'darwin') {
@@ -59,6 +62,7 @@ async function cloneAtomic(source, destination, sessionRoot) {
     } else {
       await copyFile(source, tmp, constants.COPYFILE_FICLONE);
     }
+    await beforeReplace();
     await rename(tmp, destination);
   } finally { await rm(tmp, { force: true }); }
 }
@@ -104,12 +108,34 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
   for (const relative of initialPaths) {
     if (!excluded(relative, excludes)) remember(relative);
   }
-  let stopped = false, quarantined = false, busy = Promise.resolve(), timer, watcher;
+  const guard = expectedGit ? await createBranchGuard({ root: source, expected: expectedGit }) : null;
+  let stopped = false, stopping = false, quarantined = false, busy = Promise.resolve(), timer, watcher;
   const state = { status: 'ACTIVE', applied: 0, removed: 0, rejected: 0, restartRequired: 0, failed: 0, pending: 0,
     lastChangedPath: null, lastSourceHash: null, lastDestHash: null };
   async function issue(error, relative) {
     state.failed++; state.status = 'DEGRADED';
     await onIssue({ eventCode: code(error?.code), relative });
+  }
+  /** Asked right before anything changes in the session: what was read from the folder while Git worked in it may already be another branch's. */
+  async function stillSameSource() {
+    if (guard && !await guard.untouched()) throw SOURCE_MOVED;
+  }
+  /** Whether the folder is still on the session's branch; when it is not, the sync ends here and says so once. */
+  async function onSessionBranch() {
+    if (quarantined) return false;
+    const answer = guard ? await guard.confirm(() => stopping) : 'same';
+    if (answer !== 'changed') return answer === 'same';
+    pending.clear(); state.pending = 0; quarantined = true;
+    state.status = 'SOURCE_BRANCH_CHANGED';
+    await onIssue({ eventCode: 'LIVE_SOURCE_BRANCH_CHANGED' });
+    return false;
+  }
+  /** Applies a file of the session's branch; if Git moved the folder meanwhile, looks at the branch again and starts over. */
+  async function applyFromBranch(relative) {
+    while (await onSessionBranch()) {
+      try { return await apply(relative); }
+      catch (error) { if (error !== SOURCE_MOVED) throw error; }
+    }
   }
   async function apply(relative) {
     if (stopped) return;
@@ -118,6 +144,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     if (!generatedByBuild(relative) && await rewrittenBySetup(relative)) return;
     if (readOnlyOverrides.includes(relative) || generatedByBuild(relative)) {
       if (restartBaseline.has(relative) && restartBaseline.get(relative) === await contentHash(relative)) return;
+      await stillSameSource();
       state.restartRequired++;
       await onIssue({ eventCode: 'LIVE_RESTART_REQUIRED', relative });
       return;
@@ -128,6 +155,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     try { info = await lstat(sourcePath); }
     catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      await stillSameSource();
       await rm(dest, { force: true, recursive: true });
       for (const key of applied.keys()) if (key === relative || key.startsWith(`${relative}/`)) applied.delete(key);
       forget(relative);
@@ -154,6 +182,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     await safeTarget(sessionRoot, workspaceDir, relative);
     const override = await transform?.(relative, sourcePath);
     if (override?.restartRequired) {
+      await stillSameSource();
       state.restartRequired++;
       await onIssue({ eventCode: 'LIVE_RESTART_REQUIRED', relative });
       return;
@@ -163,7 +192,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     if (applied.get(relative) === appliedKey) return;
     if (override?.target) {
       requireCondition(typeof override.target === 'string', 'LIVE_DESTINATION_UNSAFE');
-      if (override.includeSource) await cloneAtomic(sourcePath, dest, sessionRoot);
+      if (override.includeSource) await cloneAtomic(sourcePath, dest, sessionRoot, stillSameSource);
       dest = await safeTarget(sessionRoot, workspaceDir, override.target);
       await mkdir(path.dirname(dest), { recursive: true, mode: 0o700 });
       await safeTarget(sessionRoot, workspaceDir, override.target);
@@ -172,10 +201,11 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
       const tmp = await ownedPath(sessionRoot, path.relative(sessionRoot, dest) + '.live-' + randomUUID());
       try {
         await import('node:fs/promises').then(fs => fs.writeFile(tmp, override.content, { mode: 0o600 }));
+        await stillSameSource();
         await rename(tmp, dest);
       } finally { await rm(tmp, { force: true }); }
     } else {
-      await cloneAtomic(sourcePath, dest, sessionRoot);
+      await cloneAtomic(sourcePath, dest, sessionRoot, stillSameSource);
     }
     const after = await lstat(dest);
     requireCondition(after.isFile() && after.nlink === 1 && !after.isSymbolicLink(), 'LIVE_DESTINATION_UNSAFE');
@@ -196,30 +226,20 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     catch (error) { if (error.code !== 'ENOENT') throw error; }
     const known = knownByDirectory.get(relative);
     for (const previous of [...(known ?? [])]) {
-      if (!names.has(previous)) await apply(relative + '/' + previous);
+      if (!names.has(previous)) await applyFromBranch(relative + '/' + previous);
     }
     for (const name of names) {
       const child = relative + '/' + name;
-      if (!excluded(child, excludes) && !known?.has(name)) await apply(child);
+      if (!excluded(child, excludes) && !known?.has(name)) await applyFromBranch(child);
     }
   }
   async function flush() {
-    if (stopped || quarantined) return;
-    if (expectedGit) {
-      const current = await inspectGitSource(workspace, source, {});
-      // A commit on the same branch is the same session; another branch (or another commit on a detached HEAD) is not.
-      if (current.branch !== expectedGit.branch || (current.branch === 'DETACHED' && current.sha !== expectedGit.sha)) {
-        pending.clear(); state.pending = 0; quarantined = true;
-        state.status = 'SOURCE_BRANCH_CHANGED';
-        await onIssue({ eventCode: 'LIVE_SOURCE_BRANCH_CHANGED' });
-        return;
-      }
-    }
+    if (stopped || !await onSessionBranch()) return;
     const changed = [...pending.entries()];
     pending.clear(); state.pending = 0;
     const parents = new Set();
     for (const [item, event] of changed) {
-      try { await apply(item); } catch (error) { await issue(error, item); }
+      try { await applyFromBranch(item); } catch (error) { await issue(error, item); }
       if (event.kind === 'rename') parents.add(path.posix.dirname(item));
     }
     for (const parent of parents) {
@@ -253,7 +273,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     state,
     async reconcile(relative) {
       requireCondition(!stopped, 'LIVE_WATCH_STOPPED');
-      busy = busy.then(() => apply(relative));
+      busy = busy.then(() => applyFromBranch(relative));
       return busy;
     },
     async flush() {
@@ -263,6 +283,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
     },
     async stop() {
       clearTimeout(timer);
+      stopping = true;
       // Flush queued changes before stopping; process only existing session files.
       if (!stopped) await this.flush();
       stopped = true;

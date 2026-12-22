@@ -196,9 +196,8 @@ export async function resolveBranchSource(id, root, ref, { fetch = false, prefer
 export async function inspectGitSource(id, root, options = {}) {
   const mode = modeFor(options, id);
   requireCondition(['local', 'ref'].includes(mode), 'SOURCE_MODE_INVALID');
-  const [currentBranch, currentSha, status] = await Promise.all([
-    git(root, ['symbolic-ref', '--short', 'HEAD']).catch(() => 'DETACHED'),
-    git(root, ['rev-parse', 'HEAD']),
+  const [{ branch: currentBranch, sha: currentSha }, status] = await Promise.all([
+    readHead(root),
     git(root, ['status', '--porcelain', '--untracked-files=normal']),
   ]);
   const dirty = status.length > 0;
