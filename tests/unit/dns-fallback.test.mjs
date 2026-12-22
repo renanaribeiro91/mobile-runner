@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
-import { startDnsFallback } from '../../src/infrastructure/network/dns-fallback.mjs';
+import { currentDnsServers, startDnsFallback } from '../../src/infrastructure/network/dns-fallback.mjs';
 
 const asked = Buffer.concat([Buffer.from('000101000001000000000000', 'hex'), Buffer.from([4, 116, 101, 115, 116, 0, 0, 1, 0, 1])]);
 const reply = (rcode, answers) => {
@@ -101,4 +101,17 @@ test('endereço público: pula a pergunta e o CNAME e devolve o primeiro IPv4', 
   const a = Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 23, 50, 1, 9]);
   assert.equal(firstAddress(Buffer.concat([head, question.subarray(12), cname, a])), '23.50.1.9');
   assert.equal(firstAddress(question), undefined);
+});
+
+test('VPN liga ou desliga no meio da sessão: o DNS do emulador pergunta aos servidores do sistema de agora, não aos do início', async t => {
+  const before = await udpServer(null), after = await udpServer(reply(0, 1));
+  let servers = [`127.0.0.1:${before.port}`];
+  const dnsOfEmulator = await startDnsFallback({ dohServers: [], system: async () => servers, publicServers: [], port: 0, address: '127.0.0.1', timeoutMs: 200 });
+  t.after(async () => { before.socket.close(); after.socket.close(); await dnsOfEmulator.stop(); });
+  assert.equal(await ask(dnsOfEmulator.port), null, 'o servidor da VPN que sumiu não responde');
+  servers = [`127.0.0.1:${after.port}`];
+  assert.equal((await ask(dnsOfEmulator.port))[3] & 0x0f, 0);
+  assert.equal(after.hits(), 1);
+  assert.deepEqual(await currentDnsServers({ read: async () => '# macOS\nnameserver 10.0.0.53\nnameserver 192.168.0.1\n' }), ['10.0.0.53', '192.168.0.1']);
+  assert.deepEqual(await currentDnsServers({ read: async () => { throw new Error('ENOENT'); }, fallback: () => ['8.8.8.8'] }), ['8.8.8.8']);
 });

@@ -66,6 +66,7 @@ import { createWdaManager, releaseParkedAgents } from './infrastructure/control/
 import { recordAutomation } from './infrastructure/native/device-evidence.mjs';
 import { chooseTeam, signingTeams } from './infrastructure/control/signing-team.mjs';
 import { createPortForward } from './infrastructure/control/usbmux-forward.mjs';
+import { createIosReverse } from './infrastructure/control/ios-reverse.mjs';
 import { startStillScreen } from './infrastructure/control/still-screen.mjs';
 import { startMjpegStream } from './infrastructure/control/mjpeg-stream.mjs';
 import { openDeviceStream, openNetworkPort } from './infrastructure/control/device-network.mjs';
@@ -138,7 +139,7 @@ function warmControl(sessionId, platform, device) {
   wda.warm();
 }
 const coordinator = createSessionCoordinator({ secretBridge, confirmReplace,
-  prepareControl,
+  prepareControl, openIosReverse,
   onDeviceBack: sessionId => reconnectDevice(sessionId), onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
     const report = await planSessionIntent(intent);
@@ -313,7 +314,7 @@ function iosSimulatorAdapters(sessionId, device, appId) {
 // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
 const controlNotices = sessionId => (severity, code, message) => void noticeInSession(sessionId, code, message, severity);
 const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId) });
-const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNotice: controlNotices(sessionId), device: async () => {
+const physicalWda = (sessionId, device) => remember(sessionId, createWdaManager({ udid: device, onNotice: controlNotices(sessionId), device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
@@ -321,10 +322,28 @@ const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNo
     let renewing;
     const renewTunnel = () => { renewing ??= physicalHardware(device).then(found => { tunnel = found.tunnel; }, () => {}).finally(() => { renewing = undefined; }); };
     return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
-      forward: (port, announced = () => []) => createPortForward({ open: () => openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
+      forward: (port, announced = () => []) => createPortForward({ open: () => stream(port, announced) }), stream };
+    function stream(port, announced = () => []) {
+      return openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
         network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...(tunnel ? [tunnel] : []), ...announced(), ...coordinator.peersOf(sessionId)] })
-          .catch(error => { if (error?.message === 'DEVICE_NOT_CONNECTED') renewTunnel(); throw error; }) }) }) };
-  }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
+          .catch(error => { if (error?.message === 'DEVICE_NOT_CONNECTED') renewTunnel(); throw error; }) });
+    }
+  }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } }));
+// The iPhone's agent of each session, whoever created it (the control or the app's route): the route's relay lives in it.
+const sessionWda = new Map();
+const remember = (sessionId, wda) => { sessionWda.set(sessionId, wda); return wda; };
+/**
+ * The route of a physical iPhone's app to this Mac through the relay in the session's agent (ios-reverse.mjs). The agent starts for the route even with the
+ * control switch off: touch and typing stay refused by the core (IOS_CONTROL_OFF), only the tunnel uses it. Fails with why the agent could not run.
+ */
+async function openIosReverse(sessionId, device, { onState = () => {} } = {}) {
+  if (!sessionWda.has(sessionId)) warmControl(sessionId, 'ios', device);
+  const { open } = await sessionWda.get(sessionId).relay();
+  // The control may replace the agent later (switch on, retry): the secret is always that of the session's agent now. A tunnel that falls asks for the agent
+  // again (a no-op while it runs), so an agent that ended is opened anew and the tunnel comes back by itself.
+  return createIosReverse({ open, token: () => sessionWda.get(sessionId)?.relayToken() ?? '',
+    onState: state => { if (state === 'down' && isLive(sessionId)) warmControl(sessionId, 'ios', device); onState(state); } });
+}
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
   if (engaged.has(sessionId)) wda.warm();
@@ -484,7 +503,7 @@ const estimateCache = groups => {
 const emitSession = payload => {
   estimates.clear();
   if (payload?.state === 'STOPPED') void cleanAutomatically();
-  if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void releasePrepared(payload.id)?.catch(() => {}); engaged.delete(payload.id); agentChoice.delete(payload.id); mirrors.delete(payload.id); origins.delete(payload.id); }
+  if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void releasePrepared(payload.id)?.catch(() => {}); sessionWda.delete(payload.id); engaged.delete(payload.id); agentChoice.delete(payload.id); mirrors.delete(payload.id); origins.delete(payload.id); }
   if (payload?.state && !CONTROL_STATES.has(payload.state)) { wantedScreens.delete(payload.id); stopScreen(payload.id); void controls.drop(payload.id); void inspector.close(payload.id).catch(() => {}); watchedPages.get(payload.id)?.(); watchedPages.delete(payload.id); }
   process.parentPort.postMessage({ event: 'session.changed', payload });
 };

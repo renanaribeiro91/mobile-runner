@@ -11,7 +11,7 @@ import { createConnection } from 'node:net';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { createSessionCoordinator, computeSessionPlanDigest, failureMessage, STOPPED_BY_YOU } from '../../src/application/start-session.mjs';
-import { chooseDeviceHost } from '../../src/infrastructure/network/device-host.mjs';
+import { chooseDeviceHost, IOS_REVERSE } from '../../src/infrastructure/network/device-host.mjs';
 import { isPackagedPhone } from '../../src/infrastructure/packaged-phones.mjs';
 import { RunnerError } from '../../src/domain/errors.mjs';
 import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../src/application/session.mjs';
@@ -775,7 +775,7 @@ test('app nativo ligado a vários projetos: uma ponte para cada ligação, todas
     contract: { environments: { dsv: { web: { scripts: ['start'] }, android: { scripts: ['start'] } } },
       requires: [{ name: 'remote:first', variable: 'FIRST_URL' }, { name: 'remote:second', variable: 'SECOND_URL' }] },
     installDependencies: async (workspace, node, registry) => ({ key: (await dependencyKey(workspace, node.version, registry)).key }),
-    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [] },
+    devices: { ensureTarget: async () => ({ id: 'emulator-5554', name: 'Emulador' }), listTargets: async () => [], reversePort: async () => async () => {} },
     nativeBuilder: async () => { routes = await Promise.all([14301, 14302].map(up)); throw new RunnerError('NATIVE_BUILD_FAILED'); },
   });
   const first = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' }, 4301);
@@ -1158,7 +1158,7 @@ async function testingOnPhone(t, platform, { builder, seen = [], extra = {}, dev
     artifactCollector: async ({ sessionId }) => {
       const kind = platform === 'android' ? 'apk' : 'app';
       const file = path.join(context.root, `app-${sessionId}.${kind}`);
-      if (kind === 'app') { await mkdir(file); await writeFile(path.join(file, 'Info'), 'binario do app'); } else await writeFile(file, 'binario do app');
+      if (kind === 'app') { await mkdir(file, { recursive: true }); await writeFile(path.join(file, 'Info'), 'binario do app'); } else await writeFile(file, 'binario do app');
       const { sha256, bytes } = await artifactDigest(file, kind);
       return { file, kind, sha256, bytes, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } };
     },
@@ -1283,6 +1283,120 @@ test('Testar uma branch num iPhone físico: o endereço do Mac vai no app, e a r
   assert.match(built[1].server.url, /^http:\/\/192\.168\.0\.77:/);
   await started.stop();
   await coordinator.stopAll();
+});
+
+// VPN liga → desliga → liga durante a mesma sessão. Ligada, a VPN coloca a rede local no túnel dela: a rota do sistema a julga desviada e a LAN deixa de servir.
+const vpnPhases = ['on', 'off', 'on'];
+const lanWith = vpn => vpn === 'on' ? { kind: 'ipv6', host: '2804-14d-5c20-5e88-1-2-3-4.sslip.io', address: '2804:14d:5c20:5e88:1:2:3:4', bind: '127.0.0.1', iface: 'en0', viaVpn: true } : { kind: 'ipv4', host: '192.168.0.10', bind: '127.0.0.1', iface: 'en0' };
+const until = async (condition, what) => { for (let tries = 0; tries < 200 && !condition(); tries++) await new Promise(resolve => setTimeout(resolve, 25)); assert.ok(condition(), what); };
+const routeStatus = async url => { const { origin } = new URL(url); return (await fetch(`${origin}/main.js`, { redirect: 'manual' })).status; };
+
+for (const audience of ['android-adb-reverse', 'ios-device-reverse']) {
+  test(`VPN liga, desliga e liga no meio da sessão (${audience}): a rota não depende da rede, a sessão segue em RUNNING sem refazer o app, e o app reaberto sem o link passa`, async t => {
+    let vpn = 'off';
+    const added = [];
+    const iphone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+    const platform = audience === 'android-adb-reverse' ? 'android' : 'ios';
+    const { coordinator, begin, built } = await testingOnPhone(t, platform, {
+      deviceExtra: platform === 'ios' ? { ensureTarget: async () => iphone, listTargets: async () => [iphone] } : {},
+      extra: { networkPollMs: 20, hostResolves: async () => true,
+        deviceHost: async ({ usb, reverse } = {}) => usb ? { kind: 'adb-reverse', host: '127.0.0.1', bind: '127.0.0.1' } : await reverse?.() ? IOS_REVERSE : lanWith(vpn),
+        openIosReverse: async () => ({ add: async port => { added.push(port); return async () => {}; }, close: async () => {} }) },
+    });
+    const started = await begin('main', `vpn-${platform}`);
+    assert.match(built[0].server.url, /^http:\/\/127\.0\.0\.1:/, 'o app aponta para o 127.0.0.1 do próprio aparelho');
+    if (platform === 'ios') assert.ok(added.includes(Number(new URL(built[0].server.url).port)), 'a porta da rota foi aberta no túnel do iPhone');
+    for (const phase of vpnPhases) {
+      vpn = phase;
+      await new Promise(resolve => setTimeout(resolve, 120));
+      assert.equal(coordinator.get(`vpn-${platform}`).state, 'RUNNING', `VPN ${phase}: a sessão segue`);
+      assert.equal(built.length, 1, `VPN ${phase}: nada a refazer no app`);
+      assert.notEqual(await routeStatus(built[0].server.url), 403, `VPN ${phase}: o app reaberto (WebView restaurada, sem o link) não é recusado`);
+    }
+    await started.stop();
+    await coordinator.stopAll();
+  });
+}
+
+test('VPN liga, desliga e liga no meio da sessão (iPhone físico pela rede local, sem o agente): a rota, a ponte do projeto ligado e o app são refeitos sozinhos e a sessão segue em RUNNING', async t => {
+  let vpn = 'off';
+  const seen = [];
+  const iphone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+  const { context, built } = await testingOnPhone(t, 'ios', { seen,
+    deviceExtra: { ensureTarget: async () => iphone, listTargets: async () => [iphone] },
+    extra: { networkPollMs: 20, networkRecheckMs: 40, hostResolves: async () => true, deviceHost: async ({ reverse } = {}) => await reverse?.() ? IOS_REVERSE : lanWith(vpn),
+      openIosReverse: async () => { throw new RunnerError('WDA_NO_SIGNING_TEAM', { reason: 'sem time de assinatura' }); } },
+  });
+  const provider = await producerSession(context.root, 'first', { name: 'remote:first', path: '/remoteEntry.js' });
+  const direct = 'http://127.0.0.1:4455/remoteEntry.js';
+  const startLinked = async linkedIntent => { const { sessionId } = await runningSession(context.root, provider.repositoryId, direct, 'RUNNING', linkedIntent); return { id: sessionId, ready: Promise.resolve({ id: sessionId, remoteUrl: direct }) }; };
+  const linked = { ...intent, platform: 'ios', device: iphone.id, links: [{ repositoryId: provider.repositoryId, sourceMode: 'local' }] };
+  const digest = computeSessionPlanDigest(linked, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, startLinked, firstScreenMs: 50, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(linked, { planDigest: digest, id: 'vpn-lan' });
+  const notes = async () => (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'vpn-lan'), sessionId: 'vpn-lan', reader: true }).query({ channel: 'runner' })).map(event => event.code);
+  assert.ok((await notes()).includes('IOS_REVERSE_UNAVAILABLE'), 'o log diz por que o túnel não abriu');
+  assert.match(built[0].server.url, /^http:\/\/192\.168\.0\.10:/);
+  assert.match(seen.at(-1).FIRST_URL, /^http:\/\/192\.168\.0\.10:\d+\/remoteEntry\.js$/);
+  const adjusted = async () => (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'vpn-lan'), sessionId: 'vpn-lan', reader: true }).query({ channel: 'runner' }))
+    .filter(event => event.message === 'O app já usa o novo endereço do computador.').length;
+  for (const [index, phase] of vpnPhases.entries()) {
+    vpn = phase;
+    for (let tries = 0; tries < 400 && await adjusted() < index + 1; tries++) await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(await adjusted(), index + 1, `VPN ${phase}: o Runner ajustou o app e disse que terminou`);
+    const host = phase === 'on' ? '2804-14d-5c20-5e88-1-2-3-4.sslip.io' : '192.168.0.10';
+    // Voltando a um endereço que já teve, o app daquele endereço é reaproveitado, sem compilar de novo.
+    assert.ok(built.some(config => new URL(config.server.url).hostname === host), `VPN ${phase}: há um app preparado para ${host}`);
+    assert.equal(coordinator.get('vpn-lan').state, 'RUNNING', `VPN ${phase}: a sessão segue`);
+    assert.equal(new URL(seen.at(-1).FIRST_URL).hostname, host, `VPN ${phase}: a ponte do projeto ligado foi refeita no endereço novo`);
+  }
+  assert.equal(built.length, 2, 'só o endereço novo compila; voltar ao antigo reaproveita');
+  assert.ok((await notes()).includes('NETWORK_CHANGED'), 'o log diz o que mudou e o que o Runner fez');
+  await started.stop();
+});
+
+test('VPN liga, desliga e liga no meio da sessão (iPhone físico pela rede local, app empacotado só observado): o observador volta no endereço novo, o app é refeito e a sessão segue em RUNNING', async t => {
+  let vpn = 'off';
+  const reported = [];
+  const iphone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+  const context = await nativeLive(t, {
+    contract: { environments: { dsv: { ios: { scripts: ['start'] } } } }, files: shells.ios.files,
+    nativeBuilder: async ({ work, beforeCompile }) => {
+      const publicDir = path.join(work, 'ios/App/App/public');
+      await mkdir(publicDir, { recursive: true });
+      await writeFile(path.join(publicDir, 'index.html'), '<!doctype html><html><head><title>x</title></head><body></body></html>');
+      await writeFile(path.join(work, 'ios/App/App/capacitor.config.json'), '{"appId":"br.com.exemplo.app"}');
+      await beforeCompile();
+      reported.push(/post\('(http:\/\/[^']+)'/.exec(await readFile(path.join(publicDir, '__runner-observe.js'), 'utf8'))?.[1]);
+      return {};
+    },
+    artifactCollector: async ({ sessionId }) => ({ file: `/fixture/${sessionId}-${reported.length}.app`, kind: 'app', sha256: String(reported.length).repeat(64).slice(0, 64), bytes: 1, appId: 'br.com.exemplo.app', signature: { status: 'DEBUG' } }),
+    devices: { ensureTarget: async () => iphone, listTargets: async () => [iphone], installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+    networkPollMs: 20, networkRecheckMs: 40, hostResolves: async () => true, deviceHost: async ({ reverse } = {}) => await reverse?.() ? IOS_REVERSE : lanWith(vpn),
+    openIosReverse: async () => { throw new RunnerError('WDA_NO_SIGNING_TEAM', { reason: 'sem time de assinatura' }); },
+  });
+  const branch = { ...intent, platform: 'ios', device: iphone.id };
+  const digest = computeSessionPlanDigest(branch, context.plan().evidence);
+  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  t.after(() => coordinator.stopAll());
+  const started = await coordinator.start(branch, { planDigest: digest, id: 'vpn-observed' });
+  assert.equal(new URL(reported[0]).hostname, '192.168.0.10');
+  const adjusted = async () => (await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'vpn-observed'), sessionId: 'vpn-observed', reader: true }).query({ channel: 'runner' }))
+    .filter(event => event.message === 'O app já usa o novo endereço do computador.').length;
+  for (const [index, phase] of vpnPhases.entries()) {
+    vpn = phase;
+    for (let tries = 0; tries < 400 && await adjusted() < index + 1; tries++) await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(await adjusted(), index + 1, `VPN ${phase}: o Runner ajustou o app e disse que terminou`);
+    assert.equal(coordinator.get('vpn-observed').state, 'RUNNING', `VPN ${phase}: a sessão segue`);
+    const host = phase === 'on' ? '2804-14d-5c20-5e88-1-2-3-4.sslip.io' : '192.168.0.10';
+    const current = reported.findLast(url => new URL(url).hostname === host);
+    assert.ok(current, `VPN ${phase}: há um app com o observador em ${host}`);
+    // O app relata pelo observador refeito (no teste a rota escuta no 127.0.0.1), com a mesma porta e o mesmo token.
+    const { port, pathname } = new URL(current);
+    assert.equal((await fetch(`http://127.0.0.1:${port}${pathname}`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ events: [{ kind: 'console', level: 'log', text: phase }] }) })).status, 204);
+  }
+  await started.stop();
 });
 
 const installPlatforms = {

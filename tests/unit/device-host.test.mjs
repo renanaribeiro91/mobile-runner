@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ipv6Name, chooseDeviceHost, ipv6NameResolves, dnsServersOf, watchDeviceHost, hostKey } from '../../src/infrastructure/network/device-host.mjs';
+import { IOS_REVERSE, neighbourOf } from '../../src/infrastructure/network/device-host.mjs';
 
 const v4 = address => ({ family: 'IPv4', internal: false, address });
 const interfaces = { lo0: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], utun4: [v4('10.20.30.40')], en0: [v4('192.168.0.5')] };
@@ -17,9 +18,10 @@ test('usa o IPv4 da rede local quando a rota fica na interface física, ignorand
 
 test('com o IPv4 desviado para o túnel, usa o IPv6 estável da mesma interface', async () => {
   const seen = [];
-  const choice = await choose({ tunnel: async address => { seen.push(address); return address === '192.168.0.5'; } });
+  // A rota do próprio Mac é sempre lo0: o que se pergunta é a de um vizinho na mesma rede.
+  const choice = await choose({ tunnel: async address => { seen.push(address); return address === '192.168.0.1'; } });
   assert.deepEqual(choice, { kind: 'ipv6', host: '2804-14d-5c20-5e88-1-2-3-4.sslip.io', address: '2804:14d:5c20:5e88:1:2:3:4', bind: '2804:14d:5c20:5e88:1:2:3:4', iface: 'en0', viaVpn: true });
-  assert.deepEqual(seen, ['192.168.0.5', '2804:14d:5c20:5e88:1:2:3:4']);
+  assert.deepEqual(seen, ['192.168.0.1', '2804:14d:5c20:5e88::1']);
 });
 
 test('sem IPv4 de rede local usa o IPv6 e não atribui isso à VPN', async () => {
@@ -119,7 +121,7 @@ test('ajuste que falha não é repetido enquanto a rede não mudar de novo', asy
 });
 
 test('sonda que não respondeu não vira escolha: IPv4 desviado para o túnel continua IPv6 mesmo quando a leitura falha', async () => {
-  const choice = await choose({ tunnel: async address => address === '192.168.0.5' ? null : false });
+  const choice = await choose({ tunnel: async address => address === '192.168.0.1' ? null : false });
   assert.equal(choice.kind, 'ipv4');
   assert.equal(choice.inconclusive, true);
   const noRead = await choose({ tunnel: async () => true, ipv6: async () => null });
@@ -149,10 +151,18 @@ test('troca confirmada de novo antes de agir e nunca enquanto a sessão está oc
   assert.deepEqual(busy.events, []);
 });
 
-test('no macOS a rota da VPN não desvia a rede local: usa o IPv4 sem consultar a rota (provado num aparelho real)', async () => {
-  const interfaces = { en0: [{ family: 'IPv4', internal: false, address: '192.168.0.103', netmask: '255.255.255.0' }], utun4: [{ family: 'IPv4', internal: false, address: '10.8.0.2' }] };
-  assert.deepEqual(await chooseDeviceHost({ interfaces, platform: 'darwin', ipv6: async () => [] }), { kind: 'ipv4', host: '192.168.0.103', bind: '192.168.0.103', iface: 'en0' });
-  assert.equal((await chooseDeviceHost({ interfaces, platform: 'linux', tunnel: async () => true, ipv6: async () => [] })).kind, 'none');
+test('VPN que coloca a rede local no túnel (GlobalProtect, macOS): a rota é lida num vizinho da rede, e o iPhone físico vai pelo túnel reverso do agente', async () => {
+  const interfaces = { en0: [{ family: 'IPv4', internal: false, address: '192.168.0.4', netmask: '255.255.255.0' }], utun4: [{ family: 'IPv4', internal: false, address: '10.8.0.2' }] };
+  const asked = [];
+  // `route -n get 192.168.0.4` (o próprio Mac) sempre diz lo0; só um vizinho mostra o utun4.
+  const globalProtect = async address => { asked.push(address); return address !== '192.168.0.4'; };
+  assert.deepEqual(await chooseDeviceHost({ interfaces, tunnel: globalProtect, ipv6: async () => [] }), { kind: 'none', host: '192.168.0.4', bind: '::', iface: 'en0' });
+  assert.deepEqual(asked, ['192.168.0.1']);
+  assert.deepEqual(await chooseDeviceHost({ interfaces, tunnel: globalProtect, ipv6: async () => [], reverse: async () => true }), IOS_REVERSE);
+  // O agente não abriu (sem time de assinatura, aparelho bloqueado): sobra a rede local, julgada pela rota de verdade.
+  assert.equal((await chooseDeviceHost({ interfaces, tunnel: async () => false, ipv6: async () => [], reverse: async () => { throw new Error('WDA_NO_SIGNING_TEAM'); } })).kind, 'ipv4');
+  assert.equal(neighbourOf('192.168.0.1', '255.255.255.0'), '192.168.0.2');
+  assert.equal(neighbourOf('2804:14c:1:2:aa::5'), '2804:14c:1:2::1');
 });
 
 test('com as interfaces iguais só reexamina a rede na checagem lenta; mudou a interface, examina na hora', async () => {

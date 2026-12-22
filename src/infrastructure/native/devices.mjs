@@ -813,7 +813,7 @@ export async function stillRunning(platform, device, appId, ctl = devicectl) {
   return simulatorAppRunning(listing, appId);
 }
 
-/** Where an iPhone app's executable lives: it does not change while the app stays installed, so it is asked once. @type {Map<string, string>} */
+/** Where an iPhone app's executable lives. It holds while the app stays installed; a reinstall moves it to a new container, so a miss asks again. @type {Map<string, string>} */
 const appUrls = new Map();
 
 /**
@@ -830,13 +830,17 @@ const asking = new Map();
 async function readPhysicalAppStatus(device, appId, ctl) {
   const id = coreDeviceId(device), key = `${id}/${appId}`;
   try {
-    let url = appUrls.get(key);
-    if (!url) {
-      url = (await ctl(['device', 'info', 'apps', '--device', id, '--bundle-id', appId])).apps?.[0]?.url;
-      if (url) appUrls.set(key, url);
-    }
+    const where = async () => {
+      const found = (await ctl(['device', 'info', 'apps', '--device', id, '--bundle-id', appId])).apps?.[0]?.url;
+      if (found) appUrls.set(key, found); else appUrls.delete(key);
+      return found;
+    };
+    const cached = appUrls.get(key);
+    let url = cached ?? await where();
     const { runningProcesses = [] } = await ctl(['device', 'info', 'processes', '--device', id]);
-    return url && runningProcesses.some(process => process.executable?.startsWith(url)) ? 'OPEN' : 'CLOSED';
+    const runs = at => Boolean(at) && runningProcesses.some(process => process.executable?.startsWith(at));
+    if (!runs(url) && cached) url = await where();
+    return runs(url) ? 'OPEN' : 'CLOSED';
   } catch {
     const listed = await ctl(['list', 'devices']).catch(() => null);
     if (!listed) return undefined;

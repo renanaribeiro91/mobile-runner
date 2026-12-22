@@ -84,6 +84,17 @@ test('an iPhone reading that fails asks reachability: unreachable is DEVICE_LOST
   assert.equal(await physicalAppStatus('iphone:BBBB-2', 'com.acme.lost', failing({ devices: [{ identifier: 'BBBB-2', connectionProperties: { tunnelState: 'connected' } }] })), undefined);
 });
 
+test('an iPhone app reinstalled in a new container reads OPEN, not the old container CLOSED', async () => {
+  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  let container = 'OLD';
+  const ctl = async args => args[2] === 'apps'
+    ? { apps: [{ url: `file:///private/var/containers/Bundle/Application/${container}/App.app/` }] }
+    : { runningProcesses: [{ executable: `file:///private/var/containers/Bundle/Application/${container}/App.app/App` }] };
+  assert.equal(await physicalAppStatus('iphone:DDDD-4', 'com.acme.reinstalled', ctl), 'OPEN');
+  container = 'NEW';
+  assert.equal(await physicalAppStatus('iphone:DDDD-4', 'com.acme.reinstalled', ctl), 'OPEN');
+});
+
 test('an iPhone whose processes do not include the app reads CLOSED', async () => {
   const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
   const ctl = async args => args[2] === 'apps' ? { apps: [{ url: 'file:///private/Gone.app/' }] } : { runningProcesses: [{ executable: 'file:///other' }] };

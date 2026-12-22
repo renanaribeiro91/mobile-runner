@@ -22,7 +22,7 @@ const sameSecret = (left, right) => timingSafeEqual(digest(left), digest(right))
  * With `observe`, every request that passes is reported as an event (the DevTools collector's shape) and the HTML it serves carries a small script that
  * reports the page's console, errors and requests to other hosts back through the same route: the app is observed with nothing set on the device.
  */
-export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined }) {
+export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false }) {
   requireCondition(Number.isInteger(targetPort) && targetPort > 0 && targetPort < 65536, 'SHARE_TARGET_INVALID');
   requireCondition(address && advertise, 'SHARE_NO_LAN_ADDRESS');
   const sockets = new Set();
@@ -34,7 +34,16 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   // otherwise any page on an authorized machine could reach the dev server through DNS rebinding or a cross-site WebSocket.
   const own = new Set();
   const named = req => own.has(req.headers.host ?? '') && (!req.headers.origin || hosts.has(req.headers.origin.replace(/^http:\/\//, '')));
-  const authorized = req => isOpen() && devices.has(req.socket.remoteAddress) && named(req);
+  // On a channel the Mac itself opened to the device (adb reverse, the iPhone's relay) every client is this Mac's loopback: the address tells nothing,
+  // so it is not asked (a page restored from the WebView's cache, or an app reopened without its link, still passes); Host and Origin still are.
+  const loopback = address => /^(?:127\.|::1$|::ffff:127\.)/.test(address ?? '');
+  const refusal = req => !isOpen() ? 'a rota está fechada' : !own.has(req.headers.host ?? '') ? `o Host ${req.headers.host ?? '(vazio)'} não é desta rota`
+    : req.headers.origin && !hosts.has(req.headers.origin.replace(/^http:\/\//, '')) ? `a origem ${req.headers.origin} não é desta sessão`
+      : devices.has(req.socket.remoteAddress) || (trustedChannel && loopback(req.socket.remoteAddress)) ? '' : `o endereço ${req.socket.remoteAddress} não abriu o link desta sessão`;
+  const authorized = req => !refusal(req);
+  // A refused request is never silent: the Network list of the session shows it with why (address, Host, Origin), the link's token never.
+  const refused = req => observe?.onEvents([{ kind: 'http', method: req.method, url: `http://${req.headers.host ?? ''}${(req.url ?? '').startsWith('/__share/') ? '/__share/…' : req.url}`, status: 403, durationMs: 0, failed: true,
+    errorText: `Recusado pela rota do Runner: ${refusal(req) || 'link inválido'}.`, requestHeaders: headerValues({ ...req.headers }) }]);
   // The dev server checks Host and Origin (HMR WebSocket included): the proxy speaks for the device as localhost.
   const upstreamHeaders = req => ({ ...req.headers, host: `localhost:${targetPort}`, ...(req.headers.origin ? { origin: `http://localhost:${targetPort}` } : {}) });
   const server = http.createServer((req, res) => {
@@ -43,7 +52,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
       res.writeHead(302, { location: '/', 'cache-control': 'no-store' }).end();
       return;
     }
-    if (!authorized(req)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Link de compartilhamento inválido ou expirado.'); return; }
+    if (!authorized(req)) { refused(req); res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Link de compartilhamento inválido ou expirado.'); return; }
     const route = (req.url ?? '').split('?')[0];
     if (observe && route === OBSERVE_SCRIPT_PATH) { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(routeObserveScript); return; }
     if (observe && route === OBSERVE_REPORT_PATH && req.method === 'POST') {
@@ -80,8 +89,9 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
         response.on('data', chunk => chunks.push(chunk));
         response.on('end', () => {
           const page = Buffer.from(injectObserver(Buffer.concat(chunks).toString('utf8')), 'utf8');
-          const { 'content-length': _length, etag: _etag, 'content-encoding': _encoding, ...kept } = response.headers;
-          res.writeHead(response.statusCode, { ...kept, 'content-length': page.length }).end(page);
+          const { 'content-length': _length, 'transfer-encoding': _chunked, etag: _etag, 'content-encoding': _encoding, ...kept } = response.headers;
+          // Never from the WebView's cache: a page kept from an earlier session would boot against a route that does not know this device.
+          res.writeHead(response.statusCode, { ...kept, 'content-length': page.length, 'cache-control': 'no-store' }).end(page);
           report(response, undefined, 'página do app');
         });
         return;
@@ -103,7 +113,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   });
   // Dev-server HMR uses WebSocket upgrades: tunnel the raw bytes.
   server.on('upgrade', (req, socket, head) => {
-    if (!authorized(req)) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+    if (!authorized(req)) { refused(req); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     if (agent && (req.url ?? '').split('?')[0] === AGENT_WS_PATH) { track(socket); agentSockets.handleUpgrade(req, socket, head, ws => agent.accept(ws)); return; }
     const upstream = net.connect(targetPort, 'localhost', () => {
       const headers = Object.entries(upstreamHeaders(req)).map(([key, value]) => `${key}: ${value}`);

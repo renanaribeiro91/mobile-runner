@@ -114,6 +114,8 @@ const lanProblem = choice => choice.iface ? ['LAN_ROUTE_VIA_TUNNEL', errorMessag
 /** The code and message for why the device made no request, from the state of the network now; the generic advice only when nothing more is known. A cable never goes through the network: it has no network cause. */
 export async function reachCause({ was, deviceHost, hostResolves }) {
   if (was?.kind === 'adb-reverse') return null;
+  // The iPhone's tunnel never goes through the Mac's network either: silence there is the app's, or the tunnel's own (logged when it fails).
+  if (was?.kind === 'ios-reverse') return ['DEVICE_NO_REQUESTS', errorMessages.DEVICE_NO_REQUESTS];
   const read = await deviceHost().catch(() => null);
   const now = read?.inconclusive ? null : read;
   if (now?.kind === 'none') return lanProblem(now);
@@ -279,11 +281,13 @@ export function createSessionCoordinator({
   materializer = materializeConfig, runProfileResolver = resolveRunProfile,
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
-  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
+  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
   devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort },
   startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},
+  // A physical iPhone's route through the relay in the agent on it (the iPhone's `adb reverse`): `(sessionId, deviceId) => Promise<{ add(port), close() }>`, failing with why the agent could not run.
+  openIosReverse = undefined,
   // The device came back after it was lost: the control and the screen of the window start again by themselves.
   onDeviceBack = () => {},
 } = {}) {
@@ -467,23 +471,12 @@ export function createSessionCoordinator({
       try { ensured = await ensureProvider(provider, signal); } catch (error) { throw signal.aborted ? error : providerFailure(name, error); }
     }
     const next = { ...current, source, fallbackReason: source === 'published' ? reason : undefined, ...(ensured ? { sessionId: ensured.session.id, remoteUrl: ensured.session.remoteUrl, startedHere: ensured.started || current.startedHere } : {}) };
-    const { intent, profile, context } = entry.hostLaunch;
-    const holder = entry.devServer ? 'devServer' : 'process';
-    const old = entry[holder];
     await phase(entry, 'PHASE_LINK_SWITCH', source === 'published' ? `${name}: usando o endereço publicado. Reiniciando só o servidor deste app.` : `${name}: voltando para o seu código. Reiniciando só o servidor deste app.`);
     try {
-      old.superseded = true;
-      const stopped = await old.stop();
-      requireCondition(stopped?.status !== 'FAILED', 'PROCESS_STOP_FAILED');
-      entry[holder] = null;
-      if (source === 'published') { delete context.env[next.input.variable]; await entry.closeBridge?.(repositoryId); }
-      else context.env[next.input.variable] = entry.openBridge ? await entry.openBridge(next) : next.remoteUrl;
-      signal.throwIfAborted();
-      const launched = await launchDevServer(entry, intent, profile, context, { samePort: old.port });
-      entry[holder] = launched;
-      signal.throwIfAborted();
-      requireCondition(['REMOTE_HTTP_READY', 'HTTP_READY'].includes(launched.readiness) && typeof launched.stop === 'function' && launched.completed && typeof launched.completed.then === 'function', 'MFE_START_FAILED');
-      failOnExit(entry, launched);
+      await restartDevServer(entry, async context => {
+        if (source === 'published') { delete context.env[next.input.variable]; await entry.closeBridge?.(repositoryId); }
+        else context.env[next.input.variable] = entry.openBridge ? await entry.openBridge(next) : next.remoteUrl;
+      });
       entry.linked = entry.linked.map(item => item.repositoryId === repositoryId ? next : item);
       await persistExtra(entry, { links: stateLinks(entry.linked) });
       await entry.reloadApp?.().catch(error => phase(entry, 'PHASE_LINK_SWITCH', `O servidor reiniciou, mas o app não reabriu sozinho: ${failureMessage(error)} Abra o app no aparelho.`, 'warn'));
@@ -495,6 +488,27 @@ export function createSessionCoordinator({
       await entry.exitCleanup;
       throw error;
     }
+  }
+
+  /** Stops this session's server and starts it again on the same port, after `change(context)` adjusted what it is started with (a link's address). */
+  async function restartDevServer(entry, change) {
+    const signal = entry.controller.signal;
+    const { intent, profile, context } = entry.hostLaunch;
+    // A native session's `process` is the app plus the server (it stops `devServer`): only the server is replaced there.
+    const holder = entry.devServer ? 'devServer' : 'process';
+    const old = entry[holder];
+    old.superseded = true;
+    const stopped = await old.stop();
+    requireCondition(stopped?.status !== 'FAILED', 'PROCESS_STOP_FAILED');
+    entry[holder] = null;
+    await change(context);
+    signal.throwIfAborted();
+    const launched = await launchDevServer(entry, intent, profile, context, { samePort: old.port });
+    entry[holder] = launched;
+    signal.throwIfAborted();
+    requireCondition(['REMOTE_HTTP_READY', 'HTTP_READY'].includes(launched.readiness) && typeof launched.stop === 'function' && launched.completed && typeof launched.completed.then === 'function', 'MFE_START_FAILED');
+    failOnExit(entry, launched);
+    return launched;
   }
 
   /**
@@ -532,10 +546,39 @@ export function createSessionCoordinator({
   }
 
   // Every Android the adb sees (emulator, cable, wireless debugging) reaches this Mac through `adb reverse`: loopback is a secure context for the WebView and the route ignores the network and the VPN.
-  function deviceAudience(intent, target) {
+  // A physical iPhone reaches it through the relay of the Runner's agent on the phone when that runs (`ios-reverse`, loopback like adb reverse), else over the LAN.
+  function deviceAudience(intent, target, choice) {
     const viaAdb = intent.platform === 'android';
-    const audience = viaAdb ? 'android-adb-reverse' : target.physical ? 'physical-device' : 'ios-simulator';
+    const audience = viaAdb ? 'android-adb-reverse' : choice?.kind === 'ios-reverse' ? 'ios-device-reverse' : target.physical ? 'physical-device' : 'ios-simulator';
     return { audience, viaAdb, physical: audience === 'physical-device' };
+  }
+
+  /** Where the device reaches this Mac: null for a Simulator (it shares the Mac's network), adb reverse for every Android, the iPhone's tunnel before its LAN. */
+  async function hostFor(entry, intent, target) {
+    if (intent.platform === 'android') return deviceHost({ usb: true });
+    if (!target.physical) return null;
+    return deviceHost({ reverse: () => iosReverseOf(entry, target) });
+  }
+
+  /** The session's tunnel to the iPhone, opened once: the agent starts for it (built the first time), and when it cannot run the log says why and the LAN is the way. */
+  async function iosReverseOf(entry, target) {
+    if (!openIosReverse) return false;
+    entry.iosReverse ??= (async () => {
+      await phase(entry, 'DEVICE_TUNNEL', 'Abrindo o túnel do iPhone até este computador pelo agente do aparelho (na primeira vez o agente é compilado, o que leva alguns minutos).');
+      return openIosReverse(entry.id, target.id, { onState: state => void runnerNote(entry, state === 'down' ? 'warn' : 'info', state === 'down' ? 'IOS_REVERSE_DOWN' : 'IOS_REVERSE_BACK', errorMessages[state === 'down' ? 'IOS_REVERSE_DOWN' : 'IOS_REVERSE_BACK']) });
+    })().catch(async error => {
+      const reason = error?.details?.reason ?? error?.code ?? '';
+      await runnerNote(entry, 'warn', 'IOS_REVERSE_UNAVAILABLE', `${errorMessages.IOS_REVERSE_UNAVAILABLE}${reason ? ` Motivo: ${reason}.` : ''}`);
+      return null;
+    });
+    return Boolean(await entry.iosReverse);
+  }
+
+  /** A port of this Mac made reachable from the device over the channel of its route (adb reverse, the iPhone's tunnel); the undo, or null when the route is the network. */
+  async function deviceRoute(entry, target, choice, port) {
+    if (choice?.kind === 'adb-reverse') return reverse(entry, target.id, port);
+    if (choice?.kind === 'ios-reverse') return (await entry.iosReverse).add(port);
+    return null;
   }
 
   /**
@@ -543,9 +586,8 @@ export function createSessionCoordinator({
    * Port and token repeat between sessions of the same build (they are compiled into the app), so a build made for them is reused.
    */
   async function startBranchObserver(entry, intent, target, runProfile, context) {
-    const { audience, viaAdb, physical } = deviceAudience(intent, target);
-    let choice = null;
-    try { choice = physical || viaAdb ? await deviceHost({ usb: viaAdb }) : null; endpointFor({ audience, port: 1, lanAddress: choice?.host }); } catch { return null; }
+    let choice = null, audience;
+    try { choice = await hostFor(entry, intent, target); ({ audience } = deviceAudience(intent, target, choice)); endpointFor({ audience, port: 1, lanAddress: choice?.host }); } catch { return null; }
     const routes = await openRoutes(entry, intent, target, context, choice);
     const { endpoint, remoteUrls } = routes;
     const wanted = 41000 + ((parseInt(String(entry.state.planDigest).slice(0, 4), 16) || 0) % 20000);
@@ -553,14 +595,42 @@ export function createSessionCoordinator({
     const observe = events => routed(entry, events);
     const reached = await startObserverEndpoint({ address: routes.bindOf(choice).address, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
     if (!reached) return null;
-    if (viaAdb) {
-      const undo = await reverse(entry, target.id, reached.port).catch(() => null);
+    if (choice?.kind === 'adb-reverse' || choice?.kind === 'ios-reverse') {
+      const undo = await deviceRoute(entry, target, choice, reached.port).catch(() => null);
       if (!undo) { await reached.stop(); return null; }
       const stopEndpoint = reached.stop;
       reached.stop = async () => { await undo(); await stopEndpoint(); };
     }
     entry.observerEndpoint = reached;
-    return { address: observedAddress(audience, choice, reached.port, remoteUrls), token: reached.token, url: endpoint(reached.port).url.replace(/\/$/, reached.path) };
+    const described = at => ({ address: observedAddress(audience, at, entry.observerEndpoint.port, remoteUrls), token: entry.observerEndpoint.token, url: endpoint(entry.observerEndpoint.port).url.replace(/\/$/, entry.observerEndpoint.path) });
+    // Over the LAN the Mac's network can change under the packaged app: the observer and the bridges listen at the new address (same port and token) for the build that follows.
+    if (audience === 'physical-device') {
+      entry.hostChoice = choice;
+      entry.noteReach ??= (severity, code, message) => runnerNote(entry, severity, code, message);
+      entry.rebindRoutes = async next => {
+        const old = entry.observerEndpoint;
+        entry.observerEndpoint = null;
+        await old.stop().catch(() => {});
+        await moveBridges(entry, routes, context, next);
+        entry.observerEndpoint = await startObserverEndpoint({ address: routes.bindOf(next).address, port: old.port, onEvents: observe, token: old.token });
+        entry.hostChoice = next;
+        return described(next);
+      };
+    }
+    return described(choice);
+  }
+  /** The linked projects' bridges listen at the new route's address (same port and token), and the app's variables that point at them are rewritten for the build that follows. */
+  async function moveBridges(entry, routes, context, next) {
+    routes.choice = next;
+    entry.remoteProxies = await Promise.all((entry.remoteProxies ?? []).map(proxy => proxy.reopen(next)));
+    routes.remoteUrls.length = 0;
+    for (const link of entry.linked.filter(item => item.source !== 'published')) {
+      const proxy = entry.remoteProxies.find(item => item.repositoryId === link.repositoryId);
+      if (!proxy) continue;
+      const bridged = routes.endpoint(routes.boundPort(proxy), proxy.remotePath).url;
+      routes.remoteUrls.push(bridged);
+      context.env[link.input.variable] = bridged;
+    }
   }
   const observedAddress = (audience, choice, port, remoteUrls = []) => ['observed', audience, choice?.host ?? 'loopback', port, ...remoteUrls].join('|');
 
@@ -569,6 +639,8 @@ export function createSessionCoordinator({
     const proxies = [entry.liveProxy, ...(entry.remoteProxies ?? []), entry.observerEndpoint];
     entry.liveProxy = null; entry.remoteProxies = []; entry.observerEndpoint = null;
     for (const proxy of proxies) await proxy?.stop().catch(() => {});
+    const tunnel = entry.iosReverse; entry.iosReverse = null;
+    await Promise.resolve(tunnel).then(open => open?.close()).catch(() => {});
   }
 
   /** The names this Mac's DNS denied before, so the next sessions route them before the app's first request. */
@@ -951,12 +1023,12 @@ export function createSessionCoordinator({
 
   /** How the device reaches this Mac, and the bridges through which it reaches the linked projects that run here: the same for a Live Reload app and for the packaged app the Runner falls back to. */
   async function openRoutes(entry, intent, target, context, choice) {
-    const { audience, viaAdb, physical } = deviceAudience(intent, target);
+    const { audience, physical } = deviceAudience(intent, target, choice);
     const routes = { choice, peers: new Set(), hosts: new Set(), remoteUrls: [],
-      bindOf: host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1' },
+      // Loopback is a channel only this Mac and the device's channel reach (adb reverse, the iPhone's tunnel, the Simulator): the device's address tells nothing there.
+      bindOf: host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true },
       boundPort: proxy => Number(new URL(proxy.url).port),
       endpoint: (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: routes.choice?.host }) };
-    const bind = routes.bindOf(choice);
     // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
     entry.livePeers = routes.peers;
     routes.agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
@@ -964,16 +1036,18 @@ export function createSessionCoordinator({
     routes.observe = { onEvents: events => routed(entry, events) };
     entry.remoteProxies = [];
     // One bridge per link, through which the device reaches that provider; switching a link to the published address closes it and back opens it again.
+    // `reopen(next)` listens again at the address of a new route (same port and token) when the Mac's network changes.
     entry.openBridge = async ({ repositoryId, remoteUrl }) => {
       const remote = new URL(remoteUrl);
-      const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
-        port: routePort(Number(remote.port)), devices: routes.peers, hosts: routes.hosts, observe: routes.observe, agent: routes.agent, ...bind });
-      proxy.repositoryId = repositoryId;
-      if (viaAdb) {
-        const undo = await reverse(entry, target.id, routes.boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
-        const stopProxy = proxy.stop;
-        proxy.stop = async () => { await undo(); await stopProxy(); };
-      }
+      const open = async (at, token) => {
+        const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
+          port: routePort(Number(remote.port)), devices: routes.peers, hosts: routes.hosts, observe: routes.observe, agent: routes.agent, ...routes.bindOf(at), ...(token ? { token } : {}) });
+        Object.assign(proxy, { repositoryId, remotePath: remote.pathname, reopen: async next => { await proxy.stop().catch(() => {}); return open(next, proxy.token); } });
+        const undo = await deviceRoute(entry, target, at, routes.boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
+        if (undo) { const stopProxy = proxy.stop; proxy.stop = async () => { await undo(); await stopProxy(); }; }
+        return proxy;
+      };
+      const proxy = await open(routes.choice);
       entry.remoteProxies.push(proxy);
       return routes.endpoint(routes.boundPort(proxy), remote.pathname).url;
     };
@@ -1000,8 +1074,8 @@ export function createSessionCoordinator({
       await readFile(path.join(context.workspace, 'package.json'), 'utf8').catch(() => null), { contract: Boolean(context.projectContract) });
     // Without a web server for this environment the app is installed packaged, with no Live Reload (the plan said so).
     if (!webProfile?.command) return null;
-    const { viaAdb, physical } = deviceAudience(intent, target);
-    const routes = await openRoutes(entry, intent, target, context, physical || viaAdb ? await deviceHost({ usb: viaAdb }) : null);
+    const routes = await openRoutes(entry, intent, target, context, await hostFor(entry, intent, target));
+    const { physical } = deviceAudience(intent, target, routes.choice);
     const { audience, peers, hosts, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
     const bind = bindOf(routes.choice);
     await startSourceSync(entry, intent, context);
@@ -1026,8 +1100,8 @@ export function createSessionCoordinator({
     entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bind,
       ...(known?.liveToken ? { token: known.liveToken } : {}) });
     const liveBound = boundPort(entry.liveProxy);
-    if (viaAdb) {
-      const undo = await reverse(entry, target.id, liveBound);
+    const undo = await deviceRoute(entry, target, routes.choice, liveBound);
+    if (undo) {
       const stopProxy = entry.liveProxy.stop;
       entry.liveProxy.stop = async () => { await undo(); await stopProxy(); };
     }
@@ -1042,6 +1116,7 @@ export function createSessionCoordinator({
       await old.stop().catch(() => {});
       peers.clear(); hosts.clear();
       entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bindOf(next), token: old.token });
+      await moveBridges(entry, routes, context, next);
       entry.hostChoice = next;
       const bound = boundPort(entry.liveProxy);
       return { serving, url: endpoint(bound, shareEntryPath(entry.liveProxy.token)).url, address: addressFor(bound), token: entry.liveProxy.token };
@@ -1434,18 +1509,24 @@ export function createSessionCoordinator({
         return { kept: kept ?? false };
       } finally { entry.recovering = false; }
     };
-    if (live && entry.rebindRoutes) entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs,
+    if ((live || observed) && entry.rebindRoutes) entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs, recheckMs: networkRecheckMs,
       isBusy: () => entry.recovering || !['RUNNING', 'APP_READY'].includes(entry.state.state),
       onLost: () => entry.noteReach('info', 'DEVICE_HOST_LOST', errorMessages.DEVICE_HOST_LOST),
       onChange: async (next, { wasLost }) => {
         if (entry.stopRequested) return;
-        if (entry.remoteProxies?.length) { await entry.noteReach('warn', 'DEVICE_HOST_CHANGED', errorMessages.DEVICE_HOST_CHANGED); return; }
         entry.recovering = true;
         try {
           await phase(entry, 'NETWORK_CHANGED', 'A rede do computador mudou; ajustando o app para o novo endereço.');
           const moved = hostKey(next) !== hostKey(entry.hostChoice);
           const fresh = await entry.rebindRoutes(next);
-          if (moved || wasLost) await buildAndLaunch({ ...live, ...fresh });
+          // The linked projects' addresses are served by this app's server: it starts again with the bridges' new address (same port).
+          if (live && entry.remoteProxies?.length) {
+            await phase(entry, 'NETWORK_CHANGED', 'Reiniciando o servidor do app com o novo endereço dos projetos ligados.');
+            const launched = await restartDevServer(entry, async () => {});
+            fresh.serving = Promise.resolve(launched);
+          }
+          if (!live) Object.assign(observed, fresh);
+          if (moved || wasLost) await buildAndLaunch(live && { ...live, ...fresh });
           await phase(entry, 'NETWORK_CHANGED', 'O app já usa o novo endereço do computador.');
         } catch (error) {
           await entry.noteReach('warn', 'DEVICE_HOST_RECOVERY_FAILED', `O Runner não conseguiu ajustar o app ao novo endereço do computador: ${failureMessage(error)}`);

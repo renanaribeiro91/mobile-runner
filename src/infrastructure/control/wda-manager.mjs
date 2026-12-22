@@ -1,6 +1,7 @@
 // @ts-check
 import { spawn } from '../process/child.mjs';
 import { createServer } from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -11,10 +12,11 @@ import { resolveBinary } from '../process/resolve-binary.mjs';
 import { installWebDriverAgent, WDA_VERSION } from '../toolchain-install.mjs';
 import { managedWdaDir } from '../toolchains.mjs';
 import { createWdaClient } from './wda-client.mjs';
+import { RELAY_DEVICE_PORT, RELAY_VERSION, relaySource } from './wda-relay.mjs';
 import { childRegistry } from '../process/child-registry.mjs';
 import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../native/device-failures.mjs';
 
-/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number, announced?: () => string[]) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }> }} DeviceTarget */
+/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number, announced?: () => string[]) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }>, stream?: (port: number) => Promise<import('node:net').Socket> }} DeviceTarget */
 /** How long an agent that announced its address may stay unreachable before the Mac's network is named as the cause. */
 const UNREACHABLE_MS = 20000;
 const MISSING_MS = 5000;
@@ -114,7 +116,7 @@ async function freePort() {
 const builds = new Map();
 
 /** @typedef {{ port: number, failure?: () => any, close: () => Promise<void> }} Forward */
-/** @typedef {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any, xctestrun: string, forwarded?: Forward, forwardedScreen?: Forward, screenPort: number }} Agent */
+/** @typedef {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any, xctestrun: string, forwarded?: Forward, forwardedScreen?: Forward, screenPort: number, relayToken?: string }} Agent */
 
 /** The agent a finished session left running, one per device: the next session on the same device and build takes it over instead of opening another (about two minutes over Wi-Fi). Still recorded in the child registry, so quitting the Runner ends it. */
 const parked = /** @type {Map<string, Agent>} */ (new Map());
@@ -160,6 +162,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
   /** @type {Forward | undefined} */
   let forwardedScreen;
   let screenPort = 0;
+  // The secret the relay inside a physical iPhone's agent asks of every tunnel connection (wda-relay.m); an adopted agent keeps its own.
+  let relayToken = randomBytes(32).toString('hex');
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', LANG: 'en_US.UTF-8' };
 
   async function tool(/** @type {string | undefined} */ given, /** @type {string} */ name) {
@@ -184,14 +188,16 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
 
   async function ensureBuilt() {
     const { program, build } = await xcodeBuild();
-    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}` : `build-${build}`);
+    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}-relay${RELAY_VERSION}` : `build-${build}`);
     const existing = await built(derived);
     if (existing) return { program, xctestrun: existing };
     // Two sessions on two Simulators share one build: the second waits for the first.
     if (!builds.has(derived)) {
       phase = 'building';
       builds.set(derived, (async () => {
-        const { source } = await install({ root });
+        const { source: pinned } = await install({ root });
+        // A physical iPhone's agent carries the relay of the app's route to this Mac (the iPhone's `adb reverse`); a Simulator shares the Mac's network and needs none.
+        const source = device ? await relaySource(pinned) : pinned;
         await rm(derived, { recursive: true, force: true });
         await mkdir(derived, { recursive: true, mode: 0o700 });
         const common = ['-derivedDataPath', derived];
@@ -247,6 +253,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     const status = kept.xctestrun === xctestrun ? await kept.client.status().catch(() => undefined) : undefined;
     if (status?.ready !== true) { await discard(kept); return undefined; }
     ({ forwarded, forwardedScreen, screenPort } = kept);
+    if (kept.relayToken) relayToken = kept.relayToken;
     running = kept;
     watch(kept);
     await kept.client.settings(GESTURE_SETTINGS).catch(() => {});
@@ -268,10 +275,10 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
     screenPort = forwardedScreen?.port ?? mjpegPort;
     const run = runLogged(program, ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${device?.hardwareUdid ?? udid}`],
-      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? {} : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry });
+      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? { TEST_RUNNER_MR_RELAY_PORT: String(RELAY_DEVICE_PORT), TEST_RUNNER_MR_RELAY_TOKEN: relayToken } : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry });
     const client = clientOf({ port: forwarded?.port ?? port });
     let exited = false;
-    watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort }, () => { exited = true; });
+    watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken }, () => { exited = true; });
     // Over Wi-Fi xcodebuild takes minutes to open the agent while it keeps reporting: only silence for `launchTimeoutMs` (or the ceiling) ends the wait.
     const ceiling = now() + LAUNCH_CEILING_MS;
     let heard = run.output(), quietSince = now();
@@ -316,7 +323,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     }
     // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
     await client.settings(GESTURE_SETTINGS).catch(() => {});
-    running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort };
+    running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken };
     phase = 'ready';
     // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
     if (device) onAutomation?.(device.hardwareUdid, 'ok');
@@ -368,6 +375,21 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       // `pending`: still building or opening, not failed; whoever waits may simply ask again.
       if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true });
       return outcome;
+    },
+    /**
+     * The relay inside a physical iPhone's agent, once the agent runs (it starts it and waits as long as the start takes, which has its own limits):
+     * `open()` is a fresh stream to it (cable, CoreDevice tunnel or Wi-Fi, like the agent's own) and `token()` its secret. Fails with why the agent could not run.
+     * It outlives `stop()` with `keep` (the agent stays parked on the phone): the app's route does not depend on the screen being open.
+     */
+    /** The relay's secret of the agent this manager runs or adopted. */
+    relayToken: () => relayToken,
+    async relay() {
+      if (!deviceSpec) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'só o iPhone físico usa o túnel do agente' });
+      if (stopped) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'a sessão terminou' });
+      if (!running) await (starting ?? begin());
+      const target = /** @type {DeviceTarget} */ (device);
+      if (!target.stream) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'este aparelho não tem caminho até o agente' });
+      return { token: () => relayToken, open: () => /** @type {NonNullable<DeviceTarget['stream']>} */ (target.stream)(RELAY_DEVICE_PORT) };
     },
     /**
      * Where the live screen streams and its size in pixels (what taps are measured in); starts WDA if needed.

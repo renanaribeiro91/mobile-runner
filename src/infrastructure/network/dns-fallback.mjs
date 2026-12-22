@@ -1,4 +1,5 @@
 import dgram from 'node:dgram';
+import { readFile } from 'node:fs/promises';
 import dns from 'node:dns';
 import https from 'node:https';
 import tls from 'node:tls';
@@ -81,18 +82,27 @@ export function firstAddress(packet) {
 }
 
 /**
+ * The DNS servers the system uses now, read on each question: a VPN that comes up or goes away mid-session changes them (`/etc/resolv.conf` follows the
+ * primary service on macOS and Linux), and Node's own list is the one of the moment the process started. Without the file (Windows), Node's list.
+ */
+export async function currentDnsServers({ read = () => readFile('/etc/resolv.conf', 'utf8'), fallback = () => dns.getServers() } = {}) {
+  const listed = await read().then(text => [...text.matchAll(/^\s*nameserver\s+(\S+)/gm)].map(match => match[1]), () => []);
+  return listed.length ? listed : fallback();
+}
+
+/**
  * Local DNS for an emulator: answers what the system DNS answers, and only on NXDOMAIN asks a public resolver.
  * A split-horizon DNS (VPN) denies public names of its own zone; timeouts and SERVFAIL are never second-guessed.
  * Plain UDP, loopback sources only (macOS lets a user bind port 53 on the wildcard address but not on 127.0.0.1, so the filter is on the source).
  */
-export async function startDnsFallback({ system = dns.getServers(), dohServers = PUBLIC_DOH, publicServers = ['1.1.1.1', '8.8.8.8'], port = 53, address = '0.0.0.0', timeoutMs = 3000, upstreamPort = 53 } = {}) {
+export async function startDnsFallback({ system = currentDnsServers, dohServers = PUBLIC_DOH, publicServers = ['1.1.1.1', '8.8.8.8'], port = 53, address = '0.0.0.0', timeoutMs = 3000, upstreamPort = 53 } = {}) {
   const socket = dgram.createSocket('udp4');
   let stopped = false;
   socket.on('message', async (query, remote) => {
     if (remote.address !== '127.0.0.1' || query.length < 12) return;
     try {
       let answer = null;
-      for (const server of system) { answer = await ask(server, query, timeoutMs, upstreamPort); if (answer) break; }
+      for (const server of typeof system === 'function' ? await system() : system) { answer = await ask(server, query, timeoutMs, upstreamPort); if (answer) break; }
       if (!answer) return;
       if (rcodeOf(answer) === NXDOMAIN) answer = await askPublic(query, { dohServers, publicServers, timeoutMs, upstreamPort }) ?? answer;
       if (!stopped) socket.send(answer, remote.port, remote.address);

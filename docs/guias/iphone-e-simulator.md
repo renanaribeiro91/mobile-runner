@@ -18,7 +18,7 @@ Num iPhone de verdade, a Apple só abre o app assinado por uma equipe de desenvo
 | Aparece em **Aparelho** como | O nome com a versão, como "(iOS 17.5)" | O nome do aparelho, com "(USB)" ou "(Wi-Fi)" |
 | Escolhido sozinho em **Automático** | Sim | Nunca |
 | Assinatura do app | Não precisa | Precisa do perfil de desenvolvimento do seu Xcode |
-| Caminho até o Mac (Live Reload) | O próprio Mac, sem rede | A rede local, na mesma Wi-Fi do Mac |
+| Caminho até o Mac (Live Reload) | O próprio Mac, sem rede | O túnel do agente do iPhone (`127.0.0.1` no aparelho), pelo cabo ou pelo Wi-Fi, com ou sem VPN; sem o agente, a rede local na mesma Wi-Fi do Mac |
 
 Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar no arquivo `.mobile-runner.json`.
 
@@ -55,7 +55,7 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 
 - No simulador, o painel da sessão mostra **Preparando a tela** enquanto o controle do aparelho é preparado (na primeira vez, leva alguns minutos) e depois **Ao vivo**.
 - Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch** é igual, com o selo **Branch no Runner**: o app carrega as telas pelo Mac e o Runner precisa estar aberto.
-- O pedido para permitir a rede local aparece com iPhone de verdade em **Desenvolver** e em **Testar uma branch**; **Instalar o app** não pede.
+- Num iPhone de verdade, **Desenvolver** e **Testar uma branch** abrem o agente do aparelho para o túnel do app até o Mac (na primeira vez ele é compilado). Pelo túnel, o app não usa a rede local para chegar ao Mac; quando o agente não abre e o app usa a rede local, o iPhone pode pedir para permitir a rede local. **Instalar o app** não abre o túnel.
 - O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.
 
 ## Se der errado

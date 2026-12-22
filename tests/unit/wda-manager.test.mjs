@@ -42,7 +42,12 @@ if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}
   const xcrunLog = path.join(root, 'xcrun.log');
   await writeFile(path.join(bin, 'xcrun'), `#!/bin/sh\necho "$@ alive=$(kill -0 $(cat ${JSON.stringify(pidFile)} 2>/dev/null) 2>/dev/null && echo yes || echo no)" >> ${JSON.stringify(xcrunLog)}\n`); await chmod(path.join(bin, 'xcrun'), 0o755);
   const source = path.join(root, 'wda-source');
-  const install = async () => { await mkdir(source, { recursive: true }); return { source }; };
+  // The pinned WDA's FBWebServer.m, reduced to the two places where the Runner inserts the relay of a physical iPhone's route.
+  const install = async () => {
+    await mkdir(path.join(source, 'WebDriverAgentLib', 'Routing'), { recursive: true });
+    await writeFile(path.join(source, 'WebDriverAgentLib', 'Routing', 'FBWebServer.m'), '@implementation FBWebServer\n- (void)startServing\n{\n  [self initScreenshotsBroadcaster];\n}\n@end\n');
+    return { source };
+  };
   const make = (extra = {}) => createWdaManager({ udid: 'UDID-1', root: path.join(root, 'wda'), install, xcodebuild: path.join(bin, 'xcodebuild'), xcrun: path.join(bin, 'xcrun'), launchTimeoutMs: 60000, ...extra });
   return { root, log, listener, pidFile, xcrunLog, source, make,
     builds: async () => (await read(log)).split('\n').filter(line => line.startsWith('build-for-testing')) };
@@ -337,7 +342,7 @@ test('iPhone de verdade: compila assinado com o time e o id próprio, em cache p
   const manager = tc.make({ device: phone(closed) }); t.after(() => manager.stop());
   const client = await manager.ready();
   const [build] = await tc.builds();
-  assert.match(build, new RegExp(`-destination id=00008101-001650DC0E00801E -derivedDataPath ${tc.root}/wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123456 PRODUCT_BUNDLE_IDENTIFIER=dev.mobilerunner.wda.team123456 GCC_TREAT_WARNINGS_AS_ERRORS=0`));
+  assert.match(build, new RegExp(`-destination id=00008101-001650DC0E00801E -derivedDataPath ${tc.root}/wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E-relay1 -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123456 PRODUCT_BUNDLE_IDENTIFIER=dev.mobilerunner.wda.team123456 GCC_TREAT_WARNINGS_AS_ERRORS=0`));
   assert.doesNotMatch(build, /CODE_SIGNING_ALLOWED=NO/);
   const launch = (await read(tc.log)).split('\n').find(line => line.startsWith('test-without-building'));
   assert.match(launch, /-destination id=00008101-001650DC0E00801E$/);

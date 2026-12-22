@@ -27,7 +27,7 @@ Saiba onde a sessão vai rodar: no navegador, num aparelho virtual (emulador ou 
 | Rodar pela primeira vez, com o registro npm numa rede privada | Sim, só para baixar as dependências |
 | Testar uma branch, com o Git numa rede privada | Sim para buscar a versão nova; sem ela, o Runner avisa qual versão já baixada vai rodar (commit, data e hora) e roda essa; se a branch nunca foi baixada, bloqueia e pede a VPN |
 | Rodar no emulador ou no Android por cabo | Não, para o caminho até o computador |
-| Rodar no celular por Wi-Fi com Live Reload ou Testar uma branch | Não, mas os dois precisam estar na mesma rede |
+| Rodar no celular por Wi-Fi com Live Reload ou Testar uma branch | Não, para o caminho até o computador (seção 3) |
 | O app chamar APIs internas no celular de verdade | O celular precisa estar numa rede que alcance o ambiente |
 
 ## Passos
@@ -64,33 +64,50 @@ No Live Reload, o app dentro do aparelho busca as telas num servidor que roda no
 | Simulador do iPhone | O simulador roda dentro do computador e usa o endereço local `127.0.0.1` | Não |
 <!--/mac-->
 <!--mac-->
-| iPhone de verdade | A rede local, pela escolha abaixo | Sim |
+| iPhone de verdade | O túnel do agente do iPhone: o app chama o `127.0.0.1` do próprio iPhone, e o agente do Runner no aparelho entrega o pedido ao computador por uma conexão que o computador abriu (cabo ou Wi-Fi) | Não |
+| iPhone de verdade, quando o agente não abre | A rede local, pela escolha abaixo | Sim |
 <!--/mac-->
 
 No Android, o aparelho chama o endereço `127.0.0.1` dele mesmo, e o `adb` entrega o pedido ao computador. O `127.0.0.1` é um endereço seguro para o app, o que libera recursos que só funcionam assim, como a criptografia do navegador (WebCrypto). VPN, Wi-Fi e firewall não entram no caminho, com ou sem VPN corporativa.
 
+<!--mac-->
+No iPhone de verdade vale o mesmo, pelo agente que o Runner já instala para mostrar a tela (WebDriverAgent). O agente escuta no `127.0.0.1` do iPhone e só entrega os pedidos por conexões que o computador abriu até ele, pelo cabo ou pelo Wi-Fi, como faz com a tela. Nada precisa entrar no computador pela rede. Por isso uma VPN que coloca a rede local dentro do túnel dela, como a GlobalProtect, não atrapalha. O agente abre para o túnel mesmo com o controle do aparelho desligado; tocar e digitar continuam dependendo da chave. Na primeira vez o agente é compilado e leva alguns minutos; nas próximas sessões ele já está pronto.
+<!--/mac-->
+
 Quando o caminho é a rede local, o Runner escolhe uma destas opções, nesta ordem.
 
-- O IPv4 da rede local. O Runner pega o primeiro endereço privado do computador, que começa com `10.`, `192.168.` ou `172.16` a `172.31`, na conexão real de rede. Ele prefere a conexão de Wi-Fi ou cabo de rede e ignora VPN, pontes e outras conexões que um celular não alcança.
-- O IPv6 da mesma conexão, só quando o computador não tem IPv4 de rede local. Só entra um endereço fixo, que não muda a cada poucas horas. O Runner o escreve como um nome do serviço público sslip.io, que o DNS traduz de volta para esse IPv6. Por isso o aparelho precisa conseguir consultar nomes públicos.
-- Nenhum dos dois. O Runner avisa e segue, mas o app pode não abrir no aparelho.
+- O IPv4 da rede local, quando a rota do sistema até um vizinho dessa rede sai pela própria conexão. O Runner pega o primeiro endereço privado do computador, que começa com `10.`, `192.168.` ou `172.16` a `172.31`, na conexão real de rede. Ele prefere a conexão de Wi-Fi ou cabo de rede e ignora VPN, pontes e outras conexões que um celular não alcança.
+- O IPv6 da mesma conexão, quando o IPv4 não serve. Só entra um endereço fixo, que não muda a cada poucas horas. O Runner o escreve como um nome do serviço público sslip.io, que o DNS traduz de volta para esse IPv6. Por isso o aparelho precisa conseguir consultar nomes públicos.
+- Nenhum dos dois. O Runner avisa e segue, mas o app pode não abrir no aparelho até a rede voltar.
 
-Com a VPN ligada, no macOS o tráfego entre o computador e o aparelho continua na rede local: o Runner escuta no endereço do computador nessa rede, e as conexões que ele abre até o aparelho saem por ela. A VPN não fica no caminho.
+O Runner julga a rede local pela rota do sistema, também no macOS. Ele pergunta a rota de um vizinho da rede, como `192.168.0.1`, porque a rota do próprio endereço do computador é sempre a interna. Com a GlobalProtect ligada, `route -n get 192.168.0.20` responde `utun4`: a VPN colocou a rede local no túnel. Nesse caso, nada do que o celular manda pela rede chega ao computador, mesmo que a conexão pareça aberta. Isso foi provado num celular com um servidor neutro, sem o Runner.
 
-O aviso de VPN só aparece por falha medida, nunca por suposição:
-
-- Em Linux, o Runner lê a rota do endereço da rede local com `ip route get` e, se ela sai por um túnel, tenta o IPv6 da mesma conexão e, sem ele, avisa “A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele: o app pode não abrir no aparelho. Use outra rede e inicie de novo.”
+- Se o túnel do agente não abriu, o log diz por quê (por exemplo, sem time de assinatura) e o app usa a rede local.
 - Em Windows, o Runner não lê a rota e não mostra aviso de VPN.
-- Se o aparelho usa o IPv6 porque a VPN desviou o IPv4 e não faz nenhuma requisição em 60 s, o log diz “O aparelho não fez nenhuma requisição em 60 s. A VPN deste computador desvia o IPv4 da rede local, então o app chega pelo IPv6 do Wi-Fi: confira se o aparelho está na mesma rede; se não, use outra rede ou o cabo e inicie de novo.”
 - O Runner é validado só no macOS; o que vale para Linux e Windows é o que o código faz, sem validação nesses sistemas.
+
+### VPN que liga ou desliga no meio da sessão
+
+Ligar ou desligar a VPN, ou a rede mudar, não derruba nem trava a sessão.
+
+| Onde roda | O que o Runner faz quando a rede muda |
+| --- | --- |
+| Navegador, emulador, Simulador e Android por cabo | Nada a refazer: o caminho é o `127.0.0.1` ou o `adb reverse`. O DNS local do emulador pergunta aos servidores de DNS do computador de agora (os da VPN quando ela liga, os da rede quando ela desliga), e a janela do navegador resolve cada nome na hora. |
+<!--mac-->
+| iPhone pelo túnel do agente | Nada a refazer no app: o endereço é o `127.0.0.1` do iPhone. Se a conexão do túnel cai (cabo solto, Wi-Fi que muda), o Runner a reabre sozinho, esperando um pouco mais a cada falha seguida, até 5 segundos. |
+| Android por depuração sem fio | O `adb` conecta ao celular pela rota do sistema. Uma VPN que coloca a rede local no túnel dela corta essa conexão, e a sessão avisa que o aparelho sumiu; ela volta sozinha quando a VPN desliga. Com essa VPN, use o cabo. |
+| iPhone pela rede local | O Runner confere a rede a cada 5 segundos. Quando o endereço muda e se confirma, ele refaz a rota do app e as pontes dos projetos ligados no endereço novo, prepara o app de novo e o abre. O log diz o que mudou e o que foi feito. |
+<!--/mac-->
+
+Uma requisição que a rota do Runner recusa nunca some: ela aparece na lista de rede da sessão, com o motivo (o endereço que não abriu o link da sessão, o `Host` ou a origem de outro site). A página do app nunca vem do cache do aparelho, para que um app reaberto não rode uma página antiga contra uma rota que não o conhece.
 
 O que fica no aparelho em cada modo, com e sem o Runner, está em [Live Reload e Branch](live-reload.md).
 
 1. Ligue o aparelho ao computador por cabo, no Android, ou à mesma rede Wi-Fi, e escolha-o em **Aparelho**. Resultado esperado: o Runner escolhe sozinho o caminho.
-2. Inicie a sessão com **Desenvolver** e abra os logs, com a origem **Runner**. Resultado esperado: aparece a linha **Endereço do aparelho**, dizendo por onde o aparelho vai acessar o computador. Ela é `o cabo USB (adb reverse)`, um endereço como `192.168.0.12` ou um nome sslip.io com o IPv6. No caso do IPv6, a linha diz o motivo: o computador não tem endereço IPv4 de rede local.
+2. Inicie a sessão com **Desenvolver** e abra os logs, com a origem **Runner**. Resultado esperado: aparece a linha **Endereço do aparelho**, dizendo por onde o aparelho vai acessar o computador. Ela é o canal do adb, o túnel do agente do aparelho, um endereço como `192.168.0.12` ou um nome sslip.io com o IPv6. No caso do IPv6, a linha diz o motivo.
 3. Se o sistema ou o firewall do macOS pedir permissão para o Mobile Runner aceitar conexões de entrada ou usar a rede local, permita. Resultado esperado: o aparelho consegue abrir o servidor do computador.
 
-Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta só nele, não em todas as conexões do computador. O endereço leva um código secreto, e só aceita aparelhos que o abriram com esse código. O acesso termina em 12 horas ou quando a sessão para.
+Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta só nele, não em todas as conexões do computador. Na rede local, o endereço leva um código secreto, e só aceita aparelhos que o abriram com esse código. Pelo `adb reverse` e pelo túnel do agente do aparelho, a porta escuta só no `127.0.0.1` do computador e todo pedido chega por um canal que o computador abriu: o código não é exigido de novo, e o nome e a origem do pedido continuam conferidos. O túnel do agente exige do computador um segredo que só o agente desta sessão conhece. O acesso termina em 12 horas ou quando a sessão para.
 
 ### 4. Informar o token e conferir o certificado da empresa
 
@@ -100,23 +117,26 @@ Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta s
 
 Estas situações aparecem com a VPN ligada. O Runner trata cada uma, e você não faz nada.
 
-- O DNS da VPN diz que um nome público não existe, porque ele só conhece os nomes da empresa. Nesse caso o Runner pergunta a um DNS público, por HTTPS quando a VPN bloqueia os outros caminhos. Isso vale para a janela do navegador do Runner, para o emulador que o Runner liga (ele usa um DNS local do Runner) e para o Simulador do iPhone: lá, só as requisições daquele nome passam por uma rota do Runner no próprio Mac, sem senha e sem mudar nada no Mac nem no app. Um DNS que só demora para responder não é contornado.
+- O DNS da VPN diz que um nome público não existe, porque ele só conhece os nomes da empresa. Nesse caso o Runner pergunta a um DNS público, por HTTPS quando a VPN bloqueia os outros caminhos. Isso vale para a janela do navegador do Runner e para o emulador que o Runner liga (ele usa um DNS local do Runner). Um DNS que só demora para responder não é contornado.
+<!--mac-->
+- No Simulador do iPhone vale o mesmo: só as requisições daquele nome passam por uma rota do Runner no próprio Mac, sem senha e sem mudar nada no Mac nem no app.
+<!--/mac-->
 - O Android deixa o emulador sem internet quando a VPN bloqueia o teste dele. Nos emuladores que o Runner criou, ele refaz o teste por um caminho que a VPN deixa passar.
 - O computador usa um proxy, um intermediário que a empresa exige para sair para a internet. O Runner lê o proxy das Configurações de Rede e o entrega ao npm e ao Gradle, as ferramentas que baixam pacotes.
 
 ### Exemplo real
 
-Projeto `loja-web`, celular Android por Wi-Fi, VPN ligada no computador, Live Reload:
+Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live Reload:
 
-- Em **Nova sessão**, escolha o celular em **Aparelho**. Resultado esperado: o Runner escolhe o IPv4 da rede local, ou o IPv6 quando o computador não tem IPv4 de rede local.
+- Em **Nova sessão**, escolha o celular em **Aparelho**. Resultado esperado: o Runner usa o canal do adb pelo cabo; a VPN não entra no caminho.
 - Inicie e abra os logs, origem **Runner**. Resultado esperado: a linha **Endereço do aparelho** diz por onde o celular vai acessar o computador.
-- Se o celular não fizer nenhuma requisição em 60 segundos, confira se ele está na mesma rede Wi-Fi do computador, ou ligue o cabo USB e inicie de novo.
+- Desligue a VPN no meio da sessão. Resultado esperado: o app continua carregando; nada é refeito.
 
 ## Se der errado
 
 | Sintoma | O que fazer |
 | --- | --- |
-| Aparece “Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance” | O computador não tem endereço de rede local. Conecte o computador e o aparelho na mesma rede, ou o Android por cabo USB, e inicie de novo. |
+| Aparece “Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance” | O computador não tem endereço de rede local, e o túnel do agente do aparelho não abriu. Leia no log por que o túnel não abriu, ou conecte o computador e o aparelho na mesma rede. |
 | Aparece no log “O aparelho não fez nenhuma requisição ao computador em 60 s. Confira se ele está na mesma rede e se o app abriu; se não, use outra rede ou o cabo e inicie de novo.” | O aparelho não alcança o computador. Confira a rede, o firewall do computador e o app aberto, ou use o cabo. |
 | O app no aparelho abre em branco, e o Endereço do aparelho é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O log da sessão avisa quando o computador já não consegue resolver o nome (“Esta rede não traduz o nome público”). Use outra rede ou o cabo. |
 | O app no aparelho não consegue chamar as APIs internas | O aparelho usa a rede dele, não a do computador. Ligue-o a uma rede que alcance o ambiente. |

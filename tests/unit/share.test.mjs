@@ -88,3 +88,36 @@ test('a rota informa quando foi a última requisição, para "conectado" valer s
   await fetch(origin + '/x');
   assert.ok(share.lastRequestAt() >= before && share.lastRequestAt() <= Date.now());
 });
+
+test('rota por canal que o Mac abriu (adb reverse, túnel do iPhone): o app reaberto sem o link ou com a página do cache passa; Host e Origin continuam exigidos', async t => {
+  const target = http.createServer((_req, res) => res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=3600' }).end('<html><head></head><body>app</body></html>'));
+  await new Promise(resolve => target.listen(0, '127.0.0.1', resolve));
+  const events = [];
+  const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1', trustedChannel: true, observe: { onEvents: list => events.push(...list) } });
+  t.after(async () => { await share.stop(); target.close(); });
+  const { port } = new URL(share.url);
+  const get = headers => new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: '/main.js', headers }, res => { res.resume(); resolve(res); }).on('error', reject));
+  // Nunca passou pela URL com o token nesta sessão (WebView restaurada, build reaproveitado): passa assim mesmo.
+  assert.equal((await get({ host: `127.0.0.1:${port}` })).statusCode, 200);
+  assert.equal((await get({ host: `attacker.example:${port}` })).statusCode, 403, 'DNS rebinding continua recusado');
+  assert.equal((await get({ host: `127.0.0.1:${port}`, origin: 'http://attacker.example' })).statusCode, 403, 'outra origem continua recusada');
+  const page = await get({ host: `127.0.0.1:${port}`, accept: 'text/html' });
+  assert.equal(page.headers['cache-control'], 'no-store', 'a página do app nunca vem do cache da WebView');
+});
+
+test('requisição recusada pela rota nunca é silenciosa: vira evento de rede com o motivo, sem o token do link', async t => {
+  const target = http.createServer((_req, res) => res.end('ok'));
+  await new Promise(resolve => target.listen(0, '127.0.0.1', resolve));
+  const events = [];
+  const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1', token: 'segredo-do-link', observe: { onEvents: list => events.push(...list) } });
+  t.after(async () => { await share.stop(); target.close(); });
+  const origin = new URL(share.url).origin;
+  assert.equal((await fetch(origin + '/main.js')).status, 403);
+  assert.equal((await fetch(origin + '/__share/errado')).status, 403);
+  const refused = events.filter(event => event.status === 403);
+  assert.equal(refused.length, 2);
+  assert.match(refused[0].errorText, /Recusado pela rota do Runner: o endereço .* não abriu o link desta sessão/);
+  assert.equal(refused[0].url, `${origin}/main.js`);
+  assert.equal(refused[1].url, `${origin}/__share/…`);
+  assert.ok(!JSON.stringify(events).includes('segredo-do-link'));
+});

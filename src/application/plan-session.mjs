@@ -754,11 +754,9 @@ export async function planSession(input, options = {}) {
         catch (error) { return issue(error.code ?? 'DEVICE_UNREACHABLE', androidProfileProblems[error.code] ?? 'Não foi possível ler os perfis do aparelho.'); }
       }
       const where = `Instala e abre em ${chosen.name}${profile}${chosen.state === 'BOOTABLE' ? ' (será ligado)' : ''}.`;
+      // The iPhone's app goes through the tunnel of the Runner's agent (cable or Wi-Fi, no connection into this computer): a LAN that a VPN captures is only said, not a warning.
       const lan = reachesMacOverLan({ ...selection, install }, chosen) ? await deviceHost() : null;
-      if (lan?.kind === 'none' && !lan.inconclusive) {
-        const code = lan.iface ? 'LAN_ROUTE_VIA_TUNNEL' : 'DEVICE_LAN_MISSING';
-        return withSlowJava({ status: 'warn', code, message: `${where} ${errorMessages[code]}` });
-      }
+      if (lan?.kind === 'none' && !lan.inconclusive) return withSlowJava({ status: 'ok', message: `${where} ${lan.iface ? 'A VPN deste computador coloca a rede local no túnel dela' : 'Este computador não está numa rede local'}: o app vai pelo túnel do agente do iPhone.` });
       return withSlowJava({ status: 'ok', message: where });
     }
     return { status: 'ok', quiet: true, message: 'Roda no navegador.' };

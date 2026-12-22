@@ -3,13 +3,15 @@ import { freeze, requireCondition } from './errors.mjs';
 
 /**
  * Who must reach a Runner-served endpoint, and which kind of address that consumer can use:
- * - loopback: the Mac itself, the iOS Simulator (shares host networking) and every Android over `adb reverse` (a secure context for the WebView);
- * - lan: the physical iPhone on the same network.
+ * - loopback: the Mac itself, the iOS Simulator (shares host networking), every Android over `adb reverse` and a physical iPhone over the relay of the
+ *   Runner's agent on it (the iPhone's `adb reverse`): a secure context for the WebView, and no connection comes into the Mac from the network;
+ * - lan: the physical iPhone on the same network, when its agent cannot run.
  */
 export const ENDPOINT_AUDIENCES = freeze({
   'host-browser': 'loopback',
   'ios-simulator': 'loopback',
   'android-adb-reverse': 'loopback',
+  'ios-device-reverse': 'loopback',
   'physical-device': 'lan',
 });
 

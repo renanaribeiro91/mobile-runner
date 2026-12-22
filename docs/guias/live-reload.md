@@ -39,7 +39,7 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção d
 <!--/mac-->
 - No Android o caminho é o `adb`, sem depender da rede.
 <!--mac-->
-- Num iPhone de verdade, o aparelho precisa alcançar o computador pela mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)).
+- Num iPhone de verdade, o app alcança o computador pelo túnel do agente do iPhone, pelo cabo ou pelo Wi-Fi; só quando o agente não abre ele usa a mesma rede Wi-Fi ([Rede e VPN](rede-e-vpn.md)).
 <!--/mac-->
 
 ## Passos
@@ -102,7 +102,7 @@ Num aparelho, o Runner espera até 60 segundos pelo primeiro pedido antes de dar
 | Trocar de branch | Pare e inicie outra sessão com a nova branch; o app nativo já compilado é reaproveitado quando a pasta nativa é a mesma. | Instale de novo; a instalação substitui o app. |
 | Parar no meio da preparação | O Runner desfaz o que preparou e não deixa sessão nem servidor para trás. | A instalação para antes de chegar ao aparelho; depois que o app é instalado ela termina. |
 | Instalar um app que já está lá | A instalação é sempre limpa: o Runner desinstala o app de desenvolvimento com a mesma identificação (os dados do app no aparelho são apagados, e o log diz isso) e instala de novo. O app de outro ambiente, com outra identificação, fica intacto. App que veio da loja ou é uma versão final não é apagado. | A instalação começa do zero. |
-| Rede do computador trocada durante a sessão | O Runner refaz a rota e, se o endereço mudou, compila e instala o app de novo com o endereço novo. | Não se aplica: o app não usa o computador. |
+| Rede do computador trocada durante a sessão (VPN que liga ou desliga, outra Wi-Fi) | Pelo `adb reverse` e pelo túnel do agente do aparelho, nada muda no app; o túnel que cai é reaberto sozinho. Pela rede local, o Runner refaz a rota e as pontes dos projetos ligados e, se o endereço mudou, prepara e abre o app de novo com o endereço novo. A sessão segue em execução. | Não se aplica: o app não usa o computador. |
 | Aparelho sem caminho até o computador | O app pode não abrir; o Runner avisa. | O app abre normalmente. |
 | Mais de 12 horas de sessão | O acesso do aparelho ao computador termina; inicie uma nova sessão. | Sem limite: o app é completo. |
 | Android (emulador, cabo USB ou depuração sem fio) | O caminho é o `adb reverse` e não depende de Wi-Fi nem de VPN. | Não se aplica. |
@@ -116,10 +116,11 @@ Em Desenvolver e em Testar uma branch, o app do aparelho busca as telas no compu
 
 - Android (emulador, cabo USB ou depuração sem fio): o `adb reverse` leva a porta do aparelho até o computador, num endereço seguro (`127.0.0.1`). VPN e Wi-Fi não entram no caminho.
 <!--mac-->
-- iPhone de verdade: o Runner usa o endereço do computador na rede local. Com a VPN ligada no macOS, esse caminho continua na rede local. Esse endereço não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
+- iPhone de verdade: o app chama o `127.0.0.1` do próprio iPhone, e o agente do Runner no aparelho entrega o pedido ao computador por uma conexão que o computador abriu, pelo cabo ou pelo Wi-Fi. É o `adb reverse` do iPhone: VPN e rede local não entram no caminho, e o endereço é seguro para o app (WebCrypto funciona). O agente abre mesmo com o controle do aparelho desligado.
+- iPhone de verdade quando o agente não abre (sem time de assinatura, por exemplo): o Runner usa o endereço do computador na rede local e diz no log por que o túnel não abriu. Esse endereço não é seguro para o app: se o app usa WebCrypto e falha por isso, o Runner refaz sozinho a sessão com o app empacotado, que tem a origem segura dele, e guarda isso para esse projeto neste iPhone (a recarga automática fica desligada nele; o log diz isso).
 <!--/mac-->
 
-O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e não há outro caminho. Isso depende do sistema: no macOS a medição nunca aponta desvio, e no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
+O aviso de VPN aparece só quando o Runner mede que a rota da rede local passa pelo túnel da VPN e o túnel do agente do aparelho não abriu. No macOS e no Linux ele lê a rota de um vizinho da rede; no Windows o Runner não lê a rota. Detalhes em [Rede e VPN](rede-e-vpn.md).
 
 A WebView do app fica depurável só na cópia que a sessão compila, em qualquer aparelho, e o log avisa. O observador de **Testar uma branch** também funciona em páginas com política de segurança estrita (CSP).
 
@@ -131,7 +132,7 @@ A WebView do app fica depurável só na cópia que a sessão compila, em qualque
 | "O aparelho não está mais conectado a este computador. A sessão continua ativa: reconecte o aparelho, ou ligue o emulador, e abra o app." | O aparelho foi desconectado ou o emulador desligou. A sessão não fecha por isso. | Reconecte o aparelho ou ligue o emulador e abra o app. |
 | O app de Desenvolver ou de Testar uma branch não abre depois que o Runner fechou | Ele busca as telas no computador, que agora está fechado. | Para um app que funciona sozinho, use **Instalar o app**. |
 | O selo continua em **aguardando** | O aparelho não alcança o computador. O log traz "O aparelho não fez nenhuma requisição ao computador em 60 s" com o que conferir. | Confira se os dois estão na mesma rede, ou use o cabo no Android. |
-| O app abre em branco depois de trocar de rede | Com Live Reload, o log traz "O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo." | Inicie uma nova sessão para o app usar o endereço atual. Veja [Rede e VPN](rede-e-vpn.md). |
+| O app abre em branco depois de trocar de rede | Pela rede local, o log traz "O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo." | O Runner ajusta o app sozinho quando a mudança se confirma; o log diz quando terminou. Veja [Rede e VPN](rede-e-vpn.md). |
 | Salvei um arquivo e nada mudou | `package.json`, `package-lock.json`, `angular.json` e `capacitor.config` não são aplicados na sessão em andamento. | Inicie uma nova sessão depois de mexer nesses arquivos. |
 | Trocou de branch na pasta e o app não acompanhou | O app continua na branch em que a sessão começou, e o log avisa. | Inicie de novo para usar a nova branch. |
 | "O projeto tem um item que o Live Reload não sincroniza (link ou arquivo especial)" | Há um link simbólico, um atalho que aponta para outro arquivo. | Troque o link pelo arquivo de verdade e reinicie a sessão. |

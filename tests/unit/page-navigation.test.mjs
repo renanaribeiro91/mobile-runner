@@ -39,7 +39,7 @@ test('tela nativa sem WebView: só Voltar (tecla do aparelho); o resto diz que n
   const control = { send: async (...args) => { pressed.push(args); } };
   assert.deepEqual(await readPage({ run: null, platform: 'android' }), { url: null, webview: false, canGoBack: true, canGoForward: false });
   await navigatePage({ run: null, platform: 'android', control, action: 'back' });
-  assert.deepEqual(pressed[0].slice(0, 2), ['press', { key: 'back' }]);
+  assert.deepEqual(pressed[0].slice(0, 2), ['press', { key: 'back', check: false }]);
   await assert.rejects(navigatePage({ run: null, platform: 'android', control, action: 'reload' }), { code: 'OPERATION_UNSUPPORTED' });
 });
 
