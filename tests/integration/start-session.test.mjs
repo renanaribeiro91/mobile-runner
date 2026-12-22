@@ -69,6 +69,8 @@ async function setup(t, { contract = {}, files = {}, ...overrides } = {}) {
     root,
     // The emulator's DNS is the machine's UDP port 53: a test never opens the real one (a session that outlived its test would keep the run from ending).
     startDns: async () => ({ stop: async () => {} }),
+    // No app asks for its first screen here: the real minute would only be waited out.
+    firstScreenMs: 50,
     planner: async () => { stats.plans++; return plan(); },
     runtimeResolver: async workspace => {
       assert.equal(await readFile(path.join(workspace, '.nvmrc'), 'utf8'), NODE);
@@ -2042,6 +2044,29 @@ test('Live Reload: o aparelho liga junto com as dependências e o servidor compi
   assert.ok(!said('PHASE_SERVER').some(message => message.startsWith('Executando')), 'o servidor ao lado do build não vira uma fase que leva o tempo do build');
   assert.ok(said('PHASE_TIMING').some(message => /^Preparando as variáveis do ambiente para os scripts do projeto levou/.test(message)));
   await started.stop();
+});
+
+test('Live Reload: o servidor do app já compila enquanto o emulador liga, e é encerrado se o emulador não ligar', { timeout: 60000 }, async t => {
+  for (const boots of [true, false]) {
+    const serverStarted = gate();
+    let stopped = 0, context;
+    context = await nativeLive(t, {
+      adapter: async ({ port, portReservation }) => {
+        await portReservation.release();
+        serverStarted.open();
+        return { port, serverUrl: `http://127.0.0.1:${port}`, readiness: 'HTTP_READY', appReady: 'UNVERIFIED', completed: new Promise(() => {}), stop: async () => { stopped++; return { status: 'STOPPED' }; } };
+      },
+      nativeBuilder: async () => ({}), artifactCollector: async () => androidBuild(context),
+      devices: { ensureTarget: async () => { await serverStarted.promise; if (!boots) throw new RunnerError('EMULATOR_BOOT_FAILED'); return { id: 'emulator-5554', name: 'Emulador' }; }, listTargets: async () => [{ id: 'emulator-5554', name: 'Emulador' }], reversePort: async () => async () => {},
+        installAndLaunch: async () => ({ pid: 1 }), screenshot: async () => { throw new Error('sem captura'); }, stillRunning: async () => true, terminateApp: async () => {}, appStatus: async () => 'OPEN' },
+    });
+    const { live, digest } = androidLive(context);
+    const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 20, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+    t.after(() => coordinator.stopAll());
+    const started = coordinator.start(live, { planDigest: digest, id: `beside-${boots}` });
+    if (boots) await (await started).stop(); else await assert.rejects(started, { code: 'EMULATOR_BOOT_FAILED' });
+    assert.equal(stopped, 1);
+  }
 });
 
 test('Live Reload: o servidor que não sobe interrompe o build e a sessão falha com a causa do servidor', async t => {

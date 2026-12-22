@@ -88,6 +88,7 @@ export { computeSessionPlanDigest };
 /** The message a stop request carries when the person asked for it (as the abort reason, or as the stop option): a project still starting then tells its consumers so. */
 export const STOPPED_BY_YOU = 'stopped-by-you';
 
+const FIRST_SCREEN_POLL_MS = 100;
 const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
 const TUNNEL_CLOSE_MS = 3000;
 const LIVE_RELOAD_PORT_OFFSET = 10000;
@@ -1070,19 +1071,18 @@ export function createSessionCoordinator({
     return routes;
   }
 
-  /** Dev server the installed app loads in Live Reload, at the address that device can reach. */
-  async function startNativeLiveReload(entry, intent, target, runProfile, context) {
+  /** How the app's web server starts in this environment; null when there is none. */
+  async function hostProfile(intent, context) {
     // Same rule as the planner: the contract's Web entry for this environment; only a project with no contract falls back to its own `npm start`.
     const webSelection = { platform: 'web', stage: intent.stage, variant: intent.variant };
-    const webProfile = runProfileResolver(context.repository, webSelection,
+    const profile = runProfileResolver(context.repository, webSelection,
       resolveProjectRun(context.projectContract, { environment: intent.stage, variant: intent.variant, platform: 'web' }).profile,
       await readFile(path.join(context.workspace, 'package.json'), 'utf8').catch(() => null), { contract: Boolean(context.projectContract) });
-    // Without a web server for this environment the app is installed packaged, with no Live Reload (the plan said so).
-    if (!webProfile?.command) return null;
-    const routes = await openRoutes(entry, intent, target, context, await hostFor(entry, intent, target));
-    const { physical } = deviceAudience(intent, target, routes.choice);
-    const { audience, peers, hosts, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
-    const bind = bindOf(routes.choice);
+    return profile?.command ? profile : null;
+  }
+
+  /** The dev server of a Live Reload app: its port as soon as it is reserved, and `serving` settles when it answers or fails. */
+  async function startHostServer(entry, intent, webProfile, context) {
     await startSourceSync(entry, intent, context);
     entry.hostLaunch = { intent, profile: webProfile, context };
     // The server's port is known once reserved: the route and the build need only that, so they go on while the server compiles.
@@ -1097,7 +1097,22 @@ export function createSessionCoordinator({
       });
     entry.serving = serving;
     serving.catch(reserved.reject);
-    const serverPort = await reservedPort;
+    return { serving, port: await reservedPort };
+  }
+
+  /** Whether the dev server can start while the device still turns on: not when the address of a linked project goes into its variables, nor on an iPhone, which may run packaged. */
+  const serverBeforeDevice = (entry, intent) => !entry.install && !entry.linked.length && (intent.platform === 'android' || Boolean(intent.device) && !isPhysicalIos(intent.device));
+
+  /** The route through which the installed app loads the dev server, at the address that device can reach. */
+  async function startNativeLiveReload(entry, intent, target, context, early) {
+    // Without a web server for this environment the app is installed packaged, with no Live Reload (the plan said so).
+    const webProfile = await hostProfile(intent, context);
+    if (!webProfile) return null;
+    const routes = await openRoutes(entry, intent, target, context, await hostFor(entry, intent, target));
+    const { physical } = deviceAudience(intent, target, routes.choice);
+    const { audience, peers, hosts, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
+    const bind = bindOf(routes.choice);
+    const { serving, port: serverPort } = early ?? await startHostServer(entry, intent, webProfile, context);
     // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
     const port = routePort(serverPort);
     const addressFor = bound => [audience, routes.choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
@@ -1299,6 +1314,8 @@ export function createSessionCoordinator({
     const signal = entry.controller.signal;
     // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
     requireCondition(!entry.linked.length || !entry.install, 'INSTALL_LINKS_UNSUPPORTED');
+    const webProfile = entry.deviceBoot && serverBeforeDevice(entry, intent) ? await hostProfile(intent, context) : null;
+    const early = webProfile ? await startHostServer(entry, intent, webProfile, context) : undefined;
     let liveTarget = !entry.install ? await takeDevice(entry, intent, signal) : null;
     if (liveTarget) prepareControl(entry.id, intent.platform, liveTarget.id);
     // A phone where the app needs a secure address (an earlier session said so) runs it packaged: its own origin is secure, and the Runner only observes it.
@@ -1311,7 +1328,7 @@ export function createSessionCoordinator({
       extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
     if (liveTarget && !packaged) entry.liveDevice = liveTarget.id;
-    const live = liveTarget && !packaged ? await startNativeLiveReload(entry, intent, liveTarget, runProfile, context) : null;
+    const live = liveTarget && !packaged ? await startNativeLiveReload(entry, intent, liveTarget, context, early) : null;
     const observed = !live && !entry.install && (await devices.listTargets(intent.platform).catch(() => [])).length
       ? await startBranchObserver(entry, intent, await takeDevice(entry, intent, signal), runProfile, context) : null;
     // The server keeps starting while the app builds; the build stops if the server cannot start, and the install waits for the server.
@@ -1451,7 +1468,7 @@ export function createSessionCoordinator({
       // No screenshot exists on a physical device: the WebView reaching the dev server through the session's route is the proof.
       if (entry.liveProxy && !entry.liveProxy.requests()) {
         await phase(entry, 'PHASE_FIRST_REQUEST', 'Aguardando o app abrir a primeira tela (até 1 minuto).');
-        for (const end = Date.now() + firstScreenMs; !entry.liveProxy.requests() && Date.now() < end;) await delay(1000, undefined, { signal });
+        for (const end = Date.now() + firstScreenMs; !entry.liveProxy.requests() && Date.now() < end;) await delay(FIRST_SCREEN_POLL_MS, undefined, { signal });
         await endPhase(entry);
         // Never silent: the app did not ask for its first screen, and the last thing it said is the likeliest reason.
         if (!entry.liveProxy.requests()) {
