@@ -197,7 +197,7 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .viewport-bar { padding: var(--space-1) var(--space-2); gap: var(--space-1) var(--space-2); }
 .viewport-bar select, .viewport-bar input, .viewport-bar button, .storage-query input, .storage-query button, .storage-pager button { height: var(--control-sm, 28px); min-height: 0; padding-top: 0; padding-bottom: 0; font-size: var(--font-sm); }
 .viewport-bar button.ghost { padding: 0 var(--space-2); }
-.viewport-size input { width: 4.5rem; }
+.viewport-size input { width: 5.25rem; }
 .viewport-field select { min-width: 8rem; }
 .storage-pager button { padding: 0 var(--space-3); }
 .store-actions button { height: 28px; min-height: 0; padding: 0 var(--space-2); font-size: var(--font-sm); }
