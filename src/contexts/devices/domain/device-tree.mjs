@@ -84,13 +84,16 @@ export const flatten = nodes => nodes.flatMap(node => [node, ...flatten(node.chi
 
 const bare = (/** @type {any} */ node) => !node.name && node.value === undefined && !node.actions?.length && !node.opaque && !node.note;
 
-/** Passage nodes lift their children; a wrapper around a single identical child disappears. */
+/** The words of a button, listed again as a text inside it. */
+const echoes = (/** @type {any} */ child, /** @type {any} */ parent) => child.role === 'text' && child.name === parent.name && child.value === undefined && !child.actions?.length && !child.children.length;
+
+/** Passage nodes lift their children; a wrapper around a single identical child disappears, and so does the text that only repeats the name of what holds it. */
 function collapse(/** @type {any[]} */ nodes) {
   return nodes.flatMap(node => {
     const children = collapse(node.children ?? []);
     if (bare(node)) return children;
     if (children.length === 1 && !node.actions?.length && children[0].name === node.name && node.value === undefined) return children;
-    return [{ ...node, children }];
+    return [{ ...node, children: children.filter(child => !echoes(child, node)) }];
   });
 }
 

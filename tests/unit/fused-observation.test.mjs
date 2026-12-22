@@ -48,6 +48,20 @@ test('a moldura lida com teclado ou diálogo não é guardada: a leitura seguint
   assert.equal(calls.native, 2);
 });
 
+test('teclado que encolhe a página não relê o nativo e entra na leitura; o que empurra a tela relê', async () => {
+  const keyboard = { role: 'keyboard', name: 'Teclado', rect: { x: 0, y: 500, w: 400, h: 300 }, children: [] };
+  for (const [height, up, readings] of [[500, true, 1], [800, true, 2], [800, false, 1]]) {
+    let next = page(), calls = 0;
+    const observe = createFusedObserver({ readNative: async () => { calls++; return native(); }, web: { observe: async () => next }, extra: async () => next.editing && up ? keyboard : undefined, unavailable: reason => new Error(reason) });
+    const first = await observe({ scope: 'viewport' });
+    next = page({ editing: true, screen: { ...screen, h: height } });
+    const seen = await observe({ scope: 'viewport' });
+    assert.equal(calls, readings, `altura ${height}, teclado ${up}`);
+    assert.equal(flatten(seen.nodes).filter(node => node.role === 'keyboard').length, up ? 1 : 0);
+    if (readings === 1) assert.deepEqual(entrar(seen).rect, entrar(first).rect);
+  }
+});
+
 test('página ilegível: lê o nativo e diz o porquê; sem nenhuma das duas, falha com os motivos', async () => {
   const calls = { native: 0 };
   const observe = createFusedObserver({ readNative: async () => { calls.native++; return native(); }, web: { observe: async () => { throw Object.assign(new Error('x'), { details: { reason: 'a página caiu' } }); } }, unavailable: reason => new Error(reason) });

@@ -64,6 +64,13 @@ test('o teto de nós corta por nível e diz quantos ficaram de fora', () => {
   assert.equal(omitted, 8);
 });
 
+test('poda: o texto que só repete o nome do botão sai; o que diz outra coisa fica', () => {
+  const text = name => ({ role: 'text', name, rect: rect(0, 0), source: 'web', children: [] });
+  const { nodes, omitted } = pruneTree([{ role: 'button', name: 'Consultar', actions: ['tap'], rect: rect(0, 0), source: 'web', children: [text('Consultar'), text('Novo')] }]);
+  assert.deepEqual(nodes[0].children.map(node => node.name), ['Novo']);
+  assert.equal(omitted, 0);
+});
+
 test('texto compacto: uma linha por nó, recuo por nível, sinalizadores e limite duro de caracteres', () => {
   const tree = assignRefs(createRefTable(), [web('1', 'form', 'Acesso', rect(0, 0, 300, 200), { children: [
     web('2', 'textbox', 'CPF', rect(10, 10), { value: '123', state: { focused: true }, actions: ['type'] }),
