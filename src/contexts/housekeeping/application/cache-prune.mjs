@@ -13,7 +13,7 @@ import { releaseToolchainLock, sweepToolchainLeftovers, takeToolchainLock } from
 import { JDK_MAJORS } from '../../toolchain/infrastructure/toolchains.mjs';
 import { hasUnsavedWork } from '../../source/infrastructure/git-sources.mjs';
 import { listRegisteredIds, listWorkingCopies, removeWorkingCopy } from '../../projects/application/catalog.mjs';
-import { runnerAvds } from '../../devices/infrastructure/devices.mjs';
+import { runnerAvds } from '../../devices/infrastructure/android/avd.mjs';
 import { shareIdenticalFiles } from '../../source/infrastructure/share-identical-files.mjs';
 
 // Rebuildable per-session outputs; state, receipts, events, artifacts and reports are evidence and stay.

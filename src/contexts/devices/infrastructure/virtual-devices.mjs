@@ -8,7 +8,7 @@ import { androidDeviceName, isCreatedAvd, isCreatedSimulator, parseAvdModels, pa
 import { execFile } from '../../../shared/process/child.mjs';
 import { resolveBinary, spawnTarget } from '../../../shared/process/resolve-binary.mjs';
 import { javaTrustOptions } from '../../toolchain/infrastructure/java-truststore.mjs';
-import { avdRunning } from './devices.mjs';
+import { avdRunning } from './android/avd.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { androidAbi, sdkJavaHome, sdkTool, sdkToolEnv } from '../../toolchain/infrastructure/toolchain-install.mjs';
 

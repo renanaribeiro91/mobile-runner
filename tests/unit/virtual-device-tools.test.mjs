@@ -5,7 +5,8 @@ import path from 'node:path';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { fixture as workspace } from '../helpers.mjs';
 import { createVirtualDevice, deleteVirtualDevice, installedSystemImages, virtualDeviceChoices } from '../../src/contexts/devices/infrastructure/virtual-devices.mjs';
-import { avdHeadless, avdRunning, openSimulatorWindow, simulatorWindowOpen, updateStamp } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { openSimulatorWindow, simulatorWindowOpen, updateStamp } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { avdHeadless, avdRunning } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
 
 const read = name => readFile(new URL(`../fixtures/virtual-devices/${name}`, import.meta.url), 'utf8');
 const IMAGE = 'system-images;android-35;google_apis;arm64-v8a';

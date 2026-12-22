@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { appSigningSettings, developmentTeamFor, gradleTask, nativeEnv, nativeSteps, repairNativeCause } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { findArtifact, safeArtifactName } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
-import { compatibleAvd } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { avdImageSdk, compatibleAvd } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
 import { captureRendered } from '../../src/contexts/sessions/application/start-session.mjs';
 
 const frame = size => { const png = Buffer.alloc(size); png.writeUInt32BE(1080, 16); png.writeUInt32BE(2400, 20); return png; };
@@ -38,8 +38,13 @@ test('AVD selection rejects a system image incompatible with the host CPU', asyn
   await writeFile(path.join(image, 'config.ini'), 'abi.type=x86_64\n');
   assert.equal(await compatibleAvd('test', 'arm64', home), false);
   assert.equal(await compatibleAvd('test', 'x64', home), true);
-  await writeFile(path.join(image, 'config.ini'), 'abi.type=arm64-v8a\n');
-  assert.equal(await compatibleAvd('test', 'arm64', home), true);
+  // Android accepts spaces around the equal sign, and some tools write them: the device must not vanish from the list.
+  for (const line of ['abi.type=arm64-v8a\n', 'abi.type = arm64-v8a\r\n']) {
+    await writeFile(path.join(image, 'config.ini'), `image.sysdir.1${line.includes(' ') ? ' = ' : '='}images/arm\n${line}`);
+    assert.equal(await compatibleAvd('test', 'arm64', home), true);
+    await mkdir(path.join(home, 'sdk/images/arm'), { recursive: true });
+    assert.equal(await avdImageSdk('test', [path.join(home, 'sdk')], home), path.join(home, 'sdk'));
+  }
 });
 
 test('native Gradle task follows the actual stage flavor and rejects absent flavors', async t => {

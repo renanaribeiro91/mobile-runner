@@ -14,7 +14,7 @@ test('sandboxed preload accepts exactly the main process channels', async () => 
   vm.runInNewContext(readFileSync(new URL('./preload.cjs', import.meta.url), 'utf8'), {
     Set: CaptureSet,
     require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { invoke: channel => { calls.push(channel); }, on() {}, off() {} } }),
+      ipcRenderer: { invoke: channel => { calls.push(channel); }, on() {}, off() {}, setMaxListeners() {} } }),
   });
   assert.deepEqual(whitelist, channels);
   for (const channel of channels) await bridge.invoke(channel, {});

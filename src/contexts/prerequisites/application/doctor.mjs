@@ -12,7 +12,7 @@ import { detectVpnClient } from '../../../shared/network/corporate-network.mjs';
 import { getSettings } from '../../settings/infrastructure/settings.mjs';
 import { prerequisiteFor, prerequisiteLink } from './prerequisite-catalog.mjs';
 import { checkAcceleration } from '../../toolchain/infrastructure/acceleration.mjs';
-import { avdImageSdk, compatibleAvd } from '../../devices/infrastructure/devices.mjs';
+import { avdImageSdk, compatibleAvd } from '../../devices/infrastructure/android/avd.mjs';
 import { androidSdks, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { forgetToolProbes, javaProbe } from '../../toolchain/infrastructure/tool-probes.mjs';
 import { XCODE_PROBLEMS, probeXcode } from '../../toolchain/infrastructure/xcode.mjs';

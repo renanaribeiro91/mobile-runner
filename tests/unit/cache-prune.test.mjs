@@ -522,7 +522,7 @@ test('o emulador que o Runner criou entra no Android: é medido e apagado; o emu
   }
   await mkdir(path.join(root, 'toolchains/android-sdk'), { recursive: true });
   await writeFile(path.join(root, 'toolchains/android-sdk/x'), Buffer.alloc(4096));
-  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
+  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/android/avd.mjs');
   const avds = running => () => runnerAvds({ avdHome, isEmulator: async () => running, platform: 'darwin' });
   await writeFile(path.join(avdHome, 'mobile-runner-36.avd', 'hardware-qemu.ini.lock'), '4242');
   const held = await pruneCache({ root, groups: ['androidSdk', 'androidEmulator'], avds: avds(true) });
@@ -542,7 +542,7 @@ test('um ponteiro de emulador editado para fora da pasta de emuladores não é s
   const root = await fixture(t), avdHome = path.join(root, 'avd'), outside = path.join(root, 'fora');
   await mkdir(avdHome, { recursive: true }); await mkdir(outside, { recursive: true });
   await writeFile(path.join(avdHome, 'mobile-runner-36.ini'), `path=${outside}\n`);
-  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
+  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/android/avd.mjs');
   const [avd] = await runnerAvds({ avdHome, platform: 'darwin' });
   assert.deepEqual(avd.paths, [path.join(avdHome, 'mobile-runner-36.avd'), path.join(avdHome, 'mobile-runner-36.ini')]);
 });

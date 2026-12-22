@@ -12,6 +12,7 @@ import { isCreatedAvd, isCreatedSimulator } from '../domain/virtual-devices.mjs'
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { once } from '../../../shared/domain/once.mjs';
 import { androidCrashCause, parseAdbDevices } from './android/android.mjs';
+import { avdHeadless, avdImageSdk, avdRunning, clearStaleAvdLock, compatibleAvd } from './android/avd.mjs';
 import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from './android/android-profiles.mjs';
 import { localHostnameOf, tunnelAddressOf } from './device-network.mjs';
 import { androidInstallFailure, androidProfileInstallRefused, iosDeviceFailure } from './device-failures.mjs';
@@ -84,72 +85,6 @@ async function physicalAppProcess(device, appId, ctl = devicectl) {
   const { apps = [] } = await ctl(['device', 'info', 'apps', '--device', id, '--bundle-id', appId]);
   const { runningProcesses = [] } = await ctl(['device', 'info', 'processes', '--device', id]);
   return apps[0]?.url ? runningProcesses.find(process => process.executable?.startsWith(apps[0].url)) : undefined;
-}
-
-const defaultAvdHome = () => process.env.ANDROID_AVD_HOME ?? path.join(process.env.ANDROID_USER_HOME ?? path.join(homedir(), '.android'), 'avd');
-
-/** The SDK that holds the system image of an AVD: the person's own one, or the one the Runner installed the emulator into. */
-export async function avdImageSdk(name, sdks, avdHome = defaultAvdHome()) {
-  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
-  const avdPath = pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`);
-  const config = await readFile(path.join(avdPath, 'config.ini'), 'utf8').catch(() => '');
-  const sysdir = config.match(/^image\.sysdir\.1=(.+)$/m)?.[1]?.trim();
-  if (!sysdir) return null;
-  return sdks.find(sdk => existsSync(path.join(sdk, sysdir))) ?? null;
-}
-
-export async function compatibleAvd(name, architecture, avdHome = defaultAvdHome()) {
-  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
-  const avdPath = pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`);
-  const config = await readFile(path.join(avdPath, 'config.ini'), 'utf8').catch(() => '');
-  const abi = config.match(/^abi\.type=(.+)$/m)?.[1]?.trim();
-  if (!abi) return false;
-  return architecture === 'arm64' ? abi.startsWith('arm64') : !abi.startsWith('arm64');
-}
-
-const emulatorProcess = async pid => /qemu|emulator/.test(await run(await resolveBinary('ps', { extraDirs: ['/bin', '/usr/bin'] }), ['-p', String(pid), '-o', 'comm=']).catch(() => ''));
-
-/** The command line of the emulator that holds a virtual device: by its process id where `ps` exists, by the `-avd` name on Windows (where the lock does not name the process). */
-async function emulatorCommandLine(pid, name, platform = process.platform) {
-  if (platform !== 'win32') return run(await resolveBinary('ps', { extraDirs: ['/bin', '/usr/bin'] }), ['-p', String(pid), '-o', 'args=']);
-  const lines = await run(await resolveBinary('powershell'), ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*-avd *' } | ForEach-Object { $_.CommandLine }"], 15000);
-  return lines.split(/\r?\n/).find(line => new RegExp(`-avd\\s+${name.replaceAll('.', '\\.')}(\\s|$)`).test(line)) ?? '';
-}
-
-/** Whether an emulator holds this virtual device now, window or not: its lock names a live emulator process. */
-export async function avdRunning(name, { avdHome = defaultAvdHome(), isEmulator = emulatorProcess, platform = process.platform } = {}) {
-  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
-  const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
-  if (platform === 'win32') return existsSync(lock);
-  const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
-  return Number.isInteger(pid) && await isEmulator(pid);
-}
-
-/** A crashed emulator leaves its lock behind and the pid is reused later: the next boot then refuses to start with "same AVD" while nothing runs. */
-export async function clearStaleAvdLock(name, { avdHome = defaultAvdHome(), isEmulator = emulatorProcess } = {}) {
-  if (process.platform === 'win32') return false;
-  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
-  const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
-  const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
-  if (!Number.isInteger(pid) || await isEmulator(pid)) return false;
-  await rm(lock, { force: true });
-  return true;
-}
-
-const RUNNER_AVD = /^mobile-runner-\d+$/;
-/** The virtual devices the Runner created, never the person's own: each one's folder and pointer file, and whether an emulator holds it now. */
-export async function runnerAvds({ avdHome = defaultAvdHome(), isEmulator = emulatorProcess, platform = process.platform } = {}) {
-  const names = (await readdir(avdHome).catch(() => [])).filter(name => name.endsWith('.ini')).map(name => name.slice(0, -4)).filter(name => RUNNER_AVD.test(name));
-  return Promise.all(names.map(async name => {
-    const pointer = path.join(avdHome, `${name}.ini`), own = path.join(avdHome, `${name}.avd`);
-    const written = (await readFile(pointer, 'utf8').catch(() => '')).match(/^path=(.+)$/m)?.[1]?.trim();
-    // A pointer edited to a folder outside the AVD home is not followed: only what sits in that home is removed.
-    const folder = written && path.resolve(written).startsWith(path.resolve(avdHome) + path.sep) ? path.resolve(written) : own;
-    const lock = path.join(folder, 'hardware-qemu.ini.lock');
-    const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
-    const running = platform === 'win32' ? existsSync(lock) : Number.isInteger(pid) && await isEmulator(pid);
-    return { name, paths: [folder, pointer], running };
-  }));
 }
 
 /** Makes the device's own localhost:port reach this machine's port over USB; the returned function removes it. */
@@ -978,19 +913,6 @@ export async function shutdownTarget(platform, device) {
 export async function powerOffEmulator(device, { adb, exec = run } = {}) {
   requireCondition(deviceId.test(device) && device.startsWith('emulator-'), 'DEVICE_ACTION_UNAVAILABLE');
   await exec(adb ?? await androidTool('adb'), ['-s', device, 'emu', 'kill'], 10000);
-}
-
-/**
- * Whether the emulator that holds this virtual device runs without a window (how the Runner starts them: `-no-window` is a separate `-headless` program).
- * Where the process cannot be read it counts as without one, so the person is offered the restart rather than nothing.
- */
-export async function avdHeadless(name, { avdHome = defaultAvdHome(), readArgs = emulatorCommandLine, platform = process.platform } = {}) {
-  requireCondition(/^[A-Za-z0-9._-]+$/.test(name), 'DEVICE_UNREACHABLE');
-  const pointer = await readFile(path.join(avdHome, `${name}.ini`), 'utf8').catch(() => '');
-  const lock = path.join(pointer.match(/^path=(.+)$/m)?.[1] ?? path.join(avdHome, `${name}.avd`), 'hardware-qemu.ini.lock');
-  const pid = Number.parseInt(await readFile(lock, 'utf8').catch(() => ''), 10);
-  const args = platform === 'win32' || Number.isInteger(pid) ? await readArgs(pid, name, platform).catch(() => '') : '';
-  return !args || /-headless|-no-window/.test(args);
 }
 
 /** Whether adb still lists this emulator: it is not when its process ended (the person closed its window with the X). */
