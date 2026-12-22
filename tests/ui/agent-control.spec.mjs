@@ -330,7 +330,7 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
     await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await expect(control).toContainText('Controle pelo agente');
     await expect(control).toContainText('Automático');
-    await explains(control, 'Liga na primeira vez que o agente olhar ou mexer na tela.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await explains(control, 'Liga na primeira vez que o agente olhar ou mexer na tela.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await expect(control).not.toContainText('Claude');
     expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(32);
     await shoot(page, 'sessao-iphone-automatico');
@@ -341,17 +341,17 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
     await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Ligado');
-    await explains(control, 'O agente pode ler a tela, tocar e digitar.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await explains(control, 'O agente pode ler a tela, tocar e digitar.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await shoot(page, 'sessao-iphone-ligado');
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload)).toEqual([{ sessionId: IPHONE, enabled: true }]);
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
-    await explains(control, 'O agente não mexe nesta sessão.', 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await explains(control, 'O agente não mexe nesta sessão.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
     await shoot(page, 'sessao-iphone-desligado');
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
     const all = page.getByRole('switch', { name: 'Ligar em todas' });
     await expect(all).not.toBeChecked();
-    await expect(page.getByRole('region', { name: 'Controle do aparelho pelo agente' }).getByText('No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Controle do aparelho pelo agente' }).getByText('Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado.')).toBeVisible();
     await all.check();
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentControlAll: true });
   } finally { await runner.close(); }
@@ -365,13 +365,13 @@ test('Controle pelo agente no Android: a chave só decide se o agente age; o seu
   const control = runner.page.getByTestId('agent-control');
   try {
     await expect(control).toContainText('Automático');
-    await explains(control, 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
+    await explains(control, 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.');
         await shoot(runner.page, 'sessao-android-automatico');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Ligado');
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
-    await explains(control, 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.');
+    await explains(control, 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.');
   } finally { await runner.close(); }
 });
 

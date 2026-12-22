@@ -68,18 +68,24 @@ Enquanto a tela carrega, ela diz “Verificando o agente…”. Depois ela apare
 
 **3. Acessos no Mac e nos aparelhos.** Um grupo pelo computador e por celular conectado, com todos os itens que o Runner sabe conferir, sempre à vista: **Liberado**, **Falta liberar** (com **Como liberar** em passos e, quando o Runner faz sozinho, o botão **Liberar**) ou **Não conferido** (o que o aparelho ainda não informou). Sem aparelho conectado aparece o grupo “Nenhum celular conectado” com a orientação para ligar um por cabo ou abrir um aparelho virtual.
 
-**4. Controle do aparelho pelo agente.** A chave **Ligar em todas** (padrão desligada) e três fatos fixos. Ligada, toda sessão já começa com o controle do aparelho ligado. Desligada, o controle só liga na primeira vez que o agente olhar ou mexer na tela da sessão (observar, tocar, digitar, rolar, esperar a tela ou tirar print); logs, rede e inspetor funcionam sem ele. Em cada sessão você pode ligar ou desligar só aquela. No Android o seu toque na tela da sessão funciona sempre. O navegador não tem chave.
-<!--mac-->
+**4. Controle do aparelho pelo agente.** É o que deixa o agente ler a tela do aparelho, tocar, digitar, rolar e tirar print. Logs, rede e inspetor funcionam sem ele. O que é preciso depende de onde o app roda:
 
-No iPhone e no Simulador, até lá nada do Runner roda no aparelho, e tocar por aqui usa o controle.
+| Onde o app roda | Precisa do automatizador? | Como funciona |
+| --- | --- | --- |
+| **Navegador** | Não, e não há chave. | O agente usa a própria janela da sessão. |
+| **Android** | Não. Nenhum app é instalado para isso. | O Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente. |
+<!--mac-->
+| **iPhone e Simulador** | Sim. | O automatizador é um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Desligado, nada do Runner roda no aparelho e a tela da sessão fica só para ver. |
 <!--/mac-->
 
-Abaixo, uma linha por plataforma diz como o controle funciona: no navegador o agente usa a própria janela da sessão, sem automatizador e sem chave; no Android o automatizador roda sem aparecer na tela, o seu toque pela sessão funciona sempre e a chave só permite ou bloqueia o agente. A chave de cada sessão mostra, como ajuda, só a linha da plataforma daquela sessão.
+A chave **Ligar em todas** (padrão desligada) decide quando o controle liga:
+
+- **Desligada:** liga sozinho na primeira vez que o agente olhar ou mexer na tela da sessão.
+- **Ligada:** liga na hora nas sessões abertas e já nasce ligado nas próximas. Desligar de novo também vale na hora.
+- **Numa sessão só:** use a chave **Controle pelo agente** dentro dela. O que você escolhe ali vale mais que a chave geral.
 <!--mac-->
 
-No Mac aparecem também as linhas do iPhone e do Simulador: o automatizador aparece na tela do aparelho enquanto está ligado e, desligado, a tela da sessão fica só para ver.
-
-O automatizador sai do aparelho sozinho cerca de 20 segundos depois que a última sessão que o usa termina; rodar de novo antes disso aproveita o que já está aberto. Desligar a chave tira na hora. Ele só continua enquanto outra sessão no mesmo aparelho precisar dele, ou enquanto o app de um iPhone de verdade falar com o computador por meio dele.
+O automatizador do iPhone e do Simulador sai do aparelho sozinho cerca de 20 segundos depois que a última sessão que o usa termina; rodar de novo antes disso aproveita o que já está aberto. Desligar a chave tira na hora. Ele só continua enquanto outra sessão no mesmo aparelho precisar dele, ou enquanto o app de um iPhone de verdade falar com o computador por meio dele.
 <!--/mac-->
 
 <!--mac-->
@@ -176,7 +182,7 @@ Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna
 
 #### Controle pelo agente
 
-Cada sessão com aparelho tem a chave **Controle pelo agente**, que mostra o estado real: **Automático** (liga sozinho quando o agente olhar ou mexer na tela), **Preparando…**, **Ligado**, **Desligado** (você a desligou nesta sessão) ou **Indisponível** (o motivo vem no texto abaixo da chave). O ⓘ ao lado explica o estado e como o controle funciona naquele aparelho. No fim da mesma linha, **Agente nesta sessão** diz **Agindo** ou **Parado**, na hora em que muda. No Android, desligado, o agente não age nesta sessão; seu toque continua funcionando sempre. A sessão nasce com o controle desligado e a primeira vez que o agente usar `device_observe`, `device_act` ou `device_wait` a chave liga sozinha, a menos que você tenha desligado a chave daquela sessão; então o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la. O print guardado da sessão (`session_screenshot`) segue disponível sem o controle. Na aba **Agentes**, o passo **Controle do aparelho pelo agente** tem **Ligar em todas** (padrão desligada): Ligada, toda sessão já começa com o controle do aparelho ligado. Desligada, o controle só liga na primeira vez que o agente olhar ou mexer na tela da sessão. A chave da sessão sempre vale só para aquela sessão.
+Cada sessão com aparelho tem a chave **Controle pelo agente**, que mostra o estado real: **Automático** (liga sozinho quando o agente olhar ou mexer na tela), **Preparando…**, **Ligado**, **Desligado** (você a desligou nesta sessão) ou **Indisponível** (o motivo vem no texto abaixo da chave). O ⓘ ao lado explica o estado e como o controle funciona naquele aparelho. No fim da mesma linha, **Agente nesta sessão** diz **Agindo** ou **Parado**, na hora em que muda. No Android, desligado, o agente não age nesta sessão; seu toque continua funcionando sempre. A sessão nasce com o controle desligado e a primeira vez que o agente usar `device_observe`, `device_act` ou `device_wait` a chave liga sozinha, a menos que você tenha desligado a chave daquela sessão; então o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la. O print guardado da sessão (`session_screenshot`) segue disponível sem o controle. A chave geral, **Ligar em todas**, fica na aba **Agentes**; a da sessão vale só para aquela sessão.
 <!--mac-->
 
 No iPhone e no Simulador, ligado, o agente pode agir e você pode tocar por aqui; desligado, nada do Runner roda no aparelho e o agente não age. O Simulador desligado mostra a tela só para ver, e tocar nela avisa “No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.” O iPhone de verdade desligado não espelha: o painel diz “Controle desligado: use o app no próprio iPhone. Ligue Controle pelo agente para ver e tocar por aqui.” No iPhone de verdade, o print pedido pelo agente é uma ação dele: liga o controle e usa a imagem do controle; com a chave da sessão desligada por você, a resposta é a mensagem de controle desligado. O botão **Capturar a tela** no iPhone de verdade com a chave desligada não liga o controle: diz “Ligue Controle pelo agente para capturar a tela do iPhone por aqui.” No iPhone de verdade com a chave ligada e equipe de assinatura, a tela espera o controle abrir (na primeira vez neste Mac pode levar alguns minutos) e passa ao dele; o Espelhamento só entra sem equipe de assinatura. No Simulador a captura funciona sem o controle. Com a chave de todas desligada, no iPhone e no Simulador nada do Runner roda no aparelho até o controle ligar.

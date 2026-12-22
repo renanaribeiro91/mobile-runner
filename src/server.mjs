@@ -168,7 +168,13 @@ const engaged = new Set();
 const agentChoice = new Map();
 let controlForAll = false;
 void getSettings().then(value => { controlForAll = value.agentControlAll === true; }, () => {});
-onSettingsChanged(value => { controlForAll = value.agentControlAll === true; });
+onSettingsChanged(value => {
+  const on = value.agentControlAll === true;
+  if (on === controlForAll) return;
+  controlForAll = on;
+  const open = coordinator.states().filter(session => session.device?.id && CONTROL_STATES.has(session.state)).map(session => session.id);
+  for (const sessionId of applyToOpen(on, open)) void restartIosScreen(sessionId).catch(() => {});
+});
 // The switch (`engaged`) turns the device's control on or off. On the iPhone and the Simulator nothing of it runs while it is off; the Android touch server is invisible on the phone, so the person's open screen keeps it ready whatever the switch says.
 const androidWantsTouch = sessionId => engaged.has(sessionId) || wantedScreens.has(sessionId);
 const preparedWda = new Map();
@@ -249,7 +255,7 @@ function controlOf(sessionId, by = 'person', start = true) {
   }
   return controls.of(sessionId);
 }
-const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => coordinator.get(sessionId)?.platform === 'android' && wantedScreens.has(sessionId),
+const { engage, disengage, applyToOpen } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => coordinator.get(sessionId)?.platform === 'android' && wantedScreens.has(sessionId),
   warm: sessionId => { const live = coordinator.get(sessionId); if (live) warmControl(sessionId, live.platform, live.device?.id); } });
 async function agentControl(sessionId) {
   assertControllable(sessionId);

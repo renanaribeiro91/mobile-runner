@@ -32,9 +32,9 @@ export const controlStates = {
 };
 
 export const platformControl: Record<'web' | Platform, { name: string; text: string }> = {
-  web: { name: 'Navegador', text: 'No navegador, o agente controla a página pela própria janela da sessão, sem automatizador e sem chave.' },
-  android: { name: 'Android', text: 'No Android, o automatizador roda sem aparecer na tela e o seu toque pela sessão funciona sempre. A chave apenas permite ou bloqueia o agente.' },
-  ios: { name: 'iPhone e Simulador', text: 'No iPhone e no Simulador, o automatizador aparece na tela do aparelho enquanto está ligado. Sem o automatizador ligado, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina.' },
+  web: { name: 'Navegador', text: 'Não precisa de automatizador nem de chave: o agente usa a própria janela da sessão.' },
+  android: { name: 'Android', text: 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.' },
+  ios: { name: 'iPhone e Simulador', text: 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina.' },
 };
 
 /** Why the control the person or the agent switched on is not working now; empty while it works, prepares or is off. */
@@ -46,6 +46,6 @@ export function controlProblem(control: AgentControlState | null): string {
 /** What the switch of a session explains: the state it is in and its platform's line. */
 export function controlAbout(control: AgentControlState | null, platform: Platform): string {
   const state = !control || controlProblem(control) ? '' : !control.enabled ? (control.declined ? controlStates.off.text : controlStates.auto.text)
-    : control.state === 'ready' ? controlStates.on.text : 'O automatizador está sendo preparado.';
+    : control.state === 'ready' ? controlStates.on.text : 'O controle do aparelho está sendo preparado.';
   return [state, platformControl[platform].text].filter(Boolean).join(' ');
 }
