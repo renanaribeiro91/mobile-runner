@@ -60,6 +60,7 @@ const fence = (/** @type {string} */ text, lang = '') => {
 };
 const indent = (/** @type {string} */ text) => text.split('\n').map(line => `  ${line}`).join('\n');
 const cell = (/** @type {string} */ text) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
+const count = (/** @type {number} */ total, /** @type {string} */ one, /** @type {string} */ many) => `${total} ${total === 1 ? one : many}`;
 const section = (/** @type {string} */ title, /** @type {string[]} */ body) => body.length ? [`## ${title}`, '', ...body, ''] : [];
 
 /** One log line: a bullet, with what does not fit on a line (several lines, JSON, console values, stack) in blocks below. @param {any} log */
@@ -109,7 +110,7 @@ export function sessionReport({ title, facts, events, requests = {}, requestLink
     ...facts.filter(([, value]) => value).map(([name, value]) => `- ${name}: ${value}`),
     `- Gerado em: ${dateTime(generatedAt)}`, '',
     ...(notes ? ['## Notas', '', plain(notes), ''] : []),
-    ...section('Resumo', [`- ${events.length} linhas: ${errors.length} erros, ${net.length} requisições (${failedRequests.length} com falha), ${rest.length} no console, ${agent.length} ações do agente.`]),
+    ...section('Resumo', [`- ${count(events.length, 'linha', 'linhas')}: ${count(errors.length, 'erro', 'erros')}, ${count(net.length, 'requisição', 'requisições')} (${failedRequests.length} com falha), ${rest.length} no console, ${count(agent.length, 'ação', 'ações')} do agente.`]),
     ...section('Erros', errors.map(entry)),
     ...(brief ? [] : [
     ...section('Rede', net.length ? ['| Hora | Método | Endereço | Status | ms | Detalhe |', '| --- | --- | --- | --- | --- | --- |', ...rows, '', ...details] : []),

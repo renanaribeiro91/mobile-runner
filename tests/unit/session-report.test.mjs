@@ -25,7 +25,7 @@ test('cabeçalho, seções fixas na ordem e campos vazios omitidos', () => {
   assert.doesNotMatch(text, /Aparelho/);
   const positions = order(text);
   assert.ok(positions.every(position => position > 0) && positions.every((position, index) => index === 0 || position > positions[index - 1]));
-  assert.match(text, /7 linhas: 1 erros, 2 requisições \(1 com falha\), 2 no console, 2 ações do agente/);
+  assert.match(text, /7 linhas: 1 erro, 2 requisições \(1 com falha\), 2 no console, 2 ações do agente/);
 });
 
 test('seção sem conteúdo some', () => {
