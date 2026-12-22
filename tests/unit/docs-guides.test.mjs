@@ -7,6 +7,8 @@ import { CLI_HELP } from '../../src/cli-help.mjs';
 import { channels } from '../../electron/ipc-channels.mjs';
 import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
 
+import { headingSlug } from '../../ui/src/features/help/heading-slug.ts';
+
 const root = path.resolve(import.meta.dirname, '../..');
 const docs = path.join(root, 'docs');
 const guidesDir = path.join(docs, 'guias');
@@ -83,6 +85,15 @@ test('links relativos dos documentos apontam para arquivos que existem', async (
   assert.deepEqual(broken, []);
 });
 
+test('todo link para um trecho de um guia aponta para um título que existe', async () => {
+  const titles = new Map(await Promise.all(guideFiles.map(async name => [name, outsideFences(await read(path.join(guidesDir, name))).flatMap(line => /^#{1,6} (.+)$/.exec(line)?.[1] ?? []).map(headingSlug)])));
+  const broken = [];
+  for (const name of guideFiles) for (const [, file, anchor] of (await read(path.join(guidesDir, name))).matchAll(/\]\(([\w-]+\.md)?#([^)\s]+)\)/g)) {
+    if (!titles.get(file ?? name)?.includes(anchor)) broken.push(`${name} -> ${file ?? ''}#${anchor}`);
+  }
+  assert.deepEqual(broken, []);
+});
+
 test('guias e índice usam o vocabulário do produto', async () => {
   const banned = /registry|fluxo|recipe|corepack|registro de pacotes|verificar pré-requisitos/i;
   for (const file of [path.join(docs, 'README.md'), ...guideFiles.map(name => path.join(guidesDir, name))]) {
@@ -133,13 +144,13 @@ test('toda mensagem entre aspas nos guias existe no produto', async () => {
   assert.deepEqual(missing, []);
 });
 
-const contractDocs = [path.join(guidesDir, 'arquivo-do-projeto.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
+const contractDocs = [path.join(guidesDir, 'arquivo-do-projeto.md'), path.join(guidesDir, 'exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
 
 for (const file of contractDocs) {
   test(`exemplos de contrato em ${path.relative(docs, file)} valem pelo contrato real`, async () => {
     const blocks = [...(await read(file)).matchAll(/```json\n([\s\S]*?)```/g)].map(match => match[1]);
     assert.ok(blocks.length > 0, 'sem exemplo JSON');
-    for (const block of blocks) assert.doesNotThrow(() => parseProjectContract(block), block.slice(0, 80));
+    for (const block of blocks.filter(text => text.includes('"schemaVersion"'))) assert.doesNotThrow(() => parseProjectContract(block), block.slice(0, 80));
   });
 }
 

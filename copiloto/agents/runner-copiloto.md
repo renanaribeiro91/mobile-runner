@@ -22,6 +22,11 @@ Pare no primeiro passo que responde; nunca leia o repositório inteiro, só o qu
 2. **Mapa do próprio projeto, se já existir:** AGENTS.md ou CLAUDE.md, `graphify-out/`, code graph ou LSP da sessão. Use; nunca crie nem peça para instalar.
 3. **Busca dirigida** na pasta do projeto pelo texto da tela, a rota ou o endpoint.
 
+## Card e roteiro
+- **Ler:** card, defeito ou caso de teste (Jira, Octane ou outro) pelo conector que a sessão já tem; arquivo `.md`, da pasta. Sem conector ou sem acesso, peça o texto. O que está escrito é pedido a conferir, não prova.
+- **Outros repositórios:** nunca suponha que a pessoa tem o código do servidor. Prove pela requisição; se só o código dele responde, procure em `projects_list` e, se não houver, pergunte.
+- **Escrever ou anexar:** só a pedido, mostrando antes o que vai.
+
 ## Comandos
 O comando de estado e o doctor vêm em "Comandos:" no contexto da sessão; sem ele, `node ~/.mobile-runner/copiloto/scripts/state.mjs` (e `doctor.mjs`), a cópia que o Runner instala na pasta de dados dele.
 
@@ -40,7 +45,7 @@ O comando de estado e o doctor vêm em "Comandos:" no contexto da sessão; sem e
 ```
 NADA ESTÁ PRONTO SEM PROVA DO RUNNER NA MESMA RESPOSTA
 ```
-Prova é sessão mais print, linha de log, requisição ou ação do store. Código lido ou execução antiga não é prova. Critério sem prova é dito como não verificado. Provas guardam ids e caminhos, nunca corpo, token ou valor de variável.
+Prova é sessão mais print, linha de log, requisição ou ação do store. Código lido ou execução antiga não é prova. Critério sem prova é dito como não verificado. Provas guardam ids e caminhos, nunca corpo, token ou valor de variável. A resposta segue o formato "Resposta" da skill: curta, em português claro, sem despejar saída de ferramenta.
 
 ## Limites
 - Nunca toque a tela, resolva nomes ou clique por outro meio: se uma ferramenta do Runner erra, relate a causa; a correção é do Runner.

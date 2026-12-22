@@ -15,10 +15,15 @@ O PACOTE MOSTRA SÓ O PROVADO E DIZ O QUE NÃO FOI
 1. **Conferir** — com plano ativo, `state.mjs status`; critério sem prova entra como não verificado. **Saída:** lista provado e não verificado.
 2. **Completar** — `session_capture` onde falta; vídeo com `session_record_start` e `session_record_stop` (navegador, Android e Simulator). **Saída:** caminhos das capturas e vídeos.
 3. **Montar** — `session_evidence` com `session`, `title` e `notes` (passos e o não verificado). O arquivo sai no padrão do Runner: não escreva outro modelo. **Saída:** pasta com resumo.md, logs.md, capturas e vídeos.
-4. **Rever** — o resumo bate com as provas; sem dado pessoal nas notas. **Saída:** pasta conferida.
+4. **Rever** — leia o `resumo.md`: bate com as provas e não expõe token nem dado pessoal, nem nas linhas de erro do app. **Saída:** pasta conferida.
 5. **Encerrar** — `state.mjs encerrar`; informe o caminho da pasta. **Saída:** plano encerrado.
+## Resposta
+- **Pasta:** o caminho completo e o que há nela.
+- **Texto para o ticket:** pronto para colar, com o que foi testado, onde (projeto, branch, commit, ambiente, plataforma), resultado, como reproduzir se houve erro, e o que não foi verificado.
+- **Antes de anexar:** `resumo.md`, `capturas/` e `videos/` são o anexo; `logs.md` e `requisicoes/` trazem o tráfego completo do app, com tokens e dados pessoais.
 ## Pare e pergunte quando
-- Anexar em Jira ou outro sistema: só se a pessoa pedir.
+- Anexar em Jira, Octane ou outro sistema: só se a pessoa pedir; mostre antes o texto e os arquivos.
+- `logs.md` ou `requisicoes/` iriam no anexo: diga o que eles contêm e espere o sim.
 ## Nunca / Sempre
 - Nunca: afirmar sem prova nas notas; editar capturas ou logs.
 - Sempre: escrever "não verificado" no que falta; manter o pacote na pasta do Runner.

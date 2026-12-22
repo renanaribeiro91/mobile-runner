@@ -89,10 +89,10 @@ main { min-width: 0; padding: var(--space-6) clamp(var(--space-5), 2.5vw, var(--
   .side-inner { position: static; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand theme" "nav nav"; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
   .brand { grid-area: brand; padding: 0; border-bottom: 0; min-width: 0; }
   .side-inner .theme-switch { grid-area: theme; justify-self: end; margin: 0; }
-  nav { grid-area: nav; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .side-inner nav { grid-area: nav; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .local-note { display: none; }
 }
-@media (min-width: 561px) and (max-width: 760px) { nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 561px) and (max-width: 760px) { .side-inner nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .brand small { display: none; } }
 
 /* ---------- Typography ---------- */

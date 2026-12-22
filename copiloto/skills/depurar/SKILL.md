@@ -16,6 +16,11 @@ OBSERVE O ESTADO REAL ANTES DE TEORIZAR E NÃO O ALTERE
 2. **Escolher a janela** — `inspector_dom` (Elementos e CSS), `inspector_storage` (Armazenamento), `inspector_store` (ações e estados; `state` e `previous` mostram o que mudou), `inspector_sources` (breakpoint, pilha, variáveis), `inspector_performance`, `session_logs` e `session_request` (rede). **Saída:** o que cada janela mostrou.
 3. **Retomar** — tire o app da pausa antes de seguir. **Saída:** app rodando.
 4. **Anotar o achado** — ação do store, chave, id de requisição ou linha da pilha (o código vem de "Achar no código" do agente); com plano ativo, `state.mjs provar`. **Saída:** achado com id.
+## Resposta
+- **Achado:** o que o app tem agora, em uma frase.
+- **Onde:** chave, ação do Store, elemento, requisição ou arquivo:linha.
+- **Prova:** sessão e id. Valor sensível é citado pela chave.
+- **Não verificado:** o que as janelas não mostraram.
 ## Pare e pergunte quando
 - O inspetor não lê a página (`INSPECTOR_UNAVAILABLE`): diga e use as outras janelas.
 - Observar exigiria alterar dados.

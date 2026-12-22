@@ -16,6 +16,8 @@ O Runner já instrui o método das ferramentas (`session_run` com `say`, `device
 1. **Reaproveitar** — `sessions_list` antes de `session_run`: sessão em andamento do mesmo projeto, plataforma e aparelho é usada. **Saída:** id da sessão.
 2. **Fazer** — o pedido, nas palavras da pessoa. **Saída:** passo feito.
 3. **Confirmar** — `device_observe`: a tela pedida está ali. **Saída:** o que a tela mostra.
+## Resposta
+Uma ou duas frases: em que tela o app está, em qual sessão e plataforma, e o que apareceu. Se não deu, o motivo e o que a pessoa pode fazer. Sem listar ferramentas nem passos internos.
 ## Pare e pergunte quando
 - O Runner devolve uma pergunta com opções e não há como decidir sozinho; em fluxo agêntico, decida o que dá para decidir e siga.
 - O passo apaga dados ou cria algo fora do pedido.

@@ -66,5 +66,17 @@
  {
   "pedido": "por que o login não funciona",
   "skill": "investigar"
+ },
+ {
+  "pedido": "valida o card LOJA-123 no runner",
+  "skill": "validar"
+ },
+ {
+  "pedido": "valida este md com o roteiro de teste",
+  "skill": "validar"
+ },
+ {
+  "pedido": "anexa no Jira o resumo da sessao",
+  "skill": "evidencias"
  }
 ]

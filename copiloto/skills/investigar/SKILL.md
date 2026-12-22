@@ -17,6 +17,14 @@ NENHUMA CAUSA SEM REPRODUÇÃO E PROVA DO RUNNER
 3. **Isolar** — `session_logs` com `since` no último id antes do passo suspeito; `session_request` nas requisições com erro. **Saída:** a linha de log ou a requisição que diverge.
 4. **Dizer a causa** — uma frase, achando o código por "Achar no código" do agente e lendo só o que a pista aponta; estado interno pede `depurar`. **Saída:** causa e o que a derrubaria.
 5. **Provar** — a observação que sustenta a causa; com plano ativo, anexe com `state.mjs provar`. **Saída:** prova gravada.
+## Resposta
+Nesta ordem, uma linha cada; o que não houver, diga que não há:
+- **Causa:** uma frase que uma pessoa fora do código entende.
+- **Onde no código:** arquivo:linha, ou por que não foi achado.
+- **Como reproduzir:** os passos, numerados.
+- **Prova:** sessão, captura e id do log ou da requisição.
+- **Não verificado:** plataforma, ambiente ou caso que ficou de fora.
+- **Próximo passo:** um só.
 ## Pare e pergunte quando
 - O defeito não reproduz depois de tentar o relato por inteiro.
 - A causa pede alterar dados ou apagar algo.

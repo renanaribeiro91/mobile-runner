@@ -17,6 +17,10 @@ CADA CRITÉRIO TEM PROVA GRAVADA, OU É DITO NÃO VERIFICADO
 3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_act`, `device_wait`. **Saída:** sessão e passos feitos.
 4. **Provar** — por critério: `state.mjs provar <id> --sessao <id> --tipo captura|log|requisição|store --id <id>` (`session_logs` dá o id do log e da requisição, `session_capture` o caminho do arquivo, `inspector_store` o número da ação). O script confirma no Runner antes de gravar. **Saída:** critério com prova.
 5. **Fechar** — `state.mjs status`; o que falta é dito como não verificado; com tudo provado, `evidencias` e `state.mjs encerrar`. **Saída:** plano encerrado e relato.
+## Resposta
+- **Resultado:** quantos critérios têm prova ("2 de 3 critérios").
+- Tabela Critério, Situação (cumprido, não cumprido, não verificado), Prova.
+- **Não verificado:** cada critério sem prova e o que falta para provar.
 ## Pare e pergunte quando
 - O critério é vago: proponha a versão verificável e pergunte.
 - O Runner não abre depois de `runner_status` e uma nova tentativa (o script de prova não grava).

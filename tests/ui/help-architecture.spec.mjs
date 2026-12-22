@@ -63,5 +63,33 @@ test('Ajuda: a busca filtra os guias, o rodapé vai ao guia seguinte e ao anteri
     await expect(index.getByRole('button', { name: 'Primeiros passos' })).toHaveAttribute('aria-current', 'page');
     await page.locator('.help-markdown').getByRole('link', { name: /Rede e VPN/ }).first().click();
     await expect(index.getByRole('button', { name: 'Rede e VPN' })).toHaveAttribute('aria-current', 'page');
+
+    await index.getByRole('button', { name: 'Exemplos de projetos' }).click();
+    for (let twice = 0; twice < 2; twice++) {
+      await page.locator('.help-markdown').getByRole('link', { name: 'Caso 3', exact: true }).click();
+      await expect(page.getByRole('heading', { name: /^Caso 3:/ })).toBeInViewport();
+      await expect(page.getByRole('heading', { name: 'Exemplos de projetos' })).not.toBeInViewport();
+    }
+    await page.getByRole('button', { name: /^Próximo guia: / }).click();
+    await expect(page.locator('.help-markdown h2').first()).toBeInViewport();
+    await index.getByRole('button', { name: 'Habilidades do Copiloto' }).click();
+    await expect(index.locator('[aria-current]')).toBeInViewport();
+    await page.getByText('Neste guia', { exact: true }).click();
+    await page.locator('.help-topics').getByRole('link', { name: 'O que há na pasta de evidências' }).click();
+    await expect(page.getByRole('heading', { name: 'O que há na pasta de evidências' })).toBeInViewport();
+    await mkdir(shots, { recursive: true });
+    for (const [theme, button] of [['escuro', 'Tema escuro'], ['claro', 'Tema claro']]) {
+      await page.getByRole('button', { name: button }).click();
+      for (const width of [1280, 700]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+        const [layout, article] = await Promise.all(['.help-layout', '.help-article'].map(area => page.locator(area).evaluate(node => node.getBoundingClientRect().width)));
+        if (width === 700) expect(article, 'o guia usa a largura toda da janela estreita').toBeGreaterThan(layout - 2);
+        for (const [part, heading] of [['topo', 'Habilidades do Copiloto'], ['exemplo', /^validar: conferir/]]) {
+          await page.getByRole('article').getByRole('heading', { name: heading }).evaluate(node => node.scrollIntoView({ block: 'start' }));
+          await page.screenshot({ path: path.join(shots, `ajuda-copiloto-${part}-${theme}-${width}.png`) });
+        }
+      }
+    }
   } finally { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); }
 });
