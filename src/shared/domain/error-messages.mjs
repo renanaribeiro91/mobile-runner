@@ -120,9 +120,11 @@ export const errorMessages = {
   PROJECT_PLATFORM_NOT_CONFIGURED: "O arquivo do projeto (.mobile-runner.json) não configura esta plataforma para o ambiente e a variante escolhidos. Escolha outra combinação ou configure-a no arquivo.",
   CORE_EXITED: "O serviço do Runner foi encerrado. Tente novamente ou reinicie o aplicativo.",
   CORE_TIMEOUT: "A operação está demorando mais que o esperado e pode continuar em andamento. Confira o resultado antes de repetir.",
+  IPC_SENDER_REJECTED: "O pedido não veio da janela principal do Runner e foi recusado. Feche o Runner, abra de novo e repita.",
   RERUN_UNAVAILABLE: "Esta sessão não guardou as escolhas para rodar de novo. Inicie outra em Nova sessão.",
   SESSION_START_FAILED: "A sessão parou antes de o app ficar pronto. As linhas anteriores do log mostram em que etapa ela estava.",
   CORE_FAILURE: "Não foi possível concluir a operação. Tente de novo; se continuar, use Salvar logs em Sessões.",
+  RUNNER_IO_FAILURE: "O Runner não conseguiu ler ou concluir a operação. Tente de novo; se continuar, use Salvar logs em Sessões.",
   // Aparelho, emulador e app instalado
   APP_CLOSED_ON_DEVICE: "O app foi fechado no aparelho. A sessão continua ativa: abra o app de novo no aparelho para voltar a ver o console e a rede dele.",
   DEVICE_DISCONNECTED: "O aparelho não está mais conectado a este computador. A sessão continua ativa: reconecte o aparelho, ou ligue o emulador, e abra o app.",

@@ -35,7 +35,17 @@ export function scanSource(source, file) {
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'RunnerError') values(node.arguments?.[0]);
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
       if (node.expression.text === 'requireCondition') values(node.arguments[1]);
-      if (node.expression.text === 'toolFailure') values(node.arguments[0]);
+      if (node.expression.text === 'toolFailure' || node.expression.text === 'ipcError') values(node.arguments[0]);
+    }
+    // Object.assign(new Error(...), { code }) e variações: o código vai na propriedade do erro.
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'Object.assign' &&
+        node.arguments[0] && ts.isNewExpression(node.arguments[0]) && node.arguments[0].expression.getText(tree).endsWith('Error')) {
+      for (const argument of node.arguments.slice(1)) {
+        if (!ts.isObjectLiteralExpression(argument)) continue;
+        for (const property of argument.properties) {
+          if (ts.isPropertyAssignment(property) && property.name.getText(tree) === 'code') values(property.initializer);
+        }
+      }
     }
     // O comando supervisionado guarda o código antes de lançar RunnerError(failure).
     if (file.replaceAll('\\', '/').endsWith('/shared/process/supervised-command.mjs') &&

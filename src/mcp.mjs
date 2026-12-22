@@ -724,7 +724,8 @@ function toolFailure(error) {
   const code = /** @type {any} */ (error)?.code;
   const known = typeof code === 'string' && /^[A-Z][A-Z0-9_]{2,100}$/.test(code) ? code : 'RUNNER_IO_FAILURE';
   if (known === 'AGENT_CONTROL_OFF') return text(agentMessages.AGENT_CONTROL_OFF);
-  const explained = agentMessages[/** @type {keyof typeof agentMessages} */ (known)] ?? /** @type {Record<string, string>} */ (errorMessages)[known];
+  // Without a known cause the detail and where to look next say more than the catalog's sentence.
+  const explained = known === 'RUNNER_IO_FAILURE' ? undefined : agentMessages[/** @type {keyof typeof agentMessages} */ (known)] ?? /** @type {Record<string, string>} */ (errorMessages)[known];
   const detail = String(/** @type {any} */ (error)?.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
   const message = explained ?? `O Runner não conseguiu concluir a operação${detail ? ` (${detail})` : ''}. Confira com runner_status e tente de novo; se repetir, veja a causa em session_summary da sessão.`;
   const reason = typeof /** @type {any} */ (error)?.reason === 'string' ? /** @type {any} */ (error).reason : '';

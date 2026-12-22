@@ -19,7 +19,6 @@ const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOE
 // Frases cujo código chega ao usuário sem passar por RunnerError/requireCondition literal (mapas,
 // tabelas, `reason`, códigos montados). O teste exige que cada um ainda exista no código de produção.
 const INDIRECT_CODES = [
-  'CORE_EXITED', 'CORE_FAILURE', // electron/main.mjs
   'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // infrastructure/deps-cache.mjs
   'DISK_FULL', // domain/save-room.mjs
   'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // application/plan-session.mjs
@@ -33,7 +32,7 @@ const INDIRECT_CODES = [
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
   'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // infrastructure/registry.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
-  'UPDATE_PREPARE_FAILED', 'SCREENSHOT_UNAVAILABLE', // server.mjs
+  'UPDATE_PREPARE_FAILED', // server.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
   'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em infrastructure/native/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
   'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
@@ -42,10 +41,9 @@ const INDIRECT_CODES = [
   'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
   'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em server.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
-  'RECORDING_EMPTY', // código devolvido por server.mjs (recording.save) e electron/web-recorder.mjs quando a gravação termina sem imagens
   'NATIVE_TRUST_REFUSED', // aviso do log em application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs
-  'WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
+  'WEB_COMMAND_DENIED', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
 ];
 
 async function productionSource() {
@@ -100,6 +98,7 @@ test('scanner considera valores de erro, não comentários, condições ou chama
   assert.ok(!result.literals.has('COMMENT_FAKE'));
   assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/shared/process/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
   assert.throws(() => scanSource('new RunnerError(', 'broken.mjs'), /Não foi possível analisar/);
+  assert.deepEqual([...scanSource("throw Object.assign(new Error(), { code: 'ASSIGNED_ERROR' }); throw ipcError(x ?? 'IPC_ERROR'); Object.assign(state, { code: 'STATE_FAKE' });", 'src/example.mjs').thrown].sort(), ['ASSIGNED_ERROR', 'IPC_ERROR']);
 });
 
 test('o scanner enxerga os lançadores (guarda contra um teste que passa sem varrer nada)', async () => {
