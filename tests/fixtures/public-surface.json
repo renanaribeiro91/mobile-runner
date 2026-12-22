@@ -1,0 +1,7656 @@
+{
+ "channels": [
+  "agents.access",
+  "agents.activity",
+  "agents.connect",
+  "agents.disconnect",
+  "agents.grant",
+  "agents.status",
+  "agents.watch",
+  "app.relaunch",
+  "artifact.reveal",
+  "artifact.screenshot",
+  "cache.estimate",
+  "cache.prune",
+  "catalog.add",
+  "catalog.list",
+  "catalog.remove",
+  "contract.read",
+  "contract.save",
+  "copiloto.install",
+  "copiloto.remove",
+  "copiloto.status",
+  "device.act",
+  "device.agentControl",
+  "device.approve",
+  "device.capabilities",
+  "device.closeOutside",
+  "device.location",
+  "device.openOutside",
+  "device.operate",
+  "device.powerOff",
+  "device.restartDevice",
+  "device.startOver",
+  "device.stream",
+  "device.touch",
+  "device.view",
+  "device.viewport",
+  "devices.create",
+  "devices.delete",
+  "devices.list",
+  "devices.models",
+  "devices.watch",
+  "doctor.install",
+  "doctor.run",
+  "files.pick",
+  "files.reveal",
+  "git.branches",
+  "inspector.close",
+  "inspector.open",
+  "inspector.pause",
+  "inspector.performance",
+  "inspector.pick",
+  "inspector.storage",
+  "inspector.store",
+  "install.cancel",
+  "install.check",
+  "install.list",
+  "install.match",
+  "install.remove",
+  "install.run",
+  "logs.query",
+  "prerequisites.catalog",
+  "process.stopPortOwner",
+  "projects.draft",
+  "projects.inspect",
+  "recording.append",
+  "recording.check",
+  "recording.save",
+  "secrets.exportEnv",
+  "secrets.importEnv",
+  "secrets.reveal",
+  "secrets.set",
+  "secrets.status",
+  "session.capture",
+  "session.linkable",
+  "session.list",
+  "session.match",
+  "session.navigate",
+  "session.options",
+  "session.page",
+  "session.plan",
+  "session.record",
+  "session.relink",
+  "session.remove",
+  "session.request",
+  "session.requestSave",
+  "session.rerun",
+  "session.share",
+  "session.start",
+  "session.stop",
+  "session.verify",
+  "settings.get",
+  "settings.set",
+  "update.apply",
+  "update.check",
+  "update.prepare"
+ ],
+ "windowSchemas": {
+  "agents.access": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "agents.activity": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "agents.connect": {
+   "type": "object",
+   "required": [
+    "agent"
+   ],
+   "properties": {
+    "agent": {
+     "enum": [
+      "claude"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "agents.disconnect": {
+   "type": "object",
+   "required": [
+    "agent"
+   ],
+   "properties": {
+    "agent": {
+     "enum": [
+      "claude"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "agents.grant": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "enum": [
+      "developer-tools",
+      "screen-recording"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "agents.status": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "agents.watch": {
+   "type": "object",
+   "required": [
+    "on"
+   ],
+   "properties": {
+    "on": {
+     "type": "boolean"
+    },
+    "platforms": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "app.relaunch": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "artifact.reveal": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "artifact.screenshot": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "cache.estimate": {
+   "type": "object",
+   "required": [
+    "groups"
+   ],
+   "properties": {
+    "groups": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "sessions",
+       "artifacts",
+       "dependencies",
+       "installerCaches",
+       "gitCache",
+       "nodeRuntimes",
+       "androidSdk",
+       "androidEmulator",
+       "jdks",
+       "iosTools",
+       "oldVersions",
+       "sessionRecords",
+       "evidence",
+       "workingCopies"
+      ]
+     },
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false
+  },
+  "cache.prune": {
+   "type": "object",
+   "required": [
+    "groups"
+   ],
+   "properties": {
+    "groups": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "sessions",
+       "artifacts",
+       "dependencies",
+       "installerCaches",
+       "gitCache",
+       "nodeRuntimes",
+       "androidSdk",
+       "androidEmulator",
+       "jdks",
+       "iosTools",
+       "oldVersions",
+       "sessionRecords",
+       "evidence",
+       "workingCopies"
+      ]
+     },
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false
+  },
+  "catalog.add": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "app": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    }
+   },
+   "additionalProperties": false
+  },
+  "catalog.list": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "catalog.remove": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    }
+   },
+   "additionalProperties": false
+  },
+  "contract.read": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "platformsOnly": {
+     "type": "boolean"
+    }
+   }
+  },
+  "contract.save": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "sourceMode",
+    "contract"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "contract": {
+     "type": "object"
+    }
+   },
+   "oneOf": [
+    {
+     "not": {
+      "required": [
+       "ref"
+      ]
+     },
+     "properties": {
+      "sourceMode": {
+       "const": "local"
+      }
+     }
+    },
+    {
+     "required": [
+      "sourceMode",
+      "ref"
+     ],
+     "properties": {
+      "sourceMode": {
+       "const": "ref"
+      }
+     }
+    }
+   ]
+  },
+  "copiloto.install": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "copiloto.remove": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "copiloto.status": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "device.act": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "tap",
+      "long_press",
+      "type",
+      "clear",
+      "scroll",
+      "swipe",
+      "drag",
+      "press",
+      "navigate"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "pattern": "^e[0-9]{1,9}$"
+    },
+    "at": {
+     "type": "object",
+     "required": [
+      "x",
+      "y"
+     ],
+     "properties": {
+      "x": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 20000
+      },
+      "y": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 20000
+      }
+     },
+     "additionalProperties": false
+    },
+    "obs": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "direction": {
+     "enum": [
+      "up",
+      "down",
+      "left",
+      "right"
+     ]
+    },
+    "amount": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "to": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
+      },
+      {
+       "type": "object",
+       "required": [
+        "x",
+        "y"
+       ],
+       "properties": {
+        "x": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 20000
+        },
+        "y": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 20000
+        }
+       },
+       "additionalProperties": false
+      }
+     ]
+    },
+    "key": {
+     "enum": [
+      "home",
+      "back",
+      "apps",
+      "enter",
+      "delete",
+      "tab",
+      "escape",
+      "forward",
+      "reload"
+     ]
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2048
+    },
+    "durationMs": {
+     "type": "integer",
+     "minimum": 50,
+     "maximum": 5000
+    },
+    "path": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 64,
+     "items": {
+      "type": "object",
+      "required": [
+       "x",
+       "y",
+       "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "x": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+       },
+       "y": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+       },
+       "t": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5000
+       }
+      }
+     }
+    },
+    "until": {
+     "type": "object",
+     "required": [
+      "text"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      }
+     }
+    },
+    "maxScrolls": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "confirm": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "check": {
+     "type": "boolean"
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    }
+   }
+  },
+  "device.agentControl": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "enabled": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.approve": {
+   "type": "object",
+   "required": [
+    "id",
+    "allow"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "allow": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.capabilities": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "window": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.closeOutside": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "restart": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.location": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.observe": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "scope": {
+     "enum": [
+      "viewport",
+      "all"
+     ]
+    },
+    "root": {
+     "type": "string",
+     "pattern": "^e[0-9]{1,9}$"
+    },
+    "query": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "role": {
+       "type": "string",
+       "maxLength": 40
+      }
+     }
+    },
+    "source": {
+     "type": "array",
+     "maxItems": 3,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "native",
+       "web",
+       "ocr"
+      ]
+     }
+    },
+    "format": {
+     "enum": [
+      "text",
+      "json"
+     ]
+    },
+    "maxNodes": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "screenshot": {
+     "type": "boolean"
+    }
+   }
+  },
+  "device.openOutside": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "restart": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.operate": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "kind",
+    "op"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "kind": {
+     "enum": [
+      "app",
+      "location",
+      "permissions",
+      "network",
+      "environment",
+      "system"
+     ]
+    },
+    "op": {
+     "type": "string",
+     "pattern": "^[a-z_]{2,20}$"
+    },
+    "params": {
+     "type": "object"
+    },
+    "confirm": {
+     "type": "string",
+     "maxLength": 100
+    }
+   }
+  },
+  "device.powerOff": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.restartDevice": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.startOver": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.stream": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "start",
+      "stop"
+     ]
+    },
+    "retry": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.touch": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "phase",
+    "x",
+    "y"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "phase": {
+     "enum": [
+      "down",
+      "move",
+      "up",
+      "cancel"
+     ]
+    },
+    "x": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 20000
+    },
+    "y": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 20000
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.view": {
+   "type": "object",
+   "required": [
+    "platform",
+    "device",
+    "action"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "action": {
+     "const": "screenshot"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.viewport": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "reset": {
+     "type": "boolean"
+    },
+    "window": {
+     "enum": [
+      "maximize",
+      "restore"
+     ]
+    },
+    "params": {
+     "type": "object"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.wait": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "for"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "for": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "text": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "ref": {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
+      },
+      "role": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      },
+      "idle": {
+       "type": "boolean"
+      },
+      "url": {
+       "type": "string",
+       "maxLength": 2048
+      }
+     }
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60000
+    },
+    "intervalMs": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 5000
+    }
+   }
+  },
+  "devices.boot": {
+   "type": "object",
+   "required": [
+    "platform",
+    "device"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.create": {
+   "type": "object",
+   "required": [
+    "platform",
+    "model",
+    "system"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "model": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._;() -]{1,128}$"
+    },
+    "system": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._;() -]{1,128}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.delete": {
+   "type": "object",
+   "required": [
+    "platform",
+    "device"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.list": {
+   "type": "object",
+   "required": [
+    "platform"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.models": {
+   "type": "object",
+   "required": [
+    "platform"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.watch": {
+   "type": "object",
+   "required": [
+    "on"
+   ],
+   "properties": {
+    "on": {
+     "type": "boolean"
+    },
+    "platforms": {
+     "type": "array",
+     "maxItems": 2,
+     "items": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "doctor.install": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "enum": [
+      "node",
+      "jdk",
+      "android-sdk",
+      "android-cmdline-tools",
+      "android-emulator",
+      "cocoapods",
+      "ios-simulator-runtime",
+      "git"
+     ]
+    },
+    "version": {
+     "type": "string",
+     "pattern": "^[0-9]+(\\.[0-9]+\\.[0-9]+)?$",
+     "maxLength": 30
+    },
+    "action": {
+     "enum": [
+      "start",
+      "cancel"
+     ]
+    },
+    "wait": {
+     "type": "boolean"
+    },
+    "acceptLicenses": {
+     "type": "boolean"
+    },
+    "apiLevel": {
+     "type": "integer",
+     "minimum": 21,
+     "maximum": 99
+    },
+    "buildTools": {
+     "type": "string",
+     "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-rc[0-9]+)?$",
+     "maxLength": 20
+    }
+   },
+   "additionalProperties": false,
+   "not": {
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "enum": [
+       "android-sdk",
+       "android-emulator"
+      ]
+     }
+    },
+    "not": {
+     "anyOf": [
+      {
+       "required": [
+        "acceptLicenses"
+       ],
+       "properties": {
+        "acceptLicenses": {
+         "const": true
+        }
+       }
+      },
+      {
+       "required": [
+        "action"
+       ],
+       "properties": {
+        "action": {
+         "const": "cancel"
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "doctor.run": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "files.pick": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "file",
+      "directory"
+     ]
+    },
+    "extensions": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 4,
+     "items": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{1,8}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "files.reveal": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   },
+   "additionalProperties": false
+  },
+  "git.branches": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "find": {
+     "type": "string",
+     "pattern": "^[a-fA-F0-9]{7,64}$"
+    },
+    "resolve": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    }
+   }
+  },
+  "inspector.close": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "inspector.open": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "inspector.pause": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "paused"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "paused": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "inspector.performance": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "gc": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "inspector.pick": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "hover",
+      "select",
+      "stop"
+     ]
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 20000
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 20000
+    }
+   },
+   "additionalProperties": false
+  },
+  "inspector.storage": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "kind"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "kind": {
+     "enum": [
+      "local",
+      "session",
+      "cookies",
+      "indexeddb",
+      "sqlite"
+     ]
+    },
+    "action": {
+     "enum": [
+      "databases",
+      "schema",
+      "query",
+      "get",
+      "set",
+      "remove"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1000
+    },
+    "value": {
+     "type": "string",
+     "maxLength": 5000000
+    },
+    "database": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "table": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "sql": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4000
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 500
+    },
+    "offset": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "inspector.store": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "since": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "state": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "previous": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "additionalProperties": false
+  },
+  "install.cancel": {
+   "type": "object",
+   "required": [
+    "operationId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "operationId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "install.check": {
+   "type": "object",
+   "required": [
+    "path",
+    "device"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "install.list": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "operationId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "install.match": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": "object",
+     "required": [
+      "repositoryId",
+      "stage",
+      "platform",
+      "variant"
+     ],
+     "properties": {
+      "repositoryId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "stage": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,30}$"
+      },
+      "platform": {
+       "enum": [
+        "web",
+        "android",
+        "ios"
+       ]
+      },
+      "variant": {
+       "type": "string",
+       "maxLength": 128
+      },
+      "sourceMode": {
+       "enum": [
+        "local",
+        "ref"
+       ]
+      },
+      "ref": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 180,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+      },
+      "branchSide": {
+       "enum": [
+        "local",
+        "remote"
+       ]
+      },
+      "device": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+      },
+      "androidUser": {
+       "type": "string",
+       "pattern": "^(work|personal|[0-9]{1,5})$"
+      },
+      "fresh": {
+       "type": "boolean"
+      },
+      "links": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 16,
+       "uniqueItems": true,
+       "items": {
+        "type": "object",
+        "required": [
+         "repositoryId",
+         "sourceMode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+         },
+         "sourceMode": {
+          "enum": [
+           "local",
+           "ref"
+          ]
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+         }
+        },
+        "oneOf": [
+         {
+          "not": {
+           "required": [
+            "ref"
+           ]
+          },
+          "properties": {
+           "sourceMode": {
+            "const": "local"
+           }
+          }
+         },
+         {
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "sourceMode": {
+            "const": "ref"
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "oneOf": [
+      {
+       "not": {
+        "required": [
+         "ref"
+        ]
+       },
+       "properties": {
+        "sourceMode": {
+         "const": "local"
+        }
+       }
+      },
+      {
+       "required": [
+        "sourceMode",
+        "ref"
+       ],
+       "properties": {
+        "sourceMode": {
+         "const": "ref"
+        }
+       }
+      }
+     ],
+     "additionalProperties": false
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "androidUser": {
+     "type": "string",
+     "pattern": "^(work|personal|[0-9]{1,5})$"
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "intent"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "path"
+        ]
+       },
+       {
+        "required": [
+         "device"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "path",
+      "device"
+     ],
+     "not": {
+      "required": [
+       "intent"
+      ]
+     }
+    }
+   ]
+  },
+  "install.remove": {
+   "type": "object",
+   "required": [
+    "operationIds"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "operationIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+     },
+     "minItems": 1,
+     "maxItems": 100,
+     "uniqueItems": true
+    }
+   }
+  },
+  "install.run": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": "object",
+     "required": [
+      "repositoryId",
+      "stage",
+      "platform",
+      "variant"
+     ],
+     "properties": {
+      "repositoryId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "stage": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,30}$"
+      },
+      "platform": {
+       "enum": [
+        "web",
+        "android",
+        "ios"
+       ]
+      },
+      "variant": {
+       "type": "string",
+       "maxLength": 128
+      },
+      "sourceMode": {
+       "enum": [
+        "local",
+        "ref"
+       ]
+      },
+      "ref": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 180,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+      },
+      "branchSide": {
+       "enum": [
+        "local",
+        "remote"
+       ]
+      },
+      "device": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+      },
+      "androidUser": {
+       "type": "string",
+       "pattern": "^(work|personal|[0-9]{1,5})$"
+      },
+      "fresh": {
+       "type": "boolean"
+      },
+      "links": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 16,
+       "uniqueItems": true,
+       "items": {
+        "type": "object",
+        "required": [
+         "repositoryId",
+         "sourceMode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+         },
+         "sourceMode": {
+          "enum": [
+           "local",
+           "ref"
+          ]
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+         }
+        },
+        "oneOf": [
+         {
+          "not": {
+           "required": [
+            "ref"
+           ]
+          },
+          "properties": {
+           "sourceMode": {
+            "const": "local"
+           }
+          }
+         },
+         {
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "sourceMode": {
+            "const": "ref"
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "oneOf": [
+      {
+       "not": {
+        "required": [
+         "ref"
+        ]
+       },
+       "properties": {
+        "sourceMode": {
+         "const": "local"
+        }
+       }
+      },
+      {
+       "required": [
+        "sourceMode",
+        "ref"
+       ],
+       "properties": {
+        "sourceMode": {
+         "const": "ref"
+        }
+       }
+      }
+     ],
+     "additionalProperties": false
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "androidUser": {
+     "type": "string",
+     "pattern": "^(work|personal|[0-9]{1,5})$"
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "intent"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "path"
+        ]
+       },
+       {
+        "required": [
+         "device"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "path",
+      "device"
+     ],
+     "not": {
+      "required": [
+       "intent"
+      ]
+     }
+    }
+   ]
+  },
+  "logs.query": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "channel": {
+     "enum": [
+      "runner",
+      "build",
+      "console",
+      "http",
+      "analytics",
+      "android",
+      "ios",
+      "activity"
+     ]
+    },
+    "channels": {
+     "type": "array",
+     "maxItems": 8,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "runner",
+       "build",
+       "console",
+       "http",
+       "analytics",
+       "android",
+       "ios",
+       "activity"
+      ]
+     }
+    },
+    "severity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "minSeverity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "search": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "since": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "until": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "method": {
+     "enum": [
+      "GET",
+      "POST",
+      "PUT",
+      "DELETE",
+      "PATCH",
+      "HEAD",
+      "OPTIONS",
+      "OTHER"
+     ]
+    },
+    "host": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 253
+    },
+    "statusMin": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "statusMax": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "failed": {
+     "type": "boolean"
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    }
+   },
+   "additionalProperties": false
+  },
+  "logs.summary": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "channel": {
+     "enum": [
+      "runner",
+      "build",
+      "console",
+      "http",
+      "analytics",
+      "android",
+      "ios",
+      "activity"
+     ]
+    },
+    "channels": {
+     "type": "array",
+     "maxItems": 8,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "runner",
+       "build",
+       "console",
+       "http",
+       "analytics",
+       "android",
+       "ios",
+       "activity"
+      ]
+     }
+    },
+    "severity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "minSeverity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "search": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "since": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "until": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "method": {
+     "enum": [
+      "GET",
+      "POST",
+      "PUT",
+      "DELETE",
+      "PATCH",
+      "HEAD",
+      "OPTIONS",
+      "OTHER"
+     ]
+    },
+    "host": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 253
+    },
+    "statusMin": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "statusMax": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "failed": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "prerequisites.catalog": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "process.stopPortOwner": {
+   "type": "object",
+   "required": [
+    "port",
+    "pid"
+   ],
+   "properties": {
+    "port": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "pid": {
+     "type": "integer",
+     "minimum": 2
+    }
+   },
+   "additionalProperties": false
+  },
+  "projects.draft": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "app": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    }
+   },
+   "additionalProperties": false
+  },
+  "projects.inspect": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200,
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "recording.append": "function",
+  "recording.check": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "recording.save": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "id",
+    "extension"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "extension": {
+     "enum": [
+      "mp4",
+      "webm",
+      "png",
+      "md"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "maxLength": 160
+    }
+   },
+   "additionalProperties": false
+  },
+  "secrets.exportEnv": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "stage",
+    "sourceMode"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "stage": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,30}$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    }
+   }
+  },
+  "secrets.importEnv": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "stage",
+    "sourceMode",
+    "path"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "stage": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,30}$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "secrets.reveal": {
+   "type": "object",
+   "required": [
+    "scope",
+    "key"
+   ],
+   "properties": {
+    "scope": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "key": {
+     "type": "string",
+     "maxLength": 128
+    }
+   },
+   "additionalProperties": false
+  },
+  "secrets.set": {
+   "type": "object",
+   "required": [
+    "scope",
+    "key",
+    "value"
+   ],
+   "properties": {
+    "scope": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "key": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "value": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 65536
+    }
+   },
+   "additionalProperties": false
+  },
+  "secrets.status": {
+   "oneOf": [
+    {
+     "type": "object",
+     "required": [
+      "scope"
+     ],
+     "properties": {
+      "scope": {
+       "type": "string",
+       "maxLength": 128
+      }
+     },
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "required": [
+      "repositoryId",
+      "stage",
+      "platform",
+      "variant"
+     ],
+     "properties": {
+      "repositoryId": {
+       "type": "string",
+       "maxLength": 128
+      },
+      "stage": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,30}$"
+      },
+      "platform": {
+       "enum": [
+        "web",
+        "android",
+        "ios"
+       ]
+      },
+      "variant": {
+       "type": "string",
+       "maxLength": 128
+      }
+     },
+     "additionalProperties": false
+    }
+   ]
+  },
+  "session.capture": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.linkable": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    }
+   }
+  },
+  "session.list": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "session.match": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "stage",
+    "platform",
+    "variant"
+   ],
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "stage": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,30}$"
+    },
+    "platform": {
+     "enum": [
+      "web",
+      "android",
+      "ios"
+     ]
+    },
+    "variant": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "branchSide": {
+     "enum": [
+      "local",
+      "remote"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "androidUser": {
+     "type": "string",
+     "pattern": "^(work|personal|[0-9]{1,5})$"
+    },
+    "fresh": {
+     "type": "boolean"
+    },
+    "links": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "uniqueItems": true,
+     "items": {
+      "type": "object",
+      "required": [
+       "repositoryId",
+       "sourceMode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "repositoryId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+       },
+       "sourceMode": {
+        "enum": [
+         "local",
+         "ref"
+        ]
+       },
+       "ref": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 180,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+       }
+      },
+      "oneOf": [
+       {
+        "not": {
+         "required": [
+          "ref"
+         ]
+        },
+        "properties": {
+         "sourceMode": {
+          "const": "local"
+         }
+        }
+       },
+       {
+        "required": [
+         "ref"
+        ],
+        "properties": {
+         "sourceMode": {
+          "const": "ref"
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "oneOf": [
+    {
+     "not": {
+      "required": [
+       "ref"
+      ]
+     },
+     "properties": {
+      "sourceMode": {
+       "const": "local"
+      }
+     }
+    },
+    {
+     "required": [
+      "sourceMode",
+      "ref"
+     ],
+     "properties": {
+      "sourceMode": {
+       "const": "ref"
+      }
+     }
+    }
+   ],
+   "additionalProperties": false
+  },
+  "session.navigate": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "back",
+      "forward",
+      "reload",
+      "go"
+     ]
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2048
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.options": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    }
+   }
+  },
+  "session.page": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.plan": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "stage",
+    "platform",
+    "variant"
+   ],
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "stage": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9-]{0,30}$"
+    },
+    "platform": {
+     "enum": [
+      "web",
+      "android",
+      "ios"
+     ]
+    },
+    "variant": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "branchSide": {
+     "enum": [
+      "local",
+      "remote"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "androidUser": {
+     "type": "string",
+     "pattern": "^(work|personal|[0-9]{1,5})$"
+    },
+    "fresh": {
+     "type": "boolean"
+    },
+    "links": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 16,
+     "uniqueItems": true,
+     "items": {
+      "type": "object",
+      "required": [
+       "repositoryId",
+       "sourceMode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "repositoryId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+       },
+       "sourceMode": {
+        "enum": [
+         "local",
+         "ref"
+        ]
+       },
+       "ref": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 180,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+       }
+      },
+      "oneOf": [
+       {
+        "not": {
+         "required": [
+          "ref"
+         ]
+        },
+        "properties": {
+         "sourceMode": {
+          "const": "local"
+         }
+        }
+       },
+       {
+        "required": [
+         "ref"
+        ],
+        "properties": {
+         "sourceMode": {
+          "const": "ref"
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "oneOf": [
+    {
+     "not": {
+      "required": [
+       "ref"
+      ]
+     },
+     "properties": {
+      "sourceMode": {
+       "const": "local"
+      }
+     }
+    },
+    {
+     "required": [
+      "sourceMode",
+      "ref"
+     ],
+     "properties": {
+      "sourceMode": {
+       "const": "ref"
+      }
+     }
+    }
+   ],
+   "additionalProperties": false
+  },
+  "session.record": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "start",
+      "stop"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.relink": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "repositoryId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "source": {
+     "enum": [
+      "local",
+      "published"
+     ]
+    },
+    "reason": {
+     "enum": [
+      "stopped-by-you"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.remove": {
+   "type": "object",
+   "required": [
+    "sessionIds"
+   ],
+   "properties": {
+    "sessionIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+     },
+     "minItems": 1,
+     "maxItems": 1000,
+     "uniqueItems": true
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.request": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "id"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-z]{9}-[0-9a-z]{1,4}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.requestSave": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "id",
+    "part"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-z]{9}-[0-9a-z]{1,4}$"
+    },
+    "part": {
+     "enum": [
+      "request",
+      "response"
+     ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.rerun": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.share": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "enabled"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "enabled": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.start": {
+   "type": "object",
+   "required": [
+    "intent",
+    "planDigest"
+   ],
+   "properties": {
+    "intent": {
+     "type": "object",
+     "required": [
+      "repositoryId",
+      "stage",
+      "platform",
+      "variant"
+     ],
+     "properties": {
+      "repositoryId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "stage": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,30}$"
+      },
+      "platform": {
+       "enum": [
+        "web",
+        "android",
+        "ios"
+       ]
+      },
+      "variant": {
+       "type": "string",
+       "maxLength": 128
+      },
+      "sourceMode": {
+       "enum": [
+        "local",
+        "ref"
+       ]
+      },
+      "ref": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 180,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+      },
+      "branchSide": {
+       "enum": [
+        "local",
+        "remote"
+       ]
+      },
+      "device": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+      },
+      "androidUser": {
+       "type": "string",
+       "pattern": "^(work|personal|[0-9]{1,5})$"
+      },
+      "fresh": {
+       "type": "boolean"
+      },
+      "links": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 16,
+       "uniqueItems": true,
+       "items": {
+        "type": "object",
+        "required": [
+         "repositoryId",
+         "sourceMode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+         },
+         "sourceMode": {
+          "enum": [
+           "local",
+           "ref"
+          ]
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+         }
+        },
+        "oneOf": [
+         {
+          "not": {
+           "required": [
+            "ref"
+           ]
+          },
+          "properties": {
+           "sourceMode": {
+            "const": "local"
+           }
+          }
+         },
+         {
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "sourceMode": {
+            "const": "ref"
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "oneOf": [
+      {
+       "not": {
+        "required": [
+         "ref"
+        ]
+       },
+       "properties": {
+        "sourceMode": {
+         "const": "local"
+        }
+       }
+      },
+      {
+       "required": [
+        "sourceMode",
+        "ref"
+       ],
+       "properties": {
+        "sourceMode": {
+         "const": "ref"
+        }
+       }
+      }
+     ],
+     "additionalProperties": false
+    },
+    "planDigest": {
+     "type": "string",
+     "pattern": "^[a-f0-9]{64}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.stop": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "alsoStop": {
+     "type": "array",
+     "maxItems": 16,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.verify": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "settings.get": {
+   "type": "object",
+   "properties": {
+    "signingTeams": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "settings.set": {
+   "type": "object",
+   "properties": {
+    "registryUrl": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "maxLength": 2048
+    },
+    "remoteHostAllowlist": {
+     "type": "array",
+     "maxItems": 256,
+     "items": {
+      "type": "string",
+      "maxLength": 253
+     }
+    },
+    "logMaxBytes": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "iosSigningTeam": {
+     "type": [
+      "string",
+      "null"
+     ],
+     "pattern": "^[A-Z0-9]{10}$"
+    },
+    "agentControlAll": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "update.apply": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "update.check": {
+   "type": "object",
+   "additionalProperties": false
+  },
+  "update.prepare": {
+   "type": "object",
+   "required": [
+    "version"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}$"
+    }
+   }
+  }
+ },
+ "agentSchemas": {
+  "agents.profile": {
+   "type": "object",
+   "required": [
+    "configDir"
+   ],
+   "properties": {
+    "configDir": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   },
+   "additionalProperties": false
+  },
+  "cache.prune": {
+   "type": "object",
+   "required": [
+    "groups"
+   ],
+   "properties": {
+    "groups": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "sessions",
+       "artifacts",
+       "dependencies",
+       "installerCaches",
+       "gitCache",
+       "nodeRuntimes",
+       "androidSdk",
+       "androidEmulator",
+       "jdks",
+       "iosTools",
+       "oldVersions",
+       "sessionRecords",
+       "evidence",
+       "workingCopies"
+      ]
+     },
+     "uniqueItems": true,
+     "minItems": 1
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "catalog.remove": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "contract.save": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "sourceMode",
+    "contract"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "sourceMode": {
+     "enum": [
+      "local",
+      "ref"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 180,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+    },
+    "contract": {
+     "type": "object"
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "oneOf": [
+    {
+     "not": {
+      "required": [
+       "ref"
+      ]
+     },
+     "properties": {
+      "sourceMode": {
+       "const": "local"
+      }
+     }
+    },
+    {
+     "required": [
+      "sourceMode",
+      "ref"
+     ],
+     "properties": {
+      "sourceMode": {
+       "const": "ref"
+      }
+     }
+    }
+   ]
+  },
+  "device.startOver": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.view": {
+   "type": "object",
+   "required": [
+    "platform",
+    "device",
+    "action"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "action": {
+     "const": "screenshot"
+    }
+   },
+   "additionalProperties": false
+  },
+  "doctor.install": {
+   "type": "object",
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "enum": [
+      "node",
+      "jdk",
+      "android-sdk",
+      "android-cmdline-tools",
+      "android-emulator",
+      "cocoapods",
+      "ios-simulator-runtime",
+      "git"
+     ]
+    },
+    "version": {
+     "type": "string",
+     "pattern": "^[0-9]+(\\.[0-9]+\\.[0-9]+)?$",
+     "maxLength": 30
+    },
+    "action": {
+     "enum": [
+      "start",
+      "cancel"
+     ]
+    },
+    "wait": {
+     "type": "boolean"
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   }
+  },
+  "inspector.dom": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "selector"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "selector": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    },
+    "properties": {
+     "type": "array",
+     "maxItems": 40,
+     "items": {
+      "type": "string",
+      "pattern": "^-{0,2}[a-z][a-z0-9-]{1,60}$"
+     }
+    },
+    "limit": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 50
+    },
+    "component": {
+     "type": "boolean"
+    }
+   }
+  },
+  "inspector.sources": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "scripts",
+      "source",
+      "breakpoint_set",
+      "breakpoint_remove",
+      "pause",
+      "resume",
+      "step_over",
+      "step_into",
+      "step_out",
+      "evaluate"
+     ]
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 500
+    },
+    "scriptId": {
+     "type": "string",
+     "maxLength": 50
+    },
+    "line": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10000000
+    },
+    "condition": {
+     "type": "string",
+     "maxLength": 1000
+    },
+    "breakpointId": {
+     "type": "string",
+     "maxLength": 300
+    },
+    "expression": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 5000
+    }
+   }
+  },
+  "install.run": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "intent": {
+     "type": "object",
+     "required": [
+      "repositoryId",
+      "stage",
+      "platform",
+      "variant"
+     ],
+     "properties": {
+      "repositoryId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+      },
+      "stage": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,30}$"
+      },
+      "platform": {
+       "enum": [
+        "web",
+        "android",
+        "ios"
+       ]
+      },
+      "variant": {
+       "type": "string",
+       "maxLength": 128
+      },
+      "sourceMode": {
+       "enum": [
+        "local",
+        "ref"
+       ]
+      },
+      "ref": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 180,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+      },
+      "branchSide": {
+       "enum": [
+        "local",
+        "remote"
+       ]
+      },
+      "device": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+      },
+      "androidUser": {
+       "type": "string",
+       "pattern": "^(work|personal|[0-9]{1,5})$"
+      },
+      "fresh": {
+       "type": "boolean"
+      },
+      "links": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 16,
+       "uniqueItems": true,
+       "items": {
+        "type": "object",
+        "required": [
+         "repositoryId",
+         "sourceMode"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "repositoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+         },
+         "sourceMode": {
+          "enum": [
+           "local",
+           "ref"
+          ]
+         },
+         "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*$"
+         }
+        },
+        "oneOf": [
+         {
+          "not": {
+           "required": [
+            "ref"
+           ]
+          },
+          "properties": {
+           "sourceMode": {
+            "const": "local"
+           }
+          }
+         },
+         {
+          "required": [
+           "ref"
+          ],
+          "properties": {
+           "sourceMode": {
+            "const": "ref"
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     "oneOf": [
+      {
+       "not": {
+        "required": [
+         "ref"
+        ]
+       },
+       "properties": {
+        "sourceMode": {
+         "const": "local"
+        }
+       }
+      },
+      {
+       "required": [
+        "sourceMode",
+        "ref"
+       ],
+       "properties": {
+        "sourceMode": {
+         "const": "ref"
+        }
+       }
+      }
+     ],
+     "additionalProperties": false
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "androidUser": {
+     "type": "string",
+     "pattern": "^(work|personal|[0-9]{1,5})$"
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "intent"
+     ],
+     "not": {
+      "anyOf": [
+       {
+        "required": [
+         "path"
+        ]
+       },
+       {
+        "required": [
+         "device"
+        ]
+       },
+       {
+        "required": [
+         "confirm"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "required": [
+      "path",
+      "device"
+     ],
+     "not": {
+      "required": [
+       "intent"
+      ]
+     }
+    }
+   ]
+  },
+  "process.stopPortOwner": {
+   "type": "object",
+   "required": [
+    "port"
+   ],
+   "properties": {
+    "port": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.remove": {
+   "type": "object",
+   "required": [
+    "sessionIds"
+   ],
+   "properties": {
+    "sessionIds": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+     },
+     "minItems": 1,
+     "maxItems": 1000,
+     "uniqueItems": true
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "session.share": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "enabled"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "enabled": {
+     "type": "boolean"
+    },
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "update.apply": {
+   "type": "object",
+   "properties": {
+    "confirm": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "update.status": {
+   "type": "object",
+   "additionalProperties": false
+  }
+ },
+ "controlSchemas": {
+  "device.act": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "enum": [
+      "tap",
+      "long_press",
+      "type",
+      "clear",
+      "scroll",
+      "swipe",
+      "drag",
+      "press",
+      "navigate"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "pattern": "^e[0-9]{1,9}$"
+    },
+    "at": {
+     "type": "object",
+     "required": [
+      "x",
+      "y"
+     ],
+     "properties": {
+      "x": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 20000
+      },
+      "y": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 20000
+      }
+     },
+     "additionalProperties": false
+    },
+    "obs": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "direction": {
+     "enum": [
+      "up",
+      "down",
+      "left",
+      "right"
+     ]
+    },
+    "amount": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "to": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
+      },
+      {
+       "type": "object",
+       "required": [
+        "x",
+        "y"
+       ],
+       "properties": {
+        "x": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 20000
+        },
+        "y": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 20000
+        }
+       },
+       "additionalProperties": false
+      }
+     ]
+    },
+    "key": {
+     "enum": [
+      "home",
+      "back",
+      "apps",
+      "enter",
+      "delete",
+      "tab",
+      "escape",
+      "forward",
+      "reload"
+     ]
+    },
+    "url": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2048
+    },
+    "durationMs": {
+     "type": "integer",
+     "minimum": 50,
+     "maximum": 5000
+    },
+    "path": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 64,
+     "items": {
+      "type": "object",
+      "required": [
+       "x",
+       "y",
+       "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "x": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+       },
+       "y": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20000
+       },
+       "t": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 5000
+       }
+      }
+     }
+    },
+    "until": {
+     "type": "object",
+     "required": [
+      "text"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      }
+     }
+    },
+    "maxScrolls": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "confirm": {
+     "type": "string",
+     "maxLength": 100
+    },
+    "check": {
+     "type": "boolean"
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    }
+   }
+  },
+  "device.capabilities": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "open": {
+     "type": "boolean"
+    },
+    "retry": {
+     "type": "boolean"
+    },
+    "window": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "device.observe": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "scope": {
+     "enum": [
+      "viewport",
+      "all"
+     ]
+    },
+    "root": {
+     "type": "string",
+     "pattern": "^e[0-9]{1,9}$"
+    },
+    "query": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "role": {
+       "type": "string",
+       "maxLength": 40
+      }
+     }
+    },
+    "source": {
+     "type": "array",
+     "maxItems": 3,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "native",
+       "web",
+       "ocr"
+      ]
+     }
+    },
+    "format": {
+     "enum": [
+      "text",
+      "json"
+     ]
+    },
+    "maxNodes": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000
+    },
+    "screenshot": {
+     "type": "boolean"
+    }
+   }
+  },
+  "device.operate": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "kind",
+    "op"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "kind": {
+     "enum": [
+      "app",
+      "location",
+      "permissions",
+      "network",
+      "environment",
+      "system"
+     ]
+    },
+    "op": {
+     "type": "string",
+     "pattern": "^[a-z_]{2,20}$"
+    },
+    "params": {
+     "type": "object"
+    },
+    "confirm": {
+     "type": "string",
+     "maxLength": 100
+    }
+   }
+  },
+  "device.wait": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "for"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "for": {
+     "type": "object",
+     "additionalProperties": false,
+     "minProperties": 1,
+     "properties": {
+      "text": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "ref": {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
+      },
+      "role": {
+       "type": "string",
+       "maxLength": 40
+      },
+      "name": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      },
+      "idle": {
+       "type": "boolean"
+      },
+      "url": {
+       "type": "string",
+       "maxLength": 2048
+      }
+     }
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60000
+    },
+    "intervalMs": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 5000
+    }
+   }
+  },
+  "devices.boot": {
+   "type": "object",
+   "required": [
+    "platform",
+    "device"
+   ],
+   "properties": {
+    "platform": {
+     "enum": [
+      "android",
+      "ios"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    }
+   },
+   "additionalProperties": false
+  },
+  "logs.summary": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "channel": {
+     "enum": [
+      "runner",
+      "build",
+      "console",
+      "http",
+      "analytics",
+      "android",
+      "ios",
+      "activity"
+     ]
+    },
+    "channels": {
+     "type": "array",
+     "maxItems": 8,
+     "uniqueItems": true,
+     "items": {
+      "enum": [
+       "runner",
+       "build",
+       "console",
+       "http",
+       "analytics",
+       "android",
+       "ios",
+       "activity"
+      ]
+     }
+    },
+    "severity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "minSeverity": {
+     "enum": [
+      "trace",
+      "debug",
+      "info",
+      "warn",
+      "error",
+      "fatal"
+     ]
+    },
+    "search": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "since": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "until": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 40
+    },
+    "method": {
+     "enum": [
+      "GET",
+      "POST",
+      "PUT",
+      "DELETE",
+      "PATCH",
+      "HEAD",
+      "OPTIONS",
+      "OTHER"
+     ]
+    },
+    "host": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 253
+    },
+    "statusMin": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "statusMax": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599
+    },
+    "failed": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "callTimeouts": {
+  "agents.access": 300000,
+  "agents.activity": 300000,
+  "agents.connect": 300000,
+  "agents.disconnect": 300000,
+  "agents.grant": 300000,
+  "agents.status": 300000,
+  "agents.watch": 300000,
+  "app.relaunch": 300000,
+  "artifact.reveal": 300000,
+  "artifact.screenshot": 300000,
+  "cache.estimate": 300000,
+  "cache.prune": 600000,
+  "catalog.add": 300000,
+  "catalog.list": 300000,
+  "catalog.remove": 300000,
+  "contract.read": 300000,
+  "contract.save": 300000,
+  "copiloto.install": 300000,
+  "copiloto.remove": 300000,
+  "copiloto.status": 300000,
+  "device.act": 300000,
+  "device.agentControl": 300000,
+  "device.approve": 300000,
+  "device.capabilities": 300000,
+  "device.closeOutside": 600000,
+  "device.location": 300000,
+  "device.openOutside": 600000,
+  "device.operate": 300000,
+  "device.powerOff": 300000,
+  "device.restartDevice": 600000,
+  "device.startOver": 600000,
+  "device.stream": 300000,
+  "device.touch": 300000,
+  "device.view": 300000,
+  "device.viewport": 300000,
+  "devices.create": 300000,
+  "devices.delete": 300000,
+  "devices.list": 300000,
+  "devices.models": 300000,
+  "devices.watch": 300000,
+  "doctor.install": 300000,
+  "doctor.run": 300000,
+  "files.pick": 300000,
+  "files.reveal": 300000,
+  "git.branches": 300000,
+  "inspector.close": 300000,
+  "inspector.open": 300000,
+  "inspector.pause": 300000,
+  "inspector.performance": 300000,
+  "inspector.pick": 300000,
+  "inspector.storage": 300000,
+  "inspector.store": 300000,
+  "install.cancel": 300000,
+  "install.check": 300000,
+  "install.list": 300000,
+  "install.match": 300000,
+  "install.remove": 300000,
+  "install.run": 300000,
+  "logs.query": 300000,
+  "prerequisites.catalog": 300000,
+  "process.stopPortOwner": 300000,
+  "projects.draft": 300000,
+  "projects.inspect": 300000,
+  "recording.append": 300000,
+  "recording.check": 300000,
+  "recording.save": 300000,
+  "secrets.exportEnv": 300000,
+  "secrets.importEnv": 300000,
+  "secrets.reveal": 300000,
+  "secrets.set": 300000,
+  "secrets.status": 300000,
+  "session.capture": 300000,
+  "session.linkable": 300000,
+  "session.list": 300000,
+  "session.match": 300000,
+  "session.navigate": 300000,
+  "session.options": 300000,
+  "session.page": 300000,
+  "session.plan": 300000,
+  "session.record": 300000,
+  "session.relink": 300000,
+  "session.remove": 300000,
+  "session.request": 300000,
+  "session.requestSave": 300000,
+  "session.rerun": 300000,
+  "session.share": 300000,
+  "session.start": 300000,
+  "session.stop": 300000,
+  "session.verify": 300000,
+  "settings.get": 300000,
+  "settings.set": 300000,
+  "update.apply": 300000,
+  "update.check": 300000,
+  "update.prepare": 300000
+ },
+ "tools": {
+  "app_install": {
+   "fillsEnvironment": true,
+   "annotations": {
+    "title": "Instalar app",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Começa a instalar um app no aparelho sem abrir sessão e devolve na hora o id da instalação: o app fica completo e funciona sem o Runner, sem observador e sem Live Reload. Acompanhe com app_install_status. Duas formas: uma Branch (project, environment, platform android ou ios e ref: o Runner compila e instala) ou um arquivo (file: caminho de um .apk, .ipa ou .app, mais device). Sem device na Branch, o Runner escolhe um e diz qual. Um arquivo só é instalado com o sim da pessoa: a primeira chamada devolve CONFIRMATION_REQUIRED; o Runner pergunta na janela e, depois do sim, repita a chamada com confirm igual ao código. Pedir de novo a mesma instalação para o mesmo aparelho devolve a que já está em andamento; aparelhos diferentes instalam juntos. Antes de instalar, confere plataforma, processador e versão do sistema com o aparelho e diz o motivo exato quando não serve. Use devices_list para escolher o aparelho.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id do projeto (projects_list)."
+     },
+     "environment": {
+      "type": "string",
+      "description": "Id do ambiente do projeto (projects_list)."
+     },
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "variant": {
+      "type": "string",
+      "description": "Variante do projeto, quando ele declara variantes (projects_list)."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA a instalar (obrigatório com project)."
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "file": {
+      "type": "string",
+      "description": "Caminho absoluto de um .apk, .ipa ou .app, no lugar de project."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela para instalar o arquivo."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "app_install_status": {
+   "annotations": {
+    "title": "Andamento da instalação",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Mostra as instalações de app: com operation, só aquela; sem ela, todas, da mais nova para a mais antiga. state diz a etapa (QUEUED aguardando, PREPARING, BUILDING gerando, INSTALLING, VALIDATING) ou o fim (DONE, FAILED, CANCELLED, UNKNOWN quando o Runner foi fechado no meio). DONE com warning quer dizer instalado, mas o app não ficou aberto. Com cancel true, cancela a instalação indicada se ela ainda não chegou ao aparelho.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "operation": {
+      "type": "string",
+      "description": "Id devolvido por app_install."
+     },
+     "cancel": {
+      "type": "boolean",
+      "description": "Cancela a instalação indicada em operation."
+     },
+     "remove": {
+      "type": "boolean",
+      "description": "Tira da lista a instalação indicada em operation, que já terminou."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "cache_estimate": {
+   "annotations": {
+    "title": "Quanto o Runner ocupa",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Quanto espaço o Runner ocupa no disco, por categoria (dependências, Node, Android, iPhone, registros, cópias do Live Reload e apps antigos), e quanto dá para liberar agora sem atrapalhar sessões em andamento. Use antes de cache_prune.",
+   "choices": {
+    "items": [
+     {
+      "id": "dependencies",
+      "name": "Dependências dos projetos",
+      "what": "Pacotes que os projetos baixaram (npm e Git).",
+      "effect": "A próxima execução de cada projeto baixa tudo de novo e demora mais.",
+      "groups": [
+       "dependencies",
+       "installerCaches",
+       "gitCache"
+      ]
+     },
+     {
+      "id": "node",
+      "name": "Versões do Node",
+      "what": "Node baixado para rodar os projetos.",
+      "effect": "Baixado de novo na próxima execução que pedir essa versão.",
+      "groups": [
+       "nodeRuntimes"
+      ]
+     },
+     {
+      "id": "android",
+      "name": "Android",
+      "what": "Android SDK, Java e o emulador que o Runner criou.",
+      "effect": "Para rodar no Android de novo, instale em Ajustes (download de alguns GB). Seus aparelhos e os emuladores que você criou não mudam.",
+      "groups": [
+       "androidSdk",
+       "androidEmulator",
+       "jdks"
+      ]
+     },
+     {
+      "id": "iphone",
+      "name": "iPhone",
+      "what": "CocoaPods e o app de controle que o Runner coloca no iPhone e no Simulador.",
+      "effect": "O app de controle é refeito na próxima sessão; o CocoaPods volta pelo botão Instalar CocoaPods, em Ajustes.",
+      "groups": [
+       "iosTools"
+      ]
+     },
+     {
+      "id": "records",
+      "name": "Registros e gravações das sessões",
+      "what": "Logs, recibos, relatórios, evidências e gravações de tela.",
+      "effect": "As sessões encerradas somem da lista de Sessões.",
+      "groups": [
+       "sessionRecords",
+       "evidence"
+      ]
+     },
+     {
+      "id": "copies",
+      "name": "Cópias do Live Reload",
+      "what": "Cópias dos projetos que o Live Reload usa.",
+      "effect": "A próxima execução com Live Reload usa a pasta do projeto.",
+      "groups": [
+       "workingCopies"
+      ]
+     },
+     {
+      "id": "old",
+      "name": "Apps compilados e restos de versões antigas",
+      "what": "Cópias de sessões paradas, apps compilados e sobras de versões antigas do Runner.",
+      "effect": "Um app compilado é refeito quando a sessão rodar de novo.",
+      "groups": [
+       "sessions",
+       "artifacts",
+       "oldVersions"
+      ]
+     }
+    ]
+   },
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "dependencies",
+        "node",
+        "android",
+        "iphone",
+        "records",
+        "copies",
+        "old"
+       ]
+      },
+      "description": "O que limpar: dependencies (Dependências dos projetos); node (Versões do Node); android (Android); iphone (iPhone); records (Registros e gravações das sessões); copies (Cópias do Live Reload); old (Apps compilados e restos de versões antigas). Sem itens, vale tudo no estimate e é preciso escolher no cache_prune."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "cache_prune": {
+   "annotations": {
+    "title": "Liberar espaço",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Libera espaço do disco apagando o que o Runner baixou ou criou e refaz quando precisar (items: dependências, Node, Android, iPhone, registros, cópias do Live Reload, apps antigos). Sessões em andamento e cópias com alterações da pessoa ficam. Sempre com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código. Sem items, pergunta o que limpar; veja os tamanhos com cache_estimate.",
+   "choices": {
+    "items": [
+     {
+      "id": "dependencies",
+      "name": "Dependências dos projetos",
+      "what": "Pacotes que os projetos baixaram (npm e Git).",
+      "effect": "A próxima execução de cada projeto baixa tudo de novo e demora mais.",
+      "groups": [
+       "dependencies",
+       "installerCaches",
+       "gitCache"
+      ]
+     },
+     {
+      "id": "node",
+      "name": "Versões do Node",
+      "what": "Node baixado para rodar os projetos.",
+      "effect": "Baixado de novo na próxima execução que pedir essa versão.",
+      "groups": [
+       "nodeRuntimes"
+      ]
+     },
+     {
+      "id": "android",
+      "name": "Android",
+      "what": "Android SDK, Java e o emulador que o Runner criou.",
+      "effect": "Para rodar no Android de novo, instale em Ajustes (download de alguns GB). Seus aparelhos e os emuladores que você criou não mudam.",
+      "groups": [
+       "androidSdk",
+       "androidEmulator",
+       "jdks"
+      ]
+     },
+     {
+      "id": "iphone",
+      "name": "iPhone",
+      "what": "CocoaPods e o app de controle que o Runner coloca no iPhone e no Simulador.",
+      "effect": "O app de controle é refeito na próxima sessão; o CocoaPods volta pelo botão Instalar CocoaPods, em Ajustes.",
+      "groups": [
+       "iosTools"
+      ]
+     },
+     {
+      "id": "records",
+      "name": "Registros e gravações das sessões",
+      "what": "Logs, recibos, relatórios, evidências e gravações de tela.",
+      "effect": "As sessões encerradas somem da lista de Sessões.",
+      "groups": [
+       "sessionRecords",
+       "evidence"
+      ]
+     },
+     {
+      "id": "copies",
+      "name": "Cópias do Live Reload",
+      "what": "Cópias dos projetos que o Live Reload usa.",
+      "effect": "A próxima execução com Live Reload usa a pasta do projeto.",
+      "groups": [
+       "workingCopies"
+      ]
+     },
+     {
+      "id": "old",
+      "name": "Apps compilados e restos de versões antigas",
+      "what": "Cópias de sessões paradas, apps compilados e sobras de versões antigas do Runner.",
+      "effect": "Um app compilado é refeito quando a sessão rodar de novo.",
+      "groups": [
+       "sessions",
+       "artifacts",
+       "oldVersions"
+      ]
+     }
+    ]
+   },
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "dependencies",
+        "node",
+        "android",
+        "iphone",
+        "records",
+        "copies",
+        "old"
+       ]
+      },
+      "description": "O que limpar: dependencies (Dependências dos projetos); node (Versões do Node); android (Android); iphone (iPhone); records (Registros e gravações das sessões); copies (Cópias do Live Reload); old (Apps compilados e restos de versões antigas). É preciso escolher: sem itens, a resposta pergunta quais.",
+      "minItems": 1
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "contract_read": {
+   "annotations": {
+    "title": "Ler a configuração do projeto",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lê o .mobile-runner.json do projeto (o contrato: ambientes, plataformas, passos e variáveis) numa versão (ref) ou na pasta. Devolve o contrato lido, o que a versão oferece, os scripts do package.json, o problema se o arquivo é inválido e um rascunho quando o projeto ainda não tem arquivo. Use antes de contract_save.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id ou nome do projeto (projects_list)."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA. Sem ele, a pasta do projeto."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "contract_save": {
+   "annotations": {
+    "title": "Salvar a configuração do projeto",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Grava o .mobile-runner.json na pasta do projeto, validado como a tela valida (contrato fechado: cada propriedade tem papel definido, sem campos livres); só vale na branch em que a pasta está. Leia antes com contract_read e mande o contrato inteiro. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita igual, com confirm igual ao código.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id ou nome do projeto (projects_list)."
+     },
+     "contract": {
+      "type": "object",
+      "description": "O contrato inteiro (o conteúdo do .mobile-runner.json), como contract_read devolve."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch da pasta; sem ele, a pasta do projeto."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project",
+     "contract"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_act": {
+   "annotations": {
+    "title": "Agir na tela",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "action": {
+      "enum": [
+       "tap",
+       "long_press",
+       "type",
+       "clear",
+       "scroll",
+       "swipe",
+       "drag",
+       "press",
+       "navigate"
+      ]
+     },
+     "ref": {
+      "type": "string",
+      "description": "Referência do elemento (ex.: e12), de device_observe."
+     },
+     "at": {
+      "type": "object",
+      "required": [
+       "x",
+       "y"
+      ],
+      "properties": {
+       "x": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "y": {
+        "type": "integer",
+        "minimum": 0
+       }
+      },
+      "additionalProperties": false,
+      "description": "Ponto da tela em pixels da captura."
+     },
+     "obs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Número da observação em que o ref foi lido (opcional: um ref antigo é reencontrado na tela atual)."
+     },
+     "text": {
+      "type": "string",
+      "description": "Texto a digitar."
+     },
+     "direction": {
+      "enum": [
+       "up",
+       "down",
+       "left",
+       "right"
+      ]
+     },
+     "amount": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Fração da tela (padrão 0.5)."
+     },
+     "to": {
+      "anyOf": [
+       {
+        "type": "string",
+        "description": "ref de destino."
+       },
+       {
+        "type": "object",
+        "required": [
+         "x",
+         "y"
+        ],
+        "properties": {
+         "x": {
+          "type": "integer",
+          "minimum": 0
+         },
+         "y": {
+          "type": "integer",
+          "minimum": 0
+         }
+        },
+        "additionalProperties": false,
+        "description": "Ponto da tela em pixels da captura."
+       }
+      ]
+     },
+     "key": {
+      "enum": [
+       "home",
+       "back",
+       "apps",
+       "enter",
+       "delete",
+       "tab",
+       "escape",
+       "forward",
+       "reload"
+      ]
+     },
+     "url": {
+      "type": "string",
+      "description": "Endereço http ou https."
+     },
+     "durationMs": {
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 5000
+     },
+     "until": {
+      "type": "object",
+      "required": [
+       "text"
+      ],
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "Texto a achar."
+       },
+       "gone": {
+        "type": "boolean",
+        "description": "Rola até o texto sumir."
+       }
+      },
+      "additionalProperties": false
+     },
+     "maxScrolls": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código de aprovação de uma ação que apaga dados."
+     },
+     "target": {
+      "type": "string",
+      "description": "Texto do elemento, no lugar de ref: o Runner lê a tela e acha o elemento pelo nome. Se mais de um combinar, pergunta qual."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "action"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_app": {
+   "annotations": {
+    "title": "Ciclo de vida do app",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Ciclo de vida do app na sessão: launch, terminate, relaunch (fecha e abre de novo: recria a tela do app quando a página parou), install (.apk no Android, .app no Simulador do iOS, .ipa ou .app no iPhone), uninstall, clear_data, state, list, open_url. Sem app, vale o app da sessão. uninstall e clear_data apagam dados: a primeira chamada devolve CONFIRMATION_REQUIRED; peça a aprovação da pessoa no Runner e repita com o código em confirm. Veja device_capabilities para o que existe em cada aparelho.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "op": {
+      "enum": [
+       "launch",
+       "terminate",
+       "relaunch",
+       "install",
+       "uninstall",
+       "clear_data",
+       "state",
+       "list",
+       "open_url"
+      ]
+     },
+     "app": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$",
+      "maxLength": 200,
+      "description": "Id do app; sem ele, o app da sessão."
+     },
+     "path": {
+      "type": "string",
+      "pattern": "^/.+\\.(apk|app|ipa)$",
+      "maxLength": 1024,
+      "description": "Caminho absoluto de um .apk (Android), de um .app (Simulador do iOS) ou de um .ipa ou .app (iPhone)."
+     },
+     "url": {
+      "type": "string",
+      "pattern": "^https?://\\S+$",
+      "maxLength": 2048
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código de aprovação de uma ação que apaga dados."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "op"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_capabilities": {
+   "annotations": {
+    "title": "O que o aparelho permite",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "O que o agente pode fazer na sessão (observar, tocar, digitar, rolar...), por operação, e o que é limitado ou indisponível, com o motivo. Web, Android, Simulador e iPhone têm controle; no iPhone o modo diz se é o agente (wda) ou o iPhone Mirroring (mirroring). O estado do controle é preparing, ready, failed (não ficou pronto em 60 s), blocked (permissão, confiança, cabo ou rede), notfound ou busy; com retry o controle recomeça e o aparelho é verificado de novo.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "retry": {
+      "type": "boolean",
+      "description": "true: recomeça o controle do aparelho (tentar de novo / verificar de novo)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_close_outside": {
+   "annotations": {
+    "title": "Fechar a janela do aparelho",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Traz o aparelho virtual de volta para dentro do Runner: fecha a janela dele. O Simulador do iPhone fecha o app Simulator com todas as janelas dele, inclusive as de outros simuladores abertos: esses aparelhos continuam ligados e só perdem a janela, e o aparelho desta sessão segue com a sessão, o espelhamento e os logs. O emulador Android reinicia sem janela e o app abre de novo, e isso só acontece com restart: true (sem ele a resposta é DEVICE_CLOSE_RESTART_REQUIRED); um emulador que já não tem janela responde alreadyClosed e nada reinicia. Aparelho físico não tem janela para fechar. device_capabilities mostra em window se o aparelho está fora do Runner agora (no Simulador, se há alguma janela do Simulador aberta; o Mac não diz de qual aparelho é a janela).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "restart": {
+      "type": "boolean",
+      "description": "true: aceita reiniciar o emulador sem janela (só o Android precisa)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_environment": {
+   "annotations": {
+    "title": "Mudar estado do aparelho",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Muda o estado do aparelho ou do navegador. Em palavras da pessoa, use say (\"deixa sem internet\", \"fonte grande\", \"abre o link https://…\", \"limpa os dados do app\"): se o pedido for ambíguo, a resposta lista o que dá para pedir. Ou, com precisão, kind e op: location (set, clear), permissions (grant, revoke, reset), network (offline, wifi, data, throttle, reset), environment (font_scale, display, display_reset, viewport, viewport_reset: só na web; viewport troca o tamanho, a densidade, o toque e o user agent da página por um aparelho do catálogo, ex.: preset iphone-17, sem recarregar), system (notification, biometric). Cada kind+op tem os próprios params. Nem tudo existe em todo aparelho (emulador, aparelho real, web): device_capabilities lista o que vale e o motivo do que não. permissions.reset apaga permissões e pede confirm.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "kind": {
+      "enum": [
+       "location",
+       "permissions",
+       "network",
+       "environment",
+       "system"
+      ]
+     },
+     "op": {
+      "type": "string"
+     },
+     "params": {
+      "type": "object"
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês (em vez de kind e op)."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código de aprovação de uma ação que apaga dados."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "required": [
+       "say"
+      ]
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "location"
+       },
+       "op": {
+        "const": "set"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+         },
+         "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+         }
+        },
+        "required": [
+         "latitude",
+         "longitude"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "location"
+       },
+       "op": {
+        "const": "clear"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "permissions"
+       },
+       "op": {
+        "const": "grant"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "app": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$",
+          "maxLength": 200,
+          "description": "Id do app; sem ele, o app da sessão."
+         },
+         "permission": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+          "maxLength": 120,
+          "description": "Android: nome completo (android.permission.CAMERA). iOS: calendar, contacts, contacts-limited, location, location-always, photos, photos-add, media-library, microphone, motion, reminders, siri ou all. Web: geolocation, notifications, camera, microphone, clipboard."
+         }
+        },
+        "required": [
+         "permission"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "permissions"
+       },
+       "op": {
+        "const": "revoke"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "app": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$",
+          "maxLength": 200,
+          "description": "Id do app; sem ele, o app da sessão."
+         },
+         "permission": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$",
+          "maxLength": 120
+         }
+        },
+        "required": [
+         "permission"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "permissions"
+       },
+       "op": {
+        "const": "reset"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "network"
+       },
+       "op": {
+        "const": "offline"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean",
+          "description": "true liga, false desliga."
+         }
+        },
+        "required": [
+         "enabled"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "network"
+       },
+       "op": {
+        "const": "wifi"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean",
+          "description": "true liga, false desliga."
+         }
+        },
+        "required": [
+         "enabled"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "network"
+       },
+       "op": {
+        "const": "data"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "enabled": {
+          "type": "boolean",
+          "description": "true liga, false desliga."
+         }
+        },
+        "required": [
+         "enabled"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "network"
+       },
+       "op": {
+        "const": "throttle"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "profile": {
+          "enum": [
+           "gsm",
+           "gprs",
+           "edge",
+           "umts",
+           "hsdpa",
+           "lte",
+           "full"
+          ],
+          "description": "Perfil de velocidade do emulador."
+         },
+         "downloadKbps": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000000
+         },
+         "uploadKbps": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000000
+         },
+         "latencyMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "network"
+       },
+       "op": {
+        "const": "reset"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "font_scale"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "scale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 3
+         }
+        },
+        "required": [
+         "scale"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "content_size"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "size": {
+          "enum": [
+           "extra-small",
+           "small",
+           "medium",
+           "large",
+           "extra-large",
+           "extra-extra-large",
+           "extra-extra-extra-large",
+           "accessibility-medium",
+           "accessibility-large",
+           "accessibility-extra-large",
+           "accessibility-extra-extra-large",
+           "accessibility-extra-extra-extra-large"
+          ],
+          "description": "Categoria de tamanho de texto do iOS."
+         }
+        },
+        "required": [
+         "size"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "display"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 10000
+         },
+         "height": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 10000
+         },
+         "density": {
+          "type": "integer",
+          "minimum": 72,
+          "maximum": 1000,
+          "description": "Só no Android."
+         }
+        },
+        "required": [
+         "width",
+         "height"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "display_reset"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "viewport"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "preset": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{2,40}$",
+          "description": "Id de um aparelho do catálogo (ex.: iphone-17); largura, altura e o resto, se vierem, valem por cima."
+         },
+         "width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 10000
+         },
+         "height": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 10000
+         },
+         "deviceScaleFactor": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Densidade de pixels (DPR)."
+         },
+         "mobile": {
+          "type": "boolean"
+         },
+         "touch": {
+          "type": "boolean",
+          "description": "Emula toque."
+         },
+         "userAgent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+         },
+         "scale": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 2,
+          "description": "Zoom da imagem, sem mudar o layout."
+         },
+         "fit": {
+          "type": "boolean",
+          "description": "Diminui o zoom até a página inteira caber na janela do navegador (vale mais que scale)."
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "environment"
+       },
+       "op": {
+        "const": "viewport_reset"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "notification"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "app": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$",
+          "maxLength": 200,
+          "description": "Id do app; sem ele, o app da sessão."
+         },
+         "title": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "status_bar"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "time": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Hora fixa, ex.: 9:41 ou uma data ISO."
+         },
+         "batteryLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+         },
+         "batteryState": {
+          "enum": [
+           "charging",
+           "charged",
+           "discharging"
+          ]
+         },
+         "wifiBars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+         },
+         "cellularBars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+         },
+         "dataNetwork": {
+          "enum": [
+           "hide",
+           "wifi",
+           "3g",
+           "4g",
+           "lte",
+           "lte-a",
+           "lte+",
+           "5g",
+           "5g+",
+           "5g-uwb",
+           "5g-uc"
+          ]
+         },
+         "operatorName": {
+          "type": "string",
+          "maxLength": 40
+         }
+        },
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "status_bar_clear"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "biometric"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "action": {
+          "enum": [
+           "touch",
+           "remove"
+          ]
+         },
+         "id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+         }
+        },
+        "required": [
+         "action"
+        ],
+        "additionalProperties": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  "device_observe": {
+   "annotations": {
+    "title": "Ler a tela",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button \"Entrar\" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem podada (300 elementos); o cabeçalho diz o que ficou de fora.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "scope": {
+      "enum": [
+       "viewport",
+       "all"
+      ],
+      "description": "viewport (padrão) só o que está visível; all inclui o que está fora da tela."
+     },
+     "root": {
+      "type": "string",
+      "description": "Referência do elemento (ex.: e12), de device_observe."
+     },
+     "query": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "Texto contido no nome ou valor."
+       },
+       "role": {
+        "type": "string",
+        "description": "Papel exato, ex.: button, textbox, link."
+       }
+      },
+      "additionalProperties": false,
+      "description": "Devolve só os elementos que combinam, sem hierarquia."
+     },
+     "source": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "native",
+        "web",
+        "ocr"
+       ]
+      },
+      "description": "Origens a incluir (padrão: todas)."
+     },
+     "format": {
+      "enum": [
+       "text",
+       "json"
+      ]
+     },
+     "maxNodes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "Padrão 300."
+     },
+     "screenshot": {
+      "type": "boolean",
+      "description": "Anexa a captura da tela."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_open_outside": {
+   "annotations": {
+    "title": "Abrir o aparelho fora do Runner",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Abre o aparelho virtual da sessão numa janela própria, fora do Runner; a imagem no Runner continua. O Simulador do iPhone abre como está. O emulador Android não tem como mostrar a janela de uma instância já ligada: ele reinicia com janela e o app é instalado de novo, e isso só acontece com restart: true (sem ele a resposta é DEVICE_RESTART_REQUIRED); um emulador que já tem janela responde alreadyOpen e nada reinicia. Aparelho físico não abre.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "restart": {
+      "type": "boolean",
+      "description": "true: aceita reiniciar o emulador com janela (só o Android precisa)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_restart": {
+   "annotations": {
+    "title": "Ligar o aparelho de novo",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Liga de novo o aparelho virtual da sessão (emulador Android ou Simulador do iPhone) depois que ele desligou, por exemplo quando a pessoa fechou a janela do emulador pelo X (o aparelho some e a sessão avisa Aparelho desconectado): ele liga sem janela e o app abre de novo, com a imagem, os logs e o Live Reload de volta. Com o aparelho ainda ligado responde running e nada reinicia. Aparelho físico não liga por aqui.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_start_over": {
+   "annotations": {
+    "title": "Começar do zero",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Começa o app da sessão do zero no aparelho (Android, Simulador e iPhone igual): o app sai do aparelho com os dados dele, o app desta sessão é instalado de novo e abre. Apaga dados: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela do Runner; depois do sim da pessoa, repita com confirm igual ao código. Um app de loja ou de versão final ainda pergunta de novo antes de sair. Não vale para web.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela para apagar o app e os dados dele."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_view": {
+   "annotations": {
+    "title": "Ver a tela do aparelho",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Uma captura da tela do aparelho (PNG) sem abrir sessão: emulador ou aparelho Android conectado e Simulador do iPhone ligado. Onde não dá (iPhone físico, aparelho desligado, sem conexão), devolve VIEW_UNAVAILABLE com o motivo, o mesmo que devices_list traz no campo view de cada aparelho. Com sessão, use device_observe com screenshot.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "platform",
+     "device"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "device_wait": {
+   "annotations": {
+    "title": "Esperar a tela",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Sem o resultado no tempo, devolve TIMEOUT com um resumo da última leitura.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "for": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+       "text": {
+        "type": "string",
+        "description": "Texto contido no nome ou valor."
+       },
+       "ref": {
+        "type": "string",
+        "description": "Referência do elemento (ex.: e12), de device_observe."
+       },
+       "role": {
+        "type": "string",
+        "description": "Papel exato."
+       },
+       "name": {
+        "type": "string",
+        "description": "Texto contido no nome."
+       },
+       "gone": {
+        "type": "boolean",
+        "description": "Espera o elemento sumir."
+       },
+       "idle": {
+        "type": "boolean"
+       },
+       "url": {
+        "type": "string",
+        "description": "Trecho do endereço da página."
+       }
+      },
+      "additionalProperties": false
+     },
+     "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60000,
+      "description": "Padrão 10000."
+     },
+     "intervalMs": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 5000,
+      "description": "Padrão 500."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "for"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "devices_boot": {
+   "annotations": {
+    "title": "Ligar aparelho virtual",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. Sem aparelho virtual, use prerequisite_install android-emulator.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "platform",
+     "device"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "devices_create": {
+   "annotations": {
+    "title": "Criar aparelho virtual",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Cria um emulador Android ou um Simulador do iPhone com o modelo e o sistema que a pessoa escolheu (ids de devices_list com models: true) e devolve o id e o nome dele. O aparelho criado aparece em devices_list como qualquer outro, com created: true, e já serve em session_run e devices_boot. O Android usa só sistemas já instalados; sem nenhum, devices_list com models: true devolve need com a ferramenta a instalar.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "model": {
+      "type": "string",
+      "description": "Id do modelo (devices_list com models: true)."
+     },
+     "system": {
+      "type": "string",
+      "description": "Id do sistema (devices_list com models: true; no iPhone, só os que o modelo aceita em systems)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "platform",
+     "model",
+     "system"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "devices_delete": {
+   "annotations": {
+    "title": "Apagar aparelho virtual",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Apaga um aparelho virtual que o Runner criou (created: true em devices_list), só com ele desligado. Nenhum outro aparelho é apagado.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "platform",
+     "device"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "devices_list": {
+   "annotations": {
+    "title": "Aparelhos",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lista os aparelhos de uma plataforma: conectados (ATTACHED), emuladores e simuladores que dá para ligar (BOOTABLE, use devices_boot) e emulador sem imagem instalada (IMAGE_MISSING). Cada aparelho traz view: available, ou o motivo de a tela não aparecer sem sessão (device_view). Um celular que o adb vê mas não pode usar aparece como UNAUTHORIZED (a pessoa autoriza a depuração USB no aparelho) ou OFFLINE (sem conexão). Aparelho físico só é usado quando o id dele é escolhido. O id vai em device de session_plan e session_start.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "platform": {
+      "enum": [
+       "android",
+       "ios"
+      ]
+     },
+     "models": {
+      "type": "boolean",
+      "description": "true: em vez dos aparelhos, lista os modelos (com o tamanho de tela quando a ferramenta informa) e os sistemas que devices_create aceita; need diz a ferramenta a instalar (prerequisite_install) quando não há sistema instalado."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "platform"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "inspector_dom": {
+   "annotations": {
+    "title": "Elementos e CSS",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lê a página da sessão pelo inspetor: os elementos que casam com um seletor CSS (tag, id, classes, texto, posição e tamanho) e o valor calculado das propriedades CSS pedidas. Em navegador, Android e iPhone (iPhone em Desenvolver e em Testar uma branch, que passam pelo Runner).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "selector": {
+      "type": "string",
+      "description": "Seletor CSS, ex.: #alvo."
+     },
+     "properties": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Propriedades CSS, ex.: color, font-size (até 40)."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "component": {
+      "type": "boolean",
+      "description": "Diz também o componente que desenha cada elemento (framework e nome; arquivo e linha quando o modo de desenvolvimento do React ou do Vue informa). Só o que o framework expõe; sem isso, o campo não vem."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "selector"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "inspector_performance": {
+   "annotations": {
+    "title": "Desempenho e memória",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Como a página está agora: memória (heap usado e total), nós do DOM, listeners, quantas vezes o layout e o estilo foram refeitos e o tempo gasto em scripts e layout, o carregamento, a primeira pintura, os recursos e os quadros por segundo (o que o aparelho não informa vem vazio). Use antes e depois de uma ação para ver se a memória cresce; gc coleta o lixo antes, para a memória ser a que a página realmente guarda.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "gc": {
+      "type": "boolean",
+      "description": "Coletar o lixo antes de medir."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "inspector_sources": {
+   "annotations": {
+    "title": "Fontes: depurador",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "O depurador da página, o mesmo da aba Fontes: lista os scripts, lê o código de um arquivo, põe e tira breakpoint por arquivo e linha, pausa, continua, anda passo a passo (step_over, step_into, step_out) e roda uma expressão na página (evaluate). Pausa e passos devolvem a pilha. Em palavras: say \"põe um breakpoint na linha 40 do app.js\", \"continua\", \"roda isso no app: document.title\". No iPhone lido pelo agente do Live Reload não há depurador e a resposta diz isso.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa (em vez de action)."
+     },
+     "action": {
+      "enum": [
+       "scripts",
+       "source",
+       "breakpoint_set",
+       "breakpoint_remove",
+       "pause",
+       "resume",
+       "step_over",
+       "step_into",
+       "step_out",
+       "evaluate"
+      ]
+     },
+     "url": {
+      "type": "string",
+      "description": "Arquivo (nome ou trecho do endereço)."
+     },
+     "scriptId": {
+      "type": "string",
+      "description": "Id de um script de scripts."
+     },
+     "line": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "condition": {
+      "type": "string",
+      "description": "Condição do breakpoint."
+     },
+     "breakpointId": {
+      "type": "string",
+      "description": "Id devolvido ao pôr um breakpoint."
+     },
+     "expression": {
+      "type": "string",
+      "description": "Expressão a rodar na página."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "inspector_storage": {
+   "annotations": {
+    "title": "Armazenamento do app",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "O que o app guarda (diga em palavras com say: \"mostra o localStorage\", \"o que tem no banco\", \"os cookies\"): localStorage, sessionStorage e cookies da página (kind) e os bancos. No localStorage e no sessionStorage, action get lê o valor inteiro de uma chave (key), set grava (key e value) e remove apaga a chave. Os bancos são somente leitura e sobre uma cópia: indexeddb (na página) e sqlite (arquivos do Android debug, do Simulador ou do iPhone com assinatura de desenvolvedor). Nos bancos, action databases lista, schema traz tabelas e colunas e query lê uma tabela (table) ou um SELECT (sql, só sqlite), em páginas de até 500 linhas.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "kind": {
+      "enum": [
+       "local",
+       "session",
+       "cookies",
+       "indexeddb",
+       "sqlite"
+      ]
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa (em vez de kind)."
+     },
+     "action": {
+      "enum": [
+       "databases",
+       "schema",
+       "query",
+       "get",
+       "set",
+       "remove"
+      ]
+     },
+     "key": {
+      "type": "string",
+      "description": "Chave do localStorage ou sessionStorage."
+     },
+     "value": {
+      "type": "string",
+      "description": "Valor a gravar (set)."
+     },
+     "database": {
+      "type": "string",
+      "description": "Nome do banco."
+     },
+     "table": {
+      "type": "string",
+      "description": "Tabela (ou object store)."
+     },
+     "sql": {
+      "type": "string",
+      "description": "Uma consulta SELECT."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 500
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "inspector_store": {
+   "annotations": {
+    "title": "Store do app",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Ações e estados do store do app (NgRx ou Redux, pelo protocolo do Redux DevTools): sem state, lista as ações a partir de since; com state (número da ação), devolve o estado depois dela e, com previous, o que mudou.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "since": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "state": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "previous": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "port_free": {
+   "annotations": {
+    "title": "Liberar porta",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Libera uma porta ocupada encerrando o programa que a usa (o nome dele aparece para a pessoa). Se a porta é de uma sessão do Runner, devolve o id dela: pare com session_stop. Porta já livre responde isso. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Número da porta, ex.: 4200."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "port"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "prerequisite_install": {
+   "annotations": {
+    "title": "Instalar ferramenta",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk, android-sdk, android-emulator (cria o aparelho virtual), cocoapods, ios-simulator-runtime, git. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java e de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. No Mac o Git abre o instalador da Apple: a pessoa conclui nele. Depois confira com prerequisites_check ou session_plan.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "enum": [
+       "node",
+       "jdk",
+       "android-sdk",
+       "android-cmdline-tools",
+       "android-emulator",
+       "cocoapods",
+       "ios-simulator-runtime",
+       "git"
+      ]
+     },
+     "version": {
+      "type": "string",
+      "description": "Versão: do Node (ex.: 20.11.1) ou do Java (21)."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk e android-emulator)."
+     },
+     "cancel": {
+      "type": "boolean",
+      "description": "true cancela a instalação em andamento."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "prerequisites_check": {
+   "annotations": {
+    "title": "Conferir ferramentas",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Confere as ferramentas da máquina (Git, Java, Android SDK e emulador, Xcode, CocoaPods, simulador do iPhone, disco, rede) e devolve só o que falta ou pede atenção, com a causa e a ação. install diz o id para prerequisite_install quando o Runner instala sozinho. O Node de cada projeto aparece em session_plan.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "project_add": {
+   "annotations": {
+    "title": "Cadastrar projeto",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Cadastra no Runner a pasta de um projeto (um repositório Git com um app Angular, Ionic ou Capacitor). A pasta não muda: o Runner só lê. Cadastrar de novo a mesma pasta devolve o projeto que já existe. Depois use project_options e session_run.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Caminho da pasta do repositório; ~ vale a pasta da pessoa."
+     },
+     "app": {
+      "type": "string",
+      "description": "Nome do app, quando a pasta tem mais de um."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "project_options": {
+   "annotations": {
+    "title": "Opções do projeto",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "O que dá para escolher em um projeto antes de planejar: branches e tags (com a atual e se há alterações na pasta), ambientes, plataformas e variantes da versão escolhida, o que ele exige (requires) e quais projetos ligados podem atendê-lo, com as sessões deles já rodando (versão, porta, quem usa) para reaproveitar, subir ao lado ou parar. Sem ref, vale a pasta do projeto. Com find (início do SHA), devolve o commit.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id do projeto (projects_list)."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA da versão a consultar. Sem ele, a pasta do projeto."
+     },
+     "find": {
+      "type": "string",
+      "description": "Início do SHA (7 a 64 hex) de um commit a localizar."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "project_remove": {
+   "annotations": {
+    "title": "Tirar projeto do Runner",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Tira um projeto da lista do Runner. A pasta do projeto não é apagada; sessões em andamento dele impedem. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id ou nome do projeto (projects_list)."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "project_variables": {
+   "annotations": {
+    "title": "Variáveis do projeto",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Quais variáveis o projeto pede num ambiente e plataforma, e quais já estão preenchidas ou faltam. Só os nomes: os valores ficam fora do agente, e quem preenche é a pessoa na aba Variáveis do Runner.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id do projeto (projects_list)."
+     },
+     "environment": {
+      "type": "string",
+      "description": "Id do ambiente do projeto (projects_list)."
+     },
+     "platform": {
+      "enum": [
+       "web",
+       "android",
+       "ios"
+      ]
+     },
+     "variant": {
+      "type": "string",
+      "description": "Variante do projeto, quando ele declara variantes (projects_list)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project",
+     "environment",
+     "platform"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "projects_list": {
+   "annotations": {
+    "title": "Projetos cadastrados",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lista os projetos cadastrados com os ambientes e plataformas que o .mobile-runner.json da pasta de cada um oferece; noConfiguration diz que a pasta ainda não tem o arquivo.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "runner_ask": {
+   "annotations": {
+    "title": "Pedir ao Runner",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Entrada única: diga o pedido da pessoa nas palavras dela, em português ou inglês, e o Runner escolhe a ferramenta certa e executa (\"quanto espaço o runner ocupa\", \"limpa o espaço dos apps antigos\", \"para a sessão da loja\", \"mostra os erros de rede\", \"toca em Entrar\", \"deixa sem internet\", \"roda a loja no android com pagamentos ligado\", \"atualiza o runner\", \"cadastra o projeto da pasta ~/x\", \"a porta 4200 está ocupada, libera\"). Diz o que entendeu. Se faltar algo ou houver mais de uma possibilidade, responde com a pergunta e as opções reais (sessões, projetos, aparelhos, categorias de limpeza), sem erro: responda chamando runner_ask de novo só com a resposta. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner: repita o mesmo pedido com confirm igual ao código recebido.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido, como a pessoa disse, ou a resposta à pergunta anterior."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     }
+    },
+    "required": [
+     "say"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "runner_status": {
+   "annotations": {
+    "title": "Estado do Runner",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Diz se o Mobile Runner está aberto e quantos projetos e sessões ativas ele tem.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "runner_update": {
+   "annotations": {
+    "title": "Atualizar o Runner",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Atualiza o próprio Runner. action check diz se há versão nova; prepare baixa e prepara a versão nova e espera ficar pronta; apply faz tudo (confere, prepara, espera) e troca a versão: só com o sim da pessoa na janela (a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código) e sem sessão em andamento. O Runner reabre sozinho ao terminar.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "check",
+       "prepare",
+       "apply"
+      ],
+      "description": "check (padrão), prepare ou apply."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "waitSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "Quanto esperar a versão ficar pronta (padrão 240)."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "session_artifact": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "App compilado",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "O app que a sessão compilou e instalou: caminho do arquivo (.apk, .app), tipo, id do app, tamanho e sha256. Use o caminho em device_app install para pôr a mesma versão em outro aparelho.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_capture": {
+   "annotations": {
+    "title": "Capturar a tela",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Tira um print da tela do aparelho agora, salva na pasta de dados do Runner e devolve a imagem e o caminho.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_evidence": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "Montar evidências",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Monta a pasta de evidências da sessão (resumo.md e logs.md no padrão do Runner, capturas e vídeos), pronta para anexar no Jira.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "title": {
+      "type": "string",
+      "description": "Título do resumo."
+     },
+     "notes": {
+      "type": "string",
+      "description": "Notas livres, por exemplo os passos para reproduzir."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_link": {
+   "sessionPools": [
+    null
+   ],
+   "annotations": {
+    "title": "Trocar ligação",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Troca, numa sessão que já roda, a ligação com um projeto entre o código dele (\"local\") e o endereço publicado (\"published\"), na mesma sessão: só o servidor do app reinicia (cerca de 1 min), com o mesmo código, dependências e logs; o app no aparelho não é reinstalado, só reabre. A sessão do projeto ligado continua rodando; pare-a com session_stop se não for mais usar. Entenda pedidos como \"usa o publicado do pagamentos\" ou \"volta para o meu código do carrinho\": project é o nome ou parte dele.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão do app que usa o projeto ligado."
+     },
+     "project": {
+      "type": "string",
+      "description": "Id, nome ou pasta do projeto ligado, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores)."
+     },
+     "source": {
+      "enum": [
+       "local",
+       "published"
+      ],
+      "description": "\"local\": o app usa o código do projeto ligado (inicia ou reaproveita a sessão dele). \"published\": o app usa o endereço publicado."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "project",
+     "source"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_logs": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "Logs da sessão",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Eventos de log da sessão, um por linha: \"id hora origem nível mensagem\". Requisições aparecem como \"GET 200 /caminho?query · 120 ms · servidor · tamanho\"; use session_request com o id para ver cabeçalhos e corpos. Passe since com o último id para ler só o que veio depois; since e until delimitam um período. Erros trazem a pilha com o arquivo:linha do código do app quando o servidor dele serve o source map. Com detail, os objetos do console vêm inteiros sob a linha. Veja se o app recarregou com search \"carregou\" na origem runner.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa: \"o que deu erro\", \"as chamadas que falharam\", \"os avisos\", \"o log nativo\"; os filtros abaixo, se vierem, valem por cima."
+     },
+     "channel": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "runner",
+        "build",
+        "console",
+        "http",
+        "android",
+        "ios",
+        "activity"
+       ]
+      },
+      "description": "Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela."
+     },
+     "severity": {
+      "enum": [
+       "trace",
+       "debug",
+       "info",
+       "warn",
+       "error",
+       "fatal"
+      ],
+      "description": "Nível mínimo (padrão: debug). O que as bibliotecas do sistema dizem dentro do app (WebKit, Security, framework do Android) fica em trace: guardado, e só vem com severity trace."
+     },
+     "search": {
+      "type": "string",
+      "description": "Texto a procurar na mensagem. \"carregou\" acha as vezes que o app carregou uma página."
+     },
+     "since": {
+      "type": "string",
+      "description": "Horário ISO ou id do último evento já lido. Só os eventos depois dele."
+     },
+     "until": {
+      "type": "string",
+      "description": "Horário ISO ou id de um evento. Só os eventos até ele (inclusive). Com since, delimita um período para comparar dois momentos."
+     },
+     "method": {
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "DELETE",
+       "PATCH",
+       "HEAD",
+       "OPTIONS",
+       "OTHER"
+      ],
+      "description": "Só requisições com este método (OTHER: os demais)."
+     },
+     "host": {
+      "type": "string",
+      "description": "Só requisições cujo servidor contém este texto (ex.: \"api.\")."
+     },
+     "statusMin": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599,
+      "description": "Só requisições com status a partir deste."
+     },
+     "statusMax": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599,
+      "description": "Só requisições com status até este."
+     },
+     "failed": {
+      "type": "boolean",
+      "description": "true: só requisições que falharam sem resposta; false: só as que responderam. Os filtros de requisição (method, host, status, failed) deixam de fora tudo que não é requisição."
+     },
+     "detail": {
+      "type": "boolean",
+      "description": "Inclui, sob cada linha do console, os objetos completos que o app registrou e a pilha inteira (erros já trazem a pilha; as outras linhas trazem só a origem)."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Quantidade de eventos (padrão 50). Com since, os mais antigos depois dele; sem, os mais recentes."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_plan": {
+   "annotations": {
+    "title": "Planejar sessão",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível: action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão. pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id do projeto (projects_list)."
+     },
+     "environment": {
+      "type": "string",
+      "description": "Id do ambiente do projeto (projects_list)."
+     },
+     "platform": {
+      "enum": [
+       "web",
+       "android",
+       "ios"
+      ]
+     },
+     "variant": {
+      "type": "string",
+      "description": "Variante do projeto, quando ele declara variantes (projects_list)."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA a rodar. Sem ele, usa a pasta do projeto (Live Reload)."
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "linkTo": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "type": "object",
+       "required": [
+        "project"
+       ],
+       "properties": {
+        "project": {
+         "type": "string",
+         "description": "Id do projeto cadastrado (projects_list)."
+        },
+        "ref": {
+         "type": "string",
+         "description": "Branch ou tag do projeto. Sem ele, usa a pasta dele."
+        }
+       }
+      },
+      "description": "Projetos cadastrados que esta sessão usa, um para cada item de requires. O Runner reaproveita a sessão dele na mesma versão ou inicia o projeto junto."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project",
+     "environment",
+     "platform"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_record_start": {
+   "annotations": {
+    "title": "Começar gravação",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_record_stop": {
+   "annotations": {
+    "title": "Parar gravação",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Para a gravação de vídeo da sessão e devolve o caminho do arquivo de vídeo. Use depois de session_record_start.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_remove": {
+   "annotations": {
+    "title": "Excluir sessões paradas",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Exclui da lista sessões que já pararam (STOPPED, FAILED ou NOT_RUN), com logs, capturas e gravações. Nunca exclui sessão em execução: pare antes com session_stop. Diga quais em sessions (id ou nome) ou stopped true para todas as paradas; sem nada, exclui a única parada ou pergunta qual. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sessions": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "string"
+      },
+      "description": "Ids ou nomes das sessões paradas a excluir."
+     },
+     "stopped": {
+      "type": "boolean",
+      "description": "true: todas as sessões paradas."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "session_request": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "Requisição HTTP",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Uma requisição HTTP da sessão (navegador, Android ou iPhone), completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. Traz também quem fez a chamada (a pilha do iniciador, no código do app quando há source map). O id vem de session_logs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "id": {
+      "type": "string",
+      "description": "Id do evento http em session_logs."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "id"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_rerun": {
+   "sessionPools": [
+    null
+   ],
+   "annotations": {
+    "title": "Rodar de novo",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Roda de novo uma sessão que terminou, com as mesmas escolhas e uma verificação nova. Devolve a nova sessão ou, se algo bloqueia, o que bloqueia. Se já houver uma sessão igual em andamento (mesmo código, ambiente, plataforma e aparelho), devolve ela com existing: true e uma nota, em vez de abrir outra.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão que terminou."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_run": {
+   "annotations": {
+    "title": "Rodar app",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Roda um app cadastrado do começo ao fim com as palavras da pessoa (say, ou os campos): acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho, instala o que falta, planeja, inicia e espera o app ficar pronto. Diz o que escolheu e por quê. Para e diz o que fazer quando algo é da pessoa (valores, aprovação na janela do Runner, aparelho a conectar ou desbloquear) ou quando há mais de uma opção. Sem ref, roda a pasta do projeto com Live Reload. Se ainda estiver subindo, chame de novo com session para continuar esperando.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, como ela disse: \"loja com pagamentos ligado, live reload\", \"abre no iphone físico\", \"sobe a loja com pagamentos ligado na branch feature/x\". O que faltar volta como pergunta com as opções; os campos abaixo valem por cima."
+     },
+     "project": {
+      "type": "string",
+      "description": "Id, nome ou pasta do projeto, inteiro ou em parte (sem diferenciar maiúsculas, acentos e separadores). Sem ele, vem do say."
+     },
+     "platform": {
+      "enum": [
+       "web",
+       "android",
+       "ios"
+      ],
+      "description": "Sem ele, vem do say."
+     },
+     "environment": {
+      "type": "string",
+      "description": "Id ou nome do ambiente. Sem ele, o único ou o de desenvolvimento."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA. Sem ele, a pasta do projeto (Live Reload)."
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho, parte do nome, ou \"físico\", \"emulador\", \"simulador\". Sem ele, o Runner escolhe."
+     },
+     "linkTo": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "type": "object",
+       "required": [
+        "project"
+       ],
+       "properties": {
+        "project": {
+         "type": "string",
+         "description": "Id ou parte do nome do projeto ligado."
+        },
+        "ref": {
+         "type": "string",
+         "description": "Branch ou tag do projeto ligado. Sem ele, a pasta dele."
+        }
+       },
+       "additionalProperties": false
+      },
+      "description": "Projetos ligados que esta sessão usa."
+     },
+     "variant": {
+      "type": "string",
+      "description": "Id ou nome da variante, quando o projeto declara mais de uma (ex.: o app de qual marca)."
+     },
+     "session": {
+      "type": "string",
+      "description": "Id de uma sessão que esta ferramenta iniciou, para continuar esperando."
+     },
+     "waitSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "Quanto esperar o app ficar pronto (padrão 120, máximo 240; 0 não espera)."
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "session_screenshot": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "Última captura",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "A última captura de tela que a sessão guardou (PNG); sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle. Para guardar um print agora, use session_capture.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_share": {
+   "annotations": {
+    "title": "Compartilhar sessão na rede",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Abre uma sessão web para outros aparelhos da mesma rede, por um link que expira, ou fecha o compartilhamento (enabled false). Abrir pede o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "enabled": {
+      "type": "boolean",
+      "description": "true abre (padrão), false fecha."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_start": {
+   "annotations": {
+    "title": "Iniciar sessão",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Inicia a sessão que session_plan liberou: leve project, environment e platform iguais aos do plano e o planDigest que ele devolveu. Para rodar de uma vez, do pedido da pessoa até o app pronto, prefira session_run.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id do projeto (projects_list)."
+     },
+     "environment": {
+      "type": "string",
+      "description": "Id do ambiente do projeto (projects_list)."
+     },
+     "platform": {
+      "enum": [
+       "web",
+       "android",
+       "ios"
+      ]
+     },
+     "variant": {
+      "type": "string",
+      "description": "Variante do projeto, quando ele declara variantes (projects_list)."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch, tag ou SHA a rodar. Sem ele, usa a pasta do projeto (Live Reload)."
+     },
+     "device": {
+      "type": "string",
+      "description": "Id do aparelho (devices_list)."
+     },
+     "linkTo": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "type": "object",
+       "required": [
+        "project"
+       ],
+       "properties": {
+        "project": {
+         "type": "string",
+         "description": "Id do projeto cadastrado (projects_list)."
+        },
+        "ref": {
+         "type": "string",
+         "description": "Branch ou tag do projeto. Sem ele, usa a pasta dele."
+        }
+       }
+      },
+      "description": "Projetos cadastrados que esta sessão usa, um para cada item de requires. O Runner reaproveita a sessão dele na mesma versão ou inicia o projeto junto."
+     },
+     "planDigest": {
+      "type": "string",
+      "description": "planDigest devolvido por session_plan."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project",
+     "environment",
+     "platform",
+     "planDigest"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_stop": {
+   "annotations": {
+    "title": "Parar sessão",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Para a sessão em execução e limpa o workspace dela; os logs, as capturas e as gravações ficam. O emulador ou simulador que o Runner ligou para ela é desligado quando nenhuma outra sessão o usa; um aparelho que já estava ligado e um aparelho físico ficam como estavam. Use quando a pessoa pedir para parar ou quando for rodar outra versão no lugar.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "users": {
+      "enum": [
+       "publish",
+       "stop"
+      ],
+      "description": "Quando outros apps usam esta sessão: \"publish\" (padrão) passa cada um ao endereço publicado do projeto e segue; \"stop\" para esses apps também. A resposta diz quem usava."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_summary": {
+   "sessionPools": [
+    null,
+    null
+   ],
+   "annotations": {
+    "title": "Resumo da sessão",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Resumo para decidir o próximo passo: estado e etapa da sessão, se o app está pronto (endereço), contagem de eventos por origem e nível, quantas vezes o app carregou uma página (recarga incluída) e a última, últimos erros do console e requisições com erro (com id para session_request). Aceita os mesmos filtros de session_logs; com since e until, compara dois momentos (resumo antes e depois de uma mudança). Termina com o último id, a marca para since.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "channel": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "runner",
+        "build",
+        "console",
+        "http",
+        "android",
+        "ios",
+        "activity"
+       ]
+      },
+      "description": "Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela."
+     },
+     "severity": {
+      "enum": [
+       "trace",
+       "debug",
+       "info",
+       "warn",
+       "error",
+       "fatal"
+      ],
+      "description": "Nível mínimo (padrão: debug). O que as bibliotecas do sistema dizem dentro do app (WebKit, Security, framework do Android) fica em trace: guardado, e só vem com severity trace."
+     },
+     "search": {
+      "type": "string",
+      "description": "Texto a procurar na mensagem. \"carregou\" acha as vezes que o app carregou uma página."
+     },
+     "since": {
+      "type": "string",
+      "description": "Horário ISO ou id do último evento já lido. Só os eventos depois dele."
+     },
+     "until": {
+      "type": "string",
+      "description": "Horário ISO ou id de um evento. Só os eventos até ele (inclusive). Com since, delimita um período para comparar dois momentos."
+     },
+     "method": {
+      "enum": [
+       "GET",
+       "POST",
+       "PUT",
+       "DELETE",
+       "PATCH",
+       "HEAD",
+       "OPTIONS",
+       "OTHER"
+      ],
+      "description": "Só requisições com este método (OTHER: os demais)."
+     },
+     "host": {
+      "type": "string",
+      "description": "Só requisições cujo servidor contém este texto (ex.: \"api.\")."
+     },
+     "statusMin": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599,
+      "description": "Só requisições com status a partir deste."
+     },
+     "statusMax": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 599,
+      "description": "Só requisições com status até este."
+     },
+     "failed": {
+      "type": "boolean",
+      "description": "true: só requisições que falharam sem resposta; false: só as que responderam. Os filtros de requisição (method, host, status, failed) deixam de fora tudo que não é requisição."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "session_verify": {
+   "sessionPools": [
+    null
+   ],
+   "annotations": {
+    "title": "Conferir processos",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Confere agora se os processos de uma sessão que não confirmou a parada já terminaram (estado STOP_FAILED ou falha com motivo de processo incerto). Se terminaram, a sessão passa a parada e pode ser excluída; senão devolve uncertain true e nada é encerrado. Para encerrar de novo, use session_stop.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "sessions_list": {
+   "annotations": {
+    "title": "Sessões",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "Lista as sessões com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) e a pasta do projeto (folder) para usar Playwright ou Appium.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "cliHelp": "Mobile Runner — execute apps Angular/Ionic/Capacitor em workspaces isolados.\n\nUso: mobile-runner <comando> [opções] [--json]\n\nAmbiente\n  doctor                         Verifica Node, Git, Android, Xcode, rede e download das dependências (npm)\n  doctor --install node@X --yes  Instala um runtime Node no dataDir\n\nProjetos\n  repos list                     Lista os projetos cadastrados\n  repos add --path <dir>         Cadastra um checkout (somente leitura)\n  repos remove --repo <id>       Remove o cadastro\n  repos working-copy --repo <id> Cria a cópia editável usada no Live Reload\n  repos contract --repo <id> [--source branch|local] [--ref <branch>]\n                                 Mostra o .mobile-runner.json da versão, os scripts do package.json e o que cada ambiente configura\n  projects inspect --path <dir>  Mostra o que foi detectado, sem executar nada\n  projects draft --path <dir>    Gera um rascunho do .mobile-runner.json para você revisar e commitar\n  branches --host <id>           Lista branches locais e de origin em cache\n\nSessões\n  session plan  --repo <id> --stage <s> [--source branch|local] [--ref <branch|tag|sha>] [--platform web|android|ios] [--variant <v>] [--device <id>] [--android-user work|personal|<id>] [--link <projeto>[@<ref>]]...\n                 --android-user: perfil Android que recebe o app (padrão: trabalho, se o aparelho tiver)\n                 --link: id de outro projeto cadastrado que oferece um item de requires deste app, na pasta dele (<projeto>) ou numa branch ou tag (<projeto>@<ref>); reaproveita a sessão dessa versão ou inicia junto; repita para cada item\n  session start <mesmas opções> --plan-digest <sha> [--share]\n  session list                   Lista as sessões\n  session stop --session <id>    Para a sessão e limpa o workspace\n\nConfiguração\n  config export [--path <arquivo>]           Exporta projetos e ambientes, sem segredos nem caminhos\n  config import --path <arquivo>             Mostra o que mudaria\n  config import --path <arquivo> --yes [--checkout <id>=<dir>]\n                                 Aplica mantendo os valores locais; --checkout cadastra projeto novo\n\nClaude\n  mcp                            Servidor MCP (stdio) para o Claude operar o Runner; exige o app aberto\n\nManutenção\n  logs --session <id> [--channel] [--severity] [--limit] [--follow]\n  cache prune [--groups a,b] [--max-age-days N] [--dry-run]\n                                 Libera o que pode ser refeito; recibos, capturas e logs ficam. Grupos: dependencies, installerCaches, gitCache,\n                                 nodeRuntimes, androidSdk, androidEmulator, jdks, iosTools, sessionRecords, evidence, workingCopies.\n                                 Cópias de sessões paradas, apps antigos, restos de atualização, cópias do Live Reload de projetos removidos\n                                 e pastas temporárias esquecidas o Runner limpa sozinho\n                                 (sessions, artifacts e oldVersions ainda são aceitos; padrão: sessions).\n                                 --dry-run só mede, por grupo, o que sairia\n\nDados em MR_DATA_DIR (padrão: ~/.mobile-runner). Guia: docs/README.md\n"
+}
