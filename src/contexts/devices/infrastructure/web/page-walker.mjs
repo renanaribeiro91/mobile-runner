@@ -14,6 +14,7 @@ export function pageWalker(request) {
   const TAG_ROLES = { A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox', IMG: 'img', H1: 'heading', H2: 'heading', H3: 'heading', H4: 'heading', H5: 'heading', H6: 'heading',
     UL: 'list', OL: 'list', LI: 'listitem', NAV: 'navigation', MAIN: 'main', HEADER: 'banner', FOOTER: 'contentinfo', FORM: 'form', TABLE: 'table', DIALOG: 'dialog', SUMMARY: 'button', LABEL: 'label' };
   const MAX_VISITED = 20000;
+  const TRANSITION_MS = 1000;
   // Frameworks (Stencil, under Ionic) replace `childNodes` and `parentNode` on their elements to hide what they drew: only the browser's own getters tell what is really there.
   const real = (name) => /** @type {any} */ (Object.getOwnPropertyDescriptor(Node.prototype, name)).get;
   const childrenGetter = real('childNodes'), parentGetter = real('parentNode');
@@ -166,6 +167,23 @@ export function pageWalker(request) {
       focus: document.hasFocus(), editing: activeField().editable };
   }
 
+  // A page sliding or fading in shows two pages at once: a reading waits, for a moment, for what moves over most of the screen. What never ends (a spinner) or is small (a ripple) is not waited for.
+  function transitions() {
+    if (typeof document.getAnimations !== 'function') return [];
+    return document.getAnimations().filter((animation) => {
+      const effect = /** @type {any} */ (animation.effect), box = effect?.target?.getBoundingClientRect();
+      return animation.playState === 'running' && Number.isFinite(effect?.getComputedTiming().endTime) && box && box.width * box.height >= window.innerWidth * window.innerHeight / 2;
+    });
+  }
+  async function observeStill(scope, moving) {
+    const end = Date.now() + TRANSITION_MS;
+    for (let left = moving; left.length && Date.now() < end; left = transitions()) {
+      await Promise.race([Promise.allSettled(left.map((animation) => animation.finished)), new Promise((resolve) => setTimeout(resolve, end - Date.now()))]);
+      await frame();
+    }
+    return observe(scope);
+  }
+
   // Up the tree the way the screen composes it: a slotted child belongs to its slot, a shadow root to its host.
   function composedContains(outer, inner) {
     for (let node = inner; node; node = node.assignedSlot || parentGetter.call(node) || node.host) if (node === outer) return true;
@@ -234,7 +252,10 @@ export function pageWalker(request) {
     return { focused: deepActive() === el || el.contains(deepActive()) };
   }
 
-  if (request.op === 'observe') return observe(request.scope);
+  if (request.op === 'observe') {
+    const moving = transitions();
+    return moving.length ? observeStill(request.scope, moving) : observe(request.scope);
+  }
   if (request.op === 'prepare') return prepare(request.key);
   if (request.op === 'focus') return focus(request.key, request.select);
   if (request.op === 'active') return activeField();
