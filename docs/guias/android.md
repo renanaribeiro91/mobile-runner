@@ -150,10 +150,6 @@ Abra o app pelo aparelho para ver o erro e confira os logs da sessão.
 
 Ative o perfil de trabalho no aparelho e inicie de novo, ou escolha **Pessoal** em **Instalar no perfil**. Esse aviso só aparece com a mensagem exata do Android; outro erro de instalação mostra a causa dele.
 
-### “A porta do servidor já está encaminhada neste aparelho.”
-
-Outra ligação por cabo já usa essa porta no mesmo aparelho, por exemplo de outra sessão. Pare a outra sessão e tente de novo.
-
 ### O aparelho continua bloqueado
 
 Depois de 5 minutos a sessão para e pede que você tente de novo com a tela ligada e desbloqueada.
