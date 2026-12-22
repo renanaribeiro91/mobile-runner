@@ -2,13 +2,22 @@ import { readdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
 
 const args = process.argv.slice(2);
 const serial = args.includes('--serial');
 const directories = args.filter((arg) => arg !== '--serial');
 const files = [];
-// Fixture repositories commit often; a user's global hooks (secret scanners) cost ~1 s per commit and test nothing here.
-const noGitHooks = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: os.devNull };
+// Fixture repositories commit often; a user's global hooks (secret scanners) cost ~1 s per commit and test nothing here, and neither does git's own housekeeping.
+const gitSettings = [['core.hooksPath', os.devNull], ['maintenance.auto', 'false'], ['gc.auto', '0']];
+const fixtureGit = Object.fromEntries([['GIT_CONFIG_COUNT', String(gitSettings.length)], ...gitSettings.flatMap(([key, value], index) => [[`GIT_CONFIG_KEY_${index}`, key], [`GIT_CONFIG_VALUE_${index}`, value]])]);
+
+/** On macOS the git found in PATH is a slow stub: the real one goes first, so the fixtures' many calls start at once. */
+async function pathWithGit() {
+  const current = process.env.PATH ?? '';
+  const directory = path.dirname(await resolveBinary('git'));
+  return current.split(path.delimiter).includes(directory) ? current : `${directory}${path.delimiter}${current}`;
+}
 
 async function collect(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -29,7 +38,7 @@ try {
   // Git/TypeScript fixtures spawn real processes. Bound file concurrency to avoid CPU contention
   // turning the existing preflight latency gate into a machine-load lottery.
   const concurrency = serial ? 1 : Math.min(4, os.availableParallelism());
-  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, MR_DATA_DIR: process.env.MR_DATA_DIR ?? temporaryDataDir, ...noGitHooks, SHELL: '/bin/sh', MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
+  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, MR_DATA_DIR: process.env.MR_DATA_DIR ?? temporaryDataDir, ...fixtureGit, PATH: await pathWithGit(), SHELL: '/bin/sh', MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
   child.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
   child.on('close', async (code, signal) => { if (temporaryDataDir) await rm(temporaryDataDir, { recursive: true, force: true }); process.exitCode = signal ? 1 : code ?? 1; });
 } catch (error) {
