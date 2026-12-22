@@ -70,15 +70,16 @@ class ToolError extends Error {
 
 /**
  * One request to the Runner core, no recovery. Rejects with `unreachable` when nothing listens on the socket.
- * @param {string} channel @param {object} payload @param {string} root
+ * @param {string} channel @param {object} payload @param {string} root @param {number} [deadlineMs]
  */
-function connectOnce(channel, payload, root) {
+export function connectOnce(channel, payload, root, deadlineMs = callTimeout(channel)) {
   return new Promise((resolve, reject) => {
     const connection = net.createConnection(agentSocketPath(root));
     let buffer = '';
     let connected = false;
     const finish = (/** @type {(value: any) => void} */ settle, /** @type {any} */ value) => { clearTimeout(timer); connection.destroy(); settle(value); };
-    const timer = setTimeout(() => finish(reject, new ToolError('RUNNER_NOT_OPEN')), callTimeout(channel));
+    // A slow answer from an open Runner is not a closed one: the action may still finish, and repeating it blindly would do it twice.
+    const timer = setTimeout(() => finish(reject, new ToolError(connected ? 'CORE_TIMEOUT' : 'RUNNER_NOT_OPEN')), deadlineMs);
     connection.setEncoding('utf8');
     connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload, ...(channel === 'agents.profile' ? { quiet: true } : {}) }) + '\n'); });
     connection.on('error', (/** @type {any} */ error) => finish(reject, Object.assign(new ToolError('RUNNER_NOT_OPEN'), { unreachable: !connected && (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') })));

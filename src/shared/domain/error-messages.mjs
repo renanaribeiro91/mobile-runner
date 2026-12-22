@@ -120,6 +120,7 @@ export const errorMessages = {
   PROJECT_PLATFORM_NOT_CONFIGURED: "O arquivo do projeto (.mobile-runner.json) não configura esta plataforma para o ambiente e a variante escolhidos. Escolha outra combinação ou configure-a no arquivo.",
   CORE_EXITED: "O serviço do Runner foi encerrado. Tente novamente ou reinicie o aplicativo.",
   CORE_TIMEOUT: "A operação está demorando mais que o esperado e pode continuar em andamento. Confira o resultado antes de repetir.",
+  RERUN_UNAVAILABLE: "Esta sessão não guardou as escolhas para rodar de novo. Inicie outra em Nova sessão.",
   SESSION_START_FAILED: "A sessão parou antes de o app ficar pronto. As linhas anteriores do log mostram em que etapa ela estava.",
   CORE_FAILURE: "Não foi possível concluir a operação. Tente de novo; se continuar, use Salvar logs em Sessões.",
   // Aparelho, emulador e app instalado

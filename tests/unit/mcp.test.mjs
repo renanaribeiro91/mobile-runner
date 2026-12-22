@@ -5,7 +5,7 @@ import { PassThrough } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
-import { callTimeout, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
+import { callTimeout, connectOnce, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
 import { runnerEstado } from '../../copiloto/scripts/lib.mjs';
 import { agentChannels, startAgentSocket } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
@@ -162,6 +162,13 @@ test('openApp no Windows e no Linux abre o programa que o app deixou anotado; se
     for (let tries = 0; tries < 100 && !await access(opened).then(() => true, () => false); tries++) await new Promise(resolve => setTimeout(resolve, 20));
     await rm(opened);
   }
+});
+
+test('Runner aberto que demora diz que está demorando, não que está fechado', async () => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-mcp-')));
+  const socket = await startAgentSocket({ dataDir: root, handle: () => new Promise(() => {}) });
+  try { await assert.rejects(connectOnce('catalog.list', {}, root, 150), { code: 'CORE_TIMEOUT' }); }
+  finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
 });
 
 test('openApp sem o app na pasta de instalação diz que não está instalado; waitForRunner sem socket estoura o prazo', async () => {

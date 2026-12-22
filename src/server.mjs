@@ -894,7 +894,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'session.rerun') {
       // Same choices as the finished session, through a fresh plan: nothing stale is reused.
       const { state } = await readSession(dataDir, payload.sessionId);
-      if (!state?.intent) throw Object.assign(new Error(), { code: 'RERUN_UNAVAILABLE' });
+      if (!state?.intent) throw new RunnerError('RERUN_UNAVAILABLE');
       const plan = await planSessionIntent(state.intent);
       result = plan.status === 'READY' ? { started: await startSession(state.intent, plan.planDigest, by) }
         : { started: null, status: plan.status, blockers: [...new Set(plan.items.filter(item => !['ok', 'warn'].includes(item.status)).map(item => item.message).filter(Boolean))].slice(0, 5) };
