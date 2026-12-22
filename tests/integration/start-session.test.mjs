@@ -324,6 +324,17 @@ test('snapshot SHA isolado, duas verificações READY, estado RUNNING e stop com
   assert.equal((await readFile(path.join(checkout, 'package.json'), 'utf8')).includes('alterado-untracked'), true);
 });
 
+test('uma gravação do estado que falha não impede as seguintes: a sessão ainda para e fica registrada como parada', async t => {
+  const { root, planDigest, coordinator, stats } = await setup(t);
+  const started = await coordinator.start(intent, { planDigest, id: 'escrita-falhou' });
+  const next = String(coordinator.get('escrita-falhou').sequence + 1).padStart(8, '0');
+  await writeFile(path.join(root, 'sessions/escrita-falhou/receipts', `state-${next}.json`), 'ocupado');
+  const stopped = await coordinator.stop(started.id);
+  assert.equal(stopped.state, 'STOPPED');
+  assert.deepEqual(stats.stopped, [started.port]);
+  assert.equal(JSON.parse(await readFile(path.join(root, 'sessions/escrita-falhou/state.json'), 'utf8')).state, 'STOPPED');
+});
+
 test('duas sessões: parar uma mantém a outra executando', async t => {
   const { stats, coordinator, planDigest } = await setup(t);
   const [first, second] = await Promise.all([

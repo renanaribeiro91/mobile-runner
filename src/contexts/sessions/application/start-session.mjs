@@ -1,7 +1,7 @@
 import { routeObserveScript } from '../../observation/infrastructure/capture/page-bootstrap.mjs';
 import { createReloadWatch, reloadLoopCause } from '../../source/domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, rename, unlink, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, unlink, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { transition } from '../domain/run-session.mjs';
@@ -76,7 +76,7 @@ import { startObserverEndpoint } from '../../observation/infrastructure/capture/
 import { isStageName } from '../../../shared/domain/stage.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { caFile } from '../../toolchain/infrastructure/corporate-ca.mjs';
-import { removeTree } from '../../../shared/files/raw-fs.mjs';
+import { removeTree, rename } from '../../../shared/files/raw-fs.mjs';
 import { devicePaths } from '../../../shared/domain/device-paths.mjs';
 
 const sha = /^[a-f0-9]{40,64}$/;
@@ -89,6 +89,7 @@ export { computeSessionPlanDigest };
 export const STOPPED_BY_YOU = 'stopped-by-you';
 
 const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
+const TUNNEL_CLOSE_MS = 3000;
 const LIVE_RELOAD_PORT_OFFSET = 10000;
 // A stable route port keeps the compiled app reusable; ephemeral dev ports fall back to any free port.
 const remoteRequests = entry => entry.remoteProxies.reduce((total, proxy) => total + proxy.requests(), 0);
@@ -314,7 +315,8 @@ export function createSessionCoordinator({
     entry.state = { ...entry.state, sequence: (entry.state.sequence ?? 0) + 1 };
     const snapshot = JSON.stringify(entry.state);
     const sequence = entry.state.sequence;
-    entry.writes = entry.writes.then(async () => {
+    // One write that failed is that write's problem: the next state is written all the same.
+    entry.writes = entry.writes.catch(() => {}).then(async () => {
       await writePrivate(entry.root, `receipts/state-${String(sequence).padStart(8, '0')}.json`, snapshot);
       const temporary = await ownedPath(root, `sessions/${entry.id}/state-${randomUUID()}.tmp`);
       const target = await ownedPath(root, `sessions/${entry.id}/state.json`);
@@ -641,7 +643,8 @@ export function createSessionCoordinator({
     entry.liveProxy = null; entry.remoteProxies = []; entry.observerEndpoint = null;
     for (const proxy of proxies) await proxy?.stop().catch(() => {});
     const tunnel = entry.iosReverse; entry.iosReverse = null;
-    await Promise.resolve(tunnel).then(open => open?.close()).catch(() => {});
+    // A tunnel still being opened (its agent may be building) closes when it is ready, without holding the end of the session.
+    await Promise.race([Promise.resolve(tunnel).then(open => open?.close()).catch(() => {}), delay(TUNNEL_CLOSE_MS, undefined, { ref: false })]);
   }
 
   /** The names this Mac's DNS denied before, so the next sessions route them before the app's first request. */
@@ -858,7 +861,8 @@ export function createSessionCoordinator({
     if (entry.closing) return entry.closing;
     entry.closing = (async () => {
       if (entry.state.state === 'STOPPED') return entry.state;
-      if (entry.state.state !== 'STOPPING') await setState(entry, 'STOPPING');
+      // What runs is ended even when this could not be written down: the end of the stop writes the state again.
+      if (entry.state.state !== 'STOPPING') await setState(entry, 'STOPPING').catch(() => {});
       await closeRoutes(entry);
       try {
         // A retry reads what is left before asking the adapter again: a process that already died needs no second stop.
