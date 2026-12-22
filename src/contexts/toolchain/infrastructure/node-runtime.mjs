@@ -1,3 +1,4 @@
+import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { readFile, lstat, access, mkdir, mkdtemp, open, rename, unlink, realpath, rm, readdir } from 'node:fs/promises';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { constants } from 'node:fs';
@@ -193,7 +194,7 @@ export async function resolveNode(repoWorkspace, manifest, { runtimeDir = path.j
         await access(nodePath, process.platform === 'win32' ? constants.F_OK : constants.X_OK); await access(npmCliPath);
         // A runtime just copied is scanned on its first run (2.4 s measured with Gatekeeper, 0.02 s after): the limit is
         // only a guard against a hung binary, never the wait, so a slow scan cannot fall through to the host Node.
-        const { stdout } = await exec(nodePath, ['--version'], { timeout: 30000, env: { PATH: env.PATH ?? '' } });
+        const { stdout } = await exec(nodePath, ['--version'], { timeout: 30000, env: { ...windowsChildEnv(), PATH: env.PATH ?? '' } });
         if (stdout.trim() === `v${version}`) return { version, nodePath, npmCliPath };
       } catch { /* Try another installed runtime. */ }
     }
@@ -205,7 +206,7 @@ export async function resolveNode(repoWorkspace, manifest, { runtimeDir = path.j
     catch (error) { if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error; }
   }
   if (systemNode) {
-    const { stdout } = await exec(systemNode, ['--version'], { timeout: 5000, env: { PATH: env.PATH ?? '' } }).catch(() => ({ stdout: '' }));
+    const { stdout } = await exec(systemNode, ['--version'], { timeout: 5000, env: { ...windowsChildEnv(), PATH: env.PATH ?? '' } }).catch(() => ({ stdout: '' }));
     if (/^v\d+\.\d+\.\d+$/.test(stdout.trim())) installedVersions.add(stdout.trim().slice(1));
   }
   const newestFirst = versions => versions.map(version => ({ version, parts: version.split('.').map(Number) }))

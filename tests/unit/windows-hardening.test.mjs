@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
@@ -16,11 +16,12 @@ test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais no
   assert.equal(await new Promise(resolve => child.on('exit', resolve)), 0);
 });
 
-test('todo processo filho no Windows recebe SystemRoot, COMSPEC e USERPROFILE', async () => {
-  const sources = ['src/contexts/source/infrastructure/deps-cache.mjs', 'src/contexts/projects/application/project-steps.mjs', 'src/contexts/build/infrastructure/angular-mfe-web.mjs', 'src/contexts/source/infrastructure/git-sources.mjs',
-    'src/contexts/projects/application/revision-files.mjs', 'src/contexts/projects/application/inspect-projects.mjs', 'src/contexts/projects/application/config-transfer.mjs', 'src/contexts/source/infrastructure/source-evidence.mjs',
-    'src/contexts/projects/infrastructure/inspection/git.mjs', 'src/shared/process/supervised-command.mjs'];
-  for (const file of sources) assert.match(await readFile(file, 'utf8'), /windowsChildEnv\(\)/, file);
+test('nenhum programa é aberto só com o PATH: no Windows ele também precisa de SystemRoot, COMSPEC e USERPROFILE', async () => {
+  const bare = [];
+  for (const name of await readdir('src', { recursive: true })) {
+    if (name.endsWith('.mjs') && /env: \{ PATH: (?:process\.)?env\.PATH \?\? '' \}/.test(await readFile(path.join('src', name), 'utf8'))) bare.push(name);
+  }
+  assert.deepEqual(bare, []);
 });
 
 test('removeTree apaga a árvore inteira e só aceita pasta que não existe quando force vale', async t => {

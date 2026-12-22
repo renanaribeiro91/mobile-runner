@@ -113,7 +113,7 @@ function adoptiumTarget(platform, arch) {
 
 async function javaMajorOf(home, signal) {
   try {
-    const { stderr, stdout } = await exec(javaBinary(home), ['-version'], { timeout: 30000, signal, env: { PATH: process.env.PATH ?? '' } });
+    const { stderr, stdout } = await exec(javaBinary(home), ['-version'], { timeout: 30000, signal, env: { ...windowsChildEnv(), PATH: process.env.PATH ?? '' } });
     return Number(/version "(\d+)/.exec(`${stderr}${stdout}`)?.[1]);
   } catch { return NaN; }
 }
