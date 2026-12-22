@@ -14,7 +14,7 @@ export function pageWalker(request) {
   const TAG_ROLES = { A: 'link', BUTTON: 'button', SELECT: 'combobox', TEXTAREA: 'textbox', IMG: 'img', H1: 'heading', H2: 'heading', H3: 'heading', H4: 'heading', H5: 'heading', H6: 'heading',
     UL: 'list', OL: 'list', LI: 'listitem', NAV: 'navigation', MAIN: 'main', HEADER: 'banner', FOOTER: 'contentinfo', FORM: 'form', TABLE: 'table', DIALOG: 'dialog', SUMMARY: 'button', LABEL: 'label' };
   const MAX_VISITED = 20000;
-  const TRANSITION_MS = 1000;
+  const TRANSITION_MS = 1000, PUT_AWAY_MS = 100;
   // Frameworks (Stencil, under Ionic) replace `childNodes` and `parentNode` on their elements to hide what they drew: only the browser's own getters tell what is really there.
   const real = (name) => /** @type {any} */ (Object.getOwnPropertyDescriptor(Node.prototype, name)).get;
   const childrenGetter = real('childNodes'), parentGetter = real('parentNode');
@@ -114,6 +114,8 @@ export function pageWalker(request) {
       if (role === 'hidden') return;
       const rect = node.getBoundingClientRect();
       const left = rect.left + offset.x, top = rect.top + offset.y;
+      // A page drawn see-through is waiting for its turn (the next one, before it slides in): nobody sees it yet. A small see-through field stays, it is how a styled checkbox is made.
+      if (scope === 'viewport' && style.opacity === '0' && rect.width * rect.height >= width * height / 2) return;
       const onScreen = rect.width > 0 && rect.height > 0 && left < width && top < height && left + rect.width > 0 && top + rect.height > 0;
       const hidden = style.visibility === 'hidden' || (scope === 'viewport' && !onScreen && rect.width > 0 && rect.height > 0);
       const children = [];
@@ -167,7 +169,7 @@ export function pageWalker(request) {
       focus: document.hasFocus(), editing: activeField().editable };
   }
 
-  // A page sliding or fading in shows two pages at once: a reading waits, for a moment, for what moves over most of the screen. What never ends (a spinner) or is small (a ripple) is not waited for.
+  // A page sliding or fading in shows two pages at once: a reading waits, for a moment, for what moves over most of the screen, and for the page that left to be put away. What never ends (a spinner) or is small (a ripple) is not waited for.
   function transitions() {
     if (typeof document.getAnimations !== 'function') return [];
     return document.getAnimations().filter((animation) => {
@@ -179,7 +181,7 @@ export function pageWalker(request) {
     const end = Date.now() + TRANSITION_MS;
     for (let left = moving; left.length && Date.now() < end; left = transitions()) {
       await Promise.race([Promise.allSettled(left.map((animation) => animation.finished)), new Promise((resolve) => setTimeout(resolve, end - Date.now()))]);
-      await frame();
+      await new Promise((resolve) => setTimeout(resolve, PUT_AWAY_MS));
     }
     return observe(scope);
   }

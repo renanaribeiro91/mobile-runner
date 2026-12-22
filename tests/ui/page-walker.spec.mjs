@@ -216,19 +216,33 @@ test('o campo em foco da página diz se aceita texto: campo e área de texto sim
   } finally { await cdp.detach(); }
 });
 
-test('a leitura no meio de uma troca de tela espera a animação acabar; uma que nunca acaba não segura a leitura', async () => {
+test('a troca de página nunca mistura as duas: antes de a nova aparecer só há a antiga, e durante ou logo depois da animação só a nova', async () => {
+  const { control, tab, context } = await open();
+  const seen = async () => { const { nodes } = await control.observe({ format: 'json' }); return ['Tela antiga', 'Tela nova'].filter(name => find(nodes, 'button', name)); };
+  await tab.evaluate(() => {
+    const page = (id, name, extra) => `<div id="${id}" style="position:fixed;inset:0;${extra}"><button>${name}</button></div>`;
+    document.body.innerHTML = page('velha', 'Tela antiga', '') + page('nova', 'Tela nova', 'opacity:0');
+  });
+  expect(await seen()).toEqual(['Tela antiga']);
+  await tab.evaluate(() => {
+    const next = document.getElementById('nova');
+    next.animate([{ opacity: 0.01 }, { opacity: 1 }], { duration: 300 }).onfinish = () => setTimeout(() => { document.getElementById('velha').style.display = 'none'; }, 30);
+    next.style.opacity = '1';
+  });
+  expect(await seen()).toEqual(['Tela nova']);
+  await context.close();
+});
+
+test('uma animação que nunca acaba não segura a leitura, e um campo pequeno transparente continua sendo lido', async () => {
   const { control, tab, context } = await open();
   await tab.evaluate(() => {
-    document.body.innerHTML = '<div id="velha" style="position:fixed;inset:0"><button>Tela antiga</button></div>';
-    const old = document.getElementById('velha');
-    old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'both' }).onfinish = () => { document.body.innerHTML = '<button>Tela nova</button>'; };
+    document.body.innerHTML = '<div id="gira" style="position:fixed;inset:0"><button>Carregando</button><input type="checkbox" aria-label="Aceito" style="opacity:0"></div>';
+    document.getElementById('gira').animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 300, iterations: Infinity });
   });
-  const seen = await control.observe({ format: 'json' });
-  expect(find(seen.nodes, 'button', 'Tela nova')).toBeTruthy();
-  expect(find(seen.nodes, 'button', 'Tela antiga')).toBeFalsy();
-  await tab.evaluate(() => { document.body.innerHTML = '<div id="gira" style="position:fixed;inset:0"><button>Carregando</button></div>'; document.getElementById('gira').animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 300, iterations: Infinity }); });
   const started = Date.now();
-  expect(find((await control.observe({ format: 'json' })).nodes, 'button', 'Carregando')).toBeTruthy();
+  const { nodes } = await control.observe({ format: 'json' });
   expect(Date.now() - started).toBeLessThan(300);
+  expect(find(nodes, 'button', 'Carregando')).toBeTruthy();
+  expect(find(nodes, 'checkbox', 'Aceito')).toBeTruthy();
   await context.close();
 });
