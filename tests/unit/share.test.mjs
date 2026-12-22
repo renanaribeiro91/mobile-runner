@@ -121,3 +121,12 @@ test('requisição recusada pela rota nunca é silenciosa: vira evento de rede c
   assert.equal(refused[1].url, `${origin}/__share/…`);
   assert.ok(!JSON.stringify(events).includes('segredo-do-link'));
 });
+
+test('porta preferida já em uso por outro programa: a rota abre em outra porta livre em vez de falhar', async t => {
+  const busy = http.createServer(); await new Promise(resolve => busy.listen(0, '127.0.0.1', resolve));
+  t.after(() => busy.close());
+  const taken = busy.address().port;
+  const proxy = await startShareProxy({ targetPort: taken, address: '127.0.0.1', port: taken, trustedChannel: true });
+  t.after(() => proxy.stop());
+  assert.notEqual(Number(new URL(proxy.url).port), taken);
+});

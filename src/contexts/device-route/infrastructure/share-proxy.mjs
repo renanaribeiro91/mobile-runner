@@ -124,7 +124,9 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
     track(socket); track(upstream);
   });
   server.on('connection', track);
-  const listen = host => new Promise((resolve, reject) => { server.once('error', reject); server.listen(listenPort, host, () => { server.off('error', reject); resolve(undefined); }); });
+  const bind = (host, at) => new Promise((resolve, reject) => { server.once('error', reject); server.listen(at, host, () => { server.off('error', reject); resolve(undefined); }); });
+  // The preferred port only keeps a compiled app reusable: taken by another program, any free one serves.
+  const listen = host => bind(host, listenPort).catch(error => { if (!listenPort || error?.code !== 'EADDRINUSE') throw error; return bind(host, 0); });
   try { await listen(address); }
   catch (error) { if (address !== '::' || !['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(error?.code)) throw error; await listen('0.0.0.0'); }
   const { port } = server.address();
