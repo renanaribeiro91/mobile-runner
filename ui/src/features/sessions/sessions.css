@@ -65,6 +65,8 @@ button.chip[aria-pressed="true"] { background: var(--surface-active); border-col
 .log-level[data-level="error"] { color: var(--danger); }
 .log-level[data-level="warn"] { color: var(--warn); }
 .log-meta { display: flex; justify-content: flex-end; gap: var(--space-3); overflow: hidden; white-space: nowrap; }
+/* A line with nothing for the right column gives it to the message. */
+.log-table:not([data-net="true"]) :is(.log-message, .log-step-name):last-child { grid-column: 4 / -1; }
 .log-count { color: var(--muted); }
 .log-query { color: var(--muted); }
 .log-status { color: var(--muted); }

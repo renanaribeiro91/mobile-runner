@@ -100,6 +100,7 @@ function LevelIcon({ severity }: { severity: string }) {
 function Cells({ log, needle, net, count = log.count ?? 1 }: { log: LogEvent; needle: string; net: boolean; count?: number }) {
   const http = httpParts(log);
   const text = preview(log.message);
+  const failed = log.channel === 'activity' && log.detail?.ok === false;
   return <>
     <time dateTime={log.ts}>{time(log.ts)}</time>
     <LevelIcon severity={log.severity} />
@@ -113,8 +114,8 @@ function Cells({ log, needle, net, count = log.count ?? 1 }: { log: LogEvent; ne
     </> : <>
       {net && <span className="col-method" />}
       <span className={net ? 'log-message log-wide' : 'log-message'}><span className="log-text"><Highlight text={text.first} needle={needle} /></span>{text.more > 0 && <span className="log-more">+{text.more} {text.more === 1 ? 'linha' : 'linhas'}</span>}{log.detail?.serviceWorker && <span className="log-host">service worker</span>}
-        {net && count > 1 && <span className="log-count">×{count}</span>}{net && log.channel === 'activity' && log.detail?.ok === false && <span className="log-status" data-tone="fail">falhou</span>}</span>
-      {!net && <span className="log-meta">{count > 1 && <span className="log-count">×{count}</span>}{log.channel === 'activity' && log.detail?.ok === false && <span className="log-status" data-tone="fail">falhou</span>}</span>}
+        {net && count > 1 && <span className="log-count">×{count}</span>}{net && failed && <span className="log-status" data-tone="fail">falhou</span>}</span>
+      {!net && (count > 1 || failed) && <span className="log-meta">{count > 1 && <span className="log-count">×{count}</span>}{failed && <span className="log-status" data-tone="fail">falhou</span>}</span>}
     </>}
   </>;
 }
@@ -192,7 +193,8 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   const counts = useMemo(() => chipCounts(events, filter), [events, filter]);
   const shown = useMemo(() => events.filter(passes).length, [events, passes]);
   const summary = ['Logs', [...originSel].map(id => shortChannelLabels[id]).join(', '), levels.filter(([id]) => levelSel.has(id)).map(([, text]) => text).join(', '), needle && `“${search.trim()}”`].filter(Boolean).join(' · ') + ` — ${shown.toLocaleString('pt-BR')} ${shown === 1 ? 'linha' : 'linhas'}`;
-  const net = useMemo(() => events.some(log => log.channel === 'http'), [events]);
+  // The network columns are there while the list shows requests; sorting by duration keeps them, as their header is what undoes it.
+  const net = sort.key === 'duration' || (counts.origins.http > 0 && (!originSel.size || originSel.has('http')));
   const sorted = sort.key !== 'time' || sort.dir !== 'asc';
   const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, openAll, opened), [sorted, sort, lines, steps, passes, openAll, opened]);
   const virtualizer = useVirtualizer({ count: items.length, getScrollElement: () => parent.current, estimateSize: () => 24, overscan: 12, getItemKey: index => items[index].key });

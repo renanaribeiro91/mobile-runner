@@ -14,9 +14,9 @@ const READ_DEADLINE_MS = 8000;
 const lastRead = new Map<string, Changes>();
 /** The place the person last applied in each session: the fields start there. */
 const lastPlace = new Map<string, { latitude: string; longitude: string }>();
-/** Forgets what was kept for a session that no longer exists. */
 /** The option the person last applied in each row, per session: coming back to the tab shows which one is on. */
 const lastApplied = new Map<string, Record<string, string>>();
+/** Forgets what was kept for a session that no longer exists. */
 export function forgetEnvironment(sessionId: string) { lastRead.delete(sessionId); lastPlace.delete(sessionId); lastApplied.delete(sessionId); }
 const warningOf = (control: Control | null) => control?.ops[0].kind === 'permissions' ? 'Todas as permissões do app voltam ao estado de fábrica.'
   : control?.ops[0].op === 'uninstall' ? 'Isto remove o app deste aparelho, com os dados dele, e não dá para desfazer.'
