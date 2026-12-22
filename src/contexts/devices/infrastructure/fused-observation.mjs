@@ -16,7 +16,7 @@ const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.
  *   `extra` adds what the native tree does not list (the Android keyboard window) after a full reading and while a field is focused; `covered` says a system alert or dialog is over the app, which a cached frame cannot show.
  */
 export function createFusedObserver({ readNative, web, calibrate = false, unavailable, extra, covered }) {
-  /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, height: number, scope: string, bars: boolean } | undefined} */
+  /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, height: number, scope: string, bars: boolean, withKeyboard?: number } | undefined} */
   let frame;
 
   return async function observe(/** @type {any} */ options = {}) {
@@ -37,7 +37,9 @@ export function createFusedObserver({ readNative, web, calibrate = false, unavai
     const keyboard = inFront && !calm && frame && extra ? await extra(frame.nativeSeen) : undefined;
     // The keyboard either shrinks the page, which stays where it was, or pushes the whole screen up at the same height: only then does the frame lie.
     const heldStill = inFront && !calm && frame && extra && (!keyboard || webSeen.screen?.h < frame.height);
-    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || webSeen.url !== frame.url && (frame.bars || webSeen.screen?.h !== frame.height) || webSeen.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
+    // The keyboard is still closing when the next page is read: a height seen under it is not another screen.
+    if (heldStill && keyboard && frame) frame.withKeyboard = webSeen.screen?.h;
+    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || webSeen.url !== frame.url && (frame.bars || ![frame.height, frame.withKeyboard].includes(webSeen.screen?.h)) || webSeen.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
     const nativeSeen = fresh ?? (readsNative ? frame?.nativeSeen : undefined);
     if (!nativeSeen && !webSeen && locked) throw locked;
     if (!nativeSeen && !webSeen) throw unavailable([...missing, ...(webMiss ? [webMiss] : [])].map(item => item.reason).join('; '));

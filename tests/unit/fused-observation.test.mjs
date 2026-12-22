@@ -40,6 +40,20 @@ test('app que é só a página: trocar de tela dentro dele não relê o nativo; 
   }
 });
 
+test('trocar de tela com o teclado ainda fechando não relê o nativo: a altura já foi vista com ele aberto', async () => {
+  let reads = 0, next = page(), keyboard;
+  const observe = createFusedObserver({ readNative: async () => { reads++; return { screen, nodes: [{ role: 'webview', rect: { x: 0, y: 0, w: 400, h: 800 }, children: [] }] }; },
+    web: { observe: async () => next }, extra: async () => keyboard, unavailable: reason => new Error(reason) });
+  await observe({ scope: 'viewport' });
+  const short = { ...screen, h: 500 };
+  keyboard = { role: 'keyboard', rect: { x: 0, y: 500, w: 400, h: 300 }, children: [] };
+  next = page({ editing: true, screen: short });
+  await observe({ scope: 'viewport' });
+  next = page({ url: 'http://app/pedidos', screen: short });
+  await observe({ scope: 'viewport' });
+  assert.equal(reads, 1);
+});
+
 test('campo em foco, página sem foco, outro endereço com barra do próprio app, outra orientação ou pedido do nativo leem o nativo de novo', async () => {
   for (const [change, options] of [[{ editing: true }, {}], [{ focus: false }, {}], [{ url: 'http://app/outra' }, {}], [{ screen: { ...screen, orientation: 'landscape' } }, {}], [{}, { source: ['native', 'web'] }], [{}, { scope: 'all' }]]) {
     const { observe, calls, set } = setup();
