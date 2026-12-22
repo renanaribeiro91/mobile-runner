@@ -196,6 +196,38 @@ test('Logs: com o painel aberto o clique no aparelho continua funcionando e, em 
   } finally { await runner.close(); }
 });
 
+test('Logs: em área estreita, voltar do detalhe (botão ou Esc) deixa a lista na mesma linha, e as setas seguem trocando o evento', async () => {
+  const many = Array.from({ length: 300 }, (_, n) => ({ id: `0000${String(n).padStart(8, '0')}-00`, channel: 'console', severity: 'info', ts: new Date(Date.UTC(2026, 9, 31, 21) + n * 1000).toISOString(), message: `linha ${n} ${'texto '.repeat((n % 5) * 20)}` }));
+  const runner = await start({ sessions: [android], logs: many });
+  const { page } = runner;
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const view = page.getByTestId('log-view');
+    await view.locator('.log-line').first().waitFor();
+    await view.hover();
+    await page.mouse.wheel(0, -1500);
+    await page.waitForTimeout(300);
+    const top = () => view.evaluate(node => node.scrollTop);
+    for (const close of [() => page.getByRole('button', { name: 'Voltar à lista' }).click(), () => page.keyboard.press('Escape')]) {
+      const before = await top();
+      expect(before).toBeGreaterThan(0);
+      const box = await view.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      const title = panel(page).getByRole('heading').first();
+      await expect(title).toBeVisible();
+      const opened = await title.textContent();
+      await page.waitForTimeout(500);
+      await page.keyboard.press('ArrowDown');
+      await expect(title).not.toHaveText(opened);
+      await page.keyboard.press('ArrowUp');
+      await expect(title).toHaveText(opened);
+      await close();
+      await expect(panel(page)).toHaveCount(0);
+      expect(Math.abs(await top() - before)).toBeLessThanOrEqual(1);
+    }
+  } finally { await runner.close(); }
+});
+
 for (const width of [820, 960, 1100, 1280, 1440]) {
   for (const [theme, button] of [['escuro', 'Tema escuro'], ['claro', 'Tema claro']]) {
     test(`Logs: sem sobreposição nem rolagem horizontal indevida, tema ${theme}, ${width}px`, async () => {

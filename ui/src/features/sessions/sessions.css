@@ -292,7 +292,7 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .store-json { max-height: none; }
 .storage-scroll td.storage-data { max-width: 60ch; white-space: normal; overflow: visible; vertical-align: top; }
 
-.logs-body { display: flex; flex: 1 1 auto; min-height: 0; margin-top: var(--space-2); container: logsbody / inline-size; }
+.logs-body { position: relative; display: flex; flex: 1 1 auto; min-height: 0; margin-top: var(--space-2); container: logsbody / inline-size; }
 .log-list { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; container-type: inline-size; }
 .log-list > .log-table { margin-top: 0; }
 .log-row .log-line[data-selected] { background: var(--surface-active); box-shadow: inset 2px 0 0 var(--accent); }
@@ -316,8 +316,8 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
 .log-flyout-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
 .log-flyout .request-detail { display: grid; gap: var(--space-2); }
 @container logsbody (max-width: 720px) {
-  .logs-body[data-detail] .log-list { display: none; }
-  .logs-body[data-detail] .log-flyout { width: 100%; max-width: 100%; margin-left: 0; }
+  /* The list stays laid out underneath: taken away it would lose its place, its rows and the keyboard (arrows, Esc). */
+  .logs-body[data-detail] .log-flyout { position: absolute; inset: 0; z-index: 2; width: auto; max-width: none; margin-left: 0; }
   .log-flyout-back { display: inline-flex; }
   .log-resize { display: none; }
 }
