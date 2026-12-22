@@ -209,8 +209,8 @@ test('web: cada operação vira o método do protocolo certo, com as unidades ce
     ['Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }],
     ['Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 100000, uploadThroughput: -1 }],
     ['Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }],
-    ['Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 0, mobile: false }],
-    ['Emulation.clearDeviceMetricsOverride', undefined],
+    ['Runner.showPageAt', { width: 400, height: 800, deviceScaleFactor: 0, mobile: false, touch: false, scale: 1 }],
+    ['Runner.showPageAt', undefined],
     ['Page.navigate', { url: 'https://exemplo.com/x' }],
   ]);
   await assert.rejects(ops['permissions.grant'].run({ permission: 'usb' }), { code: 'ARGUMENT_INVALID' });

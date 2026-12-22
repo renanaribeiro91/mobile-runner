@@ -73,11 +73,18 @@ test('a ponte do core pede e recebe pelo mesmo id, e traduz recusa e indisponibi
   await assert.rejects(broken.command(SESSION, 'Page.reload'), /canal fechado/);
 });
 
-test('Runner.contentSize responde com o tamanho da janela, sem passar pelo depurador', async () => {
+test('Runner.pageSize diz o tamanho em que a página está, sem abrir janela nem usar o depurador', async () => {
   const answers = [];
-  const handled = handleWebCommand(command('Runner.contentSize'), { open: () => ({ getContentSize: () => [1280, 828], webContents: {} }), core: { postMessage: answer => answers.push(answer) } });
-  assert.equal(handled, true);
-  assert.deepEqual(answers, [{ channel: 'web.result', id: 'c1', ok: true, value: { width: 1280, height: 828 } }]);
+  const window = { on() {}, getContentSize: () => [1280, 828], webContents: { debugger: { isAttached: () => true, sendCommand: async () => ({}) } } };
+  const run = (method, params, target, extra) => handleWebCommand(command(method, params, extra), { open: () => target, peek: () => target, core: { postMessage: answer => answers.push(answer) } });
+  const size = { width: 402, height: 874, deviceScaleFactor: 3, mobile: true, touch: true, scale: 1, fit: true };
+  run('Runner.showPageAt', size, window);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(answers.pop().value, { scale: 828 / 874 });
+  run('Runner.pageSize', undefined, window, { peek: true });
+  assert.deepEqual(answers.pop().value, size);
+  run('Runner.pageSize', undefined, null, { peek: true });
+  assert.deepEqual(answers.pop(), { channel: 'web.result', id: 'c1', ok: true, value: null });
 });
 
 const fakeWindow = (maximized = false) => { const w = { maximized, minimized: false, isMaximized: () => w.maximized, isMinimized: () => w.minimized, restore: () => { w.minimized = false; }, maximize: () => { w.maximized = true; }, unmaximize: () => { w.maximized = false; }, webContents: {} }; return w; };
@@ -131,17 +138,17 @@ test('janela que ainda carrega ou refaz o depurador ganha um instante antes de o
   assert.deepEqual(answers, [{ channel: 'web.result', id: 'c1', ok: true, value: { ok: 1 } }]);
 });
 
-test('Runner.contentSize e Runner.window esperam a janela que acabou de abrir, em vez de seguir para o depurador', async () => {
-  for (const [method, params, check] of [['Runner.contentSize', undefined, answer => answer.value?.width === 1280], ['Runner.window', { mode: 'maximize' }, answer => answer.ok === true]]) {
+test('Runner.window espera a janela que acabou de abrir, em vez de seguir para o depurador', async () => {
+  for (const [method, params, check] of [['Runner.window', { mode: 'maximize' }, answer => answer.ok === true]]) {
     const answers = []; let opened = 0;
-    const open = () => { opened += 1; return opened < 3 ? { webContents: {} } : { ...fakeWindow(), getContentSize: () => [1280, 828], webContents: {} }; };
+    const open = () => { opened += 1; return opened < 3 ? { webContents: {} } : fakeWindow(); };
     assert.equal(handleWebCommand(command(method, params), { open, core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 2000 }), true);
     for (let turn = 0; turn < 100 && !answers.length; turn += 1) await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(answers.length, 1, method);
     assert.ok(check(answers[0]), `${method}: ${JSON.stringify(answers[0])}`);
   }
   const answers = [];
-  handleWebCommand(command('Runner.contentSize'), { open: () => ({ webContents: {} }), core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 60 });
+  handleWebCommand(command('Runner.window', { mode: 'maximize' }), { open: () => ({ webContents: {} }), core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 60 });
   for (let turn = 0; turn < 50 && !answers.length; turn += 1) await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(answers[0].error.code, 'WEB_CONTROL_UNAVAILABLE');
 });

@@ -82,9 +82,9 @@ Acima da tela do app, a barra **Navegação do app** mexe na página que está a
 Na aba **Aparelho e rede** de uma sessão do navegador, o grupo **Tela** traz a barra **Tamanho da página**. Ela faz o navegador da sessão se comportar como um aparelho, sem recarregar a página. Serve para conferir o layout de celular sem pegar um celular.
 
 1. Abra a aba **Aparelho e rede** e, no grupo **Tela**, escolha o **Aparelho**. Resultado esperado: o campo lista **Janela inteira** (sem emulação), **Responsivo** (largura e altura suas), os celulares e tablets do catálogo e, depois que você salvar algum, **Meus aparelhos**. Ao escolher um aparelho, a largura e a altura dele aparecem nos campos **Largura** e **Altura**.
-2. Ajuste, se quiser. Resultado esperado: editar a largura ou a altura leva o campo **Aparelho** para **Responsivo**. **Girar** troca largura e altura. **Zoom** (**Ajustar**, 100%, 75%, 50%) muda só o tamanho na tela, nunca o layout. **DPR** mostra a densidade de pixels do aparelho.
+2. Ajuste, se quiser. Resultado esperado: editar a largura ou a altura leva o campo **Aparelho** para **Responsivo**. **Girar** troca largura e altura. **Zoom** (**Ajustar**, 100%, 75%, 50%) muda só o tamanho na tela, nunca o layout. **DPR** mostra a densidade de pixels do aparelho. Em **Ajustar**, a página inteira continua visível quando você muda o tamanho da janela.
 3. Para guardar as medidas, clique em **Salvar aparelho**, escreva um nome em **Nome do aparelho** e confirme. Resultado esperado: o aparelho entra em **Meus aparelhos**, com **Remover** ao lado para apagá-lo.
-4. Se aparecer o botão **Aplicar**, clique nele. Resultado esperado: o navegador da sessão passa a ter esse tamanho (e a janela dele abre, se estava fechada).
+4. Se aparecer o botão **Aplicar**, clique nele: a janela do navegador está fechada ou em outro tamanho. Resultado esperado: ela abre no tamanho escolhido.
 
 A escolha fica guardada por projeto: ao voltar para uma sessão do mesmo projeto, a barra mostra a escolha anterior. O tamanho vale para a janela do navegador da sessão: ao fechar essa janela, a emulação some. O Claude faz o mesmo com `device_environment` ([Usar com o Claude](claude.md)).
 

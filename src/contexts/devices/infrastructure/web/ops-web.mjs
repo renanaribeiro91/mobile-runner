@@ -61,23 +61,16 @@ export function createWebOps({ command }) {
     'environment.content_size': { unsupported: 'O navegador não tem categorias de tamanho de texto do iOS; use o zoom ou display.' },
     'environment.display': { run: async (/** @type {any} */ { width, height, density }) => {
       if (density !== undefined) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'A densidade só muda em aparelho Android.' });
-      await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 0, mobile: false });
+      await command('Runner.showPageAt', { width, height, deviceScaleFactor: 0, mobile: false, touch: false, scale: 1 });
     } },
-    'environment.display_reset': { run: async () => { await command('Emulation.clearDeviceMetricsOverride'); } },
+    'environment.display_reset': { run: async () => { await command('Runner.showPageAt'); } },
 
-    // One round trip each, in parallel: switching size never reloads the page.
     'environment.viewport': { run: async (/** @type {any} */ params) => {
       const view = viewportOf(params);
-      // "fit" shrinks the zoom, never grows it, until the whole page shows in the browser window.
-      if (params.fit) { const room = await command('Runner.contentSize'); view.scale = Math.min(1, room.width / view.width, room.height / view.height); }
-      await Promise.all([
-        command('Emulation.setDeviceMetricsOverride', { width: view.width, height: view.height, deviceScaleFactor: view.deviceScaleFactor, mobile: view.mobile, scale: view.scale }),
-        command('Emulation.setTouchEmulationEnabled', { enabled: view.touch, ...(view.touch ? { maxTouchPoints: 5 } : {}) }),
-        command('Emulation.setUserAgentOverride', { userAgent: view.userAgent ?? '' }),
-      ]);
-      return { width: view.width, height: view.height, deviceScaleFactor: view.deviceScaleFactor, mobile: view.mobile, touch: view.touch, scale: view.scale };
+      const { scale } = await command('Runner.showPageAt', { ...view, fit: params.fit === true });
+      return { width: view.width, height: view.height, deviceScaleFactor: view.deviceScaleFactor, mobile: view.mobile, touch: view.touch, scale };
     } },
-    'environment.viewport_reset': { run: async () => { await Promise.all([command('Emulation.clearDeviceMetricsOverride'), command('Emulation.setTouchEmulationEnabled', { enabled: false }), command('Emulation.setUserAgentOverride', { userAgent: '' })]); } },
+    'environment.viewport_reset': { run: async () => { await command('Runner.showPageAt'); } },
 
     'system.notification': native, 'system.biometric': native,
     'system.status_bar': { unsupported: 'O navegador não tem barra de status do aparelho.' }, 'system.status_bar_clear': { unsupported: 'O navegador não tem barra de status do aparelho.' },

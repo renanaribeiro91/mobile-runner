@@ -11,7 +11,7 @@ let app; let server; let origin;
 test.beforeAll(async () => {
   server = http.createServer((request, response) => {
     response.setHeader('content-type', request.url === '/ping' ? 'text/plain' : 'text/html; charset=utf-8'); response.setHeader('cache-control', 'no-store');
-    response.end(request.url === '/ping' ? 'pong' : '<!doctype html><title>ops</title><p>página</p>');
+    response.end(request.url === '/ping' ? 'pong' : '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>ops</title><p>página</p>');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -27,8 +27,8 @@ async function open() {
   const file = path.resolve('electron/web-control.mjs');
   const command = (method, params) => app.evaluate(({ BrowserWindow }, { file, session, method, params }) => {
     const { handleWebCommand } = process.mainModule.require(file);
-    const contents = BrowserWindow.getAllWindows()[0].webContents;
-    return new Promise(resolve => handleWebCommand({ id: 'x', channel: 'web.command', payload: { sessionId: session, method, params } }, { open: () => ({ webContents: contents }), core: { postMessage: resolve } }));
+    const window = BrowserWindow.getAllWindows()[0];
+    return new Promise(resolve => handleWebCommand({ id: 'x', channel: 'web.command', payload: { sessionId: session, method, params } }, { open: () => window, core: { postMessage: resolve } }));
   }, { file, session: SESSION, method, params }).then(answer => { if (!answer.ok) throw Object.assign(new Error(answer.error.message ?? answer.error.code), { code: answer.error.code }); return answer.value; });
   const control = createDeviceControl({ web: createCdpPage({ command }), operations: createWebOps({ command }), platform: 'web' });
   const close = () => app.evaluate(({ BrowserWindow }) => { const { debugger: inspector } = BrowserWindow.getAllWindows()[0].webContents; if (inspector.isAttached()) inspector.detach(); });
@@ -44,6 +44,21 @@ test('o tamanho da tela muda o que a página enxerga, e volta', async () => {
     await change(control, 'environment', 'display_reset', {});
     await expect.poll(() => tab.evaluate(() => innerWidth)).toBeGreaterThan(900);
   } finally { await close(); }
+});
+
+test('a página no tamanho do celular se vê como celular, girar muda a orientação e restaurar devolve o tamanho da janela', async () => {
+  const { tab, control, close } = await open();
+  const seen = () => tab.evaluate(() => ({ size: [innerWidth, innerHeight], dpr: devicePixelRatio, orientation: screen.orientation.type, touch: navigator.maxTouchPoints, phone: navigator.userAgent.includes('iPhone') }));
+  try {
+    await change(control, 'environment', 'viewport', { preset: 'iphone-17', fit: true });
+    await expect.poll(seen).toEqual({ size: [402, 874], dpr: 3, orientation: 'portrait-primary', touch: 5, phone: true });
+    await change(control, 'environment', 'viewport', { preset: 'iphone-17', width: 874, height: 402, fit: true });
+    await expect.poll(seen).toMatchObject({ size: [874, 402], orientation: 'landscape-primary' });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(700, 500));
+    await expect.poll(seen).toMatchObject({ size: [874, 402] });
+    await change(control, 'environment', 'viewport_reset', {});
+    await expect.poll(seen).toMatchObject({ size: [700, 500], touch: 0, phone: false });
+  } finally { await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 868)); await close(); }
 });
 
 test('sem rede e rede lenta valem para as requisições da página; restaurar volta ao normal', async () => {

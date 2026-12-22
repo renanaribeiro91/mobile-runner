@@ -1,11 +1,13 @@
 // @ts-check
+import { pageSizeOf, showPageAt } from './page-size.mjs';
+
 // The core drives a Web session's browser window through Electron main, which alone holds its debugger. Main forwards
 // only the protocol methods below; anything else is refused here, whatever the core asks.
 export const webMethods = new Set([
-  'Runner.contentSize', 'Runner.window', 'Runner.recordStart', 'Runner.recordStop',
+  'Runner.pageSize', 'Runner.showPageAt', 'Runner.window', 'Runner.recordStart', 'Runner.recordStop',
   'Runtime.evaluate', 'Runtime.callFunctionOn',
   'Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Input.insertText',
-  'Emulation.setGeolocationOverride', 'Emulation.clearGeolocationOverride', 'Emulation.setEmulatedMedia', 'Emulation.setLocaleOverride', 'Emulation.setDeviceMetricsOverride', 'Emulation.clearDeviceMetricsOverride', 'Emulation.setUserAgentOverride', 'Emulation.setTouchEmulationEnabled',
+  'Emulation.setGeolocationOverride', 'Emulation.clearGeolocationOverride', 'Emulation.setEmulatedMedia', 'Emulation.setLocaleOverride',
   'Network.emulateNetworkConditions', 'Browser.grantPermissions', 'Browser.setPermission', 'Browser.resetPermissions',
   'Page.captureScreenshot', 'Page.navigate', 'Page.reload', 'Page.getNavigationHistory', 'Page.navigateToHistoryEntry',
 ]);
@@ -15,7 +17,7 @@ export const inspectorMethod = method => INSPECTOR_DOMAINS.has(String(method).sp
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const MAX_PARAMS_BYTES = 1024 * 1024;
 /** What may look at the window without opening one: reading the history and reading a value from the page. */
-const PEEK_METHODS = new Set(['Page.getNavigationHistory', 'Runtime.evaluate']);
+const PEEK_METHODS = new Set(['Page.getNavigationHistory', 'Runtime.evaluate', 'Runner.pageSize']);
 /** How long a command waits for a window that is still loading or getting its debugger back. */
 const CONTROL_WAIT_MS = 8000;
 const CONTROL_POLL_MS = 150;
@@ -50,12 +52,12 @@ export function handleWebCommand(message, { open, core, inspect = () => {}, peek
   // Reading where the page is must not open a window nobody asked for: only the history read may look without opening.
   const peeking = onlyIfOpen === true && PEEK_METHODS.has(method);
   const window = peeking ? peek(sessionId) : open(sessionId);
-  // Not CDP: the size of the browser window itself, which an emulated viewport no longer reports; and "Janela inteira", which fills the work area of the monitor the window is on (no system full screen) and gives the earlier size back on leaving it.
-  const ownCommand = method === 'Runner.contentSize' || method === 'Runner.window';
-  const canRun = (/** @type {any} */ target) => method === 'Runner.contentSize' ? Boolean(target?.getContentSize) : Boolean(target?.maximize);
+  if (method === 'Runner.pageSize') { reply({ ok: true, value: window ? pageSizeOf(window) : null }); return true; }
+  // Not CDP: "Janela inteira", which fills the work area of the monitor the window is on (no system full screen) and gives the earlier size back on leaving it.
+  const ownCommand = method === 'Runner.window';
+  const canRun = (/** @type {any} */ target) => Boolean(target?.maximize);
   const runOwn = (/** @type {any} */ target) => {
-    if (method === 'Runner.contentSize') { const [width, height] = target.getContentSize(); reply({ ok: true, value: { width, height } }); }
-    else if (!['maximize', 'restore'].includes(params?.mode)) reply({ ok: false, error: { code: 'WEB_COMMAND_DENIED' } });
+    if (!['maximize', 'restore'].includes(params?.mode)) reply({ ok: false, error: { code: 'WEB_COMMAND_DENIED' } });
     else { fitWindow(target, params.mode); reply({ ok: true, value: {} }); }
   };
   if (ownCommand && canRun(window)) { runOwn(window); return true; }
@@ -76,7 +78,7 @@ export function handleWebCommand(message, { open, core, inspect = () => {}, peek
     if (ownCommand) { if (canRun(target)) runOwn(target); else reply({ ok: false, error: { code: 'WEB_CONTROL_UNAVAILABLE' } }); return; }
     const debuggerOf = target?.webContents?.debugger;
     if (!debuggerOf?.isAttached()) { reply({ ok: false, error: { code: 'WEB_CONTROL_UNAVAILABLE' } }); return; }
-    try { reply({ ok: true, value: await debuggerOf.sendCommand(method, params) }); }
+    try { reply({ ok: true, value: await (method === 'Runner.showPageAt' ? showPageAt(target, params) : debuggerOf.sendCommand(method, params)) }); }
     catch (error) { reply({ ok: false, error: { code: 'WEB_COMMAND_FAILED', message: String(/** @type {any} */ (error)?.message ?? '').slice(0, 300) } }); }
   })();
   return true;

@@ -6,15 +6,17 @@ import { createServer } from './renderer.mjs';
 
 const WEB = '44444444-4444-4444-8444-444444444444';
 const fakeCore = [
-  'import { appendFileSync, readFileSync } from "node:fs";',
+  'import { appendFileSync, existsSync, readFileSync } from "node:fs";',
   'const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
+  'let shown = null;',
   'process.parentPort.on("message", ({ data: { id, channel, payload } }) => {',
   '  let result = {};',
   '  if (channel === "catalog.list") result = [];',
   '  else if (channel === "settings.get") result = {};',
   '  else if (channel === "session.list") result = data.sessions;',
   '  else if (channel === "logs.query") result = [];',
-  '  else if (channel === "device.viewport") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = { ok: true }; }',
+  '  else if (channel === "device.viewport") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); shown = payload.reset ? null : payload.params; result = { ok: true }; }',
+  '  else if (channel === "session.page") result = { url: null, webview: true, canGoBack: false, canGoForward: false, size: existsSync(process.env.MR_TEST_CALLS + ".closed") ? null : shown };',
   '  process.parentPort.postMessage({ id, ok: true, result });',
   '});',
 ].join('\n');
@@ -31,7 +33,8 @@ async function start() {
   const page = await app.firstWindow();
   await page.getByRole('button', { name: 'Sessões', exact: true }).click();
   const received = async () => (await readFile(calls, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line));
-  return { page, received, close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
+  const closeBrowser = () => writeFile(`${calls}.closed`, '');
+  return { page, received, closeBrowser, close: async () => { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); } };
 }
 
 test('barra de tamanho: aparelho do catálogo, girar, zoom, aparelho próprio e a escolha volta por projeto', async () => {
@@ -61,9 +64,49 @@ test('barra de tamanho: aparelho do catálogo, girar, zoom, aparelho próprio e 
     await page.getByRole('button', { name: 'Sessões', exact: true }).click();
     await page.getByRole('tab', { name: 'Aparelho e rede', exact: true }).click();
     await expect(page.getByTestId('viewport-bar').getByLabel('Aparelho')).toHaveValue(/custom-/);
-    await expect(page.getByTestId('viewport-bar').getByRole('button', { name: 'Aplicar' })).toBeVisible();
+    await expect(page.getByTestId('viewport-bar').getByRole('button', { name: 'Aplicar' })).toHaveCount(0);
     await page.getByTestId('viewport-bar').getByRole('button', { name: 'Remover' }).click();
     await page.getByTestId('viewport-bar').getByLabel('Aparelho').selectOption('free');
     await expect.poll(async () => (await runner.received()).at(-1)?.payload).toEqual({ sessionId: WEB, reset: true, window: 'maximize' });
+  } finally { await runner.close(); }
+});
+
+test('barra de tamanho: passar pelo campo não troca o aparelho, uma medida vai uma vez só, Aplicar só aparece com a janela fechada e salvar guarda a densidade', async () => {
+  test.setTimeout(90000);
+  const runner = await start();
+  const { page } = runner;
+  const tab = name => page.getByRole('tab', { name, exact: true }).click();
+  try {
+    await tab('Aparelho e rede');
+    const bar = page.getByTestId('viewport-bar');
+    const width = bar.getByLabel('Largura'), device = bar.getByLabel('Aparelho', { exact: true });
+    await device.selectOption('iphone-17');
+    await expect.poll(async () => (await runner.received()).length).toBe(1);
+    expect(await width.evaluate(input => {
+      const style = getComputedStyle(input), pen = document.createElement('canvas').getContext('2d');
+      pen.font = style.font;
+      const arrows = getComputedStyle(input, '::-webkit-inner-spin-button').display === 'none' ? 0 : 16;
+      return input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrows - pen.measureText('10000').width;
+    })).toBeGreaterThanOrEqual(0);
+    await width.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+    await width.fill(''); await width.blur();
+    await width.fill('999'); await width.press('Escape');
+    await expect(width).toHaveValue('402');
+    await expect(device).toHaveValue('iphone-17');
+    expect(await runner.received()).toHaveLength(1);
+    await bar.getByRole('button', { name: 'Salvar aparelho' }).click();
+    await bar.getByLabel('Nome do aparelho').fill('Meu iPhone');
+    await bar.getByLabel('Nome do aparelho').press('Enter');
+    await expect(bar.getByText('DPR 3')).toBeVisible();
+    await expect.poll(async () => (await runner.received()).at(-1).payload.params).toMatchObject({ width: 402, deviceScaleFactor: 3 });
+    await width.fill('500'); await width.press('Enter'); await width.blur();
+    await expect.poll(async () => (await runner.received()).at(-1).payload.params.width).toBe(500);
+    expect(await runner.received()).toHaveLength(3);
+    await tab('Logs'); await tab('Aparelho e rede');
+    await expect(width).toHaveValue('500');
+    await expect(bar.getByRole('button', { name: 'Aplicar' })).toHaveCount(0);
+    await runner.closeBrowser();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(bar.getByRole('button', { name: 'Aplicar' })).toBeVisible();
   } finally { await runner.close(); }
 });

@@ -3,6 +3,7 @@
 // and iOS transports (src/contexts/observation/infrastructure/capture/cdp-collector.mjs); the core stores what it sends.
 import { createCollector } from '../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
 import { startResolvingProxy } from '../src/contexts/device-route/infrastructure/resolving-proxy.mjs';
+import { restorePageSize } from './page-size.mjs';
 import { reduxHookScript } from '../src/contexts/observation/infrastructure/inspector/redux-hook.mjs';
 
 /** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
@@ -57,6 +58,7 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
     for (let attempt = 0; attempt < 3 && !contents.isDestroyed() && !contents.debugger.isAttached(); attempt++) { try { contents.debugger.attach('1.3'); } catch { /* tried again below */ } }
     if (contents.isDestroyed() || !contents.debugger.isAttached()) { if (retries > 0) setTimeout(() => reattach(retries - 1), RETRY_MS).unref?.(); else reattaching = false; return; }
     reattaching = false;
+    void restorePageSize(window);
     void prepare().then(() => { if (!closed) notify('ready'); });
   };
   contents.debugger.on('detach', onDetach);

@@ -272,11 +272,15 @@ function pageCommand(sessionId) {
   const page = coordinator.pageOf(sessionId);
   return page ? (/** @type {string} */ method, /** @type {object} */ params) => page.command(method, params) : null;
 }
-/** Where the app is, for the address bar. */
+/** Where the app is, for the address bar, and the size a browser page is shown at (null: the window's own, or no window open). */
 async function pageState(sessionId) {
   assertControllable(sessionId);
   const live = coordinator.get(sessionId);
-  return readPage({ run: pageCommand(sessionId), platform: live?.platform, url: coordinator.pageUrl(sessionId), serverUrl: live?.serverUrl });
+  const [page, size] = await Promise.all([
+    readPage({ run: pageCommand(sessionId), platform: live?.platform, url: coordinator.pageUrl(sessionId), serverUrl: live?.serverUrl }),
+    live?.platform === 'web' ? webBridge.command(sessionId, 'Runner.pageSize', undefined, false, true).catch(() => null) : null,
+  ]);
+  return { ...page, size };
 }
 /** Back, forward, reload or a typed address. */
 async function navigateSession({ sessionId, action, url }) {
