@@ -39,10 +39,10 @@ test('digitar com acento, ideograma e emoji vai inteiro pelo teclado; sem ref es
   const seen = await control.observe();
   await control.send('type', { ref: refOf(seen.text, 'textbox', 'Endereço'), text: 'Olá ação 日本 😀' });
   const paths = wda.state.calls.map(call => call.path);
-  assert.deepEqual(paths.filter(path => path !== '/source'), ['/wda/tap', '/wda/keys'], 'toca no campo para abrir o teclado e digita');
-  assert.deepEqual(wda.state.calls.at(-1).body, { value: ['Olá ação 日本 😀'] });
+  assert.deepEqual(paths.filter(path => ['/wda/tap', '/wda/keys'].includes(path)), ['/wda/tap', '/wda/keys'], 'toca no campo para abrir o teclado e digita');
+  assert.deepEqual(wda.state.calls.findLast(call => call.path === '/wda/keys').body, { value: ['Olá ação 日本 😀'] });
   await control.send('type', { text: 'só texto' });
-  assert.deepEqual(wda.state.calls.at(-1).body, { value: ['só texto'] });
+  assert.deepEqual(wda.state.calls.findLast(call => call.path === '/wda/keys').body, { value: ['só texto'] });
 });
 
 test('limpar foca o campo e esvazia o que está com o teclado; apagar e enter são teclas digitadas', async t => {
@@ -215,4 +215,50 @@ test('com o controle desligado nada sobe o automatizador do iPhone: capabilities
   const sent = [];
   await navigatePage({ run: null, platform: 'android', control: { send: async (...args) => { sent.push(args); } }, action: 'back' });
   assert.deepEqual(sent[0][1], { key: 'back', check: false });
+});
+
+const readings = wda => wda.state.calls.filter(call => call.path === '/appium/settings');
+
+test('rolar perto do rodapé nunca vira o botão início: o dedo fica fora das bordas do sistema', async t => {
+  const { control, wda } = await device(t);
+  for (const args of [{ at: { x: 600, y: 2550 } }, { at: { x: 600, y: 2000 } }, { amount: 1 }]) {
+    await control.send('scroll', { direction: 'down', ...args });
+    assert.equal(wda.state.calls.at(-1).path, '/actions', JSON.stringify(args));
+    const [[, from], [, to]] = finger(wda.state.calls.at(-1));
+    assert.ok(from <= 874 * 0.95 && to >= 874 * 0.05 && from > to, `${from} → ${to}`);
+  }
+});
+
+test('o agente do iPhone sabe qual é o app testado, uma vez só, e de novo se perder a sessão', async t => {
+  const { control, wda } = await device(t, { deps: { appId: 'com.apple.Preferences' } });
+  await control.observe(); await control.observe();
+  assert.deepEqual(readings(wda).map(call => call.body), [{ settings: { defaultActiveApplication: 'com.apple.Preferences' } }]);
+  wda.state.forgetSession();
+  await control.send('press', { key: 'home' });
+  assert.equal(readings(wda).length, 2);
+});
+
+test('esperar sumir com outro app na frente não responde pronto: diz que o app não foi lido', async t => {
+  const { control, wda } = await device(t, { deps: { appId: 'com.apple.mobilesafari' } });
+  await control.observe();
+  const [app, tree] = [wda.state.active, wda.state.source];
+  wda.state.active = { value: { bundleId: 'com.apple.springboard', name: 'SpringBoard' } };
+  wda.state.source = { value: { ...tree.value, children: [] } };
+  const covered = await control.wait({ for: { text: 'Geral', gone: true }, timeoutMs: 300, intervalMs: 100 });
+  assert.deepEqual([covered.ok, covered.motivo, covered.naoLido], [false, 'TIMEOUT', 'outro app na frente: SpringBoard']);
+  wda.state.active = app;
+  assert.equal((await control.wait({ for: { text: 'Geral', gone: true }, timeoutMs: 300, intervalMs: 100 })).ok, true);
+});
+
+test('digitar no campo: toca só quando o teclado não está nele, e texto que não entrou é erro', async t => {
+  const { control, wda } = await device(t, { source: 'source-safari-typing.json' });
+  const ref = refOf((await control.observe()).text, 'textbox', 'Endereço');
+  await control.send('type', { ref, text: 'abc' });
+  assert.equal(wda.state.calls.filter(call => call.path === '/wda/tap').length, 1);
+  wda.state.fieldRect = { x: 0, y: 0, width: 402, height: 874 };
+  const typed = await control.send('type', { ref, text: 'def' });
+  assert.equal(wda.state.calls.filter(call => call.path === '/wda/tap').length, 1, 'o teclado já está no campo');
+  assert.equal(typed.confirmado, undefined);
+  wda.state.fieldStuck = true;
+  await assert.rejects(control.send('type', { ref, text: 'ghi' }), { code: 'TYPE_NO_EFFECT' });
 });

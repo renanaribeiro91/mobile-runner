@@ -310,7 +310,7 @@ function iosSimulatorAdapters(sessionId, device, appId) {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
   } });
-  const native = createIosNative({ wda, web: reader, note: unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
+  const native = createIosNative({ wda, web: reader, appId, note: unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
   return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
 }
 // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
@@ -353,7 +353,7 @@ function physicalIosAdapters(sessionId, device, appId) {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
   } });
-  const native = createIosNative({ wda, web: reader, physical: true, note: unlockNote(sessionId), capture: async () => (await (await wda.ready()).screenshot()) });
+  const native = createIosNative({ wda, web: reader, appId, physical: true, note: unlockNote(sessionId), capture: async () => (await (await wda.ready()).screenshot()) });
   const pair = createIosDevice({ wda, native, web: withNativeGestures(reader, native), mirroring: mirrorOf(sessionId), ops: OPS });
   return { ...pair, close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm(),
     operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };

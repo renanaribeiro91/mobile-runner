@@ -52,6 +52,7 @@ const agentMessages = {
   STALE_REF: 'Esse elemento não está mais na tela. Observe a tela de novo com device_observe e use as referências novas.',
   DEVICE_OPERATION_FAILED: 'O aparelho ou o navegador recusou a mudança. Veja o motivo, confira com device_capabilities se esta operação existe aqui e tente de novo.',
   WEB_COMMAND_DENIED: 'O Runner recusou um comando do navegador que não está na lista permitida. Use as ações de device_act.',
+  TYPE_NO_EFFECT: 'O texto foi enviado, mas o campo não mudou. Leia a tela com device_observe: o campo pode estar bloqueado, já estar cheio ou não ser o que está com o teclado.',
   TARGET_COVERED: 'O elemento está coberto pelo teclado ou fora da tela, e o Runner não conseguiu liberá-lo. Nada foi tocado. Role até o elemento (device_act scroll) ou feche o teclado e leia a tela de novo com device_observe.',
   OPERATION_UNSUPPORTED: 'Esta operação não existe neste aparelho ou navegador. Use device_capabilities para saber o que funciona.',
   CONFIRMATION_REQUIRED: 'Esta ação precisa da aprovação da pessoa no Mobile Runner, que mostra o pedido na janela. Espere a pessoa permitir e repita a ação com o código recebido; se ela cancelar, não insista.',
@@ -577,7 +578,7 @@ const definitions = [
       const done = await call('device.wait', { sessionId: session, ...compact(rest) });
       if (done.ask === 'AMBIGUOUS') return { ...text(`Esse elemento aparece em mais de um elemento. Qual deles?`), ask: { field: 'ref', options: done.options } };
       if (done.ask) return text(`Esse elemento não está mais na tela. Agora há: ${done.options.length ? optionList(done.options) : 'nada acionável'}.`);
-      return text(done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}` : `TIMEOUT. Última leitura:\n${done.resumo}`);
+      return text(done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}` : `TIMEOUT.${done.naoLido ? ` Não dá para dizer se o elemento sumiu, porque a tela do app não foi lida por inteiro (${done.naoLido}).` : ''} Última leitura:\n${done.resumo}`);
     } },
   { name: 'session_capture', annotations: hints('Capturar a tela', false, false, false), description: 'Tira um print da tela do aparelho agora, salva na pasta de dados do Runner e devolve a imagem e o caminho.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },

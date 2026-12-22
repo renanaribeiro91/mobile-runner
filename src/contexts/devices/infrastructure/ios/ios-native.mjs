@@ -40,11 +40,20 @@ export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (
  * WebView node, as on Android. WebKit has no input domain, so a gesture on the page is a native gesture at the element's place (see `withNativeGestures`).
  * `physical` is a real iPhone: it has volume buttons the agent can press (a Simulator does not).
  * @param {{ wda: { ready: () => Promise<any>, state: () => string, reason: () => string, warm: () => void, failure?: () => any }, web?: any, capture?: () => Promise<string>,
- *   physical?: boolean, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
+ *   appId?: string, physical?: boolean, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
-export function createIosNative({ wda, web, capture, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
+export function createIosNative({ wda, web, capture, appId, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
   /** @type {{ scale: number, w: number, h: number } | undefined} */
   let screenInfo;
+
+  /** @type {any} */
+  let aimed;
+  /** The agent told once which app is under test: with a notification of another app on top, WDA would otherwise read the notification as the active app. */
+  async function agent() {
+    const client = await wda.ready();
+    if (appId && aimed !== client) { aimed = client; await client.settings({ defaultActiveApplication: appId }).catch(() => { aimed = undefined; }); }
+    return client;
+  }
 
   async function geometry(/** @type {any} */ client) {
     screenInfo = await client.screen();
@@ -57,9 +66,11 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
   const scaleOf = async (/** @type {any} */ client) => (screenInfo ?? await geometry(client)).scale;
 
   async function dump(/** @type {any} */ options) {
-    const client = await wda.ready();
-    const [screen, source, active, alert] = await Promise.all([geometry(client), client.source(), client.activeApp().catch(() => ({ bundleId: '' })), readAlert(client)]);
-    const seen = parseWdaSource(source, { scale: screen.scale, scope: options.scope, bundleId: active.bundleId });
+    const client = await agent();
+    const [screen, source, active, alert] = await Promise.all([geometry(client), client.source(), client.activeApp().catch(() => ({ bundleId: '', name: '' })), readAlert(client)]);
+    const tree = parseWdaSource(source, { scale: screen.scale, scope: options.scope, bundleId: active.bundleId });
+    const elsewhere = appId && active.bundleId && active.bundleId !== appId;
+    const seen = elsewhere ? { ...tree, partial: [{ part: 'app', reason: `outro app na frente: ${active.name || active.bundleId}` }] } : tree;
     return alert ? { ...seen, nodes: [...seen.nodes, alertNode(alert, seen.screen)] } : seen;
   }
 
@@ -89,13 +100,15 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     const scale = await scaleOf(client);
     const info = screenInfo ?? await geometry(client);
     const size = entry ? { w: entry.rect.w, h: entry.rect.h } : { w: info.w * scale, h: info.h * scale };
-    const path = glidePoints({ size, middle: await pointOf(client, entry, args), finger: finger_, amount: args.amount });
-    await finger(client, { x: path.x, y: path.y }, { x: path.x2, y: path.y2 }, { moveMs: args.durationMs ?? SWIPE_MS });
+    const path = glidePoints({ size, middle: await pointOf(client, entry, args), finger: finger_, amount: args.amount, screen: { w: info.w * scale, h: info.h * scale } });
+    await client.gesture([{ ...pt({ x: path.x, y: path.y }, scale), t: 0 }, { ...pt({ x: path.x2, y: path.y2 }, scale), t: args.durationMs ?? SWIPE_MS }]);
   }
 
   async function focus(/** @type {any} */ client, /** @type {any} */ entry) {
-    if (!entry || entry.state?.focused) return;
+    if (!entry) return;
     const { x, y } = pt(centerOf(entry), await scaleOf(client));
+    const { rect } = await client.activeField().catch(() => null) ?? {};
+    if (rect && x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) return;
     await client.tap(x, y);
     await sleep(KEYBOARD_MS);
   }
@@ -126,7 +139,14 @@ export function createIosNative({ wda, web, capture, physical = false, sleep = m
     async type(/** @type {any} */ entry, /** @type {any} */ args) {
       const client = await wda.ready();
       await focus(client, entry);
+      const field = await client.activeField().catch(() => null);
+      const before = field ? await client.fieldValue(field.id).catch(() => undefined) : undefined;
       await client.keys(args.text);
+      if (before === undefined || !args.text) return { confirmado: false };
+      let after = await client.fieldValue(field.id).catch(() => undefined);
+      if (after === before) { await sleep(KEYBOARD_MS); after = await client.fieldValue(field.id).catch(() => undefined); }
+      if (after === before) throw new RunnerError('TYPE_NO_EFFECT');
+      return after === undefined ? { confirmado: false } : undefined;
     },
     async clear(/** @type {any} */ entry) {
       if (!entry) throw new RunnerError('ARGUMENT_INVALID');

@@ -41,7 +41,6 @@ function nodeOf(raw, context) {
   const traits = String(raw.traits ?? '');
   const state = /** @type {Record<string, boolean>} */ ({});
   if (raw.isEnabled === '0' || /NotEnabled/.test(traits)) state.disabled = true;
-  if (raw.isFocused === '1') state.focused = true;
   if ((type === 'Switch' || type === 'Toggle') && raw.value === '1') state.checked = true;
   if (/Selected/.test(traits)) state.selected = true;
   if (type === 'SecureTextField') { state.secure = true; if (context.system) state.system = true; }

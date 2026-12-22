@@ -4,6 +4,7 @@
 
 export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000, pastRefs: 500 };
 const CONTENT_BAND = [0.06, 0.92];
+const SYSTEM_EDGE = 0.06;
 const DIRECTIONS = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
 const KEYS = { home: 'Início', back: 'Voltar', apps: 'Apps recentes', enter: 'Enter', delete: 'Apagar', tab: 'Tab', forward: 'Avançar', reload: 'Recarregar', escape: 'Esc' };
 const FLAGS = ['disabled', 'focused', 'checked', 'selected', 'secure', 'system', 'scrollable'];
@@ -275,21 +276,31 @@ const markOpaque = nodes => nodes.map(node => ({ ...node, ...(node.role === 'web
 export function composeObservation({ nativeSeen, webSeen, webMiss, missing = [], calibrate = false, origin }) {
   const fused = fuseWebView(nativeSeen?.nodes, webSeen?.nodes, { calibrate, origin });
   let nodes = fused.nodes;
-  const partial = [...missing];
+  const partial = [...missing, ...(nativeSeen?.partial ?? [])];
   if (webSeen && !nativeSeen) partial.push({ part: 'web.position', reason: 'sem a árvore nativa, as posições da página são aproximadas' });
   if (webMiss && (!nativeSeen || nodes.length && hasWebView(nodes))) { partial.push(webMiss); nodes = markOpaque(nodes); }
   return { screen: nativeSeen?.screen ?? webSeen?.screen, nodes, loading: Boolean(webSeen?.loading), partial };
 }
 
+/** The movement moved, then cut, to fit between the two edges of a screen `length` long. @param {number} from @param {number} to @param {number} length */
+function offEdges(from, to, length) {
+  const low = length * SYSTEM_EDGE, high = length - low;
+  const shift = Math.max(low - Math.min(from, to), 0) || Math.min(high - Math.max(from, to), 0);
+  const fit = (/** @type {number} */ value) => Math.min(Math.max(value + shift, low), high);
+  return [fit(from), fit(to)];
+}
+
 /**
  * The two ends of a finger movement that moves a container (or the screen) the way `finger` goes, `amount` being the share of its length.
- * `size` and `middle` are in the same unit as the result.
- * @param {{ size: { w: number, h: number }, middle: { x: number, y: number }, finger: string, amount?: number }} geometry
+ * `size`, `middle` and `screen` are in the same unit as the result. The movement stays off the edges of the screen, where the system reads its own gestures (Home, back, notifications).
+ * @param {{ size: { w: number, h: number }, middle: { x: number, y: number }, finger: string, amount?: number, screen: { w: number, h: number } }} geometry
  */
-export function glidePoints({ size, middle, finger, amount = 0.5 }) {
+export function glidePoints({ size, middle, finger, amount = 0.5, screen }) {
   const sideways = finger === 'left' || finger === 'right';
   const length = Math.round(amount * (sideways ? size.w : size.h));
   const sign = finger === 'down' || finger === 'right' ? 1 : -1;
   const [dx, dy] = sideways ? [sign * length / 2, 0] : [0, sign * length / 2];
-  return { x: Math.round(middle.x - dx), y: Math.round(middle.y - dy), x2: Math.round(middle.x + dx), y2: Math.round(middle.y + dy) };
+  const [x, x2] = sideways ? offEdges(middle.x - dx, middle.x + dx, screen.w) : [middle.x, middle.x];
+  const [y, y2] = sideways ? [middle.y, middle.y] : offEdges(middle.y - dy, middle.y + dy, screen.h);
+  return { x: Math.round(x), y: Math.round(y), x2: Math.round(x2), y2: Math.round(y2) };
 }

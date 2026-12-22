@@ -18,6 +18,8 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
   const base = `http://${LOOPBACK}:${port}`;
   /** @type {string | undefined} */
   let sessionId;
+  /** What this agent was told: a session opened again (WDA lost it) starts from WDA's defaults. @type {Record<string, unknown>} */
+  let told = {};
 
   /** What WDA is still answering: its automation session must not be torn down under a query it is in the middle of (the Simulator's SpringBoard can crash on it). @type {Set<Promise<unknown>>} */
   const inflight = new Set();
@@ -49,6 +51,7 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     const created = await call('POST', '/session', { capabilities: { alwaysMatch: {} } });
     sessionId = created?.sessionId;
     if (!sessionId) throw new RunnerError('WDA_UNAVAILABLE', { reason: 'o agente do iOS não abriu uma sessão' });
+    if (Object.keys(told).length) await call('POST', `/session/${sessionId}/appium/settings`, { settings: told }).catch(() => {});
     return sessionId;
   }
 
@@ -60,6 +63,11 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
       sessionId = undefined;
       return call(method, `/session/${await session()}${path}`, body);
     }
+  }
+
+  async function activeId() {
+    const active = await inSession('GET', '/element/active');
+    return active?.ELEMENT ?? active?.['element-6066-11e4-a52e-4f735466cecf'];
   }
 
   return {
@@ -92,10 +100,11 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
       const value = await call('GET', '/wda/screen');
       return { scale: Number(value?.scale) || 1, w: Number(value?.screenSize?.width) || 0, h: Number(value?.screenSize?.height) || 0 };
     },
-    source: () => call('GET', '/source?format=json'),
+    /** Both ask inside the session: only there WDA knows which app it was told to prefer. */
+    source: () => inSession('GET', '/source?format=json'),
     /** The screen as a base64 PNG, in pixels (a real iPhone has no `simctl io`). */
     screenshot: () => call('GET', '/screenshot'),
-    async activeApp() { const value = await call('GET', '/wda/activeAppInfo'); return { bundleId: String(value?.bundleId ?? ''), name: String(value?.name ?? '') }; },
+    async activeApp() { const value = await inSession('GET', '/wda/activeAppInfo'); return { bundleId: String(value?.bundleId ?? ''), name: String(value?.name ?? '') }; },
     tap: (/** @type {number} */ x, /** @type {number} */ y) => inSession('POST', '/wda/tap', { x, y }),
     touchAndHold: (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ seconds) => inSession('POST', '/wda/touchAndHold', { x, y, duration: seconds }),
     /** One finger along `points` (`{ x, y, t }`: points of the screen and milliseconds since it touched): one W3C action, so WDA plays the real path, speed and pauses instead of its own default drag. */
@@ -109,12 +118,15 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     dismissKeyboard: () => inSession('POST', '/wda/keyboard/dismiss', { keyNames: ['Hide keyboard', 'Done'] }),
     keys: (/** @type {string} */ text) => inSession('POST', '/wda/keys', { value: [text] }),
     /** WDA's own settings, such as the live screen's quality and frame rate. */
-    settings: (/** @type {Record<string, unknown>} */ values) => inSession('POST', '/appium/settings', { settings: values }),
+    async settings(/** @type {Record<string, unknown>} */ values) { await inSession('POST', '/appium/settings', { settings: values }); told = { ...told, ...values }; },
     pressButton: (/** @type {string} */ name) => inSession('POST', '/wda/pressButton', { name }),
+    /** The field that has the keyboard, with its place in points; null when none has. */
+    async activeField() { const id = await activeId(); return id ? { id, rect: await inSession('GET', `/element/${id}/rect`) } : null; },
+    /** What the field shows, to compare only: a password comes as dots and is never told. */
+    fieldValue: async (/** @type {string} */ id) => String(await inSession('GET', `/element/${id}/attribute/value`) ?? ''),
     /** Empties the field that has the keyboard. */
     async clearActive() {
-      const active = await inSession('GET', '/element/active');
-      const id = active?.ELEMENT ?? active?.['element-6066-11e4-a52e-4f735466cecf'];
+      const id = await activeId();
       if (!id) throw new RunnerError('DEVICE_OPERATION_FAILED', { reason: 'nenhum campo está com o teclado aberto' });
       await inSession('POST', `/element/${id}/clear`, {});
     },

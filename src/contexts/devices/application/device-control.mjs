@@ -111,6 +111,11 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     throw unsupported(reason);
   }
 
+  /** The sources this session has already given elements from: one of them missing now means the screen was not read whole. @type {Set<string>} */
+  const readParts = new Set();
+  /** Why this reading cannot prove that something left the screen; undefined when it can. */
+  const unread = (/** @type {any} */ seen) => seen.missing.find((/** @type {any} */ gap) => gap.part === 'app' || readParts.has(gap.part))?.reason;
+
   async function gather(/** @type {any} */ options) {
     const wants = (/** @type {string} */ name) => !options.source || options.source.some((/** @type {string} */ wanted) => SESSION_SOURCES[/** @type {keyof typeof SESSION_SOURCES} */ (wanted)] === name);
     // A device adapter that reads the page itself hands back one fused tree: the page is not observed a second time.
@@ -128,7 +133,9 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     if (!seen.length) throw unsupported(results.map(result => result.missing?.reason).filter(Boolean).join('; ') || 'Esta sessão não tem fonte de árvore.');
     const screen = seen.find(result => result.screen)?.screen;
     if (screen) lastScreen = screen;
-    return { nodes: seen.flatMap(result => result.nodes ?? []), screen, loading: seen.some(result => result.loading),
+    const nodes = seen.flatMap(result => result.nodes ?? []);
+    for (const node of flatten(nodes)) if (node.source) readParts.add(`${node.source}.tree`);
+    return { nodes, screen, loading: seen.some(result => result.loading),
       missing: [...results.flatMap(result => result.missing ? [result.missing] : []), ...seen.flatMap(result => result.partial ?? [])] };
   }
 
@@ -146,8 +153,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   }
 
   /** A change is told only when both readings around the action succeeded, finished loading and lacked the same parts: otherwise a lost reading would pass for a change. */
-  const readingsAgree = (/** @type {any} */ before, /** @type {any} */ after) => Boolean(before && after && !before.loading && !after.loading
-    && JSON.stringify(before.missing.map((/** @type {any} */ gap) => gap.part)) === JSON.stringify(after.missing.map((/** @type {any} */ gap) => gap.part)));
+  const partsLost = (/** @type {any} */ seen) => JSON.stringify(seen.missing.map((/** @type {any} */ gap) => gap.part).filter((/** @type {string} */ part) => part !== 'app'));
+  const readingsAgree = (/** @type {any} */ before, /** @type {any} */ after) => Boolean(before && after && !before.loading && !after.loading && partsLost(before) === partsLost(after));
 
   const glance = async () => { const seen = await gather({ ...SIGNATURE_SCOPE }); return { ...seen, signature: contentSignature(seen.nodes, seen.screen) }; };
 
@@ -263,14 +270,14 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         // Typing always changes the field, so text ops skip the before/after readings that only say whether the screen changed.
         const watch = args.check !== false && !TEXT_OPS.has(op);
         const before = view.seen ?? (watch || reach ? await glance().catch(() => undefined) : undefined);
-        let extra = {};
+        let extra = {}, unconfirmed = false;
         const target = reach ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
-        else await adapter[op](target, { ...args, toEntry });
+        else unconfirmed = (await adapter[op](target, { ...args, toEntry }))?.confirmado === false;
         const after = watch && before && await glance().catch(() => undefined);
         await record(op, args, entry, true, started, by);
         const verified = readingsAgree(before, after);
-        return { ok: true, resumo: activityText(op, entry, words), ...(verified ? { mudou: after.signature !== before.signature } : watch ? { confirmado: false } : {}), obs: table.obs, ...extra };
+        return { ok: true, resumo: activityText(op, entry, words), ...(verified ? { mudou: after.signature !== before.signature } : watch || unconfirmed ? { confirmado: false } : {}), obs: table.obs, ...extra };
       } catch (error) {
         if (error?.code === 'STALE_REF' && entry && !retried) {
           table.past.set(entry.ref, entry);
@@ -320,22 +327,23 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
       const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
         (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous, previousLook, last = '', pause = 0;
+      let previous, previousLook, last = '', pause = 0, unseen;
       const late = Symbol('late');
       for (;;) {
         // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
         let timer;
         const seen = await Promise.race([glance(), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
-        if (seen === late) return { ok: false, motivo: 'TIMEOUT', resumo: last };
+        if (seen === late) return { ok: false, motivo: 'TIMEOUT', resumo: last, ...(unseen ? { naoLido: unseen } : {}) };
+        unseen = want.gone ? unread(seen) : undefined;
         const found = selective ? find(seen.nodes) : undefined;
-        const matched = !selective || (want.gone ? !found : Boolean(found));
+        const matched = !selective || (want.gone ? !found && !unseen : Boolean(found));
         const there = want.url === undefined || (typeof web?.url === 'function' && has(String(await web.url()), want.url));
         if (matched && there && (!want.idle || (seen.signature === previous && !seen.loading))) {
           return { ok: true, ...(found && !want.gone ? { achado: `${found.role}${found.name ? ` "${found.name}"` : ''}` } : {}) };
         }
         previous = seen.signature;
         last = seen.signature.split('\n').slice(0, 12).join('\n');
-        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: last };
+        if (now() >= limit) return { ok: false, motivo: 'TIMEOUT', resumo: last, ...(unseen ? { naoLido: unseen } : {}) };
         // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
         const changed = seen.signature !== previousLook;
         previousLook = seen.signature;

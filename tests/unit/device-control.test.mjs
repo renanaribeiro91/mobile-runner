@@ -525,3 +525,16 @@ test('capabilities com o controle preparando ou bloqueado: as operações do apa
     assert.equal(operations['app.launch'].via, 'x');
   }
 });
+
+test('esperar sumir: a página que já foi lida e agora falhou não prova que o elemento saiu', async () => {
+  let t = 0;
+  const web = fakeAdapter(login), native = fakeAdapter(() => [{ ...node(undefined, 'button', 'Voltar', rect(0, 0)), source: 'native', id: 'back' }]);
+  const control = createDeviceControl({ native, web, now: () => t, sleep: async ms => { t += ms; } });
+  await control.observe();
+  const read = web.observe;
+  web.observe = async () => { throw Object.assign(new Error(), { code: 'WEBVIEW_NOT_DEBUGGABLE' }); };
+  const lost = await control.wait({ for: { text: 'Entrar', gone: true }, timeoutMs: 1000, intervalMs: 500 });
+  assert.deepEqual([lost.ok, lost.naoLido], [false, 'WEBVIEW_NOT_DEBUGGABLE']);
+  web.observe = read; web.scene = () => [];
+  assert.equal((await control.wait({ for: { text: 'Entrar', gone: true }, timeoutMs: 1000, intervalMs: 500 })).ok, true);
+});

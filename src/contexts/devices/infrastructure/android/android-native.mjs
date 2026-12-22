@@ -112,8 +112,8 @@ export function createAndroidNative({ adb, input: sendInput, touch, liveTouch, w
 
   /** A finger movement across the container (or the screen): `finger` is where the finger goes, `amount` the share of the length. */
   async function glide(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {string} */ action) {
-    const size = entry ? { w: entry.rect.w, h: entry.rect.h } : await screenSize();
-    const points = glidePoints({ size, middle: await pointOf(entry, args), finger, amount: args.amount });
+    const screen = await screenSize();
+    const points = glidePoints({ size: entry ? { w: entry.rect.w, h: entry.rect.h } : screen, middle: await pointOf(entry, args), finger, amount: args.amount, screen });
     await input({ action, ...points, ...(args.durationMs ? { durationMs: args.durationMs } : {}) });
   }
 

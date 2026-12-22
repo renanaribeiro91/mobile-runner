@@ -89,7 +89,7 @@ export function createMirroring({ helper = () => ensureHelper(), run = runHelper
   async function gesture(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {number} */ ms) {
     const view = await window();
     const map = await toScreen(view);
-    const path_ = glidePoints({ size: entry ? { w: entry.rect.w, h: entry.rect.h } : { w: map.size.width, h: map.size.height }, middle: await pointOf(entry, args, map), finger, amount: args.amount });
+    const path_ = glidePoints({ size: entry ? { w: entry.rect.w, h: entry.rect.h } : { w: map.size.width, h: map.size.height }, middle: await pointOf(entry, args, map), finger, amount: args.amount, screen: { w: map.size.width, h: map.size.height } });
     const from = map.point({ x: path_.x, y: path_.y }), to = map.point({ x: path_.x2, y: path_.y2 });
     await helperRun(['drag', String(from.x), String(from.y), String(to.x), String(to.y), String(ms)]);
   }
