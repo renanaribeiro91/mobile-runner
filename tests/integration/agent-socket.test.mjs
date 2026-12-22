@@ -55,7 +55,7 @@ test('pedido maior que 1 MiB fecha a conexão', async () => {
   } finally { await socket.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('active conta conexões abertas e a atividade dos últimos segundos', async () => {
+test('active conta chamada em andamento ou recente; conexão aberta sem uso não conta', async () => {
   if (process.platform === 'win32') return;
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-sock-')));
   const socket = await startAgentSocket({ dataDir: root, handle: async () => ({}) });
@@ -65,7 +65,7 @@ test('active conta conexões abertas e a atividade dos últimos segundos', async
     const second = net.createConnection(socket.path);
     await Promise.all([once(first, 'connect'), once(second, 'connect')]);
     await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(socket.active(), 2);
+    assert.equal(socket.active(), 0);
     first.destroy(); second.destroy();
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(socket.active(), 0);

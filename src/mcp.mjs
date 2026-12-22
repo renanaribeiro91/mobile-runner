@@ -48,7 +48,7 @@ const agentMessages = {
   DISK_FULL: 'O disco está cheio e o arquivo não foi salvo. Peça à pessoa para liberar espaço em Ajustes (Liberar espaço) e tente de novo.',
   RERUN_UNAVAILABLE: 'Essa sessão não guardou as escolhas para rodar de novo. Use session_plan e session_start.',
   REQUEST_NOT_FOUND: 'Essa requisição não está mais disponível. Veja os ids em session_logs.',
-  AGENT_CONTROL_OFF: 'O controle pelo agente está desligado nesta sessão. Peça para a pessoa ligar "Agente pode tocar no app" na sessão.',
+  AGENT_CONTROL_OFF: 'O controle pelo agente está desligado nesta sessão. Peça para a pessoa ligar a chave "Controle pelo agente" na sessão.',
   STALE_REF: 'Esse elemento não está mais na tela. Observe a tela de novo com device_observe e use as referências novas.',
   DEVICE_OPERATION_FAILED: 'O aparelho ou o navegador recusou a mudança. Veja o motivo, confira com device_capabilities se esta operação existe aqui e tente de novo.',
   WEB_COMMAND_DENIED: 'O Runner recusou um comando do navegador que não está na lista permitida. Use as ações de device_act.',

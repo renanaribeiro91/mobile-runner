@@ -4,7 +4,10 @@ import { explain } from '../../runner-error';
 type Control = { enabled: boolean; state: string; reason?: string };
 const SOON_MS = 3000;
 const CALM_MS = 15000;
-const ABOUT = 'Ligada, o agente pode tocar, digitar e ler a tela deste aparelho. Desligada, o agente não age nela. Seu toque na tela aqui não depende desta chave.';
+const ABOUT = {
+  ios: 'Ligado, o agente pode agir e você pode tocar por aqui. Desligado, nada do Runner roda no aparelho e o agente não age.',
+  android: 'Desligado, o agente não age nesta sessão; seu toque continua funcionando.',
+};
 
 const stateText = (control: Control) => {
   if (!control.enabled) return 'Desligado';
@@ -13,7 +16,7 @@ const stateText = (control: Control) => {
   return `Indisponível${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}`;
 };
 
-export function AgentControl({ sessionId, active }: { sessionId: string; active: boolean }) {
+export function AgentControl({ sessionId, active, platform }: { sessionId: string; active: boolean; platform: 'ios' | 'android' }) {
   const [control, setControl] = useState<Control | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
@@ -39,8 +42,8 @@ export function AgentControl({ sessionId, active }: { sessionId: string; active:
   if (!control) return null;
   return <div className="agent-control" data-testid="agent-control">
     <label className="check-line"><input type="checkbox" role="switch" checked={control.enabled} disabled={busy} onChange={event => { void change(event.target.checked); }} />
-      <strong>Agente pode tocar no app</strong><span className="badge">{stateText(control)}</span></label>
-    <p className="hint">{ABOUT}</p>
+      <strong>Controle pelo agente</strong><span className="badge">{stateText(control)}</span></label>
+    <p className="hint">{ABOUT[platform]}</p>
     {failure && <p role="alert">{failure}</p>}
   </div>;
 }

@@ -61,3 +61,11 @@ test('tela parada espera até 2,5 s; um toque acorda na hora e volta ao ritmo r�
   assert.ok(waits.slice(waits.indexOf(2500) + 1).includes(150), 'e o ritmo rápido recomeça');
   screen.stop(); release?.();
 });
+
+test('com o controle desligado a imagem avisa que o toque não é entregue', async () => {
+  const frames = [];
+  const screen = startStillScreen({ capture: async () => jpeg(100, 200, 1), emit: frame => frames.push(frame), interactive: false, wait: async () => { screen.stop(); } });
+  for (let round = 0; round < 4; round++) await settle();
+  screen.stop();
+  assert.equal(frames.find(frame => frame.kind === 'meta').interactive, false);
+});

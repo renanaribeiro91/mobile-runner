@@ -17,9 +17,9 @@ export function imageSize(data) {
 
 /**
  * A still screen is looked at less and less often (up to every 2.5 s); `wake` (after a touch or an action) makes the next look come at once and starts the fast pace again.
- * @param {{ capture: () => Promise<Buffer>, emit: (frame: any) => void, wait?: (ms: number) => Promise<unknown> }} deps
+ * `interactive` says whether a touch on this picture is delivered: only while the device's control is on. @param {{ capture: () => Promise<Buffer>, emit: (frame: any) => void, wait?: (ms: number) => Promise<unknown>, interactive?: boolean }} deps
  */
-export function startStillScreen({ capture, emit, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+export function startStillScreen({ capture, emit, interactive = true, wait = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
   let stopped = false;
   /** @type {(() => void) | undefined} */
   let wakeUp;
@@ -39,7 +39,7 @@ export function startStillScreen({ capture, emit, wait = ms => new Promise(resol
         if (last?.equals(data)) quiet++;
         else {
           const found = imageSize(data);
-          if (found.width !== size?.width || found.height !== size?.height) { size = found; emit({ kind: 'meta', width: found.width, height: found.height, codec: 'jpeg', interactive: true }); }
+          if (found.width !== size?.width || found.height !== size?.height) { size = found; emit({ kind: 'meta', width: found.width, height: found.height, codec: 'jpeg', interactive }); }
           emit({ kind: 'image', data });
           last = data; quiet = 0;
         }

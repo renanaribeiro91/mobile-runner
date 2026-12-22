@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const MAX_REQUEST_BYTES = 1024 * 1024;
 const MAX_SOCKET_PATH = 100;
-const RECENT_MS = 15000;
+const RECENT_MS = 30000;
 export const agentChannels = new Set(['agents.profile', 'catalog.list', 'devices.list', 'devices.models', 'devices.create', 'devices.delete', 'device.openOutside', 'device.closeOutside', 'device.restartDevice', 'device.startOver', 'device.view', 'session.plan', 'session.start', 'session.list', 'session.stop', 'session.relink', 'session.verify', 'session.linkable', 'logs.query', 'session.request', 'artifact.screenshot', 'doctor.run', 'session.capture', 'session.record', 'session.evidence', 'device.capabilities', 'device.observe', 'device.act', 'device.operate', 'device.wait', 'logs.summary', 'devices.boot', 'doctor.install', 'session.options', 'git.branches', 'artifact.reveal', 'session.rerun', 'inspector.dom', 'inspector.storage', 'inspector.performance', 'inspector.sources', 'inspector.store', 'install.check', 'install.run', 'install.list', 'install.cancel', 'install.remove', 'cache.estimate', 'cache.prune', 'session.remove', 'session.share', 'process.stopPortOwner', 'catalog.add', 'catalog.remove', 'contract.read', 'contract.save', 'secrets.status', 'update.check', 'update.prepare', 'update.apply', 'update.status']);
 
 /** @param {string} dataDir */
@@ -27,6 +27,7 @@ export async function startAgentSocket({ dataDir, handle, failure = () => ({ cod
   const socketPath = agentSocketPath(dataDir);
   const connections = new Set();
   let lastRequestAt = -Infinity;
+  let inFlight = 0;
   const server = net.createServer(connection => {
     connections.add(connection);
     connection.on('close', () => connections.delete(connection));
@@ -43,7 +44,7 @@ export async function startAgentSocket({ dataDir, handle, failure = () => ({ cod
   });
   /** @param {net.Socket} connection @param {string} line */
   async function answer(connection, line) {
-    lastRequestAt = Date.now();
+    inFlight += 1;
     let request;
     try { request = JSON.parse(line); } catch { request = null; }
     const id = request?.id ?? null;
@@ -52,6 +53,8 @@ export async function startAgentSocket({ dataDir, handle, failure = () => ({ cod
       if (!channels.has(request?.channel)) throw Object.assign(new Error(), { code: 'COMMAND_INVALID' });
       response = { id, ok: true, result: await handle(request.channel, request.payload ?? {}) };
     } catch (error) { response = { id, ok: false, error: failure(error) }; }
+    inFlight -= 1;
+    lastRequestAt = Date.now();
     if (!connection.destroyed) connection.write(JSON.stringify(response) + '\n');
   }
   if (process.platform !== 'win32') await rm(socketPath, { force: true });
@@ -59,8 +62,8 @@ export async function startAgentSocket({ dataDir, handle, failure = () => ({ cod
   if (process.platform !== 'win32') await chmod(socketPath, 0o600);
   return {
     path: socketPath,
-    // Each tool call is a short connection, so a call finished a moment ago still counts as one agent working.
-    active: () => connections.size || (Date.now() - lastRequestAt < RECENT_MS ? 1 : 0),
+    // In use means a call is running or one finished moments ago; an open connection with no call is not use.
+    active: () => inFlight || (Date.now() - lastRequestAt < RECENT_MS ? 1 : 0),
     close: () => new Promise(resolve => { server.close(() => resolve(undefined)); for (const connection of connections) connection.destroy(); }),
   };
 }

@@ -391,6 +391,7 @@ export const errorMessages = {
   CONTROL_NOT_READY: "O controle do aparelho não ficou pronto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
   DEVICE_BUSY: "O aparelho está em uso por outro programa e não aceitou o controle. Feche o que usa o aparelho e selecione Verificar de novo.",
   AGENT_CONTROL_OFF: 'O controle pelo agente está desligado nesta sessão.',
+  IPHONE_CONTROL_OFF: 'Ligue Controle pelo agente para capturar a tela do iPhone por aqui.',
   WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja O que liberar na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
   IOS_DEVICE_USB_REQUIRED: "O Runner não encontrou este iPhone pelo cabo USB nem no Wi-Fi do Mac, então não consegue mostrar nem controlar a tela dele. Conecte o cabo ou deixe o iPhone desbloqueado no mesmo Wi-Fi e tente de novo.",
   WDA_SERVICE_INTERRUPTED: "O serviço de testes do iPhone ou do Mac caiu duas vezes seguidas ao abrir o controle. Selecione Tentar de novo; se repetir, reconecte o iPhone (ou feche e abra o Simulador) e, em último caso, reinicie o aparelho.",

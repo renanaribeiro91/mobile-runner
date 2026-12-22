@@ -165,8 +165,8 @@ const agentChoice = new Map();
 let controlForAll = false;
 void getSettings().then(value => { controlForAll = value.agentControlAll === true; }, () => {});
 onSettingsChanged(value => { controlForAll = value.agentControlAll === true; });
-// Who may touch is the agent's switch (`engaged`); the touch itself is made ready for whoever uses it: the agent that is allowed, or the person whose session screen is open.
-const wantsTouch = sessionId => engaged.has(sessionId) || wantedScreens.has(sessionId);
+// The switch (`engaged`) turns the device's control on or off. On the iPhone and the Simulator nothing of it runs while it is off; the Android touch server is invisible on the phone, so the person's open screen keeps it ready whatever the switch says.
+const androidWantsTouch = sessionId => engaged.has(sessionId) || wantedScreens.has(sessionId);
 const preparedWda = new Map();
 const preparedInjectors = new Map();
 const wdaOf = (sessionId, create) => { const held = preparedWda.get(sessionId); preparedWda.delete(sessionId); return held ?? create(); };
@@ -232,11 +232,11 @@ function controlOf(sessionId, by = 'person', start = true) {
   assertControllable(sessionId);
   if (by === 'agent' && ['android', 'ios'].includes(coordinator.get(sessionId)?.platform)) {
     if (agentChoice.get(sessionId) === false) throw new RunnerError('AGENT_CONTROL_OFF');
-    if (start && engage(sessionId)) void agentNote(sessionId, 'Ligou o controle do aparelho', 'engage');
+    if (start && engage(sessionId)) { void agentNote(sessionId, 'Ligou o controle do aparelho', 'engage'); void restartIosScreen(sessionId); }
   }
   return controls.of(sessionId);
 }
-const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: sessionId => controls.drop(sessionId, { keepRefs: true }), inUse: sessionId => wantedScreens.has(sessionId),
+const { engage, disengage } = createAgentControl({ engaged, release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: sessionId => controls.drop(sessionId, { keepRefs: true }), inUse: sessionId => coordinator.get(sessionId)?.platform === 'android' && wantedScreens.has(sessionId),
   warm: sessionId => { const live = coordinator.get(sessionId); if (live) warmControl(sessionId, live.platform, live.device?.id); } });
 async function agentControl(sessionId) {
   assertControllable(sessionId);
@@ -246,13 +246,11 @@ async function agentControl(sessionId) {
   if (caps?.state === 'ready' && screens.get(sessionId)?.still && wantedScreens.has(sessionId)) { stopScreen(sessionId); await beginScreen(sessionId, live).catch(() => {}); }
   return { enabled, general: controlForAll, state: caps?.state ?? 'idle', ...(caps?.code ? { code: caps.code } : {}), ...(caps?.reason ? { reason: caps.reason } : {}), ...(caps?.action ? { action: caps.action } : {}) };
 }
+/** The picture of the screen is the device control's own: asking for it is the agent's action (it turns the control on), and a session whose switch was turned off answers that the control is off. A look that must not turn anything on (`start` false) needs the control already on. */
 async function printOf(sessionId, { start = true } = {}) {
   const live = coordinator.get(sessionId);
-  if (live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !engaged.has(sessionId)) {
-    if (!start) return mirrorShot(sessionId);
-    try { return await mirrorOf(sessionId).screenshot(); } catch (error) { if (agentChoice.get(sessionId) === false) throw error; }
-  }
-  return controlOf(sessionId, 'agent', start).screenshot();
+  if (!start && live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !engaged.has(sessionId)) throw new RunnerError('AGENT_CONTROL_OFF');
+  return actingOf(sessionId, 'agent', start).screenshot();
 }
 const mirrors = new Map();
 const mirrorOf = sessionId => { if (!mirrors.has(sessionId)) mirrors.set(sessionId, createMirroring()); return mirrors.get(sessionId); };
@@ -288,14 +286,14 @@ function androidAdapters(sessionId, device, appId) {
   const injector = injectorOf(sessionId, device);
   const input = createAndroidInput({ injector, sleep: delay, fallback: action => sendInput('android', device, action),
     report: reason => void noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `Os toques seguem funcionando neste aparelho, só um pouco mais devagar, porque o toque rápido não ficou pronto. Motivo: ${reason}.`) });
-  if (wantsTouch(sessionId)) void injector.warm();
+  if (androidWantsTouch(sessionId)) void injector.warm();
   return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web, note: unlockNote(sessionId),
     capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId }), close: () => injector.stop(), warm: () => void injector.warm() };
 }
 // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
 function iosSimulatorAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => simulatorWda(sessionId, device));
-  if (wantsTouch(sessionId)) wda.warm();
+  if (engaged.has(sessionId)) wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
@@ -320,7 +318,7 @@ const physicalWda = (sessionId, device) => createWdaManager({ udid: device, onNo
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 function physicalIosAdapters(sessionId, device, appId) {
   const wda = wdaOf(sessionId, () => physicalWda(sessionId, device));
-  if (wantsTouch(sessionId)) wda.warm();
+  if (engaged.has(sessionId)) wda.warm();
   const reader = createCdpPage({ command: (method, params) => {
     const page = coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
@@ -358,14 +356,29 @@ async function beginScreen(sessionId, live) {
     if (frame.kind === 'end') screens.delete(sessionId);
     process.parentPort.postMessage({ event: 'device.screen', payload: { sessionId, ...frame } });
   });
-  // The person's touch is prepared whenever the screen is open, whatever the agent's switch says.
-  if (['android', 'ios'].includes(live.platform)) { try { controls.of(sessionId); controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
-  const viaControl = live.platform === 'ios' && controls.peek(sessionId)?.capabilities().state === 'ready';
-  const stream = live.platform !== 'ios' ? await startScreenStream(live.platform, live.device.id, emit)
-    : viaControl ? startIosScreen(sessionId, emit) : startStillScreen({ capture: () => stillOf(sessionId, live.device.id), emit });
-  const shown = { still: live.platform === 'ios' && !viaControl, wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
+  const on = engaged.has(sessionId);
+  // The Android touch server is invisible on the phone, so the open screen keeps it ready whatever the switch says; on iOS the control runs only with the switch on.
+  if (live.platform === 'android') { try { controls.of(sessionId); controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
+  const off = live.platform === 'ios' && isPhysicalIos(live.device.id) && !on;
+  const ready = live.platform === 'ios' && on && controls.peek(sessionId)?.capabilities().state === 'ready';
+  // A physical iPhone with a usable signing team is shown by its control only: the Mirroring would lock the phone, so the window waits for the control to open. Without a team the Mirroring is the way.
+  const viaControl = ready || (live.platform === 'ios' && on && isPhysicalIos(live.device.id) && (await signingTeams().catch(() => [])).length > 0);
+  /** @type {{ stop: () => void, wake?: () => void }} */
+  let stream = { stop() {} };
+  if (off) emit({ kind: 'off', text: 'Controle desligado: use o app no próprio iPhone. Ligue Controle pelo agente para ver e tocar por aqui.' });
+  else if (live.platform !== 'ios') stream = await startScreenStream(live.platform, live.device.id, emit);
+  else if (viaControl && !ready) { emit({ kind: 'wait', text: 'o controle do iPhone (na primeira vez neste Mac pode levar alguns minutos)' }); stream = startIosScreen(sessionId, emit); }
+  else stream = viaControl ? startIosScreen(sessionId, emit) : startStillScreen({ capture: () => stillOf(sessionId, live.device.id), emit, interactive: on });
+  const shown = { still: live.platform === 'ios' && !viaControl && !off, wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
   screens.set(sessionId, shown);
-  if (shown.still) void upgradeWhenReady(sessionId, live, shown);
+  if (shown.still && on) void upgradeWhenReady(sessionId, live, shown);
+}
+/** The switch changed on an iPhone or Simulator whose screen is open: the screen starts again the way the new state shows it. */
+async function restartIosScreen(sessionId) {
+  const live = coordinator.get(sessionId);
+  if (live?.platform !== 'ios' || !wantedScreens.has(sessionId)) return;
+  stopScreen(sessionId);
+  await beginScreen(sessionId, live).catch(() => {});
 }
 /** The picture an iPhone shows while its control prepares is replaced by the control's own stream as soon as it is ready, with no one asking. */
 async function upgradeWhenReady(sessionId, live, shown) {
@@ -775,15 +788,15 @@ async function handleRequest(channel, payload, by = 'person') {
       if (payload.retry) { assertControllable(payload.sessionId); void releasePrepared(payload.sessionId)?.catch(() => {}); void controls.drop(payload.sessionId); }
       result = by === 'agent' || payload.open || payload.retry ? controlOf(payload.sessionId, by, Boolean(payload.retry)).capabilities() : controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
       const unlit = ['android', 'ios'].includes(coordinator.get(payload.sessionId)?.platform) && !engaged.has(payload.sessionId);
-      if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: agentChoice.get(payload.sessionId) === false ? 'O controle pelo agente foi desligado nesta sessão pela pessoa: peça para ligar "Agente pode tocar no app".' : 'O controle pelo agente está desligado nesta sessão: a primeira ação em device_observe ou device_act liga sozinha.' };
+      if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: agentChoice.get(payload.sessionId) === false ? 'O controle pelo agente foi desligado nesta sessão pela pessoa: peça para ligar "Controle pelo agente".' : 'O controle pelo agente está desligado nesta sessão: a primeira ação em device_observe ou device_act liga sozinha.' };
       // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
       const window = payload.window ? await coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
       if (window) result = { ...result, window };
     }
     else if (channel === 'device.agentControl') {
       assertControllable(payload.sessionId);
-      if (payload.enabled === true) { agentChoice.set(payload.sessionId, true); engage(payload.sessionId); }
-      else if (payload.enabled === false) { agentChoice.set(payload.sessionId, false); void disengage(payload.sessionId); }
+      if (payload.enabled === true) { agentChoice.set(payload.sessionId, true); if (engage(payload.sessionId)) await restartIosScreen(payload.sessionId); }
+      else if (payload.enabled === false) { agentChoice.set(payload.sessionId, false); void disengage(payload.sessionId); await restartIosScreen(payload.sessionId); }
       result = await agentControl(payload.sessionId);
     }
     else if (channel === 'device.observe') {
@@ -920,7 +933,12 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'session.requestExport') await exportBody((await readSession(dataDir, payload.sessionId)).root, payload.id, payload.part, payload.path);
     else if (channel === 'agents.activity') result = { active: agentSocket?.active() ?? 0 };
     else if (channel === 'agents.profile') result = { recorded: await recordClaudeProfile(dataDir, payload?.configDir) };
-    else if (channel === 'session.capture') result = await evidence.capture(payload.sessionId);
+    else if (channel === 'session.capture') {
+      // The person who left the control off chose that: the capture button does not switch it on.
+      const live = coordinator.get(payload.sessionId);
+      if (by === 'person' && live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !engaged.has(payload.sessionId)) throw new RunnerError('IPHONE_CONTROL_OFF');
+      result = await evidence.capture(payload.sessionId);
+    }
     else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId) : await evidence.recordStop(payload.sessionId);
     else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
     else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await releaseParkedAgents(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }

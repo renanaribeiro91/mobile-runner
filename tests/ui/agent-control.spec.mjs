@@ -316,7 +316,8 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
   const { page } = runner;
   const control = page.getByTestId('agent-control');
   try {
-    await expect(control).toContainText('Agente pode tocar no app');
+    await expect(control).toContainText('Controle pelo agente');
+    await expect(control).toContainText('Desligado, nada do Runner roda no aparelho e o agente não age.');
     await expect(control).toContainText('Desligado');
     await expect(control).not.toContainText('Claude');
     await control.getByRole('switch').click();
@@ -325,8 +326,9 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
     await control.getByRole('switch').click();
     await expect(control).toContainText('Desligado');
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
-    const all = page.getByRole('switch', { name: 'Deixar o agente tocar no app em todas as sessões' });
+    const all = page.getByRole('switch', { name: 'Controle pelo agente em todas as sessões' });
     await expect(all).not.toBeChecked();
+    await expect(page.getByText('até lá, no iPhone e no Simulador nada do Runner roda no aparelho')).toBeVisible();
     await all.check();
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentControlAll: true });
   } finally { await runner.close(); }

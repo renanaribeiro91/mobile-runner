@@ -8,8 +8,8 @@ import { devicePaths } from '../src/domain/device-paths.mjs';
 /** Links the access items offer; the window opens only addresses it knows. */
 export const accessUrls = Object.freeze({ usbRules: 'https://developer.android.com/studio/run/device' });
 
-/** @typedef {{ id: string, title: string, purpose: string, detail?: string, state?: 'ok' | 'missing', label?: string, optional?: boolean, action?: string, steps?: string[], url?: string }} AccessItem */
-/** @typedef {{ id: string, name: string, items: AccessItem[], empty?: { text: string, steps?: string[] } }} AccessGroup */
+/** @typedef {{ id: string, title: string, purpose: string, detail?: string, state?: 'ok' | 'missing', label?: string, action?: string, steps?: string[], url?: string }} AccessItem */
+/** @typedef {{ id: string, name: string, items: AccessItem[] }} AccessGroup */
 
 const run = (/** @type {string} */ file, /** @type {string[]} */ args, /** @type {number} */ timeout = 60_000) => new Promise(resolve => {
   execFile(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 }, (error, stdout) => resolve(error ? null : String(stdout).trim()));
@@ -49,34 +49,27 @@ export function androidIdentity(output) {
   return identity.manufacturer || identity.model ? identity : null;
 }
 
-const WIRELESS_HINT = 'Conecte por cabo, ou deixe-o desbloqueado no mesmo Wi-Fi.';
-const ANDROID_DEVELOPER_OPTIONS = `Se não houver Opções do desenvolvedor: em ${devicePaths.androidAbout} (na Samsung, › Informações do software), toque 7 vezes em Número da versão.`;
-const ANDROID_USB_DEBUGGING = `Em ${devicePaths.androidDeveloperOptions}, ligue Depuração USB (sem cabo: Depuração por Wi-Fi, Android 11 ou mais novo).`;
 const IPHONE_DEVELOPER_MODE = [`Em ${devicePaths.iphoneDeveloperMode}, ligue e reinicie o iPhone; depois de reiniciar, toque em Ativar.`, 'Se a opção não aparecer, conecte o iPhone por cabo a este Mac uma vez e abra Ajustes de novo.'];
 const MIRRORING_APP = '/System/Applications/iPhone Mirroring.app';
 const SCREEN_RECORDING_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
 const IPHONE_UI_AUTOMATION = [`Em ${devicePaths.iphoneUiAutomation}, deixe ligado.`, 'O menu Desenvolvedor só aparece com o Modo Desenvolvedor ligado.'];
 
 /**
- * One group per Android phone, named by its model, from what adb reports for it: `device` is reachable and allowed, `unauthorized` waits for Permitir on the phone,
- * `offline` is not reachable. With no phone there is nothing to read, so the group says what to connect.
+ * One group per connected Android phone, named by its model, with only what is missing: `device` is reachable and allowed (no item: ready), `unauthorized` waits for Permitir on the phone,
+ * `no permissions` is a Linux USB rule. A phone that is still connecting or does not answer is not connected, so it has no group.
  * @param {{ serial: string, state: string, manufacturer?: string | null, model?: string | null }[] | null} devices @returns {AccessGroup[]}
  */
 export function androidGroups(devices) {
-  if (!devices?.length) return [{ id: 'android', name: 'Android', items: [], empty: { text: 'Nenhum Android conectado. Conecte por cabo, ou ligue a depuração sem fio; o Runner confere assim que ele aparecer.',
-    steps: [ANDROID_DEVELOPER_OPTIONS, ANDROID_USB_DEBUGGING, 'Ao conectar, toque em Permitir quando o aparelho perguntar por este computador.'] } }];
-  return devices.map(phone => {
-    const name = phone.model || phone.serial;
+  return (devices ?? []).flatMap(phone => {
     const xiaomi = phone.manufacturer && XIAOMI.test(phone.manufacturer) ? [XIAOMI_STEP] : [];
-    const base = { id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.' };
-    /** @type {AccessItem} */
-    let item;
-    if (phone.state === 'device') item = { ...base, state: 'ok' };
-    else if (phone.state === 'unauthorized') item = { ...base, state: 'missing', detail: 'O aparelho está esperando você autorizar este computador.', steps: ['Desbloqueie o aparelho e toque em Permitir na pergunta sobre este computador.', ...xiaomi] };
-    else if (phone.state === 'no permissions') item = { ...base, state: 'missing', detail: 'O Linux não liberou o acesso USB a este aparelho.', url: accessUrls.usbRules, steps: ['Adicione seu usuário ao grupo plugdev e instale a regra udev do fabricante do aparelho.', 'Reconecte o cabo e confira de novo.'] };
-    else if (['authorizing', 'connecting'].includes(phone.state)) item = { ...base, label: 'Conectando', detail: 'Aguarde alguns segundos; se pedir, confirme a autorização no aparelho.' };
-    else item = { ...base, label: 'Não conectado', detail: 'O aparelho aparece, mas não responde. O agente só volta a usá-lo quando ele responder.', steps: ['Troque o cabo ou a porta USB e reconecte.', `Em ${devicePaths.androidDeveloperOptions}, desligue e ligue Depuração USB.`, ...xiaomi] };
-    return { id: `android:${phone.serial}`, name: `${name} · Android`, items: [item] };
+    const base = { id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.', state: /** @type {const} */ ('missing') };
+    /** @type {AccessItem[]} */
+    let items;
+    if (phone.state === 'device') items = [];
+    else if (phone.state === 'unauthorized') items = [{ ...base, detail: 'O aparelho está esperando você autorizar este computador.', steps: ['Desbloqueie o aparelho e toque em Permitir na pergunta sobre este computador.', ...xiaomi] }];
+    else if (phone.state === 'no permissions') items = [{ ...base, detail: 'O Linux não liberou o acesso USB a este aparelho.', url: accessUrls.usbRules, steps: ['Adicione seu usuário ao grupo plugdev e instale a regra udev do fabricante do aparelho.', 'Reconecte o cabo e confira de novo.'] }];
+    else return [];
+    return [{ id: `android:${phone.serial}`, name: `${phone.model || phone.serial} · Android`, items }];
   });
 }
 
@@ -135,30 +128,24 @@ export function createIphoneReader(exec = run, { onChange = () => {}, now = Date
 }
 
 /**
- * One group per iPhone, named by the phone: Developer Mode as the phone reports it, and UI Automation from what happened when the control agent opened on it
- * (the phone does not report it): opened without asking for the passcode means allowed; no evidence yet means check on the phone.
- * A phone with no open connection reports nothing now, so its items say it is not connected instead of repeating what it last said.
+ * One group per connected iPhone, named by the phone, with only what is missing: the trust of this computer, Developer Mode when the phone says it is off, and UI Automation only when
+ * the phone asked for the passcode when the control agent opened (the phone does not report it). What the phone has not told is not listed; a phone with no open connection has no group.
  * @param {{ id: string, udid: string, name: string, developerMode: string, connected: boolean, paired?: boolean }[] | null} phones
  * @param {Record<string, { automation: 'ok' | 'missing', at: number }>} evidence by udid @returns {AccessGroup[]}
  */
 export function iphoneGroups(phones, evidence = {}) {
-  if (!phones?.length) return [{ id: 'iphone', name: 'iPhone', items: [], empty: { text: `Nenhum iPhone conectado. ${WIRELESS_HINT} O Runner confere assim que ele aparecer.` } }];
   const modePurpose = 'Deixa o agente instalar o app neste iPhone e abri-lo.';
   const automationPurpose = 'Evita que o iPhone peça o código dele toda vez que o agente toca e digita no app.';
-  return phones.map(phone => {
-    const group = (/** @type {AccessItem[]} */ items) => ({ id: `iphone:${phone.udid}`, name: `${phone.name} · iPhone`, items });
-    if (phone.paired === false) return group([{ id: 'iphone-trust', title: 'Confiar neste computador', purpose: modePurpose, state: 'missing', detail: 'O iPhone ainda não confia neste computador.', steps: [`${devicePaths.iphoneTrustComputer}.`] }]);
-    if (!phone.connected) return group([
-      { id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: modePurpose, label: 'Não conectado', detail: `O iPhone não está conectado agora. ${WIRELESS_HINT}` },
-      { id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: automationPurpose, label: 'Não conectado', detail: 'O Runner confere assim que o iPhone responder.' }]);
-    const seen = evidence[phone.udid];
-    const mode = phone.developerMode === 'enabled' ? { state: 'ok' }
-      : phone.developerMode === 'unknown' ? { label: 'Conferir no aparelho', detail: 'O iPhone ainda não informou se o Modo Desenvolvedor está ligado.', steps: IPHONE_DEVELOPER_MODE }
-        : { state: 'missing', steps: IPHONE_DEVELOPER_MODE };
-    const automation = seen?.automation === 'ok' ? { state: 'ok' }
-      : seen?.automation === 'missing' ? { state: 'missing', detail: `O iPhone pediu isso ao abrir o controle, às ${hhmm(seen.at)}.`, steps: IPHONE_UI_AUTOMATION }
-        : { label: 'Conferir no aparelho', detail: 'O iPhone não informa isso. O Runner confirma assim que o controle da tela abrir nele.', steps: IPHONE_UI_AUTOMATION };
-    return group([{ id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: modePurpose, ...mode }, { id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: automationPurpose, ...automation }]);
+  return (phones ?? []).filter(phone => phone.connected).map(phone => {
+    /** @type {AccessItem[]} */
+    const items = [];
+    if (phone.paired === false) items.push({ id: 'iphone-trust', title: 'Confiar neste computador', purpose: modePurpose, state: 'missing', detail: 'O iPhone ainda não confia neste computador.', steps: [`${devicePaths.iphoneTrustComputer}.`] });
+    else {
+      if (phone.developerMode === 'disabled') items.push({ id: 'iphone-developer-mode', title: 'Modo Desenvolvedor', purpose: modePurpose, state: 'missing', steps: IPHONE_DEVELOPER_MODE });
+      const seen = evidence[phone.udid];
+      if (seen?.automation === 'missing') items.push({ id: 'iphone-ui-automation', title: 'Automação de Interface', purpose: automationPurpose, state: 'missing', detail: `O iPhone pediu isso ao abrir o controle, às ${hhmm(seen.at)}.`, steps: IPHONE_UI_AUTOMATION });
+    }
+    return { id: `iphone:${phone.udid}`, name: `${phone.name} · iPhone`, items };
   });
 }
 
@@ -170,24 +157,17 @@ export function mirroringGap(system, appPresent) {
 }
 
 /**
- * What belongs to this Mac whatever iPhone is plugged in. A read that came back empty is "Não conferido", never "Falta liberar".
- * @param {{ tools: string | null, signingTeam: boolean | undefined, screenRecording: boolean | undefined, mirroringGap?: string | null, physicalIphone?: boolean }} read @returns {AccessItem[]}
- * The signing team and Screen Recording serve only a physical iPhone (its control agent is signed with the team; the Mirroring window is shot with Screen Recording), so they appear only with one.
+ * What this Mac lacks for the agent, only what was read and is missing. Developer Tools matter only with Xcode installed (it is what asks for the password). Screen Recording shows only when a physical
+ * iPhone is connected and the Mac has no usable signing team: then the iPhone Mirroring is the control, and it needs the permission. The signing team itself is the Runner's business, never listed.
+ * @param {{ tools: string | null, xcode: boolean, signingTeam: boolean | undefined, screenRecording: boolean | undefined, mirroringGap?: string | null, physicalIphone?: boolean }} read @returns {AccessItem[]}
  */
-export function macItems({ tools, signingTeam, screenRecording, mirroringGap: gap = null, physicalIphone = true }) {
-  const unchecked = { label: 'Não conferido', detail: 'O Runner não conseguiu ler isso agora.' };
-  const recordingSteps = [`Abra ${devicePaths.macScreenRecording}. Se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista (botão −) e adicione de novo uma vez (as próximas atualizações mantêm o ajuste); depois abra o Runner de novo.`, ...gap ? [gap] : []];
-  const items = [
-    { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', action: 'Liberar',
-      ...(tools === null ? { label: 'Não conferido', detail: unchecked.detail } : /\benabled\b/i.test(tools) ? { state: 'ok' } : { state: 'missing' }) },
-    { id: 'iphone-signing-team', title: 'Equipe de assinatura Apple', purpose: 'Sem ela, o agente não consegue abrir o controle do iPhone: a sessão não toca nem digita no app.',
-      ...(signingTeam === undefined ? { ...unchecked, steps: [`Em ${devicePaths.xcodeAccounts}, confira se o Apple ID está entre as contas.`] } : signingTeam ? { state: 'ok' }
-        : { state: 'missing', detail: 'Este Mac não tem uma equipe Apple.', steps: [`Em ${devicePaths.xcodeAccounts}, entre com o Apple ID e crie o certificado de desenvolvimento em Gerenciar Certificados.`] }) },
-    { id: 'screen-recording', title: 'Tela do iPhone na sessão com o controle desligado', optional: true,
-      purpose: 'Mostra a tela do iPhone na sessão, pelo Espelhamento do iPhone, mesmo com o controle do agente desligado. Sem isso o resto funciona.',
-      ...(screenRecording ? { state: 'ok' } : { ...screenRecording === undefined ? unchecked : { label: 'Não liberado' }, action: 'Abrir ajuste', steps: recordingSteps }) },
-  ];
-  return physicalIphone ? items : items.slice(0, 1);
+export function macItems({ tools, xcode, signingTeam, screenRecording, mirroringGap: gap = null, physicalIphone = true }) {
+  /** @type {AccessItem[]} */
+  const items = [];
+  if (xcode && tools !== null && !/\benabled\b/i.test(tools)) items.push({ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', state: 'missing', action: 'Liberar' });
+  if (physicalIphone && signingTeam === false && screenRecording === false) items.push({ id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', state: 'missing', action: 'Abrir ajuste',
+    steps: [`Abra ${devicePaths.macScreenRecording}. Se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista (botão −) e adicione de novo uma vez (as próximas atualizações mantêm o ajuste); depois abra o Runner de novo.`, ...gap ? [gap] : []] });
+  return items;
 }
 
 /**
@@ -200,14 +180,14 @@ export function macItems({ tools, signingTeam, screenRecording, mirroringGap: ga
  */
 export function createAgentAccess({ platform = process.platform, exec = run, adb = () => androidTool('adb').catch(() => null), watch, evidence = async () => ({}), signingTeam = async () => undefined, screenRecording = () => undefined, mirroringApp = () => fileAccess(MIRRORING_APP).then(() => true, () => false), openSettings = () => {}, computerTtlMs = 60_000, now = Date.now } = {}) {
   // The slow reads (tool status, system name) are kept for a minute; Screen Recording is a quick local read and is asked every time, so allowing it shows at once.
-  /** @type {{ at: number, tools: string | null, name: string, gap: string | null } | undefined} */
+  /** @type {{ at: number, tools: string | null, xcode: boolean, name: string, gap: string | null } | undefined} */
   let cached;
   async function computer(/** @type {boolean} */ physicalIphone) {
     if (!cached || now() - cached.at >= computerTtlMs) {
       const name = await systemName(platform, exec);
-      cached = { at: now(), tools: await exec('/usr/sbin/DevToolsSecurity', ['-status']), name, gap: mirroringGap(name, await mirroringApp()) };
+      cached = { at: now(), tools: await exec('/usr/sbin/DevToolsSecurity', ['-status']), xcode: /\.app\//.test(await exec('/usr/bin/xcode-select', ['-p']) ?? ''), name, gap: mirroringGap(name, await mirroringApp()) };
     }
-    return /** @type {AccessGroup} */ ({ id: 'computer', name: `Neste Mac · ${cached.name}`, items: macItems({ tools: cached.tools, signingTeam: physicalIphone ? await teamNow() : undefined, screenRecording: screenRecording(), mirroringGap: cached.gap, physicalIphone }) });
+    return /** @type {AccessGroup} */ ({ id: 'computer', name: `Neste Mac · ${cached.name}`, items: macItems({ tools: cached.tools, xcode: cached.xcode, signingTeam: physicalIphone ? await teamNow() : undefined, screenRecording: screenRecording(), mirroringGap: cached.gap, physicalIphone }) });
   }
 
   const fallbackIphones = createIphoneReader(exec);
@@ -234,7 +214,7 @@ export function createAgentAccess({ platform = process.platform, exec = run, adb
       let known = watch?.watching() ? watch.snapshot().ios : null;
       if (watch?.watching() && !known) { await watch.refresh(); known = watch.snapshot().ios; }
       const phones = known ?? await fallbackIphones();
-      groups.push(await computer(Boolean(phones?.length)), ...iphoneGroups(phones, await evidence()));
+      groups.push(await computer(Boolean(phones?.some((/** @type {any} */ phone) => phone.connected))), ...iphoneGroups(phones, await evidence()));
     }
     groups.push(...androidGroups(await androidNow()));
     return { groups };

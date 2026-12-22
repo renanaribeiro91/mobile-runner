@@ -60,7 +60,7 @@ test('controle pelo agente desligado na sessão: o agente recebe uma linha, sem 
   for (const [name, args] of [['device_observe', {}], ['device_act', { action: 'tap', target: 'Entrar' }], ['device_wait', { for: { idle: true } }]]) {
     const response = await handleMessage(rpc('tools/call', { name, arguments: { session: SESSION_ID, ...args } }), async channel => { if (channel === 'catalog.list') return REGISTRY; throw Object.assign(new Error(), { code: 'AGENT_CONTROL_OFF' }); }, '');
     assert.notEqual(response.result.isError, true, name);
-    assert.match(response.result.content[0].text, /^O controle pelo agente está desligado nesta sessão\. .*"Agente pode tocar no app"/, name);
+    assert.match(response.result.content[0].text, /^O controle pelo agente está desligado nesta sessão\. .*"Controle pelo agente"/, name);
     assert.equal(response.result.content[0].text.includes('\n'), false, name);
   }
 });

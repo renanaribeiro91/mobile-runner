@@ -7,11 +7,11 @@ import { Copiloto, type CopilotoState } from './Copiloto';
 import { Skeleton } from '../skeleton';
 import { hostIsMac } from '../platform-labels';
 
-type AccessItem = { id: string; title: string; purpose: string; detail?: string; state?: 'ok' | 'missing'; label?: string; optional?: boolean; action?: string; steps?: string[]; url?: string };
-type AccessGroup = { id: string; name: string; items: AccessItem[]; empty?: { text: string; steps?: string[] } };
-const accessLabels = { ok: 'Liberado', missing: 'Falta liberar' };
+type AccessItem = { id: string; title: string; purpose: string; detail?: string; state: 'missing'; action?: string; steps?: string[]; url?: string };
+type AccessGroup = { id: string; name: string; items: AccessItem[] };
 
 const REFRESH_MS = 5000;
+const ACTIVITY_MS = 3000;
 const icons = { claude: Bot };
 
 export function Agents() {
@@ -29,10 +29,18 @@ export function Agents() {
     checking.current = true;
     const status = window.runner.invoke('agents.status', {}).then(result => { setAgents((result as { agents: AgentState[] }).agents); setFailure(''); })
       .catch(error => setFailure(explain(error)));
-    const activity = window.runner.invoke('agents.activity', {}).then(result => setActive((result as { active: number }).active)).catch(() => setActive(0));
     const plugin = window.runner.invoke('copiloto.status', {}).then(result => setCopiloto(result as CopilotoState)).catch(() => setCopiloto(previous => previous ?? { available: false, state: 'unknown' }));
-    await Promise.all([status, activity, plugin]);
+    await Promise.all([status, plugin]);
     checking.current = false;
+  }, []);
+
+  // The agent's activity is a cheap read and must not wait for the slow CLI check.
+  useEffect(() => {
+    const read = () => { if (document.visibilityState === 'visible') void window.runner.invoke('agents.activity', {}).then(result => setActive((result as { active: number }).active)).catch(() => setActive(0)); };
+    read();
+    const timer = setInterval(read, ACTIVITY_MS);
+    document.addEventListener('visibilitychange', read);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', read); };
   }, []);
 
   useEffect(() => {
@@ -124,28 +132,25 @@ export function Agents() {
     {controlAll !== null && <div className="agent-access">
       <h2>Agente mexendo no app</h2>
       <div className="agent-control">
-        <label className="check-line"><input type="checkbox" role="switch" checked={controlAll} onChange={event => { void changeControlAll(event.target.checked); }} /><strong>Deixar o agente tocar no app em todas as sessões</strong></label>
-        <p className="hint">Ligada, o agente pode tocar, digitar e ler a tela do app em todas as sessões. Desligada, ele passa a poder na primeira ação, em cada sessão em que você não desligou a chave. Seu toque na tela da sessão não depende disso.</p>
+        <label className="check-line"><input type="checkbox" role="switch" checked={controlAll} onChange={event => { void changeControlAll(event.target.checked); }} /><strong>Controle pelo agente em todas as sessões</strong></label>
+        <p className="hint">{hostIsMac ? 'Ligada, toda sessão já começa com o controle do aparelho ligado. Desligada, o controle só liga quando o agente agir pela primeira vez na sessão; até lá, no iPhone e no Simulador nada do Runner roda no aparelho. Em cada sessão você pode ligar ou desligar só aquela.'
+          : 'Ligada, toda sessão já começa com o controle do aparelho ligado. Desligada, o controle só liga quando o agente agir pela primeira vez na sessão. Em cada sessão você pode ligar ou desligar só aquela.'}</p>
       </div>
     </div>}
-    {access && <div className="agent-access">
+    {access && access.length > 0 && <div className="agent-access">
       <h2>O que liberar</h2>
-      <p className="hint">Ajustes que o agente precisa em cada aparelho; o que já está liberado aparece com ✓.</p>
-      {access.map(group => <section key={group.id} aria-label={group.name}>
-        <h3>{group.name}</h3>
-        {group.empty && <div className="hint"><p>{group.empty.text}</p>{group.empty.steps && <ol className="access-steps">{group.empty.steps.map(step => <li key={step}>{step}</li>)}</ol>}</div>}
-        {group.items.length > 0 && <ul className="checks">{group.items.map(entry => <CheckRow key={entry.id} state={entry.state} label={entry.state ? accessLabels[entry.state] : entry.label ?? 'Conferir'}
-          title={entry.optional ? `${entry.title} (opcional)` : entry.title}
-          action={entry.state !== 'ok' && entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
-            : entry.url ? <a href={entry.url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Ver como fazer</a> : undefined}>
-          {entry.state !== 'ok' && <>
+      {access.length === 1 && access[0].id === 'computer' && access[0].items.length === 0 ? <p className="hint">✓ Nada a liberar neste Mac</p>
+        : access.map(group => <section key={group.id} aria-label={group.name}>
+          <h3>{group.name}</h3>
+          {group.items.length === 0 ? <p className="hint">✓ Pronto para o agente</p> : <ul className="checks">{group.items.map(entry => <CheckRow key={entry.id} state={entry.state} label="Falta liberar" title={entry.title}
+            action={entry.action ? <button type="button" disabled={granting === entry.id} onClick={() => { void grant(entry.id); }}><ShieldCheck size={16} aria-hidden="true" />{entry.action}</button>
+              : entry.url ? <a href={entry.url} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" />Ver como fazer</a> : undefined}>
             <span>{entry.purpose}</span>
             {entry.detail && <span>{entry.detail}</span>}
             {grantFailure?.id === entry.id && <span role="alert">{grantFailure.message}</span>}
             {entry.steps && <ol className="access-steps">{entry.steps.map(step => <li key={step}>{step}</li>)}</ol>}
-          </>}
-        </CheckRow>)}</ul>}
-      </section>)}
+          </CheckRow>)}</ul>}
+        </section>)}
     </div>}
   </section>;
 }

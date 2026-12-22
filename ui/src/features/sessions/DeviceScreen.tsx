@@ -9,7 +9,7 @@ import { Hint } from '../hint';
 import { AgentMark, useAgentMark } from './AgentMark';
 import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
 
-type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
+type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'off' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
 type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: number; y: number; x2: number; y2: number; durationMs: number; path?: Timed[] }
   | { action: 'text'; text: string } | { action: 'key'; key: 'back' | 'home' | 'apps' | 'enter' | 'delete' } | { action: 'power-off' };
 
@@ -86,15 +86,17 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 const FOCUS_READ_MS = 3000;
 const PREPARING_TOUCH = 'Preparando o toque…';
+const NO_TOUCH = 'Para tocar por aqui, ligue Controle pelo agente — ou use a janela do Simulador.';
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
-  const [status, setStatus] = useState<'connecting' | 'live' | 'ended' | 'unsupported'>('connecting');
+  const [status, setStatus] = useState<'connecting' | 'live' | 'off' | 'ended' | 'unsupported'>('connecting');
   const [problem, setProblem] = useState('');
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
   const [waiting, setWaiting] = useState('');
+  const [offText, setOffText] = useState('');
   const [interactive, setInteractive] = useState(false);
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
   const [visible, setVisible] = useState(false);
@@ -169,6 +171,8 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
       } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
         const data = event.data;
         mirror.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
+      } else if (event.kind === 'off' && event.text) {
+        setOffText(event.text); setStatus('off');
       } else if (event.kind === 'wait' && event.text) {
         setWaiting(event.text);
       } else if (event.kind === 'end') {
@@ -348,7 +352,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
       onPickEnd?.();
       return;
     }
-    if (!interactive) return;
+    if (!interactive) { if (ios && status === 'live') setNotice(NO_TOUCH); return; }
     const point = toDevice(event); if (!point) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const live = liveTouch.current;
@@ -422,6 +426,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
         data-testid="device-screen" data-picking={picking || undefined} onPointerMove={pointerMove} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={cancelPress} onLostPointerCapture={cancelPress} onWheel={wheel} onKeyDown={keyDown} />
       {status !== 'live' && <div className="device-overlay">
         {status === 'connecting' && <p>{waiting ? `Preparando a tela: ${waiting}.` : 'Abrindo a tela do aparelho…'}</p>}
+        {status === 'off' && <p>{offText}</p>}
         {status === 'unsupported' && <p>Não foi possível mostrar a tela aqui. O app continua rodando no aparelho.</p>}
         {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Reconectar</button></>}
       </div>}
