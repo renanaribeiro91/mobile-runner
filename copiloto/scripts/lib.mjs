@@ -19,7 +19,7 @@ export function runnerConfig(root = pluginRoot) {
 
 export const dataDirOf = (config = runnerConfig(), env = process.env) => canonical(env.MR_DATA_DIR || config.dataDir || path.join(os.homedir(), '.mobile-runner'));
 
-/** Same address the Runner's MCP server connects to (src/infrastructure/agent-socket.mjs). */
+/** Same address the Runner's MCP server connects to (src/contexts/agents/infrastructure/agent-socket.mjs). */
 export function socketPath(dataDir, platform = process.platform, tmp = os.tmpdir()) {
   const hash = createHash('sha256').update(dataDir).digest('hex').slice(0, 12);
   if (platform === 'win32') return `\\\\.\\pipe\\mobile-runner-${hash}`;

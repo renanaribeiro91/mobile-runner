@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createTouchInjector, encodeTouch, serverOptions, vendoredServer } from '../../src/infrastructure/control/touch-injector.mjs';
+import { createTouchInjector, encodeTouch, serverOptions, vendoredServer } from '../../src/contexts/devices/infrastructure/android/touch-injector.mjs';
 
 const hex = buffer => buffer.toString('hex');
 const SERVER = async () => ({ file: '/app/vendor/scrcpy-server-v5.0.1', version: '5.0.1' });

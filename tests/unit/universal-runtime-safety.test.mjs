@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { supervisedCommand } from '../../src/infrastructure/process/supervised-command.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { supervisedCommand } from '../../src/shared/process/supervised-command.mjs';
 
 const node = await resolveBinary('node');
 

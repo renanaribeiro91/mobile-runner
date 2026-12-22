@@ -17,8 +17,8 @@ test('logs persistidos têm a mesma leitura sanitizada via CLI e IPC do Core', a
   const previous = process.env.MR_DATA_DIR;
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
-  const { createSession } = await import('../../src/application/session.mjs');
-  const { createLogStore } = await import('../../src/infrastructure/observation/log-store.mjs');
+  const { createSession } = await import('../../src/contexts/sessions/application/session.mjs');
+  const { createLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
   const session = await createSession(root);
   const id = session.state.id;
   await rm(path.join(session.root, 'session.json'));

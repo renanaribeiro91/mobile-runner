@@ -5,7 +5,7 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createProjectWatch, gitFolders } from '../../src/infrastructure/project-watch.mjs';
+import { createProjectWatch, gitFolders } from '../../src/contexts/source/infrastructure/project-watch.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, stdio: 'ignore' });
 const until = async (check, ms = 3000) => { for (const end = Date.now() + ms; Date.now() < end; await delay(25)) if (check()) return true; return check(); };

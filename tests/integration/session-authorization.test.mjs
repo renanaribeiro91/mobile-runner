@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository, setRepositoryStages } from '../../src/application/catalog.mjs';
-import { createSessionCoordinator, computeSessionPlanDigest } from '../../src/application/start-session.mjs';
+import { addRepository, setRepositoryStages } from '../../src/contexts/projects/application/catalog.mjs';
+import { createSessionCoordinator, computeSessionPlanDigest } from '../../src/contexts/sessions/application/start-session.mjs';
 
 test('a partida fica vinculada ao plano e ao intent, sem campos extras', async t => {
   const root = await fixture(t), checkout = path.join(root, 'app');

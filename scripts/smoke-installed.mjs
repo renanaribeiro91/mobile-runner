@@ -6,9 +6,9 @@ import { mkdir, mkdtemp, writeFile, access, realpath } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
-import { dataDir } from '../src/infrastructure/paths.mjs';
-import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
-import { fileHash } from '../src/infrastructure/snapshot.mjs';
+import { dataDir } from '../src/shared/files/paths.mjs';
+import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
+import { fileHash } from '../src/contexts/source/infrastructure/snapshot.mjs';
 import { labels as L } from './videos/lib/labels.mjs';
 import { cloneDemoProject, makeTemp } from './videos/lib/env.mjs';
 

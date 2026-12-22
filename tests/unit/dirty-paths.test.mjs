@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { dirtyPaths } from '../../src/infrastructure/git-sources.mjs';
+import { dirtyPaths } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 
 test('dirtyPaths lista editados, novos e removidos sem commit', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dirty-'));

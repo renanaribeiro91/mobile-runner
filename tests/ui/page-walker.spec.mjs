@@ -1,10 +1,10 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import http from 'node:http';
 import path from 'node:path';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { createCdpPage } from '../../src/infrastructure/control/cdp-page.mjs';
-import { flatten } from '../../src/domain/device-tree.mjs';
-import { walkerSource } from '../../src/infrastructure/control/page-walker.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createCdpPage } from '../../src/contexts/devices/infrastructure/web/cdp-page.mjs';
+import { flatten } from '../../src/contexts/devices/domain/device-tree.mjs';
+import { walkerSource } from '../../src/contexts/devices/infrastructure/web/page-walker.mjs';
 
 const items = Array.from({ length: 40 }, (_, index) => `<li><button onclick="log('item-${index + 1}')">Item ${index + 1}</button></li>`).join('');
 const page = `<!doctype html><html><body style="margin:0;height:3200px">

@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { caFile } from '../../src/infrastructure/tls/corporate-ca.mjs';
+import { caFile } from '../../src/contexts/toolchain/infrastructure/corporate-ca.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile, stat, utimes, rm } from 'node:fs/promises';
@@ -7,16 +7,16 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { FALLBACK_REGISTRY_URL, tokenKeyFor } from '../../src/infrastructure/registry.mjs';
-import { addRepository } from '../../src/application/catalog.mjs';
-import { findIdenticalSession, linkableProjects, planSession, reachesMacOverLan } from '../../src/application/plan-session.mjs';
-import { fixedPortConflict } from '../../src/application/port-conflict.mjs';
-import { createSession, withLinkUsers } from '../../src/application/session.mjs';
-import { computeSessionPlanDigest } from '../../src/domain/plan-digest.mjs';
-import { runnerSourceHash } from '../../src/infrastructure/source-evidence.mjs';
-import { setSettings } from '../../src/infrastructure/settings.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { FALLBACK_REGISTRY_URL, tokenKeyFor } from '../../src/contexts/source/infrastructure/registry.mjs';
+import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { findIdenticalSession, linkableProjects, planSession, reachesMacOverLan } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { fixedPortConflict } from '../../src/contexts/sessions/application/port-conflict.mjs';
+import { createSession, withLinkUsers } from '../../src/contexts/sessions/application/session.mjs';
+import { computeSessionPlanDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';
+import { runnerSourceHash } from '../../src/contexts/source/infrastructure/source-evidence.mjs';
+import { setSettings } from '../../src/contexts/settings/infrastructure/settings.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 const GROUPS = ['branch', 'node', 'registry', 'config', 'stage', 'workspace', 'remote', 'platform', 'disk', 'port'];
 const CONTRACT = {
@@ -201,7 +201,7 @@ test('chave de dependências vem do commit, cache é reutilizado e snapshot temp
   let calls = 0;
   const before = await planSession(intent, { ...options, stageSource: async args => {
     calls++;
-    const { stageGitSource } = await import('../../src/infrastructure/git-sources.mjs');
+    const { stageGitSource } = await import('../../src/contexts/source/infrastructure/git-sources.mjs');
     return stageGitSource(args);
   } });
   assert.equal(before.status, 'READY', JSON.stringify(before.items));
@@ -379,7 +379,7 @@ test('token npm não é confundido com acesso e rotação não expõe credencial
 
 test('Node não instalado ou versão inválida bloqueia sem acessar a rede', async t => {
   const { options, intent } = await setup(t, { nvmrc: 'lts/*' });
-  const { resolveNode } = await import('../../src/infrastructure/node-runtime.mjs');
+  const { resolveNode } = await import('../../src/contexts/toolchain/infrastructure/node-runtime.mjs');
   const invalid = await planSession(intent, { ...options, runtimeResolver: resolveNode });
   assertUnreadyReport(invalid);
   assert.equal(group(invalid, 'node').code, 'NODE_VERSION_UNRESOLVED');
@@ -517,7 +517,7 @@ test('as opções da Nova sessão vêm do contrato da versão escolhida, com o q
   runGit('checkout', '-q', '-b', 'feat/opcoes');
   await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify(VARIANTS));
   commit();
-  const { sessionOptions } = await import('../../src/application/plan-session.mjs');
+  const { sessionOptions } = await import('../../src/contexts/sessions/application/plan-session.mjs');
   const chosen = await sessionOptions(root, { repositoryId: intent.repositoryId, sourceMode: 'ref', ref: 'feat/opcoes' });
   assert.deepEqual(Object.keys(chosen.stages), ['dev', 'extra']);
   assert.deepEqual(chosen.variants, ['azul']);
@@ -536,7 +536,7 @@ test('versão sem arquivo diz que não tem configuração e em quais branches el
   runGit('checkout', '-q', '-b', 'feat/sem');
   runGit('rm', '-q', '.mobile-runner.json');
   commit();
-  const { sessionOptions } = await import('../../src/application/plan-session.mjs');
+  const { sessionOptions } = await import('../../src/contexts/sessions/application/plan-session.mjs');
   const none = await sessionOptions(root, { repositoryId: intent.repositoryId, sourceMode: 'ref', ref: 'feat/sem' });
   assert.equal(none.noConfiguration, true);
   assert.deepEqual([none.stages, none.platforms, none.variants], [{}, {}, []]);
@@ -719,7 +719,7 @@ test('app nativo com Live Reload e porta fixa do servidor web: o plano avisa a p
 });
 
 test('plano pedido com fresh esquece as respostas guardadas de Java e Xcode ("Verificar de novo" e foco da janela)', async t => {
-  const { forgetToolProbes, javaProbe } = await import('../../src/infrastructure/tool-probes.mjs');
+  const { forgetToolProbes, javaProbe } = await import('../../src/contexts/toolchain/infrastructure/tool-probes.mjs');
   const { intent, options } = await setup(t);
   forgetToolProbes();
   let asked = 0;
@@ -875,7 +875,7 @@ test('pouco espaço para o build nativo: o Runner libera o que pode refazer e de
 
 test('disco: um limite e uma fonte, com os GB livres reais, igual ao do doutor', async t => {
   const { intent, options } = await setup(t);
-  const { diskItem } = await import('../../src/application/doctor.mjs');
+  const { diskItem } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   const GIB = 1024 ** 3;
   for (const free of [12 * GIB, 20 * GIB]) {
     const item = group(await planSession(intent, { ...options, diskStat: async () => ({ bavail: free, bsize: 1 }) }), 'disk');

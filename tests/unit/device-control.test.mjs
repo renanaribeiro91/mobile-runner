@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { createRefTable } from '../../src/domain/device-tree.mjs';
+import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createRefTable } from '../../src/contexts/devices/domain/device-tree.mjs';
 import { fixture } from '../helpers.mjs';
 
 const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });

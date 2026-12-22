@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import * as updates from '../../src/application/updates.mjs';
-import { applyUpdate, checkForUpdate, compareVersions, prepareUpdate, readInstall, retargetLockfile, sweepPrevious } from '../../src/application/updates.mjs';
+import * as updates from '../../src/contexts/updates/application/updates.mjs';
+import { applyUpdate, checkForUpdate, compareVersions, prepareUpdate, readInstall, retargetLockfile, sweepPrevious } from '../../src/contexts/updates/application/updates.mjs';
 import { bump, releaseNotes } from '../../scripts/release.mjs';
 
 const env = { ...process.env, GIT_AUTHOR_NAME: 'Dono', GIT_AUTHOR_EMAIL: 'dono@example.invalid', GIT_COMMITTER_NAME: 'Dono', GIT_COMMITTER_EMAIL: 'dono@example.invalid' };
@@ -248,7 +248,7 @@ test('atualizar para a versão com outro nome interno e outro identificador de a
 });
 
 test('a atualização segue o repositório do produto, venha de onde vier o clone; um espelho pode ser nomeado na instalação', async () => {
-  const { UPDATE_SOURCE } = await import('../../src/application/updates.mjs');
+  const { UPDATE_SOURCE } = await import('../../src/contexts/updates/application/updates.mjs');
   const { readFile } = await import('node:fs/promises');
   const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
   assert.equal(UPDATE_SOURCE, pkg.repository.url);

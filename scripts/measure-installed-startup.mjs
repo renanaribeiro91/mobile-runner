@@ -1,5 +1,5 @@
 import {execFile}from'node:child_process';import{promisify}from'node:util';import{mkdir,readFile,writeFile}from'node:fs/promises';import path from'node:path';import os from'node:os';
-import{resolveBinary}from'../src/infrastructure/process/resolve-binary.mjs';import{dataDir}from'../src/infrastructure/paths.mjs';
+import{resolveBinary}from'../src/shared/process/resolve-binary.mjs';import{dataDir}from'../src/shared/files/paths.mjs';
 const exec=promisify(execFile),app=process.argv[2],node=await resolveBinary('node');if(!app?.endsWith('.app'))throw new Error('ARGUMENT_INVALID');await mkdir(dataDir,{recursive:true});
 const samples=[];
 for(let index=0;index<5;index++){

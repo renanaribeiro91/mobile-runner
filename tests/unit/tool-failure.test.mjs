@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toolFailure } from '../../src/infrastructure/process/tool-failure.mjs';
-import { RunnerError } from '../../src/domain/errors.mjs';
+import { toolFailure } from '../../src/shared/process/tool-failure.mjs';
+import { RunnerError } from '../../src/shared/domain/errors.mjs';
 
 test('falha de ferramenta guarda as linhas dela e a última que nomeia o problema como causa', () => {
   const error = Object.assign(new Error('exit 1'), { stderr: 'Preparing\nAn error was encountered processing the command (domain=NSPOSIXErrorDomain, code=2):\nUnable to boot device in current state: Creating\n', stdout: '' });

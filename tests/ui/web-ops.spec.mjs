@@ -2,9 +2,9 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import http from 'node:http';
 import path from 'node:path';
 import { granted } from '../unit/approval.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { createCdpPage } from '../../src/infrastructure/control/cdp-page.mjs';
-import { createWebOps } from '../../src/infrastructure/control/ops-web.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createCdpPage } from '../../src/contexts/devices/infrastructure/web/cdp-page.mjs';
+import { createWebOps } from '../../src/contexts/devices/infrastructure/web/ops-web.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 let app; let server; let origin;

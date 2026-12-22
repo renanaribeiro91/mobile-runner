@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { shareTargetPort } from '../../src/domain/share.mjs';
-import { lanAddress } from '../../src/infrastructure/network/endpoint-resolver.mjs';
-import { startShareProxy } from '../../src/infrastructure/share-proxy.mjs';
+import { shareTargetPort } from '../../src/contexts/device-route/domain/share.mjs';
+import { lanAddress } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
+import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
 
 test('só sessão web em execução com porta pode ser compartilhada', () => {
   assert.equal(shareTargetPort({ platform: 'web', state: 'RUNNING', port: 4201 }), 4201);

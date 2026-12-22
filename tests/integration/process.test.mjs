@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
+import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
 
 test('port reservations remain distinct and release is idempotent', async t => {
   let a;

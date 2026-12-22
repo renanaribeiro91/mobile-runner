@@ -2,7 +2,7 @@ import { test, expect, _electron as electron } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir } from '../../src/infrastructure/paths.mjs';
+import { dataDir } from '../../src/shared/files/paths.mjs';
 import { createProjectRepo } from './project-fixture.mjs';
 import { pickFolder } from './folder-picker.mjs';
 

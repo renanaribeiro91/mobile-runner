@@ -18,8 +18,8 @@ Rode a verificação que a mudança alcança, não a suíte inteira a cada ediç
 | Você mudou | Rode |
 | --- | --- |
 | `ui/src/` | `npx biome check .`, `npm run typecheck`, `npm run test:ui`; imagens da tela de sessão e custo dos logs: `npm run build && node tests/ui/capture-sessao.mjs [shots\|perf\|lista\|tamanho]`; aba Agentes e processos iniciados: `node tests/ui/capture-agentes.mjs` |
-| `src/domain/` | `npm test` |
-| `src/application/` ou `src/infrastructure/` | `npm test`, `npm run test:integration` |
+| `domain/` de um assunto | `npm test` |
+| `application/` ou `infrastructure/` de um assunto, ou `src/shared/` | `npm test`, `npm run test:integration` |
 | `electron/` (canais, preload, schemas) | `npm test`, `npm run test:integration`, `npm run test:ui` |
 | `docs/guias/` | nenhuma suíte; confira que cada tópico da Ajuda continua apontando para um arquivo existente, porque a Ajuda lê esses `.md` no build |
 | `tests/` | só a suíte do arquivo que você mexeu |
@@ -31,7 +31,7 @@ Durante o trabalho, teste focado: `node scripts/run-tests.mjs tests/unit/<arquiv
 Três casos em que a tabela engana — nesses, rode a linha mais ampla:
 
 - Mexer em IPC (canal, `preload`, schema) alcança a interface mesmo sem tocar em `ui/`.
-- Mexer em `src/domain/project-run.mjs`, no cálculo do digest do plano ou no contrato do projeto alcança a integração, porque plano e sessão recalculam a partir deles.
+- Mexer em `src/contexts/projects/domain/project-run.mjs`, no cálculo do digest do plano ou no contrato do projeto alcança a integração, porque plano e sessão recalculam a partir deles.
 - Mexer em algo que a interface importa de fora de `ui/`, como texto de erro ou rótulo de plataforma, alcança `npm run test:ui`.
 
 Quando a mudança afeta execução, valide também o fluxo real de sessão na plataforma alvo: teste isolado e build não substituem prova em aparelho ou sistema operacional. Para avaliar o próprio produto, consulte o [estado do produto](operacao/status.md).
@@ -40,9 +40,11 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 
 | Mudança | Local |
 | --- | --- |
-| Regra de negócio | `src/domain/` |
-| Coordenação e ciclo de sessões | `src/application/` |
-| Git, processos, artefatos e ferramentas | `src/infrastructure/` |
+| Regra de negócio | `src/contexts/<assunto>/domain/` |
+| Coordenação de um caso de uso | `src/contexts/<assunto>/application/` |
+| Arquivos, processos e ferramentas | `src/contexts/<assunto>/infrastructure/` |
+| O que mais de um assunto usa | `src/shared/` |
+| Escolher o assunto | [Assuntos](arquitetura/visao-geral.md#assuntos) |
 | Entrada da CLI | `src/cli.mjs` |
 | Servidor de chamadas do app | `src/server.mjs` |
 | Allowlist e validação IPC | `electron/ipc-channels.mjs` e `electron/ipc-schemas.mjs` |

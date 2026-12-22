@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { changedConfigParts, configDigestParts } from '../../src/domain/plan-digest.mjs';
+import { changedConfigParts, configDigestParts } from '../../src/contexts/sessions/domain/plan-digest.mjs';
 
 const key = randomBytes(32);
 const contract = { id: 'app', version: 1 };

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { javaItem, nodeItem } from '../../src/application/doctor.mjs';
-import { toolSearchDirs, GUI_PATH_DIRS, managedBinDirs } from '../../src/infrastructure/toolchains.mjs';
+import { javaItem, nodeItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { toolSearchDirs, GUI_PATH_DIRS, managedBinDirs } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 test('Java: critério único conferido de verdade, JAVA_HOME inválido não vira "ok"', () => {
   assert.equal(javaItem({ javaHome: '/x', javaHomeMajor: undefined, installed: [21], onPath: true }).status, 'missing');
@@ -24,7 +24,7 @@ test('doctor e plano procuram ferramentas na mesma lista de diretórios', () => 
 });
 
 test('emulador só conta com um aparelho virtual compatível e com a imagem no disco', async () => {
-  const { emulatorVerdict } = await import('../../src/application/doctor.mjs');
+  const { emulatorVerdict } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   const deps = { architecture: async () => 'arm64', sdks: ['/sdk'] };
   assert.match(await emulatorVerdict('', deps), /falta criar o aparelho virtual/);
   assert.match(await emulatorVerdict('Antigo\nINFO: lixo\n', { ...deps, compatible: async () => false, imageSdk: async () => '/sdk' }), /nenhum aparelho virtual serve/);
@@ -33,7 +33,7 @@ test('emulador só conta com um aparelho virtual compatível e com a imagem no d
 });
 
 test('aceleração sem o emulador instalado é aviso; com o emulador pronto, continua falta', async () => {
-  const { accelerationItem } = await import('../../src/application/doctor.mjs');
+  const { accelerationItem } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   const missing = { id: 'acceleration', status: 'missing', message: 'Aceleração indisponível.' };
   assert.equal((await accelerationItem(missing, { id: 'emulator', status: 'missing' })).status, 'warn');
   assert.equal((await accelerationItem(missing, { id: 'emulator', status: 'ok' })).status, 'missing');
@@ -41,7 +41,7 @@ test('aceleração sem o emulador instalado é aviso; com o emulador pronto, con
 });
 
 test('doctor: a aceleração é a resposta do emulador; sem emulador, o Linux olha o KVM e o Windows avisa que não pôde verificar', async () => {
-  const { detectAcceleration } = await import('../../src/application/doctor.mjs');
+  const { detectAcceleration } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   const found = async () => '/sdk/emulator/emulator';
   assert.equal((await detectAcceleration(['/sdk'], { resolve: found, check: async () => 'READY' })).status, 'ok');
   assert.match((await detectAcceleration(['/sdk'], { resolve: found, check: async () => 'MISSING', platform: 'win32' })).message, /indisponível/);
@@ -51,7 +51,7 @@ test('doctor: a aceleração é a resposta do emulador; sem emulador, o Linux ol
 });
 
 test('o doctor pergunta o Java uma vez só, refazendo o que se sabia, e o resultado diz a versão', async () => {
-  const { detectJava } = await import('../../src/application/doctor.mjs');
+  const { detectJava } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   let asked = 0;
   const item = await detectJava(async () => { asked += 1; return { home: '/j', major: 11, source: 'PATH' }; });
   assert.equal(asked, 1);
@@ -60,7 +60,7 @@ test('o doctor pergunta o Java uma vez só, refazendo o que se sabia, e o result
 });
 
 test('Java lento: a linha não oferece instalar (sem link de instalação) e a ação é verificar de novo', async () => {
-  const { presentItem, javaItem } = await import('../../src/application/doctor.mjs');
+  const { presentItem, javaItem } = await import('../../src/contexts/prerequisites/application/doctor.mjs');
   const item = presentItem(javaItem({ installed: [], onPath: false, slow: true }));
   assert.equal(item.code, 'JAVA_SLOW');
   assert.equal(item.prerequisite, undefined);

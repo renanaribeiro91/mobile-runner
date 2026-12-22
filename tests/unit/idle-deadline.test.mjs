@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createIdleDeadline } from '../../src/infrastructure/process/idle-deadline.mjs';
+import { createIdleDeadline } from '../../src/shared/process/idle-deadline.mjs';
 
 test('o prazo só vence depois do silêncio inteiro: cada sinal de vida o adia', async () => {
   let fired = 0;

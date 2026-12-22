@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { argsAsJson, parseHttp, plain, reportFacts, sessionReport } from '../../src/domain/session-report.mjs';
+import { argsAsJson, parseHttp, plain, reportFacts, sessionReport } from '../../src/contexts/observation/domain/session-report.mjs';
 
 const at = (second, rest) => ({ ts: `2026-12-21T10:00:${String(second).padStart(2, '0')}.000Z`, severity: 'info', ...rest });
 const events = [

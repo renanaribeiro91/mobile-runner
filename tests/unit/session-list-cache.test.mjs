@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createSession, listSessions } from '../../src/application/session.mjs';
+import { createSession, listSessions } from '../../src/contexts/sessions/application/session.mjs';
 
 test('listar de novo uma sessão que não mudou não relê o estado; mudou, relê', async t => {
   const root = await fixture(t);

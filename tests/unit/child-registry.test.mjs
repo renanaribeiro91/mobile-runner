@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createChildRegistry } from '../../src/infrastructure/process/child-registry.mjs';
+import { createChildRegistry } from '../../src/shared/process/child-registry.mjs';
 
 const fresh = async (identities, ended, signalled = []) => {
   const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'mr-children-')), 'runtime', 'children.json');

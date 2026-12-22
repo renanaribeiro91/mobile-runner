@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POLL_BASE_MS, POLL_MAX_MS, nextPollDelay } from '../../src/domain/poll-backoff.mjs';
-import { INSPECTOR_TABS, inspectorProblemKind } from '../../src/domain/inspector-text.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { POLL_BASE_MS, POLL_MAX_MS, nextPollDelay } from '../../src/shared/domain/poll-backoff.mjs';
+import { INSPECTOR_TABS, inspectorProblemKind } from '../../src/contexts/observation/domain/inspector-text.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 test('o poll recua a cada falha até 30 s e volta a 2 s ao responder', () => {
   let delay = POLL_BASE_MS;

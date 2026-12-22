@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { getSettings, setSettings } from '../../src/infrastructure/settings.mjs';
+import { getSettings, setSettings } from '../../src/contexts/settings/infrastructure/settings.mjs';
 
 test('settings guarda só o que o Runner usa e recusa chaves desconhecidas, inclusive o antigo vínculo de arquivo de variáveis', async t => {
   const root = await fixture(t);
@@ -36,14 +36,14 @@ test('a equipe de assinatura do iPhone é só um id de equipe ou nada, e a escol
   assert.equal((await setSettings({ iosSigningTeam: 'ZZ99YY88XX' }, root)).iosSigningTeam, 'ZZ99YY88XX');
   await assert.rejects(setSettings({ iosSigningTeam: 'time com espaço' }, root), { code: 'CONFIG_INVALID' });
   assert.equal((await getSettings(root)).iosSigningTeam, 'ZZ99YY88XX');
-  const { chooseTeam } = await import('../../src/infrastructure/control/signing-team.mjs');
+  const { chooseTeam } = await import('../../src/contexts/devices/infrastructure/ios/signing-team.mjs');
   assert.equal(chooseTeam([{ id: 'AB12CD34EF' }, { id: 'ZZ99YY88XX' }], 'ZZ99YY88XX'), 'ZZ99YY88XX');
   assert.equal(chooseTeam([{ id: 'AB12CD34EF' }], 'ZZ99YY88XX'), 'AB12CD34EF', 'a equipe escolhida que saiu do chaveiro não trava: vale a primeira');
   assert.equal((await setSettings({ iosSigningTeam: null }, root)).iosSigningTeam, null);
 });
 
 test('quem acompanha os ajustes é avisado a cada gravação, e um ouvinte que falha não impede salvar', async t => {
-  const { onSettingsChanged } = await import('../../src/infrastructure/settings.mjs');
+  const { onSettingsChanged } = await import('../../src/contexts/settings/infrastructure/settings.mjs');
   const root = await fixture(t), seen = [];
   const stopFailing = onSettingsChanged(() => { throw new Error('ouvinte ruim'); });
   const stop = onSettingsChanged(value => seen.push(value.logMaxBytes));

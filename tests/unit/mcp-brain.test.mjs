@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import { handleMessage, serveMcp, tools } from '../../src/mcp.mjs';
-import { INTENTS, hear, route } from '../../src/domain/intents.mjs';
-import { agentChannels } from '../../src/infrastructure/agent-socket.mjs';
+import { INTENTS, hear, route } from '../../src/contexts/sessions/domain/intents.mjs';
+import { agentChannels } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { agentValidators } from '../../electron/ipc-schemas.mjs';
-import { protectedPortOwner } from '../../src/application/port-conflict.mjs';
-import { preparingNow } from '../../src/application/updates.mjs';
+import { protectedPortOwner } from '../../src/contexts/sessions/application/port-conflict.mjs';
+import { preparingNow } from '../../src/contexts/updates/application/updates.mjs';
 import { channels } from '../../electron/ipc-channels.mjs';
 
 const LOJA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', PAGAMENTOS = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', PARADA = 'cccccccc-cccc-cccc-cccc-cccccccccccc', PARADA_2 = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
@@ -513,7 +513,7 @@ test('revisão 18: a porta do próprio Runner, do adb e do emulador nunca é lib
 });
 
 test('pedidos informais de estado, tempo, id e apk vão para a ferramenta certa, e "continua esperando" não mexe no depurador', async () => {
-  const { route, hear } = await import('../../src/domain/intents.mjs');
+  const { route, hear } = await import('../../src/contexts/sessions/domain/intents.mjs');
   for (const [said, tool] of [['continua esperando', 'sessions_list'], ['o app está pronto?', 'sessions_list'], ['a sessão caiu?', 'sessions_list'],
     ['mostra a requisição 0mxqh2k9a-3c', 'session_request'], ['quanto tempo o app levou pra abrir', 'session_logs'], ['pega o apk', 'session_artifact'],
     ['versão do runner', 'runner_status'], ['continua a execução', 'inspector_sources']]) assert.deepEqual(route(said), { tool }, said);

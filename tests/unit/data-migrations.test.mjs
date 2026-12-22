@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { acquireRunnerLock } from '../../src/infrastructure/runner-lock.mjs';
-import { backupConfiguration, migrateDataDir } from '../../src/infrastructure/data-migrations.mjs';
+import { acquireRunnerLock } from '../../src/shared/files/runner-lock.mjs';
+import { backupConfiguration, migrateDataDir } from '../../src/contexts/housekeeping/infrastructure/data-migrations.mjs';
 
 async function put(root, name, contents) {
   const file = path.join(root, name);

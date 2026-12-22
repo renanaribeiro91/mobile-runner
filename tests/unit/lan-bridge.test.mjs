@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { createLanBridge } from '../../src/infrastructure/network/lan-bridge.mjs';
+import { createLanBridge } from '../../src/contexts/device-route/infrastructure/lan-bridge.mjs';
 import { handleLanConnect } from '../../electron/lan-relay.mjs';
 
 /** The core and main talking as utilityProcess does: each side's postMessage lands in the other's handler. */

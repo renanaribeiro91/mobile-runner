@@ -6,9 +6,9 @@ import { once } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture, holdFolder } from '../helpers.mjs';
-import { listSessions, readSession, reconcileOrphanSessions, stopSession } from '../../src/application/session.mjs';
-import { processIdentity } from '../../src/infrastructure/runner-lock.mjs';
-import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
+import { listSessions, readSession, reconcileOrphanSessions, stopSession } from '../../src/contexts/sessions/application/session.mjs';
+import { processIdentity } from '../../src/shared/files/runner-lock.mjs';
+import { killTree } from '../../src/shared/process/kill-tree.mjs';
 
 test('v2 orphan recovery preserves processes and workspace without identity proof', async t => {
   const root = await fixture(t);

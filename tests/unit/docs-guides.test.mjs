@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 import { CLI_HELP } from '../../src/cli-help.mjs';
 import { channels } from '../../electron/ipc-channels.mjs';
-import { parseProjectContract } from '../../src/application/project-contract.mjs';
+import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const docs = path.join(root, 'docs');
@@ -110,7 +110,7 @@ test('mensagens do produto não mostram comandos de terminal nem termos antigos'
     assert.doesNotMatch(message, bannedProductText, code);
     assert.doesNotMatch(message, shellInProduct, code);
   }
-  for (const file of ['src/application/doctor.mjs', 'src/application/prerequisite-catalog.mjs', 'src/application/plan-session.mjs', 'src/application/start-session.mjs', 'src/infrastructure/registry.mjs']) {
+  for (const file of ['src/contexts/prerequisites/application/doctor.mjs', 'src/contexts/prerequisites/application/prerequisite-catalog.mjs', 'src/contexts/sessions/application/plan-session.mjs', 'src/contexts/sessions/application/start-session.mjs', 'src/contexts/source/infrastructure/registry.mjs']) {
     const literals = [...(await read(path.join(root, file))).matchAll(/'([^'\n]{25,})'/g)].map(match => match[1])
       .filter(text => /[áéíóúãõç]| o | de | do |Confira |Instale /.test(text) && !/^(?:\/|--|[\w./-]+$)/.test(text));
     for (const text of literals) {

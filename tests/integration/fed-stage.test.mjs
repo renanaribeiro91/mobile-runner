@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
+import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 
 test('snapshot de repositório genérico exclui configuração sensível e preserva contrato', async t => {
   const root = await fixture(t), source = path.join(root, 'source'), destination = path.join(root, 'workspace');

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contractVariableNames, expandArguments, expandForSpawn, hasFixedPort } from '../../src/domain/pipeline.mjs';
+import { contractVariableNames, expandArguments, expandForSpawn, hasFixedPort } from '../../src/shared/domain/pipeline.mjs';
 
 test('escolha de flavor: nome do ambiente, mapa do cadastro ou escolha; só pede quando não dá para decidir', async () => {
-  const { nativeChoice } = await import('../../src/domain/pipeline.mjs');
+  const { nativeChoice } = await import('../../src/shared/domain/pipeline.mjs');
   const flavors = ['dsv', 'prd'];
   assert.deepEqual(nativeChoice('android', 'dsv', { flavors }), { kind: 'flavor', options: flavors, chosen: 'dsv', needed: false });
   assert.deepEqual(nativeChoice('android', 'prod', { flavors, mapped: 'prd' }), { kind: 'flavor', options: flavors, chosen: 'prd', needed: false });
@@ -14,7 +14,7 @@ test('escolha de flavor: nome do ambiente, mapa do cadastro ou escolha; só pede
 });
 
 test('escolha de scheme: o escolhido, o único, ou App; só pede com vários e nenhum App', async () => {
-  const { nativeChoice } = await import('../../src/domain/pipeline.mjs');
+  const { nativeChoice } = await import('../../src/shared/domain/pipeline.mjs');
   assert.equal(nativeChoice('ios', 'dsv', { schemes: ['Gallery'] }), null);
   assert.deepEqual(nativeChoice('ios', 'dsv', { schemes: ['App', 'App PRD'] }), { kind: 'scheme', options: ['App', 'App PRD'], chosen: 'App', needed: false });
   assert.deepEqual(nativeChoice('ios', 'dsv', { schemes: ['App DSV', 'App PRD'] }), { kind: 'scheme', options: ['App DSV', 'App PRD'], chosen: undefined, needed: true });
@@ -22,7 +22,7 @@ test('escolha de scheme: o escolhido, o único, ou App; só pede com vários e n
 });
 
 test('comando para mostrar: argumentos com espaço ficam entre aspas', async () => {
-  const { commandText } = await import('../../src/domain/pipeline.mjs');
+  const { commandText } = await import('../../src/shared/domain/pipeline.mjs');
   assert.equal(commandText(['npm', 'run', 'start:prod']), 'npm run start:prod');
   assert.equal(commandText(['node', 'scripts/x.mjs', 'App DSV']), 'node scripts/x.mjs "App DSV"');
 });
@@ -33,7 +33,7 @@ test('expandForSpawn recusa variável que sobrou (bug de validação do contrato
 });
 
 test('o processo da sessão recebe só MR_*; PORT e HOST valem como argumento do comando', async () => {
-  const { serverVariables, argumentVariables } = await import('../../src/infrastructure/adapters/angular-mfe-web.mjs');
+  const { serverVariables, argumentVariables } = await import('../../src/contexts/build/infrastructure/angular-mfe-web.mjs');
   assert.deepEqual(Object.keys(serverVariables(4300)).sort(), ['MR_HOST', 'MR_PORT', 'MR_PUBLIC_URL']);
   assert.deepEqual(expandForSpawn(['npm', 'start', '--', '--port', '${PORT}', '--host=${HOST}'], argumentVariables(4300)), ['npm', 'start', '--', '--port', '4300', '--host=localhost']);
   assert.equal(argumentVariables(4300).HOST, 'localhost');
@@ -49,9 +49,9 @@ test('${NOME} vira o valor em qualquer argumento; nome desconhecido fica como es
 });
 
 test('argumentos com espaço seguem como um argumento só, do contrato ao processo e ao texto do log', async () => {
-  const { parseProjectContract } = await import('../../src/application/project-contract.mjs');
-  const { resolveProjectRun } = await import('../../src/domain/project-run.mjs');
-  const { expandForSpawn, commandText } = await import('../../src/domain/pipeline.mjs');
+  const { parseProjectContract } = await import('../../src/contexts/projects/application/project-contract.mjs');
+  const { resolveProjectRun } = await import('../../src/contexts/projects/domain/project-run.mjs');
+  const { expandForSpawn, commandText } = await import('../../src/shared/domain/pipeline.mjs');
   const contract = parseProjectContract(JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'], args: ['--title', 'Meu App Local', '--port', '${PORT}'] } } } }));
   const { profile } = resolveProjectRun(contract, { environment: 'dsv', platform: 'web' });
   assert.deepEqual(profile.command, ['npm', 'run', 'start', '--', '--title', 'Meu App Local', '--port', '${PORT}']);

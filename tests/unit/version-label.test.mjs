@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { appVersionOf, codeLabel, installCodeParts, kindLabel, kindLabels, sessionCode, sessionCodeParts } from '../../src/domain/version-label.mjs';
-import { readPackageText, shownVersionOf } from '../../src/application/plan-session.mjs';
-import { labelOf, versionNameOf } from '../../src/infrastructure/native/package-info.mjs';
+import { appVersionOf, codeLabel, installCodeParts, kindLabel, kindLabels, sessionCode, sessionCodeParts } from '../../src/contexts/projects/domain/version-label.mjs';
+import { readPackageText, shownVersionOf } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { labelOf, versionNameOf } from '../../src/contexts/build/infrastructure/native/package-info.mjs';
 import { fixture } from '../helpers.mjs';
 
 test('a versão do package.json só aparece quando diz algo: ausente, inválida e 0.0.0 do Angular somem', () => {
@@ -71,7 +71,7 @@ test('Android: a versão vem do versionName do próprio APK, junto da leitura do
 });
 
 if (process.platform === 'darwin') test('iPhone: a versão vem do CFBundleShortVersionString do próprio .app, na leitura do id', async t => {
-  const { readInstallable } = await import('../../src/infrastructure/native/package-info.mjs');
+  const { readInstallable } = await import('../../src/contexts/build/infrastructure/native/package-info.mjs');
   const root = await fixture(t);
   const app = path.join(root, 'App.app');
   await mkdir(app, { recursive: true });

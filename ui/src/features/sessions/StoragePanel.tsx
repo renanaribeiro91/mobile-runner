@@ -5,7 +5,7 @@ import { explain } from '../../runner-error';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { DataTree, holdsData } from './ValueTree';
 import { SessionNotice } from './SessionNotice';
-import { inspectorLimits } from '../../../../src/domain/inspector-text.mjs';
+import { inspectorLimits } from '../../../../src/contexts/observation/domain/inspector-text.mjs';
 
 type Kind = 'local' | 'session' | 'cookies' | 'indexeddb' | 'sqlite';
 type Selection = { kind: Kind; database?: string; table?: string; sql?: string };

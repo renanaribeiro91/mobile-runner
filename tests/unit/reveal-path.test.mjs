@@ -4,7 +4,7 @@ import { mkdir, symlink, writeFile, mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { revealablePath } from '../../src/application/reveal-path.mjs';
+import { revealablePath } from '../../src/contexts/projects/application/reveal-path.mjs';
 
 test('files.reveal abre o que o Runner gerou na pasta de dados e recusa o resto', async t => {
   const root = await fixture(t);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { readDeviceEvidence, recordAutomation } from '../../src/infrastructure/native/device-evidence.mjs';
+import { readDeviceEvidence, recordAutomation } from '../../src/contexts/devices/infrastructure/device-evidence.mjs';
 
 test('a evidência é guardada por aparelho, a última vale, e um arquivo inválido vira nada em vez de erro', async t => {
   const root = await fixture(t);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPhaseClock } from '../../src/application/phase-clock.mjs';
+import { createPhaseClock } from '../../src/contexts/observation/application/phase-clock.mjs';
 
 test('o passo termina quando o trabalho dele termina: a espera depois dele não entra na conta', () => {
   const clock = createPhaseClock();

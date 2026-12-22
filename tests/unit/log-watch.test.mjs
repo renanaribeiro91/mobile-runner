@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
-import { watchSessionLogs } from '../../src/infrastructure/observation/log-watch.mjs';
+import { watchSessionLogs } from '../../src/contexts/observation/infrastructure/logs/log-watch.mjs';
 
 const run = promisify(execFile);
 const waitUntil = async (check, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end;) { if (check()) return true; await new Promise(resolve => setTimeout(resolve, 25)); } return check(); };

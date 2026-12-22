@@ -25,7 +25,7 @@ test('core informa falha de início assíncrona', async t => {
   await writeFile(path.join(checkout, 'angular.json'), JSON.stringify({ projects: { demo: { projectType: 'application', architect: { serve: {}, build: {} } } } }));
   await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'] } }, prod: { web: { scripts: ['start'] } } } }));
   git('add', '.'); git('commit', '-m', 'fixture');
-  const { addRepository } = await import('../../src/application/catalog.mjs');
+  const { addRepository } = await import('../../src/contexts/projects/application/catalog.mjs');
   const repository = await addRepository(checkout, root);
   const port = new EventEmitter();
   port.postMessage = message => port.emit('response', message);
@@ -110,7 +110,7 @@ test('core informa falha de início assíncrona', async t => {
   assert.deepEqual([accepted2?.sourceMode, accepted2?.ref], ['ref', 'main']);
   assert.equal((await call(33, 'session.list', {})).result.filter(session => session.sourceMode === 'ref').length, 1);
   // The list the screens read carries the app version a session recorded: no mock in between.
-  const { createSession } = await import('../../src/application/session.mjs');
+  const { createSession } = await import('../../src/contexts/sessions/application/session.mjs');
   const recorded = await createSession(root);
   await writeFile(path.join(recorded.root, 'session.json'), JSON.stringify({ ...recorded.state, state: 'STOPPED', repositoryId: repository.id, stage: 'prod', platform: 'web', appVersion: '3.4.5' }));
   assert.equal((await call(36, 'session.list', {})).result.find(session => session.id === recorded.state.id)?.appVersion, '3.4.5');

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createBuildPresenter } from '../../src/domain/build-log.mjs';
-import { runStep } from '../../src/infrastructure/adapters/native-build.mjs';
+import { createBuildPresenter } from '../../src/contexts/observation/domain/build-log.mjs';
+import { runStep } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { fixture } from '../helpers.mjs';
 
 const present = (lines, now) => { const p = createBuildPresenter({ now }); return [...lines.flatMap(line => p.push(line)), ...p.finish()]; };

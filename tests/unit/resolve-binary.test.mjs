@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { appleTool, resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { appleTool, resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('resolve executáveis por diretório e informa ausência', async (t) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'runner-binary-'));

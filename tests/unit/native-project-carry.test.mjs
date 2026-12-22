@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { carryNativeProject } from '../../src/infrastructure/native/local-files.mjs';
+import { carryNativeProject } from '../../src/contexts/build/infrastructure/native/local-files.mjs';
 
 async function folders(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'runner-carry-'));

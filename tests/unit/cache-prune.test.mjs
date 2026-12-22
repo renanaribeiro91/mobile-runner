@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, symlink, access, readdir, readFile, utimes, rm, chmod } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture, holdFolder } from '../helpers.mjs';
-import { autoClean, pruneCache, removeSessions } from '../../src/application/cache-prune.mjs';
-import { sweepPrevious } from '../../src/application/updates.mjs';
+import { autoClean, pruneCache, removeSessions } from '../../src/contexts/housekeeping/application/cache-prune.mjs';
+import { sweepPrevious } from '../../src/contexts/updates/application/updates.mjs';
 import { execFileSync } from 'node:child_process';
-import { sizeOf } from '../../src/infrastructure/disk-size.mjs';
+import { sizeOf } from '../../src/shared/files/disk-size.mjs';
 
 async function session(root, id, state, extra = {}) {
   const dir = path.join(root, 'sessions', id);
@@ -461,7 +461,7 @@ test('hasUnsavedWork vê também o stash e o commit feito com o HEAD solto', asy
   const clone = path.join(root, 'clone');
   execFileSync('git', ['clone', origin, clone], { stdio: 'pipe' });
   const inClone = (...args) => git(clone, ...args);
-  const { hasUnsavedWork } = await import('../../src/infrastructure/git-sources.mjs');
+  const { hasUnsavedWork } = await import('../../src/contexts/source/infrastructure/git-sources.mjs');
   assert.equal(await hasUnsavedWork(clone), false);
   await writeFile(path.join(clone, 'a.txt'), 'mudou'); inClone('stash');
   assert.equal(await hasUnsavedWork(clone), true, 'só o stash guarda o trabalho');
@@ -522,7 +522,7 @@ test('o emulador que o Runner criou entra no Android: é medido e apagado; o emu
   }
   await mkdir(path.join(root, 'toolchains/android-sdk'), { recursive: true });
   await writeFile(path.join(root, 'toolchains/android-sdk/x'), Buffer.alloc(4096));
-  const { runnerAvds } = await import('../../src/infrastructure/native/devices.mjs');
+  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const avds = running => () => runnerAvds({ avdHome, isEmulator: async () => running, platform: 'darwin' });
   await writeFile(path.join(avdHome, 'mobile-runner-36.avd', 'hardware-qemu.ini.lock'), '4242');
   const held = await pruneCache({ root, groups: ['androidSdk', 'androidEmulator'], avds: avds(true) });
@@ -542,7 +542,7 @@ test('um ponteiro de emulador editado para fora da pasta de emuladores não é s
   const root = await fixture(t), avdHome = path.join(root, 'avd'), outside = path.join(root, 'fora');
   await mkdir(avdHome, { recursive: true }); await mkdir(outside, { recursive: true });
   await writeFile(path.join(avdHome, 'mobile-runner-36.ini'), `path=${outside}\n`);
-  const { runnerAvds } = await import('../../src/infrastructure/native/devices.mjs');
+  const { runnerAvds } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const [avd] = await runnerAvds({ avdHome, platform: 'darwin' });
   assert.deepEqual(avd.paths, [path.join(avdHome, 'mobile-runner-36.avd'), path.join(avdHome, 'mobile-runner-36.ini')]);
 });

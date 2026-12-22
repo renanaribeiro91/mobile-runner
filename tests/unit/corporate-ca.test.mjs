@@ -5,7 +5,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { fixture } from '../helpers.mjs';
-import { authorityPem, trustBundle } from '../../src/infrastructure/tls/corporate-ca.mjs';
+import { authorityPem, trustBundle } from '../../src/contexts/toolchain/infrastructure/corporate-ca.mjs';
 
 async function certificates(t) {
   const dir = await fixture(t);
@@ -82,7 +82,7 @@ test('certificado que falta: aponta a autoridade que nem o servidor envia nem o 
   openssl('x509', '-req', '-in', 'leaf.csr', '-CA', 'mid.pem', '-CAkey', 'mid.key', '-set_serial', '3', '-days', '30', '-out', 'leaf.pem');
   const pem = async name => readFile(path.join(dir, `${name}.pem`), 'utf8');
   const { X509Certificate } = await import('node:crypto');
-  const { missingAuthority } = await import('../../src/infrastructure/tls/corporate-ca.mjs');
+  const { missingAuthority } = await import('../../src/contexts/toolchain/infrastructure/corporate-ca.mjs');
   const leaf = new X509Certificate(await pem('leaf'));
   const installed = text => ({ platform: 'linux', bundles: [path.join(dir, 'bundle.crt')], presented: async () => [leaf], before: writeFile(path.join(dir, 'bundle.crt'), text) });
   const check = async (text, now = Date.now()) => { const options = installed(text); await options.before; return missingAuthority('registry.example.test', { ...options, now }); };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registryTlsEnv } from '../../src/infrastructure/registry.mjs';
+import { registryTlsEnv } from '../../src/contexts/source/infrastructure/registry.mjs';
 
 const registryUrl = 'https://reg.example.test/repo/';
 

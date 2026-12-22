@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { resolveRunProfile } from '../../src/application/catalog.mjs';
-import { projectRegistryConfig, resolveRegistryUrl, FALLBACK_REGISTRY_URL } from '../../src/infrastructure/registry.mjs';
-import { resolveCommand } from '../../src/infrastructure/adapters/angular-mfe-web.mjs';
-import { computeConfigDigest } from '../../src/domain/plan-digest.mjs';
-import { getPlanDigestKey } from '../../src/infrastructure/security/plan-digest-key.mjs';
+import { resolveRunProfile } from '../../src/contexts/projects/application/catalog.mjs';
+import { projectRegistryConfig, resolveRegistryUrl, FALLBACK_REGISTRY_URL } from '../../src/contexts/source/infrastructure/registry.mjs';
+import { resolveCommand } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { computeConfigDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';
+import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 
 test('o contrato é a fonte única; sem ele, o padrão detectado', () => {
   const repository = { manifest: { kind: 'app' } };

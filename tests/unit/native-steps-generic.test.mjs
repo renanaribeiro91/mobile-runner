@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { nativeSteps } from '../../src/infrastructure/adapters/native-build.mjs';
+import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';
 
 test('o motor nunca executa hooks do app: sem steps declarados roda só build, copy e update', async t => {
   const work = path.join(await fixture(t), 'work');

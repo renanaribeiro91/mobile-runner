@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
-import { currentDnsServers, startDnsFallback } from '../../src/infrastructure/network/dns-fallback.mjs';
+import { currentDnsServers, startDnsFallback } from '../../src/contexts/device-route/infrastructure/dns-fallback.mjs';
 
 const asked = Buffer.concat([Buffer.from('000101000001000000000000', 'hex'), Buffer.from([4, 116, 101, 115, 116, 0, 0, 1, 0, 1])]);
 const reply = (rcode, answers) => {
@@ -78,7 +78,7 @@ test('pacote curto e resposta com outro id de transação não derrubam nem enga
   await dnsFallback.stop();
 });
 
-import { splitServer } from '../../src/infrastructure/network/dns-fallback.mjs';
+import { splitServer } from '../../src/contexts/device-route/infrastructure/dns-fallback.mjs';
 test('servidor do sistema com porta ou IPv6 entre colchetes é separado em endereço e porta', () => {
   assert.deepEqual(splitServer('10.0.0.1', 53), { host: '10.0.0.1', port: 53 });
   assert.deepEqual(splitServer('10.0.0.1:5353', 53), { host: '10.0.0.1', port: 5353 });
@@ -93,7 +93,7 @@ test('servidor com porta própria é consultado nessa porta', async t => {
   assert.equal((await ask(fallback.port))?.[3] & 0x0f, 0);
 });
 
-import { firstAddress, questionFor } from '../../src/infrastructure/network/dns-fallback.mjs';
+import { firstAddress, questionFor } from '../../src/contexts/device-route/infrastructure/dns-fallback.mjs';
 test('endereço público: pula a pergunta e o CNAME e devolve o primeiro IPv4', () => {
   const question = questionFor('app.exemplo.com.br');
   const head = Buffer.from(question.subarray(0, 12)); head[3] = 0x80; head.writeUInt16BE(2, 6);

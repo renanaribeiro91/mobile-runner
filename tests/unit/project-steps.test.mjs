@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { runProjectSteps } from '../../src/application/project-steps.mjs';
+import { runProjectSteps } from '../../src/contexts/projects/application/project-steps.mjs';
 
 const node = { nodePath: process.execPath, npmCliPath: null };
 

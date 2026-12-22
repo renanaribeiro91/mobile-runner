@@ -4,14 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { inspectProjects } from '../../src/application/inspect-projects.mjs';
-import { inspectCodemagic } from '../../src/infrastructure/inspection/codemagic.mjs';
-import { addRepository, listRepositories, nativePlatforms, removeRepository, setRepositoryStages } from '../../src/application/catalog.mjs';
-import { loadRepositoryManifest } from '../../src/infrastructure/config-contracts.mjs';
-import { planSession } from '../../src/application/plan-session.mjs';
-import { createSessionCoordinator } from '../../src/application/start-session.mjs';
-import { FALLBACK_REGISTRY_URL } from '../../src/infrastructure/registry.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { inspectProjects } from '../../src/contexts/projects/application/inspect-projects.mjs';
+import { inspectCodemagic } from '../../src/contexts/projects/infrastructure/inspection/codemagic.mjs';
+import { addRepository, listRepositories, nativePlatforms, removeRepository, setRepositoryStages } from '../../src/contexts/projects/application/catalog.mjs';
+import { loadRepositoryManifest } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
+import { planSession } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { createSessionCoordinator } from '../../src/contexts/sessions/application/start-session.mjs';
+import { FALLBACK_REGISTRY_URL } from '../../src/contexts/source/infrastructure/registry.mjs';
 
 const diskStat = async () => ({ bavail: 20 * 1024 ** 3, bsize: 1 });
 

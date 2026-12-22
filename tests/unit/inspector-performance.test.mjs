@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInspector } from '../../src/application/inspector.mjs';
-import { metricsFromPage, pagePerformanceExpression } from '../../src/infrastructure/inspector/page-performance.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
+import { metricsFromPage, pagePerformanceExpression } from '../../src/contexts/observation/infrastructure/inspector/page-performance.mjs';
 
 const FIELDS = ['at', 'collected', 'canCollect', 'heapUsedBytes', 'heapTotalBytes', 'domNodes', 'documents', 'eventListeners', 'layouts', 'styleRecalcs', 'layoutSeconds', 'scriptSeconds', 'taskSeconds', 'loadSeconds', 'firstPaintSeconds', 'resources', 'fps'];
 const WEBKIT_PAGE = { nodes: 412, documents: 2, loadMs: 830.4, firstPaintMs: 210.6, resources: 37, fps: 59.6 };

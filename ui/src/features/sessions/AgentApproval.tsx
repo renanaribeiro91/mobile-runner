@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../confirm';
 import { explain } from '../../runner-error';
-import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../src/domain/disk-groups.mjs';
+import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../src/shared/domain/disk-groups.mjs';
 
 type Request = { sessionId?: string; id: string; op: string; app?: string; device?: string; groups?: string[]; sessions?: string[]; count?: number; port?: number; program?: string; project?: string; version?: string };
 const isRequest = (value: unknown): value is Request => {

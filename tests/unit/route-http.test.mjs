@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRouteHttp } from '../../src/infrastructure/observation/route-http.mjs';
+import { createRouteHttp } from '../../src/contexts/observation/infrastructure/capture/route-http.mjs';
 
 const call = (url, extra = {}) => ({ kind: 'http', method: 'POST', url, status: 200, ...extra });
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS, type Control, type Row } from '../../../../src/domain/environment-panel.mjs';
+import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS, type Control, type Row } from '../../../../src/contexts/devices/domain/environment-panel.mjs';
 import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';

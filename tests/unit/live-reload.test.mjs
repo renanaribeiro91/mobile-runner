@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveReloadOf } from '../../src/domain/live-reload.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { liveReloadOf } from '../../src/contexts/source/domain/live-reload.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 const running = { state: 'RUNNING' };
 const cases = [

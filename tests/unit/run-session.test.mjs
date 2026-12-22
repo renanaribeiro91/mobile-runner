@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { transition } from '../../src/domain/run-session.mjs';
+import { transition } from '../../src/contexts/sessions/domain/run-session.mjs';
 
 test('ciclo da sessão distingue processo vivo, aplicação pronta e invalidação do plano', () => {
   for (const [from, to] of [

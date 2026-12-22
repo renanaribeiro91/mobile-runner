@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDeviceReconnect } from '../../src/application/device-reconnect.mjs';
+import { createDeviceReconnect } from '../../src/contexts/devices/application/device-reconnect.mjs';
 
 const setup = ({ onRelease, onDrop, onBegin, wants = true } = {}) => {
   const calls = [];

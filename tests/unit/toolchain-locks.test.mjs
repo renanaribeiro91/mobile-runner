@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { sweepToolchainLeftovers, takeToolchainLock, withFileLock } from '../../src/infrastructure/toolchain-locks.mjs';
+import { sweepToolchainLeftovers, takeToolchainLock, withFileLock } from '../../src/shared/files/toolchain-locks.mjs';
 
 test('a trava leva o pid; trava de processo vivo recusa, a de processo morto é assumida', async t => {
   const file = path.join(await fixture(t), 'jdk-21.lock');
@@ -40,7 +40,7 @@ test('a limpeza tira travas abandonadas e sobras de download e extração antiga
 });
 
 test('a limpeza automática varre as sobras das instalações de ferramentas', async t => {
-  const { autoClean } = await import('../../src/application/cache-prune.mjs');
+  const { autoClean } = await import('../../src/contexts/housekeeping/application/cache-prune.mjs');
   const root = await fixture(t);
   await mkdir(path.join(root, 'toolchains'));
   await writeFile(path.join(root, 'toolchains', 'jdk-21.lock'), '999999');
@@ -70,7 +70,7 @@ test('trava sem horário de início não prende para sempre um pid reaproveitado
 });
 
 test('devolver a trava que a varredura já tirou não falha a instalação concluída', async t => {
-  const { releaseToolchainLock } = await import('../../src/infrastructure/toolchain-locks.mjs');
+  const { releaseToolchainLock } = await import('../../src/shared/files/toolchain-locks.mjs');
   const file = path.join(await fixture(t), 'jdk-21.lock');
   const handle = await takeToolchainLock(file);
   await (await import('node:fs/promises')).rm(file);
@@ -86,7 +86,7 @@ test('withFileLock: chamadas do mesmo processo esperam a vez, trava de processo 
   await assert.rejects(readFile(file), { code: 'ENOENT' }, 'a trava some ao terminar');
   await writeFile(file, JSON.stringify({ pid: 2 ** 22 + 1, startedAt: 'x' }));
   assert.equal(await withFileLock(file, async () => 'ok'), 'ok');
-  const { processIdentity } = await import('../../src/infrastructure/runner-lock.mjs');
+  const { processIdentity } = await import('../../src/shared/files/runner-lock.mjs');
   await writeFile(file, JSON.stringify({ pid: process.ppid, startedAt: await processIdentity(process.ppid) }));
   await assert.rejects(withFileLock(file, async () => 'never'), { code: 'RUNNER_BUSY' });
 });

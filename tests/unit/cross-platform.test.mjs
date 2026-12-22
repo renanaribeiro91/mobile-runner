@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chmod, lstat, mkdir, readlink, symlink, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary, spawnTarget } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/infrastructure/process/port-listeners.mjs';
-import { getPlanDigestKey } from '../../src/infrastructure/security/plan-digest-key.mjs';
-import { sdkToolEnv } from '../../src/infrastructure/toolchain-install.mjs';
-import { windowsChildEnv } from '../../src/infrastructure/toolchains.mjs';
-import { linuxFirewall, linuxFirewallItem, probeEnv, windowsFirewall, windowsFirewallItem } from '../../src/application/doctor.mjs';
-import { linkEntries } from '../../src/infrastructure/deps-cache.mjs';
-import { lanInterface } from '../../src/infrastructure/network/endpoint-resolver.mjs';
-import { nativeSteps, repairNativeCause } from '../../src/infrastructure/adapters/native-build.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { resolveBinary, spawnTarget } from '../../src/shared/process/resolve-binary.mjs';
+import { portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/shared/process/port-listeners.mjs';
+import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
+import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
+import { windowsChildEnv } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
+import { linuxFirewall, linuxFirewallItem, probeEnv, windowsFirewall, windowsFirewallItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { linkEntries } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { lanInterface } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
+import { nativeSteps, repairNativeCause } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 const COMSPEC = 'C:\\Windows\\System32\\cmd.exe';
 

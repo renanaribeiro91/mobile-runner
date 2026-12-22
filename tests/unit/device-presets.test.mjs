@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVICE_PRESETS, viewportOf } from '../../src/domain/device-presets.mjs';
-import { createWebOps } from '../../src/infrastructure/control/ops-web.mjs';
+import { DEVICE_PRESETS, viewportOf } from '../../src/contexts/devices/domain/device-presets.mjs';
+import { createWebOps } from '../../src/contexts/devices/infrastructure/web/ops-web.mjs';
 
 test('o catálogo tem ids únicos e valores utilizáveis', () => {
   assert.equal(new Set(DEVICE_PRESETS.map(item => item.id)).size, DEVICE_PRESETS.length);

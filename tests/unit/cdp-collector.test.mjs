@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCollector } from '../../src/infrastructure/observation/cdp-collector.mjs';
+import { createCollector } from '../../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
 
 const tree = { $o: '', p: [['name', 'click'], ['params', { $o: '', p: [['id', 7], ['tags', { $a: 'Array', n: 2, p: ['a', 'b'] }]] }]] };
 

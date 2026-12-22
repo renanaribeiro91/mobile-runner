@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { portFree, reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
+import { portFree, reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
 
 async function listenOn(host) {
   const server = net.createServer();

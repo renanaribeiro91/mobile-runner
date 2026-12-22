@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCdpPage } from '../../src/infrastructure/control/cdp-page.mjs';
-import { walkerSource } from '../../src/infrastructure/control/page-walker.mjs';
+import { createCdpPage } from '../../src/contexts/devices/infrastructure/web/cdp-page.mjs';
+import { walkerSource } from '../../src/contexts/devices/infrastructure/web/page-walker.mjs';
 
 const noSleep = async () => {};
 

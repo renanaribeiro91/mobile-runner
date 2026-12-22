@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availability, resolveProjectRun } from '../../src/domain/project-run.mjs';
+import { availability, resolveProjectRun } from '../../src/contexts/projects/domain/project-run.mjs';
 
 test('Nova sessão, Visão geral e motor respondem igual: o que o arquivo não declara não roda, sem cair em npm start', () => {
   const document = { schemaVersion: 3, environments: { production: { name: 'production' }, development: { name: 'development', web: { scripts: ['start'] }, ios: { scripts: ['build:ios'] } } } };

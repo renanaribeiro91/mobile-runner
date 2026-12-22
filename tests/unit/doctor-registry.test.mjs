@@ -10,7 +10,7 @@ test('doctor informa uma única verificação de credencial sem expor o token', 
   const root = await fixture(t);
   const npmrc = path.join(root, 'npmrc');
   const registry = 'https://registry.example.test/repo/';
-  const command = "import('./src/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost()).filter(x => x.id === 'registry'))))";
+  const command = "import('./src/contexts/prerequisites/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost()).filter(x => x.id === 'registry'))))";
   const env = { ...process.env, NPM_CONFIG_USERCONFIG: npmrc, npm_config_registry: registry, MR_DATA_DIR: root };
   for (const config of ['', '//registry.example.test/repo/:_authToken=SENTINEL_TOKEN\n']) {
     await writeFile(npmrc, config);
@@ -27,7 +27,7 @@ test('doctor informa uma única verificação de credencial sem expor o token', 
     }
   }
   await writeFile(npmrc, '');
-  const vault = "import('./src/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost({ secretBridge: { get: async (scope, key) => scope === 'registry/default' && key === 'TOKEN' ? 'SENTINEL_TOKEN' : undefined } })).filter(x => x.id === 'registry'))))";
+  const vault = "import('./src/contexts/prerequisites/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost({ secretBridge: { get: async (scope, key) => scope === 'registry/default' && key === 'TOKEN' ? 'SENTINEL_TOKEN' : undefined } })).filter(x => x.id === 'registry'))))";
   const saved = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', vault], { env, timeout: 60000 });
   assert(!saved.stdout.includes('SENTINEL_TOKEN'));
   assert.equal(JSON.parse(saved.stdout)[0].status, 'ok', 'o token salvo em Ajustes conta como token, igual ao do ~/.npmrc');

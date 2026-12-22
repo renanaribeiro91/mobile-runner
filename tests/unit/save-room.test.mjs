@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveRoomError } from '../../src/domain/save-room.mjs';
+import { saveRoomError } from '../../src/contexts/housekeeping/domain/save-room.mjs';
 
 const GIB = 1024 ** 3;
 test('print e log só falham se não couberem; vídeo exige folga de 5 GB', () => {

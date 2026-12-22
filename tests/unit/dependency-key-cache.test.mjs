@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withDependencyKeyCache } from '../../src/infrastructure/dependency-key-cache.mjs';
+import { withDependencyKeyCache } from '../../src/contexts/source/infrastructure/dependency-key-cache.mjs';
 import { fixture } from '../helpers.mjs';
 
 test('chave de dependências do mesmo commit é calculada uma vez; outra identidade recalcula', async t => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { viewOf } from '../../src/domain/device-view.mjs';
+import { viewOf } from '../../src/contexts/devices/domain/device-view.mjs';
 
 // One table for every kind of device: the adapter's capability decides, and what is not offered always says why.
 const cases = [

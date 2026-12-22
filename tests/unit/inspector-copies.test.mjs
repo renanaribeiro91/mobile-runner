@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, realpath, rm, utimes } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createInspector } from '../../src/application/inspector.mjs';
-import { sweepCopies } from '../../src/infrastructure/inspector/sqlite.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
+import { sweepCopies } from '../../src/contexts/observation/infrastructure/inspector/sqlite.mjs';
 
 const source = { kind: 'sqlite', list: async () => [{ name: 'app.db' }], read: async () => ({ main: Buffer.alloc(0) }) };
 const make = () => {

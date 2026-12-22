@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAndroidInput, touchPlan } from '../../src/infrastructure/control/android-input.mjs';
+import { createAndroidInput, touchPlan } from '../../src/contexts/devices/infrastructure/android/android-input.mjs';
 
 const phases = plan => plan.map(step => step.phase);
 

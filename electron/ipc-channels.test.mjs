@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { channels } from './ipc-channels.mjs';
-import * as errorMessagesModule from '../src/domain/error-messages.mjs';
+import * as errorMessagesModule from '../src/shared/domain/error-messages.mjs';
 
 test('sandboxed preload accepts exactly the main process channels', async () => {
   let bridge; let whitelist;
@@ -64,7 +64,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,
-    dataDir: '/fake/data', userDataDir: '/fake/data', timeouts: (await import('../src/domain/ipc-timeouts.mjs')).timeouts, channels, validators: Object.fromEntries(channels.map(channel => [channel, () => true])),
+    dataDir: '/fake/data', userDataDir: '/fake/data', timeouts: (await import('../src/shared/domain/ipc-timeouts.mjs')).timeouts, channels, validators: Object.fromEntries(channels.map(channel => [channel, () => true])),
     createSecretStore: () => ({}), createSessionWindows: (await import('./session-windows.mjs')).createSessionWindows, handleCoreSecrets: () => false, handleLanConnect: () => false, probeAppReady() {},
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
@@ -170,12 +170,12 @@ test('files.reveal exige um caminho; cache.estimate e cache.prune aceitam só gr
 });
 
 test('install.run answers at once with the operation id: it has no long wait of its own', async () => {
-  const { timeouts } = await import('../src/domain/ipc-timeouts.mjs');
+  const { timeouts } = await import('../src/shared/domain/ipc-timeouts.mjs');
   assert.equal(timeouts['install.run'], undefined);
 });
 
 test('update.apply answers at once and its outcome is an event: no deadline can report a finished update as an error', async () => {
-  const { timeouts } = await import('../src/domain/ipc-timeouts.mjs');
+  const { timeouts } = await import('../src/shared/domain/ipc-timeouts.mjs');
   assert.equal(timeouts['update.apply'], undefined);
   const [core, main] = await Promise.all(['../src/server.mjs', './main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
   assert.match(core.match(/channel === 'update\.apply'[\s\S]*?\n    \}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);

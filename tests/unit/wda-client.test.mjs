@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeWda } from '../fake-wda.mjs';
-import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
+import { createWdaClient } from '../../src/contexts/devices/infrastructure/ios/wda-client.mjs';
 
 test('lê o estado, a tela, o app em primeiro plano e a árvore do WDA pelo HTTP', async t => {
   const wda = await fakeWda(); t.after(wda.close);

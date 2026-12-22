@@ -5,7 +5,7 @@ import net from 'node:net';
 const UNCLAIMED_MS = 10000;
 
 /**
- * Main's half of the core's LAN bridge (src/infrastructure/network/lan-bridge.mjs): connects to a device on the local network as this app, which is
+ * Main's half of the core's LAN bridge (src/contexts/device-route/infrastructure/lan-bridge.mjs): connects to a device on the local network as this app, which is
  * the identity the person allowed in Local Network settings, and offers that connection to the core on a one-time loopback port. Only IP addresses
  * and valid ports are accepted; the answer carries the system's error code when the device cannot be reached.
  * @param {any} message @param {{ core: { postMessage: (message: object) => void } }} deps

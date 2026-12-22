@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fitWindow, handleWebCommand, webMethods } from '../../electron/web-control.mjs';
-import { createWebCommandBridge } from '../../src/infrastructure/control/web-command-bridge.mjs';
+import { createWebCommandBridge } from '../../src/contexts/devices/infrastructure/web/web-command-bridge.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const ask = (message, { attached = true, sendCommand = async () => ({ ok: 1 }), present = true, wait = 0 } = {}) => {

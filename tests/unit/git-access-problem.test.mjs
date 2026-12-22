@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accessProblemOf } from '../../src/infrastructure/git-sources.mjs';
+import { accessProblemOf } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 
 test('a lista de IPs permitidos conta como rede da empresa, não como login, mesmo respondendo 403', () => {
   const stderr = "remote: The repository owner has an IP allow list enabled, and 203.0.113.9 is not permitted to access this repository.\nfatal: unable to access 'https://git.example.invalid/app.git/': The requested URL returned error: 403";

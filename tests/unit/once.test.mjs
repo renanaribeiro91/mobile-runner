@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from '../../src/domain/once.mjs';
+import { once } from '../../src/shared/domain/once.mjs';
 
 test('o aviso sai uma vez só, mesmo pedido várias vezes, e sem destino não quebra', async () => {
   let told = 0;

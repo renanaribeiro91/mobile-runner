@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { androidVersionLabel, iosVersionLabel, simulatorVersionLabel } from '../../src/infrastructure/native/devices.mjs';
+import { androidVersionLabel, iosVersionLabel, simulatorVersionLabel } from '../../src/contexts/devices/infrastructure/devices.mjs';
 
 test('versão do Android vem do getprop; saída vazia ou estranha não vira rótulo', () => {
   assert.equal(androidVersionLabel('15\n'), 'Android 15');

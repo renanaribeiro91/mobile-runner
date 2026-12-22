@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { installProblem, platformOfFile } from '../../src/domain/install-compat.mjs';
-import { ACTIVE_ORDER, advance, metBy, newOperation, openWarning } from '../../src/domain/install-operation.mjs';
-import { chooseTarget } from '../../src/infrastructure/native/devices.mjs';
-import { RunnerError } from '../../src/domain/errors.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { installProblem, platformOfFile } from '../../src/contexts/installs/domain/install-compat.mjs';
+import { ACTIVE_ORDER, advance, metBy, newOperation, openWarning } from '../../src/contexts/installs/domain/install-operation.mjs';
+import { chooseTarget } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { RunnerError } from '../../src/shared/domain/errors.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 import { fixture } from '../helpers.mjs';
-import { createInstaller } from '../../src/application/install-app.mjs';
-import { createInstallStore } from '../../src/infrastructure/install-store.mjs';
+import { createInstaller } from '../../src/contexts/installs/application/install-app.mjs';
+import { createInstallStore } from '../../src/contexts/installs/infrastructure/install-store.mjs';
 
 /** What the screen derives from one `match` answer and the list it follows. */
 const met = async (installer, request) => metBy(await installer.match(request), await installer.list());
@@ -466,7 +466,7 @@ test('registro antigo sem versão continua sem versão: o arquivo no caminho pod
 });
 
 test('instalação limpa: app de desenvolvimento com o mesmo id é desinstalado; loja e release só com a confirmação; outro ambiente fica', async () => {
-  const { removeDebugInstall } = await import('../../src/infrastructure/native/devices.mjs');
+  const { removeDebugInstall } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const run = (installed, dump) => { const calls = []; return { calls, exec: async (_adb, args) => { calls.push(args.slice(2).join(' ')); if (args.includes('path')) { if (!installed) throw new Error('none'); return 'package:/data/app/base.apk'; } if (args.includes('dumpsys')) return dump; return ''; } }; };
   const debug = 'Package [br.com.exemplo.app.dsv]\n  installerPackageName=null\n  pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]';
   const absent = run(false, '');

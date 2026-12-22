@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Database, Layers, SquareMousePointer } from 'lucide-react';
 import { iconSize } from '../icons';
-import { INSPECTOR_TABS } from '../../../../src/domain/inspector-text.mjs';
+import { INSPECTOR_TABS } from '../../../../src/contexts/observation/domain/inspector-text.mjs';
 import { SessionNotice } from './SessionNotice';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { StoragePanel } from './StoragePanel';

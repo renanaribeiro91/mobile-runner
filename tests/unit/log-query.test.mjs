@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../helpers.mjs';
-import { createLogStore, eventId, newEventId, shownLog } from '../../src/infrastructure/observation/log-store.mjs';
-import { observedLog } from '../../src/infrastructure/observation/web-events.mjs';
-import { filterLogs, isFiltered, summarizeLogs } from '../../src/application/log-query.mjs';
+import { createLogStore, eventId, newEventId, shownLog } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
+import { filterLogs, isFiltered, summarizeLogs } from '../../src/contexts/observation/application/log-query.mjs';
 
 const at = seconds => new Date(Date.UTC(2026, 11, 3, 10, 0, seconds)).toISOString();
 const http = (seconds, method, url, status, extra = {}) => ({ ...observedLog({ kind: 'http', method, url, status, durationMs: 20, ...extra }), ts: at(seconds) });

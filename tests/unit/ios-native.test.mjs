@@ -2,10 +2,10 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fakeWda } from '../fake-wda.mjs';
-import { createWdaClient } from '../../src/infrastructure/control/wda-client.mjs';
-import { createIosNative, iosKeyRefusal, withNativeGestures } from '../../src/infrastructure/control/ios-native.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { navigatePage } from '../../src/application/page-navigation.mjs';
+import { createWdaClient } from '../../src/contexts/devices/infrastructure/ios/wda-client.mjs';
+import { createIosNative, iosKeyRefusal, withNativeGestures } from '../../src/contexts/devices/infrastructure/ios/ios-native.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { navigatePage } from '../../src/contexts/devices/application/page-navigation.mjs';
 
 const noSleep = async () => {};
 const refOf = (text, role, name) => text.match(new RegExp(`\\[(e\\d+)\\] ${role} "${name}"`))[1];

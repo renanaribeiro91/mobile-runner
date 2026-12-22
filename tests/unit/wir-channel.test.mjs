@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { wirChannel } from '../../src/infrastructure/observation/ios-inspector.mjs';
-import { encodeBinary } from '../../src/infrastructure/observation/plist.mjs';
+import { wirChannel } from '../../src/contexts/observation/infrastructure/capture/ios-inspector.mjs';
+import { encodeBinary } from '../../src/shared/text/plist.mjs';
 
 const frame = (selector, argument) => { const body = encodeBinary({ __selector: selector, __argument: argument }); const head = Buffer.alloc(4); head.writeUInt32BE(body.length); return Buffer.concat([head, body]); };
 const socketOf = () => Object.assign(new EventEmitter(), { resume() {}, write() {}, destroy() {} });

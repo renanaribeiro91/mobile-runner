@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createInspector } from '../../src/application/inspector.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
 
 function dom(element, extra = {}) {
   const sandbox = { document: { querySelectorAll: () => [element] }, getComputedStyle: () => ({ getPropertyValue: () => '' }), ...extra };

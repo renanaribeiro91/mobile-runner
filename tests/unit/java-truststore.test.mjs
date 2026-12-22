@@ -5,8 +5,8 @@ import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { fixture } from '../helpers.mjs';
-import { javaTrustOptions } from '../../src/infrastructure/tls/java-truststore.mjs';
-import { sdkToolEnv } from '../../src/infrastructure/toolchain-install.mjs';
+import { javaTrustOptions } from '../../src/contexts/toolchain/infrastructure/java-truststore.mjs';
+import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
 
 async function company(t) {
   const dir = await fixture(t);

@@ -5,7 +5,7 @@ import net from 'node:net';
 import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
-import { agentSocketPath, startAgentSocket } from '../../src/infrastructure/agent-socket.mjs';
+import { agentSocketPath, startAgentSocket } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 
 const exchange = (socketPath, send) => new Promise((resolve, reject) => {
   const connection = net.createConnection(socketPath);

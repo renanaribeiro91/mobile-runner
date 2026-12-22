@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imageSize, startStillScreen } from '../../src/infrastructure/control/still-screen.mjs';
+import { imageSize, startStillScreen } from '../../src/contexts/devices/infrastructure/still-screen.mjs';
 
 const png = (width, height, fill = 0) => { const data = Buffer.alloc(32, fill); data.writeUInt32BE(0x89504e47, 0); data.writeUInt32BE(width, 16); data.writeUInt32BE(height, 20); return data; };
 const jpeg = (width, height, fill = 0) => {

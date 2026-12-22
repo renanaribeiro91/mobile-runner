@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const electron = require('electron');
 const { createPackage } = require('@electron/asar');
-const updates = pathToFileURL(path.resolve(import.meta.dirname, '../../src/application/updates.mjs')).href;
+const updates = pathToFileURL(path.resolve(import.meta.dirname, '../../src/contexts/updates/application/updates.mjs')).href;
 
 const bundle = async (root, name) => {
   const resources = path.join(root, 'previous', name, 'Contents', 'Resources');

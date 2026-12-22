@@ -5,9 +5,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { compareVersions } from '../src/application/updates.mjs';
+import { compareVersions } from '../src/contexts/updates/application/updates.mjs';
 import { syncCopiloto } from './sync-copiloto.mjs';
-import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
+import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
 
 export const NOTES_FILE = 'release-notes.md';
 const SECTIONS = ['Novidades', 'Correções'];

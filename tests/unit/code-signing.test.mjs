@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findIdentity, signApp, signArguments } from '../../src/infrastructure/code-signing.mjs';
+import { findIdentity, signApp, signArguments } from '../../src/contexts/updates/infrastructure/code-signing.mjs';
 
 const HASH = '9033275825AF4CB1116667261C16399CAC91DB95';
 const listing = `Policy: Code Signing\n  Matching identities\n  1) ${'A'.repeat(40)} "Apple Development: Fulano (ABC)"\n  2) ${HASH} "Mobile Runner (local)" (CSSMERR_TP_NOT_TRUSTED)\n     2 identities found\n`;

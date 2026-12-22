@@ -8,9 +8,9 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { dataDir } from '../src/infrastructure/paths.mjs';
+import { dataDir } from '../src/shared/files/paths.mjs';
 import { labels as L } from './videos/lib/labels.mjs';
-import { androidTool } from '../src/infrastructure/native/devices.mjs';
+import { androidTool } from '../src/contexts/devices/infrastructure/devices.mjs';
 
 const exec = promisify(execFile);
 const [hostId, platform, device, variant = '', remoteId = ''] = process.argv.slice(2);

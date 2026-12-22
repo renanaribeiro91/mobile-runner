@@ -3,8 +3,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import os from 'node:os';
-import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
-import { startShareProxy } from '../src/infrastructure/share-proxy.mjs';
+import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
+import { startShareProxy } from '../src/contexts/device-route/infrastructure/share-proxy.mjs';
 
 const exec = promisify(execFile);
 const [repo, stage, ...rest] = process.argv.slice(2);

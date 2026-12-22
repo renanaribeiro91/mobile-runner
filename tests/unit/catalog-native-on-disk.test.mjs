@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { createProjectRepo } from '../ui/project-fixture.mjs';
-import { addRepository, listRepositories } from '../../src/application/catalog.mjs';
+import { addRepository, listRepositories } from '../../src/contexts/projects/application/catalog.mjs';
 
 test('android/ e ios/ que existem na pasta aparecem nas plataformas, mesmo num cadastro feito sem eles', async t => {
   const root = await fixture(t);

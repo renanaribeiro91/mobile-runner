@@ -1,8 +1,8 @@
 // @ts-check
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError } from '../src/domain/errors.mjs';
-import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
+import { RunnerError } from '../src/shared/domain/errors.mjs';
+import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
 import { agentDirs, jointState, runAgent } from './agent-connections.mjs';
 
 export const PLUGIN = 'runner-copiloto';

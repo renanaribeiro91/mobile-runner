@@ -2,7 +2,7 @@ import { _electron as electron } from '@playwright/test';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { androidSdkPath } from '../../../src/infrastructure/native/devices.mjs';
+import { androidSdkPath } from '../../../src/contexts/devices/infrastructure/devices.mjs';
 import { guardScript } from './page-guard.mjs';
 import { findSensitive } from './privacy.mjs';
 import { makeTemp, Skip } from './env.mjs';

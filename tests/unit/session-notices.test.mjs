@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveIssueNotice, reachCause } from '../../src/application/start-session.mjs';
+import { liveIssueNotice, reachCause } from '../../src/contexts/sessions/application/start-session.mjs';
 
 const lan = { kind: 'ipv4', host: '192.168.0.10', bind: '192.168.0.10' };
 const other = { kind: 'ipv4', host: '10.1.1.5', bind: '10.1.1.5' };

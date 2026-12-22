@@ -3,11 +3,11 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
 import { runnerRoot } from '../src/cli.mjs';
-import { createSession, transition } from '../src/application/session.mjs';
-import { copySnapshot } from '../src/infrastructure/snapshot.mjs';
-import { inspectGitSource } from '../src/infrastructure/git-sources.mjs';
-import { startLiveSync } from '../src/infrastructure/live-sync.mjs';
-import { writePrivate } from '../src/infrastructure/security/paths.mjs';
+import { createSession, transition } from '../src/contexts/sessions/application/session.mjs';
+import { copySnapshot } from '../src/contexts/source/infrastructure/snapshot.mjs';
+import { inspectGitSource } from '../src/contexts/source/infrastructure/git-sources.mjs';
+import { startLiveSync } from '../src/contexts/source/infrastructure/live-sync.mjs';
+import { writePrivate } from '../src/shared/files/owned-paths.mjs';
 
 const exec = promisify(execFile);
 const root = await mkdtemp(path.join(runnerRoot, '.runner/branch-switch-source-'));

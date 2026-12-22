@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSigningTeam, chooseTeam, parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../src/infrastructure/control/signing-team.mjs';
+import { buildSigningTeam, chooseTeam, parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../src/contexts/devices/infrastructure/ios/signing-team.mjs';
 
 const LISTING = `  1) 4755D8FB79F970072708A220F631C598BF5A3493 "Apple Development: Pessoa Exemplo (ABCD123456)"
   2) 0123456789ABCDEF0123456789ABCDEF01234567 "iPhone Developer: Outra Pessoa (EFGH123456)"

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { once } from 'node:events';
-import { createIosReverse } from '../../src/infrastructure/control/ios-reverse.mjs';
+import { createIosReverse } from '../../src/contexts/device-route/infrastructure/ios-reverse.mjs';
 
 const TOKEN = 'a'.repeat(64);
 

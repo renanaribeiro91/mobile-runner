@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fixture } from '../helpers.mjs';
-import { newEventId, eventId } from '../../src/infrastructure/observation/log-store.mjs';
-import { FORMAT_LIMIT, saveRequest, readRequest, exportBody } from '../../src/infrastructure/observation/request-store.mjs';
+import { newEventId, eventId } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { FORMAT_LIMIT, saveRequest, readRequest, exportBody } from '../../src/contexts/observation/infrastructure/logs/request-store.mjs';
 
 const record = { method: 'POST', url: 'https://api.exemplo.com/a?token=SEGREDO', status: 200, durationMs: 12,
   requestHeaders: { Authorization: 'Bearer SEGREDO', 'Content-Type': 'application/json' }, responseHeaders: { 'content-type': 'application/json' } };

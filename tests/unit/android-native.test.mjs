@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createAndroidNative } from '../../src/infrastructure/control/android-native.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { fuseWebView } from '../../src/domain/device-tree.mjs';
+import { createAndroidNative } from '../../src/contexts/devices/infrastructure/android/android-native.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { fuseWebView } from '../../src/contexts/devices/domain/device-tree.mjs';
 
 const fixture = name => readFileSync(new URL(`../fixtures/uiautomator/${name}`, import.meta.url), 'utf8');
 const noSleep = async () => {};

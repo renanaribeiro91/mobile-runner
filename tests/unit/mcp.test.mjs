@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { callTimeout, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../src/mcp.mjs';
 import { runnerEstado } from '../../copiloto/scripts/lib.mjs';
-import { agentChannels, startAgentSocket } from '../../src/infrastructure/agent-socket.mjs';
+import { agentChannels, startAgentSocket } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 const SID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, params });

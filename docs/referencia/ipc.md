@@ -17,7 +17,7 @@ O renderer da janela se comunica com o processo Electron por `window.runner.invo
 
 ## Espaço em disco
 
-- `cache.estimate` `{ groups }` só mede: devolve `groups[id] = { bytes, freed }` (`bytes` é o que o grupo ocupa; `freed` é o que sairia, e `blocked: 'live-session'` quando uma sessão em andamento impede). Aceita os mesmos grupos de `cache.prune` (`REMOVABLE_GROUPS`, em `src/domain/disk-groups.mjs`); `blocked: 'in-use'` diz que um emulador ligado segura o grupo. A tela chama um grupo por vez, em paralelo.
+- `cache.estimate` `{ groups }` só mede: devolve `groups[id] = { bytes, freed }` (`bytes` é o que o grupo ocupa; `freed` é o que sairia, e `blocked: 'live-session'` quando uma sessão em andamento impede). Aceita os mesmos grupos de `cache.prune` (`REMOVABLE_GROUPS`, em `src/shared/domain/disk-groups.mjs`); `blocked: 'in-use'` diz que um emulador ligado segura o grupo. A tela chama um grupo por vez, em paralelo.
 - `cache.prune` `{ groups }` apaga só os grupos removíveis (`sessions`, `artifacts`, `dependencies`, `installerCaches`, `gitCache`, `nodeRuntimes`, `androidSdk`, `jdks`, `iosTools`, `oldVersions`), os mesmos da CLI (`cache prune --groups`); a tela envia a lista dos grupos de cada item escolhido (por exemplo, "Dependências dos projetos" envia `dependencies`, `installerCaches` e `gitCache`), e `sessions`, `artifacts` e `oldVersions` são limpos sozinhos pelo núcleo. Devolve `bytesFreed`, `groups[id].freed` e `failed: [{ group, name, code }]` com o que o sistema negou remover.
 
 ## Atualização do Runner
@@ -125,7 +125,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 
 ## Logs: filtros
 
-`logs.query` aceita `channels` (ou `channel`; a origem `activity` é a atividade do agente), `severity` (exato), `minSeverity`, `search` (sobre código e mensagem), `since` e `until` (horário ISO ou id de evento; `since` exclui, `until` inclui) e `limit`. Os filtros de requisição `method`, `host` (contém), `statusMin`, `statusMax` e `failed` leem o `detail` do evento `http` (`method`, `host`, `status`, `failed`, `size`, gravados onde a requisição é observada) e deixam de fora o que não é requisição. O evento `runner` com código `APP_NAVIGATED` marca cada página que o app carregou, recarga incluída. A janela e o agente usam o mesmo filtro (`src/application/log-query.mjs`).
+`logs.query` aceita `channels` (ou `channel`; a origem `activity` é a atividade do agente), `severity` (exato), `minSeverity`, `search` (sobre código e mensagem), `since` e `until` (horário ISO ou id de evento; `since` exclui, `until` inclui) e `limit`. Os filtros de requisição `method`, `host` (contém), `statusMin`, `statusMax` e `failed` leem o `detail` do evento `http` (`method`, `host`, `status`, `failed`, `size`, gravados onde a requisição é observada) e deixam de fora o que não é requisição. O evento `runner` com código `APP_NAVIGATED` marca cada página que o app carregou, recarga incluída. A janela e o agente usam o mesmo filtro (`src/contexts/observation/application/log-query.mjs`).
 
 ## Arquivo do projeto
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { copySnapshot } from '../../src/infrastructure/snapshot.mjs';
+import { copySnapshot } from '../../src/contexts/source/infrastructure/snapshot.mjs';
 
 test('snapshot accepts project identifiers and rejects unsafe names', async t => {
   const base = await fixture(t);

@@ -5,15 +5,15 @@ import path from 'node:path';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { installCommand } from '../../src/domain/install-command.mjs';
-import { angularCliPath } from '../../src/infrastructure/adapters/angular-cli.mjs';
-import { nativeEnv } from '../../src/infrastructure/adapters/native-build.mjs';
-import { installFor } from '../../src/application/plan-session.mjs';
-import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
-import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/application/inspect-projects.mjs';
-import { parseProjectContract, projectInstallCommand } from '../../src/application/project-contract.mjs';
-import { dependencyKey, ensureDependencies, npmFailureCode, runInstaller } from '../../src/infrastructure/deps-cache.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { installCommand } from '../../src/contexts/toolchain/domain/install-command.mjs';
+import { angularCliPath } from '../../src/contexts/build/infrastructure/angular-cli.mjs';
+import { nativeEnv } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { installFor } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
+import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/contexts/projects/application/inspect-projects.mjs';
+import { parseProjectContract, projectInstallCommand } from '../../src/contexts/projects/application/project-contract.mjs';
+import { dependencyKey, ensureDependencies, npmFailureCode, runInstaller } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
 
 test('o comando padrão de instalação vem do gerenciador, do Berry e do lockfile', () => {
   assert.deepEqual(installCommand({ manager: 'npm' }), ['npm', 'ci', '--ignore-scripts']);
@@ -439,7 +439,7 @@ test('a CLI do Angular fora da sessão, com a pasta de dependências inexistente
   await mkdir(path.join(root, 'workspace/node_modules/@angular'), { recursive: true });
   await mkdir(app, { recursive: true });
   await symlink(path.join(outside, 'cli'), path.join(root, 'workspace/node_modules/@angular/cli'));
-  const script = `import { angularCliPath } from ${JSON.stringify(new URL('../../src/infrastructure/adapters/angular-cli.mjs', import.meta.url).href)};
+  const script = `import { angularCliPath } from ${JSON.stringify(new URL('../../src/contexts/build/infrastructure/angular-cli.mjs', import.meta.url).href)};
     try { await angularCliPath(${JSON.stringify(app)}, ${JSON.stringify(root)}); console.log('ok'); } catch (error) { console.log(error.code); }`;
   const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: path.join(root, 'absent-data-dir') } });
   assert.equal(stdout.trim(), 'RUNNER_OWNERSHIP_REQUIRED');

@@ -4,11 +4,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/application/catalog.mjs';
-import { linkableProjects, resolveLinks, runningProvider } from '../../src/application/plan-session.mjs';
-import { createSession, listSessions } from '../../src/application/session.mjs';
-import { checkedAlsoStop, withLinkUsers } from '../../src/application/session.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { linkableProjects, resolveLinks, runningProvider } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { createSession, listSessions } from '../../src/contexts/sessions/application/session.mjs';
+import { checkedAlsoStop, withLinkUsers } from '../../src/contexts/sessions/application/session.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const web = { dev: { web: { scripts: ['start'] } } };
 async function registerIn(root, name, contract) {

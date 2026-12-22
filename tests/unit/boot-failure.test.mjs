@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bootWarning, consoleCause } from '../../src/domain/boot-failure.mjs';
+import { bootWarning, consoleCause } from '../../src/contexts/observation/domain/boot-failure.mjs';
 
 test('plugin nativo que o app instalado não tem vira um aviso com a ação, uma vez por plugin', () => {
   const seen = new Set();

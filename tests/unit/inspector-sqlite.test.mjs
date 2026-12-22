@@ -4,7 +4,7 @@ import { readFile, mkdtemp, rm } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import os from 'node:os';
 import path from 'node:path';
-import { openCopy } from '../../src/infrastructure/inspector/sqlite.mjs';
+import { openCopy } from '../../src/contexts/observation/infrastructure/inspector/sqlite.mjs';
 
 async function fixture() {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'mr-sqlfx-'));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gradleDaemonPids } from '../../src/infrastructure/process/gradle-daemons.mjs';
+import { gradleDaemonPids } from '../../src/contexts/build/infrastructure/native/gradle-daemons.mjs';
 
 const table = [
   '  411 /usr/bin/login -pf renans',

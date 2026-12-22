@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
+import { killTree } from '../../src/shared/process/kill-tree.mjs';
 import { randomUUID } from 'node:crypto';
 
 let child, sessionId;

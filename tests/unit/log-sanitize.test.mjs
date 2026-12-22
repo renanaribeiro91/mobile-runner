@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeLogEvent } from '../../src/infrastructure/observation/sanitize.mjs';
+import { sanitizeLogEvent } from '../../src/shared/text/sanitize.mjs';
 import { readFile } from 'node:fs/promises';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';

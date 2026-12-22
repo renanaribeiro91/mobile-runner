@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/application/catalog.mjs';
-import { resolveConfiguration } from '../../src/application/configuration.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { resolveConfiguration } from '../../src/contexts/projects/application/configuration.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const field = name => ({ name, sensitivity: 'secret', stages: ['qa'], platforms: ['web'], destination: { kind: 'process-env' }, consumers: ['script.js:1'], status: 'VERIFIED' });
 
@@ -38,10 +38,10 @@ test('o valor vem só do Runner: o .env da pasta não preenche nem entra na sess
   assert.deepEqual(status.map(item => [item.key ?? item.name, item.present]), [['API_KEY', true], ['TOKEN', false], ['OPCIONAL', false]]);
 });
 
-import { materializeConfig } from '../../src/application/start-session.mjs';
-import { requiredFields } from '../../src/infrastructure/config-contracts.mjs';
-import { computeConfigDigest, configDigestParts } from '../../src/domain/plan-digest.mjs';
-import { getPlanDigestKey } from '../../src/infrastructure/security/plan-digest-key.mjs';
+import { materializeConfig } from '../../src/contexts/sessions/application/start-session.mjs';
+import { requiredFields } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
+import { computeConfigDigest, configDigestParts } from '../../src/contexts/sessions/domain/plan-digest.mjs';
+import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 
 test('os scripts recebem exatamente as variáveis do contrato com valor no Runner, nada do .env da pasta', async t => {
   const { root, manifest, contract } = await setup(t, 'API_KEY=do-arquivo\nTOKEN=token-do-arquivo\nSO_ARQUIVO=1\n');
@@ -58,8 +58,8 @@ test('os scripts recebem exatamente as variáveis do contrato com valor no Runne
   assert.deepEqual(applied, ['API_KEY'], 'só o que o Runner aplicou é citado; o que ficou sem valor não é relatado')
 });
 
-import { exportEnvText, importEnvFile } from '../../src/application/configuration.mjs';
-import { parseEnvText } from '../../src/infrastructure/config/project-env-files.mjs';
+import { exportEnvText, importEnvFile } from '../../src/contexts/projects/application/configuration.mjs';
+import { parseEnvText } from '../../src/contexts/projects/infrastructure/project-env-files.mjs';
 test('importar um .env escolhido grava as variáveis do contrato, substitui o que estava salvo e aponta o que o arquivo tem fora do contrato', async t => {
   const { root, contract } = await setup(t, '');
   const file = path.join(root, 'time.env');

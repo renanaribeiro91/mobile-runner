@@ -1,4 +1,4 @@
-import { TERMINAL_STATES, mainStatus } from '../../../../src/domain/session-states.mjs';
+import { TERMINAL_STATES, mainStatus } from '../../../../src/shared/domain/session-states.mjs';
 
 /** A session in one of these states changes no more: its logs are read once, not polled. */
 export const terminalStates = TERMINAL_STATES;

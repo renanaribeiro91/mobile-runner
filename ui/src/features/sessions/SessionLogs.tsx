@@ -7,7 +7,7 @@ import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, FilterX, CircleX, Copy, Ey
 import { pollStalledText, usePollHealth } from './use-poll-health';
 import { terminalStates } from './status';
 import { LevelMark, OriginIcon } from '../icons';
-import { sessionReport } from '../../../../src/domain/session-report.mjs';
+import { sessionReport } from '../../../../src/contexts/observation/domain/session-report.mjs';
 import { RequestDetail, requestAsText, requestCopyText, responseCopyText, type Detail } from './RequestDetail';
 import type { CopyAction } from './CopyActions';
 import { Field, LogFlyout } from './LogFlyout';

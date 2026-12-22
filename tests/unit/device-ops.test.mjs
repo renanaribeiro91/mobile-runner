@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { granted } from './approval.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { DEVICE_OPS, allOpKeys, validateParams } from '../../src/domain/device-ops.mjs';
-import { createAndroidOps, quoted } from '../../src/infrastructure/control/ops-android.mjs';
-import { createWebOps } from '../../src/infrastructure/control/ops-web.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { DEVICE_OPS, allOpKeys, validateParams } from '../../src/contexts/devices/domain/device-ops.mjs';
+import { createAndroidOps, quoted } from '../../src/contexts/devices/infrastructure/android/ops-android.mjs';
+import { createWebOps } from '../../src/contexts/devices/infrastructure/web/ops-web.mjs';
 import { controlValidators } from '../../electron/ipc-schemas.mjs';
 import { handleMessage, tools } from '../../src/mcp.mjs';
-import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
+import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 import { fixture } from '../helpers.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

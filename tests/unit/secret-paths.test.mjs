@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { isSecretPath, stageGitSource } from '../../src/infrastructure/git-sources.mjs';
-import { startLiveSync } from '../../src/infrastructure/live-sync.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { isSecretPath, stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
+import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { fixture } from '../helpers.mjs';
 
 const SECRETS = ['.env', '.env.local', '.env.production', 'app/.env.dsv', 'secrets.json', 'config/secrets.yml', '.npmrc', 'chave.pem', 'a/b/cert.p12', 'release.keystore', 'x.jks'];

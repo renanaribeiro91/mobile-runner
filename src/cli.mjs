@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dataDir } from './infrastructure/paths.mjs';
+import { dataDir } from './shared/files/paths.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -9,27 +9,27 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { once } from 'node:events';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { RunnerError, requireCondition } from './domain/errors.mjs';
-import { errorMessages } from './domain/error-messages.mjs';
-import { listSessions, readSession, stopSession, reconcileOrphanSessions } from './application/session.mjs';
-import { nativeCapabilities } from './infrastructure/native/capabilities.mjs';
-import { ownedPath } from './infrastructure/security/paths.mjs';
-import { createLogStore, shownLog } from './infrastructure/observation/log-store.mjs';
-import { getSettings } from './infrastructure/settings.mjs';
-import { inspectGitSource, listGitBranches } from './infrastructure/git-sources.mjs';
-import { installNodeRuntime } from './infrastructure/node-runtime.mjs';
-import { doctorHost } from './application/doctor.mjs';
-import { ANDROID_USER_CHOICE } from './infrastructure/native/android-profiles.mjs';
-import { createShares } from './application/share.mjs';
-import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy } from './application/catalog.mjs';
-import { planSession } from './application/plan-session.mjs';
-import { createSessionCoordinator } from './application/start-session.mjs';
-import { acquireRunnerLock } from './infrastructure/runner-lock.mjs';
-import { migrateDataDir } from './infrastructure/data-migrations.mjs';
-import { inspectRepositoryPath } from './application/inspect-projects.mjs';
-import { draftProjectContract } from './application/project-contract.mjs';
-import { pruneCache } from './application/cache-prune.mjs';
-import { REMOVABLE_GROUPS } from './domain/disk-groups.mjs';
+import { RunnerError, requireCondition } from './shared/domain/errors.mjs';
+import { errorMessages } from './shared/domain/error-messages.mjs';
+import { listSessions, readSession, stopSession, reconcileOrphanSessions } from './contexts/sessions/application/session.mjs';
+import { nativeCapabilities } from './contexts/build/infrastructure/native/capabilities.mjs';
+import { ownedPath } from './shared/files/owned-paths.mjs';
+import { createLogStore, shownLog } from './contexts/observation/infrastructure/logs/log-store.mjs';
+import { getSettings } from './contexts/settings/infrastructure/settings.mjs';
+import { inspectGitSource, listGitBranches } from './contexts/source/infrastructure/git-sources.mjs';
+import { installNodeRuntime } from './contexts/toolchain/infrastructure/node-runtime.mjs';
+import { doctorHost } from './contexts/prerequisites/application/doctor.mjs';
+import { ANDROID_USER_CHOICE } from './contexts/devices/infrastructure/android/android-profiles.mjs';
+import { createShares } from './contexts/device-route/application/share.mjs';
+import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy } from './contexts/projects/application/catalog.mjs';
+import { planSession } from './contexts/sessions/application/plan-session.mjs';
+import { createSessionCoordinator } from './contexts/sessions/application/start-session.mjs';
+import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
+import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
+import { inspectRepositoryPath } from './contexts/projects/application/inspect-projects.mjs';
+import { draftProjectContract } from './contexts/projects/application/project-contract.mjs';
+import { pruneCache } from './contexts/housekeeping/application/cache-prune.mjs';
+import { REMOVABLE_GROUPS } from './shared/domain/disk-groups.mjs';
 import { CLI_HELP } from './cli-help.mjs';
 
 export const runnerRoot = fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/, '');
@@ -187,7 +187,7 @@ export async function execute(command, options, { signal, onEvent, secretBridge 
   if (command === 'cache.prune') return pruneCache({ groups: options.groups?.split(','), dryRun: options['dry-run'] === true, maxAgeDays: options['max-age-days'] === undefined ? null : Number(options['max-age-days']) });
   if (command === 'config.export') {
     const skipped = [];
-    const document = await (await import('./application/config-transfer.mjs')).exportConfiguration({ skipped });
+    const document = await (await import('./contexts/projects/application/config-transfer.mjs')).exportConfiguration({ skipped });
     const left = skipped.map(item => ({ ...item, message: errorMessages[item.code] }));
     if (options.path === undefined) {
       if (left.length) process.stderr.write(`${JSON.stringify({ skipped: left })}\n`);
@@ -198,7 +198,7 @@ export async function execute(command, options, { signal, onEvent, secretBridge 
   }
   if (command === 'config.import') {
     requireCondition(typeof options.path === 'string', 'ARGUMENT_INVALID');
-    const transfer = await import('./application/config-transfer.mjs');
+    const transfer = await import('./contexts/projects/application/config-transfer.mjs');
     const document = await transfer.readConfigFile(options.path);
     // Without --yes only the plan is shown; applying keeps every local value (the UI offers per-field choice).
     if (options.yes !== true) return transfer.planImport({ document });
@@ -217,7 +217,7 @@ export async function execute(command, options, { signal, onEvent, secretBridge 
     const local = options.source === 'local';
     requireCondition(!local || options.ref === undefined, 'ARGUMENT_INVALID');
     const ref = local ? undefined : options.ref ?? (await findRepository(dataDir, options.repo))?.defaultBranch;
-    return (await import('./application/contract-file.mjs')).readProjectContract({ repositoryId: options.repo, sourceMode: local ? 'local' : 'ref', ...(ref ? { ref } : {}) });
+    return (await import('./contexts/projects/application/contract-file.mjs')).readProjectContract({ repositoryId: options.repo, sourceMode: local ? 'local' : 'ref', ...(ref ? { ref } : {}) });
   }
   if (command === 'projects.inspect') return inspectRepositoryPath(options.path, options.branch ?? 'HEAD');
   if (command === 'projects.draft') { requireCondition(typeof options.path === 'string', 'ARGUMENT_INVALID'); return draftProjectContract(path.resolve(options.path)); }

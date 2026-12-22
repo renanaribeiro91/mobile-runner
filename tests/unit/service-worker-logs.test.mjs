@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCollector } from '../../src/infrastructure/observation/cdp-collector.mjs';
-import { observedLog, requestRecord } from '../../src/infrastructure/observation/web-events.mjs';
-import { createServiceWorkerGroup } from '../../src/infrastructure/observation/service-worker-group.mjs';
+import { createCollector } from '../../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
+import { observedLog, requestRecord } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
+import { createServiceWorkerGroup } from '../../src/contexts/observation/infrastructure/capture/service-worker-group.mjs';
 
 test('requisição respondida pelo service worker sai uma vez, marcada, no evento, na linha e no registro', async () => {
   const batches = [];

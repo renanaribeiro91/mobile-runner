@@ -2,7 +2,7 @@ import { readdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { resolveBinary } from '../src/infrastructure/process/resolve-binary.mjs';
+import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
 
 const args = process.argv.slice(2);
 const serial = args.includes('--serial');

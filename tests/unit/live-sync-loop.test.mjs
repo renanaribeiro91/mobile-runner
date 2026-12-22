@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { startLiveSync } from '../../src/infrastructure/live-sync.mjs';
+import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
 import { fixture } from '../helpers.mjs';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

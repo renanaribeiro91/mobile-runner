@@ -4,8 +4,8 @@ import net from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeBinary, encodeBinary, decodeXml, encodeXml } from '../../src/infrastructure/observation/plist.mjs';
-import { openSimulatorSocket, simulatorSocketPaths, startIosObserver } from '../../src/infrastructure/observation/ios-inspector.mjs';
+import { decodeBinary, encodeBinary, decodeXml, encodeXml } from '../../src/shared/text/plist.mjs';
+import { openSimulatorSocket, simulatorSocketPaths, startIosObserver } from '../../src/contexts/observation/infrastructure/capture/ios-inspector.mjs';
 
 test('plist binário e XML devolvem o que receberam', () => {
   const value = { __selector: '_rpc_forwardSocketData:', __argument: { WIRConnectionIdentifierKey: 'AB-1', WIRSocketDataKey: Buffer.from('{"id":1}'), ligado: true, n: 7, grande: 2 ** 40, lista: ['é', { a: 1 }], longo: 'x'.repeat(40), blob: Buffer.alloc(300, 1) } };

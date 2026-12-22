@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monitorApp } from '../../src/infrastructure/native/app-monitor.mjs';
-import { appStatus } from '../../src/infrastructure/native/devices.mjs';
+import { monitorApp } from '../../src/contexts/devices/infrastructure/app-monitor.mjs';
+import { appStatus } from '../../src/contexts/devices/infrastructure/devices.mjs';
 
 const wait = () => new Promise(resolve => setImmediate(resolve));
 
@@ -59,7 +59,7 @@ test('sem mudança o monitor pergunta cada vez mais devagar, até 2 vezes o ritm
 });
 
 test('an iPhone app reading is one CoreDevice call, asks where the app lives once and never overlaps', async () => {
-  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const { physicalAppStatus } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const calls = [];
   let busy = 0, peak = 0;
   const ctl = async args => {
@@ -78,14 +78,14 @@ test('an iPhone app reading is one CoreDevice call, asks where the app lives onc
 });
 
 test('an iPhone reading that fails asks reachability: unreachable is DEVICE_LOST, a silent call is no change', async () => {
-  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const { physicalAppStatus } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const failing = listing => async args => { if (args[1] === 'devices') return listing; throw new Error('busy'); };
   assert.equal(await physicalAppStatus('iphone:BBBB-2', 'com.acme.lost', failing({ devices: [{ identifier: 'BBBB-2', connectionProperties: { tunnelState: 'unavailable' } }] })), 'DEVICE_LOST');
   assert.equal(await physicalAppStatus('iphone:BBBB-2', 'com.acme.lost', failing({ devices: [{ identifier: 'BBBB-2', connectionProperties: { tunnelState: 'connected' } }] })), undefined);
 });
 
 test('an iPhone app reinstalled in a new container reads OPEN, not the old container CLOSED', async () => {
-  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const { physicalAppStatus } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   let container = 'OLD';
   const ctl = async args => args[2] === 'apps'
     ? { apps: [{ url: `file:///private/var/containers/Bundle/Application/${container}/App.app/` }] }
@@ -96,7 +96,7 @@ test('an iPhone app reinstalled in a new container reads OPEN, not the old conta
 });
 
 test('an iPhone whose processes do not include the app reads CLOSED', async () => {
-  const { physicalAppStatus } = await import('../../src/infrastructure/native/devices.mjs');
+  const { physicalAppStatus } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const ctl = async args => args[2] === 'apps' ? { apps: [{ url: 'file:///private/Gone.app/' }] } : { runningProcesses: [{ executable: 'file:///other' }] };
   assert.equal(await physicalAppStatus('iphone:CCCC-3', 'com.acme.gone', ctl), 'CLOSED');
 });

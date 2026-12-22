@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { pointAppAtDevServer } from '../../src/infrastructure/native/live-reload.mjs';
+import { pointAppAtDevServer } from '../../src/contexts/source/infrastructure/live-reload.mjs';
 
 async function project(t, files) {
   const work = await mkdtemp(path.join(tmpdir(), 'mr-live-'));

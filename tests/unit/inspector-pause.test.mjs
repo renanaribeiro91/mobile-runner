@@ -4,7 +4,7 @@ import { mkdtemp } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { createInspectorHub } from '../../src/infrastructure/inspector/hub.mjs';
+import { createInspectorHub } from '../../src/contexts/observation/infrastructure/inspector/hub.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { once } from 'node:events';
-import { createJpegSplitter, startMjpegStream } from '../../src/infrastructure/control/mjpeg-stream.mjs';
+import { createJpegSplitter, startMjpegStream } from '../../src/contexts/devices/infrastructure/mjpeg-stream.mjs';
 
 const jpeg = fill => Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.from([0xff, 0x00, fill, fill]), Buffer.from([0xff, 0xd9])]);
 

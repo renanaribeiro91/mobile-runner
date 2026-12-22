@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { appInstalled, cableSerialFor, installApp, installOnIphone, removeIphoneApp } from '../../src/infrastructure/native/devices.mjs';
-import { androidInstallFailure, iosDeviceFailure } from '../../src/infrastructure/native/device-failures.mjs';
-import { createApprovals } from '../../src/application/approvals.mjs';
-import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../../src/infrastructure/installed-apps.mjs';
+import { appInstalled, cableSerialFor, installApp, installOnIphone, removeIphoneApp } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidInstallFailure, iosDeviceFailure } from '../../src/contexts/devices/infrastructure/device-failures.mjs';
+import { createApprovals } from '../../src/contexts/agents/application/approvals.mjs';
+import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../../src/contexts/installs/infrastructure/installed-apps.mjs';
 import { fixture } from '../helpers.mjs';
 
 const ioCode = text => iosDeviceFailure({ stderr: text }, 'APP_INSTALL_FAILED').code;

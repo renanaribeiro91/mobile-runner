@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { ensureDependencies } from '../../src/infrastructure/deps-cache.mjs';
+import { ensureDependencies } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
 
 const REGISTRY = process.env.MR_TEST_REGISTRY ?? 'https://registry.npmjs.org/';
 const npmCliPath = path.join(path.dirname(realpathSync(process.execPath)), '../lib/node_modules/npm/bin/npm-cli.js');

@@ -4,9 +4,9 @@ import vm from 'node:vm';
 import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { beaconScript } from '../../src/infrastructure/observation/page-bootstrap.mjs';
-import { embedObserver } from '../../src/infrastructure/native/branch-observer.mjs';
-import { startObserverEndpoint } from '../../src/infrastructure/observation/observer-endpoint.mjs';
+import { beaconScript } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
+import { embedObserver } from '../../src/contexts/build/infrastructure/native/branch-observer.mjs';
+import { startObserverEndpoint } from '../../src/contexts/observation/infrastructure/capture/observer-endpoint.mjs';
 
 const URL_ = 'http://10.0.2.2:41000/__runner/observe/token';
 const tick = ms => new Promise(resolve => setTimeout(resolve, ms));

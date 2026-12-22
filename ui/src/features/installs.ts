@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { CANCELLABLE_STATES, isActive, metBy, type InstallOperation } from '../../../src/domain/install-operation.mjs';
+import { CANCELLABLE_STATES, isActive, metBy, type InstallOperation } from '../../../src/contexts/installs/domain/install-operation.mjs';
 
 export type { InstallOperation };
 export { CANCELLABLE_STATES, isActive, metBy };

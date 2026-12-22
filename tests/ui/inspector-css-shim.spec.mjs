@@ -1,6 +1,6 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import path from 'node:path';
-import { agentCss } from '../../src/infrastructure/inspector/agent-css.mjs';
+import { agentCss } from '../../src/contexts/observation/infrastructure/inspector/agent-css.mjs';
 
 // The shim runs over chobitsu's CSS domain; here chobitsu is a stub that answers what the shim asks of it, in a real Chromium page with a real CSSOM.
 const STUB = `

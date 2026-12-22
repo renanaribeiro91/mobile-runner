@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, tools } from '../../src/mcp.mjs';
-import { interpretRun } from '../../src/domain/run-words.mjs';
-import { bestMatch, resolveTerm } from '../../src/domain/resolution.mjs';
+import { interpretRun } from '../../src/shared/domain/run-words.mjs';
+import { bestMatch, resolveTerm } from '../../src/shared/domain/resolution.mjs';
 
 const catalog = [
   { id: 'loja-app', checkoutPath: '/w/mob-loja', manifest: { displayName: 'Loja Móvel' } },

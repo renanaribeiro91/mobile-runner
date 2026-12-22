@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { materializeConfig } from '../../src/application/start-session.mjs';
-import { requiredFields } from '../../src/infrastructure/config-contracts.mjs';
-import { computeConfigDigest, configDigestParts } from '../../src/domain/plan-digest.mjs';
-import { getPlanDigestKey } from '../../src/infrastructure/security/plan-digest-key.mjs';
+import { materializeConfig } from '../../src/contexts/sessions/application/start-session.mjs';
+import { requiredFields } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
+import { computeConfigDigest, configDigestParts } from '../../src/contexts/sessions/domain/plan-digest.mjs';
+import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 
 async function setup(t) {
   const root = await fixture(t), workspace = path.join(root, 'workspace');

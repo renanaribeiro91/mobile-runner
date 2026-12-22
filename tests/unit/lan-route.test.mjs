@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lanRouteViaTunnel, routeInterface, stableIpv6 } from '../../src/infrastructure/network/lan-route.mjs';
+import { lanRouteViaTunnel, routeInterface, stableIpv6 } from '../../src/contexts/device-route/infrastructure/lan-route.mjs';
 
 const macRoute = name => `   route to: 192.168.0.5\ndestination: 192.168.0.0\n  interface: ${name}\n      flags: <UP,DONE>\n`;
 

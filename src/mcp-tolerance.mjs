@@ -1,7 +1,7 @@
 // @ts-check
-import { hear, slotsOf } from './domain/intents.mjs';
-import { bestMatch, fold, label, optionList, resolveTerm, words as wordsOf } from './domain/resolution.mjs';
-import { LIVE_STATES } from './domain/session-states.mjs';
+import { hear, slotsOf } from './contexts/sessions/domain/intents.mjs';
+import { bestMatch, fold, label, optionList, resolveTerm, words as wordsOf } from './shared/domain/resolution.mjs';
+import { LIVE_STATES } from './shared/domain/session-states.mjs';
 import { defaultEnvironment, isPhysical, projectInPhrase, resolveDevice, resolveProject, onlyPlatform } from './mcp-run.mjs';
 
 /**

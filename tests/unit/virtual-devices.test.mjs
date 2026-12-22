@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { androidDeviceName, isCreatedAvd, isCreatedSimulator, parseAvdModels, parseSimulatorChoices, parseSystemImages, screenSize, simulatorDeviceName } from '../../src/domain/virtual-devices.mjs';
+import { androidDeviceName, isCreatedAvd, isCreatedSimulator, parseAvdModels, parseSimulatorChoices, parseSystemImages, screenSize, simulatorDeviceName } from '../../src/contexts/devices/domain/virtual-devices.mjs';
 
 const fixture = name => readFile(new URL(`../fixtures/virtual-devices/${name}`, import.meta.url), 'utf8');
 

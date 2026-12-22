@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInspector } from '../../src/application/inspector.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
 
 const answers = new Map();
 const link = { command: async (_method, { expression }) => ({ result: { value: answers.get(expression.slice(0, 20)) ?? [] } }) };

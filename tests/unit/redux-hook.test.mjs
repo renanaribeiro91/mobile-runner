@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { reduxHookScript } from '../../src/infrastructure/inspector/redux-hook.mjs';
+import { reduxHookScript } from '../../src/contexts/observation/infrastructure/inspector/redux-hook.mjs';
 
 test('Store mostra a ação real: o envelope PERFORM_ACTION do NgRx é aberto como no Redux DevTools', () => {
   const window = {};

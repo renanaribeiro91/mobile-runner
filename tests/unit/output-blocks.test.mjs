@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createOutputBlocks } from '../../src/infrastructure/process/output-blocks.mjs';
+import { createOutputBlocks } from '../../src/shared/process/output-blocks.mjs';
 
 function setup(options = {}) {
   let clock = 1000;

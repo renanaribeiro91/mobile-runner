@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { endpointFor, isRunnerEndpointUrl } from '../../src/domain/network-endpoint.mjs';
-import { resolveEndpoint, lanAddress } from '../../src/infrastructure/network/endpoint-resolver.mjs';
+import { endpointFor, isRunnerEndpointUrl } from '../../src/shared/domain/network-endpoint.mjs';
+import { resolveEndpoint, lanAddress } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
 
 test('each audience gets the address it can actually reach, and only Runner-shaped URLs are accepted', () => {
   assert.equal(endpointFor({ audience: 'ios-simulator', port: 8100 }).url, 'http://127.0.0.1:8100/');

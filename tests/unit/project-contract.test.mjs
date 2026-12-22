@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { availability, calledScripts, declaredPlatforms, projectCell, resolveProjectRun, variableCells } from '../../src/domain/project-run.mjs';
-import { resolveNode } from '../../src/infrastructure/node-runtime.mjs';
+import { availability, calledScripts, declaredPlatforms, projectCell, resolveProjectRun, variableCells } from '../../src/contexts/projects/domain/project-run.mjs';
+import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
 import { fixture } from '../helpers.mjs';
-import { contractProblemText, draftProjectContract, formatProjectContract, parseProjectContract, projectInstallCommand, providedOutput, requirements, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../src/application/project-contract.mjs';
+import { contractProblemText, draftProjectContract, formatProjectContract, parseProjectContract, projectInstallCommand, providedOutput, requirements, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../src/contexts/projects/application/project-contract.mjs';
 
 const web = { scripts: ['config:local:dsv', 'start'], port: 4200 };
 const simple = {

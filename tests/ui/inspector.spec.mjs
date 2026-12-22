@@ -14,9 +14,9 @@ const url = file => pathToFileURL(path.join(repo, file)).href;
 // The core is the real inspector (hub, DevTools frontend, store hook, SQL panel source) on a real Chromium page of this Electron: only the session around it is faked.
 const fakeCore = ({ debugPort }) => [
   'import { readFileSync } from "node:fs";',
-  `import { createInspector } from "${url('src/application/inspector.mjs')}";`,
-  `import { createInspectorHub } from "${url('src/infrastructure/inspector/hub.mjs')}";`,
-  `import { linkFromSocket } from "${url('src/infrastructure/inspector/agent-link.mjs')}";`,
+  `import { createInspector } from "${url('src/contexts/observation/application/inspector.mjs')}";`,
+  `import { createInspectorHub } from "${url('src/contexts/observation/infrastructure/inspector/hub.mjs')}";`,
+  `import { linkFromSocket } from "${url('src/contexts/observation/infrastructure/inspector/agent-link.mjs')}";`,
   `import WebSocket from "${url('node_modules/ws/wrapper.mjs')}";`,
   'const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
   'let held;',

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseWdaSource, toPoints, isSystemApp } from '../../src/domain/wda-tree.mjs';
-import { flatten, pruneTree, compactText } from '../../src/domain/device-tree.mjs';
+import { parseWdaSource, toPoints, isSystemApp } from '../../src/contexts/devices/domain/wda-tree.mjs';
+import { flatten, pruneTree, compactText } from '../../src/contexts/devices/domain/device-tree.mjs';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/wda/${name}`, import.meta.url), 'utf8'));
 const settings = fixture('source-settings.json').value;

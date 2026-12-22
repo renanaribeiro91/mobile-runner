@@ -1,7 +1,7 @@
 import Ajv from 'ajv';
 import { channels } from './ipc-channels.mjs';
-import { ENVIRONMENT_KINDS } from '../src/domain/device-ops.mjs';
-import { REMOVABLE_GROUPS } from '../src/domain/disk-groups.mjs';
+import { ENVIRONMENT_KINDS } from '../src/contexts/devices/domain/device-ops.mjs';
+import { REMOVABLE_GROUPS } from '../src/shared/domain/disk-groups.mjs';
 
 // Unimplemented channels remain closed until their use cases define a payload.
 const ajv = new Ajv();

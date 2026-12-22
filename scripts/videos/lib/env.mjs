@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { androidTool } from '../../../src/infrastructure/native/devices.mjs';
+import { androidTool } from '../../../src/contexts/devices/infrastructure/devices.mjs';
 
 const exec = promisify(execFile);
 export const PUBLIC_REPO = 'https://github.com/ionic-team/photo-gallery-capacitor-ng.git';

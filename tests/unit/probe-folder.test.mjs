@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { probeFolder } from '../../src/infrastructure/process/session-processes.mjs';
+import { probeFolder } from '../../src/contexts/sessions/infrastructure/session-processes.mjs';
 
 const folder = '/dados/sessions/abc';
 const answer = lines => ({ list: async () => lines });

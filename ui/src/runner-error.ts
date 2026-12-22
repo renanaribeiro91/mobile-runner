@@ -1,4 +1,4 @@
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 // Shared IPC error decoding; the main process sends a JSON envelope that Electron prefixes with the channel name.
 const codePattern = /^[A-Z][A-Z0-9_]{2,79}$/;

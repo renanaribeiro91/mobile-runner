@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { observedLog, cleanUrl, requestRecord, bodyBuffer } from '../../src/infrastructure/observation/web-events.mjs';
+import { observedLog, cleanUrl, requestRecord, bodyBuffer } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
 
 test('a linha da requisição é o resumo: método, status, caminho com query e duração, sem máscara', () => {
   const log = observedLog({ kind: 'http', method: 'GET', url: 'https://api.exemplo.com/v1/itens?token=SEGREDO#x', status: 200, durationMs: 41.6 });

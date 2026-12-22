@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
-import { appPid, avdImageSdk, simulatorAppRunning } from '../../src/infrastructure/native/devices.mjs';
+import { appPid, avdImageSdk, simulatorAppRunning } from '../../src/contexts/devices/infrastructure/devices.mjs';
 
 const timeout = () => Object.assign(new Error('timed out'), { killed: true, code: null });
 const exited = () => Object.assign(new Error('exit 1'), { code: 1 });

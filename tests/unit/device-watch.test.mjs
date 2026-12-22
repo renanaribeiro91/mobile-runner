@@ -5,8 +5,8 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createDeviceWatch, createTrackParser, watchAdb, watchUsbmux } from '../../src/infrastructure/native/device-watch.mjs';
-import { encodeXml } from '../../src/infrastructure/observation/plist.mjs';
+import { createDeviceWatch, createTrackParser, watchAdb, watchUsbmux } from '../../src/contexts/devices/infrastructure/device-watch.mjs';
+import { encodeXml } from '../../src/shared/text/plist.mjs';
 
 const frame = text => `${text.length.toString(16).padStart(4, '0')}${text}`;
 const fakeChild = () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.killed = false; child.kill = () => { child.killed = true; child.emit('close'); }; return child; };

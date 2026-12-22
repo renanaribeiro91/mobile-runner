@@ -12,9 +12,9 @@ const url = file => pathToFileURL(path.join(repo, file)).href;
 // The core is the real inspector, hub and agent script; the page is a real one in this Electron, reached by its DevTools socket ("cdp") or through the injected agent ("agent"), as on an iPhone.
 const fakeCore = ({ debugPort, mode }) => [
   'import http from "node:http"; import { readFileSync, writeFileSync } from "node:fs";',
-  `import { createInspector } from "${url('src/application/inspector.mjs')}";`,
-  `import { createInspectorHub } from "${url('src/infrastructure/inspector/hub.mjs')}";`,
-  `import { agentPage, linkFromSocket } from "${url('src/infrastructure/inspector/agent-link.mjs')}";`,
+  `import { createInspector } from "${url('src/contexts/observation/application/inspector.mjs')}";`,
+  `import { createInspectorHub } from "${url('src/contexts/observation/infrastructure/inspector/hub.mjs')}";`,
+  `import { agentPage, linkFromSocket } from "${url('src/contexts/observation/infrastructure/inspector/agent-link.mjs')}";`,
   `import WebSocket, { WebSocketServer } from "${url('node_modules/ws/wrapper.mjs')}";`,
   'const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
   `const mode = ${JSON.stringify(mode)};`,

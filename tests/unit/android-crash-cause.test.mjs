@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { androidCrashCause } from '../../src/infrastructure/native/android.mjs';
+import { androidCrashCause } from '../../src/contexts/devices/infrastructure/android/android.mjs';
 
 const crash = (pid, app, top, cause) => [
   `12-16 07:37:15.743  ${pid}  ${pid} E AndroidRuntime: FATAL EXCEPTION: main`,

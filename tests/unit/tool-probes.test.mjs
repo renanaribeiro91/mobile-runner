@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOUND_TTL_MS, SLOW_TTL_MS, forgetToolProbes, javaProbe, xcodeProbe } from '../../src/infrastructure/tool-probes.mjs';
+import { FOUND_TTL_MS, SLOW_TTL_MS, forgetToolProbes, javaProbe, xcodeProbe } from '../../src/contexts/toolchain/infrastructure/tool-probes.mjs';
 
 test('Java e Xcode achados são perguntados uma vez; o que não foi achado é perguntado de novo; "Verificar de novo" e instalar esquecem', async () => {
   forgetToolProbes();

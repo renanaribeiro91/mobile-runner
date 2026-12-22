@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createCollector } from '../../src/infrastructure/observation/cdp-collector.mjs';
-import { formatConsole } from '../../src/infrastructure/observation/console-format.mjs';
-import { createConsoleGroups } from '../../src/infrastructure/observation/console-groups.mjs';
-import { observedLog } from '../../src/infrastructure/observation/web-events.mjs';
-import { observeScript } from '../../src/infrastructure/observation/page-bootstrap.mjs';
+import { createCollector } from '../../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
+import { formatConsole } from '../../src/contexts/observation/infrastructure/logs/console-format.mjs';
+import { createConsoleGroups } from '../../src/contexts/observation/infrastructure/logs/console-groups.mjs';
+import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
+import { observeScript } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
 import { buildItems, groupLines } from '../../ui/src/features/sessions/log-model.ts';
 
 const show = value => typeof value === 'string' ? value : JSON.stringify(value);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../../src/domain/device-tree.mjs';
+import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../../src/contexts/devices/domain/device-tree.mjs';
 
 const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });
 const web = (key, role, name, at, extra = {}) => ({ key, role, name, rect: at, source: 'web', ...extra });

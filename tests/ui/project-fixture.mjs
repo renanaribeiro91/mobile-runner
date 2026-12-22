@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const exec = promisify(execFile);
 const defaultContract = {

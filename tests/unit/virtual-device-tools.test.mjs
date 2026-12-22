@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { fixture as workspace } from '../helpers.mjs';
-import { createVirtualDevice, deleteVirtualDevice, installedSystemImages, virtualDeviceChoices } from '../../src/infrastructure/native/virtual-devices.mjs';
-import { avdHeadless, avdRunning, openSimulatorWindow, simulatorWindowOpen, updateStamp } from '../../src/infrastructure/native/devices.mjs';
+import { createVirtualDevice, deleteVirtualDevice, installedSystemImages, virtualDeviceChoices } from '../../src/contexts/devices/infrastructure/virtual-devices.mjs';
+import { avdHeadless, avdRunning, openSimulatorWindow, simulatorWindowOpen, updateStamp } from '../../src/contexts/devices/infrastructure/devices.mjs';
 
 const read = name => readFile(new URL(`../fixtures/virtual-devices/${name}`, import.meta.url), 'utf8');
 const IMAGE = 'system-images;android-35;google_apis;arm64-v8a';
@@ -57,7 +57,7 @@ test('Android sem as ferramentas (avdmanager ou emulador): também pede a instal
 test('Android: o avdmanager que falha ao listar vira uma frase, e o que já é do Runner passa como está', async () => {
   const tools = { ...(await androidTools()), avdmanager: async () => { throw new Error('java quebrou'); } };
   await assert.rejects(virtualDeviceChoices('android', tools), { code: 'DEVICE_MODELS_FAILED' });
-  const missing = { ...(await androidTools()), avdmanager: async () => { const { RunnerError } = await import('../../src/domain/errors.mjs'); throw new RunnerError('JDK_MISSING'); } };
+  const missing = { ...(await androidTools()), avdmanager: async () => { const { RunnerError } = await import('../../src/shared/domain/errors.mjs'); throw new RunnerError('JDK_MISSING'); } };
   await assert.rejects(virtualDeviceChoices('android', missing), { code: 'JDK_MISSING' });
 });
 
@@ -203,7 +203,7 @@ test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já es
 });
 
 test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração da pessoa volta ao que era', async () => {
-  const closeSimulatorWindow = (await import('../../src/infrastructure/native/devices.mjs')).closeSimulatorWindow;
+  const closeSimulatorWindow = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).closeSimulatorWindow;
   for (const original of ['', '0']) {
     const calls = [];
     let running = true;
@@ -229,13 +229,13 @@ test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração 
 });
 
 test('ligar o emulador de novo depois do X: sobe sem janela pelo nome do aparelho virtual, mesmo com o adb sem ver mais o emulador', async t => {
-  const { restartEmulator } = await import('../../src/infrastructure/native/devices.mjs');
+  const { restartEmulator } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const root = await workspace(t);
   const own = path.join(root, 'own'), avdHome = path.join(root, 'avd'), record = path.join(root, 'record'), launched = path.join(root, 'launched');
   const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
   const sysdir = 'system-images/android-35/google_apis/arm64-v8a/';
   await mkdir(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
-  const abi = (await import('../../src/infrastructure/native/devices.mjs')).hostAvdArchitecture;
+  const abi = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).hostAvdArchitecture;
   await writeFile(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd/config.ini'), `abi.type=${await abi() === 'arm64' ? 'arm64-v8a' : 'x86_64'}\nimage.sysdir.1=${sysdir}\n`);
   await mkdir(path.join(own, sysdir), { recursive: true });
   await script(path.join(own, 'platform-tools/adb'), `case "$*" in
@@ -261,13 +261,13 @@ esac`);
 });
 
 test('abrir o emulador com janela: lança sem -no-window depois de o antigo sair', async t => {
-  const { reopenEmulatorWithWindow } = await import('../../src/infrastructure/native/devices.mjs');
+  const { reopenEmulatorWithWindow } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
   const root = await workspace(t);
   const own = path.join(root, 'own'), avdHome = path.join(root, 'avd'), record = path.join(root, 'record'), killed = path.join(root, 'killed'), launched = path.join(root, 'launched');
   const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
   const sysdir = 'system-images/android-35/google_apis/arm64-v8a/';
   await mkdir(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd'), { recursive: true });
-  const abi = (await import('../../src/infrastructure/native/devices.mjs')).hostAvdArchitecture;
+  const abi = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).hostAvdArchitecture;
   await writeFile(path.join(avdHome, 'mobile-runner-pixel_8-api35.avd/config.ini'), `abi.type=${await abi() === 'arm64' ? 'arm64-v8a' : 'x86_64'}\nimage.sysdir.1=${sysdir}\n`);
   await mkdir(path.join(own, sysdir), { recursive: true });
   // O adb vê o emulador até receber o `emu kill`; depois só o que for lançado de novo aparece.
@@ -337,7 +337,7 @@ test('janela do Simulador: só conta aberta com uma janela de verdade; o app rod
   assert.equal(await ask(true, 2), true);
   assert.equal(await ask(true, new Error('osascript falhou')), true, 'sem poder contar, vale o que o app aberto diz');
   assert.equal(await simulatorWindowOpen({ platform: 'linux', exec: async () => '1' }), false);
-  const closeSimulatorWindow = (await import('../../src/infrastructure/native/devices.mjs')).closeSimulatorWindow;
+  const closeSimulatorWindow = (await import('../../src/contexts/devices/infrastructure/devices.mjs')).closeSimulatorWindow;
   const scripts = [];
   let running = true;
   await closeSimulatorWindow({ platform: 'darwin', pollMs: 1, exec: async (file, args) => {

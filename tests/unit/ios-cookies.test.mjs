@@ -4,10 +4,10 @@ import net from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeBinary, encodeBinary } from '../../src/infrastructure/observation/plist.mjs';
-import { startIosObserver } from '../../src/infrastructure/observation/ios-inspector.mjs';
-import { createInspector } from '../../src/application/inspector.mjs';
-import { NO_HTTPONLY } from '../../src/domain/inspector-text.mjs';
+import { decodeBinary, encodeBinary } from '../../src/shared/text/plist.mjs';
+import { startIosObserver } from '../../src/contexts/observation/infrastructure/capture/ios-inspector.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
+import { NO_HTTPONLY } from '../../src/contexts/observation/domain/inspector-text.mjs';
 
 const frame = (selector, argument) => { const body = encodeBinary({ __selector: selector, __argument: argument }); const head = Buffer.alloc(4); head.writeUInt32BE(body.length); return Buffer.concat([head, body]); };
 const JAR = [{ name: 'sid', value: 'abc', domain: 'app.local', path: '/', httpOnly: true, secure: true, session: true, expires: 0 }, { name: 'tema', value: 'escuro', domain: 'app.local', path: '/', httpOnly: false, secure: false, session: false, expires: 1900000000000 }];

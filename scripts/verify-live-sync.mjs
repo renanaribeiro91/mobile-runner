@@ -1,10 +1,10 @@
 import { mkdtemp, mkdir, writeFile, readFile, rename, rm, lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { createSession, transition } from '../src/application/session.mjs';
-import { copySnapshot } from '../src/infrastructure/snapshot.mjs';
-import { startLiveSync } from '../src/infrastructure/live-sync.mjs';
+import { createSession, transition } from '../src/contexts/sessions/application/session.mjs';
+import { copySnapshot } from '../src/contexts/source/infrastructure/snapshot.mjs';
+import { startLiveSync } from '../src/contexts/source/infrastructure/live-sync.mjs';
 import { runnerRoot } from '../src/cli.mjs';
-import { writePrivate } from '../src/infrastructure/security/paths.mjs';
+import { writePrivate } from '../src/shared/files/owned-paths.mjs';
 
 const src = await mkdtemp(path.join(runnerRoot, '.runner/live-source-'));
 const session = await createSession(runnerRoot);

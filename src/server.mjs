@@ -1,88 +1,88 @@
 import { execute } from './cli.mjs';
-import { recordClaudeProfile } from './infrastructure/claude-profiles.mjs';
+import { recordClaudeProfile } from './contexts/agents/infrastructure/claude-profiles.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { findRepository, listRepositories, addRepository, removeRepository } from './application/catalog.mjs';
-import { createInstaller } from './application/install-app.mjs';
-import { isActive as isActiveInstall } from './domain/install-operation.mjs';
-import { readInstallable } from './infrastructure/native/package-info.mjs';
-import * as nativeDevices from './infrastructure/native/devices.mjs';
-import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './infrastructure/native/devices.mjs';
-import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './infrastructure/native/virtual-devices.mjs';
-import { readReceipt } from './infrastructure/artifacts/collect.mjs';
-import { ownedPath } from './infrastructure/security/paths.mjs';
+import { findRepository, listRepositories, addRepository, removeRepository } from './contexts/projects/application/catalog.mjs';
+import { createInstaller } from './contexts/installs/application/install-app.mjs';
+import { isActive as isActiveInstall } from './contexts/installs/domain/install-operation.mjs';
+import { readInstallable } from './contexts/build/infrastructure/native/package-info.mjs';
+import * as nativeDevices from './contexts/devices/infrastructure/devices.mjs';
+import { adbRunner, androidTool, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './contexts/devices/infrastructure/devices.mjs';
+import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './contexts/devices/infrastructure/virtual-devices.mjs';
+import { readReceipt } from './contexts/build/infrastructure/artifacts/collect.mjs';
+import { ownedPath } from './shared/files/owned-paths.mjs';
 import { access, appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { freeBytesOf } from './infrastructure/disk-free.mjs';
-import { saveRoomError } from './domain/save-room.mjs';
+import { freeBytesOf } from './shared/files/disk-free.mjs';
+import { saveRoomError } from './contexts/housekeeping/domain/save-room.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSecretBridge } from './infrastructure/secret-bridge.mjs';
-import { installNodeRuntime } from './infrastructure/node-runtime.mjs';
-import { installStatus, installAndroidEmulator, installAndroidSdk, updateCommandLineTools, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk } from './infrastructure/toolchain-install.mjs';
-import { getSettings, onSettingsChanged, setSettings } from './infrastructure/settings.mjs';
-import { loadConfigurationContract, loadRepositoryManifest } from './infrastructure/config-contracts.mjs';
-import { exportEnvText, importEnvFile, resolveConfiguration } from './application/configuration.mjs';
-import { listSessions, readSession, stopSession, verifySession, reconcileOrphanSessions, checkedAlsoStop, withLinkUsers } from './application/session.mjs';
-import { exportBody, readRequest } from './infrastructure/observation/request-store.mjs';
-import { createOriginResolver } from './infrastructure/observation/source-origin.mjs';
-import { watchSessionLogs } from './infrastructure/observation/log-watch.mjs';
-import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes } from './infrastructure/observation/log-store.mjs';
-import { filterLogs, isFiltered, summarizeLogs } from './application/log-query.mjs';
-import { dataDir } from './infrastructure/paths.mjs';
-import { createSessionCoordinator, STOPPED_BY_YOU } from './application/start-session.mjs';
-import { childRegistry } from './infrastructure/process/child-registry.mjs';
-import { navigatePage, readPage } from './application/page-navigation.mjs';
-import { currentLocation } from './application/device-location.mjs';
-import { createShares } from './application/share.mjs';
-import { fixedPortConflict, protectedPortOwner, stopPortOwner } from './application/port-conflict.mjs';
-import { portOwner } from './infrastructure/process/port-owner.mjs';
+import { createSecretBridge } from './contexts/settings/infrastructure/secret-bridge.mjs';
+import { installNodeRuntime } from './contexts/toolchain/infrastructure/node-runtime.mjs';
+import { installStatus, installAndroidEmulator, installAndroidSdk, updateCommandLineTools, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk } from './contexts/toolchain/infrastructure/toolchain-install.mjs';
+import { getSettings, onSettingsChanged, setSettings } from './contexts/settings/infrastructure/settings.mjs';
+import { loadConfigurationContract, loadRepositoryManifest } from './contexts/projects/infrastructure/config-contracts.mjs';
+import { exportEnvText, importEnvFile, resolveConfiguration } from './contexts/projects/application/configuration.mjs';
+import { listSessions, readSession, stopSession, verifySession, reconcileOrphanSessions, checkedAlsoStop, withLinkUsers } from './contexts/sessions/application/session.mjs';
+import { exportBody, readRequest } from './contexts/observation/infrastructure/logs/request-store.mjs';
+import { createOriginResolver } from './contexts/observation/infrastructure/capture/source-origin.mjs';
+import { watchSessionLogs } from './contexts/observation/infrastructure/logs/log-watch.mjs';
+import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes } from './contexts/observation/infrastructure/logs/log-store.mjs';
+import { filterLogs, isFiltered, summarizeLogs } from './contexts/observation/application/log-query.mjs';
+import { dataDir } from './shared/files/paths.mjs';
+import { createSessionCoordinator, STOPPED_BY_YOU } from './contexts/sessions/application/start-session.mjs';
+import { childRegistry } from './shared/process/child-registry.mjs';
+import { navigatePage, readPage } from './contexts/devices/application/page-navigation.mjs';
+import { currentLocation } from './contexts/devices/application/device-location.mjs';
+import { createShares } from './contexts/device-route/application/share.mjs';
+import { fixedPortConflict, protectedPortOwner, stopPortOwner } from './contexts/sessions/application/port-conflict.mjs';
+import { portOwner } from './shared/process/port-owner.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { acquireRunnerLock } from './infrastructure/runner-lock.mjs';
-import { inspectRepositoryPath } from './application/inspect-projects.mjs';
-import { PROJECT_CONTRACT_FILE, contractProblemText, draftProjectContract, withProjectFields } from './application/project-contract.mjs';
-import { createProjectWatch } from './infrastructure/project-watch.mjs';
-import { RunnerError, requireCondition } from './domain/errors.mjs';
-import { viewOf } from './domain/device-view.mjs';
-import { migrateDataDir } from './infrastructure/data-migrations.mjs';
-import { startAgentSocket } from './infrastructure/agent-socket.mjs';
-import { createEvidence, evidencePayloads } from './application/evidence.mjs';
+import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
+import { inspectRepositoryPath } from './contexts/projects/application/inspect-projects.mjs';
+import { PROJECT_CONTRACT_FILE, contractProblemText, draftProjectContract, withProjectFields } from './contexts/projects/application/project-contract.mjs';
+import { createProjectWatch } from './contexts/source/infrastructure/project-watch.mjs';
+import { RunnerError, requireCondition } from './shared/domain/errors.mjs';
+import { viewOf } from './contexts/devices/domain/device-view.mjs';
+import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
+import { startAgentSocket } from './contexts/agents/infrastructure/agent-socket.mjs';
+import { createEvidence, evidencePayloads } from './contexts/observation/application/evidence.mjs';
 import { agentValidators, controlValidators, validators } from '../electron/ipc-schemas.mjs';
-import { OPS, createDeviceControl } from './application/device-control.mjs';
-import { createApprovals } from './application/approvals.mjs';
-import { CONTROL_STATES, createControlRegistry } from './application/device-controls.mjs';
-import { startLine } from './domain/version-label.mjs';
-import { createAgentControl } from './application/agent-control.mjs';
-import { createDeviceReconnect } from './application/device-reconnect.mjs';
-import { latestImageFirst, startControlScreen } from './application/control-screen.mjs';
-import { liveReloadOf } from './domain/live-reload.mjs';
-import { LIVE_STATES, isUncertain } from './domain/session-states.mjs';
-import { createAndroidNative } from './infrastructure/control/android-native.mjs';
-import { createAndroidInput } from './infrastructure/control/android-input.mjs';
-import { createTouchInjector } from './infrastructure/control/touch-injector.mjs';
-import { createCdpPage } from './infrastructure/control/cdp-page.mjs';
-import { createIosNative, iosKeyRefusal, withNativeGestures } from './infrastructure/control/ios-native.mjs';
-import { createSimctlOps } from './infrastructure/control/ops-simctl.mjs';
-import { createWdaManager, releaseParkedAgents } from './infrastructure/control/wda-manager.mjs';
-import { recordAutomation } from './infrastructure/native/device-evidence.mjs';
-import { chooseTeam, signingTeams } from './infrastructure/control/signing-team.mjs';
-import { createPortForward } from './infrastructure/control/usbmux-forward.mjs';
-import { createIosReverse } from './infrastructure/control/ios-reverse.mjs';
-import { startStillScreen } from './infrastructure/control/still-screen.mjs';
-import { startMjpegStream } from './infrastructure/control/mjpeg-stream.mjs';
-import { openDeviceStream, openNetworkPort } from './infrastructure/control/device-network.mjs';
-import { withLoginEnv } from './infrastructure/native/login-env.mjs';
-import { openDevicePort } from './infrastructure/observation/ios-device-socket.mjs';
-import { createDevicectlOps } from './infrastructure/control/ops-devicectl.mjs';
-import { createMirroring } from './infrastructure/control/mirroring.mjs';
-import { createIosDevice } from './infrastructure/control/ios-device.mjs';
-import { createAndroidOps } from './infrastructure/control/ops-android.mjs';
-import { createWebOps } from './infrastructure/control/ops-web.mjs';
-import { createWebCommandBridge } from './infrastructure/control/web-command-bridge.mjs';
-import { createLanBridge } from './infrastructure/network/lan-bridge.mjs';
-import { createInspector } from './application/inspector.mjs';
-import { createInspectorHub } from './infrastructure/inspector/hub.mjs';
-import { databasesFor } from './infrastructure/inspector/databases.mjs';
-import { openCopy, sweepCopies } from './infrastructure/inspector/sqlite.mjs';
+import { OPS, createDeviceControl } from './contexts/devices/application/device-control.mjs';
+import { createApprovals } from './contexts/agents/application/approvals.mjs';
+import { CONTROL_STATES, createControlRegistry } from './contexts/devices/application/device-controls.mjs';
+import { startLine } from './contexts/projects/domain/version-label.mjs';
+import { createAgentControl } from './contexts/devices/application/agent-control.mjs';
+import { createDeviceReconnect } from './contexts/devices/application/device-reconnect.mjs';
+import { latestImageFirst, startControlScreen } from './contexts/devices/application/control-screen.mjs';
+import { liveReloadOf } from './contexts/source/domain/live-reload.mjs';
+import { LIVE_STATES, isUncertain } from './shared/domain/session-states.mjs';
+import { createAndroidNative } from './contexts/devices/infrastructure/android/android-native.mjs';
+import { createAndroidInput } from './contexts/devices/infrastructure/android/android-input.mjs';
+import { createTouchInjector } from './contexts/devices/infrastructure/android/touch-injector.mjs';
+import { createCdpPage } from './contexts/devices/infrastructure/web/cdp-page.mjs';
+import { createIosNative, iosKeyRefusal, withNativeGestures } from './contexts/devices/infrastructure/ios/ios-native.mjs';
+import { createSimctlOps } from './contexts/devices/infrastructure/ios/ops-simctl.mjs';
+import { createWdaManager, releaseParkedAgents } from './contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { recordAutomation } from './contexts/devices/infrastructure/device-evidence.mjs';
+import { chooseTeam, signingTeams } from './contexts/devices/infrastructure/ios/signing-team.mjs';
+import { createPortForward } from './contexts/devices/infrastructure/ios/usbmux-forward.mjs';
+import { createIosReverse } from './contexts/device-route/infrastructure/ios-reverse.mjs';
+import { startStillScreen } from './contexts/devices/infrastructure/still-screen.mjs';
+import { startMjpegStream } from './contexts/devices/infrastructure/mjpeg-stream.mjs';
+import { openDeviceStream, openNetworkPort } from './contexts/devices/infrastructure/device-network.mjs';
+import { withLoginEnv } from './contexts/toolchain/infrastructure/login-env.mjs';
+import { openDevicePort } from './contexts/devices/infrastructure/ios/ios-device-socket.mjs';
+import { createDevicectlOps } from './contexts/devices/infrastructure/ios/ops-devicectl.mjs';
+import { createMirroring } from './contexts/devices/infrastructure/ios/mirroring.mjs';
+import { createIosDevice } from './contexts/devices/infrastructure/ios/ios-device.mjs';
+import { createAndroidOps } from './contexts/devices/infrastructure/android/ops-android.mjs';
+import { createWebOps } from './contexts/devices/infrastructure/web/ops-web.mjs';
+import { createWebCommandBridge } from './contexts/devices/infrastructure/web/web-command-bridge.mjs';
+import { createLanBridge } from './contexts/device-route/infrastructure/lan-bridge.mjs';
+import { createInspector } from './contexts/observation/application/inspector.mjs';
+import { createInspectorHub } from './contexts/observation/infrastructure/inspector/hub.mjs';
+import { databasesFor } from './contexts/observation/infrastructure/inspector/databases.mjs';
+import { openCopy, sweepCopies } from './contexts/observation/infrastructure/inspector/sqlite.mjs';
 
 export const secretBridge = createSecretBridge(process.parentPort);
 const webBridge = createWebCommandBridge(process.parentPort);
@@ -365,7 +365,7 @@ const activityLog = async (sessionId, event) => {
   if (event.channel === 'activity') process.parentPort.postMessage({ event: 'device.activity', payload: { sessionId, message: event.message, ...event.detail } });
 };
 const startNote = async (id, intent) => {
-  const [project, options] = await Promise.all([projectName(intent.repositoryId), import('./application/plan-session.mjs').then(({ sessionOptions }) => sessionOptions(dataDir, { repositoryId: intent.repositoryId, sourceMode: 'local' })).catch(() => null)]);
+  const [project, options] = await Promise.all([projectName(intent.repositoryId), import('./contexts/sessions/application/plan-session.mjs').then(({ sessionOptions }) => sessionOptions(dataDir, { repositoryId: intent.repositoryId, sourceMode: 'local' })).catch(() => null)]);
   const variant = intent.variant ? options?.contract?.names?.variants?.[intent.variant] ?? intent.variant : undefined;
   return agentNote(id, `Iniciou ${startLine({ ref: intent.ref, project, variant, platform: coordinator.get(id)?.platform, device: coordinator.get(id)?.device?.name })}`, 'start');
 };
@@ -446,8 +446,8 @@ const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?
 // The window learns the core is usable again (first start or after a crash restart).
 void lock.then(error => process.parentPort.postMessage({ event: 'core.ready', payload: error ? { code: codeOf(error, 'RUNNER_IO_FAILURE') } : {} }));
 // Housekeeping runs once the core is usable and never delays a session: what was unused for 30 days can be rebuilt.
-void lock.then(error => { if (!error) setTimeout(() => import('./application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(cleanAutomatically), 60000).unref(); });
-const cleanAutomatically = () => import('./application/cache-prune.mjs').then(({ autoClean }) => autoClean({ root: dataDir }));
+void lock.then(error => { if (!error) setTimeout(() => import('./contexts/housekeeping/application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(cleanAutomatically), 60000).unref(); });
+const cleanAutomatically = () => import('./contexts/housekeeping/application/cache-prune.mjs').then(({ autoClean }) => autoClean({ root: dataDir }));
 /** A session this core still runs: a released one never gets its log writer back. */
 const isLive = sessionId => LIVE_STATES.has(coordinator.get(sessionId)?.state);
 
@@ -486,7 +486,7 @@ const installWorking = async () => installations.size > 0 || (await installer.li
 async function removeSessionRecords(sessionIds) {
   for (const id of sessionIds) if (isUncertain(coordinator.get(id) ?? {})) await coordinator.verify(id).catch(() => {});
   estimates.clear();
-  const result = await (await import('./application/cache-prune.mjs')).removeSessions({ sessionIds });
+  const result = await (await import('./contexts/housekeeping/application/cache-prune.mjs')).removeSessions({ sessionIds });
   const listed = new Set([...result.removed, ...result.kept.map(item => item.id)]);
   for (const id of sessionIds) if (!starts.has(id) && starting.delete(id) && !listed.has(id)) result.removed.push(id);
   return result;
@@ -495,7 +495,7 @@ const ESTIMATE_TTL_MS = 15000;
 const estimateCache = groups => {
   const key = JSON.stringify(groups ?? null), hit = estimates.get(key);
   if (hit && Date.now() - hit.at < ESTIMATE_TTL_MS) return hit.result;
-  const result = import('./application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ groups, dryRun: true, working: installWorking }));
+  const result = import('./contexts/housekeeping/application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ groups, dryRun: true, working: installWorking }));
   estimates.set(key, { at: Date.now(), result });
   result.catch(() => estimates.delete(key));
   return result;
@@ -536,7 +536,7 @@ const pendingStarts = new Map();
 
 /** A session identical to one in progress is not started again: the one in progress is the answer, and `existing` says so. */
 async function startSession(intent, planDigest, by = 'person') {
-  const { findIdenticalSession, intentKey } = await import('./application/plan-session.mjs');
+  const { findIdenticalSession, intentKey } = await import('./contexts/sessions/application/plan-session.mjs');
   const key = intentKey(intent);
   const pending = pendingStarts.get(key);
   if (pending) return pending.then(started => ({ ...started, existing: true }));
@@ -582,7 +582,7 @@ function launchSession(intent, planDigest) {
 async function planSessionIntent(intent, options = {}) {
   // The planner is supplied by the application layer; load it when used so
   // an independent planner change does not prevent the core from starting.
-  const { planSession } = await import('./application/plan-session.mjs');
+  const { planSession } = await import('./contexts/sessions/application/plan-session.mjs');
   if (typeof planSession !== 'function') throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
   const report = await planSession(intent, { secretBridge, ...options });
   if (!report || !['READY', 'BLOCKED', 'INCOMPLETE'].includes(report.status) ||
@@ -693,10 +693,10 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'cache.prune') {
       if (by === 'agent') actionApprovals.require(`cache_prune:${sortedKey(payload.groups)}`, payload.confirm, { op: 'cache_prune', groups: payload.groups });
-      estimates.clear(); result = await (await import('./application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: installWorking, removeRecords: removeSessionRecords }); }
+      estimates.clear(); result = await (await import('./contexts/housekeeping/application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: installWorking, removeRecords: removeSessionRecords }); }
     else if (channel === 'cache.estimate') result = await estimateCache(payload.groups);
-    else if (channel === 'files.reveal') result = { path: await (await import('./application/reveal-path.mjs')).revealablePath(payload.path) };
-    else if (channel === 'prerequisites.catalog') result = { prerequisites: await import('./application/prerequisite-catalog.mjs').then(({ prerequisiteCatalog, prerequisiteLink }) => prerequisiteCatalog.map(item => ({ ...item, installId: prerequisiteLink(item).installId }))) };
+    else if (channel === 'files.reveal') result = { path: await (await import('./contexts/projects/application/reveal-path.mjs')).revealablePath(payload.path) };
+    else if (channel === 'prerequisites.catalog') result = { prerequisites: await import('./contexts/prerequisites/application/prerequisite-catalog.mjs').then(({ prerequisiteCatalog, prerequisiteLink }) => prerequisiteCatalog.map(item => ({ ...item, installId: prerequisiteLink(item).installId }))) };
     else if (channel === 'doctor.install' && Object.hasOwn(installers, payload?.id)) {
       const { id, version } = payload, key = `${id}:${version ?? ''}`, identity = { id, ...(version ? { version } : {}) };
       if (payload.action === 'cancel') {
@@ -728,22 +728,22 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'catalog.list') result = await listRepositories(undefined, { withBroken: true });
     else if (channel === 'projects.inspect') result = await inspectRepositoryPath(payload.path, payload.ref ?? 'HEAD');
     else if (channel === 'projects.draft') result = await draftProjectContract(payload.path, { app: payload.app });
-    else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./application/plan-session.mjs')).sessionOptions(dataDir, payload); }
-    else if (channel === 'session.linkable') result = await (await import('./application/plan-session.mjs')).linkableProjects(dataDir, payload);
+    else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./contexts/sessions/application/plan-session.mjs')).sessionOptions(dataDir, payload); }
+    else if (channel === 'session.linkable') result = await (await import('./contexts/sessions/application/plan-session.mjs')).linkableProjects(dataDir, payload);
     else if (channel === 'catalog.add') { result = await addRepository(payload.path, dataDir, payload.app); process.parentPort.postMessage({ event: 'catalog.changed', payload: { repositoryId: result.id } }); }
     else if (channel === 'catalog.remove') {
       if (by === 'agent') actionApprovals.require(`remove_project:${payload.id}`, payload.confirm, { op: 'remove_project', project: await projectName(payload.id) });
       projectWatch.remove(payload.id); result = await removeRepository(payload.id);
       if (result.removed) process.parentPort.postMessage({ event: 'catalog.changed', payload: { repositoryId: payload.id } }); }
-    else if (channel === 'contract.read') { await watchProject(payload.repositoryId); result = await (await import('./application/contract-file.mjs')).readProjectContract(payload); }
+    else if (channel === 'contract.read') { await watchProject(payload.repositoryId); result = await (await import('./contexts/projects/application/contract-file.mjs')).readProjectContract(payload); }
     else if (channel === 'contract.save') {
       if (by === 'agent') actionApprovals.require(`save_contract:${payload.repositoryId}:${createHash('sha256').update(JSON.stringify(payload.contract)).digest('hex')}`, payload.confirm, { op: 'save_contract', project: await projectName(payload.repositoryId) });
-      result = await (await import('./application/contract-file.mjs')).saveProjectContract(payload);
+      result = await (await import('./contexts/projects/application/contract-file.mjs')).saveProjectContract(payload);
     }
     else if (channel === 'git.branches') {
       const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);
       await watchProject(payload.repositoryId);
-      const { findCommit, listGitRefs, resolveBranchSource } = await import('./infrastructure/git-sources.mjs');
+      const { findCommit, listGitRefs, resolveBranchSource } = await import('./contexts/source/infrastructure/git-sources.mjs');
       // The version a Branch session would run, resolved as the plan does (the remote is asked first), so the screen shows that commit and not a stale local reference.
       if (payload.resolve) {
         const { lastCommit, unpushed, offline } = await resolveBranchSource(payload.repositoryId, checkoutPath, payload.resolve, { fetch: true });
@@ -758,7 +758,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
       result = { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
     }
-    else if (channel === 'session.match') result = { running: await (await import('./application/plan-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
+    else if (channel === 'session.match') result = { running: await (await import('./contexts/sessions/application/plan-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
     else if (channel === 'install.check') result = await installer.check(payload);
     else if (channel === 'install.match') result = await installer.match(payload.intent ? { intent: payload.intent } : { path: payload.path, device: payload.device, androidUser: payload.androidUser });
     else if (channel === 'install.list') result = { operations: (await installer.list()).filter(item => !payload?.operationId || item.id === payload.operationId) };
@@ -976,7 +976,7 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (['secrets.importEnv', 'secrets.exportEnv'].includes(channel)) {
       // The variables of the version on screen, exactly as a session of that version would see them.
       const { repositoryId, stage, path: file, ...selection } = payload;
-      const { contract: document, version } = await (await import('./application/contract-file.mjs')).readProjectContract({ repositoryId, ...selection });
+      const { contract: document, version } = await (await import('./contexts/projects/application/contract-file.mjs')).readProjectContract({ repositoryId, ...selection });
       requireCondition(document, 'CONFIG_INVALID');
       const contract = withProjectFields(await loadConfigurationContract(repositoryId), document, { owns: true });
       if (channel === 'secrets.importEnv') result = await importEnvFile({ contract, stage, secretBridge, file });
@@ -990,13 +990,13 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'secrets.reveal') result = { value: await secretBridge.get(payload.scope, payload.key) ?? '' };
     else if (channel === 'update.check') {
-      const updates = await import('./application/updates.mjs');
+      const updates = await import('./contexts/updates/application/updates.mjs');
       result = await updates.checkForUpdate({ install: await updates.readInstall() });
     }
     else if (channel === 'update.status') result = updateState;
     else if (channel === 'update.prepare') {
       // Builds in the background; progress and the outcome arrive as update.progress events.
-      const updates = await import('./application/updates.mjs');
+      const updates = await import('./contexts/updates/application/updates.mjs');
       const install = await updates.readInstall(), { version } = payload;
       // The same version already being prepared keeps going: asking again changes nothing and must not read as a busy failure.
       if (updates.preparingNow(updateState, version)) return { version, status: 'started' };
@@ -1009,7 +1009,7 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'update.apply') {
       // Swaps in the background, like prepare: the outcome arrives as update.progress ('applied' or 'failed'), so no deadline can turn a slow disk into a false error.
-      const updates = await import('./application/updates.mjs');
+      const updates = await import('./contexts/updates/application/updates.mjs');
       const install = await updates.readInstall();
       const running = starts.size > 0 || (await listSessions(dataDir)).some(session => LIVE_STATES.has(session.state));
       if (by === 'agent') {

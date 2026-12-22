@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { startLiveSync } from '../../src/infrastructure/live-sync.mjs';
-import { inspectGitSource } from '../../src/infrastructure/git-sources.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
+import { inspectGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { fixture } from '../helpers.mjs';
 
 test('Live Reload segue um commit na mesma branch e para ao trocar de branch na pasta', async t => {
@@ -32,7 +32,7 @@ test('Live Reload segue um commit na mesma branch e para ao trocar de branch na 
 });
 
 test('dirtyPaths lista o que a pasta tem além do commit, sem os ignorados', async t => {
-  const { dirtyPaths } = await import('../../src/infrastructure/git-sources.mjs');
+  const { dirtyPaths } = await import('../../src/contexts/source/infrastructure/git-sources.mjs');
   const root = await fixture(t), source = path.join(root, 'source');
   await mkdir(source, { recursive: true });
   const git = await resolveBinary('git');

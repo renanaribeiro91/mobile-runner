@@ -4,9 +4,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
-import { androidAdbTargets, bootPatience, ensureTarget, listTargets } from '../../src/infrastructure/native/devices.mjs';
-import { parseAdbDevices } from '../../src/infrastructure/native/android.mjs';
-import { managedAndroidSdk } from '../../src/infrastructure/toolchains.mjs';
+import { androidAdbTargets, bootPatience, ensureTarget, listTargets } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { parseAdbDevices } from '../../src/contexts/devices/infrastructure/android/android.mjs';
+import { managedAndroidSdk } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import { readFile } from 'node:fs/promises';
-import { localHostnameOf, openDeviceStream, openNetworkPort, tunnelAddressOf } from '../../src/infrastructure/control/device-network.mjs';
+import { localHostnameOf, openDeviceStream, openNetworkPort, tunnelAddressOf } from '../../src/contexts/devices/infrastructure/device-network.mjs';
 
 const wifiPhone = async () => JSON.parse(await readFile(new URL('../fixtures/devicectl/list-devices-wifi.json', import.meta.url), 'utf8')).result.devices[0];
 const loopback = async () => ({ resolve: async () => [{ address: '127.0.0.1', family: 4 }] });

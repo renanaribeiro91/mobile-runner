@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import Ajv from 'ajv/dist/2020.js';
 import { fixture } from '../helpers.mjs';
-import { resolveConfiguration, missingRunProfileFields } from '../../src/application/configuration.mjs';
+import { resolveConfiguration, missingRunProfileFields } from '../../src/contexts/projects/application/configuration.mjs';
 
 const manifest = { id: 'example.app', stages: { qa: {} }, platforms: { web: {} }, variants: [] };
 const field = name => ({ name, sensitivity: 'secret', stages: ['qa'], platforms: ['web'], destination: { kind: 'process-env' }, consumers: ['script.js:1'], status: 'VERIFIED' });

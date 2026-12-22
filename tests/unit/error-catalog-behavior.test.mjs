@@ -5,22 +5,22 @@ import { mkdir, writeFile, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fixture } from '../helpers.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
-import { endpointFor } from '../../src/domain/network-endpoint.mjs';
-import { shareTargetPort } from '../../src/domain/share.mjs';
-import { transition } from '../../src/domain/run-session.mjs';
-import { stageGitSource } from '../../src/infrastructure/git-sources.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
-import { startLiveSync } from '../../src/infrastructure/live-sync.mjs';
-import { copySnapshot } from '../../src/infrastructure/snapshot.mjs';
-import { startShareProxy } from '../../src/infrastructure/share-proxy.mjs';
-import { reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
-import { pointAppAtDevServer } from '../../src/infrastructure/native/live-reload.mjs';
-import { androidProfile } from '../../src/infrastructure/native/devices.mjs';
-import { parseProjectContract } from '../../src/application/project-contract.mjs';
-import { readSession } from '../../src/application/session.mjs';
-import { readReceipt } from '../../src/infrastructure/artifacts/collect.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
+import { endpointFor } from '../../src/shared/domain/network-endpoint.mjs';
+import { shareTargetPort } from '../../src/contexts/device-route/domain/share.mjs';
+import { transition } from '../../src/contexts/sessions/domain/run-session.mjs';
+import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
+import { copySnapshot } from '../../src/contexts/source/infrastructure/snapshot.mjs';
+import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
+import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
+import { pointAppAtDevServer } from '../../src/contexts/source/infrastructure/live-reload.mjs';
+import { androidProfile } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
+import { readSession } from '../../src/contexts/sessions/application/session.mjs';
+import { readReceipt } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 
 // Cada linha exerce o código real que lança o erro e confere que o usuário recebe a frase própria do código.
 const cases = [

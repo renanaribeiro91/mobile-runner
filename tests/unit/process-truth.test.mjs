@@ -6,12 +6,12 @@ import { once } from 'node:events';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { readSession, stopSession, verifySession } from '../../src/application/session.mjs';
-import { removeSessions } from '../../src/application/cache-prune.mjs';
-import { probeProcesses, processesGone } from '../../src/infrastructure/process/session-processes.mjs';
-import { processIdentity } from '../../src/infrastructure/runner-lock.mjs';
-import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
-import { LIVE_STATES, TERMINAL_STATES, hasEnded, holdsCleaning, isUncertain } from '../../src/domain/session-states.mjs';
+import { readSession, stopSession, verifySession } from '../../src/contexts/sessions/application/session.mjs';
+import { removeSessions } from '../../src/contexts/housekeeping/application/cache-prune.mjs';
+import { probeProcesses, processesGone } from '../../src/contexts/sessions/infrastructure/session-processes.mjs';
+import { processIdentity } from '../../src/shared/files/runner-lock.mjs';
+import { killTree } from '../../src/shared/process/kill-tree.mjs';
+import { LIVE_STATES, TERMINAL_STATES, hasEnded, holdsCleaning, isUncertain } from '../../src/shared/domain/session-states.mjs';
 
 const owner = { pid: 4000, startedAt: 'a', guardianPid: 4001, guardianStartedAt: 'b' };
 const errno = code => Object.assign(new Error(code), { code });

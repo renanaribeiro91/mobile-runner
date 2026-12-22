@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redactValues } from '../../src/infrastructure/observation/sanitize.mjs';
+import { redactValues } from '../../src/shared/text/sanitize.mjs';
 
 test('valores conhecidos somem do texto, o mais longo primeiro, com caracteres de regex tratados como texto', () => {
   const values = ['abc.def(+)[x]', 'segredo-longo-123', 'segredo-longo'];

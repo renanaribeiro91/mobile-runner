@@ -4,8 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
-import { execFile, spawn } from '../../src/infrastructure/process/child.mjs';
-import { removeTree } from '../../src/infrastructure/raw-fs.mjs';
+import { execFile, spawn } from '../../src/shared/process/child.mjs';
+import { removeTree } from '../../src/shared/files/raw-fs.mjs';
 
 test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais nos outros sistemas', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, ['-p', '6*7']);
@@ -17,9 +17,9 @@ test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais no
 });
 
 test('todo processo filho no Windows recebe SystemRoot, COMSPEC e USERPROFILE', async () => {
-  const sources = ['src/infrastructure/deps-cache.mjs', 'src/application/project-steps.mjs', 'src/infrastructure/adapters/angular-mfe-web.mjs', 'src/infrastructure/git-sources.mjs',
-    'src/application/plan-session.mjs', 'src/application/inspect-projects.mjs', 'src/application/config-transfer.mjs', 'src/infrastructure/source-evidence.mjs',
-    'src/infrastructure/inspection/git.mjs', 'src/infrastructure/process/supervised-command.mjs'];
+  const sources = ['src/contexts/source/infrastructure/deps-cache.mjs', 'src/contexts/projects/application/project-steps.mjs', 'src/contexts/build/infrastructure/angular-mfe-web.mjs', 'src/contexts/source/infrastructure/git-sources.mjs',
+    'src/contexts/sessions/application/plan-session.mjs', 'src/contexts/projects/application/inspect-projects.mjs', 'src/contexts/projects/application/config-transfer.mjs', 'src/contexts/source/infrastructure/source-evidence.mjs',
+    'src/contexts/projects/infrastructure/inspection/git.mjs', 'src/shared/process/supervised-command.mjs'];
   for (const file of sources) assert.match(await readFile(file, 'utf8'), /windowsChildEnv\(\)/, file);
 });
 

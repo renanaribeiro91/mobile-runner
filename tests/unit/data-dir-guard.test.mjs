@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const probe = ['--input-type=module', '-e', "const { dataDir } = await import('./src/infrastructure/paths.mjs'); console.log(dataDir);"];
+const probe = ['--input-type=module', '-e', "const { dataDir } = await import('./src/shared/files/paths.mjs'); console.log(dataDir);"];
 const run = env => execFileSync(process.execPath, probe, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: os.homedir(), ...env } });
 
 test('um teste sem pasta de dados própria falha em vez de escrever na pasta do usuário', () => {

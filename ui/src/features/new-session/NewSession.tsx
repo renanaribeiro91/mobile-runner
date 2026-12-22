@@ -20,7 +20,7 @@ import { askInstall, isActive, metBy, startInstall, useInstalls, type InstallAsk
 import { watchDevices } from '../device-watch';
 import { InstallResult } from './install-result';
 import { SessionFacts } from '../sessions/SessionFacts';
-import { kindLabels } from '../../../../src/domain/version-label.mjs';
+import { kindLabels } from '../../../../src/contexts/projects/domain/version-label.mjs';
 import './new-session.css';
 
 type SourceMode = 'local' | 'ref';

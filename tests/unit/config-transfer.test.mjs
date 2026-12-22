@@ -4,9 +4,9 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/application/catalog.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { exportConfiguration, planImport, applyImport } from '../../src/application/config-transfer.mjs';
+import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { exportConfiguration, planImport, applyImport } from '../../src/contexts/projects/application/config-transfer.mjs';
 
 async function setup(t) {
   const root = await fixture(t), checkout = path.join(root, 'checkout');
@@ -87,7 +87,7 @@ test('plano corresponde por remoto e não escreve; valida aninhamento e paths de
 
 
 test('ajuste importado chega a quem acompanha os ajustes (como o limite de log do núcleo), sem reiniciar', async t => {
-  const { onSettingsChanged } = await import('../../src/infrastructure/settings.mjs');
+  const { onSettingsChanged } = await import('../../src/contexts/settings/infrastructure/settings.mjs');
   const { root } = await setup(t);
   const document = await exportConfiguration({ root });
   document.settings.remoteHostAllowlist = ['example.invalid'];

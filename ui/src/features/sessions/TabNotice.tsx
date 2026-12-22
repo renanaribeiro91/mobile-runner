@@ -1,7 +1,7 @@
 import { RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
 import { errorOf, messageFor } from '../../runner-error';
-import { INSPECTOR_TABS, inspectorProblemKind } from '../../../../src/domain/inspector-text.mjs';
+import { INSPECTOR_TABS, inspectorProblemKind } from '../../../../src/contexts/observation/domain/inspector-text.mjs';
 import { SessionNotice } from './SessionNotice';
 
 export type TabId = 'elements' | 'sources' | 'storage' | 'performance' | 'store';

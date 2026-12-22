@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { npmRuntime } from '../../src/application/doctor.mjs';
+import { npmRuntime } from '../../src/contexts/prerequisites/application/doctor.mjs';
 
 test('sem npm no PATH (app aberto pelo Dock), a verificação de rede usa o Node mais novo que o Runner instalou; sem nenhum, não inventa aviso', async t => {
   const runtimeDir = await fixture(t);

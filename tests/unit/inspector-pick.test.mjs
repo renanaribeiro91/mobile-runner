@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInspector } from '../../src/application/inspector.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 function setup({ via = 'cdp', dpr = 2, noLocation = false } = {}) {

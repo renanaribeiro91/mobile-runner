@@ -75,6 +75,6 @@ Descrição: "Ferramentas, registro npm e espaço em disco deste computador."
 
 ## 8. Mensagens compartilhadas
 
-- Todo erro mostra a frase do catálogo (`src/domain/error-messages.mjs`), nunca o código; o código fica no log da sessão e no MCP.
+- Todo erro mostra a frase do catálogo (`src/shared/domain/error-messages.mjs`), nunca o código; o código fica no log da sessão e no MCP.
 - Confirmações destrutivas usam o verbo da ação (**Parar sessão**, **Remover projeto**, **Liberar espaço**) e **Cancelar**.
 - Sucesso é uma frase curta em linha ("Projeto adicionado.", "Salvo.", "Salvo em .mobile-runner.json da branch …").

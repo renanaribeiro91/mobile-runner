@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { startHostRoute } from '../../src/infrastructure/network/host-route.mjs';
-import { interceptHosts } from '../../src/infrastructure/observation/host-intercept.mjs';
+import { startHostRoute } from '../../src/contexts/device-route/infrastructure/host-route.mjs';
+import { interceptHosts } from '../../src/contexts/observation/infrastructure/capture/host-intercept.mjs';
 
 test('a rota busca só os nomes adicionados, sem mudar método, corpo, cabeçalhos, status nem bytes', async t => {
   const upstream = http.createServer((req, res) => {

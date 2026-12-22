@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { runNativeBuild } from '../../src/infrastructure/adapters/native-build.mjs';
-import { propertyCredentialValues, sanitizeLogEvent } from '../../src/infrastructure/observation/sanitize.mjs';
+import { runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { propertyCredentialValues, sanitizeLogEvent } from '../../src/shared/text/sanitize.mjs';
 
 const LITERALS = ['zq9-usuario-literal', 'zq9-cred-literal'];
 const PROPERTIES = [

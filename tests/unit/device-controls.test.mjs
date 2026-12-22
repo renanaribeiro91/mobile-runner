@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTROL_STATES, createControlRegistry } from '../../src/application/device-controls.mjs';
+import { CONTROL_STATES, createControlRegistry } from '../../src/contexts/devices/application/device-controls.mjs';
 
 function registry() {
   const opened = [], closed = [];

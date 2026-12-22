@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { loadRepositoryManifest, loadConfigurationContract, requiredFields } from '../../src/infrastructure/config-contracts.mjs';
+import { loadRepositoryManifest, loadConfigurationContract, requiredFields } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
 
 test('manifesto de formato antigo ou ausente é recusado como manifesto inválido', async t => {
   const root = await fixture(t);

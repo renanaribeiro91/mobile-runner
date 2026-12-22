@@ -4,11 +4,11 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createWebCommandBridge } from '../../src/infrastructure/control/web-command-bridge.mjs';
+import { createWebCommandBridge } from '../../src/contexts/devices/infrastructure/web/web-command-bridge.mjs';
 import { handleWebCommand, inspectorMethod } from '../../electron/web-control.mjs';
 import vm from 'node:vm';
-import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT, agentPage, createAgentRegistry, linkFromSocket } from '../../src/infrastructure/inspector/agent-link.mjs';
-import { createInspectorHub } from '../../src/infrastructure/inspector/hub.mjs';
+import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT, agentPage, createAgentRegistry, linkFromSocket } from '../../src/contexts/observation/infrastructure/inspector/agent-link.mjs';
+import { createInspectorHub } from '../../src/contexts/observation/infrastructure/inspector/hub.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
@@ -227,7 +227,7 @@ test('filhos com texto acentuado também chegam cortados pelo tamanho em bytes, 
 });
 
 test('o inspetor não recebe o fluxo de console, rede e log da página (fica nos Logs); elementos, estilos e destaque passam', async () => {
-  const { forInspector } = await import('../../src/infrastructure/inspector/hub.mjs');
+  const { forInspector } = await import('../../src/contexts/observation/infrastructure/inspector/hub.mjs');
   for (const method of ['Network.requestWillBeSent', 'Network.loadingFinished', 'Log.entryAdded', 'Runtime.consoleAPICalled', 'Runtime.exceptionThrown', 'Audits.issueAdded']) assert.equal(forInspector(method), false, method);
   for (const method of ['DOM.childNodeInserted', 'DOM.documentUpdated', 'CSS.styleSheetAdded', 'Overlay.inspectNodeRequested', 'Page.frameNavigated', 'Runtime.executionContextCreated', 'Debugger.scriptParsed']) assert.equal(forInspector(method), true, method);
 });

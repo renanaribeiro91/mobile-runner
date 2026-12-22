@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { devtoolsPids, startAndroidObserver } from '../../src/infrastructure/observation/android-webview.mjs';
+import { devtoolsPids, startAndroidObserver } from '../../src/contexts/observation/infrastructure/capture/android-webview.mjs';
 
 const UNIX = `Num RefCount Protocol Flags Type St Inode Path
 0000: 00000002 00000000 00010000 0001 01 1234 @webview_devtools_remote_4321

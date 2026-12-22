@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mapAddressOf, originalPosition, parseSourceMap } from '../../src/domain/source-map.mjs';
-import { createOriginResolver } from '../../src/infrastructure/observation/source-origin.mjs';
+import { mapAddressOf, originalPosition, parseSourceMap } from '../../src/contexts/observation/domain/source-map.mjs';
+import { createOriginResolver } from '../../src/contexts/observation/infrastructure/capture/source-origin.mjs';
 
 // "AAAA" maps generated 1:1 to src/a.ts 1:1; "SAAS" moves 9 columns on both sides (line 1), ";AACA" is generated line 2 -> source line 2, same column as before.
 const MAP = JSON.stringify({ version: 3, sources: ['webpack:///./src/app/a.ts'], mappings: 'AAAA,SAAS;AACA' });

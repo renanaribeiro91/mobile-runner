@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { failureMessage } from '../../src/application/start-session.mjs';
+import { failureMessage } from '../../src/contexts/sessions/application/start-session.mjs';
 
 test('falhas comuns dizem o que fazer; detalhes estranhos não entram na frase', () => {
   assert.match(failureMessage({ code: 'NODE_RUNTIME_MISSING', details: { version: '26' } }), /Node que o projeto usa \(26\).*Instale o Node/);

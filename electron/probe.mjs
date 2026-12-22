@@ -1,4 +1,4 @@
-import { sanitizeLogEvent } from '../src/infrastructure/observation/sanitize.mjs';
+import { sanitizeLogEvent } from '../src/shared/text/sanitize.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 // Rendered = the page painted visible content: text a person can read and more than a handful of elements with a size on screen.

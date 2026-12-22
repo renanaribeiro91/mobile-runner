@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from './renderer.mjs';
-import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
+import { killTree } from '../../src/shared/process/kill-tree.mjs';
 import { createProjectRepo } from './project-fixture.mjs';
 
 for (const dev of [false, true]) test(`janela ${dev ? 'Vite' : 'build local'} chama doctor pelo utility process`, async () => {

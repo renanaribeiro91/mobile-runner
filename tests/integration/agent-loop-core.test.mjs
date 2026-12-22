@@ -18,9 +18,9 @@ test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
   const { callRunner, handleMessage, waitForRunner } = await import('../../src/mcp.mjs');
-  const { createSession } = await import('../../src/application/session.mjs');
-  const { createLogStore } = await import('../../src/infrastructure/observation/log-store.mjs');
-  const { observedLog } = await import('../../src/infrastructure/observation/web-events.mjs');
+  const { createSession } = await import('../../src/contexts/sessions/application/session.mjs');
+  const { createLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { observedLog } = await import('../../src/contexts/observation/infrastructure/capture/web-events.mjs');
   const session = await createSession(root);
   const id = session.state.id;
   await rm(path.join(session.root, 'session.json'), { force: true });

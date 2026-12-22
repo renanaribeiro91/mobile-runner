@@ -1,15 +1,15 @@
 // @ts-check
-import { execFile } from '../src/infrastructure/process/child.mjs';
-import { claudeProfiles } from '../src/infrastructure/claude-profiles.mjs';
+import { execFile } from '../src/shared/process/child.mjs';
+import { claudeProfiles } from '../src/contexts/agents/infrastructure/claude-profiles.mjs';
 import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences, utilityProcess } from 'electron';
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dataDir, userDataDir } from '../src/infrastructure/paths.mjs';
-import { timeouts } from '../src/domain/ipc-timeouts.mjs';
+import { dataDir, userDataDir } from '../src/shared/files/paths.mjs';
+import { timeouts } from '../src/shared/domain/ipc-timeouts.mjs';
 import { channels } from './ipc-channels.mjs';
 import { validators } from './ipc-schemas.mjs';
-import { createSecretStore } from '../src/infrastructure/secrets.mjs';
+import { createSecretStore } from '../src/contexts/settings/infrastructure/secrets.mjs';
 import { handleCoreSecrets } from './core-secrets.mjs';
 import { probeAppReady } from './probe.mjs';
 import { createWakeLock } from './wake-lock.mjs';
@@ -18,20 +18,20 @@ import { createSessionWindows } from './session-windows.mjs';
 import { handleWebCommand } from './web-control.mjs';
 import { handleLanConnect } from './lan-relay.mjs';
 import { createWebRecorder } from './web-recorder.mjs';
-import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
+import { startResolvingProxy } from '../src/contexts/device-route/infrastructure/resolving-proxy.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
 import { APP_CSP, createAppProtocolHandler } from './local-app-protocol.mjs';
-import { prerequisiteCatalog } from '../src/application/prerequisite-catalog.mjs';
+import { prerequisiteCatalog } from '../src/contexts/prerequisites/application/prerequisite-catalog.mjs';
 import { installAppMenu } from './app-menu.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from './window-state.mjs';
 import { agentInstallUrls, createAgentConnections } from './agent-connections.mjs';
 import { createCopilotoInstall } from './copiloto-install.mjs';
 import { resolveAgentTarget } from './agent-target.mjs';
 import { ANDROID_IDENTITY_COMMAND, accessUrls, androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
-import { signingTeams } from '../src/infrastructure/control/signing-team.mjs';
-import { createDeviceWatch } from '../src/infrastructure/native/device-watch.mjs';
-import { androidTool } from '../src/infrastructure/native/devices.mjs';
-import { readDeviceEvidence } from '../src/infrastructure/native/device-evidence.mjs';
+import { signingTeams } from '../src/contexts/devices/infrastructure/ios/signing-team.mjs';
+import { createDeviceWatch } from '../src/contexts/devices/infrastructure/device-watch.mjs';
+import { androidTool } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { readDeviceEvidence } from '../src/contexts/devices/infrastructure/device-evidence.mjs';
 
 // Same address as the terms link in the install dialog.
 const androidLicenseUrl = 'https://developer.android.com/studio/terms';

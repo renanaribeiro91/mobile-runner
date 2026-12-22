@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { createIosNative } from '../../src/infrastructure/control/ios-native.mjs';
-import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../../src/infrastructure/native/device-failures.mjs';
-import { controlAction, problemState } from '../../src/domain/device-states.mjs';
-import { RunnerError } from '../../src/domain/errors.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createIosNative } from '../../src/contexts/devices/infrastructure/ios/ios-native.mjs';
+import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../../src/contexts/devices/infrastructure/device-failures.mjs';
+import { controlAction, problemState } from '../../src/contexts/devices/domain/device-states.mjs';
+import { RunnerError } from '../../src/shared/domain/errors.mjs';
 
 /** Every platform the Runner drives hands the core one adapter shape; only the data of its state differs. */
 const platforms = [

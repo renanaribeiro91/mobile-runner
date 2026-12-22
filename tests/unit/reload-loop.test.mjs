@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createReloadWatch, reloadLoopCause } from '../../src/domain/reload-loop.mjs';
+import { createReloadWatch, reloadLoopCause } from '../../src/contexts/source/domain/reload-loop.mjs';
 
 test('recarga em loop é avisada uma vez por crise; uso normal e cargas espaçadas não avisam', () => {
   const watch = createReloadWatch();

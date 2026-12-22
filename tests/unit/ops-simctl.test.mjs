@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { granted } from './approval.mjs';
-import { createSimctlOps, simctlFailure, userApps } from '../../src/infrastructure/control/ops-simctl.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { allOpKeys } from '../../src/domain/device-ops.mjs';
+import { createSimctlOps, simctlFailure, userApps } from '../../src/contexts/devices/infrastructure/ios/ops-simctl.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { allOpKeys } from '../../src/contexts/devices/domain/device-ops.mjs';
 
 const listing = readFileSync(new URL('../fixtures/wda/listapps.txt', import.meta.url), 'utf8');
 // What `xcrun simctl` printed on this Mac when it refused (stderr of the real command).

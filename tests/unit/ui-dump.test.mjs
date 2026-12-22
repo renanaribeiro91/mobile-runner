@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseUiDump } from '../../src/domain/ui-dump.mjs';
+import { parseUiDump } from '../../src/contexts/devices/domain/ui-dump.mjs';
 
 const fixture = name => readFileSync(new URL(`../fixtures/uiautomator/${name}`, import.meta.url), 'utf8');
 const find = (nodes, predicate) => nodes.flatMap(node => [node, ...find(node.children, predicate)]).filter(predicate);
@@ -51,7 +51,7 @@ test('o texto que o adb imprime depois do XML não atrapalha', () => {
 });
 
 test('o teclado do Android vira um nó com o lugar que o sistema diz, só enquanto está visível', async () => {
-  const { keyboardNode } = await import('../../src/domain/ui-dump.mjs');
+  const { keyboardNode } = await import('../../src/contexts/devices/domain/ui-dump.mjs');
   const shown = '        InsetsSource id=3 type=ime frame=[0,1517][1080,2400] visibleFrame=[0,1517][1080,2400] visible=true flags= insetsRoundedCornerFrame=false\n';
   assert.deepEqual(keyboardNode(shown).rect, { x: 0, y: 1517, w: 1080, h: 883 });
   assert.equal(keyboardNode(shown).role, 'keyboard');

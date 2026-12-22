@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAdbDevices } from '../../src/infrastructure/native/android.mjs';
+import { parseAdbDevices } from '../../src/contexts/devices/infrastructure/android/android.mjs';
 
 test('native device presence is distinct from authorization/attachment', () => {
   const devices = parseAdbDevices('List of devices attached\nemulator-5554 device\nphone unauthorized\nother offline\n');

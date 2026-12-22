@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { refreshToolSearchDirs, registryPathDirs, toolSearchDirs, windowsToolDirs } from '../../src/infrastructure/toolchains.mjs';
+import { refreshToolSearchDirs, registryPathDirs, toolSearchDirs, windowsToolDirs } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 test('Windows: as pastas padrão de Git, Node, Java e platform-tools entram na busca; fora do Windows nada muda', () => {
   const env = { ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' };

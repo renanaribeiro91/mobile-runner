@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw, X } from 'lucide-react';
 import { messageFor } from '../../runner-error';
-import { LIVE_STATES } from '../../../../src/domain/session-states.mjs';
+import { LIVE_STATES } from '../../../../src/shared/domain/session-states.mjs';
 import './updates.css';
 
 export type UpdateStep = 'download' | 'dependencies' | 'build' | 'ready';

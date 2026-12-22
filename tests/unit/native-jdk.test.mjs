@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { androidJavaMajor, javaMajorForAgp, requiredJavaMajor } from '../../src/infrastructure/adapters/native-build.mjs';
+import { androidJavaMajor, javaMajorForAgp, requiredJavaMajor } from '../../src/contexts/build/infrastructure/native-build.mjs';
 
 test('AGP version maps to the Java major Appflow documents', () => {
   const table = { '4.2.2': 8, '6.9.1': 8, '7.0.0': 11, '7.4.2': 11, '8.0.0': 17, '8.7.1': 17, '8.7.2': 21, '8.9.0': 21, '9.0.0': 21, '8.5.0-rc01': 17, '': 21, nope: 21 };

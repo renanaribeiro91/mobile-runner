@@ -9,8 +9,8 @@ import { promisify } from 'node:util';
 import { chmod, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { installNodeRuntime } from '../../src/infrastructure/node-runtime.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { installNodeRuntime } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('informa progresso limitado durante instalação local', async t => {
   const root = await fixture(t), version = process.versions.node;

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { fixture } from '../helpers.mjs';
-import { clearStaleAvdLock } from '../../src/infrastructure/native/devices.mjs';
+import { clearStaleAvdLock } from '../../src/contexts/devices/infrastructure/devices.mjs';
 
 async function avdWithLock(t, pid) {
   const avdHome = path.join(await fixture(t), 'avd');

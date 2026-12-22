@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { androidLine, appleLine, startNativeLog } from '../../src/infrastructure/observation/native-log.mjs';
-import { observedLog } from '../../src/infrastructure/observation/web-events.mjs';
+import { androidLine, appleLine, startNativeLog } from '../../src/contexts/observation/infrastructure/capture/native-log.mjs';
+import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
 
 test('linha do logcat (-v epoch) vira hora, nível e texto', () => {
   assert.deepEqual(androidLine('1733306401.123  4321  4321 E AndroidRuntime: FATAL EXCEPTION: main'), { ts: '2024-12-04T10:00:01.123Z', level: 'error', text: 'AndroidRuntime: FATAL EXCEPTION: main' });

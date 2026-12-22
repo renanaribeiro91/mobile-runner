@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { claudeProfiles, profileEnv, recordClaudeProfile } from '../../src/infrastructure/claude-profiles.mjs';
+import { claudeProfiles, profileEnv, recordClaudeProfile } from '../../src/contexts/agents/infrastructure/claude-profiles.mjs';
 
 test('perfis do Claude: o padrão sempre, mais os que se ligaram ao Runner, sem repetir nem guardar o que não existe', async t => {
   const root = await fixture(t), work = path.join(root, 'perfil-trabalho');

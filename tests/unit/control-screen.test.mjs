@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { latestImageFirst, startControlScreen } from '../../src/application/control-screen.mjs';
+import { latestImageFirst, startControlScreen } from '../../src/contexts/devices/application/control-screen.mjs';
 
 const pending = reason => Object.assign(new Error(), { code: 'WDA_UNAVAILABLE', details: { pending: true, reason } });
 const flush = () => new Promise(resolve => setImmediate(resolve));

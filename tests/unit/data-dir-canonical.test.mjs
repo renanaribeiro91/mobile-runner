@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, symlink, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { canonicalPath } from '../../src/infrastructure/paths.mjs';
+import { canonicalPath } from '../../src/shared/files/paths.mjs';
 
 test('pasta de dados sob link simbólico vira caminho canônico, mesmo antes de existir', async () => {
   const base = await mkdtemp(path.join(os.tmpdir(), 'mr-canon-'));

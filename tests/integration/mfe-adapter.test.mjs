@@ -7,9 +7,9 @@ import net from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from '../helpers.mjs';
-import { reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
-import { startAngularMfeWeb } from '../../src/infrastructure/adapters/angular-mfe-web.mjs';
-import { createLogStore } from '../../src/infrastructure/observation/log-store.mjs';
+import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
+import { startAngularMfeWeb } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 
 const fakeAngular = `
 const fs = require('node:fs');
@@ -367,7 +367,7 @@ test('outputPath com dot-segments é recusado antes de iniciar o processo', asyn
 test('guardian cleans its Angular process tree when the supervising process crashes', async t => {
   const args = await setup(t, { mode: 'TREE' });
   const supervisorFile = path.join(args.sessionRoot, 'supervisor.mjs');
-  const adapterUrl = new URL('../../src/infrastructure/adapters/angular-mfe-web.mjs', import.meta.url).href;
+  const adapterUrl = new URL('../../src/contexts/build/infrastructure/angular-mfe-web.mjs', import.meta.url).href;
   await writeFile(supervisorFile, `import { writeFile } from 'node:fs/promises';
 import { startAngularMfeWeb } from ${JSON.stringify(adapterUrl)};
 const process = await startAngularMfeWeb(${JSON.stringify(args)});

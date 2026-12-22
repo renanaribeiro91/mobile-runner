@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile, symlink, link, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { copySnapshot, fingerprint, snapshotInventory } from '../../src/infrastructure/snapshot.mjs';
-import { ownedPath } from '../../src/infrastructure/security/paths.mjs';
-import { createSession, transition, readSession, cleanupSession, stopSession } from '../../src/application/session.mjs';
+import { copySnapshot, fingerprint, snapshotInventory } from '../../src/contexts/source/infrastructure/snapshot.mjs';
+import { ownedPath } from '../../src/shared/files/owned-paths.mjs';
+import { createSession, transition, readSession, cleanupSession, stopSession } from '../../src/contexts/sessions/application/session.mjs';
 
 for (const cow of [false, true]) test(`snapshot copy cow=${cow}: independent bytes, ignored files, rebased internal links`, async t => {
   const base = await fixture(t); const source = path.join(base, 'source'); const sessionRoot = path.join(base, 'session');

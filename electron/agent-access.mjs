@@ -1,9 +1,9 @@
-import { execFile } from '../src/infrastructure/process/child.mjs';
+import { execFile } from '../src/shared/process/child.mjs';
 import { access as fileAccess, readFile } from 'node:fs/promises';
 import os from 'node:os';
-import { androidTool, iphoneReachable } from '../src/infrastructure/native/devices.mjs';
-import { parseAdbLine } from '../src/infrastructure/native/android.mjs';
-import { devicePaths } from '../src/domain/device-paths.mjs';
+import { androidTool, iphoneReachable } from '../src/contexts/devices/infrastructure/devices.mjs';
+import { parseAdbLine } from '../src/contexts/devices/infrastructure/android/android.mjs';
+import { devicePaths } from '../src/shared/domain/device-paths.mjs';
 
 /** Links the access items offer; the window opens only addresses it knows. */
 export const accessUrls = Object.freeze({ usbRules: 'https://developer.android.com/studio/run/device' });
@@ -184,7 +184,7 @@ export function macItems({ tools, xcode, signingTeam, screenRecording, mirroring
  * grouped by where it is allowed: this computer (named by its system) and each connected phone by its own name.
  * Phone items are per connected phone and come from what the phone or the tools report; what cannot be read is a step to check on the phone.
  * With a `watch` subscribed (the Agents tab is open) the phones come from its shared snapshot, so a status read spawns nothing for them.
- * @param {{ platform?: NodeJS.Platform, exec?: typeof run, adb?: () => Promise<string | null>, watch?: ReturnType<typeof import('../src/infrastructure/native/device-watch.mjs').createDeviceWatch>,
+ * @param {{ platform?: NodeJS.Platform, exec?: typeof run, adb?: () => Promise<string | null>, watch?: ReturnType<typeof import('../src/contexts/devices/infrastructure/device-watch.mjs').createDeviceWatch>,
  *   evidence?: () => Promise<Record<string, { automation: 'ok' | 'missing', at: number }>>, signingTeam?: () => Promise<boolean | undefined>, screenRecording?: () => boolean | undefined, mirroringApp?: () => Promise<boolean>, openSettings?: (url: string) => unknown, computerTtlMs?: number, now?: () => number }} [deps]
  */
 export function createAgentAccess({ platform = process.platform, exec = run, adb = () => androidTool('adb').catch(() => null), watch, evidence = async () => ({}), signingTeam = async () => undefined, screenRecording = () => undefined, mirroringApp = () => fileAccess(MIRRORING_APP).then(() => true, () => false), openSettings = () => {}, computerTtlMs = 60_000, now = Date.now } = {}) {

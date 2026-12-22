@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isStageName, suggestStages } from '../../src/domain/stage.mjs';
+import { isStageName, suggestStages } from '../../src/shared/domain/stage.mjs';
 
 test('ambiente é do projeto: qualquer nome no formato, exceto os reservados', () => {
   for (const name of ['dev', 'dsv', 'staging', 'product', 'qa-2', 'hml']) assert.equal(isStageName(name), true, name);

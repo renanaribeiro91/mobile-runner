@@ -1,12 +1,12 @@
 // @ts-check
-import { execFile } from '../src/infrastructure/process/child.mjs';
+import { execFile } from '../src/shared/process/child.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { GUI_PATH_DIRS } from '../src/infrastructure/adapters/angular-mfe-web.mjs';
-import { RunnerError } from '../src/domain/errors.mjs';
-import { resolveBinary, spawnTarget } from '../src/infrastructure/process/resolve-binary.mjs';
-import { profileEnv } from '../src/infrastructure/claude-profiles.mjs';
+import { GUI_PATH_DIRS } from '../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { RunnerError } from '../src/shared/domain/errors.mjs';
+import { resolveBinary, spawnTarget } from '../src/shared/process/resolve-binary.mjs';
+import { profileEnv } from '../src/contexts/agents/infrastructure/claude-profiles.mjs';
 
 const exec = promisify(execFile);
 const NAME = 'mobile-runner';

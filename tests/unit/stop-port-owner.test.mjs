@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stopPortOwner } from '../../src/application/port-conflict.mjs';
+import { stopPortOwner } from '../../src/contexts/sessions/application/port-conflict.mjs';
 
 test('stopPortOwner sends SIGTERM only while the pid still owns the port', async () => {
   const kills = [];

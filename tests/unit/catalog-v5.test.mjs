@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy, forSourceMode } from '../../src/application/catalog.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy, forSourceMode } from '../../src/contexts/projects/application/catalog.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { fixture } from '../helpers.mjs';
 
 async function appCheckout(root, name) {
@@ -194,7 +194,7 @@ test('cadastro: app sem alvos serve/build dá PROJECT_WEB_UNSUPPORTED e bun dá 
 });
 
 test('entrada do catálogo que esta versão não lê é deixada de fora e o resto do catálogo segue', async t => {
-  const { listRepositories } = await import('../../src/application/catalog.mjs');
+  const { listRepositories } = await import('../../src/contexts/projects/application/catalog.mjs');
   const { writeFile } = await import('node:fs/promises');
   const root = await fixture(t);
   await writeFile(path.join(root, 'catalog.json'), JSON.stringify({ schemaVersion: 1, repositories: [

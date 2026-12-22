@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir } from '../src/infrastructure/paths.mjs';
+import { dataDir } from '../src/shared/files/paths.mjs';
 import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export async function fixture(t) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAgentControl } from '../../src/application/agent-control.mjs';
-import { agentChannels } from '../../src/infrastructure/agent-socket.mjs';
+import { createAgentControl } from '../../src/contexts/devices/application/agent-control.mjs';
+import { agentChannels } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { agentValidators, controlValidators, validators } from '../../electron/ipc-schemas.mjs';
 
 const setup = ({ idle = async () => {} } = {}) => {

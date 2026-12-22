@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iosDeviceFailure } from '../../src/infrastructure/native/device-failures.mjs';
+import { iosDeviceFailure } from '../../src/contexts/devices/infrastructure/device-failures.mjs';
 
 const code = (text, fallback = 'APP_INSTALL_FAILED') => iosDeviceFailure({ stderr: text }, fallback).code;
 

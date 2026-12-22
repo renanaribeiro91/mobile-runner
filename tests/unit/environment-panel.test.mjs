@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEVICE_OPS, opKey, allOpKeys } from '../../src/domain/device-ops.mjs';
-import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS } from '../../src/domain/environment-panel.mjs';
+import { DEVICE_OPS, opKey, allOpKeys } from '../../src/contexts/devices/domain/device-ops.mjs';
+import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS } from '../../src/contexts/devices/domain/environment-panel.mjs';
 import { tools } from '../../src/mcp.mjs';
 
 const uiOps = [...ENVIRONMENT_PANEL.flatMap(group => group.rows.flatMap(row => row.controls)), ...Object.values(ENVIRONMENT_FIELDS)].flatMap(control => control.ops.map(item => ({ ...item, control })));

@@ -1,4 +1,4 @@
-import { clock, parseHttp, plain, tidy } from '../../../../src/domain/session-report.mjs';
+import { clock, parseHttp, plain, tidy } from '../../../../src/contexts/observation/domain/session-report.mjs';
 import type { LogDetail } from './ValueTree';
 
 export type LogEvent = { id?: string; sessionId: string; ts: string; channel: string; severity: string; message: string; code?: string; detail?: LogDetail; lines?: string[]; count?: number; source?: string };

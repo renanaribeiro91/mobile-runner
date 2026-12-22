@@ -9,14 +9,14 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { processIdentity } from '../../src/infrastructure/runner-lock.mjs';
-import { killTree } from '../../src/infrastructure/process/kill-tree.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { processIdentity } from '../../src/shared/files/runner-lock.mjs';
+import { killTree } from '../../src/shared/process/kill-tree.mjs';
 
 const serverUrl = new URL('../../src/server.mjs', import.meta.url).href;
-const coordinatorUrl = new URL('../../src/application/start-session.mjs', import.meta.url).href;
-const digestUrl = new URL('../../src/domain/plan-digest.mjs', import.meta.url).href;
-const portsUrl = new URL('../../src/infrastructure/ports.mjs', import.meta.url).href;
+const coordinatorUrl = new URL('../../src/contexts/sessions/application/start-session.mjs', import.meta.url).href;
+const digestUrl = new URL('../../src/contexts/sessions/domain/plan-digest.mjs', import.meta.url).href;
+const portsUrl = new URL('../../src/shared/process/ports.mjs', import.meta.url).href;
 const checkout = fileURLToPath(new URL('../..', import.meta.url));
 
 const guardianFixtureCli = `

@@ -1,8 +1,8 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import http from 'node:http';
 import { handleMessage } from '../../src/mcp.mjs';
-import { createInspector } from '../../src/application/inspector.mjs';
-import { createWebOps } from '../../src/infrastructure/control/ops-web.mjs';
+import { createInspector } from '../../src/contexts/observation/application/inspector.mjs';
+import { createWebOps } from '../../src/contexts/devices/infrastructure/web/ops-web.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 

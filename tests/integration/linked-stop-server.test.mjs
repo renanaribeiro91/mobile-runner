@@ -18,7 +18,7 @@ test('session.stop leva junto só o provedor pedido, e recusa o que outro app vi
   port.postMessage = message => port.emit('response', message);
   process.parentPort = port;
   const ready = once(port, 'response');
-  const { startControl } = await import('../../src/infrastructure/observation/control.mjs');
+  const { startControl } = await import('../../src/contexts/observation/infrastructure/logs/control.mjs');
   await import('../../src/server.mjs');
   assert.equal((await ready)[0].event, 'core.ready');
   let next = 1;

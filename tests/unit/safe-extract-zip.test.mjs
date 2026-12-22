@@ -5,8 +5,8 @@ import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
-import { extractArchive } from '../../src/infrastructure/process/safe-extract.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { extractArchive } from '../../src/shared/process/safe-extract.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const run = promisify(execFile);
 const zip = process.platform === 'win32' ? null : await resolveBinary('zip').catch(() => null);

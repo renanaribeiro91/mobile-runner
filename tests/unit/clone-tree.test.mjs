@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, symlink, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { cloneTree } from '../../src/infrastructure/clone-tree.mjs';
+import { cloneTree } from '../../src/contexts/source/infrastructure/clone-tree.mjs';
 
 test('a cópia da árvore é privada: escrever nela não muda a origem, e os links seguem links', async t => {
   const root = await fixture(t), source = path.join(root, 'src'), destination = path.join(root, 'dst');

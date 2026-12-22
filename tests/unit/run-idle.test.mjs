@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { runIdle } from '../../src/infrastructure/process/run-idle.mjs';
-import { createWorkingCopy } from '../../src/infrastructure/working-copy.mjs';
+import { runIdle } from '../../src/shared/process/run-idle.mjs';
+import { createWorkingCopy } from '../../src/contexts/source/infrastructure/working-copy.mjs';
 
 const writing = "let n = 0; const t = setInterval(() => { process.stderr.write('Receiving objects ' + n + '%\\n'); if (++n === 8) { clearInterval(t); console.log('ok'); } }, 100);";
 

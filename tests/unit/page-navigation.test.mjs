@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { navigatePage, readPage } from '../../src/application/page-navigation.mjs';
-import { observeScript } from '../../src/infrastructure/observation/page-bootstrap.mjs';
+import { navigatePage, readPage } from '../../src/contexts/devices/application/page-navigation.mjs';
+import { observeScript } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
 
 const cdp = (entries, currentIndex, sent = []) => async (method, params) => { sent.push([method, params]); if (method === 'Page.getNavigationHistory') return { currentIndex, entries }; return {}; };
 /** A protocol without the history list (the iPhone's): only the page itself can say where it is. */

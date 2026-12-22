@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
-import { inspectPackageLayout } from '../../src/infrastructure/inspection/package-layout.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
+import { inspectPackageLayout } from '../../src/contexts/projects/infrastructure/inspection/package-layout.mjs';
 
 async function repository(t) {
   const root = await fixture(t);

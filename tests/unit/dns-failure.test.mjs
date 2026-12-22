@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dnsFailureWarning } from '../../src/infrastructure/observation/dns-failure.mjs';
+import { dnsFailureWarning } from '../../src/contexts/device-route/infrastructure/dns-failure.mjs';
 
 const failed = errorText => ({ kind: 'http', failed: true, url: 'https://carrinho.exemplo.com.br/5.2.1/remoteEntry.js', errorText });
 
@@ -18,7 +18,7 @@ test('outras falhas e respostas boas não geram aviso', async () => {
   assert.equal(await dnsFailureWarning({ kind: 'http', status: 200, url: 'https://a.com/' }, async () => '1.1.1.1'), null);
 });
 
-import { networkValidated } from '../../src/infrastructure/native/devices.mjs';
+import { networkValidated } from '../../src/contexts/devices/infrastructure/devices.mjs';
 test('rede do emulador: validada só quando as capacidades da rede padrão trazem VALIDATED', () => {
   const base = 'NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE}\n  nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED';
   assert.equal(networkValidated(`${base}&NOT_VPN ]}`), false);

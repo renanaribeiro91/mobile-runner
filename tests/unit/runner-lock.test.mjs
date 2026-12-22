@@ -6,7 +6,7 @@ import { readFile, stat, symlink, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fixture } from '../helpers.mjs';
-import { acquireRunnerLock, processIdentity } from '../../src/infrastructure/runner-lock.mjs';
+import { acquireRunnerLock, processIdentity } from '../../src/shared/files/runner-lock.mjs';
 
 test('disputa simultânea deixa apenas um dono, release é idempotente', async t => {
   const root = await fixture(t);
@@ -72,7 +72,7 @@ test('lock malformado e symlink não são removidos por recuperação', async t 
 
 test('outro processo segura lock e SIGKILL deixa órfão recuperável', { timeout: 15000 }, async t => {
   const root = await fixture(t);
-  const module = pathToFileURL(fileURLToPath(new URL('../../src/infrastructure/runner-lock.mjs', import.meta.url))).href;
+  const module = pathToFileURL(fileURLToPath(new URL('../../src/shared/files/runner-lock.mjs', import.meta.url))).href;
   const child = spawn(process.execPath, ['--input-type=module', '-e',
     `const { acquireRunnerLock } = await import(process.argv[2]);
      await acquireRunnerLock(process.argv[1]);
@@ -99,7 +99,7 @@ test('outro processo segura lock e SIGKILL deixa órfão recuperável', { timeou
 test('quatro processos disputam órfão e apenas um adquire', { timeout: 15000 }, async t => {
   const root = await fixture(t);
   await writeFile(path.join(root, 'runner.lock'), JSON.stringify({ pid: process.pid, startedAt: 'antigo' }));
-  const module = new URL('../../src/infrastructure/runner-lock.mjs', import.meta.url).href;
+  const module = new URL('../../src/shared/files/runner-lock.mjs', import.meta.url).href;
   const script = `const { acquireRunnerLock } = await import(process.argv[2]);
     process.stdin.once('data', async () => {
       try { await acquireRunnerLock(process.argv[1]); process.stdout.write('ACQUIRED\\n'); setInterval(() => {}, 1000); }

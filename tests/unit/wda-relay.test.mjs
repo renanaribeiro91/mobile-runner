@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { patchWebServer, RELAY_VERSION, relaySource } from '../../src/infrastructure/control/wda-relay.mjs';
-import { createWdaManager } from '../../src/infrastructure/control/wda-manager.mjs';
+import { patchWebServer, RELAY_VERSION, relaySource } from '../../src/contexts/device-route/infrastructure/wda-relay.mjs';
+import { createWdaManager } from '../../src/contexts/devices/infrastructure/ios/wda-manager.mjs';
 
 const WEB_SERVER = '@implementation FBWebServer\n- (void)startServing\n{\n  [self initScreenshotsBroadcaster];\n}\n@end\n';
 

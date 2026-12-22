@@ -1,9 +1,9 @@
 // The browser window the Runner opens for a Web session. It records what the app prints and requests for as long as it
 // is open, so Console and Rede show what the person did, not only what loaded. The collector is shared with the Android
-// and iOS transports (src/infrastructure/observation/cdp-collector.mjs); the core stores what it sends.
-import { createCollector } from '../src/infrastructure/observation/cdp-collector.mjs';
-import { startResolvingProxy } from '../src/infrastructure/network/resolving-proxy.mjs';
-import { reduxHookScript } from '../src/infrastructure/inspector/redux-hook.mjs';
+// and iOS transports (src/contexts/observation/infrastructure/capture/cdp-collector.mjs); the core stores what it sends.
+import { createCollector } from '../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
+import { startResolvingProxy } from '../src/contexts/device-route/infrastructure/resolving-proxy.mjs';
+import { reduxHookScript } from '../src/contexts/observation/infrastructure/inspector/redux-hook.mjs';
 
 /** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
 const HOOK_WAIT_MS = 3000;

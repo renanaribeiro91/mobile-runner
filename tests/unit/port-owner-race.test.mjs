@@ -5,9 +5,9 @@ import { access, mkdir, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { reserveLoopbackPort } from '../../src/infrastructure/ports.mjs';
-import { RunnerError } from '../../src/domain/errors.mjs';
-import { startAngularMfeWeb } from '../../src/infrastructure/adapters/angular-mfe-web.mjs';
+import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
+import { RunnerError } from '../../src/shared/domain/errors.mjs';
+import { startAngularMfeWeb } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
 
 // A server of the previous session still answers on the port while it closes; the next session's own
 // server only binds once the port is free. The first owner check sees the foreign process.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 import { scanSource, thrownCodes } from './error-catalog-scan.mjs';
 import { usesCode, usesName } from './forbidden-names.mjs';
 
@@ -54,7 +54,7 @@ async function productionSource() {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const name = path.join(directory, entry.name);
       if (entry.isDirectory()) await walk(name);
-      else if (/\.(mjs|cjs|js)$/.test(entry.name) && !/\.test\.(mjs|cjs|js)$/.test(entry.name) && name !== path.join(root, 'src/domain/error-messages.mjs')) files.push(name);
+      else if (/\.(mjs|cjs|js)$/.test(entry.name) && !/\.test\.(mjs|cjs|js)$/.test(entry.name) && name !== path.join(root, 'src/shared/domain/error-messages.mjs')) files.push(name);
     }
   };
   await walk(path.join(root, 'src'));
@@ -70,7 +70,7 @@ test('todo código lançado tem frase no catálogo (linha de base só diminui)',
   const thrown = await thrownCodes(root);
   const withoutPhrase = [...thrown.keys()].filter((code) => !Object.hasOwn(errorMessages, code)).sort();
   assert.deepEqual(withoutPhrase, [...BASELINE_WITHOUT_PHRASE].sort(),
-    'Código lançado sem frase em src/domain/error-messages.mjs (ou frase nova ainda listada na linha de base).');
+    'Código lançado sem frase em src/shared/domain/error-messages.mjs (ou frase nova ainda listada na linha de base).');
 });
 
 test('toda frase do catálogo tem quem a lance; códigos indiretos existem no código', async () => {
@@ -98,7 +98,7 @@ test('scanner considera valores de erro, não comentários, condições ou chama
   const result = scanSource(source, 'src/example.mjs');
   assert.deepEqual([...result.thrown].sort(), ['FIRST_ERROR', 'SECOND_ERROR', 'THIRD_ERROR']);
   assert.ok(!result.literals.has('COMMENT_FAKE'));
-  assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/infrastructure/process/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
+  assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/shared/process/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
   assert.throws(() => scanSource('new RunnerError(', 'broken.mjs'), /Não foi possível analisar/);
 });
 

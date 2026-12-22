@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadOf, programOf, stepActivity } from '../../src/infrastructure/process/step-activity.mjs';
-import { runStep } from '../../src/infrastructure/adapters/native-build.mjs';
+import { downloadOf, programOf, stepActivity } from '../../src/contexts/observation/infrastructure/logs/step-activity.mjs';
+import { runStep } from '../../src/contexts/build/infrastructure/native-build.mjs';
 
 const MB = 1024 ** 2;
 const curl = '/usr/bin/curl -f -L -o /tmp/d1/file.zip https://cdn.example.com/sdk/release/2.1/VideoSDK-2.1.zip?token=segredo --retry 2';

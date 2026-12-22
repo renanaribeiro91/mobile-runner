@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { androidSource, iphoneSource, simulatorSource } from '../../src/infrastructure/inspector/sql-source.mjs';
+import { androidSource, iphoneSource, simulatorSource } from '../../src/contexts/observation/infrastructure/inspector/sql-source.mjs';
 
 const refused = stderr => Object.assign(new Error('failed'), { stderr });
 

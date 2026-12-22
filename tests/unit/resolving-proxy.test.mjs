@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { resolveHost, startResolvingProxy } from '../../src/infrastructure/network/resolving-proxy.mjs';
+import { resolveHost, startResolvingProxy } from '../../src/contexts/device-route/infrastructure/resolving-proxy.mjs';
 
 const notFound = () => Promise.reject(Object.assign(new Error('x'), { code: 'ENOTFOUND' }));
 

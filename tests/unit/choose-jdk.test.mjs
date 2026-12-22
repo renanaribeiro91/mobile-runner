@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { chooseJdk, forgetJdkChoices } from '../../src/infrastructure/adapters/native-build.mjs';
-import { javaBinary } from '../../src/infrastructure/toolchains.mjs';
+import { chooseJdk, forgetJdkChoices } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { javaBinary } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 test('o JDK escolhido vale para a digestão e para o build da mesma sessão, até o Runner instalar um', async t => {
   const root = await fixture(t);
@@ -39,7 +39,7 @@ test('o JDK escolhido depende do Java que o projeto pede; um JDK de reserva é p
 });
 
 test('o digest e o build usam o mesmo SDK: ANDROID_HOME velho que não existe não separa os dois', async t => {
-  const { androidToolchain, nativeEnv } = await import('../../src/infrastructure/adapters/native-build.mjs');
+  const { androidToolchain, nativeEnv } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
   const root = await fixture(t), real = path.join(root, 'sdk');
   await mkdir(path.join(real, 'platforms/android-36'), { recursive: true });
   const jdk = path.join(root, 'jdk');
@@ -52,7 +52,7 @@ test('o digest e o build usam o mesmo SDK: ANDROID_HOME velho que não existe n�
 });
 
 test('macOS: java_home que devolve outro JDK por não ter o pedido não vale; só o home com a versão certa', async t => {
-  const { installedJdk } = await import('../../src/infrastructure/adapters/native-build.mjs');
+  const { installedJdk } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
   const root = await fixture(t);
   const jdk21 = path.join(root, 'jdk21'), jdk11 = path.join(root, 'jdk11');
   for (const [dir, version] of [[jdk21, '21.0.2'], [jdk11, '11.0.22']]) { await mkdir(dir, { recursive: true }); await writeFile(path.join(dir, 'release'), `JAVA_VERSION="${version}"\n`); }

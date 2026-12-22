@@ -4,8 +4,8 @@ import net from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeXml, encodeXml } from '../../src/infrastructure/observation/plist.mjs';
-import { openDeviceSocket } from '../../src/infrastructure/observation/ios-device-socket.mjs';
+import { decodeXml, encodeXml } from '../../src/shared/text/plist.mjs';
+import { openDeviceSocket } from '../../src/contexts/devices/infrastructure/ios/ios-device-socket.mjs';
 
 const UDID = '00008101-001650DC0E00801E';
 const ntohs = value => ((value & 255) << 8) | (value >> 8);

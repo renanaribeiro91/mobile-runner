@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
-import { startShareProxy } from '../../src/infrastructure/share-proxy.mjs';
-import { injectObserver, observeScript, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../src/infrastructure/observation/page-bootstrap.mjs';
-import { observedLog } from '../../src/infrastructure/observation/web-events.mjs';
+import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
+import { injectObserver, observeScript, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
+import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
 
 const page = '<!doctype html><html><head><title>app</title></head><body>oi</body></html>';
 

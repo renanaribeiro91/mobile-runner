@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-evidence-')));
 process.env.MR_DATA_DIR = root;
-const { createEvidence, evidencePayloads } = await import('../../src/application/evidence.mjs');
+const { createEvidence, evidencePayloads } = await import('../../src/contexts/observation/application/evidence.mjs');
 
 const sessionId = '12345678-1234-1234-1234-123456789abc';
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(40, 1)]);

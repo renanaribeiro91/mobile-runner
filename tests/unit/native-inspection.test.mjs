@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { androidFacts, androidTasks, capacitorConfigFacts, capacitorPackageFacts, iosFacts } from '../../src/infrastructure/inspection/native.mjs';
+import { androidFacts, androidTasks, capacitorConfigFacts, capacitorPackageFacts, iosFacts } from '../../src/contexts/projects/infrastructure/inspection/native.mjs';
 
 test('capacitor.config json e ts: só valores literais, sem executar o arquivo', () => {
   assert.deepEqual(capacitorConfigFacts('{"appId":"com.acme.app","appName":"Acme","webDir":"www"}', 'capacitor.config.json'),

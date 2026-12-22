@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { parseArguments, sourceRoots } from '../../src/cli.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('CLI reconhece comandos de catálogo e rejeita opções de outro comando', () => {
   assert.equal(parseArguments(['repos', 'list', '--json']).command, 'repos.list');
@@ -78,7 +78,7 @@ test('CLI lista catálogo vazio no diretório de dados selecionado', async t => 
   assert.equal(result.items[0].code, 'ADAPTER_NOT_INSTALLED');
   assert.equal(result.planDigest, null);
   const direct = await promisify(execFile)(process.execPath, ['--input-type=module', '-e',
-    "import {planSession} from './src/application/plan-session.mjs';console.log(JSON.stringify(await planSession({repositoryId:'local.example-app-000000000000',stage:'dsv',platform:'web',variant:'',sourceMode:'ref'})))"],
+    "import {planSession} from './src/contexts/sessions/application/plan-session.mjs';console.log(JSON.stringify(await planSession({repositoryId:'local.example-app-000000000000',stage:'dsv',platform:'web',variant:'',sourceMode:'ref'})))"],
   { env: { ...process.env, MR_DATA_DIR: root } });
   // Same plan through CLI and core; per-check timings are measurements, not part of the result.
   const { timings: _directTimings, ...directPlan } = JSON.parse(direct.stdout);

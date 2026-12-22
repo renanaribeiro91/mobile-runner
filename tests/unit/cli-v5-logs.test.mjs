@@ -7,7 +7,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
 import { parseArguments } from '../../src/cli.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 async function v5Session(t) {
   const root = await fixture(t), id = randomUUID(), session = path.join(root, 'sessions', id);

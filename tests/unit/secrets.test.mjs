@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createSecretStore, resolveCliSecrets, cliSecretStatus } from '../../src/infrastructure/secrets.mjs';
+import { createSecretStore, resolveCliSecrets, cliSecretStatus } from '../../src/contexts/settings/infrastructure/secrets.mjs';
 
 test('segredos CLI são isolados por repositório e stage, status não retorna valores', async t => {
   await fixture(t);
@@ -114,7 +114,7 @@ test('macOS: Keychain indisponível falha com código próprio', async t => {
 });
 
 test('o cofre não depende do nome do app: chave do Keychain com nome fixo e dados do Electron dentro da pasta de dados', async () => {
-  const [vault, main] = await Promise.all([readFile(new URL('../../src/infrastructure/secrets.mjs', import.meta.url), 'utf8'), readFile(new URL('../../electron/main.mjs', import.meta.url), 'utf8')]);
+  const [vault, main] = await Promise.all([readFile(new URL('../../src/contexts/settings/infrastructure/secrets.mjs', import.meta.url), 'utf8'), readFile(new URL('../../electron/main.mjs', import.meta.url), 'utf8')]);
   assert.match(vault, /service: 'mobile-runner\.vault', account: 'mobile-runner'/);
   assert.match(main, /const electronData = path\.join\(dataDir, 'electron'\);/);
   assert.match(main, /app\.setPath\('userData', electronData\);/);

@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository, listRepositories, removeRepository } from '../../src/application/catalog.mjs';
+import { addRepository, listRepositories, removeRepository } from '../../src/contexts/projects/application/catalog.mjs';
 import { execFileSync } from 'node:child_process';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('reconhece checkouts reais sem alterá-los', async t => {
   // Checkouts of real projects to register read-only, separated like PATH entries.

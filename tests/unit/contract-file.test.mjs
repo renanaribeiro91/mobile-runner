@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, symlink, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/application/catalog.mjs';
-import { readProjectContract, saveProjectContract } from '../../src/application/contract-file.mjs';
-import { planSession } from '../../src/application/plan-session.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { readProjectContract, saveProjectContract } from '../../src/contexts/projects/application/contract-file.mjs';
+import { planSession } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const CONTRACT = { schemaVersion: 3, environments: { dev: { name: 'Dev', web: { scripts: ['start'] } } } };
 

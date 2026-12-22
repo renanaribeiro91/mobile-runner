@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { probeXcode } from '../../src/infrastructure/native/xcode.mjs';
-import { detectXcode } from '../../src/application/doctor.mjs';
+import { probeXcode } from '../../src/contexts/toolchain/infrastructure/xcode.mjs';
+import { detectXcode } from '../../src/contexts/prerequisites/application/doctor.mjs';
 
 const found = async () => '/usr/bin/xcodebuild';
 const failing = stderr => async () => { throw Object.assign(new Error('falhou'), { stderr }); };

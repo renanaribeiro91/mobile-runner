@@ -4,9 +4,9 @@ import { copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { createMirroring, ocrNodes, pngSize, visionToPixels } from '../../src/infrastructure/control/mirroring.mjs';
-import { MIRROR_SOURCE, ensureHelper, runHelper } from '../../src/infrastructure/control/mirroring-helper.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createMirroring, ocrNodes, pngSize, visionToPixels } from '../../src/contexts/devices/infrastructure/ios/mirroring.mjs';
+import { MIRROR_SOURCE, ensureHelper, runHelper } from '../../src/contexts/devices/infrastructure/ios/mirroring-helper.mjs';
 
 const SETTINGS = fileURLToPath(new URL('../fixtures/mirroring/settings.png', import.meta.url));
 const WINDOW = { windowId: 77, x: 100, y: 50, w: 390, h: 844 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { doctorHost } from '../../src/application/doctor.mjs';
+import { doctorHost } from '../../src/contexts/prerequisites/application/doctor.mjs';
 
 test('doctor attaches a catalog link to every tool check on this host', async () => {
   const report = await doctorHost();

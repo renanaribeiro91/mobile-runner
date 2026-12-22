@@ -50,7 +50,7 @@ if [ -n "${MR_NPM_REGISTRY:-}" ]; then
   cp package-lock.json "$LOCK_BACKUP"
   trap 'cp "$LOCK_BACKUP" package-lock.json; rm -f "$LOCK_BACKUP"' EXIT
   node --input-type=module -e 'const [, module, registry] = process.argv; await (await import(module)).retargetLockfile("package-lock.json", registry);' \
-    "$SRC/src/application/updates.mjs" "$MR_NPM_REGISTRY"
+    "$SRC/src/contexts/updates/application/updates.mjs" "$MR_NPM_REGISTRY"
   REGISTRY=(--registry "$MR_NPM_REGISTRY")
   printf 'Usando o servidor de pacotes %s\n' "$MR_NPM_REGISTRY"
 fi
@@ -71,7 +71,7 @@ BUILT="$(find release -maxdepth 2 -type d -name '*.app' | head -n 1)"
 step "Assinando o app"
 # Uma identidade só deste Mac, criada na primeira vez no chaveiro de login: o macOS reconhece o app a cada atualização e mantém as permissões já dadas.
 node --input-type=module -e 'const [, module, app] = process.argv; const result = await (await import(module)).signApp(app); console.log(result.identity === "local" ? "App assinado com a identidade local do Mobile Runner." : `AVISO: ${result.reason}. O app segue com a assinatura temporária e o macOS pode pedir de novo as permissões (Gravação de Tela, Rede Local) a cada atualização.`);' \
-  "$SRC/src/infrastructure/code-signing.mjs" "$BUILT"
+  "$SRC/src/contexts/updates/infrastructure/code-signing.mjs" "$BUILT"
 
 step "Instalando em $APPS_DIR"
 mkdir -p "$APPS_DIR"

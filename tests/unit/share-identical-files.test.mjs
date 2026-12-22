@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { shareIdenticalFiles } from '../../src/infrastructure/share-identical-files.mjs';
+import { shareIdenticalFiles } from '../../src/contexts/source/infrastructure/share-identical-files.mjs';
 
 const OLD = new Date(Date.now() - 3600_000);
 async function caches(files) {

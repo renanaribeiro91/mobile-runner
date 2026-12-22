@@ -1,4 +1,4 @@
-import { PLATFORM_NAMES } from '../../../src/domain/session-report.mjs';
+import { PLATFORM_NAMES } from '../../../src/contexts/observation/domain/session-report.mjs';
 
 export const platformLabels: Record<string, string> = PLATFORM_NAMES;
 

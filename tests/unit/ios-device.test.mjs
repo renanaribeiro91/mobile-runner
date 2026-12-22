@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPS, createDeviceControl } from '../../src/application/device-control.mjs';
-import { createIosDevice } from '../../src/infrastructure/control/ios-device.mjs';
+import { OPS, createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { createIosDevice } from '../../src/contexts/devices/infrastructure/ios/ios-device.mjs';
 
 const WDA_OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'screenshot'];
 const noteAs = (calls, name) => Object.fromEntries(WDA_OPS.map(op => [op, async () => { calls.push(`${name}.${op}`); return op === 'observe' ? { screen: { w: 10, h: 10 }, nodes: [{ role: 'text', name: name, rect: { x: 0, y: 0, w: 5, h: 5 }, source: name === 'mirroring' ? 'ocr' : 'native' }] } : undefined; }]));

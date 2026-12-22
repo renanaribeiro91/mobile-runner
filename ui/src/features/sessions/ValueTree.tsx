@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { argsAsJson, detailAsText, jsonValue } from '../../../../src/domain/session-report.mjs';
+import { argsAsJson, detailAsText, jsonValue } from '../../../../src/contexts/observation/domain/session-report.mjs';
 import { jsonParts } from './format';
 
 export { argsAsJson, detailAsText };

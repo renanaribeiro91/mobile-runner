@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findSdkManager } from '../../src/infrastructure/native/sdkmanager.mjs';
-import { detectNativeCause, repairNativeCause, runNativeBuild } from '../../src/infrastructure/adapters/native-build.mjs';
-import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../src/domain/native-repair.mjs';
-import { errorMessages } from '../../src/domain/error-messages.mjs';
-import { presentItem, sdkItem } from '../../src/application/doctor.mjs';
-import { collectArtifact } from '../../src/infrastructure/artifacts/collect.mjs';
+import { findSdkManager } from '../../src/contexts/toolchain/infrastructure/sdkmanager.mjs';
+import { detectNativeCause, repairNativeCause, runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../src/contexts/build/domain/native-repair.mjs';
+import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
+import { presentItem, sdkItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { collectArtifact } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { handleMessage } from '../../src/mcp.mjs';
 import { agentValidators, validators } from '../../electron/ipc-schemas.mjs';
 import { fixture } from '../helpers.mjs';
@@ -165,7 +165,7 @@ test('MCP: o aviso das ferramentas de linha de comando não bloqueia e Atualizar
 });
 
 test('terminal da pessoa: ANDROID_HOME, JAVA_HOME e PATH do perfil completam o app aberto pelo Dock, sem trocar o que o app já tem', async () => {
-  const { readLoginEnv, withLoginEnv } = await import('../../src/infrastructure/native/login-env.mjs');
+  const { readLoginEnv, withLoginEnv } = await import('../../src/contexts/toolchain/infrastructure/login-env.mjs');
   const printed = `ruído do perfil\n@@runner-env@@\0ANDROID_HOME=/Users/ana/sdk\0ANDROID_SDK_ROOT=\0JAVA_HOME=/jdk/21\0PATH=/opt/homebrew/bin:/usr/bin\0`;
   let seen;
   const read = await readLoginEnv({ platform: 'darwin', env: { SHELL: '/bin/zsh' }, exec: async (file, args) => { seen = [file, ...args]; return { stdout: printed }; } });
@@ -180,7 +180,7 @@ test('terminal da pessoa: ANDROID_HOME, JAVA_HOME e PATH do perfil completam o a
 });
 
 test('arquivos locais da pasta (SDK, Firebase, chaves) chegam ao workspace; o versionado fica, links e o que está fora não entram', async t => {
-  const { carryLocalFiles } = await import('../../src/infrastructure/native/local-files.mjs');
+  const { carryLocalFiles } = await import('../../src/contexts/build/infrastructure/native/local-files.mjs');
   const root = await fixture(t), from = path.join(root, 'pasta'), to = path.join(root, 'workspace');
   for (const file of ['android/local.properties', 'android/app/google-services.json', 'android/app/src/dsv/google-services.json', 'android/app/release.jks', 'ios/App/GoogleService-Info.plist', 'android/app/build.gradle', 'android/app/src/dsv/outro.json']) {
     await mkdir(path.dirname(path.join(from, file)), { recursive: true });
@@ -200,7 +200,7 @@ test('arquivos locais da pasta (SDK, Firebase, chaves) chegam ao workspace; o ve
 });
 
 test('sdk.dir do local.properties: o SDK que existe é o que a pessoa usa; o de outro computador é trocado pelo da máquina', async t => {
-  const { adoptSdkDir, sdkDirIn } = await import('../../src/infrastructure/native/local-files.mjs');
+  const { adoptSdkDir, sdkDirIn } = await import('../../src/contexts/build/infrastructure/native/local-files.mjs');
   const root = await fixture(t), work = path.join(root, 'work'), studio = path.join(root, 'studio'), mine = path.join(root, 'meu');
   await mkdir(path.join(work, 'android'), { recursive: true }); await mkdir(studio);
   assert.equal(await adoptSdkDir({ work, fallback: mine }), null, 'sem local.properties o SDK do ambiente vale');
@@ -214,7 +214,7 @@ test('sdk.dir do local.properties: o SDK que existe é o que a pessoa usa; o de 
 });
 
 test('terminal da pessoa: a leitura fica guardada enquanto os arquivos do perfil não mudam; editar o perfil lê de novo', async t => {
-  const { readLoginEnvCached } = await import('../../src/infrastructure/native/login-env.mjs');
+  const { readLoginEnvCached } = await import('../../src/contexts/toolchain/infrastructure/login-env.mjs');
   const home = await fixture(t), file = path.join(home, 'login-env.json');
   await writeFile(path.join(home, '.zshrc'), 'export JAVA_HOME=/jdk/21\n');
   let reads = 0;
@@ -231,7 +231,7 @@ test('terminal da pessoa: a leitura fica guardada enquanto os arquivos do perfil
 });
 
 test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entram; só o que o Runner não escolheu, e credencial nunca vai para o disco', async t => {
-  const { readLoginEnv, readLoginEnvCached, withLoginEnv } = await import('../../src/infrastructure/native/login-env.mjs');
+  const { readLoginEnv, readLoginEnvCached, withLoginEnv } = await import('../../src/contexts/toolchain/infrastructure/login-env.mjs');
   const printed = `@@runner-env@@\0https_proxy=http://proxy.empresa:8080\0NO_PROXY=localhost\0NODE_EXTRA_CA_CERTS=/certs/ca.pem\0JAVA_TOOL_OPTIONS=-Xmx2g\0ORG_GRADLE_PROJECT_cache=/c\0OVERRIDE_JAVA_VERSION=17\0HOME=/h\0OUTRA=1\0`;
   const read = await readLoginEnv({ platform: 'darwin', env: { SHELL: '/bin/zsh' }, exec: async (file, args) => { assert.match(args.at(-1), /env -0/); return { stdout: printed }; } });
   assert.deepEqual(Object.keys(read).sort(), ['JAVA_TOOL_OPTIONS', 'NODE_EXTRA_CA_CERTS', 'NO_PROXY', 'ORG_GRADLE_PROJECT_cache', 'OVERRIDE_JAVA_VERSION', 'https_proxy']);
@@ -258,7 +258,7 @@ test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entr
 });
 
 test('arquivos locais: a chave que o keystore.properties aponta por caminho relativo vai junto; grande demais é avisado; o versionado vence', async t => {
-  const { carryLocalFiles } = await import('../../src/infrastructure/native/local-files.mjs');
+  const { carryLocalFiles } = await import('../../src/contexts/build/infrastructure/native/local-files.mjs');
   const root = await fixture(t), from = path.join(root, 'pasta'), to = path.join(root, 'sessao');
   await mkdir(path.join(from, 'android/app/keys'), { recursive: true }); await mkdir(path.join(from, 'android/chaves'), { recursive: true }); await mkdir(path.join(to, 'android/app/keys'), { recursive: true });
   await writeFile(path.join(from, 'android/keystore.properties'), 'storeFile=keys/release.p12\nkeyAlias=a\n');

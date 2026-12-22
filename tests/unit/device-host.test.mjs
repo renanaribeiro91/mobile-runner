@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ipv6Name, chooseDeviceHost, ipv6NameResolves, dnsServersOf, watchDeviceHost, hostKey } from '../../src/infrastructure/network/device-host.mjs';
-import { IOS_REVERSE, neighbourOf } from '../../src/infrastructure/network/device-host.mjs';
+import { ipv6Name, chooseDeviceHost, ipv6NameResolves, dnsServersOf, watchDeviceHost, hostKey } from '../../src/contexts/device-route/infrastructure/device-host.mjs';
+import { IOS_REVERSE, neighbourOf } from '../../src/contexts/device-route/infrastructure/device-host.mjs';
 
 const v4 = address => ({ family: 'IPv4', internal: false, address });
 const interfaces = { lo0: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], utun4: [v4('10.20.30.40')], en0: [v4('192.168.0.5')] };
@@ -36,7 +36,7 @@ test('sem caminho que funcione, devolve none com o IPv4 só para rodar mesmo ass
 });
 
 test('o endereço IPv6 escolhido entra no endpoint do aparelho e é aceito no server.url', async () => {
-  const { endpointFor, isRunnerEndpointUrl } = await import('../../src/domain/network-endpoint.mjs');
+  const { endpointFor, isRunnerEndpointUrl } = await import('../../src/shared/domain/network-endpoint.mjs');
   const { url } = endpointFor({ audience: 'physical-device', port: 14200, path: '/__share/t', lanAddress: ipv6Name('2804:14d::1') });
   assert.equal(url, 'http://2804-14d--1.sslip.io:14200/__share/t');
   assert.equal(isRunnerEndpointUrl(url.replace('/__share/t', '/')), true);

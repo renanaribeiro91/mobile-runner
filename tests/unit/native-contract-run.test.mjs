@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { parseProjectContract } from '../../src/application/project-contract.mjs';
-import { resolveProjectRun } from '../../src/domain/project-run.mjs';
-import { runnerVariables } from '../../src/application/start-session.mjs';
-import { nativeSteps, runNativeBuild } from '../../src/infrastructure/adapters/native-build.mjs';
+import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
+import { resolveProjectRun } from '../../src/contexts/projects/domain/project-run.mjs';
+import { runnerVariables } from '../../src/contexts/sessions/application/start-session.mjs';
+import { nativeSteps, runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
 
 test('scripts nativos declarados recebem variáveis e antecedem a compilação Android', async t => {
   const root = await fixture(t), work = path.join(root, 'work');

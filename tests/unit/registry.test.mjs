@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, registryAuthStatus, FALLBACK_REGISTRY_URL } from '../../src/infrastructure/registry.mjs';
+import { readUserNpmrc, resolveRegistryUrl, tokenKeyFor, registryAuthStatus, FALLBACK_REGISTRY_URL } from '../../src/contexts/source/infrastructure/registry.mjs';
 
 test('registry vem do npm do usuário e cai no fallback único quando ausente', async t => {
   const home = await fixture(t);

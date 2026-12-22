@@ -18,7 +18,7 @@ test('ações do agente no núcleo de verdade: projeto quebrado pode ser tirado,
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
   const { callRunner, handleMessage, waitForRunner } = await import('../../src/mcp.mjs');
-  const { createSession } = await import('../../src/application/session.mjs');
+  const { createSession } = await import('../../src/contexts/sessions/application/session.mjs');
   await writeFile(path.join(root, 'catalog.json'), JSON.stringify({ schemaVersion: 1, repositories: [{ id: BROKEN, checkoutPath: path.join(root, 'stale'), defaultBranch: 'HEAD', addedAt: '2026-10-30T00:00:00Z' }] }));
   const session = await createSession(root);
   const id = session.state.id;

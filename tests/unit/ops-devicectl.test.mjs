@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { granted } from './approval.mjs';
-import { createDeviceControl } from '../../src/application/device-control.mjs';
-import { allOpKeys } from '../../src/domain/device-ops.mjs';
-import { createDevicectlOps, devicectlFailure } from '../../src/infrastructure/control/ops-devicectl.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { allOpKeys } from '../../src/contexts/devices/domain/device-ops.mjs';
+import { createDevicectlOps, devicectlFailure } from '../../src/contexts/devices/infrastructure/ios/ops-devicectl.mjs';
 
 const ID = '64A96948-C9D6-5972-8162-3C38F2C44B98';
 function setup({ fail } = {}) {

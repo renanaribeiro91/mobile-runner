@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { addRepository, listRepositories } from '../../src/application/catalog.mjs';
-import { discoverNodeVersion } from '../../src/application/project-contract.mjs';
-import { resolveBinary } from '../../src/infrastructure/process/resolve-binary.mjs';
+import { addRepository, listRepositories } from '../../src/contexts/projects/application/catalog.mjs';
+import { discoverNodeVersion } from '../../src/contexts/projects/application/project-contract.mjs';
+import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { fixture } from '../helpers.mjs';
 
 async function appFixture(t, name, files = {}, pkg = {}) {

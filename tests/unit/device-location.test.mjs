@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currentLocation, lastKnownAndroid } from '../../src/application/device-location.mjs';
+import { currentLocation, lastKnownAndroid } from '../../src/contexts/devices/application/device-location.mjs';
 
 const dump = `Location Manager State:\n  Last Known Locations:\n    gps: Location[gps -23.550520,-46.633308 hAcc=5.0 et=+1h2m]\n    passive: Location[passive 10.0,20.0 hAcc=1]`;
 
