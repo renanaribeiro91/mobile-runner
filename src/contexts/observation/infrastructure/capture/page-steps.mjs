@@ -23,7 +23,10 @@ export const stepsScript = report => `(function () {
   }
   function nameOf(el) {
     var picture = el.querySelector && el.querySelector('img[alt],svg[aria-label],ion-icon');
-    return clean(attr(el, 'aria-label') || (/^input$/i.test(el.tagName) ? el.value : el.innerText || el.textContent) || attr(el, 'title') || (picture && (attr(picture, 'alt') || attr(picture, 'aria-label') || attr(picture, 'name'))));
+    var own = clean(attr(el, 'aria-label') || (/^input$/i.test(el.tagName) ? el.value : el.innerText || el.textContent) || attr(el, 'title') || (picture && (attr(picture, 'alt') || attr(picture, 'aria-label') || attr(picture, 'name'))));
+    // The button inside a component (ion-button, ion-item) is empty: its words belong to the component around it.
+    var host = !own && el.querySelector && el.querySelector('slot') && el.getRootNode && el.getRootNode().host;
+    return host ? nameOf(host) : own;
   }
   function shown() {
     var heads = [].slice.call(document.querySelectorAll('ion-title,h1,[role=heading]')).filter(visible), alerts = [].slice.call(document.querySelectorAll('ion-toast,ion-alert,[role=alert],[role=alertdialog],[role=dialog],dialog[open],.toast')).filter(visible);
