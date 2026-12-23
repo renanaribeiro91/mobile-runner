@@ -4,7 +4,7 @@ import { RunnerError, requireCondition } from '../../../../shared/domain/errors.
 import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../shared/domain/pipeline.mjs';
 import { processIdentity } from '../../../../shared/files/runner-lock.mjs';
 import { portReleased } from '../../../../shared/process/port-wait.mjs';
-import { argumentVariables, serverVariables } from '../../../build/infrastructure/angular-mfe-web.mjs';
+import { argumentVariables, serverVariables } from '../../../build/domain/server-variables.mjs';
 import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
 import { providedOutput } from '../../../projects/application/project-contract.mjs';
 import { runProjectSteps } from '../../../projects/application/project-steps.mjs';

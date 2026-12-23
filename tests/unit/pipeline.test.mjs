@@ -33,7 +33,7 @@ test('expandForSpawn recusa variável que sobrou (bug de validação do contrato
 });
 
 test('o processo da sessão recebe só MR_*; PORT e HOST valem como argumento do comando', async () => {
-  const { serverVariables, argumentVariables } = await import('../../src/contexts/build/infrastructure/angular-mfe-web.mjs');
+  const { serverVariables, argumentVariables } = await import('../../src/contexts/build/domain/server-variables.mjs');
   assert.deepEqual(Object.keys(serverVariables(4300)).sort(), ['MR_HOST', 'MR_PORT', 'MR_PUBLIC_URL']);
   assert.deepEqual(expandForSpawn(['npm', 'start', '--', '--port', '${PORT}', '--host=${HOST}'], argumentVariables(4300)), ['npm', 'start', '--', '--port', '4300', '--host=localhost']);
   assert.equal(argumentVariables(4300).HOST, 'localhost');

@@ -9,7 +9,7 @@ import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { reserveLoopbackPort } from '../../../shared/process/ports.mjs';
-import { startAngularMfeWeb } from '../../build/infrastructure/angular-mfe-web.mjs';
+import { startWebServer } from '../../build/infrastructure/web-server/start-web-server.mjs';
 import { createBuildCache } from '../../build/infrastructure/artifacts/build-cache.mjs';
 import { collectArtifact } from '../../build/infrastructure/artifacts/collect.mjs';
 import { runNativeBuild } from '../../build/infrastructure/native-build.mjs';
@@ -69,7 +69,7 @@ export function createSessionCoordinator({
   contractLoader = id => loadConfigurationContract(id, root), configurationResolver = resolveConfiguration,
   materializer = materializeConfig, runProfileResolver = resolveRunProfile,
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
-  reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
+  reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startWebServer,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
   devices = nativeDevices,
   startLinked, packageReader = readInstallable, onLocation = () => {}, onStep = () => {}, confirmReplace = async () => false,

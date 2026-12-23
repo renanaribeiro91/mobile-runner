@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
 import { RunnerError } from '../../src/shared/domain/errors.mjs';
-import { startAngularMfeWeb } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { startWebServer } from '../../src/contexts/build/infrastructure/web-server/start-web-server.mjs';
 
 // A server of the previous session still answers on the port while it closes; the next session's own
 // server only binds once the port is free. The first owner check sees the foreign process.
@@ -35,7 +35,7 @@ test('espera a liberação efetiva da porta antes de declarar PORT_OWNER_MISMATC
     stages: { dsv: { angularConfiguration: 'development' } }, devServer: { port: 4202, servePath: '/' }, provides: { remoteName: 'example', entryArtifact: 'remoteEntry.js' } };
   const previous = http.createServer((_req, res) => res.end('previous'));
   t.after(() => previous.listening && new Promise(resolve => previous.close(resolve)));
-  const starting = startAngularMfeWeb({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
+  const starting = startWebServer({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
     command: ['node', 'server.js'], readyPath: '/health', env: {}, timeoutMs: 6000 });
   starting.catch(() => {});
   while (await access(path.join(workspace, 'started')).then(() => false, () => true)) await delay(10);
@@ -62,7 +62,7 @@ for (const [name, failures] of [['uma verificação que falha e volta ao normal 
       stages: { dsv: { angularConfiguration: 'development' } }, devServer: { port: 4202, servePath: '/' }, provides: { remoteName: 'example', entryArtifact: 'remoteEntry.js' } };
     let calls = 0;
     const checkPortOwner = async () => { if (++calls <= failures) throw new RunnerError('PORT_OWNER_UNVERIFIED'); };
-    const starting = startAngularMfeWeb({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
+    const starting = startWebServer({ manifest, sessionRoot, workspace, stage: 'dsv', port, nodePath: process.execPath,
       command: ['node', 'server.js'], readyPath: '/health', env: {}, timeoutMs: 6000, checkPortOwner });
     if (failures === Infinity) {
       await assert.rejects(starting, { code: 'PORT_OWNER_UNVERIFIED' });

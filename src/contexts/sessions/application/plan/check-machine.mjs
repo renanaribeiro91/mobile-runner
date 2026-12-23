@@ -1,6 +1,6 @@
 import { hasFixedPort } from '../../../../shared/domain/pipeline.mjs';
 import { portReleased } from '../../../../shared/process/port-wait.mjs';
-import { argumentVariables } from '../../../build/infrastructure/angular-mfe-web.mjs';
+import { argumentVariables } from '../../../build/domain/server-variables.mjs';
 import { GIB, diskVerdict, gibText } from '../../../toolchain/domain/check-copy.mjs';
 import { issue, pending } from './plan-report.mjs';
 

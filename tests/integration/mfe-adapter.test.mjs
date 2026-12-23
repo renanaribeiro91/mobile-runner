@@ -8,7 +8,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from '../helpers.mjs';
 import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
-import { startAngularMfeWeb } from '../../src/contexts/build/infrastructure/angular-mfe-web.mjs';
+import { startWebServer } from '../../src/contexts/build/infrastructure/web-server/start-web-server.mjs';
 import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 
 const fakeAngular = `
@@ -105,12 +105,12 @@ test('declared commands expose only declared outputs and report HTTP readiness',
   args.command = ['node', 'server.js'];
   args.readyPath = '/health';
   delete args.outputPath;
-  const first = await startAngularMfeWeb(args);
+  const first = await startWebServer(args);
   assert.equal(first.readiness, 'HTTP_READY');
   assert.equal(first.remoteUrl, undefined);
   await first.stop();
   args.outputPath = '/asset.js';
-  const second = await startAngularMfeWeb(args);
+  const second = await startWebServer(args);
   t.after(() => second.stop());
   assert.equal(second.remoteUrl, `${second.serverUrl}/asset.js`);
   assert.equal(second.readiness, 'REMOTE_HTTP_READY');
@@ -125,7 +125,7 @@ test('o comando declarado recebe a porta reservada no lugar de ${PORT}', async t
   `);
   args.command = ['node', 'serve.mjs', '--port', '${PORT}'];
   delete args.outputPath;
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   assert.equal(running.readiness, 'HTTP_READY');
   assert.equal(running.port, args.port);
@@ -134,7 +134,7 @@ test('o comando declarado recebe a porta reservada no lugar de ${PORT}', async t
 test('variável que sobra no comando nunca chega ao processo', async t => {
   const args = await setup(t);
   args.command = ['node', 'serve.mjs', '--port', '${NAO_EXISTE}'];
-  await assert.rejects(startAngularMfeWeb(args), { code: 'PROJECT_CONTRACT_INVALID' });
+  await assert.rejects(startWebServer(args), { code: 'PROJECT_CONTRACT_INVALID' });
 });
 
 test('starts a declared command with selected Node, environment and HTTP readiness', async t => {
@@ -154,7 +154,7 @@ test('starts a declared command with selected Node, environment and HTTP readine
   });
   // The project's own printed copy of a value the Runner delivered is redacted, wherever it appears in the output.
   args.env.DELIVERED_TEST_VALUE = 'PRIVATE_SENTINEL';
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   await waitForFile(path.join(args.workspace, 'capture.json'));
   const capture = JSON.parse(await readFile(path.join(args.workspace, 'capture.json'), 'utf8'));
@@ -191,7 +191,7 @@ test('starts a declared command with selected Node, environment and HTTP readine
 test('redacts a diagnostic secret split across independent stdout chunks', async t => {
   const args = await setup(t, { mode: 'SPLIT_OUTPUT' });
   args.env.FRAGMENTED_TEST_VALUE = 'PIECED_SECRET_SENTINEL';
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   await waitForFile(path.join(args.workspace, 'split-output-done'));
   assert.equal((await running.stop()).status, 'STOPPED');
@@ -210,7 +210,7 @@ test('null Angular configuration omits stage suffix and uses manifest remote art
   args.stage = 'prod';
   args.manifest.provides.entryArtifact = 'remoteEntry.mjs';
   args.env.FAKE_ARTIFACT = 'remoteEntry.mjs';
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   await waitForFile(path.join(args.workspace, 'capture.json'));
   const capture = JSON.parse(await readFile(path.join(args.workspace, 'capture.json'), 'utf8'));
@@ -222,7 +222,7 @@ test('null Angular configuration omits stage suffix and uses manifest remote art
 test('stops Angular when redacted output metadata cannot be persisted', async t => {
   const args = await setup(t);
   await mkdir(path.join(args.sessionRoot, 'events.jsonl'));
-  const outcome = await startAngularMfeWeb(args).then(
+  const outcome = await startWebServer(args).then(
     running => running.completed,
     error => error,
   );
@@ -239,13 +239,13 @@ test('refuses an occupied port without disturbing its owner', async t => {
   const existing = http.createServer((_req, res) => { res.writeHead(200); res.end('OTHER_OWNER'); });
   await new Promise(resolve => existing.listen(args.port, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => existing.close(resolve)));
-  await assert.rejects(startAngularMfeWeb(args), { code: 'PORT_UNAVAILABLE' });
+  await assert.rejects(startWebServer(args), { code: 'PORT_UNAVAILABLE' });
   assert.equal(await (await fetch(`http://127.0.0.1:${args.port}`)).text(), 'OTHER_OWNER');
 });
 
 test('não atribui à sessão uma resposta de outro processo após a liberação da porta', { skip: process.platform === 'win32' }, async t => {
   const args = await setup(t, { mode: 'HANG' });
-  const starting = startAngularMfeWeb(args);
+  const starting = startWebServer(args);
   starting.catch(() => {});
   await waitForFile(path.join(args.workspace, 'hanging-ready'));
   const existing = http.createServer((_req, res) => res.end('export const foreign = true;'));
@@ -261,7 +261,7 @@ test('takes over a valid Runner port reservation before starting Angular', async
   t.after(() => reservation.release());
   args.port = reservation.port;
   args.portReservation = reservation;
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   assert.equal(running.port, reservation.port);
   assert.equal((await fetch(running.remoteUrl)).status, 200);
@@ -275,7 +275,7 @@ test('rejects an invalid port reservation without touching the bound port', asyn
   t.after(() => reservation.release());
   args.port = reservation.port;
   args.portReservation = { ...reservation, host: '0.0.0.0' };
-  await assert.rejects(startAngularMfeWeb(args), { code: 'PORT_RESERVATION_INVALID' });
+  await assert.rejects(startWebServer(args), { code: 'PORT_RESERVATION_INVALID' });
   const occupied = await new Promise(resolve => {
     const probe = net.createServer();
     probe.once('error', error => resolve(error.code === 'EADDRINUSE'));
@@ -289,7 +289,7 @@ test('rejects an invalid port reservation without touching the bound port', asyn
 
 test('stopping a session also terminates its descendant process group', async t => {
   const args = await setup(t, { mode: 'TREE' });
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   await waitForFile(path.join(args.workspace, 'grandchild-ready'));
   await running.stop();
@@ -301,7 +301,7 @@ test('AbortSignal cancels startup and releases the owned port', async t => {
   const args = await setup(t, { mode: 'NO_REMOTE' });
   const controller = new AbortController();
   args.signal = controller.signal;
-  const starting = startAngularMfeWeb(args);
+  const starting = startWebServer(args);
   setTimeout(() => controller.abort(), 180);
   await assert.rejects(starting, { name: 'AbortError' });
   await assertPortReleased(args.port);
@@ -309,14 +309,14 @@ test('AbortSignal cancels startup and releases the owned port', async t => {
 
 test('nonzero Angular startup exit fails and cleans up', async t => {
   const args = await setup(t, { mode: 'EXIT' });
-  await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_START_FAILED' });
+  await assert.rejects(startWebServer(args), { code: 'MFE_START_FAILED' });
   await assertPortReleased(args.port);
 });
 
 test('missing readiness endpoint times out and stops the command', async t => {
   const args = await setup(t, { mode: 'NO_REMOTE' });
   args.idleMs = 400;
-  await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_HTTP_TIMEOUT' });
+  await assert.rejects(startWebServer(args), { code: 'MFE_HTTP_TIMEOUT' });
   await assertPortReleased(args.port);
 });
 
@@ -325,7 +325,7 @@ test('a prontidão tem teto total: mesmo com prazo de silêncio longo, estoura n
   args.idleMs = 60000;
   args.ceilingMs = 500;
   const since = Date.now();
-  await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_HTTP_TIMEOUT' });
+  await assert.rejects(startWebServer(args), { code: 'MFE_HTTP_TIMEOUT' });
   assert.ok(Date.now() - since < 10000);
   await assertPortReleased(args.port);
 });
@@ -334,7 +334,7 @@ test('o build que não compila encerra na hora com a causa, sem esperar o tempo 
   const args = await setup(t, { mode: 'COMPILE_ERROR' });
   args.idleMs = 60000;
   const since = Date.now();
-  await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_BUILD_FAILED' });
+  await assert.rejects(startWebServer(args), { code: 'MFE_BUILD_FAILED' });
   assert.ok(Date.now() - since < 10000);
   await assertPortReleased(args.port);
 });
@@ -344,7 +344,7 @@ test('HTTP 200 with an HTML fallback does not count as a module federation remot
     const args = await setup(t, { mode });
     delete args.command;
     args.idleMs = 350;
-    await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_HTTP_TIMEOUT' });
+    await assert.rejects(startWebServer(args), { code: 'MFE_HTTP_TIMEOUT' });
     await assertPortReleased(args.port);
   }
 });
@@ -352,7 +352,7 @@ test('HTTP 200 with an HTML fallback does not count as a module federation remot
 test('com command e outputPath, só fica pronto quando a saída responde com o artefato (não o HTML do app)', async t => {
   const args = await setup(t, { mode: 'HTML' });
   args.idleMs = 600;
-  await assert.rejects(startAngularMfeWeb(args), { code: 'MFE_HTTP_TIMEOUT' });
+  await assert.rejects(startWebServer(args), { code: 'MFE_HTTP_TIMEOUT' });
   await assertPortReleased(args.port);
 });
 
@@ -360,17 +360,17 @@ test('outputPath com dot-segments é recusado antes de iniciar o processo', asyn
   for (const outputPath of ['/../x.js', '/a/./b.js', '/%2e%2e/x.js', 'sem-barra.js']) {
     const args = await setup(t);
     args.outputPath = outputPath;
-    await assert.rejects(startAngularMfeWeb(args), { code: 'COMMAND_INVALID' });
+    await assert.rejects(startWebServer(args), { code: 'COMMAND_INVALID' });
   }
 });
 
 test('guardian cleans its Angular process tree when the supervising process crashes', async t => {
   const args = await setup(t, { mode: 'TREE' });
   const supervisorFile = path.join(args.sessionRoot, 'supervisor.mjs');
-  const adapterUrl = new URL('../../src/contexts/build/infrastructure/angular-mfe-web.mjs', import.meta.url).href;
+  const adapterUrl = new URL('../../src/contexts/build/infrastructure/web-server/start-web-server.mjs', import.meta.url).href;
   await writeFile(supervisorFile, `import { writeFile } from 'node:fs/promises';
-import { startAngularMfeWeb } from ${JSON.stringify(adapterUrl)};
-const process = await startAngularMfeWeb(${JSON.stringify(args)});
+import { startWebServer } from ${JSON.stringify(adapterUrl)};
+const process = await startWebServer(${JSON.stringify(args)});
 await writeFile(${JSON.stringify(path.join(args.sessionRoot, 'supervisor-ready'))}, 'yes');
 await process.completed;`);
   const supervisor = spawn(process.execPath, [supervisorFile], { cwd: args.sessionRoot, shell: false, stdio: 'ignore' });
@@ -386,10 +386,10 @@ await process.completed;`);
 test('rejects unowned workspace and protected environment without running code', async t => {
   const args = await setup(t);
   const foreign = await fixture(t);
-  await assert.rejects(startAngularMfeWeb({ ...args, workspace: foreign }), { code: 'RUNNER_OWNERSHIP_REQUIRED' });
-  await assert.rejects(startAngularMfeWeb({ ...args, env: { HOME: foreign } }), { code: 'CONFIG_INVALID' });
+  await assert.rejects(startWebServer({ ...args, workspace: foreign }), { code: 'RUNNER_OWNERSHIP_REQUIRED' });
+  await assert.rejects(startWebServer({ ...args, env: { HOME: foreign } }), { code: 'CONFIG_INVALID' });
   for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'NODE_TLS_REJECT_UNAUTHORIZED']) {
-    await assert.rejects(startAngularMfeWeb({ ...args, env: { [key]: 'unsafe' } }), { code: 'CONFIG_INVALID' });
+    await assert.rejects(startWebServer({ ...args, env: { [key]: 'unsafe' } }), { code: 'CONFIG_INVALID' });
   }
   await assertPortReleased(args.port);
 });
@@ -400,7 +400,7 @@ test('não executa CLI vinculada a outra sessão mesmo dentro do dataDir', async
   const script = path.join(foreign, 'ng.js'); await writeFile(script, fakeAngular);
   const cli = path.join(args.workspace, 'node_modules/@angular/cli/bin/ng.js');
   await rm(cli); await symlink(script, cli);
-  await assert.rejects(startAngularMfeWeb(args), { code: 'RUNNER_OWNERSHIP_REQUIRED' });
+  await assert.rejects(startWebServer(args), { code: 'RUNNER_OWNERSHIP_REQUIRED' });
 });
 
 test('source checkout stays read-only; only the staged workspace receives runtime artifacts', async t => {
@@ -409,7 +409,7 @@ test('source checkout stays read-only; only the staged workspace receives runtim
   const original = path.join(source, 'package.json');
   await writeFile(original, '{"version":"9.9.9","name":"original"}');
   const before = await readFile(original);
-  const running = await startAngularMfeWeb(args);
+  const running = await startWebServer(args);
   t.after(() => running.stop());
   await running.stop();
   assert.deepEqual(await readFile(original), before);
@@ -418,7 +418,7 @@ test('source checkout stays read-only; only the staged workspace receives runtim
 
 test('startup exit records the exit code in the session log and the error', async t => {
   const args = await setup(t, { mode: 'EXIT' });
-  const error = await startAngularMfeWeb(args).catch(failure => failure);
+  const error = await startWebServer(args).catch(failure => failure);
   assert.equal(error.code, 'MFE_START_FAILED');
   assert.equal(error.details.exitCode, 9);
   const log = await readFile(path.join(args.sessionRoot, 'events.jsonl'), 'utf8');
@@ -427,7 +427,7 @@ test('startup exit records the exit code in the session log and the error', asyn
 
 test('startup exit carries the last diagnostic lines into the session log', async t => {
   const args = await setup(t, { mode: 'EXIT_ERROR' });
-  await startAngularMfeWeb(args).catch(() => {});
+  await startWebServer(args).catch(() => {});
   const log = await readFile(path.join(args.sessionRoot, 'events.jsonl'), 'utf8');
   assert.match(log, /Últimas linhas:[^\n]*EADDRINUSE[^\n]*MFE_PROCESS_EXIT/);
 });
