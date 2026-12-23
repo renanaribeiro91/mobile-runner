@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import vm from 'node:vm';
+import { WebSocket, WebSocketServer } from 'ws';
 import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
 import { observeScript, routeObserveScript } from '../../src/contexts/observation/infrastructure/capture/page-bootstrap.mjs';
 import { injectObserver, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../src/contexts/device-route/domain/observed-page.mjs';
@@ -238,4 +239,37 @@ test('o HTTP nativo do Cordova (advanced-http) aparece na Rede pela porta única
   assert.deepEqual(posted.map(item => [item.method, item.url, item.status, item.failed ?? false]), [['POST', 'https://api.test/ok?q=a', 200, false], ['GET', 'https://api.test/401', 401, false], ['GET', 'https://api.test/off', undefined, true]]);
   assert.deepEqual([posted[0].requestBody.body, posted[0].responseBody.body, posted[0].requestHeaders.h], ['{"x":1}', '{"a":1}', '1']);
   assert.match(posted[2].errorText, /offline/);
+});
+
+test('canal de recarga que o servidor manda abrir no computador (localhost) chega pela rota do aparelho, também o de um projeto ligado, e recebe a mudança salva', async t => {
+  const servers = new Map(), devices = new Set(), hosts = new Set();
+  const project = async name => {
+    const target = http.createServer((_req, res) => res.end('ok')), sockets = new WebSocketServer({ server: target, path: '/ng-cli-ws' }), origins = [];
+    sockets.on('connection', (socket, req) => { origins.push([req.headers.host, req.headers.origin]); socket.send(name); });
+    await new Promise(resolve => target.listen(0, '127.0.0.1', resolve));
+    const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1', devices, hosts, servers, observe: { script: '', onEvents: () => {} } });
+    t.after(async () => { await share.stop(); sockets.close(); target.close(); });
+    return { port: target.address().port, route: new URL(share.url), share, sockets, origins };
+  };
+  const app = await project('app'), linked = await project('ligado');
+  await fetch(app.share.url, { redirect: 'manual' });
+  const opened = [];
+  class PhoneSocket extends WebSocket { constructor(url, protocols) { super(url, protocols, { origin: app.route.origin }); opened.push(String(url)); } }
+  const window = { WebSocket: PhoneSocket };
+  vm.runInNewContext(await (await fetch(app.route.origin + OBSERVE_SCRIPT_PATH)).text(), { window, location: new URL(app.route.origin), URL, Proxy, Reflect });
+  for (const [from, name] of [[app, 'app'], [linked, 'ligado']]) {
+    const socket = new window.WebSocket(`ws://localhost:${from.port}/ng-cli-ws`);
+    assert.ok(socket instanceof window.WebSocket);
+    const messages = [];
+    socket.on('message', data => messages.push(String(data)));
+    await new Promise((resolve, reject) => { socket.once('error', reject); socket.once('message', resolve); });
+    for (const client of from.sockets.clients) client.send('static-changed');
+    await new Promise(resolve => socket.once('message', resolve));
+    assert.deepEqual(messages, [name, 'static-changed']);
+    assert.equal(opened.at(-1), `ws://${from.route.host}/ng-cli-ws`);
+    assert.deepEqual(from.origins, [[`localhost:${from.port}`, `http://localhost:${from.port}`]]);
+    socket.terminate();
+  }
+  assert.equal(window.WebSocket.OPEN, 1);
+  for (const url of ['ws://localhost:1/outro', 'ws://api.exemplo.com:9/x']) { const socket = new window.WebSocket(url); socket.on('error', () => {}); socket.terminate(); assert.equal(opened.at(-1), url); }
 });

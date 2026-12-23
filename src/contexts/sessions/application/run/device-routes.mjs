@@ -104,7 +104,7 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
   /** How the device reaches this Mac, and the bridges through which it reaches the linked projects that run here: the same for a Live Reload app and for the packaged app the Runner falls back to. */
   async function openRoutes(entry, intent, target, context, choice) {
     const at = host => deviceAudience(intent, target, host);
-    const routes = { choice, peers: new Set(), hosts: new Set(), remoteUrls: [],
+    const routes = { choice, peers: new Set(), hosts: new Set(), servers: new Map(), remoteUrls: [],
       // Loopback is a channel only this Mac and the device's channel reach (adb reverse, the iPhone's tunnel, the Simulator): the device's address tells nothing there.
       // What goes over the air to an iPhone travels compressed; adb reverse and the Simulator are already this Mac's speed.
       bindOf: host => at(host).physical ? { address: host.bind, compress: true, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true, compress: host?.kind === 'ios-reverse' },
@@ -122,7 +122,7 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
       const remote = new URL(remoteUrl);
       const open = async (at, token) => {
         const proxy = await shareProxy({ targetPort: Number(remote.port), ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry),
-          port: routePort(Number(remote.port)), devices: routes.peers, hosts: routes.hosts, observe: routes.observe, agent: routes.agent, ...routes.bindOf(at), ...(token ? { token } : {}) });
+          port: routePort(Number(remote.port)), devices: routes.peers, hosts: routes.hosts, servers: routes.servers, observe: routes.observe, agent: routes.agent, ...routes.bindOf(at), ...(token ? { token } : {}) });
         Object.assign(proxy, { repositoryId, remotePath: remote.pathname, reopen: async next => { await proxy.stop().catch(() => {}); return open(next, proxy.token); } });
         const undo = await deviceRoute(entry, target, at, routes.boundPort(proxy)).catch(async error => { await proxy.stop().catch(() => {}); throw error; });
         if (undo) { const stopProxy = proxy.stop; proxy.stop = async () => { await undo(); await stopProxy(); }; }

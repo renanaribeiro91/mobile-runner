@@ -8,7 +8,7 @@ import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { SHARE_TTL_MS, shareEntryPath, shareUrl } from '../domain/share.mjs';
 import { fastGzip, gzipHeaders, plainBody } from './compress.mjs';
 import { lanAddress } from './endpoint-resolver.mjs';
-import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver } from '../domain/observed-page.mjs';
+import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver, reloadChannelScript } from '../domain/observed-page.mjs';
 
 const digest = value => createHash('sha256').update(value).digest();
 const MAX_BODY = 8 * 1024 * 1024;
@@ -23,9 +23,10 @@ const sameSecret = (left, right) => timingSafeEqual(digest(left), digest(right))
  * native proxy drops cookies; everyone else gets nothing. Expiry and revocation close every connection.
  * With `observe` (`{ onEvents, script }`), every request that passes is reported as an event (the DevTools collector's shape) and the HTML it serves carries a small script that
  * reports the page's console, errors and requests to other hosts back through the same route: the app is observed with nothing set on the device.
+ * `servers` is shared by the routes of a session: the page of one reaches the reload channel of every one.
  * With `compress` the app's files travel in gzip: for a device reached over the air. What the Network list keeps is the answer as the server gave it.
  */
-export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false, compress = false }) {
+export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), servers = new Map(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false, compress = false }) {
   requireCondition(Number.isInteger(targetPort) && targetPort > 0 && targetPort < 65536, 'SHARE_TARGET_INVALID');
   requireCondition(address && advertise, 'SHARE_NO_LAN_ADDRESS');
   const sockets = new Set();
@@ -56,7 +57,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
     }
     if (!authorized(req)) { refused(req); res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Link de compartilhamento inválido ou expirado.'); return; }
     const route = (req.url ?? '').split('?')[0];
-    if (observe && route === OBSERVE_SCRIPT_PATH) { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(observe.script); return; }
+    if (observe && route === OBSERVE_SCRIPT_PATH) { res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' }).end(`${reloadChannelScript(servers)}\n${observe.script}`); return; }
     if (observe && route === OBSERVE_REPORT_PATH && req.method === 'POST') {
       const chunks = []; let size = 0;
       req.on('data', chunk => { size += chunk.length; if (size <= MAX_BODY) chunks.push(chunk); });
@@ -141,6 +142,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   catch (error) { if (address !== '::' || !['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(error?.code)) throw error; await listen('0.0.0.0'); }
   const { port } = server.address();
   for (const host of advertise === '127.0.0.1' ? [advertise, 'localhost'] : [advertise]) { own.add(`${host}:${port}`); hosts.add(`${host}:${port}`); }
+  servers.set(targetPort, port);
   const url = shareUrl(advertise, port, token);
   const started = performance.now();
   let svg, text;
@@ -148,7 +150,7 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   catch (error) { await new Promise(resolve => { server.close(() => resolve()); for (const socket of sockets) socket.destroy(); }); throw error; }
   const qrMs = Math.round(performance.now() - started);
   let timer;
-  const stop = () => new Promise(resolve => { clearTimeout(timer); server.close(() => resolve()); for (const socket of sockets) socket.destroy(); });
+  const stop = () => new Promise(resolve => { clearTimeout(timer); if (servers.get(targetPort) === port) servers.delete(targetPort); server.close(() => resolve()); for (const socket of sockets) socket.destroy(); });
   timer = setTimeout(() => { void stop().then(onExpire); }, ttlMs);
   timer.unref();
   return { url, qr: { svg, text }, qrMs, expiresAt: new Date(Date.now() + ttlMs).toISOString(), requests: () => requests, lastRequestAt: () => lastRequestAt, token, devices, hosts, stop };

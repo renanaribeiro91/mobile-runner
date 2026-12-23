@@ -11,14 +11,14 @@ export function createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostPr
     if (!webProfile) return null;
     const routes = await openRoutes(entry, intent, target, context, await hostFor(entry, intent, target));
     const { physical } = deviceAudience(intent, target, routes.choice);
-    const { peers, hosts, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
+    const { peers, hosts, servers, agent, observe, bindOf, boundPort, endpoint, remoteUrls } = routes;
     const { serving, port: serverPort } = early ?? await startHostServer(entry, intent, webProfile, context);
     // Port and token repeat between sessions because they are compiled into the app, and a new one would force a rebuild.
     const port = routePort(serverPort);
     const addressFor = bound => [deviceAudience(intent, target, routes.choice).audience, routes.choice?.host ?? 'loopback', bound, ...remoteUrls].join('|');
     const known = port ? await buildCache.find(nativeBuildKey({ inputs: (await entry.nativeInputsFor(true)).digest, liveAddress: addressFor(port) })) : null;
     const openLive = async (choice, listenPort, kept) => {
-      const proxy = entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port: listenPort, devices: peers, hosts, observe, agent, ...bindOf(choice),
+      const proxy = entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port: listenPort, devices: peers, hosts, servers, observe, agent, ...bindOf(choice),
         ...(kept ? { token: kept } : {}) });
       const undo = await deviceRoute(entry, target, choice, boundPort(proxy)), stopProxy = proxy.stop;
       if (undo) proxy.stop = async () => { await undo(); await stopProxy(); };
