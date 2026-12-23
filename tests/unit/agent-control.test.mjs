@@ -20,17 +20,13 @@ test('ligar de novo não muda nada: só a primeira chamada diz que ligou e prepa
   assert.deepEqual(warmed, ['s1']);
 });
 
-test('a chave geral vale para as sessões já abertas, menos onde a pessoa escolheu na própria sessão', async () => {
-  const picked = new Map([['ligada', true], ['desligada', false]]);
-  const { control, engaged, warmed, calls } = setup({ chosen: id => picked.get(id) });
-  control.engage('ligada');
-  assert.deepEqual(control.applyToOpen(true, ['livre', 'ligada', 'desligada']), ['livre']);
-  assert.deepEqual([...engaged], ['ligada', 'livre']);
-  assert.deepEqual(warmed, ['ligada', 'livre']);
-  assert.deepEqual(control.applyToOpen(true, ['livre', 'ligada', 'desligada']), [], 'repetir não prepara de novo');
-  assert.deepEqual(control.applyToOpen(false, ['livre', 'ligada', 'desligada']), ['livre']);
+test('tirar a permissão geral fecha o controle das sessões abertas, menos onde a pessoa escolheu na própria sessão', async () => {
+  const picked = new Map([['permitida', true]]);
+  const { control, engaged, calls } = setup({ chosen: id => picked.get(id) });
+  control.engage('permitida'); control.engage('livre');
+  assert.deepEqual(control.letGoOf(['livre', 'permitida', 'nunca usada']), ['livre']);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual([...engaged], ['ligada']);
+  assert.deepEqual([...engaged], ['permitida']);
   assert.deepEqual(calls.filter(call => call[0] === 'drop'), [['drop', 'livre']], 'o automatizador sai do aparelho dessa sessão');
 });
 

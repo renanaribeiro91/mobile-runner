@@ -8,6 +8,6 @@ Inviolável. Vale para qualquer código do Runner. As decisões por trás dela e
 4. **Feito para crescer.** Uma responsabilidade por arquivo, nomes do domínio, tipos em `*.types.ts` ou `.d.mts` e limites em `*.constants.*`. Caso novo entra pelo contrato ou por um adapter, sem mexer em quem já funciona. Não crie abstração sem uso agora.
 5. **Correção com teste.** Toda correção leva o teste que falhava antes dela.
 
-**Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A chave do automatizador aparece em Agentes, na sessão e no Espelhamento, e a regra é uma só: `src/contexts/devices/domain/control-switch.mjs`.
+**Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A permissão do agente aparece em Agentes e em cada sessão, no navegador, no Android e no iPhone, e a regra é uma só: `src/contexts/devices/domain/control-switch.mjs`.
 
 **Como conferir.** `tests/unit/context-boundaries.test.mjs` recusa importação fora da ordem dos contextos e das camadas.

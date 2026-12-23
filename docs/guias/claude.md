@@ -68,31 +68,26 @@ Enquanto a tela carrega, ela diz “Verificando o agente…”. Depois ela apare
 
 **3. Acessos no Mac e nos aparelhos.** Um grupo pelo computador e por celular conectado, com todos os itens que o Runner sabe conferir, sempre à vista: **Liberado**, **Falta liberar** (com **Como liberar** em passos e, quando o Runner faz sozinho, o botão **Liberar**) ou **Não conferido** (o que o aparelho ainda não informou). Sem aparelho conectado aparece o grupo “Nenhum celular conectado” com a orientação para ligar um por cabo ou abrir um aparelho virtual.
 
-**4. Controle do aparelho pelo agente.** É o que deixa o agente ler a tela do aparelho, tocar, digitar, rolar e tirar print. Logs, rede e inspetor funcionam sem ele. O que é preciso depende de onde o app roda:
+**4. O que o agente pode fazer no app.** A chave **Agente pode tocar e digitar** vale igual em todo aparelho e no navegador. Ela já vem ligada.
 
-| Onde o app roda | Precisa do automatizador? | Como funciona |
+| Chave | O que o agente faz |
+| --- | --- |
+| **Permitido** | Toca, digita, rola e navega no app quando você pede algo a ele. |
+| **Só leitura** | Inicia a sessão, lê logs e rede, usa o inspetor e tira prints. Não toca nem digita. |
+
+A chave desta aba vale para as sessões abertas e as próximas. Para mudar uma sessão só, use a chave dentro dela: o que você escolhe ali vale mais que a geral.
+
+O jeito de tocar muda conforme o aparelho, e o Runner cuida disso sozinho:
+
+| Onde o app roda | Usa automatizador? | Como o agente toca |
 | --- | --- | --- |
-| **Navegador** | Não, e não há chave. | O agente usa a própria janela da sessão. |
-| **Android** | Não. Nenhum app é instalado para isso. | O Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente. |
+| **Navegador** | Não | Pela própria janela da sessão. |
+| **Android** | Não | Pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela. |
 <!--mac-->
-| **iPhone e Simulador** | Sim. | O automatizador é um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Desligado, a sessão não abre nada do Runner no aparelho e a tela dela fica só para ver. A página [Espelhamento](espelhamento.md) também usa o automatizador para mostrar um iPhone e tem a chave dela; sem escolha ali, vale a chave geral. O automatizador sai da frente assim que a imagem abre. |
+| **iPhone e Simulador** | Sim, só para tocar e digitar | Por um app que o Runner abre no aparelho, o automatizador, porque o iOS não aceita toques de fora sem ele. |
+
+O automatizador só existe no iPhone e no Simulador. Ele abre em dois casos: na primeira ação do agente, ou quando você clica em **Abrir automatizador** na sessão para tocar pela tela do Runner. Fecha quando a sessão termina ou quando você clica em **Fechar automatizador**. Rodar o app, ver a tela, ler logs e rede e usar o Espelhamento não precisam dele.
 <!--/mac-->
-
-A chave **Ligar em todas** (padrão desligada) decide quando o controle liga:
-
-- **Desligada:** liga sozinho na primeira vez que o agente olhar ou mexer na tela da sessão.
-- **Ligada:** liga na hora nas sessões abertas e já nasce ligado nas próximas. Desligar de novo também vale na hora.
-- **Numa sessão só:** use a chave **Controle pelo agente** dentro dela. O que você escolhe ali vale mais que a chave geral.
-<!--mac-->
-
-O automatizador do iPhone e do Simulador sai do aparelho sozinho cerca de 20 segundos depois que a última sessão que o usa termina; rodar de novo antes disso aproveita o que já está aberto. Desligar a chave tira na hora. Ele só continua enquanto outra sessão no mesmo aparelho precisar dele, ou enquanto o app de um iPhone de verdade falar com o computador por meio dele.
-<!--/mac-->
-
-<!--mac-->
-No Mac, **Neste Mac** traz **Ferramentas de desenvolvedor** só com o Xcode instalado (botão **Liberar**: sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador). Com um iPhone de verdade conectado e sem equipe de assinatura Apple (o Runner a escolhe sozinho quando existe), traz também **Gravação de Tela** (Ajustes do Sistema › Privacidade e Segurança › Gravação do Áudio do Sistema e da Tela; sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão; o botão **Abrir ajuste** abre essa tela, e, se o Mobile Runner já aparece ligado de uma versão anterior, remova-o da lista e adicione de novo uma vez). Cada iPhone conectado traz **Confiar neste computador**, **Modo Desenvolvedor** (Ajustes › Privacidade e Segurança; falta só quando o iPhone diz que está desligado) e **Automação de Interface** (Ajustes › Desenvolvedor; falta só quando o iPhone pediu o código ao abrir o controle da tela, e antes disso fica **Não conferido**).
-<!--/mac-->
-
-Cada Android traz **Depuração USB** (em qualquer computador). Fora do Mac não há ajustes de computador: a tela mostra só os Androids conectados.
 
 ### O que pedir
 
@@ -100,12 +95,14 @@ Cada Android traz **Depuração USB** (em qualquer computador). Fora do Mac não
 - [Receitas com o Claude](claude-receitas.md): pedidos prontos para copiar, do bug ao ticket.
 - [Habilidades do Copiloto](copiloto.md): investigar, validar, depurar e corrigir com método.
 
-### Controle pelo agente
+### A permissão dentro da sessão
 
-Cada sessão com aparelho tem a chave **Controle pelo agente**, que mostra o estado real: **Automático** (liga sozinho quando o agente olhar ou mexer na tela), **Preparando…**, **Ligado**, **Desligado** (você a desligou nesta sessão) ou **Indisponível** (o motivo vem no texto abaixo da chave). O ⓘ ao lado explica o estado e como o controle funciona naquele aparelho. No fim da mesma linha, **Agente nesta sessão** diz **Agindo** ou **Parado**, na hora em que muda. No Android, desligado, o agente não age nesta sessão; seu toque continua funcionando sempre. A sessão nasce com o controle desligado e a primeira vez que o agente usar `device_observe`, `device_act` ou `device_wait` a chave liga sozinha, a menos que você tenha desligado a chave daquela sessão; então o agente recebe uma linha dizendo que o controle está desligado e pedindo para você ligá-la. O print guardado da sessão (`session_screenshot`) segue disponível sem o controle. A chave geral, **Ligar em todas**, fica na aba **Agentes**; a da sessão vale só para aquela sessão.
+Toda sessão tem a chave **Agente pode tocar e digitar**. O ⓘ ao lado explica o que ela permite agora e como o agente toca naquele aparelho. No fim da linha, **Agente nesta sessão** diz **Agindo** ou **Parado**, na hora em que muda.
+
+Com a chave desligada, aparece **Só leitura**. Se o agente tentar agir, ele recebe o aviso de que não tem permissão, continua com o que é leitura e pede para você ligar a chave. O seu toque nunca depende dela.
 <!--mac-->
 
-No iPhone e no Simulador, ligado, o agente pode agir e você pode tocar por aqui; desligado, nada do Runner roda no aparelho e o agente não age. O Simulador desligado mostra a tela só para ver, e tocar nela avisa “No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.” O iPhone de verdade desligado não espelha: o painel diz “Controle desligado: use o app no próprio iPhone. Ligue Controle pelo agente para ver e tocar por aqui.” No iPhone de verdade, o print pedido pelo agente é uma ação dele: liga o controle e usa a imagem do controle; com a chave da sessão desligada por você, a resposta é a mensagem de controle desligado. O botão **Capturar a tela** no iPhone de verdade com a chave desligada não liga o controle: diz “Ligue Controle pelo agente para capturar a tela do iPhone por aqui.” No iPhone de verdade com a chave ligada e equipe de assinatura, a tela espera o controle abrir (na primeira vez neste Mac pode levar alguns minutos) e passa ao dele; o Espelhamento só entra sem equipe de assinatura. No Simulador a captura funciona sem o controle. Com a chave de todas desligada, no iPhone e no Simulador nada do Runner roda no aparelho até o controle ligar.
+No iPhone e no Simulador, a mesma linha tem **Abrir automatizador**. Sem ele, você vê a tela e toca no próprio aparelho ou na janela do Simulador. Com ele, você também toca pela tela do Runner. O selo ao lado diz **Abrindo…**, **Aberto** ou **Indisponível**, com o motivo.
 <!--/mac-->
 
 <!--mac-->

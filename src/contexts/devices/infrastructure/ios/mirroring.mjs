@@ -125,7 +125,7 @@ export function createMirroring(deps = {}) {
       await key(name);
     },
     async screenshot() {
-      const view = await window();
+      const view = await window({ see: true });
       const png = await capture(view);
       return png.toString('base64');
     },

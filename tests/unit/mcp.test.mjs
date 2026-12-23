@@ -56,12 +56,12 @@ test('session_start envia só intenção e digest e erro do núcleo vira isError
   assert.match(response.result.content[0].text, /^PREFLIGHT_STALE: /);
 });
 
-test('controle pelo agente desligado na sessão: o agente recebe uma linha, sem erro, pedindo para ligar a chave', async () => {
+test('agente sem permissão na sessão: recebe uma linha, sem erro, com o que ainda pode fazer e o que pedir', async () => {
   const SESSION_ID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   for (const [name, args] of [['device_observe', {}], ['device_act', { action: 'tap', target: 'Entrar' }], ['device_wait', { for: { idle: true } }]]) {
     const response = await handleMessage(rpc('tools/call', { name, arguments: { session: SESSION_ID, ...args } }), async channel => { if (channel === 'catalog.list') return REGISTRY; throw Object.assign(new Error(), { code: 'AGENT_CONTROL_OFF' }); }, '');
     assert.notEqual(response.result.isError, true, name);
-    assert.match(response.result.content[0].text, /^O controle pelo agente está desligado nesta sessão\. .*"Controle pelo agente"/, name);
+    assert.match(response.result.content[0].text, /^A pessoa não deu permissão .*session_capture.*"Agente pode tocar e digitar"/, name);
     assert.equal(response.result.content[0].text.includes('\n'), false, name);
   }
 });

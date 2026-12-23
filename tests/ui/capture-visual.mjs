@@ -220,6 +220,8 @@ scene('agentes-primeira-vez', async () => { await set({ agents: [{ agent: 'claud
 scene('agentes', async () => { await nav('Agentes'); await page.waitForTimeout(600); });
 scene('ajuda', async () => { await nav('Ajuda'); await page.waitForTimeout(800); });
 scene('atualizacao-disponivel', async () => { await set({ update: { current: '0.1.21', latest: '0.1.22', notes: 'Correções na instalação e nos logs.', available: true, previous: null } }); await page.reload(); await page.waitForTimeout(800); await nav('Nova sessão'); });
+const releaseNotes = ['### Novidades', '- Espelhamento mais fluido, com imagens bem mais leves para o Wi-Fi', '- Chave do controle também no Espelhamento, separada da geral e da sessão', '', '### Correções', '- Espelhamento abre pelo Wi-Fi com a VPN ligada', '- Celular que some por instantes volta sozinho no Espelhamento, e Tentar de novo sempre procura o aparelho outra vez', '- Os textos do Espelhamento explicam como ligar por cabo e por Wi-Fi'].join('\n');
+scene('atualizacao-notas-abertas', async () => { await set({ update: { current: '0.1.87', latest: '0.1.88', notes: releaseNotes, available: true, previous: null } }); await page.reload(); await page.waitForTimeout(800); await mirror(); await page.locator('.update-body summary').click(); });
 scene('atualizacao-erro', async () => { await set({ update: { current: '0.1.21', latest: '0.1.22', notes: 'Correções.', available: true, previous: '0.1.20' } }); await page.reload(); await page.waitForTimeout(800); await nav('Sessões'); });
 
 for (const [name, run] of scenes) {

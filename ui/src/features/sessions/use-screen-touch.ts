@@ -8,7 +8,7 @@ import { useElementPick } from './use-element-pick';
 
 const PREPARING_MS = 600;
 const PREPARING_TOUCH = 'Preparando o toque…';
-const NO_TOUCH = 'No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.';
+const NO_TOUCH = 'Esta tela está só para ver. Toque no próprio aparelho ou na janela do Simulador; para tocar por aqui, clique em Abrir automatizador.';
 
 type Screen = Pick<ReturnType<typeof useLiveScreen>, 'meta' | 'status' | 'interactive'>;
 type Options = Screen & { sessionId: string; canvas: RefObject<HTMLCanvasElement | null>; ios: boolean; picking: boolean; onPickEnd?: () => void; setNotice: (text: string | ((current: string) => string)) => void };

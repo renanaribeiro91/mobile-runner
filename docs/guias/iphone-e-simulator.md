@@ -18,7 +18,7 @@ Num iPhone de verdade, a Apple só abre o app assinado por uma equipe de desenvo
 | Aparece em **Aparelho** como | O nome com a versão, como "(iOS 17.5)" | O nome do aparelho, com "(USB)" ou "(Wi-Fi)" |
 | Escolhido sozinho em **Automático** | Sim | Nunca |
 | Assinatura do app | Não precisa | Precisa do perfil de desenvolvimento do seu Xcode |
-| Caminho até o Mac (Live Reload) | O próprio Mac, sem rede | O túnel do agente do iPhone (`127.0.0.1` no aparelho), pelo cabo ou pelo Wi-Fi, com ou sem VPN; sem o agente, a rede local na mesma Wi-Fi do Mac |
+| Caminho até o Mac (Live Reload) | O próprio Mac, sem rede | A rede local, com ou sem VPN; se ela não chega ao Mac, o túnel do automatizador, pelo cabo ou pelo Wi-Fi |
 
 Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar no arquivo `.mobile-runner.json`.
 
@@ -53,9 +53,9 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 
 ### O que você vê
 
-- No simulador, o painel da sessão mostra **Preparando a tela** enquanto o controle do aparelho é preparado (na primeira vez, leva alguns minutos) e depois **Ao vivo**.
+- No simulador, a tela aparece sozinha no painel da sessão. Para tocar por ela, clique em **Abrir automatizador** (na primeira vez, leva alguns minutos).
 - Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch** é igual, com o selo **Branch no Runner**: o app carrega as telas pelo Mac e o Runner precisa estar aberto.
-- Num iPhone de verdade, **Desenvolver** e **Testar uma branch** abrem o agente do aparelho para o túnel do app até o Mac (na primeira vez ele é compilado). Pelo túnel, o app não usa a rede local para chegar ao Mac; quando o agente não abre e o app usa a rede local, o iPhone pode pedir para permitir a rede local. **Instalar o app** não abre o túnel.
+- Num iPhone de verdade, **Desenvolver** e **Testar uma branch** usam a rede local até o Mac, e o iPhone pode pedir para permitir a rede local: aceite. Se ela não chega ao Mac, o Runner abre o automatizador só para levar os pedidos do app. **Instalar o app** não usa nenhum dos dois.
 - O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.
 
 ## Se der errado
@@ -71,7 +71,7 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 | "O Modo Desenvolvedor está desligado no iPhone." | A opção está desligada no aparelho. | Ative em Ajustes, Privacidade e Segurança, Modo Desenvolvedor, reinicie o aparelho. Se a opção não aparece, a TI pode ter bloqueado. |
 | "O iPhone não confia no desenvolvedor do app." | O aparelho ainda não confiou no perfil. | Em Ajustes, Geral, VPN e Gerenciamento de Dispositivo, escolha **Confiar**. |
 | "O iPhone não confia neste computador." | A conexão não foi autorizada. | Desbloqueie o aparelho, toque em **Confiar** e tente de novo. |
-| "O iPhone continuou bloqueado. Desbloqueie a tela, mantenha-a ligada e tente de novo." | A tela travou durante a instalação. | Desbloqueie e mantenha a tela ligada. O Runner tenta de novo a cada 3 segundos, por até 5 minutos. |
+| "O iPhone está bloqueado. Desbloqueie a tela: o Runner continua sozinho." | A tela está bloqueada. | Desbloqueie. O Runner instala e abre o app sem precisar iniciar de novo. |
 
 Para outros erros, veja [Resolver problemas](problemas.md). Para o Claude controlar o iPhone de verdade, veja [Usar com o Claude](claude.md).
 

@@ -18,10 +18,15 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 - No Android, ligue a **Depuração USB** nas opções do desenvolvedor do celular. Na primeira vez, o celular pergunta se confia neste computador: aceite.
 - Funciona pelo cabo ou pelo Wi-Fi. Pelo Wi-Fi, o celular precisa já ter sido autorizado e estar na mesma rede do computador.
 <!--mac-->
-- No iPhone, desbloqueie, toque em **Confiar** e ligue o **Modo de Desenvolvedor**. O Runner usa a sua conta Apple do Xcode para mostrar a tela; a primeira vez demora mais, porque ele prepara o iPhone.
-- Para mostrar um iPhone, deixe ligada a chave **Automatizador do iPhone**, no alto da página. Ela vale só para o Espelhamento; o que é o automatizador e a chave geral estão em [Usar com o Claude](claude.md).
-- Pelo Wi-Fi, um iPhone que estava parado pode levar cerca de um minuto para mostrar a primeira imagem. Funciona com a VPN ligada.
-- Sem conta Apple no Xcode, o Runner mostra um iPhone por vez, pelo app iPhone Mirroring do macOS.
+- No iPhone, toque em **Confiar** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:
+
+| iPhone | Como a tela aparece | Quantos juntos |
+| --- | --- | --- |
+| No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
+| No Wi-Fi | Pelo app Espelhamento do iPhone, da Apple. O iPhone fica bloqueado e usa a mesma conta Apple do Mac. | Um por vez |
+
+- Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
+- Dois iPhones no Wi-Fi: o segundo mostra duas saídas no próprio lugar. Conecte o cabo dele e a tela aparece sozinha, ou clique em **Abrir automatizador**, que abre um app do Runner só naquele iPhone.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.
 
@@ -70,7 +75,15 @@ Confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procur
 <!--mac-->
 ### “O Runner não encontrou este iPhone”
 
-O Mac deixou de enxergar o iPhone, pelo cabo e pelo Wi-Fi. Desbloqueie o iPhone, confira se ele está na mesma rede do Mac, ou conecte o cabo, e clique em **Tentar de novo**.
+O Mac deixou de enxergar o iPhone, pelo cabo e pelo Wi-Fi. Desbloqueie o iPhone, confira se ele está na mesma rede do Mac ou conecte o cabo: a imagem volta sozinha.
+
+### “O macOS ainda não deixou o Mobile Runner ver a tela do iPhone pelo cabo”
+
+Abra **Ajustes do Sistema**, **Privacidade e Segurança**, **Câmera** e ligue **Mobile Runner**.
+
+### “Há dois iPhones com o mesmo nome no cabo”
+
+O macOS só informa o nome. Mude o nome de um deles em **Ajustes**, **Geral**, **Sobre**, ou deixe só um no cabo.
 <!--/mac-->
 
 ### “Conexão perdida. A imagem volta sozinha.”
@@ -79,7 +92,7 @@ O cabo soltou, o Wi-Fi caiu ou o celular saiu da rede. O lugar dele continua gua
 
 ### A imagem parou e apareceu Tentar de novo
 
-O Runner tentou algumas vezes e o celular não entregou imagem. Leia o motivo na tela, desbloqueie o celular e clique em **Tentar de novo**.
+O Runner não conseguiu continuar sozinho. Leia o motivo na tela, resolva no celular e clique em **Tentar de novo**, ou conecte o cabo.
 
 ### Partes da tela ficam pretas
 

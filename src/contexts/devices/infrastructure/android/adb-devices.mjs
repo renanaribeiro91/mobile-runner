@@ -45,6 +45,12 @@ export async function avdNameOf(adb, serial) {
 
 const wirelessSerial = serial => /:\d+$|_adb-tls-|^adb-/.test(serial);
 
+/** Asks adb for a phone it reached by address and dropped (the network changed, a VPN came or went): adb looks for the paired ones by itself, never for these. Whether it is back. */
+export async function reconnectWireless(adb, serial, exec = run) {
+  if (!/^[\w.-]+:\d+$/.test(serial)) return false;
+  return /\bconnected to\b/.test(await exec(adb, ['connect', serial], 8000).catch(() => ''));
+}
+
 /** The cable's serial for a device the Runner reaches by Wi-Fi, when the same phone is also plugged in; nothing otherwise. */
 export async function cableSerialFor(adb, device, exec = run) {
   if (!wirelessSerial(device)) return undefined;

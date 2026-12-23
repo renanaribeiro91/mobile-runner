@@ -1,4 +1,5 @@
 // @ts-check
+import { AGENT_LOCK_WAIT_MS, waitWhileLocked } from '../device-lock.mjs';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { keyboardNode, parseUiDump } from '../../domain/ui-dump.mjs';
 
@@ -21,9 +22,9 @@ export const treeUnavailable = (/** @type {string} */ reason) => new RunnerError
 
 /**
  * What an Android screen holds, read through adb: the tree of `uiautomator dump`, the keyboard, a system dialog in front and the size.
- * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, now: () => number, note?: (text: string, severity?: string) => void }} deps
+ * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, now: () => number, sleep: (ms: number) => Promise<any>, note?: (text: string, severity?: string) => void }} deps
  */
-export function createAndroidTree({ adb, now, note }) {
+export function createAndroidTree({ adb, now, sleep, note }) {
   /** @type {{ w: number, h: number } | undefined} */
   let lastScreen;
   let blockedUntil = 0;
@@ -36,7 +37,7 @@ export function createAndroidTree({ adb, now, note }) {
     return facts.text;
   };
 
-  /** A screen that is off is woken; one still behind a lock the person must open is reported. Whether anything changed says if the failed reading is worth repeating. */
+  /** A screen that is off is woken; one still behind a lock the person must open is told and waited for. Whether anything changed says if the failed reading is worth repeating. */
   async function wake() {
     const power = await adb(['shell', 'dumpsys', 'power']).catch(() => '');
     const asleep = /mWakefulness=(Asleep|Dozing)/.test(power);
@@ -44,8 +45,8 @@ export function createAndroidTree({ adb, now, note }) {
     const covered = async () => /\b(?:mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing|isStatusBarKeyguard)=true\b/.test(await adb(['shell', 'dumpsys', 'window']).catch(() => ''));
     if (!await covered()) return asleep;
     await adb(['shell', 'wm', 'dismiss-keyguard']).catch(() => {});
-    if (await covered()) { note?.('O aparelho está bloqueado: desbloqueie para o agente continuar', 'warn'); throw new RunnerError('DEVICE_LOCKED'); }
-    note?.('Desbloqueou o aparelho');
+    if (await covered()) await waitWhileLocked(covered, { onLocked: () => note?.('O aparelho está bloqueado. Desbloqueie a tela: o agente continua sozinho.', 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
+    else note?.('Desbloqueou o aparelho');
     return true;
   }
 

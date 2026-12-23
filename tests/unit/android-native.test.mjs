@@ -195,10 +195,10 @@ test('o adaptador do Android entrega o dedo ao vivo e a capacidade do injetor s�
   assert.equal(createDeviceControl({ native, platform: 'android' }).capabilities().liveTouch, true);
 });
 
-test('tela apagada sem senha: o Runner acorda o aparelho e lê de novo; atrás de bloqueio seguro diz DEVICE_LOCKED', async () => {
-  const run = async ({ secure }) => {
+test('tela apagada sem senha: o Runner acorda o aparelho e lê de novo; atrás de bloqueio seguro avisa, espera a pessoa e segue', async () => {
+  const run = async ({ secure, unlocksAfter = Infinity }) => {
     const keys = [];
-    let asleep = true, locked = secure;
+    let asleep = true, locked = secure, waits = 0;
     const adb = async args => {
       if (args[0] === 'exec-out') { if (asleep || locked) return ''; return fixture('home.xml'); }
       if (args.includes('dumpsys') && args.includes('power')) return asleep ? 'mWakefulness=Asleep' : 'mWakefulness=Awake';
@@ -206,10 +206,11 @@ test('tela apagada sem senha: o Runner acorda o aparelho e lê de novo; atrás d
       if (args.includes('KEYCODE_WAKEUP')) { asleep = false; keys.push('wake'); }
       return '';
     };
-    const native = createAndroidNative({ adb, input: async () => {}, sleep: noSleep });
+    const native = createAndroidNative({ adb, input: async () => {}, sleep: async () => { if (++waits >= unlocksAfter) locked = false; } });
     return { seen: await native.observe({ scope: 'viewport' }), keys };
   };
   assert.deepEqual((await run({ secure: false })).keys, ['wake']);
+  assert.ok((await run({ secure: true, unlocksAfter: 3 })).seen.nodes.length);
   await assert.rejects(run({ secure: true }), { code: 'DEVICE_LOCKED' });
 });
 

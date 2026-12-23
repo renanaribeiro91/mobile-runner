@@ -185,12 +185,16 @@ export function createWdaManager({ udid, aside = false, device: deviceSpec, root
         return launch(program, /** @type {string} */ (xctestrun));
       });
     })().then(client => {
+      failure = undefined;
       onNotice('info', 'DEVICE_CONTROL_READY', `Tela e toques do aparelho prontos em ${Math.max(1, Math.round((now() - since) / 1000))} s.`);
       return client;
-    }, error => {
+    }, cause => {
+      // A locked phone is not a failure: whoever shows the screen asks again, and it opens once the person unlocks it.
+      const error = cause?.code === 'IOS_DEVICE_LOCKED' ? new RunnerError(cause.code, { reason: 'o iPhone está bloqueado; desbloqueie a tela e o Runner continua sozinho', pending: true }) : cause;
+      const repeated = failure?.code === error?.code && failure?.details?.reason === error?.details?.reason;
       phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
       void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
-      if (!stopped) onNotice('warn', 'DEVICE_CONTROL_FAILED', `A tela do aparelho não abriu${error?.details?.reason ? `: ${error.details.reason}` : ''}. O Runner tenta de novo quando a tela for aberta.`);
+      if (!stopped && !(repeated && error?.details?.pending)) onNotice('warn', 'DEVICE_CONTROL_FAILED', `A tela do aparelho não abriu${error?.details?.reason ? `: ${error.details.reason}` : ''}.${error?.details?.pending ? '' : ' O Runner tenta de novo quando a tela for aberta.'}`);
       throw error;
     });
     void starting.catch(() => {});

@@ -55,8 +55,6 @@ export const failureHints = {
   IOS_DEVELOPER_MODE_OFF: () => `O Modo Desenvolvedor está desligado no iPhone. Ative em ${devicePaths.iphoneDeveloperMode}, reinicie o aparelho e tente de novo. Se a opção não aparece, o MDM da empresa pode bloqueá-la: fale com a TI.`,
   IOS_DEVELOPER_APP_UNTRUSTED: () => `O iPhone não confia no desenvolvedor deste app. Abra ${devicePaths.iphoneTrustApp}, toque no seu perfil de desenvolvedor e escolha Confiar. Se a empresa bloqueia isso, fale com a TI.`,
   IOS_DEVICE_NOT_TRUSTED: () => `O iPhone não confia neste computador. ${devicePaths.iphoneTrustComputer}; depois tente de novo.`,
-  IOS_DEVICE_LOCKED: () => 'O iPhone continuou bloqueado por 5 minutos. Desbloqueie o aparelho, mantenha a tela ligada e tente de novo.',
-  ANDROID_DEVICE_LOCKED: () => 'O aparelho continuou bloqueado por 5 minutos. Desbloqueie a tela, mantenha-a ligada e tente de novo.',
   IOS_INSTALL_BLOCKED_MDM: () => 'Uma política de MDM ou perfil de configuração bloqueia instalar apps de desenvolvedor neste iPhone. Peça liberação à TI ou use um iPhone sem restrição.',
   APP_CRASHED: d => d.cause ? `O app fechou logo depois de abrir. Causa: ${d.cause}` : 'O app fechou logo depois de abrir e o aparelho não registrou a causa. Abra o app pelo aparelho para ver o erro.',
   NATIVE_PROJECT_MISSING: d => `A pasta ${d.platform === 'ios' ? 'ios/' : 'android/'} não existe nesta versão do código. Escolha uma versão que tenha o projeto nativo ou configure no .mobile-runner.json um script que o gere.`,

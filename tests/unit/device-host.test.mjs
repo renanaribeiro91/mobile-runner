@@ -158,6 +158,8 @@ test('VPN que coloca a rede local no túnel (GlobalProtect, macOS): a rota é li
   assert.deepEqual(await chooseDeviceHost({ interfaces, tunnel: globalProtect, ipv6: async () => [] }), { kind: 'none', host: '192.168.0.4', bind: '::', iface: 'en0' });
   assert.deepEqual(asked, ['192.168.0.1']);
   assert.deepEqual(await chooseDeviceHost({ interfaces, tunnel: globalProtect, ipv6: async () => [], reverse: async () => true }), IOS_REVERSE);
+  // Com a rede local alcançando o Mac, nada é aberto no iPhone: o túnel do agente é a última saída.
+  assert.equal((await chooseDeviceHost({ interfaces, tunnel: async () => false, ipv6: async () => [], reverse: async () => assert.fail('o automatizador não é exigência') })).kind, 'ipv4');
   // O agente não abriu (sem time de assinatura, aparelho bloqueado): sobra a rede local, julgada pela rota de verdade.
   assert.equal((await chooseDeviceHost({ interfaces, tunnel: async () => false, ipv6: async () => [], reverse: async () => { throw new Error('WDA_NO_SIGNING_TEAM'); } })).kind, 'ipv4');
   assert.equal(neighbourOf('192.168.0.1', '255.255.255.0'), '192.168.0.2');

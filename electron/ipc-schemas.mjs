@@ -31,7 +31,7 @@ validators['secrets.status'] = ajv.compile({ oneOf: [
   { type: 'object', required: ['scope'], properties: { scope: { type: 'string', maxLength: 128 } }, additionalProperties: false },
   { type: 'object', required: ['repositoryId', 'stage', 'platform', 'variant'], properties: { repositoryId: { type: 'string', maxLength: 128 }, stage: { type: 'string', pattern: '^[a-z][a-z0-9-]{0,30}$' }, platform: { enum: ['web', 'android', 'ios'] }, variant: { type: 'string', maxLength: 128 } }, additionalProperties: false },
 ] });
-validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' }, agentControlAll: { type: 'boolean' } }, additionalProperties: false });
+validators['settings.set'] = ajv.compile({ type: 'object', properties: { registryUrl: { type: ['string', 'null'], maxLength: 2048 }, remoteHostAllowlist: { type: 'array', maxItems: 256, items: { type: 'string', maxLength: 253 } }, logMaxBytes: { type: 'integer', minimum: 1 }, iosSigningTeam: { type: ['string', 'null'], pattern: '^[A-Z0-9]{10}$' }, agentMayAct: { type: 'boolean' } }, additionalProperties: false });
 validators['settings.get'] = ajv.compile({ type: 'object', properties: { signingTeams: { type: 'boolean' } }, additionalProperties: false });
 
 const sessionId = { type: 'string', pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' };
@@ -103,7 +103,7 @@ validators['session.rerun'] = ajv.compile({ type: 'object', required: ['sessionI
 validators['device.view'] = ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false });
 const phoneId = { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' };
 // The live picture belongs to a session or, in Espelhamento, to a phone with none.
-validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
+validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' }, automator: { type: 'boolean' } }, additionalProperties: false });
 validators['task.done'] = payload => !!payload && typeof payload === 'object' && typeof payload.id === 'string' && /^[0-9a-f-]{36}$/.test(payload.id) && typeof payload.ok === 'boolean' && (payload.code === undefined || /^[A-Z][A-Z0-9_]{2,79}$/.test(payload.code));
 validators['mirror.phones'] = ajv.compile({ type: 'object', properties: {}, additionalProperties: false });
 const pixel = { type: 'integer', minimum: 0, maximum: 20000 };
@@ -240,5 +240,5 @@ export const controlValidators = {
     timeoutMs: { type: 'integer', minimum: 1, maximum: 60000 }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000 } } }),
 };
 Object.assign(validators, controlValidators);
-// The person's switch: only the window has it, so it is not part of the set the agent shares.
-validators['device.agentControl'] = ajv.compile({ type: 'object', properties: { sessionId, mirror: { const: true }, enabled: { type: 'boolean' } }, oneOf: [{ required: ['sessionId'] }, { required: ['mirror'] }], additionalProperties: false });
+// The person's choice for the agent: only the window has it, so it is not part of the set the agent shares.
+validators['device.agentControl'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, allowed: { type: 'boolean' }, automator: { type: 'boolean' } }, additionalProperties: false });

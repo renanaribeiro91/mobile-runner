@@ -1,12 +1,15 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { latestImageFirst, startControlScreen } from '../../contexts/devices/application/control-screen.mjs';
 import { createDeviceReconnect } from '../../contexts/devices/application/device-reconnect.mjs';
+import { watchIphone } from '../../contexts/devices/application/iphone-watch.mjs';
 import { isPhysicalIos } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
+import { startCableScreen } from '../../contexts/devices/infrastructure/ios/cable-screen.mjs';
 import { signingTeams } from '../../contexts/devices/infrastructure/ios/signing-team.mjs';
 import { startMjpegStream } from '../../contexts/devices/infrastructure/mjpeg-stream.mjs';
 import { captureScreen } from '../../contexts/devices/infrastructure/screen-capture.mjs';
 import { startScreenStream } from '../../contexts/devices/infrastructure/screen-stream.mjs';
 import { startStillScreen } from '../../contexts/devices/infrastructure/still-screen.mjs';
+import { errorMessages } from '../../shared/domain/error-messages.mjs';
 
 /** The live screens the window shows, one per session. */
 export function createDeviceScreens(core) {
@@ -24,20 +27,25 @@ export function createDeviceScreens(core) {
     const on = core.control.engaged.has(sessionId);
     // The Android touch server is invisible on the phone, so the open screen keeps it ready whatever the switch says; on iOS the control runs only with the switch on.
     if (live.platform === 'android') { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
-    const off = live.platform === 'ios' && isPhysicalIos(live.device.id) && !on;
+    const physical = live.platform === 'ios' && isPhysicalIos(live.device.id);
     const ready = live.platform === 'ios' && on && core.control.controls.peek(sessionId)?.capabilities().state === 'ready';
-    // A physical iPhone with a usable signing team is shown by its control only: the Mirroring would lock the phone, so the window waits for the control to open. Without a team the Mirroring is the way.
-    const viaControl = ready || (live.platform === 'ios' && on && isPhysicalIos(live.device.id) && (await signingTeams().catch(() => [])).length > 0);
+    // A physical iPhone whose control is on and can be signed is shown by it, and by the cable while it opens: Apple's app would lock the phone. Without a team Apple's app is the way.
+    const viaControl = ready || (physical && on && (await signingTeams().catch(() => [])).length > 0);
     /** @type {{ stop: () => void, wake?: () => void }} */
     let stream = { stop() {} };
-    if (off) emit({ kind: 'off', text: 'Controle desligado: use o app no próprio iPhone. Ligue Controle pelo agente para ver e tocar por aqui.' });
+    const seen = physical && (!on || (viaControl && !ready && (await core.mirror.iphoneNow(live.device.id).catch(() => undefined))?.connection === 'usb'));
+    if (seen) stream = watchPhone(sessionId, live.device.id, emit);
     else if (live.platform !== 'ios') stream = await startScreenStream(live.platform, live.device.id, emit);
     else if (viaControl && !ready) { emit({ kind: 'wait', text: 'o controle do iPhone (na primeira vez neste Mac pode levar alguns minutos)' }); stream = startIosScreen(sessionId, emit); }
     else stream = viaControl ? startIosScreen(sessionId, emit) : startStillScreen({ capture: () => stillOf(sessionId, live.device.id), emit, interactive: on });
-    const shown = { still: live.platform === 'ios' && !viaControl && !off, wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
+    const shown = { still: live.platform === 'ios' && (seen || !viaControl), wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
     screens.set(sessionId, shown);
     if (shown.still && on) void upgradeWhenReady(sessionId, live, shown);
   }
+  /** The session's iPhone with nothing of the Runner open on it. */
+  const watchPhone = (sessionId, device, emit) => watchIphone({ look: () => core.mirror.iphoneNow(device), cable: (name, send) => startCableScreen({ name, emit: send }),
+    mirroring: send => startStillScreen({ capture: () => stillOf(sessionId, device), emit: send, interactive: false }), emit,
+    explain: (reason, detail) => `${errorMessages[reason] ?? errorMessages.SCREEN_STREAM_FAILED}${detail ? ` Motivo: ${detail}.` : ''}`, wait: delay });
   /** The switch changed on an iPhone or Simulator whose screen is open: the screen starts again the way the new state shows it. */
   async function restartIosScreen(sessionId) {
     const live = core.sessions.coordinator.get(sessionId);
@@ -61,7 +69,7 @@ export function createDeviceScreens(core) {
     if (!isPhysicalIos(device)) return captureScreen('ios', device, 'jpeg');
     return Buffer.from(await mirrorShot(sessionId), 'base64');
   }
-  const mirrorShot = sessionId => core.mirror.mirroringShot(core.adapters.mirrorOf(sessionId), 'Para ver o iPhone aqui sem o controle pelo agente', 'Ou ligue "Controle pelo agente" na sessão.');
+  const mirrorShot = sessionId => core.mirror.mirroringShot(core.adapters.mirrorOf(sessionId), 'Para ver o iPhone aqui pelo Wi-Fi', 'Ou conecte o cabo: a tela aparece sozinha. O app continua funcionando no iPhone.');
   /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
   const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => core.control.controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
 

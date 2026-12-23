@@ -19,8 +19,8 @@ export function createAppPages(core) {
     return { ...page, size };
   }
   /** Back, forward, reload or a typed address. */
-  async function navigateSession({ sessionId, action, url }) {
-    const control = core.control.controlOf(sessionId);
+  async function navigateSession({ sessionId, action, url }, by) {
+    const control = core.control.actingOf(sessionId, by, false);
     return navigatePage({ run: pageCommand(sessionId), platform: core.sessions.coordinator.get(sessionId)?.platform, control, action, url });
   }
 

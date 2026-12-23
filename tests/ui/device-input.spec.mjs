@@ -213,7 +213,7 @@ test('um toque que espera o controle ficar pronto mostra "Preparando o toque…"
   } finally { await runner.close(); }
 });
 
-test('Simulador com o controle desligado: tocar na tela avisa como tocar, sem perder o toque em silêncio', async () => {
+test('Simulador com o automatizador fechado: tocar na tela avisa como tocar, sem perder o toque em silêncio', async () => {
   const runner = await start({ platform: 'ios', still: true });
   try {
     const { page } = runner;
@@ -222,7 +222,7 @@ test('Simulador com o controle desligado: tocar na tela avisa como tocar, sem pe
     await page.waitForTimeout(600);
     const box = await screen.boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page.getByText('No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.')).toBeVisible();
+    await expect(page.getByText('Esta tela está só para ver. Toque no próprio aparelho ou na janela do Simulador; para tocar por aqui, clique em Abrir automatizador.')).toBeVisible();
     expect((await runner.received()).filter(call => call.channel === 'device.act' || call.channel === 'device.touch')).toHaveLength(0);
   } finally { await runner.close(); }
 });

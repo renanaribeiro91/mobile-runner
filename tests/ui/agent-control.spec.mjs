@@ -30,12 +30,12 @@ const fakeCore = [
   '  try {',
   '    const data = fixture();',
   '    let result = {};',
-  '    if (["device.act", "device.approve", "settings.set"].includes(channel) || (channel === "device.capabilities" && payload.retry) || (channel === "device.agentControl" && payload.enabled !== undefined)) appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
+  '    if (["device.act", "device.approve", "settings.set"].includes(channel) || (channel === "device.capabilities" && payload.retry) || (channel === "device.agentControl" && (payload.allowed !== undefined || payload.automator !== undefined))) appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
   '    if (channel === "catalog.list") result = [];',
-  '    else if (channel === "settings.get") result = payload.signingTeams && data.teamsFail ? (() => { throw new Error("RUNNER_IO_FAILURE"); })() : payload.signingTeams ? { iosSigningTeam: data.chosenTeam ?? null, signingTeams: data.teams ?? [] } : {};',
+  '    else if (channel === "settings.get") result = payload.signingTeams && data.teamsFail ? (() => { throw new Error("RUNNER_IO_FAILURE"); })() : payload.signingTeams ? { iosSigningTeam: data.chosenTeam ?? null, signingTeams: data.teams ?? [] } : { agentMayAct: true };',
   '    else if (channel === "session.list") result = data.sessions;',
   '    else if (channel === "device.capabilities") result = data.caps?.[payload.sessionId] ?? { state: "idle" };',
-  '    else if (channel === "device.agentControl") { if (payload.enabled !== undefined) data.agent = payload.enabled ? { enabled: true, declined: false, state: "ready" } : { enabled: false, declined: true, state: "idle" }; result = data.agent ?? { enabled: false, state: "idle" }; }',
+  '    else if (channel === "device.agentControl") { data.agent ??= { allowed: true, automator: false, state: "idle" }; if (payload.allowed !== undefined) data.agent = { allowed: payload.allowed, automator: payload.allowed && data.agent.automator, state: "idle" }; if (payload.automator !== undefined) data.agent = { ...data.agent, automator: payload.automator, state: payload.automator ? "ready" : "idle" }; result = data.agent; }',
   '    else if (channel === "device.act" && data.actRefusal) { const error = new Error("OPERATION_UNSUPPORTED"); error.reason = data.actRefusal; throw error; }',
   '    else if (channel === "logs.query") {',
   '      const matches = (data.logs?.[payload.sessionId] ?? []).map((item, index) => ({ id: String(index).padStart(9, "0") + "-0", ...item })).filter(item => (!payload.channel || item.channel === payload.channel) && (!payload.since || item.id > payload.since));',
@@ -63,7 +63,7 @@ const baseFixture = () => ({
     activity(4, 'Tocou em "Continuar"', { verb: 'tap', ok: false, ms: 2400 }, 'warn'),
     activity(5, 'Abriu /consultas', { verb: 'navigate', url: '/consultas', ms: 340 }),
     activity(6, 'Mudou a localização', { verb: 'operate', op: 'location.set', ms: 85 }),
-    activity(7, 'Não agiu: o controle pelo agente está desligado nesta sessão', { verb: 'refused', ok: undefined, ms: undefined }, 'warn')] },
+    activity(7, 'Não agiu: o agente não tem permissão para tocar e digitar nesta sessão', { verb: 'refused', ok: undefined, ms: undefined }, 'warn')] },
 });
 
 async function start(data = baseFixture(), { theme } = {}) {
@@ -310,14 +310,14 @@ test('Cabeçalho da sessão: uma linha calma diz que o controle do iPhone está 
 /** The ⓘ beside the switch opens by keyboard and by pointer, and says the state and what it means on this platform. */
 async function explains(control, ...texts) {
   const tooltip = control.page().getByRole('tooltip');
-  await control.getByRole('button', { name: 'Sobre Controle pelo agente' }).focus();
+  await control.getByRole('button', { name: 'Sobre Agente pode tocar e digitar' }).focus();
   for (const text of texts) await expect(tooltip).toContainText(text);
   await control.page().keyboard.press('Escape');
   await expect(tooltip).toHaveCount(0);
   await control.getByRole('switch').focus();
 }
 
-test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desliga só aquela sessão, e a da aba Agentes fica nos ajustes do Runner', async () => {
+test('Agente pode tocar e digitar: a sessão mostra a permissão e, à parte, o automatizador do iPhone; a aba Agentes guarda a escolha geral', async () => {
   test.setTimeout(90000);
   const data = baseFixture();
   data.sessions = [{ id: IPHONE, repositoryId: 'banco', state: 'APP_READY', appStatus: 'OPEN', stage: 'dsv', platform: 'ios', createdAt: new Date(now - 60000).toISOString(), device: 'iPhone Reneco', deviceOs: 'iOS 26.5', screen: 'interactive', readiness: 'APP_LAUNCHED' }];
@@ -325,55 +325,58 @@ test('Controle pelo agente: a chave da sessão mostra o estado real, liga e desl
   const runner = await start(data);
   const { page } = runner;
   const control = page.getByTestId('agent-control');
+  const asked = async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload);
   try {
-    await expect(control).toContainText('Agente nesta sessão');
-    await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
-    await expect(control).toContainText('Controle pelo agente');
-    await expect(control).toContainText('Automático');
-    await explains(control, 'Liga na primeira vez que o agente olhar ou mexer na tela.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
+    await expect(control).toContainText('Agente pode tocar e digitar');
+    await expect(control.getByRole('switch')).toBeChecked();
+    await expect(control.getByRole('switch')).toBeChecked();
+    await expect(control.getByRole('button', { name: 'Abrir automatizador' })).toBeVisible();
+    await explains(control, 'O agente pode tocar, digitar, rolar e navegar no app', 'Só aqui existe o automatizador: um app que o Runner abre no aparelho, porque o iOS não aceita toques de fora sem ele.');
     await expect(control).not.toContainText('Claude');
-    expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(32);
-    await shoot(page, 'sessao-iphone-automatico');
+    await shoot(page, 'sessao-iphone-permitido');
+    expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(36);
     await runner.emit([{ event: 'agents.activity', payload: { active: true, sessions: [IPHONE] } }]);
     await expect(control.getByTestId('agent-acting')).toHaveText('Agindo');
-    await shoot(page, 'sessao-iphone-agindo');
     await runner.emit([{ event: 'agents.activity', payload: { active: false, sessions: [] } }]);
     await expect(control.getByTestId('agent-acting')).toHaveText('Parado');
+    await control.getByRole('button', { name: 'Abrir automatizador' }).click();
+    await expect(control.locator('.agent-session-automator')).toContainText('Aberto');
+    await shoot(page, 'sessao-iphone-automatizador');
+    await control.getByRole('button', { name: 'Fechar automatizador' }).click();
+    await expect(control.getByRole('button', { name: 'Abrir automatizador' })).toBeVisible();
+    await expect(control.getByRole('switch')).toBeChecked();
     await control.getByRole('switch').click();
-    await expect(control).toContainText('Ligado');
-    await explains(control, 'O agente pode ler a tela, tocar e digitar.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
-    await shoot(page, 'sessao-iphone-ligado');
-    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.agentControl').map(call => call.payload)).toEqual([{ sessionId: IPHONE, enabled: true }]);
-    await control.getByRole('switch').click();
-    await expect(control).toContainText('Desligado');
-    await explains(control, 'O agente não mexe nesta sessão.', 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador.');
-    await shoot(page, 'sessao-iphone-desligado');
+    await expect(control).toContainText('Só leitura');
+    await explains(control, 'O agente ainda inicia a sessão, lê logs e rede, usa o inspetor e tira prints. Ele não toca nem digita.');
+    await shoot(page, 'sessao-iphone-so-leitura');
+    expect(await asked()).toEqual([{ sessionId: IPHONE, automator: true }, { sessionId: IPHONE, automator: false }, { sessionId: IPHONE, allowed: false }]);
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
-    const all = page.getByRole('switch', { name: 'Ligar em todas' });
-    await expect(all).not.toBeChecked();
-    await expect(page.getByRole('region', { name: 'Controle do aparelho pelo agente' }).getByText('Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado.')).toBeVisible();
-    await all.check();
-    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentControlAll: true });
+    const all = page.getByRole('switch', { name: 'Agente pode tocar e digitar' });
+    await expect(all).toBeChecked();
+    await expect(page.getByRole('region', { name: 'O que o agente pode fazer no app' }).getByText('Só aqui existe o automatizador: um app que o Runner abre no aparelho, porque o iOS não aceita toques de fora sem ele.')).toBeVisible();
+    await all.uncheck();
+    await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentMayAct: false });
   } finally { await runner.close(); }
 });
 
-test('Controle pelo agente no Android: a chave só decide se o agente age; o seu toque nunca depende dela', async () => {
-  test.setTimeout(90000);
-  const data = baseFixture();
-  data.logs = {};
-  const runner = await start(data);
-  const control = runner.page.getByTestId('agent-control');
-  try {
-    await expect(control).toContainText('Automático');
-    await explains(control, 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.');
-        await shoot(runner.page, 'sessao-android-automatico');
-    await control.getByRole('switch').click();
-    await expect(control).toContainText('Ligado');
-    await control.getByRole('switch').click();
-    await expect(control).toContainText('Desligado');
-    await explains(control, 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.');
-  } finally { await runner.close(); }
-});
+for (const [platform, line] of [['android', 'Nenhum app aparece na tela e não há automatizador.'], ['web', 'Nada é instalado e não há automatizador.']]) {
+  test(`Agente pode tocar e digitar em ${platform}: a mesma permissão, sem automatizador`, async () => {
+    test.setTimeout(90000);
+    const data = baseFixture();
+    data.logs = {};
+    if (platform === 'web') data.sessions = [{ id: IPHONE, repositoryId: 'banco', state: 'RUNNING', stage: 'dsv', platform, createdAt: new Date(now - 60000).toISOString(), serverUrl: 'http://127.0.0.1:4300' }];
+    const runner = await start(data);
+    const control = runner.page.getByTestId('agent-control');
+    try {
+      await expect(control.getByRole('switch')).toBeChecked();
+      await expect(control.locator('.agent-session-automator')).toHaveCount(0);
+      await explains(control, line);
+      await shoot(runner.page, `sessao-${platform}-permitido`);
+      await control.getByRole('switch').click();
+      await expect(control).toContainText('Só leitura');
+    } finally { await runner.close(); }
+  });
+}
 
 const GADGETS = [
   ['android', 'Pixel 7', 'Android 15'],
@@ -392,7 +395,7 @@ for (const [platform, device, os] of GADGETS) {
       [{ state: 'failed', code: 'CONTROL_NOT_READY', reason: 'o agente está abrindo', action: 'retry' }, `O controle de ${device} não ficou pronto`, 'Tentar de novo'],
       [{ state: 'notfound', code: 'DEVICE_UNREACHABLE', action: 'recheck' }, `${device} não foi encontrado`, 'Verificar de novo'],
       [{ state: 'busy', code: 'DEVICE_BUSY', action: 'recheck' }, `${device} está em uso por outro programa`, 'Verificar de novo'],
-      [{ state: 'blocked', code: 'IOS_DEVICE_LOCKED', action: 'recheck' }, `a tela de ${device} não aparece aqui`, 'Verificar de novo'],
+      [{ state: 'blocked', code: 'IOS_DEVICE_NOT_TRUSTED', action: 'recheck' }, `a tela de ${device} não aparece aqui`, 'Verificar de novo'],
     ];
     try {
       for (const [caps, title, action] of cases) {
@@ -407,6 +410,11 @@ for (const [platform, device, os] of GADGETS) {
         const call = (await runner.received()).filter(item => item.channel === 'device.capabilities').at(-1);
         expect(call.payload).toEqual({ sessionId: IPHONE, retry: true });
       }
+      data.caps = { [IPHONE]: { state: 'blocked', code: 'IOS_DEVICE_LOCKED', action: 'recheck' } };
+      await runner.setFixture(data);
+      await expect(status).toContainText(`Desbloqueie ${device}`, { timeout: 8000 });
+      await expect(status).toContainText('O Runner continua sozinho');
+      await expect(status.getByRole('button')).toHaveCount(0);
       data.caps = { [IPHONE]: { state: 'ready' } };
       await runner.setFixture(data);
       await expect(status).toHaveCount(0, { timeout: 8000 });

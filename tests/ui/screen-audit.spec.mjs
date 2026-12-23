@@ -153,7 +153,7 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
       if (channel === 'agents.status') { await new Promise(resolve => setTimeout(resolve, 5500)); return { agents: [{ agent: 'claude', state: 'unknown' }] }; }
       if (channel === 'agents.activity') return { active: false, sessions: [] };
       if (channel === 'copiloto.status') return { available: true, state: 'not-installed' };
-      if (channel === 'settings.get') return { agentControlAll: false };
+      if (channel === 'settings.get') return { agentMayAct: true };
       if (channel === 'agents.access') { if (!access) throw new Error('sem resposta'); return { groups: [
         { id: 'computer', name: 'Neste Mac · macOS 26.1', items: [
           { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', where: 'No Mac', state: 'missing', action: 'Liberar' },
@@ -167,7 +167,7 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
   try {
     await nav(page, 'Agentes').click();
     await expect(page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' })).toBeVisible({ timeout: 10000 });
-    expect(await page.locator('.agent-step h2').allTextContents(), 'passos na ordem').toEqual(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'Controle do aparelho pelo agente']);
+    expect(await page.locator('.agent-step h2').allTextContents(), 'passos na ordem').toEqual(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'O que o agente pode fazer no app']);
     expect(await page.locator('.access-group h3').allTextContents(), 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste MacmacOS 26.1', 'RenecoiPhone', 'PixelAndroid']);
     const access = page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' });
     await expect(access.locator('.access-item')).toHaveCount(4);
@@ -199,7 +199,7 @@ test('Agentes: sem aparelho conectado e com o Mac pronto, o passo de acessos mos
       if (channel === 'agents.status') return { agents: [{ agent: 'claude', state: 'connected' }] };
       if (channel === 'agents.activity') return { active: false, sessions: [] };
       if (channel === 'copiloto.status') return { available: true, state: 'installed' };
-      if (channel === 'settings.get') return { agentControlAll: false };
+      if (channel === 'settings.get') return { agentMayAct: true };
       if (channel === 'agents.access') return { groups: [{ id: 'computer', name: 'Neste Mac · macOS 26.1', items: [{ id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha.', where: 'No Mac', state: 'ok' }] }] };
       return [];
     } };

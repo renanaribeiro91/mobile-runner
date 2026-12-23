@@ -152,7 +152,7 @@ Ative o perfil de trabalho no aparelho e inicie de novo, ou escolha **Pessoal** 
 
 ### O aparelho continua bloqueado
 
-Depois de 5 minutos a sessão para e pede que você tente de novo com a tela ligada e desbloqueada.
+A sessão continua esperando, sem erro. Desbloqueie a tela e o app abre sozinho, ou clique em **Parar** para encerrar.
 
 ### “O emulador ou simulador demorou demais para ficar pronto.”
 

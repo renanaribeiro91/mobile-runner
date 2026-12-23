@@ -5,6 +5,7 @@ import { ControlStatus } from './ControlStatus';
 import { DeviceLostNotice } from './DeviceLostNotice';
 import { PageStoppedNotice } from './PageStoppedNotice';
 import { SessionNotice } from './SessionNotice';
+import type { Platform } from '../agents/agent-commands';
 import type { Session } from './session.types';
 import { failureOf } from './session-text';
 
@@ -13,7 +14,7 @@ export function AppNotices({ session, running, active, screenLive, stopping, onS
   const liveState = session.liveReload?.state;
   return <>
       {failureOf(session) && <SessionNotice alert tone="danger" title="A sessão não chegou ao fim" action={session.state === 'FAILED' ? <button type="button" onClick={showErrors}><ScrollText size={16} aria-hidden="true" />Ver erros</button> : undefined}>{failureOf(session)}</SessionNotice>}
-      {running && session.platform !== 'web' && session.appStatus !== 'DEVICE_LOST' && <AgentControl sessionId={session.id} active={active} platform={session.platform === 'ios' ? 'ios' : 'android'} />}
+      {running && session.appStatus !== 'DEVICE_LOST' && <AgentControl sessionId={session.id} active={active} platform={session.platform as Platform} />}
       {running && session.platform !== 'web' && session.appStatus !== 'DEVICE_LOST' && <ControlStatus sessionId={session.id} device={session.device || 'aparelho'} active={active} appConnected={Boolean(session.deviceRequests)} live={screenLive} />}
       {running && liveState === 'FAILED' && <SessionNotice tone="warn" title={session.sourceMode === 'ref' ? 'O app não está recebendo as telas do Runner' : 'O Live Reload não está funcionando'} testId="live-reload-failed"
         action={session.liveReload?.action === 'restart' ? <button type="button" disabled={stopping} onClick={onStop}>Parar para iniciar de novo</button> : undefined}>{messageFor(session.liveReload?.code ?? 'CORE_FAILURE')}</SessionNotice>}

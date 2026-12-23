@@ -33,8 +33,8 @@ async function launch(initial) {
       if (channel === 'copiloto.status') return state.copiloto;
       if (channel === 'agents.access') { if (state.accessFails) fail('RUNNER_IO_FAILURE'); return { groups: state.groups }; }
       if (channel === 'agents.activity') return state.activity ?? { active: false, sessions: [] };
-      if (channel === 'settings.get') return { agentControlAll: state.controlAll };
-      if (channel === 'settings.set') { if (state.settingFails) fail('RUNNER_IO_FAILURE'); state.controlAll = payload.agentControlAll; return {}; }
+      if (channel === 'settings.get') return { agentMayAct: state.mayAct ?? true };
+      if (channel === 'settings.set') { if (state.settingFails) fail('RUNNER_IO_FAILURE'); state.mayAct = payload.agentMayAct; return {}; }
       if (channel === 'agents.connect') { await wait(state.delay ?? 0); if (state.connectFails) fail('RUNNER_IO_FAILURE'); state.agents = [{ agent: 'claude', state: 'connected' }]; return state.agents[0]; }
       if (channel === 'agents.disconnect') { await wait(state.delay ?? 0); state.agents = [{ agent: 'claude', state: 'not-connected' }]; return state.agents[0]; }
       if (channel === 'copiloto.install') { await wait(state.delay ?? 0); state.copiloto = { available: true, state: 'installed' }; return state.copiloto; }
@@ -62,7 +62,7 @@ test('primeira vez: os quatro passos ficam à vista, Conectar liga o passo no lu
   try {
     await expect(page.getByText('Faltam 3 itens')).toBeVisible();
     await expect(page.locator('.agent-summary')).toContainText('Conectar o Claude Code');
-    await expect(page.locator('.agent-step h2')).toHaveText(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'Controle do aparelho pelo agente']);
+    await expect(page.locator('.agent-step h2')).toHaveText(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'O que o agente pode fazer no app']);
     await expect(page.locator('.agent-skill')).toHaveText(SKILLS.map(title => new RegExp(`^${title}`)));
     await expect(step(page, 'Runner Copiloto').getByText('Não instalado')).toBeVisible();
     const before = await columns(page, 'Conectar o Claude Code');
@@ -163,20 +163,20 @@ test('Liberar que falha fica no item e o estado anterior continua visível; a ch
     await expect(item.getByRole('alert')).toBeVisible();
     await expect(item).toContainText('Falta liberar');
 
-    const control = step(page, 'Controle do aparelho pelo agente');
-    const all = control.getByRole('switch', { name: 'Ligar em todas' });
-    await expect(control.locator('.agent-head .badge', { hasText: /^Automático$/ })).toBeVisible();
-    await expect(control.locator('.agent-facts li')).toHaveText([/^Automático/, /^Ligado/, /^Desligado/]);
-    await all.check();
-    await expect(control.locator('.agent-head .badge', { hasText: /^Ligado$/ })).toBeVisible();
-    expect((await calls('settings.set')).map(call => call.payload)).toEqual([{ agentControlAll: true }]);
+    const control = step(page, 'O que o agente pode fazer no app');
+    const all = control.getByRole('switch', { name: 'Agente pode tocar e digitar' });
+    await expect(control.locator('.agent-head .badge', { hasText: /^Permitido$/ })).toBeVisible();
+    await expect(control.locator('.agent-facts li')).toHaveText([/^Permitido/, /^Só leitura/]);
+    await all.uncheck();
+    await expect(control.locator('.agent-head .badge', { hasText: /^Só leitura$/ })).toBeVisible();
+    expect((await calls('settings.set')).map(call => call.payload)).toEqual([{ agentMayAct: false }]);
     await set({ settingFails: true });
     await all.click();
     await expect(control.getByRole('alert')).toBeVisible();
-    await expect(all).toBeChecked();
-    await expect(control.locator('.agent-head .badge', { hasText: /^Ligado$/ })).toBeVisible();
+    await expect(all).not.toBeChecked();
+    await expect(control.locator('.agent-head .badge', { hasText: /^Só leitura$/ })).toBeVisible();
     await expect(control.locator('.agent-platforms li')).toHaveText([/^Navegador/, /^Android/, /^iPhone e Simulador/]);
-    await expect(control.locator('.agent-platforms')).toContainText('O seu toque pela sessão funciona sempre');
+    await expect(control.locator('.agent-platforms')).toContainText('Só aqui existe o automatizador');
   } finally { await app.close(); await server.close(); }
 });
 

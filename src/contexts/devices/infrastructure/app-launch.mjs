@@ -6,6 +6,7 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs
 import { once } from '../../../shared/domain/once.mjs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
+import { reconnectWireless } from './android/adb-devices.mjs';
 import { androidLauncher, androidLocked, androidProfile, appPid } from './android/android-app.mjs';
 import { androidCrashCause, parseAdbDevices } from './android/android.mjs';
 import { installApp } from './app-install.mjs';
@@ -120,9 +121,10 @@ export async function stillRunning(platform, device, appId, ctl = devicectl) {
 export async function appStatus(platform, device, appId, { ctl = devicectl, read = run, running = stillRunning } = {}) {
   let reachable;
   if (platform === 'android') {
-    const listing = await read(await androidTool('adb'), ['devices'], 10000).catch(() => null);
+    const adb = await androidTool('adb');
+    const listing = await read(adb, ['devices'], 10000).catch(() => null);
     if (listing === null) return undefined;
-    reachable = parseAdbDevices(listing).some(item => item.id === device && item.state === 'device');
+    reachable = parseAdbDevices(listing).some(item => item.id === device && item.state === 'device') || await reconnectWireless(adb, device, read);
   } else if (isPhysicalIos(device)) {
     return physicalAppStatus(device, appId, ctl);
   } else {

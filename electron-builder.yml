@@ -31,8 +31,12 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
+  entitlements: electron/entitlements.mac.plist
+  entitlementsInherit: electron/entitlements.mac.plist
+  # macOS asks Camera once, with this text, the first time an iPhone on the cable is shown: that is what it calls the phone's picture.
   # macOS asks Local Network once, with this text, the first time the app reaches a device on the Wi-Fi (the iPhone's screen and taps).
   extendInfo:
+    NSCameraUsageDescription: O Mobile Runner usa esta permissão para mostrar a tela do iPhone ligado pelo cabo. A câmera do Mac não é usada.
     NSLocalNetworkUsageDescription: O Mobile Runner conecta no celular pela rede Wi-Fi para mostrar a tela e tocar no app.
 win:
   target: nsis

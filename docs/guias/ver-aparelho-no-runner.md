@@ -34,7 +34,7 @@ Para mostrar um celular sem projeto nem sessão, ou dois lado a lado, use **Espe
 2. Leia o cabeçalho do painel. Resultado esperado: ele traz o nome do aparelho e, ao lado, o tipo (**Emulador** ou **Aparelho físico**) e, quando o Runner consegue ler, a versão do sistema, como `Emulador · Android 14`.
 3. No Android, espere a imagem. Resultado esperado: o selo do painel passa de **Conectando…** para **Ao vivo**. O Runner só envia a imagem enquanto o painel está visível na janela, para poupar o computador.
 <!--mac-->
-4. No simulador ou num iPhone de verdade, abra a sessão. Resultado esperado: com **Controle pelo agente** desligado, o simulador mostra a tela só para ver (tocar nela avisa “No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.”) e o iPhone de verdade mostra “Controle desligado: use o app no próprio iPhone. Ligue Controle pelo agente para ver e tocar por aqui.” Ligue **Controle pelo agente** na sessão e, quando ele ficar **Ligado**, a imagem passa a ser a do controle e você toca nela.
+4. No simulador ou num iPhone de verdade, abra a sessão. Resultado esperado: a tela aparece sozinha, só para ver. O iPhone no cabo aparece direto; no Wi-Fi, aparece pelo app Espelhamento do iPhone, da Apple. Se o cabo soltar ou a rede cair, o painel diz **Reconectando** e a imagem volta sozinha. Para tocar por aqui, clique em **Abrir automatizador** na linha da sessão e espere o selo **Aberto**; sem ele, toque no próprio aparelho ou na janela do Simulador.
 <!--/mac-->
 
 ### Usar o aparelho pela imagem
@@ -157,5 +157,5 @@ Desbloqueie a tela: a sessão espera e abre o app sozinha ([O que o Runner faz](
 
 ### O painel do iPhone mostra um erro em vez da imagem
 
-Leia o motivo no painel e clique em **Reconectar** depois de resolver. Em geral é o iPhone bloqueado ou pedindo o código: desbloqueie e confirme. Para o iPhone não pedir de novo, veja **Acessos no Mac e nos aparelhos** na página **Agentes** ([Usar com o Claude](claude.md)).
+Leia o motivo no painel e clique em **Reconectar** depois de resolver. Se o iPhone só está bloqueado, o painel pede para desbloquear e continua sozinho. Se ele pede o código, confirme no aparelho. Para o iPhone não pedir de novo, veja **Acessos no Mac e nos aparelhos** na página **Agentes** ([Usar com o Claude](claude.md)).
 <!--/mac-->

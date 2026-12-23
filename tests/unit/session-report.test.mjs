@@ -9,7 +9,7 @@ const events = [
   at(3, { channel: 'http', id: 'abc123def-2', message: 'POST falhou /api/login · 5 ms' }),
   at(4, { channel: 'console', severity: 'error', message: 'Falha ao salvar\nsegunda linha', detail: { stack: [{ function: 'salvar', url: 'app.js', line: 3, column: 9 }] } }),
   at(5, { channel: 'activity', message: 'Tocou em "Entrar"' }),
-  at(6, { channel: 'activity', severity: 'warn', message: 'Não agiu: o controle pelo agente está desligado nesta sessão' }),
+  at(6, { channel: 'activity', severity: 'warn', message: 'Não agiu: o agente não tem permissão para tocar e digitar nesta sessão' }),
   at(7, { channel: 'runner', message: '{"ok":true,"itens":[1,2]}' }),
 ];
 const detail = { method: 'GET', url: 'https://api.exemplo.test/api/consultas?pagina=1', status: 200, durationMs: 41.6, requestHeaders: { accept: 'application/json' }, responseHeaders: { 'content-type': 'application/json' },
@@ -50,7 +50,7 @@ test('JSON, valores do console e pilha em blocos; erro só em Erros; aviso do ag
   assert.match(errors, /Falha ao salvar\nsegunda linha/);
   assert.match(errors, /em salvar \(app\.js:3:9\)/);
   assert.equal(text.slice(text.indexOf('## Console')).includes('Falha ao salvar'), false);
-  assert.match(text, /· activity · aviso · Não agiu: o controle pelo agente está desligado nesta sessão/);
+  assert.match(text, /· activity · aviso · Não agiu: o agente não tem permissão para tocar e digitar nesta sessão/);
 });
 
 test('versão curta (resumo) sem rede, console e ações; blocos com crases não quebram', () => {

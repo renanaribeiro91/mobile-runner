@@ -43,6 +43,7 @@ const INDIRECT_CODES = [
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
   'NATIVE_TRUST_REFUSED', // aviso do log em src/contexts/sessions/application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // src/contexts/source/infrastructure/live-sync.mjs, dito no log por src/contexts/sessions/application/start-session.mjs
+  'IPHONE_CABLE_PERMISSION', 'IPHONE_CABLE_SAME_NAME', // escolhidos por CAUSES em src/contexts/devices/infrastructure/ios/cable-screen.mjs
   'WEB_COMMAND_DENIED', // respostas { code } de electron/web-control.mjs, repassadas por src/contexts/devices/infrastructure/web/web-command-bridge.mjs
 ];
 

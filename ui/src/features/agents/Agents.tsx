@@ -7,16 +7,16 @@ import { ControlStep } from './ControlStep';
 import { Copiloto } from './Copiloto';
 import { useAgentActivity } from './use-agent-activity';
 import { useAgentConnection } from './use-agent-connection';
-import { useControlAll } from './use-control-all';
+import { useAgentPermission } from './use-agent-permission';
 import { useDeviceAccess } from './use-device-access';
 
 export function Agents() {
   const { agent, checked, failure, stepFailure, copiloto, setCopiloto, working, change } = useAgentConnection();
   const { access, accessUnread, granting, grantFailure, grant } = useDeviceAccess();
-  const control = useControlAll();
+  const permission = useAgentPermission();
   const activity = useAgentActivity();
   // The tab appears whole: the connection, the Copiloto, the accesses and the setting arrive together, never one after another.
-  if (!failure && (!checked || !access || control.controlAll === null)) return <Skeleton label="Verificando o agente e este computador…" rows={4} />;
+  if (!failure && (!checked || !access || permission.allowed === null)) return <Skeleton label="Verificando o agente e este computador…" rows={4} />;
   const item: AgentState = agent ?? { agent: 'claude', state: 'unknown' };
   const groups = accessUnread ? [] : access ?? [];
   const missing = groups.flatMap(group => group.items.filter(entry => entry.state === 'missing').map(entry => ({ group, entry })));
@@ -25,6 +25,6 @@ export function Agents() {
     <ConnectionStep item={item} inUse={activity.active} working={working} failure={stepFailure} onChange={(name, channel) => { void change(name, channel); }} />
     {copiloto && <Copiloto copiloto={copiloto} usable={item.state !== 'not-installed'} marker="2" onChange={setCopiloto} />}
     <AccessStep groups={groups} missing={missing.length} accessUnread={accessUnread} granting={granting} grantFailure={grantFailure} onGrant={id => { void grant(id); }} />
-    <ControlStep {...control} />
+    <ControlStep {...permission} />
   </>;
 }

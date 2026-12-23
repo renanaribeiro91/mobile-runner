@@ -1,4 +1,5 @@
 // @ts-check
+import { AGENT_LOCK_WAIT_MS, waitWhileLocked } from '../device-lock.mjs';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { centerOf, glidePoints } from '../../domain/device-tree.mjs';
 import { createFusedObserver } from '../fused-observation.mjs';
@@ -147,12 +148,12 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     },
     ...(capture ? { screenshot: capture } : {}),
   };
-  return withUnlock(native, wda, note);
+  return withUnlock(native, wda, note, sleep);
 }
 
 const GUARDED = ['observe', 'tap', 'long_press', 'dismissKeyboard', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press'];
-/** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it. */
-function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise<any> }} */ wda, /** @type {((text: string, severity?: string) => void) | undefined} */ note) {
+/** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it and the action waits. */
+function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise<any> }} */ wda, /** @type {((text: string, severity?: string) => void) | undefined} */ note, /** @type {(ms: number) => Promise<any>} */ sleep) {
   const locked = (/** @type {any} */ client) => client.locked().catch(() => false);
   const guarded = (/** @type {Function} */ work) => async (/** @type {any[]} */ ...args) => {
     try { return await work(...args); }
@@ -161,8 +162,8 @@ function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise
       const client = await wda.ready().catch(() => undefined);
       if (!client || !await locked(client)) throw error;
       await client.unlock().catch(() => {});
-      if (await locked(client)) { note?.('O aparelho está bloqueado: desbloqueie para o agente continuar', 'warn'); throw new RunnerError('DEVICE_LOCKED'); }
-      note?.('Desbloqueou o aparelho');
+      if (await locked(client)) await waitWhileLocked(() => locked(client), { onLocked: () => note?.('O aparelho está bloqueado. Desbloqueie a tela: o agente continua sozinho.', 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
+      else note?.('Desbloqueou o aparelho');
       return work(...args);
     }
   };

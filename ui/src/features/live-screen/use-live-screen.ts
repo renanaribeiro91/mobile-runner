@@ -12,8 +12,8 @@ type Size = { width: number; height: number };
 const MAX_PIXELS = 8192;
 const validSize = (event: ScreenEvent): event is ScreenEvent & Size => [event.width, event.height].every(value => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_PIXELS);
 
-/** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */
-export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: boolean } = {}) {
+/** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. `automator`: the person asked to see this iPhone through it. */
+export function useLiveScreen(target: ScreenTarget, { keep = false, automator = false }: { keep?: boolean; automator?: boolean } = {}) {
   const field = 'sessionId' in target ? 'sessionId' : 'deviceId';
   const id = 'sessionId' in target ? target.sessionId : target.deviceId;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -98,7 +98,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       }
     });
     setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
-    invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
+    invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}), ...(automator ? { automator: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
@@ -106,7 +106,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
       void invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
     };
-  }, [field, id, streaming, attempt]);
+  }, [field, id, streaming, attempt, automator]);
 
   return { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, painted, setAttempt, shot };
 }

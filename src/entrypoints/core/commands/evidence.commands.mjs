@@ -29,9 +29,9 @@ export const evidenceCommands = core => ({
   'recording.append': async payload => { await core.recordings.append(payload); return { ok: true }; },
   'recording.save': payload => core.recordings.saveWindowFile(payload),
   'session.capture': async (payload, { by }) => {
-    // The person who left the control off chose that: the capture button does not switch it on.
+    // The capture button never opens the automator: the cable shows the iPhone without it.
     const live = core.sessions.coordinator.get(payload.sessionId);
-    if (by === 'person' && live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !core.control.engaged.has(payload.sessionId)) throw new RunnerError('IPHONE_CONTROL_OFF');
+    if (by === 'person' && live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !core.control.engaged.has(payload.sessionId) && (await core.mirror.iphoneNow(live.device.id))?.connection !== 'usb') throw new RunnerError('IPHONE_CONTROL_OFF');
     return core.recordings.evidence.capture(payload.sessionId);
   },
   'session.record': async payload => payload.action === 'start' ? await core.recordings.evidence.recordStart(payload.sessionId, { withSteps: payload.steps === true }) : await core.recordings.evidence.recordStop(payload.sessionId),

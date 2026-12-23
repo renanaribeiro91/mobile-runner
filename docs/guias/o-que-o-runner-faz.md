@@ -96,11 +96,11 @@ Estes são os trabalhos que você não precisa fazer nem escrever. Cada um apare
 <!--/mac-->
 | Aparelho ou emulador | Escolhe o aparelho que você indicou ou o primeiro conectado. Um emulador Android desligado é ligado com o `emulator` e o Runner espera terminar de iniciar; ele não abre janela própria. |
 <!--mac-->
-| Simulador do iPhone | Se estiver desligado, o Runner o liga e espera terminar de iniciar. Num iPhone bloqueado, espera você desbloquear por até 5 minutos. |
+| Simulador do iPhone | Se estiver desligado, o Runner o liga e espera terminar de iniciar. Num iPhone bloqueado, avisa e continua assim que você desbloquear. |
 <!--/mac-->
 | Instalar e abrir o app | Instala o app compilado no aparelho e o abre. No Android, instala no perfil pessoal, como o Android Studio; com perfil de trabalho, só instala nele se você escolher. |
 | Cabo USB | Num Android físico ligado por cabo, o Runner liga o aparelho ao servidor do computador pelo cabo (`adb reverse`). A rede não entra no caminho. |
-| Tela bloqueada | Num Android sem PIN, o Runner destrava a tela. Com PIN, avisa na sessão e espera você desbloquear por até 5 minutos. |
+| Tela bloqueada | Num Android sem PIN, o Runner destrava a tela. Com PIN, avisa na sessão e continua assim que você desbloquear. A espera não vira erro. |
 | Portas | Reserva uma porta livre para o servidor da sessão, ou usa a fixa do arquivo (`port`); se ela está ocupada, a verificação avisa. No Live Reload nativo, o Runner abre rotas próprias até o servidor e até cada projeto ligado, e as fecha ao parar a sessão. |
 | App já compilado | No Live Reload, o app é só a casca nativa: se a pasta nativa (`ios/` ou `android/`), o lockfile, a configuração do Capacitor, os passos, as variáveis do build e a versão da ferramenta de compilação são os mesmos da última compilação, reaproveita o app gerado, confere o SHA-256 e diz no log "App nativo igual ao da sessão anterior: reaproveitado". Se algo nativo mudou, o log diz "Código nativo mudou: compilando". Em Branch o app carrega a web, então vale a mesma versão do código. Duas sessões que querem o mesmo app compilam uma vez. |
 

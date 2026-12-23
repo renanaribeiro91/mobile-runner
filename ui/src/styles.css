@@ -434,8 +434,9 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .device-frame canvas { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; touch-action: none; }
 .device-frame canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
 .device-frame video { width: 100%; height: 100%; object-fit: contain; display: block; background: var(--device-screen); }
-.device-overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-6); text-align: center; background: var(--device-scrim); color: var(--device-text); }
+.device-overlay { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-6); text-align: center; background: var(--device-scrim); color: var(--device-text); }
 .device-overlay p { color: var(--device-muted); }
+.device-overlay button { max-width: 100%; height: auto; min-height: var(--control-h); white-space: normal; }
 .device-tools { grid-area: tools; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
 /* Two groups on one bar: the device's keys, then Capturar and Gravar behind a thin rule. */
 .device-tools-group { display: flex; align-items: center; gap: var(--space-1); border: 0; }
@@ -507,6 +508,8 @@ code.wrap { overflow-wrap: anywhere; }
 .row-main .agent-num[data-tone="warn"] { color: var(--warn); }
 .agent-session { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--font-sm); }
 .agent-session .hint-trigger { margin-left: 0; }
+.agent-session-automator { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-3); }
+.agent-session-automator button { height: 28px; padding: 2px var(--space-2); font-size: var(--font-sm); }
 .agent-session-now { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--muted); }
 .agent-session > p { flex-basis: 100%; margin: 0; }
 .agent-summary .row { flex-wrap: nowrap; padding: 0; }

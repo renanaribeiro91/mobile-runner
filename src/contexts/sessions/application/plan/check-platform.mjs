@@ -76,11 +76,11 @@ async function describeProfile({ platform, androidUser }, device) {
   catch (error) { return { problem: issue(error.code ?? 'DEVICE_UNREACHABLE', androidProfileProblems[error.code] ?? 'Não foi possível ler os perfis do aparelho.') }; }
 }
 
-/** The iPhone's app goes through the tunnel of the Runner's agent (cable or Wi-Fi, no connection into this computer): a LAN that a VPN captures is only said, not a warning. */
+/** A LAN that does not reach this computer leaves the automator's tunnel (cable or Wi-Fi, no connection into this computer): it is said, not a warning. */
 async function tunnelNote(plan, device) {
   const lan = reachesMacOverLan({ ...plan.selection, install: plan.install }, device) ? await plan.deviceHost() : null;
   if (lan?.kind !== 'none' || lan.inconclusive) return '';
-  return ` ${lan.iface ? 'A VPN deste computador coloca a rede local no túnel dela' : 'Este computador não está numa rede local'}: o app vai pelo túnel do agente do iPhone.`;
+  return ` ${lan.iface ? 'A VPN deste computador coloca a rede local no túnel dela' : 'Este computador não está numa rede local'}: o app vai pelo túnel do automatizador, que o Runner abre no iPhone.`;
 }
 
 async function checkDevice(plan) {

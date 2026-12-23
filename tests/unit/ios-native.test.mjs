@@ -157,20 +157,21 @@ test('o cliente do WDA pega a captura da tela do próprio agente em base64', asy
   assert.equal(Buffer.from(await client.screenshot(), 'base64').toString(), 'png-de-prova');
 });
 
-test('aparelho bloqueado sem senha: o Runner desbloqueia uma vez e repete o toque; com senha diz DEVICE_LOCKED', async () => {
-  const run = async passcode => {
-    let locked = true, taps = 0;
+test('aparelho bloqueado sem senha: o Runner desbloqueia uma vez e repete o toque; com senha avisa, espera a pessoa e segue', async () => {
+  const run = async (passcode, unlocksAfter = Infinity) => {
+    let locked = true, taps = 0, waits = 0;
     const client = { screen: async () => ({ scale: 1, w: 100, h: 100 }), locked: async () => locked, unlock: async () => { if (!passcode) locked = false; },
       tap: async () => { if (locked) throw Object.assign(new Error(), { code: 'DEVICE_OPERATION_FAILED' }); taps++; } };
-    const native = createIosNative({ wda: { ready: async () => client, state: () => 'ready', reason: () => '', warm() {} }, note: (text, severity) => notes.push([text, severity]) });
+    const native = createIosNative({ wda: { ready: async () => client, state: () => 'ready', reason: () => '', warm() {} }, note: (text, severity) => notes.push([text, severity]), sleep: async () => { if (++waits >= unlocksAfter) locked = false; } });
     await native.tap({ rect: { x: 0, y: 0, w: 10, h: 10 } }, {});
     return taps;
   };
   const notes = [];
   assert.equal(await run(false), 1);
   assert.deepEqual(notes, [['Desbloqueou o aparelho', undefined]]);
+  assert.equal(await run(true, 3), 1);
+  assert.match(notes.at(-1)[0], /o agente continua sozinho/);
   await assert.rejects(run(true), { code: 'DEVICE_LOCKED' });
-  assert.equal(notes.at(-1)[1], 'warn');
 });
 
 test('alerta do sistema (SpringBoard) aparece na árvore com os botões e tocar no botão aceita o alerta pelo nome', async t => {

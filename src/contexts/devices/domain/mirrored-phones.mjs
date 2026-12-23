@@ -2,12 +2,7 @@
 import { notReadyReason } from './device-view.mjs';
 
 /** @typedef {{ id: string, name: string, state: string, connection?: 'usb' | 'wifi', physical?: boolean }} Target */
-/** @typedef {{ id: string, platform: 'android' | 'ios', name: string, connection?: 'usb' | 'wifi', ready: boolean, missing?: string, via?: 'mirroring' }} Phone */
-
-const NO_TEAM = 'Para espelhar mais de um iPhone, entre com a sua conta Apple no Xcode, na aba Contas dos Ajustes, e deixe o Xcode criar o certificado.';
-
-/** Whether seeing this phone opens the Runner's own app (the automator) on it. @param {Phone} phone */
-export const needsAutomator = phone => phone.platform === 'ios' && phone.via !== 'mirroring';
+/** @typedef {{ id: string, platform: 'android' | 'ios', name: string, connection?: 'usb' | 'wifi', ready: boolean, missing?: string }} Phone */
 
 /** The phones a person means by an id, a name ("S23") or a kind ("iphone", "android"); every one of them when nothing was said. @template {Phone} T @param {T[]} phones @param {string} [said] @returns {T[]} */
 export function phonesMeant(phones, said) {
@@ -19,18 +14,12 @@ export function phonesMeant(phones, said) {
   return named.length ? named : phones.filter(phone => text === (phone.platform === 'ios' ? 'iphone' : 'android') || text === phone.platform);
 }
 
-/**
- * The real phones this computer sees, each ready to be mirrored or saying what it lacks. An emulator or Simulator is not a phone.
- * An iPhone is shown by the Runner's own agent, which needs an Apple team on this Mac; without one the iPhone Mirroring app shows it, but that app holds one iPhone at a time.
- * @param {{ android?: Target[], ios?: Target[], signed?: boolean }} seen @returns {Phone[]}
- */
-export function mirroredPhones({ android = [], ios = [], signed = true }) {
+/** The real phones this computer sees, each ready to be mirrored or saying what it lacks. An emulator or Simulator is not a phone. @param {{ android?: Target[], ios?: Target[] }} seen @returns {Phone[]} */
+export function mirroredPhones({ android = [], ios = [] }) {
   const phone = (/** @type {'android' | 'ios'} */ platform) => (/** @type {Target} */ target) => {
-    const missing = notReadyReason(target.state) ?? (platform === 'ios' && !signed && reachable > 1 ? NO_TEAM : undefined);
-    return { id: target.id, platform, name: target.name.replaceAll('_', ' '), ...(target.connection ? { connection: target.connection } : {}),
-      ready: !missing, ...(missing ? { missing } : {}), ...(platform === 'ios' && !signed && !missing ? { via: /** @type {const} */ ('mirroring') } : {}) };
+    const missing = notReadyReason(target.state);
+    return { id: target.id, platform, name: target.name.replaceAll('_', ' '), ...(target.connection ? { connection: target.connection } : {}), ready: !missing, ...(missing ? { missing } : {}) };
   };
-  const reachable = ios.filter(target => target.physical && !notReadyReason(target.state)).length;
   return [...ios.filter(target => target.physical).map(phone('ios')), ...android.filter(target => target.physical).map(phone('android'))]
     .sort((a, b) => Number(b.ready) - Number(a.ready));
 }

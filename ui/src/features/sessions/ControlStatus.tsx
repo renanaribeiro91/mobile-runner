@@ -5,6 +5,7 @@ import { SessionNotice, type NoticeTone } from './SessionNotice';
 
 type Capabilities = { state?: string; code?: string; reason?: string; action?: 'retry' | 'recheck'; mode?: string; modeCode?: string; openOnNetwork?: boolean };
 const ACTIONS = { retry: 'Tentar de novo', recheck: 'Verificar de novo' };
+const LOCKED = new Set(['IOS_DEVICE_LOCKED', 'DEVICE_LOCKED']);
 const SOON_MS = 3000;
 const CALM_MS = 15000;
 
@@ -23,6 +24,7 @@ export function controlNotices(caps: Capabilities, device: string, appConnected 
   else if (caps.state === 'failed') notices.push({ tone: 'warn', title: `O controle de ${device} não ficou pronto`, text: `${reasonText(caps)}${rest}`, action });
   else if (caps.state === 'notfound') notices.push({ tone: 'warn', title: `${device} não foi encontrado`, text: `${reasonText(caps)}${rest}`, action });
   else if (caps.state === 'busy') notices.push({ tone: 'warn', title: `${device} está em uso por outro programa`, text: `${reasonText(caps)}${rest}`, action });
+  else if (LOCKED.has(caps.code ?? '')) notices.push({ tone: 'info', title: `Desbloqueie ${device}`, text: 'A tela está bloqueada. O Runner continua sozinho assim que ela for desbloqueada.' });
   else if (caps.state === 'blocked') notices.push({ tone: 'warn', title: appConnected ? `O app está rodando, mas a tela de ${device} não aparece aqui` : `Sem ver nem tocar na tela de ${device} por aqui`, text: `${reasonText(caps)}${rest}`, action });
   else if (caps.mode === 'mirroring') notices.push({ tone: 'info', title: `Controle limitado de ${device}`, text: caps.modeCode ? messageFor(caps.modeCode) : 'O controle usa o iPhone Mirroring, com limites: toca e lê o texto da tela.' });
   if (caps.openOnNetwork) notices.push({ tone: 'warn', title: 'Rede aberta enquanto o controle está ativo', text: NETWORK_OPEN });

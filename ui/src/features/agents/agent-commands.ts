@@ -1,9 +1,9 @@
 export type AgentName = 'claude';
 export type AgentState = { agent: AgentName; state: 'not-installed' | 'not-connected' | 'connected' | 'outdated' | 'unknown'; installUrl?: string };
 export type AgentActivity = { active: boolean; sessions: string[] };
-export type AgentControlState = { enabled: boolean; declined: boolean; state: string; reason?: string };
+export type AgentControlState = { allowed: boolean; automator: boolean; state: string; reason?: string };
 export type Shown = { text: string; tone?: 'ok' | 'warn' };
-export type Platform = 'ios' | 'android';
+export type Platform = 'web' | 'android' | 'ios';
 
 export const agentLabels: Record<AgentName, string> = { claude: 'Claude Code' };
 
@@ -15,37 +15,40 @@ export const stateLabels: Record<AgentState['state'], Shown> = {
   unknown: { text: 'Não conferido', tone: 'warn' },
 };
 
-/** The switch of one session: what the core says (`declined` is the person turning it off) in the words of the screen. */
-export function controlLabel(control: AgentControlState | null): Shown {
-  if (!control) return { text: 'Verificando…' };
-  if (!control.enabled) return control.declined ? { text: 'Desligado', tone: 'warn' } : { text: 'Automático' };
-  if (control.state === 'ready') return { text: 'Ligado', tone: 'ok' };
-  if (control.state === 'idle' || control.state === 'preparing') return { text: 'Preparando…' };
-  return { text: 'Indisponível', tone: 'warn' };
+/** The one name of the permission, in the session and in Agentes. */
+export const AGENT_MAY_ACT = 'Agente pode tocar e digitar';
+
+/** What the permission means, the same on every platform. */
+export const permissionStates = {
+  allowed: { name: 'Permitido', text: 'O agente pode tocar, digitar, rolar e navegar no app quando você pedir algo a ele.' },
+  denied: { name: 'Só leitura', text: 'O agente ainda inicia a sessão, lê logs e rede, usa o inspetor e tira prints. Ele não toca nem digita.' },
+};
+
+export function permissionLabel(allowed?: boolean): Shown {
+  if (allowed === undefined) return { text: 'Verificando…' };
+  return allowed ? { text: permissionStates.allowed.name, tone: 'ok' } : { text: permissionStates.denied.name };
 }
 
-/** What each state of the switch means, and how the control works on each platform: the one text the Agents tab and the session's switch both show. */
-export const controlStates = {
-  auto: { name: 'Automático', text: 'Liga na primeira vez que o agente olhar ou mexer na tela.' },
-  on: { name: 'Ligado', text: 'O agente pode ler a tela, tocar e digitar.' },
-  off: { name: 'Desligado', text: 'O agente não mexe nesta sessão.' },
+/** How the agent touches on each platform: the one text the Agents tab and the session both show. */
+export const platformControl: Record<Platform, { name: string; text: string }> = {
+  web: { name: 'Navegador', text: 'O agente usa a própria janela da sessão. Nada é instalado e não há automatizador.' },
+  android: { name: 'Android', text: 'O Runner toca pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela e não há automatizador.' },
+  ios: { name: 'iPhone e Simulador', text: 'Só aqui existe o automatizador: um app que o Runner abre no aparelho, porque o iOS não aceita toques de fora sem ele. Ele abre sozinho na primeira ação do agente, ou quando você clica em Abrir automatizador para tocar por aqui, e fecha quando a sessão termina. Rodar o app, ver a tela, logs, rede e Espelhamento não precisam dele.' },
 };
 
-export const platformControl: Record<'web' | Platform, { name: string; text: string }> = {
-  web: { name: 'Navegador', text: 'Não precisa de automatizador nem de chave: o agente usa a própria janela da sessão.' },
-  android: { name: 'Android', text: 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.' },
-  ios: { name: 'iPhone e Simulador', text: 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina. O Espelhamento também o usa para mostrar um iPhone e tem a chave dele.' },
-};
+/** The automator the person or the agent opened on an iPhone or Simulator. */
+export function automatorLabel(control: AgentControlState | null): Shown {
+  if (control?.state === 'ready') return { text: 'Aberto', tone: 'ok' };
+  return !control || ['idle', 'preparing'].includes(control.state) ? { text: 'Abrindo…' } : { text: 'Indisponível', tone: 'warn' };
+}
 
-/** Why the control the person or the agent switched on is not working now; empty while it works, prepares or is off. */
+/** Why the automator the person or the agent opened is not working now; empty while it works, opens or is closed. */
 export function controlProblem(control: AgentControlState | null): string {
-  if (!control?.enabled || ['ready', 'idle', 'preparing'].includes(control.state)) return '';
-  return `O controle do aparelho não está disponível agora${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}.`;
+  if (!control?.automator || ['ready', 'idle', 'preparing'].includes(control.state)) return '';
+  return `O automatizador não está disponível agora${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}.`;
 }
 
-/** What the switch of a session explains: the state it is in and its platform's line. */
+/** What the permission of a session explains: what it means now and its platform's line. */
 export function controlAbout(control: AgentControlState | null, platform: Platform): string {
-  const state = !control || controlProblem(control) ? '' : !control.enabled ? (control.declined ? controlStates.off.text : controlStates.auto.text)
-    : control.state === 'ready' ? controlStates.on.text : 'O controle do aparelho está sendo preparado.';
-  return [state, platformControl[platform].text].filter(Boolean).join(' ');
+  return [control && (control.allowed ? permissionStates.allowed.text : permissionStates.denied.text), platformControl[platform].text].filter(Boolean).join(' ');
 }

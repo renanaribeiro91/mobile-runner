@@ -82,7 +82,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "Não foi possível gerar o aplicativo para o aparelho." seguido de **Causa:** | A compilação falhou por um motivo que o Runner não sabe consertar sozinho. Depois de **Causa:** vem a primeira razão que a própria ferramenta de compilação deu. | Corrija o que a causa diz no projeto. O restante da saída está nos registros da sessão. |
 | "O aparelho virtual não tem o sistema instalado." | O emulador foi criado sem imagem. | Clique em **Instalar emulador Android** em **Ajustes**. |
 | "O emulador ou simulador demorou demais para ficar pronto." | O emulador não terminou de iniciar. | Ligue o emulador uma vez pela ferramenta que o criou e tente de novo. |
-| "O aparelho continuou bloqueado." | A tela não foi desbloqueada a tempo. | Desbloqueie a tela, mantenha-a ligada e tente de novo. |
+| "O aparelho está bloqueado. Desbloqueie a tela para continuar." | O agente pediu uma ação com a tela bloqueada. | Desbloqueie a tela. O Runner espera e segue sozinho; se a espera do agente passou, peça de novo. |
 | "O aparelho escolhido não está mais disponível." | O aparelho foi desconectado ou o emulador desligou. | Conecte-o ou ligue o emulador e escolha de novo. |
 
 ### Porta ocupada

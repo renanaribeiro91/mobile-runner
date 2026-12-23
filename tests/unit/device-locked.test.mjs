@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { androidLocked } from '../../src/contexts/devices/infrastructure/android/android-app.mjs';
-import { waitWhileLocked } from '../../src/contexts/devices/infrastructure/device-lock.mjs';
+import { RunnerError } from '../../src/shared/domain/errors.mjs';
+import { retryWhileLocked, waitWhileLocked } from '../../src/contexts/devices/infrastructure/device-lock.mjs';
 
 test('Android bloqueado só quando o sistema diz; sem a linha, ou com adb falhando, conta como desbloqueado', async () => {
   const answer = text => async () => text;
@@ -21,10 +22,16 @@ test('aparelho bloqueado avisa uma vez, espera desbloquear e segue; desbloqueado
   assert.equal(told, 1);
 });
 
-test('bloqueado além do limite falha com o código que explica; Parar encerra a espera', async () => {
-  await assert.rejects(waitWhileLocked(async () => true, { code: 'ANDROID_DEVICE_LOCKED', timeoutMs: 5, intervalMs: 2 }), { code: 'ANDROID_DEVICE_LOCKED' });
+test('bloqueado por muito tempo não vira erro: segue quando desbloquear; só quem não pode esperar tem limite; Parar encerra a espera', async () => {
+  let looks = 0;
+  await waitWhileLocked(async () => ++looks < 2000, { sleep: async () => {} });
+  assert.equal(looks, 2000);
+  let calls = 0, told = 0;
+  const opened = await retryWhileLocked(async () => { if (++calls < 40) throw new RunnerError('IOS_DEVICE_LOCKED'); return 'aberto'; }, 'APP_LAUNCH_FAILED', { onLocked: () => { told++; }, intervalMs: 0 });
+  assert.deepEqual([opened, calls, told], ['aberto', 40, 39]);
+  await assert.rejects(waitWhileLocked(async () => true, { limitMs: 4, intervalMs: 2, sleep: async () => {} }), { code: 'DEVICE_LOCKED' });
   const controller = new AbortController();
-  const waiting = waitWhileLocked(async () => true, { code: 'ANDROID_DEVICE_LOCKED', signal: controller.signal, intervalMs: 50 });
+  const waiting = waitWhileLocked(async () => true, { signal: controller.signal, intervalMs: 50 });
   controller.abort();
   await assert.rejects(waiting, { name: 'AbortError' });
 });

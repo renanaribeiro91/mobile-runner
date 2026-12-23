@@ -214,4 +214,4 @@ O agente só anexa no Jira, no Octane ou em outro sistema quando você pede, e m
 | O Copiloto não aparece em **Agentes** como **Instalado** | Clique em **Instalar**. Se falhar, o cartão mostra o motivo. |
 | O agente não lê o card | O seu Claude não tem acesso ao sistema. Cole o texto do card. |
 | A validação saiu incompleta | Veja **Não verificado** na resposta: ele diz o que faltou, como um usuário de teste. |
-| O agente não consegue tocar na tela | Ligue a chave **Controle pelo agente** na sessão ([Gerenciar sessões](sessoes-e-aparelhos.md)). |
+| O agente não consegue tocar na tela | Ligue a chave **Agente pode tocar e digitar** na sessão ([Gerenciar sessões](sessoes-e-aparelhos.md)). |

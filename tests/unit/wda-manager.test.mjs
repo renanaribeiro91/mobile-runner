@@ -416,6 +416,18 @@ test('o agente do iPhone que sai sozinho fecha os dois encaminhamentos, sem espe
   assert.deepEqual(closed.sort(), [8100, 9100]);
 });
 
+test('iPhone bloqueado ao abrir o automatizador: avisa uma vez, não guarda a falha e abre sozinho depois de desbloquear', async t => {
+  const tc = await toolchain(t);
+  let locked = true;
+  const told = [];
+  const manager = tc.make({ device: async () => { if (locked) throw Object.assign(new Error(), { code: 'IOS_DEVICE_LOCKED' }); return phone(); }, onNotice: (severity, code, text) => told.push([code, text]) }); t.after(() => manager.stop());
+  for (let i = 0; i < 3; i++) await assert.rejects(manager.ready(), error => error.code === 'IOS_DEVICE_LOCKED' && error.details.pending === true);
+  assert.deepEqual(told.map(([code]) => code), ['DEVICE_CONTROL_FAILED']);
+  assert.match(told[0][1], /desbloqueie a tela e o Runner continua sozinho/);
+  locked = false;
+  assert.equal((await (await manager.ready()).status()).ready, true);
+});
+
 test('a descoberta do time falha dentro do agente: WDA_NO_SIGNING_TEAM vira falha do agente, com o motivo exposto para o modo sem agente', async t => {
   const tc = await toolchain(t);
   const manager = tc.make({ device: async () => { throw Object.assign(new Error(), { code: 'WDA_NO_SIGNING_TEAM' }); } });

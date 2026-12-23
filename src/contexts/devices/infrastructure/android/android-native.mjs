@@ -18,7 +18,7 @@ const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
  *   now?: () => number, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
 export function createAndroidNative({ adb, input: sendInput, touch, liveTouch, web, capture, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
-  const { dump, keyboardOnScreen, systemDialogInFront, screenSize, forgetWindows } = createAndroidTree({ adb, now, note });
+  const { dump, keyboardOnScreen, systemDialogInFront, screenSize, forgetWindows } = createAndroidTree({ adb, now, sleep, note });
   const input = (/** @type {any} */ action) => { forgetWindows(); return sendInput(action); };
   const pointOf = async (/** @type {any} */ entry, /** @type {any} */ args) => {
     if (entry) return centerOf(entry);

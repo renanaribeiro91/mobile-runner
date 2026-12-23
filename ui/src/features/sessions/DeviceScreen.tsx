@@ -16,7 +16,7 @@ import { useScreenTouch } from './use-screen-touch';
 
 /** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
 export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
-const pictureLabels: Record<string, string> = { live: 'Ao vivo', connecting: 'Conectando…', unsupported: 'Sem vídeo' };
+const pictureLabels: Record<string, string> = { live: 'Ao vivo', connecting: 'Conectando…', lost: 'Reconectando', unsupported: 'Sem vídeo' };
 
 type Props = {
   fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void;

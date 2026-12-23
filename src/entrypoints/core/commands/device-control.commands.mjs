@@ -6,7 +6,7 @@ import { powerOffEmulator } from '../../../contexts/devices/infrastructure/andro
 export const deviceControlCommands = core => ({
   'device.stream': async payload => {
     if (payload.deviceId) {
-      if (payload.action === 'start') await core.mirror.phoneMirror.start(payload.deviceId); else core.mirror.phoneMirror.stop(payload.deviceId);
+      if (payload.action === 'start') await core.mirror.phoneMirror.start(payload.deviceId, { automator: payload.automator === true }); else core.mirror.phoneMirror.stop(payload.deviceId);
       return { streaming: payload.action === 'start' };
     }
     const live = core.control.liveDevice(payload.sessionId);
@@ -22,9 +22,11 @@ export const deviceControlCommands = core => ({
   'device.capabilities': async (payload, { by }) => {
     // `retry` starts the control again from nothing (the build the device agent needs is kept), so a stuck or refused control never needs the session to be rerun.
     if (payload.retry) { core.control.assertControllable(payload.sessionId); core.control.startAgain(payload.sessionId); }
-    let result = by === 'agent' || payload.open || payload.retry ? core.control.controlOf(payload.sessionId, by, Boolean(payload.retry)).capabilities() : core.control.controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
+    const refused = by === 'agent' && !core.control.mayAct(payload.sessionId);
+    let result = !refused && (by === 'agent' || payload.open || payload.retry) ? core.control.controlOf(payload.sessionId, by, { start: Boolean(payload.retry) }).capabilities() : core.control.controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
     const unlit = ['android', 'ios'].includes(core.sessions.coordinator.get(payload.sessionId)?.platform) && !core.control.engaged.has(payload.sessionId);
-    if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: core.control.agentChoice.get(payload.sessionId) === false ? 'O controle pelo agente foi desligado nesta sessão pela pessoa: peça para ligar "Controle pelo agente".' : 'O controle pelo agente está desligado nesta sessão: a primeira ação em device_observe ou device_act liga sozinha.' };
+    if (refused) result = { ...result, state: 'off', reason: 'A pessoa não deu permissão para o agente tocar e digitar nesta sessão: peça para ligar "Agente pode tocar e digitar". Ver a sessão, os logs, a rede e os prints continua liberado.' };
+    else if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: 'O controle do aparelho ainda não foi usado nesta sessão: a primeira ação em device_observe ou device_act abre sozinha.' };
     // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
     const window = payload.window ? await core.sessions.coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
     if (window) result = { ...result, window };
@@ -33,15 +35,17 @@ export const deviceControlCommands = core => ({
     return result;
   },
   'device.agentControl': async payload => {
-    if (payload.mirror) return core.mirror.phoneMirror.agentControl(payload.enabled);
-    core.control.assertControllable(payload.sessionId);
-    if (payload.enabled === true) { core.control.agentChoice.set(payload.sessionId, true); if (core.control.engage(payload.sessionId)) await core.screens.restartIosScreen(payload.sessionId); }
-    else if (payload.enabled === false) { core.control.agentChoice.set(payload.sessionId, false); void core.control.disengage(payload.sessionId); await core.screens.restartIosScreen(payload.sessionId); }
-    return core.control.agentControl(payload.sessionId);
+    const { sessionId, allowed, automator } = payload;
+    core.control.assertControllable(sessionId);
+    if (allowed !== undefined) core.control.agentChoice.set(sessionId, allowed);
+    // The person opens the automator to touch through the Runner; taking the agent's permission away also takes it off the phone.
+    if (automator === true && core.sessions.coordinator.get(sessionId).platform === 'ios') { if (core.control.engage(sessionId)) await core.screens.restartIosScreen(sessionId); }
+    else if ((automator === false || allowed === false) && core.control.engaged.has(sessionId)) { void core.control.disengage(sessionId); await core.screens.restartIosScreen(sessionId); }
+    return core.control.agentControl(sessionId);
   },
   'device.observe': async (payload, { by }) => {
     const { sessionId, screenshot, ...options } = payload;
-    const control = core.control.controlOf(sessionId, by);
+    const control = core.control.controlOf(sessionId, by, { looks: true });
     return { ...await control.observe(options), ...(screenshot ? { screenshot: await control.screenshot() } : {}) };
   },
   'device.act': async (payload, { by }) => {
@@ -54,7 +58,7 @@ export const deviceControlCommands = core => ({
   'device.flow': async (payload, { by }) => {
     const { sessionId, ...asked } = payload;
     // Asked again at each step: the person may turn the agent's control off, or stop the session, in the middle.
-    const result = await core.known.flow(sessionId, { send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by).wait(args), observe: options => core.control.controlOf(sessionId, by).observe(options) }, asked);
+    const result = await core.known.flow(sessionId, { send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by, { looks: true }).wait(args), observe: options => core.control.controlOf(sessionId, by, { looks: true }).observe(options) }, asked);
     core.screens.screens.get(sessionId)?.wake?.();
     return result;
   },
@@ -76,14 +80,15 @@ export const deviceControlCommands = core => ({
       ...(live?.platform === 'web' ? { evaluate: expression => core.window.webBridge.command(payload.sessionId, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, false, true) } : {}) });
   },
   'device.viewport': async (payload, { by }) => {
+    const control = core.control.actingOf(payload.sessionId, by, false);
     // "Janela inteira" (and only it) fills the monitor's work area; any other size gives the window back before the page is sized, so "fit" reads the real room.
     if (payload.window) await core.window.webBridge.command(payload.sessionId, 'Runner.window', { mode: payload.window });
-    return core.control.controlOf(payload.sessionId).operate('environment', payload.reset ? 'viewport_reset' : 'viewport', { params: payload.params }, { by });
+    return control.operate('environment', payload.reset ? 'viewport_reset' : 'viewport', { params: payload.params }, { by });
   },
   'device.approve': payload => {
     const approvals = payload.sessionId ? core.control.controls.peek(payload.sessionId) : core.window.actionApprovals;
     if (!approvals) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
     return payload.allow ? approvals.grant(payload.id) : approvals.deny(payload.id);
   },
-  'device.wait': async (payload, { by }) => { const { sessionId, ...args } = payload; return core.control.controlOf(sessionId, by).wait(args); },
+  'device.wait': async (payload, { by }) => { const { sessionId, ...args } = payload; return core.control.controlOf(sessionId, by, { looks: true }).wait(args); },
 });

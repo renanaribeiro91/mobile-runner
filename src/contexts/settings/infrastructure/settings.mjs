@@ -7,7 +7,7 @@ import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
 
-const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null, agentControlAll: false };
+const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null, agentMayAct: true };
 const keys = new Set(Object.keys(defaults));
 function validate(value) {
   requireCondition(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.has(key)) && value.schemaVersion === 1, 'CONFIG_INVALID');
@@ -19,7 +19,7 @@ function validate(value) {
   requireCondition(Array.isArray(value.remoteHostAllowlist) && value.remoteHostAllowlist.every(item => typeof item === 'string' && /^[a-z0-9.-]+$/i.test(item)), 'CONFIG_INVALID');
   requireCondition(Number.isSafeInteger(value.logMaxBytes) && value.logMaxBytes > 0, 'CONFIG_INVALID');
   requireCondition(value.iosSigningTeam === null || (typeof value.iosSigningTeam === 'string' && /^[A-Z0-9]{10}$/.test(value.iosSigningTeam)), 'CONFIG_INVALID');
-  requireCondition(typeof value.agentControlAll === 'boolean', 'CONFIG_INVALID');
+  requireCondition(typeof value.agentMayAct === 'boolean', 'CONFIG_INVALID');
   return value;
 }
 /**

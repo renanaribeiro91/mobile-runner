@@ -21,8 +21,7 @@ const note = body => appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify(bo
 const event = (name, payload) => process.parentPort.postMessage({ event: name, payload });
 const send = (deviceId, body) => event('device.screen', { deviceId, ...body });
 const picture = (id, turned) => { const [width, height] = turned ? data.sizes[id].toReversed() : data.sizes[id]; send(id, { kind: 'meta', width, height, interactive: false }); send(id, { kind: 'image', data: Buffer.from(turned ? data.turned[id] : data.png[id], 'base64') }); };
-let automator = false;
-const off = { kind: 'off', text: 'Para mostrar a tela do iPhone, o Runner abre nele o automatizador, que está desligado.' };
+const choose = { kind: 'off', text: 'O app da Apple mostra um iPhone por vez, e já está com outro. Conecte o cabo deste iPhone e a tela aparece sozinha. Sem cabo, use o automatizador, um app que o Runner abre nele.' };
 setInterval(() => {
   if (!existsSync(process.env.MR_TEST_ORDER)) return;
   const order = JSON.parse(readFileSync(process.env.MR_TEST_ORDER, 'utf8')); unlinkSync(process.env.MR_TEST_ORDER);
@@ -34,9 +33,8 @@ setInterval(() => {
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
-  else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones, control: { enabled: automator, declined: false } };
-  else if (channel === 'device.agentControl') { note({ channel, ...payload }); automator = payload.enabled; result = { enabled: automator, declined: !automator }; for (const deviceId of on) if (deviceId === 'iphone') { if (automator) { send(deviceId, { kind: 'wait', text: 'o automatizador está abrindo no iPhone' }); setTimeout(() => picture(deviceId), 400); } else send(deviceId, off); } }
-  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => payload.deviceId === 'iphone' && !automator ? send('iphone', off) : picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
+  else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones };
+  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => payload.deviceId === 'segundo' && !payload.automator ? send('segundo', choose) : picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
   else if (channel === 'task.done') note({ channel, ...payload });
@@ -46,6 +44,7 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
 const GALAXY = { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true };
 const PIXEL = { id: 'pixel', platform: 'android', name: 'Pixel 8', connection: 'wifi', ready: true };
 const IPHONE = { id: 'iphone', platform: 'ios', name: 'iPhone de Bia', connection: 'wifi', ready: true };
+const SECOND = { id: 'segundo', platform: 'ios', name: 'iPhone de Caio', connection: 'wifi', ready: true };
 const LOCKED = { id: 'moto', platform: 'android', name: 'Moto G', connection: 'usb', ready: false, missing: 'Aceite a depuração USB na tela do celular.' };
 const RED = [220, 20, 20], BLUE = [20, 20, 220];
 
@@ -53,8 +52,8 @@ async function start(phones) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-mirror-')));
   const file = name => path.join(dataDir, name);
   await writeFile(file('core.mjs'), fakeCore); await writeFile(file('calls.jsonl'), '');
-  await writeFile(file('fixture.json'), JSON.stringify({ phones, sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390] },
-    png: { galaxy: png(180, 390, RED), pixel: png(200, 400, BLUE), iphone: png(180, 390, BLUE) }, turned: { galaxy: png(390, 180, RED), pixel: png(400, 200, BLUE) } }));
+  await writeFile(file('fixture.json'), JSON.stringify({ phones, sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390], segundo: [180, 390] },
+    png: { galaxy: png(180, 390, RED), pixel: png(200, 400, BLUE), iphone: png(180, 390, BLUE), segundo: png(180, 390, RED) }, turned: { galaxy: png(390, 180, RED), pixel: png(400, 200, BLUE) } }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: file('core.mjs'), MR_TEST_FIXTURE: file('fixture.json'), MR_TEST_CALLS: file('calls.jsonl'), MR_TEST_ORDER: file('order.json'), VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
@@ -105,36 +104,34 @@ test('espelha dois lado a lado, na mesma altura e cada um na própria proporçã
   } finally { await runner.close(); }
 });
 
-test('a chave do automatizador só aparece com um iPhone; desligada, o iPhone diz o que falta e liga ali mesmo, sem mexer no Android', async () => {
+test('o iPhone aparece sem chave nem pergunta; o segundo no Wi-Fi diz as saídas e abre com um clique, sem mexer no primeiro', async () => {
   test.setTimeout(90000);
-  const runner = await start([GALAXY, IPHONE]);
+  const runner = await start([IPHONE, SECOND]);
   const { page } = runner;
   try {
     await runner.open();
-    const automator = page.getByRole('switch', { name: 'Automatizador do iPhone' });
-    await expect(automator).not.toBeChecked();
-    for (const name of ['Galaxy S23', 'iPhone de Bia']) await page.getByRole('button', { name: `Espelhar ${name}` }).click();
-    await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
-    await expect(runner.tile('iPhone de Bia')).toContainText('o Runner abre nele o automatizador, que está desligado');
-    if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
-    await page.getByRole('button', { name: 'Ligar e mostrar' }).click();
+    await expect(page.locator('.mirror').getByRole('switch')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Espelhar iPhone de Bia' }).click();
     await expect(runner.tile('iPhone de Bia')).toContainText('Ao vivo');
-    await expect(automator).toBeChecked();
-    expect((await runner.calls('device.agentControl')).at(-1)).toMatchObject({ mirror: true, enabled: true });
-    await automator.click();
-    await expect(runner.tile('iPhone de Bia')).toContainText('que está desligado');
-    await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
+    await expect(page.locator('.mirror')).not.toContainText('automatizador');
+    await page.getByRole('button', { name: 'Espelhar iPhone de Caio' }).click();
+    const second = runner.tile('iPhone de Caio');
+    await expect(second).toContainText('Conecte o cabo deste iPhone e a tela aparece sozinha');
+    if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
+    await second.getByRole('button', { name: 'Abrir automatizador' }).click();
+    await expect(second).toContainText('Ao vivo');
+    expect((await runner.calls('device.stream')).at(-1)).toMatchObject({ deviceId: 'segundo', action: 'start', automator: true });
+    await expect(runner.tile('iPhone de Bia')).toContainText('Ao vivo');
   } finally { await runner.close(); }
 });
 
-test('sem iPhone por perto não há chave, e o que fazer fala de cabo e de Wi-Fi', async () => {
+test('sem celular por perto, o que fazer fala de cabo e de Wi-Fi', async () => {
   test.setTimeout(90000);
   const runner = await start([]);
   const { page } = runner;
   try {
     await runner.open();
     await expect(page.locator('.mirror-setup')).toContainText('Wi-Fi');
-    await expect(page.getByRole('switch', { name: 'Automatizador do iPhone' })).toHaveCount(0);
   } finally { await runner.close(); }
 });
 

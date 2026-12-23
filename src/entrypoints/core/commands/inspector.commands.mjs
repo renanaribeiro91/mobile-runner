@@ -12,5 +12,5 @@ export const inspectorCommands = core => ({
   'inspector.pick': payload => core.inspection.inspector.pick(payload),
   'inspector.performance': payload => core.inspection.inspector.performance(payload),
   'session.page': payload => core.pages.pageState(payload.sessionId),
-  'session.navigate': payload => core.pages.navigateSession(payload),
+  'session.navigate': (payload, { by }) => core.pages.navigateSession(payload, by),
 });
