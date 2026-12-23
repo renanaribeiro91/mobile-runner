@@ -10,6 +10,7 @@ import { releaseName } from './node-files.mjs';
 
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
 const MAX_CHECKSUM_BYTES = 1024 * 1024;
+const DOWNLOAD_FAILURES = { blocked: 'NODE_DOWNLOAD_BLOCKED', interrupted: 'NODE_DOWNLOAD_INTERRUPTED', checksum: 'NODE_CHECKSUM_MISMATCH' };
 const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost'];
 const plain = url => !url.username && !url.password && !url.search && !url.hash;
 const isLoopbackHttp = (url, allowed) => allowed && url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
@@ -19,8 +20,8 @@ export function nodeMirror(env = process.env, allowLoopbackHttp = false) {
   const raw = (env.NODEJS_ORG_MIRROR || env.NVM_NODEJS_ORG_MIRROR || '').trim();
   if (!raw) return null;
   let url;
-  try { url = new URL(raw.endsWith('/') ? raw : `${raw}/`); } catch { throw new RunnerError('NODE_DOWNLOAD_BLOCKED', { reason: 'mirror' }); }
-  requireCondition((url.protocol === 'https:' || isLoopbackHttp(url, allowLoopbackHttp)) && plain(url), 'NODE_DOWNLOAD_BLOCKED', { reason: 'mirror' });
+  try { url = new URL(raw.endsWith('/') ? raw : `${raw}/`); } catch { throw new RunnerError('NODE_MIRROR_INVALID'); }
+  requireCondition((url.protocol === 'https:' || isLoopbackHttp(url, allowLoopbackHttp)) && plain(url), 'NODE_MIRROR_INVALID');
   return url;
 }
 
@@ -54,12 +55,12 @@ export async function downloadNodeArchive(version, { runtimeDir = path.join(data
   try {
     const expectedHex = await publishedChecksum({ version, filename, base, mirror, request });
     await downloadVerified(new URL(`v${version}/${filename}`, mirror ?? base).href, { destination, expectedHex, maxBytes: MAX_ARCHIVE_BYTES, requestOptions: request, onProgress, signal, retryDelayMs,
-      failureCodes: { blocked: 'NODE_DOWNLOAD_BLOCKED', interrupted: 'NODE_DOWNLOAD_INTERRUPTED', checksum: 'NODE_CHECKSUM_MISMATCH' } });
+      failureCodes: DOWNLOAD_FAILURES });
     return { archivePath: destination, filename, version };
   } catch (error) {
     await unlink(destination).catch(failure => { if (failure.code !== 'ENOENT') throw failure; });
     // Hitting the overall install deadline means the network was too slow, not that the user cancelled.
     if (signal?.aborted) throw new RunnerError(signal.reason?.name === 'TimeoutError' ? 'NODE_DOWNLOAD_INTERRUPTED' : 'TOOLCHAIN_INSTALL_FAILED');
-    throw downloadFailure(error, 'NODE_DOWNLOAD_BLOCKED');
+    throw downloadFailure(error, DOWNLOAD_FAILURES);
   }
 }

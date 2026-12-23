@@ -10,8 +10,10 @@ import { execFile } from '../../../shared/process/child.mjs';
 const KEYS = new Set(['ANDROID_HOME', 'ANDROID_SDK_ROOT', 'JAVA_HOME', 'GRADLE_USER_HOME', 'GRADLE_OPTS', 'SSH_AUTH_SOCK', 'PATH', 'NODE_EXTRA_CA_CERTS', 'JAVA_TOOL_OPTIONS', 'OVERRIDE_JAVA_VERSION']);
 /** Proxy settings in either case (`HTTPS_PROXY`, `https_proxy`, `NO_PROXY`) and the Gradle properties a profile exports (`ORG_GRADLE_PROJECT_*`). */
 const wanted = key => KEYS.has(key) || /^(?:http|https|ftp|all|no)_proxy$/i.test(key) || /^ORG_GRADLE_PROJECT_\w+$/.test(key);
+/** The SSH agent's address is a path on this computer, not a credential, whatever its name says. */
+const SSH_AGENT = 'SSH_AUTH_SOCK';
 /** A value that carries a credential (a proxy with `user:password@`, a token, a Gradle property named like one) is used in memory and never written to disk. */
-const carriesCredential = (key, value) => /(?:TOKEN|SECRET|PASS|CRED|KEY|AUTH)/i.test(key) || /\/\/[^/\s@]*:[^/\s@]*@/.test(value) || /pass(?:word)?\s*=/i.test(value);
+const carriesCredential = (key, value) => key !== SSH_AGENT && (/(?:TOKEN|SECRET|PASS|CRED|KEY|AUTH)/i.test(key) || /\/\/[^/\s@]*:[^/\s@]*@/.test(value) || /pass(?:word)?\s*=/i.test(value));
 const MARK = '@@runner-env@@';
 
 /** @param {NodeJS.ProcessEnv} env @param {string} platform */
@@ -51,21 +53,27 @@ async function profileFingerprint(env, platform) {
 }
 
 /**
- * The terminal's variables, kept on disk for a day while the shell's profile files are the same: a profile that takes seconds to start (nvm, compinit)
- * costs them once, not on every opening of the app. Any failure reading or writing the copy only asks the terminal again.
+ * The terminal's variables, kept on disk while the shell's profile files are the same: a profile that takes seconds to start (nvm, compinit) costs
+ * them once, not on every opening of the app. A copy older than a day answers at once and is renewed behind; an edited profile is read before answering.
+ * A terminal that does not answer in time (busy computer) gives the last copy, never an empty answer over a good one.
  * @param {{ platform?: string, env?: NodeJS.ProcessEnv, file?: string, read?: typeof readLoginEnv, now?: () => number }} [options]
  */
 export async function readLoginEnvCached({ platform = process.platform, env = process.env, file = path.join(dataDir, 'login-env.json'), read = readLoginEnv, now = Date.now } = {}) {
   if (platform === 'win32') return {};
   const fingerprint = await profileFingerprint(env, platform).catch(() => '');
-  if (fingerprint) {
-    const saved = await readFile(file, 'utf8').then(JSON.parse, () => null);
-    if (saved?.fingerprint === fingerprint && now() - saved.at < MAX_AGE_MS && saved.vars && typeof saved.vars === 'object') return saved.vars;
-  }
-  const vars = await read({ platform, env });
-  if (Object.entries(vars).some(([key, value]) => carriesCredential(key, value))) await unlink(file).catch(() => {});
-  else if (fingerprint && Object.keys(vars).length) await mkdir(path.dirname(file), { recursive: true }).then(() => writeFile(file, JSON.stringify({ fingerprint, at: now(), vars }), { mode: 0o600 })).catch(() => {});
-  return vars;
+  const saved = await readFile(file, 'utf8').then(JSON.parse, () => null);
+  const kept = saved?.vars && typeof saved.vars === 'object' ? saved.vars : {};
+  const ask = async () => {
+    const vars = await read({ platform, env });
+    if (!Object.keys(vars).length) return kept;
+    if (Object.entries(vars).some(([key, value]) => carriesCredential(key, value))) await unlink(file).catch(() => {});
+    else if (fingerprint) await mkdir(path.dirname(file), { recursive: true }).then(() => writeFile(file, JSON.stringify({ fingerprint, at: now(), vars }), { mode: 0o600 })).catch(() => {});
+    return vars;
+  };
+  const current = fingerprint && saved?.fingerprint === fingerprint && Object.keys(kept).length && (env[SSH_AGENT] || !kept[SSH_AGENT] || existsSync(kept[SSH_AGENT]));
+  if (!current) return ask();
+  if (now() - saved.at >= MAX_AGE_MS) ask().catch(() => {});
+  return kept;
 }
 
 /** @type {Promise<Record<string, string>> | undefined} */

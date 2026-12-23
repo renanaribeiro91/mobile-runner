@@ -13,8 +13,10 @@ export const isPublicRegistryHost = host => PUBLIC_REGISTRY_HOSTS.has(host.toLow
 /**
  * What to say when a registry did not answer: a public one is the internet's (or the proxy's) problem; only a private one can be a network the person has to join.
  * @param {string} [host] the registry host; without it the text covers both
+ * @param {{ httpStatus?: string }} [result] what the check saw: a server that answered with an error is there, whatever the network
  */
-export function registryFailure(host) {
+export function registryFailure(host, { httpStatus } = {}) {
+  if (httpStatus) return { message: `${host ?? 'O registro npm'} respondeu com erro (${httpStatus}).`, action: 'O problema está no servidor, não neste computador: verifique de novo em alguns minutos.' };
   if (host && isPublicRegistryHost(host)) return { message: `Sem resposta de ${host}. Confira a conexão com a internet (e o proxy, se houver).`, action: 'Confira a conexão com a internet (e o proxy, se houver) e verifique de novo.' };
   return { message: `${host ?? 'O registro npm'} não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.`, action: 'Conecte-se à rede privada (por VPN, se for o caso), ou confira a internet, e verifique de novo.' };
 }

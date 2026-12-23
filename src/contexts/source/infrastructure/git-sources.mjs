@@ -14,12 +14,14 @@ import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 export const isSecretPath = relative => /(^|\/)(\.env(\..*)?|secrets\..*|\.npmrc|[^/]*\.(pem|p12|keystore|jks))$/.test(relative);
 
 export const gitEnv = { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', ...(process.env.SSH_AUTH_SOCK ? { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } : {}) };
-// The server cannot be reached from this network (company allow list, VPN off, no DNS, timeout): connecting fixes it, a login does not.
-const NETWORK_DOWN = /IP allow list|Could not resolve host|Temporary failure in name resolution|Failed to connect|Connection (?:refused|timed out|reset)|Network is unreachable|Operation timed out|Proxy CONNECT|SSL_ERROR_SYSCALL|Connection closed by/i;
+// The server itself says it only takes some networks.
+const NOT_ALLOWED = /IP allow list/i;
+// The server was not reached from here (no internet, VPN off, no DNS, timeout).
+const NETWORK_DOWN = /Could not resolve host|Temporary failure in name resolution|Failed to connect|Connection (?:refused|timed out|reset)|Network is unreachable|Operation timed out|Proxy CONNECT|SSL_ERROR_SYSCALL|Connection closed by/i;
 // The server answered but refused this machine's Git credentials: a login or permission problem, not the network.
 const ACCESS_DENIED = /Authentication failed|Repository not found|could not read Username|Permission denied|terminal prompts disabled|returned error: 40[13]/i;
-/** Why Git could not use the remote, from its own words: 'network' (connecting fixes it) or 'denied' (the login or permission does); undefined when it says neither. The network wins: an IP allow list answers 403 too. */
-export const accessProblemOf = (stderr, killed = false) => NETWORK_DOWN.test(stderr) || (killed && !stderr) ? 'network' : ACCESS_DENIED.test(stderr) ? 'denied' : undefined;
+/** Why Git could not use the remote, from its own words: 'not-allowed' (the server refuses this network), 'network' (it was not reached) or 'denied' (the login or permission); undefined when it says none. The allow list goes first: it answers 403 too. */
+export const accessProblemOf = (stderr, killed = false) => NOT_ALLOWED.test(stderr) ? 'not-allowed' : NETWORK_DOWN.test(stderr) || (killed && !stderr) ? 'network' : ACCESS_DENIED.test(stderr) ? 'denied' : undefined;
 /** What the person's terminal gives Git to reach a server: their proxy, SSH agent and Git configuration files. */
 const REMOTE_PASSTHROUGH = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy', 'SSH_AUTH_SOCK', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_GLOBAL', 'XDG_CONFIG_HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'ProgramData'];
 /**
@@ -130,11 +132,13 @@ async function remoteSettings(root) {
   }
   return found.filter(([key]) => REMOTE_SETTING.test(key));
 }
-/** Brings the remote branch into the Runner's own Git cache (never into the checkout); 'network' when the remote cannot be reached, 'denied' when it refuses this machine's credentials. */
+/** The catalog code of each reason the server did not give a branch. */
+export const REMOTE_PROBLEMS = { network: 'BRANCH_REMOTE_UNREACHABLE', unknown: 'BRANCH_REMOTE_UNREACHABLE', denied: 'BRANCH_REMOTE_ACCESS_DENIED', 'not-allowed': 'BRANCH_REMOTE_NOT_ALLOWED', address: 'BRANCH_REMOTE_ADDRESS_INVALID' };
+/** Brings the remote branch into the Runner's own Git cache (never into the checkout); true, or the key of REMOTE_PROBLEMS that says why it could not. */
 async function refreshCache(id, root, branch) {
   const remote = await git(root, ['remote', 'get-url', 'origin']).catch(() => null);
   if (!remote) return true;
-  if (!safeUrl(remote)) return 'network';
+  if (!safeUrl(remote)) return 'address';
   const cache = await cacheFor(id);
   await mkdir(cache, { recursive: true, mode: 0o700 });
   await git(cache, ['init', '--bare']);
@@ -147,7 +151,7 @@ async function refreshCache(id, root, branch) {
   try { await git(cache, ['-c', 'core.hooksPath=/dev/null', 'fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${slot(branch, 'remote')}`], 15000, remoteEnv); }
   catch {
     // A branch that only exists on this machine is not a lost connection: if the remote answers, the Runner just reads the local one.
-    return git(cache, ['ls-remote', '--exit-code', 'origin', 'HEAD'], 15000, remoteEnv).then(() => true, error => error.details?.access === 'denied' ? 'denied' : 'network');
+    return git(cache, ['ls-remote', '--exit-code', 'origin', 'HEAD'], 15000, remoteEnv).then(() => true, error => error.details?.access ?? 'unknown');
   }
   return true;
 }
@@ -163,11 +167,11 @@ export async function resolveBranchSource(id, root, ref, { fetch = false, prefer
   const cached = await revision(cache, slot(ref, 'remote')).catch(() => null);
   const remote = cached ?? await revision(root, 'refs/remotes/origin/' + ref);
   const remoteRoot = cached ? cache : root;
-  const base = { offline: reachable !== true, ...(reachable === 'denied' ? { accessDenied: true } : {}), unpushed: false };
+  const base = { offline: reachable !== true, ...(reachable === true ? {} : { remoteProblem: reachable }), unpushed: false };
   if (!local && !remote) {
     // A version nowhere on this machine and no way to fetch it: say why the server could not be reached instead of a generic Git failure.
     const exact = await git(root, ['rev-parse', '--verify', '--end-of-options', ref + '^{commit}']).catch(error => {
-      throw reachable === true ? error : new RunnerError(reachable === 'denied' ? 'BRANCH_REMOTE_ACCESS_DENIED' : 'BRANCH_REMOTE_UNREACHABLE');
+      throw reachable === true ? error : new RunnerError(REMOTE_PROBLEMS[reachable]);
     });
     requireCondition(shaValue(exact), 'GIT_REF_INVALID');
     return { ...base, sha: exact, root, resolution: 'exact', lastCommit: await lastCommit(root, exact) };

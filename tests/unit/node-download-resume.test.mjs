@@ -99,6 +99,6 @@ test('espelho exige https, sem credenciais', () => {
   assert.equal(nodeMirror({}), null);
   assert.equal(nodeMirror({ NODEJS_ORG_MIRROR: 'https://mirror.example/repository/node-dist' }).href, 'https://mirror.example/repository/node-dist/');
   for (const value of ['http://mirror.example/dist', 'https://user:pw@mirror.example/dist', 'ftp://x/dist', 'não é url', 'http://127.0.0.1/dist'])
-    assert.throws(() => nodeMirror({ NODEJS_ORG_MIRROR: value }), { code: 'NODE_DOWNLOAD_BLOCKED' });
+    assert.throws(() => nodeMirror({ NODEJS_ORG_MIRROR: value }), { code: 'NODE_MIRROR_INVALID' });
   assert.equal(nodeMirror({ NODEJS_ORG_MIRROR: 'http://127.0.0.1:1/dist' }, true).hostname, '127.0.0.1');
 });

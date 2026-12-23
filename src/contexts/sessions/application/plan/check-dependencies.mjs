@@ -44,13 +44,14 @@ export async function checkRegistry(plan) {
   // One retry: a single slow answer on a corporate network should not block the plan.
   if (result.status !== 'ok' && result.code !== 'REGISTRY_AUTH_MISSING') result = await ping();
   if (result.status === 'ok') return { status: 'ok', message: `${plan.npmHost} respondeu.` };
+  if (result.code === 'PROBE_UNAVAILABLE') return { status: 'warn', message: `Não foi possível conferir ${plan.npmHost} agora. O Runner tenta baixar mesmo assim.` };
   const refused = result.code === 'REGISTRY_AUTH_MISSING';
   plan.evidence.registryUnavailable = refused ? 'REGISTRY_AUTH_MISSING' : 'REGISTRY_UNREACHABLE';
   if (refused) return { status: 'blocked', code: 'REGISTRY_AUTH_MISSING', message: `${plan.npmHost} recusou o acesso. Informe o token em Ajustes.` };
   // The stored dependencies are known only after the key is computed: until then the item can only say the registry is silent.
   return dependenciesStored === false
-    ? issue('REGISTRY_UNREACHABLE', `${registryFailure(plan.npmHost).message} As dependências deste commit ainda não foram baixadas.`)
-    : issue('REGISTRY_UNREACHABLE', registryFailure(plan.npmHost).message, 'warn');
+    ? issue('REGISTRY_UNREACHABLE', `${registryFailure(plan.npmHost, result).message} As dependências deste commit ainda não foram baixadas.`)
+    : issue('REGISTRY_UNREACHABLE', registryFailure(plan.npmHost, result).message, 'warn');
   };
   return { status: 'warn', message: 'Aguardando a conferência das dependências para testar o acesso ao registro npm.' };
 }

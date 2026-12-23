@@ -17,7 +17,7 @@ function bypassProxy(url, noProxy = '') {
   });
 }
 
-/** A web page where a file was asked for is a network's own notice (a file type the company blocks, a sign-in), not the file. */
+/** A web page where a file was asked for: a notice of the network or of the site, not the file. */
 export const isPage = response => /^text\/html\b/i.test(response.headers['content-type'] ?? '');
 
 export async function readText(response, limit) {

@@ -54,7 +54,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | --- | --- | --- |
 | "Não foi possível acessar o registro npm." | A internet, o proxy ou a rede privada do registro não chega ao registro de onde vêm as dependências. | Confira a conexão com a internet; se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela ([Rede e VPN](rede-e-vpn.md)). |
 | "O registro npm pede acesso. Informe o token em Ajustes." | O registro exige token. | Informe o token em **Ajustes**, em **Download das dependências (npm)**. |
-| "O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN." | O Git remoto recusou a conexão por ela vir de fora da rede da empresa, ou o servidor não respondeu. | Conecte-se à VPN e clique em **Verificar**. Se a branch já foi baixada antes, o Runner avisa "Não foi possível atualizar a branch do servidor… Vai rodar a última versão baixada: commit, de data e hora" e roda essa; se nunca foi baixada, bloqueia. |
+| "Não foi possível buscar esta versão no servidor do repositório." | O servidor não foi alcançado: sem internet, VPN desligada ou servidor fora do ar. | Confira a internet e, se o repositório só abre na rede da empresa, a VPN; depois clique em **Verificar**. Se a branch já foi baixada antes, o Runner avisa "Não foi possível atualizar a branch do servidor… Vai rodar a última versão baixada: commit, de data e hora" e roda essa; se nunca foi baixada, bloqueia. |
 | "O servidor do repositório recusou o login ou a permissão deste computador" | O servidor respondeu, mas recusou o login do Git deste computador. | Entre de novo no Git (ou peça acesso ao repositório) e clique em **Verificar**. |
 | "Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance" | O computador não tem endereço que o aparelho alcance. | Conecte o computador e o aparelho na mesma rede. |
 <!--mac-->
@@ -108,7 +108,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
 | "O aparelho recusou a instalação do app." | O aparelho está bloqueado, desconectado ou a política não deixa instalar. | Desbloqueie, confira o cabo e tente de novo. |
-| "O Android recusou o app na verificação de segurança" | A política da empresa ou o Play Protect bloqueou o app. | Peça liberação à TI. |
+| "O Android não aprovou o app na verificação de segurança" | O Android não concluiu ou recusou a verificação do app. | Desligue a verificação de apps por USB nas **Opções do desenvolvedor** e tente de novo. Se o aparelho é gerenciado pela empresa, peça a liberação à TI. |
 | "O app foi instalado, mas não abriu no aparelho." | O app foi instalado e não abriu. | Desbloqueie o aparelho, abra o app uma vez pela mão e tente de novo. |
 | "O app fechou logo depois de abrir no aparelho." | O app caiu logo na abertura. | Abra o app pelo aparelho para ver o erro e confira os logs da sessão. |
 | "A sessão parou antes de o app ficar pronto." | Uma etapa falhou antes da primeira tela. | Leia as linhas anteriores do log para ver em que etapa ela parou. |
@@ -133,7 +133,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](arquivo-do-projeto.md)). |
 | "Falta uma ferramenta necessária." | Uma ferramenta da plataforma não está instalada. | Instale o item indicado em **Ajustes**. |
 | "O servidor do repositório recusou o login ou a permissão deste computador." | O Runner busca as versões como o `git fetch` do seu terminal, com o seu Git (credenciais do sistema, SSH, proxy). O servidor recusou esse login. | Rode `git fetch` na pasta do projeto no terminal: se pedir login, entre de novo ou peça acesso ao repositório, e clique em **Verificar**. As versões que já estão no computador continuam na lista. |
-| "O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN." | O servidor não foi alcançado (sem rede, VPN desligada, endereço bloqueado). | Conecte-se à VPN e clique em **Verificar**. As versões locais continuam na lista. |
+| "O servidor do repositório só aceita conexões de redes autorizadas" | O servidor respondeu que não aceita a rede deste computador. | Conecte-se à rede ou à VPN autorizada e clique em **Verificar**. As versões locais continuam na lista. |
 | "Não foi possível concluir a operação." | Falha sem causa específica. | Tente de novo; se continuar, use **Salvar logs** em **Sessões** e envie o arquivo ao suporte. |
 
 <!--mac-->

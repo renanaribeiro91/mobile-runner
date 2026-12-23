@@ -2,6 +2,7 @@ import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { proxyCredentialsIgnored } from '../../../../shared/network/system-proxy.mjs';
+import { networkFailureOf } from '../../../../shared/process/network-failure.mjs';
 import { spawn } from '../../../../shared/process/child.mjs';
 import { killTree } from '../../../../shared/process/kill-tree.mjs';
 import { spawnTarget } from '../../../../shared/process/resolve-binary.mjs';
@@ -32,7 +33,6 @@ export function killTreeOnAbort(child, signal, { platform = process.platform, ki
 }
 
 const IDLE_LIMIT_MS = 10 * 60 * 1000;
-const DOWNLOAD_BLOCKED = /UnknownHost|SSLHandshake|PKIX|Connection (?:refused|reset)|Connect timed out|Read timed out|SocketTimeoutException|unreachable/i;
 
 /**
  * Runs an installer program. Progress comes from its own percent lines, from the file it says it is downloading or unzipping
@@ -107,8 +107,12 @@ export async function runInstaller(binary, args, { env, signal, onProgress, step
       stop();
       if (code === 0) resolve();
       else if (idled) reject(new RunnerError('TOOLCHAIN_DOWNLOAD_INTERRUPTED'));
-      else if (!DOWNLOAD_BLOCKED.test(tail)) reject(toolFailure('TOOLCHAIN_INSTALL_FAILED', { stderr: tail }, 'Instalar ferramenta'));
-      else reject(new RunnerError(proxyCredentialsIgnored({ ...process.env, ...env }) ? 'TOOLCHAIN_PROXY_CREDENTIALS' : 'TOOLCHAIN_DOWNLOAD_BLOCKED'));
+      else {
+        const network = networkFailureOf(tail);
+        const reason = network === 'certificate' ? 'TOOLCHAIN_DOWNLOAD_CERTIFICATE' : !network ? 'TOOLCHAIN_INSTALL_FAILED'
+          : proxyCredentialsIgnored({ ...process.env, ...env }) ? 'TOOLCHAIN_PROXY_CREDENTIALS' : 'TOOLCHAIN_DOWNLOAD_INTERRUPTED';
+        reject(toolFailure(reason, { stderr: tail }, 'Instalar ferramenta'));
+      }
     });
   });
 }

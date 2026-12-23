@@ -3,6 +3,7 @@ import { access, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { detectVpnClient } from '../../../shared/network/corporate-network.mjs';
+import { proxyCredentialsIgnored } from '../../../shared/network/system-proxy.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { listRepositories } from '../../projects/application/catalog.mjs';
 import { readRevisionFile } from '../../projects/application/revision-files.mjs';
@@ -26,19 +27,18 @@ export function registryNetworkItem({ pings, vpn, authority = null }) {
       // Trusting a certificate is the computer's (installed by IT), not the Runner's: say exactly which one is missing and who installs it.
       const expired = authority?.expiredAt ? `: a cópia instalada venceu em ${new Date(authority.expiredAt).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : '';
       return authority
-        ? item('warn', `${target} usa um certificado emitido por “${authority.name}”, que este computador não reconhece${expired}.`, `Peça à TI para instalar o certificado “${authority.name}” neste computador e verifique de novo.`, 'corporate-ca')
-        : item('warn', `${target} usa um certificado que este computador não reconhece.`, 'Peça à TI para instalar neste computador o certificado da empresa usado por esse servidor e verifique de novo.', 'corporate-ca');
+        ? item('warn', `${target} usa um certificado emitido por “${authority.name}”, que este computador não reconhece${expired}.`, `Instale o certificado “${authority.name}” neste computador (numa empresa, quem fornece é a TI) e verifique de novo.`, 'corporate-ca')
+        : item('warn', `${target} usa um certificado que este computador não reconhece.`, 'Instale neste computador o certificado usado por esse servidor (numa empresa, quem fornece é a TI) e verifique de novo.', 'corporate-ca');
     }
-    if (isPublicRegistryHost(target)) { const { message, action } = registryFailure(target); return item('warn', message, action); }
-    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não respondeu com a VPN ativa.`, 'Confira se a VPN está conectada e se o proxy da empresa está configurado no sistema, e verifique de novo.');
-    if (vpn?.running === false || vpn?.tunnelDefaultRoute === false) return item('warn', `${target} não respondeu; a VPN pode estar desconectada.`, 'Conecte a VPN e verifique de novo.');
+    if (isPublicRegistryHost(target) || failed.result.httpStatus) { const { message, action } = registryFailure(target, failed.result); return item('warn', message, action); }
+    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não respondeu com a VPN ativa.`, 'Confira se essa VPN dá acesso a esse servidor e se o proxy do sistema está certo, e verifique de novo.');
     const { message, action } = registryFailure(target);
     return item('warn', message, action);
   }
   const auth = pings.find(ping => ping.result.code === 'REGISTRY_AUTH_MISSING');
   if (auth) return item('warn', `${host(auth)} respondeu, mas exige autenticação.`, 'Informe o token em Ajustes e verifique de novo.');
   const unavailable = pings.find(ping => ping.result.code === 'PROBE_UNAVAILABLE' || ping.result.code === 'PREFLIGHT_CANCELLED');
-  if (unavailable) return item('warn', `Não foi possível verificar ${host(unavailable)}.`, 'Verifique as permissões do Runner e execute o diagnóstico novamente.');
+  if (unavailable) return item('warn', `Não foi possível verificar ${host(unavailable)}.`, 'O npm não abriu para fazer a conferência. Verifique de novo; se repetir, confira a linha do Node.');
   const hosts = [...new Set(pings.map(host))];
   return item('ok', `${hosts.length === 1 ? 'Acessível' : 'Acessíveis'}: ${hosts.join(', ')}.`, 'Nenhuma ação necessária.');
 }
@@ -123,14 +123,14 @@ export async function projectNetworkCheckBounded() {
   finally { clearTimeout(timeout); }
 }
 
-/** Company proxy (environment or macOS Network settings); silent when the machine has none. */
-export function corporateProxyItem({ source, proxy, pac }) {
+/** The computer's proxy (environment or macOS Network settings); silent when the machine has none. */
+export function corporateProxyItem({ source, proxy, pac }, env = process.env) {
   const item = (status, message, action) => ({ id: 'proxy', status, message, fix: { darwin: action, linux: action, win32: action } });
   if (pac) {
-    let host = 'servidor da empresa'; try { host = new URL(pac).host; } catch { /* keep the generic name */ }
-    return item('warn', `Proxy da empresa detectado por configuração automática (PAC em ${host}). O Runner não avalia PAC.`,
-      'Peça à TI o endereço do proxy que o PAC indica e defina HTTPS_PROXY (ex.: http://proxy.empresa:8080) antes de abrir o Runner.');
+    let host = 'endereço ilegível'; try { host = new URL(pac).host; } catch { /* keep the generic name */ }
+    return item('warn', `Este computador usa proxy por configuração automática (PAC em ${host}), que o Runner não lê.`,
+      'Se os downloads falharem, defina HTTPS_PROXY com o endereço do proxy (ex.: http://proxy.empresa:8080) antes de abrir o Runner; numa empresa, a TI informa qual é.');
   }
   if (!proxy) return null;
-  return item('ok', `Proxy da empresa detectado: ${proxy} (${source === 'system' ? 'Configurações de Rede do macOS' : 'variável de ambiente'}). npm, Gradle e downloads usam o mesmo proxy.`, 'Nenhuma ação necessária.');
+  return item('ok', `Proxy detectado: ${proxy} (${source === 'system' ? 'Configurações de Rede do macOS' : 'variável de ambiente'}). ${proxyCredentialsIgnored(env) ? 'npm e downloads usam esse proxy; o Gradle e o Android SDK não, porque ele tem usuário e senha.' : 'npm, Gradle e downloads usam o mesmo proxy.'}`, 'Nenhuma ação necessária.');
 }

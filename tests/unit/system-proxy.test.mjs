@@ -57,7 +57,8 @@ test('doctor reports the company proxy and a PAC it cannot evaluate', () => {
   assert.equal(corporateProxyItem({ source: 'none', proxy: null, pac: null }), null);
   const found = corporateProxyItem({ source: 'system', proxy: 'proxy.empresa.com:8443', pac: null });
   assert.equal(found.status, 'ok');
-  assert.match(found.message, /^Proxy da empresa detectado: proxy\.empresa\.com:8443/);
+  assert.match(found.message, /^Proxy detectado: proxy\.empresa\.com:8443/);
+  assert.match(corporateProxyItem({ source: 'env', proxy: 'p:1', pac: null }, { HTTPS_PROXY: 'http://u:s@p:1' }).message, /o Gradle e o Android SDK não/);
   const pac = corporateProxyItem({ source: 'none', proxy: null, pac: 'http://pac.empresa.com/proxy.pac' });
   assert.equal(pac.status, 'warn');
   assert.match(pac.message, /PAC em pac\.empresa\.com/);

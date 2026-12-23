@@ -3,19 +3,21 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { isPage, openDownload } from './http-download.mjs';
+import { networkFailureOf } from './network-failure.mjs';
 
 const DOWNLOAD_ATTEMPTS = 5, LONGEST_DELAY_MS = 10000;
-const tlsFailure = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS|ERR_SSL|HOSTNAME_MISMATCH)/;
+const untrusted = error => /^(?:CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS_CERT|HOSTNAME_MISMATCH)/.test(error?.code ?? '');
 
-/** Catalog error for a failed download: access or certificate problems are named `blockedCode`; anything else is a plain install failure. */
-export function downloadFailure(error, blockedCode) {
+/** Catalog error for a failed download, only as far as what was seen proves it: access refused, a certificate not accepted, a connection that did not hold; anything else is a plain install failure. */
+export function downloadFailure(error, failureCodes) {
   if (error instanceof RunnerError && error.code !== 'TOOLCHAIN_INSTALL_FAILED') return error;
   const status = error?.details?.status;
-  return [401, 403, 407].includes(status) || tlsFailure.test(error?.code ?? '') ? new RunnerError(blockedCode, { status })
-    : new RunnerError('TOOLCHAIN_INSTALL_FAILED');
+  if ([401, 403, 407].includes(status)) return new RunnerError(failureCodes.blocked, { status });
+  if (untrusted(error)) return new RunnerError('TOOLCHAIN_DOWNLOAD_CERTIFICATE');
+  return new RunnerError(error?.details?.timeout || networkFailureOf(error?.code ?? '') ? failureCodes.interrupted : 'TOOLCHAIN_INSTALL_FAILED');
 }
-// Network drops and 5xx are worth resuming; 4xx, size limits and other RunnerErrors are final.
-const retryable = error => error?.details?.timeout === true || (error instanceof RunnerError ? error.details?.status >= 500 : true);
+// Network drops and 5xx are worth resuming; 4xx, size limits, a certificate not accepted and other RunnerErrors are final.
+const retryable = error => error?.details?.timeout === true || !untrusted(error) && (error instanceof RunnerError ? error.details?.status >= 500 : true);
 
 /** The full size the server announces, if it does; a resumed answer has to continue exactly at `size`. */
 function totalOf(response, size) {
@@ -31,7 +33,7 @@ function totalOf(response, size) {
 /**
  * Downloads `url` into `destination` (created exclusively), resuming cut connections, and checks the digest.
  * `attempts`: how many cuts in a row it bears; a long download asks for more than the usual, so a network that drops for a minute does not throw it away.
- * Callers delete `destination` on failure. `failureCodes` names the catalog codes for a link that keeps dropping, for a network that answers with its own page and for a digest mismatch.
+ * Callers delete `destination` on failure. `failureCodes` names the catalog codes for a link that keeps dropping, for a page or a refusal in place of the file and for a digest mismatch.
  */
 export async function downloadVerified(url, { destination, expectedHex, algorithm = 'sha256', maxBytes, requestOptions, onProgress, signal, retryDelayMs = 500, attempts = DOWNLOAD_ATTEMPTS, failureCodes }) {
   const output = await open(destination, 'ax', 0o600);

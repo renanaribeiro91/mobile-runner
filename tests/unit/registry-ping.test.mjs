@@ -47,6 +47,14 @@ async function fakeNpm(t, mode = 'ok') {
         process.stderr.write('ECONNREFUSED\\n');
         process.exitCode = 1;
         break;
+      case 'sem-ping':
+        process.stderr.write('npm error code E404\\n');
+        process.exitCode = 1;
+        break;
+      case 'fora':
+        process.stderr.write('npm error code E503\\n');
+        process.exitCode = 1;
+        break;
       case 'hang':
         setInterval(() => {}, 1000);
         break;
@@ -103,6 +111,8 @@ test('token também é selecionado pelo escopo npmrc; stderr/stdout do npm não 
 test('indisponibilidade e erro TLS são classificados sem declarar conectividade', async t => {
   for (const [mode, expected] of [
     ['down', { status: 'blocked', code: 'REGISTRY_UNREACHABLE' }],
+    ['sem-ping', { status: 'ok', authenticationVerified: false }],
+    ['fora', { status: 'blocked', code: 'REGISTRY_UNREACHABLE', httpStatus: '503' }],
     ['tls', { status: 'blocked', code: 'REGISTRY_UNREACHABLE', tlsChainError: 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY' }],
   ]) {
     const context = await fakeNpm(t, mode);
@@ -173,7 +183,7 @@ test('falha no spawn não deixa credenciais ou workspace temporário', async t =
   const context = await fakeNpm(t);
   const result = await pingRegistry({ registryUrl, root: context.root, token: secret,
     node: { ...context.node, nodePath: path.join(context.root, 'missing-node') }, env: {} });
-  assert.deepEqual(result, { status: 'blocked', code: 'REGISTRY_UNREACHABLE' });
+  assert.deepEqual(result, { status: 'blocked', code: 'PROBE_UNAVAILABLE' });
   assert.equal(JSON.stringify(result).includes(secret), false);
   await assertClean(context);
 });

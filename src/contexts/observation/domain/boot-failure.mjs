@@ -10,7 +10,7 @@ export function bootWarning(log, seen, origin = '') {
   if (/blocked by CORS policy|No 'Access-Control-Allow-Origin'|Access-Control-Allow-Origin/i.test(text)) {
     if (seen.has('cors')) return null;
     seen.add('cors');
-    return { code: 'APP_REQUESTS_BLOCKED_BY_ORIGIN', message: `O servidor recusou chamadas do app por CORS${origin ? `: a página abriu em ${origin}` : ''}, e o servidor só libera a origem do próprio app. No Live Reload a origem é o endereço do Mac e muda a cada sessão, então o app pode não passar da splash. Para testar com a origem do app, use Instalar (app independente); nada foi trocado no app.` };
+    return { code: 'APP_REQUESTS_BLOCKED_BY_ORIGIN', message: `O servidor não liberou chamadas do app por CORS${origin ? `: a página abriu em ${origin}` : ''}. No Live Reload a origem é o endereço do servidor local, não a do app instalado, então o app pode não passar da splash. Para testar com a origem do app, use Instalar (app independente); nada foi trocado no app.` };
   }
   const plugin = text.match(/"?([A-Za-z][\w-]*)"? plugin is not implemented on (ios|android)/i);
   if (!plugin || seen.has(`plugin:${plugin[1]}`)) return null;

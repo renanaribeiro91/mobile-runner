@@ -182,7 +182,7 @@ Confira a conexão com a internet. Se o registro fica numa rede privada (da empr
 
 ### O download do Node é interrompido pela rede da empresa
 
-O Runner retoma o download. Se a rede continuar interrompendo, aparece “O download do Node parou porque a rede caiu ou ficou lenta demais.”. Escolha uma saída:
+O Runner retoma o download. Se a conexão continuar caindo, aparece “O download do Node não terminou: a conexão não abriu, caiu ou ficou lenta demais.”. Escolha uma saída:
 
 1. Tentar em outra rede. Resultado esperado: **Instalar Node** conclui e **Verificar de novo** mostra o Node.
 2. Usar um espelho da empresa. Se a TI mantém um espelho de `nodejs.org/dist` (servidor de artefatos interno), defina `NODEJS_ORG_MIRROR` (ou `NVM_NODEJS_ORG_MIRROR`) com a URL `https://…`, sem usuário e senha, e abra o Runner de novo. Resultado esperado: o Runner baixa pelo espelho.
@@ -190,9 +190,18 @@ O Runner retoma o download. Se a rede continuar interrompendo, aparece “O down
    - Se `nodejs.org` estiver bloqueado até para esse arquivo, defina também `MR_NODE_MIRROR_TRUST_CHECKSUMS=1`: o checksum passa a vir do espelho, então use só um espelho em que a empresa confia.
 3. Instalar o Node pelo instalador oficial de `nodejs.org`, na versão que o projeto pede, e clicar em **Verificar de novo**. Resultado esperado: o Runner reconhece o Node instalado.
 
-### “Esta rede bloqueou o download da ferramenta”
+### “No lugar da ferramenta veio uma página ou uma recusa de acesso.”
 
-Algumas empresas não deixam baixar certos tipos de arquivo, como instaladores. O Runner reconhece a página de bloqueio e para de insistir. Peça à TI para liberar o arquivo ou instalar a ferramenta e clique em **Verificar de novo**. Se for o Android Studio, siga sem ele: os apps rodam do mesmo jeito.
+O Runner pediu o arquivo e recebeu outra coisa. Quem fez isso é a rede em que você está (algumas empresas não deixam baixar instaladores, e o Wi-Fi de hotel pede login) ou o próprio site da ferramenta.
+
+1. Tente em outra rede ou mais tarde. Resultado esperado: a instalação conclui.
+2. Se a rede é da empresa, peça à TI para liberar o arquivo ou instalar a ferramenta e clique em **Verificar de novo**.
+
+O Android Studio é opcional: os apps rodam sem ele.
+
+### “Este computador não reconhece o certificado de segurança da conexão do download.”
+
+Confira a data e a hora do computador. Se a rede é da empresa, peça à TI o certificado dela, instale no sistema e tente de novo.
 
 ### “O registro npm pede acesso. Informe o token em Ajustes.”
 

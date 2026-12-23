@@ -27,8 +27,8 @@ export const macFixes = {
   simctl: 'Use o botão desta linha para instalar o runtime do simulador.',
   node: 'O Runner usa a versão do Node que cada projeto pede; se faltar, use o botão Instalar que aparece na verificação.',
   registry: 'Confira a conexão (e a VPN, se o registro for de uma rede privada) e informe o token do registro npm em Ajustes. Depois, teste a conexão.',
-  'corporate-ca': 'Peça à TI para instalar neste computador o certificado da empresa e verifique de novo.',
-  firewall: 'Na primeira vez que um iPhone ou outro aparelho abrir o app pelo Runner, o macOS pergunta se o Mobile Runner pode aceitar conexões de entrada: clique em Permitir. Se já negou, libere em Ajustes do Sistema > Rede > Firewall > Opções.',
+  'corporate-ca': 'Instale neste computador o certificado usado pelo servidor (numa empresa, quem fornece é a TI) e verifique de novo.',
+  firewall: 'Na primeira vez que um iPhone ou outro aparelho abrir o app pelo Runner, o macOS pode perguntar se o Mobile Runner pode aceitar conexões de entrada: clique em Permitir. Se já negou, libere em Ajustes do Sistema > Rede > Firewall > Opções.',
   disk: 'Em Ajustes, Liberar espaço remove o que pode ser refeito.',
 };
 

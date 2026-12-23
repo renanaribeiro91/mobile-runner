@@ -29,6 +29,7 @@ test('npm failure codes separate an out-of-sync lockfile from other install fail
   assert.equal(npmFailureCode('npm error code E401'), 'REGISTRY_AUTH_MISSING');
   assert.equal(npmFailureCode('npm error code ECONNRESET'), 'REGISTRY_UNREACHABLE');
   assert.equal(npmFailureCode('npm error code ENOTFOUND\nnpm error network request failed'), 'REGISTRY_UNREACHABLE');
+  assert.equal(npmFailureCode('npm error code UNABLE_TO_GET_ISSUER_CERT_LOCALLY'), 'REGISTRY_CERTIFICATE_UNKNOWN');
   assert.equal(npmFailureCode('npm error code EBADENGINE\nnpm error Unsupported engine'), 'DEPENDENCY_INSTALL_FAILED');
   assert.equal(npmFailureCode('npm error code EJSONPARSE\nnpm error Invalid package.json in the network folder'), 'DEPENDENCY_INSTALL_FAILED');
   assert.equal(npmFailureCode('npm error network This is a problem related to network connectivity.'), 'REGISTRY_UNREACHABLE');

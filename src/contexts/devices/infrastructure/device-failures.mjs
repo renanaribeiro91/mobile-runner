@@ -32,7 +32,7 @@ export const androidProfileInstallRefused = error => androidInstallFailure(error
 /** The device is not there (`DEVICE_UNREACHABLE`) or something else holds it (`DEVICE_BUSY`), from what `xcodebuild`, `simctl` and `devicectl` print; nothing when the text says neither. */
 export function deviceAvailability(error) {
   const text = textOf(error);
-  if (/unable to find a device matching|no devices? (?:found|matching)|device not found|could not be found|is not connected/i.test(text)) return new RunnerError('DEVICE_UNREACHABLE');
+  if (/unable to find a device matching|no devices? (?:found|matching)|(?:device|destination|udid)\b[^\n]*(?:not found|could not be found)|invalid device|is not connected/i.test(text)) return new RunnerError('DEVICE_UNREACHABLE');
   if (/device is busy|resource busy|already in use|in use by another/i.test(text)) return new RunnerError('DEVICE_BUSY');
   return undefined;
 }
@@ -47,9 +47,10 @@ export function iosDeviceFailure(error, fallback) {
   if (present) return present;
   if (/developer mode|DeveloperModeDisabled/i.test(text)) return new RunnerError('IOS_DEVELOPER_MODE_OFF');
   if (/no space left|not enough (?:free )?(?:disk )?space|insufficient (?:disk )?(?:space|storage)|NSPOSIXErrorDomain[^\n]*error 28|DiskFull|out of (?:disk )?space/i.test(text)) return new RunnerError('DEVICE_STORAGE_FULL');
-  if (/provisioning profile[^\n]*(?:does not|doesn't|did not) (?:include|contain)|(?:device|UDID)[^\n]*(?:not (?:included|registered)|is not in)[^\n]*profile|0xe8008015|ApplicationVerificationFailed|MismatchedApplicationIdentifier/i.test(text)) return new RunnerError('IOS_PROFILE_DEVICE_MISSING');
+  if (/provisioning profile[^\n]*(?:does not|doesn't|did not) (?:include|contain)|(?:device|UDID)[^\n]*(?:not (?:included|registered)|is not in)[^\n]*profile|0xe8008012/i.test(text)) return new RunnerError('IOS_PROFILE_DEVICE_MISSING');
+  if (/0xe8008015|ApplicationVerificationFailed|MismatchedApplicationIdentifier/i.test(text)) return new RunnerError('IOS_INSTALL_SIGNATURE_REFUSED');
   if (/not (?:been )?trusted by the user|invalid code signature|inadequate entitlements|profile has not been explicitly trusted|untrusted developer/i.test(text)) return new RunnerError('IOS_DEVELOPER_APP_UNTRUSTED');
-  if (/MCProfile|restriction|managed (?:device|by)|configuration profile|ApplicationInstallationRestricted|blocked by (?:a )?(?:profile|policy)|\bMDM\b/i.test(text)) return new RunnerError('IOS_INSTALL_BLOCKED_MDM');
+  if (/MCProfile|(?:blocked|prevented|prohibited|not allowed) by[^\n]*restriction|restriction[^\n]*(?:prevent|block|prohibit)|managed device|configuration profile[^\n]*(?:prevent|block|restrict|prohibit)|ApplicationInstallationRestricted|blocked by (?:a )?(?:profile|policy)|\bMDM\b/i.test(text)) return new RunnerError('IOS_INSTALL_BLOCKED_MDM');
   if (/\blocked\b|not,? or could not be,? unlocked|passcode/i.test(text)) return new RunnerError('IOS_DEVICE_LOCKED');
   if (/not paired|pairing|trust this computer|untrusted host|not trusted/i.test(text)) return new RunnerError('IOS_DEVICE_NOT_TRUSTED');
   if (/tunnel|connection (?:was )?(?:lost|reset|interrupted|closed|timed out)|network (?:connection )?(?:was )?(?:lost|unreachable)|timed out|ECONNRESET|broken pipe|host is down|CoreDeviceError error 4000/i.test(text)) return new RunnerError('IOS_CONNECTION_LOST');

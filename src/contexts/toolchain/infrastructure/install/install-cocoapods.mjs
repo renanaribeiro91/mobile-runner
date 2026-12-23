@@ -4,6 +4,7 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { runIdle } from '../../../../shared/process/run-idle.mjs';
+import { networkFailureOf } from '../../../../shared/process/network-failure.mjs';
 import { toolFailure } from '../../../../shared/process/tool-failure.mjs';
 import { managedCocoaPodsDir, toolchainRoot } from '../toolchains.mjs';
 import { cancelledOr, done, ownedRoot, requestContext } from './install-archive.mjs';
@@ -46,7 +47,8 @@ export async function installCocoaPods({ version = COCOAPODS_VERSION, ...options
     await rm(home, { recursive: true, force: true });
     if (options.signal?.aborted) throw cancelledOr(error, options.signal);
     if (error?.idle || error?.ceiling) throw new RunnerError('TOOLCHAIN_DOWNLOAD_INTERRUPTED');
-    throw toolFailure(/SSL|certificate|Could not (?:fetch|reach|resolve)|Errno::|getaddrinfo|timed out|Net::/i.test(`${error.stderr ?? ''}`) ? 'TOOLCHAIN_DOWNLOAD_BLOCKED' : 'TOOLCHAIN_INSTALL_FAILED', error, 'CocoaPods');
+    const network = networkFailureOf(`${error.stderr ?? ''}`);
+    throw toolFailure(network === 'certificate' ? 'TOOLCHAIN_DOWNLOAD_CERTIFICATE' : network ? 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' : 'TOOLCHAIN_INSTALL_FAILED', error, 'CocoaPods');
   }
   done(options);
   return { id: 'cocoapods', home };

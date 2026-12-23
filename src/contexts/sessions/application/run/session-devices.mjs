@@ -9,7 +9,7 @@ export function createSessionDevices({ devices, emulatorDns, phase, prepareContr
     const target = await whileConnected(entry, intent.platform, intent.device, async () => devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }));
     (entry.deviceIds ??= new Map()).set(target.id, intent.platform);
     if (target.booted) poweredByRunner.add(target.id);
-    if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão do Mac (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
+    if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão deste computador (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
     return target;
   };
 

@@ -140,7 +140,7 @@ test('repositório HTTPS privado: o fetch usa o login do Git do sistema (credent
     process.env.GIT_CONFIG_SYSTEM = system;
     await writeFile(system, SEM_CHAVEIRO);
     const refused = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
-    assert.equal(refused.accessDenied, true, 'sem credencial o servidor recusa e o Runner diz que foi o login');
+    assert.equal(refused.remoteProblem, 'denied', 'sem credencial o servidor recusa e o Runner diz que foi o login');
     await writeFile(system, SEM_CHAVEIRO + '[credential]\n\thelper = "!f() { echo username=ana; echo password=segredo; }; f"\n');
     const result = await resolveBranchSource('privado', checkout, 'main', { fetch: true });
     assert.equal(result.offline, false); assert.equal(result.sha, pushed); assert.equal(result.resolution, 'remote');

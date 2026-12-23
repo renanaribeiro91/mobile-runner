@@ -206,8 +206,10 @@ test('CocoaPods: o bundle que continua escrevendo passa do prazo de silêncio; o
 test('CocoaPods: o bundle que falha não deixa instalação pela metade e a rede vira a frase certa', async t => {
   const root = await fixture(t), home = path.join(root, 'cocoapods');
   const bundle = await fakeBundle(root, 'echo "Could not fetch specs from https://rubygems.org/" >&2; exit 1');
-  await assert.rejects(installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle, platform: 'darwin', env: {} }), { code: 'TOOLCHAIN_DOWNLOAD_BLOCKED' });
+  await assert.rejects(installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle, platform: 'darwin', env: {} }), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
   assert.equal(await exists(home), false);
+  for (const [said, code] of [['Errno::ENOSPC: No space left on device', 'TOOLCHAIN_INSTALL_FAILED'], ['certificate verify failed (unable to get local issuer certificate)', 'TOOLCHAIN_DOWNLOAD_CERTIFICATE']])
+    await assert.rejects(installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle: await fakeBundle(root, `echo "${said}" >&2; exit 1`), platform: 'darwin', env: {} }), { code });
 });
 
 test('Emulador: a imagem usa a ABI do processador', () => {
@@ -441,7 +443,7 @@ test('o instalador usa o SDK que a detecção usa quando ele existe e é graváv
   assert.notEqual(androidSdkPath({ ANDROID_HOME: path.join(own, 'nao-existe') }), path.join(own, 'nao-existe'));
 });
 
-test('sdkmanager que falha por tempo esgotado: bloqueio de download; com proxy de usuário e senha ignorado, a mensagem diz isso', { skip: process.platform === 'win32' }, async t => {
+test('sdkmanager que falha por tempo esgotado: conexão, nunca bloqueio; com proxy de usuário e senha ignorado, a mensagem diz isso', { skip: process.platform === 'win32' }, async t => {
   const root = await fixture(t), sdk = path.join(root, 'sdk');
   await mkdir(path.join(sdk, 'cmdline-tools/latest/bin'), { recursive: true });
   const manager = path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager');
@@ -450,7 +452,7 @@ test('sdkmanager que falha por tempo esgotado: bloqueio de download; com proxy d
   const previous = process.env.HTTPS_PROXY;
   t.after(() => { if (previous === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = previous; });
   delete process.env.HTTPS_PROXY;
-  await assert.rejects(installAndroidSdk(sdkOptions(root)), { code: 'TOOLCHAIN_DOWNLOAD_BLOCKED' });
+  await assert.rejects(installAndroidSdk(sdkOptions(root)), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
   process.env.HTTPS_PROXY = 'http://usuario:senha@proxy.example.invalid:8080';
   await assert.rejects(installAndroidSdk(sdkOptions(root)), { code: 'TOOLCHAIN_PROXY_CREDENTIALS' });
 });

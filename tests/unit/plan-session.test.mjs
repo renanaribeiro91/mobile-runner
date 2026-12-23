@@ -837,7 +837,7 @@ test('sem acesso ao remoto, a branch já baixada roda e o aviso diz qual versão
   const branch = group(await planSession(s.intent, s.options), 'branch');
   assert.equal(branch.status, 'warn');
   assert.equal(branch.code, 'BRANCH_REMOTE_UNREACHABLE');
-  assert.match(branch.message, new RegExp(`^Não foi possível atualizar a main do servidor \\(sem conexão com o servidor\\)\\. Vai rodar a última versão baixada: ${s.sha.slice(0, 7)}, de \\d{2}/\\d{2}/\\d{4} às \\d{2}:\\d{2}\\. Conecte-se e clique em Verificar para pegar a mais recente\\.$`));
+  assert.match(branch.message, new RegExp(`^Não foi possível atualizar a main do servidor \\(a busca falhou\\)\\. Vai rodar a última versão baixada: ${s.sha.slice(0, 7)}, de \\d{2}/\\d{2}/\\d{4} às \\d{2}:\\d{2}\\. Para tentar a mais recente, clique em Verificar\\.$`));
 });
 
 test('sem acesso ao remoto e sem a branch na máquina, o plano bloqueia com a causa e a ação, sem cópia local para usar', async t => {
@@ -846,7 +846,7 @@ test('sem acesso ao remoto e sem a branch na máquina, o plano bloqueia com a ca
   const branch = group(await planSession({ ...s.intent, ref: 'feature/nunca-baixada' }, s.options), 'branch');
   assert.equal(branch.status, 'blocked');
   assert.equal(branch.code, 'BRANCH_REMOTE_UNREACHABLE');
-  assert.equal(branch.message, 'O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN.');
+  assert.equal(branch.message, 'Não foi possível buscar esta versão no servidor do repositório. Confira a internet e, se o repositório só abre na rede da empresa, a VPN. Depois clique em Verificar.');
 });
 
 test('a versão que só existe no espelho do Runner passa em Dependências: o plano lê a árvore dela no espelho, não na pasta', async t => {

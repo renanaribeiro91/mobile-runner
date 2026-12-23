@@ -34,7 +34,7 @@ export function presentItem(item) {
     if (link && ['XCODE_LICENSE_REQUIRED', 'XCODE_NOT_SELECTED'].includes(item.code)) link.installId = 'xcode-open';
     const withLink = link ? { ...item, prerequisite: link } : item;
     if (process.platform !== 'darwin') return { ...withLink, action: item.fix?.[process.platform] ?? '' };
-    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy'].includes(item.id) || ['JAVA_SLOW', 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
+    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy', 'corporate-ca'].includes(item.id) || ['JAVA_SLOW', 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
     return { ...adjusted, action: adjusted.fix.darwin };
 }
 
@@ -43,7 +43,7 @@ export async function doctorHost({ secretBridge } = {}) {
   await refreshToolSearchDirs();
   const sdks = androidSdks();
   const needs = projectNeeds();
-  const proxy = await detectSystemProxy().then(corporateProxyItem, () => null); // before the registry check reads the proxy variables
+  const proxy = await detectSystemProxy().then(found => corporateProxyItem(found), () => null); // before the registry check reads the proxy variables
   const emulator = executable('emulator', 'Emulador Android', 'emulator', ['-list-avds'], { extraDirs: sdks.map(sdk => path.join(sdk, 'emulator')), accept: emulatorVerdict, fix: process.platform === 'darwin' ? macFix('emulator') : undefined });
   const checks = [
     executable('git', 'Git', 'git', ['--version'], { fix: process.platform === 'darwin' ? macFix('git') : undefined }),

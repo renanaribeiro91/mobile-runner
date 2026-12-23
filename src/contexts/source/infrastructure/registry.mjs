@@ -90,7 +90,7 @@ export function registryTlsEnv({ registryUrl, npmrc = {}, env = process.env, cha
     return { env: {}, relaxed: false, warning: chainError && TLS_CHAIN_ERRORS.has(chainError) && !allowRelaxation ? { code: 'TLS_CHAIN_INCOMPLETE', host: new URL(registryUrl).host, relaxed: false } : null };
   }
   return { env: { npm_config_strict_ssl: 'false' }, relaxed: true, warning: { code: 'TLS_CHAIN_INCOMPLETE', host: new URL(registryUrl).host, relaxed: true,
-    fix: 'Peça à TI para instalar neste computador o certificado da empresa ou para o servidor publicar a cadeia completa.' } };
+    fix: 'Instale neste computador o certificado do servidor (numa empresa, quem fornece é a TI) ou peça que o servidor publique a cadeia completa.' } };
 }
 
 const PING_CONFIG_KEYS = ['strict-ssl', 'cafile', 'ca', 'proxy', 'https-proxy', 'noproxy', 'always-auth'];
@@ -115,7 +115,7 @@ async function runNpmPing(node, directory, childEnv, timeoutMs, signal) {
         cwd: directory, env: childEnv, shell: false, stdio: ['ignore', 'ignore', 'pipe'],
       });
     } catch {
-      resolve({ status: 'blocked', code: 'REGISTRY_UNREACHABLE' });
+      resolve({ status: 'blocked', code: 'PROBE_UNAVAILABLE' });
       return;
     }
     let failedToSpawn = false;
@@ -135,7 +135,10 @@ async function runNpmPing(node, directory, childEnv, timeoutMs, signal) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', abort);
       if (cancelled) { reject(new RunnerError('PREFLIGHT_CANCELLED')); return; }
-      if (code === 0 && !timedOut && !failedToSpawn) {
+      if (failedToSpawn) { resolve({ status: 'blocked', code: 'PROBE_UNAVAILABLE' }); return; }
+      const httpStatus = timedOut ? undefined : /\bcode E([45]\d\d)\b/.exec(stderr)?.[1];
+      // A server without the ping page answers 404 or 405: it was reached all the same.
+      if (code === 0 && !timedOut || httpStatus === '404' || httpStatus === '405') {
         resolve({ status: 'ok', authenticationVerified: false });
         return;
       }
@@ -143,7 +146,7 @@ async function runNpmPing(node, directory, childEnv, timeoutMs, signal) {
         .find(value => stderr.includes(value));
       const authRejected = /\b(?:E401|E403|401 Unauthorized|403 Forbidden)\b/i.test(stderr);
       resolve({ status: 'blocked', code: authRejected ? 'REGISTRY_AUTH_MISSING' : 'REGISTRY_UNREACHABLE',
-        ...(tlsChainError ? { tlsChainError } : {}), ...(timedOut ? { timedOut: true } : {}) });
+        ...(tlsChainError ? { tlsChainError } : {}), ...(timedOut ? { timedOut: true } : {}), ...(httpStatus && !authRejected ? { httpStatus } : {}) });
     });
   });
 }

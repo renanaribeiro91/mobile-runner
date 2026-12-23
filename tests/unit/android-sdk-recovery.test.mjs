@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findSdkManager } from '../../src/contexts/toolchain/infrastructure/sdkmanager.mjs';
@@ -229,8 +229,12 @@ test('terminal da pessoa: a leitura fica guardada enquanto os arquivos do perfil
   await writeFile(path.join(home, '.zshrc'), 'export JAVA_HOME=/jdk/17 # editado\n');
   await readLoginEnvCached(options);
   assert.equal(reads, 2, 'perfil editado: pergunta de novo');
-  await readLoginEnvCached({ ...options, now: () => Date.now() + 25 * 3600000 });
-  assert.equal(reads, 3, 'depois de um dia: pergunta de novo');
+  let finish; const slow = new Promise(resolve => { finish = resolve; });
+  assert.deepEqual(await readLoginEnvCached({ ...options, now: () => Date.now() + 25 * 3600000, read: async () => { reads++; await slow; return {}; } }), { JAVA_HOME: '/jdk/21' });
+  assert.equal(reads, 3, 'depois de um dia: responde na hora e pergunta de novo por trás');
+  finish();
+  await writeFile(path.join(home, '.zshrc'), 'export JAVA_HOME=/jdk/11 # editado de novo\n');
+  assert.deepEqual(await readLoginEnvCached({ ...options, read: async () => ({}) }), { JAVA_HOME: '/jdk/21' }, 'terminal que não respondeu a tempo: vale a última leitura boa');
 });
 
 test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entram; só o que o Runner não escolheu, e credencial nunca vai para o disco', async t => {
@@ -256,6 +260,14 @@ test('terminal da pessoa: proxy, certificado, Java e propriedades do Gradle entr
   }
   await readLoginEnvCached({ ...options, read: async () => ({ JAVA_HOME: '/jdk' }) });
   assert.match(await readFile(file, 'utf8'), /JAVA_HOME/);
+  await writeFile(path.join(home, '.zshrc'), 'export X=2 # editado\n');
+  const agent = path.join(home, 'agente.sock'); await writeFile(agent, '');
+  let asked = 0;
+  const withAgent = { ...options, read: async () => { asked += 1; return { JAVA_HOME: '/jdk', SSH_AUTH_SOCK: agent }; } };
+  await readLoginEnvCached(withAgent); await readLoginEnvCached(withAgent);
+  assert.equal(asked, 1, 'o endereço do agente SSH não é segredo: a leitura fica guardada');
+  await unlink(agent); await readLoginEnvCached(withAgent);
+  assert.equal(asked, 2, 'agente SSH que não existe mais: pergunta de novo');
   await readLoginEnvCached({ ...options, now: () => Date.now() + 25 * 3600000, read: async () => secret });
   assert.equal(await readFile(file, 'utf8').catch(() => null), null, 'uma leitura com credencial apaga a cópia antiga');
 });

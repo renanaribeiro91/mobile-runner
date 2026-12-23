@@ -8,7 +8,7 @@ test('nome não encontrado que existe publicamente gera aviso com efeito, causa 
   const warning = await dnsFailureWarning(failed('Não foi possível encontrar um servidor com o nome de host especificado.'), async () => '2.16.169.15');
   assert.equal(warning.host, 'carrinho.exemplo.com.br');
   assert.match(warning.message, /2\.16\.169\.15/);
-  assert.match(warning.message, /Peça à TI/);
+  assert.match(warning.message, /peça à TI/);
 });
 test('nome que também não existe publicamente não gera aviso', async () => {
   assert.equal(await dnsFailureWarning(failed('net::ERR_NAME_NOT_RESOLVED'), async () => undefined), null);

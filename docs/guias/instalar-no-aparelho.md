@@ -112,13 +112,15 @@ Você quer testar a tag `v1.4.0` da `loja-web` no celular de um colega, sem abri
 
 Desbloqueie o aparelho, confira o cabo e instale de novo.
 
-### “A política do aparelho bloqueia instalar por cabo. Peça liberação à TI ou use o perfil pessoal.”
+### “O aparelho não permitiu instalar pelo computador.”
 
-O aparelho tem uma política da empresa. Peça liberação à TI ou escolha o perfil **Pessoal** em **Instalar no perfil**.
+1. Se o aparelho mostrar um pedido de instalação, aceite. Se ele foi cancelado, instale de novo.
+2. Ligue **Instalar via USB** nas **Opções do desenvolvedor**, se o aparelho tiver essa opção.
+3. Se o aparelho é gerenciado pela empresa, escolha o perfil **Pessoal** em **Instalar no perfil** ou peça a liberação à TI.
 
-### “O Android recusou o app na verificação de segurança (Play Protect ou política da empresa). Peça liberação à TI.”
+### “O Android não aprovou o app na verificação de segurança e não instalou.”
 
-A recusa vem do Android. Peça liberação à TI.
+Desligue a verificação de apps por USB nas **Opções do desenvolvedor** e tente de novo. Se o aparelho é gerenciado pela empresa, peça a liberação à TI.
 
 ### O botão **Instalar no aparelho** está desabilitado
 

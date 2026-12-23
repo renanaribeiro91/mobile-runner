@@ -30,7 +30,10 @@ const INDIRECT_CODES = [
   'NATIVE_UNRECOVERED_JDK', 'NATIVE_REPAIR_PODS_INCOMPLETE', 'NATIVE_REPAIR_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS', 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', 'NATIVE_UNRECOVERED_PODS_REPO', 'NATIVE_UNRECOVERED_SDK_LICENSES',
   'NATIVE_UNRECOVERED_SDK_PACKAGES', // domain/native-repair.mjs
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
-  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // src/contexts/source/infrastructure/registry.mjs
+  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', 'REGISTRY_CERTIFICATE_UNKNOWN', // src/contexts/source/infrastructure/registry.mjs
+  'BRANCH_REMOTE_ACCESS_DENIED', 'BRANCH_REMOTE_ADDRESS_INVALID', 'BRANCH_REMOTE_NOT_ALLOWED', 'BRANCH_REMOTE_UNREACHABLE', // REMOTE_PROBLEMS em src/contexts/source/infrastructure/git-sources.mjs
+  'NODE_DOWNLOAD_BLOCKED', 'TOOLCHAIN_DOWNLOAD_BLOCKED', // DOWNLOAD_FAILURES em node-download.mjs e install-archive.mjs, por downloadVerified
+  'TOOLCHAIN_PROXY_CREDENTIALS', // src/contexts/toolchain/infrastructure/install/watched-installer.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
   'UPDATE_PREPARE_FAILED', // src/entrypoints/core/runner-update.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)

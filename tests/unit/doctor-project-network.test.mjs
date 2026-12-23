@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diskItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { diskItem, presentItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
 import { registryNetworkItem } from '../../src/contexts/prerequisites/application/check-project-network.mjs';
 
 const registry = 'https://internal.example.test/npm/';
@@ -12,12 +12,12 @@ test('rede do projeto interpreta o registro npm e usa a VPN somente como pista',
 
   const disconnected = registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE')], vpn: { running: false, tunnelDefaultRoute: false } });
   assert.equal(disconnected.status, 'warn');
-  assert.match(disconnected.message, /VPN pode estar desconectada/);
-  assert.match(disconnected.fix.darwin, /Conecte a VPN/);
+  assert.match(disconnected.message, /não respondeu\. Se ele fica numa rede privada/, 'sem prova de que a VPN é a causa');
+  assert.match(registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE', { httpStatus: '503' })], vpn: { running: true, tunnelDefaultRoute: true } }).message, /respondeu com erro \(503\)/);
 
   const tunnel = registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE')], vpn: { running: true, tunnelDefaultRoute: true } });
   assert.match(tunnel.message, /não respondeu com a VPN ativa/);
-  assert.match(tunnel.fix.darwin, /proxy da empresa está configurado no sistema/);
+  assert.match(tunnel.fix.darwin, /proxy do sistema/);
   assert.doesNotMatch(JSON.stringify(tunnel), /Ajustes/);
   assert.doesNotMatch(tunnel.fix.darwin, /Conecte a VPN/);
 
@@ -43,10 +43,11 @@ test('certificado não reconhecido diz qual certificado falta, se venceu, e que 
   assert.equal(unknown.id, 'corporate-ca');
   assert.equal(unknown.status, 'warn');
   assert.equal(unknown.message, 'internal.example.test usa um certificado que este computador não reconhece.');
-  assert.match(unknown.fix.win32, /Peça à TI para instalar neste computador o certificado da empresa/);
+  assert.match(unknown.fix.win32, /Instale neste computador o certificado usado por esse servidor/);
   const missing = registryNetworkItem({ pings, vpn, authority: { name: 'Empresa CA' } });
   assert.equal(missing.message, 'internal.example.test usa um certificado emitido por “Empresa CA”, que este computador não reconhece.');
-  assert.equal(missing.fix.darwin, 'Peça à TI para instalar o certificado “Empresa CA” neste computador e verifique de novo.');
+  assert.equal(missing.fix.darwin, 'Instale o certificado “Empresa CA” neste computador (numa empresa, quem fornece é a TI) e verifique de novo.');
+  if (process.platform === 'darwin') assert.equal(presentItem(missing).action, missing.fix.darwin, 'a tela mostra o nome do certificado, não a frase geral');
   const expired = registryNetworkItem({ pings, vpn, authority: { name: 'Empresa CA', expiredAt: '2026-12-13T21:53:46.000Z' } });
   assert.equal(expired.message, 'internal.example.test usa um certificado emitido por “Empresa CA”, que este computador não reconhece: a cópia instalada venceu em 13/12/2026.');
   assert.doesNotMatch(JSON.stringify([unknown, missing, expired]), /Ajustes|arquivo/);

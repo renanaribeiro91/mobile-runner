@@ -50,7 +50,7 @@ Saiba onde a sessão vai rodar: no navegador, num aparelho virtual (emulador ou 
 
 O Git guarda as versões do código, e o registro npm entrega as dependências.
 
-1. Se a verificação avisar que não foi possível atualizar a branch do servidor, leia qual versão vai rodar (commit, data e hora) e inicie assim mesmo, se ela serve. Resultado esperado: o Runner usa a última versão baixada da branch, sem bloquear. Se a branch nunca foi baixada, a verificação bloqueia com “O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN.”; conecte-se e clique em **Verificar**. Se o aviso disser que o servidor recusou o acesso, o problema é o login ou a permissão do Git deste computador, não a rede.
+1. Se a verificação avisar que não foi possível atualizar a branch do servidor, leia qual versão vai rodar (commit, data e hora) e inicie assim mesmo, se ela serve. Resultado esperado: o Runner usa a última versão baixada da branch, sem bloquear. Se a branch nunca foi baixada, a verificação bloqueia com “Não foi possível buscar esta versão no servidor do repositório.”; confira a internet e, se o repositório só abre na rede da empresa, a VPN, e clique em **Verificar**. Se o aviso disser que o servidor recusou o acesso, o problema é o login ou a permissão do Git deste computador, não a rede.
 2. Se as dependências desta versão já foram baixadas, o item **Download das dependências (npm)** diz que elas já estão baixadas e que o Runner não precisa acessar o registro para rodar. Resultado esperado: a sessão roda sem baixar nada. Sem as dependências baixadas, o item bloqueia e diz que o registro não respondeu: ligue a VPN ou confira a rede.
 
 ### 3. Rodar num aparelho de verdade com Live Reload

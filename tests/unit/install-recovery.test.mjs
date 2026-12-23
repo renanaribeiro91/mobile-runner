@@ -16,7 +16,8 @@ const adbCode = (text, profile) => androidInstallFailure({ stderr: text }, profi
 test('devicectl: cada causa real de instalação vira o código dela, uma só mensagem', () => {
   assert.equal(ioCode('ERROR: Failed to install the app on the device. (com.apple.dt.CoreDeviceError error 3002)\n  NSLocalizedFailureReason = No space left on device (NSPOSIXErrorDomain error 28)'), 'DEVICE_STORAGE_FULL');
   assert.equal(ioCode('ERROR: Failed to install the app on the device.\n  ApplicationVerificationFailed: The provisioning profile does not include the device (0xe8008012)'), 'IOS_PROFILE_DEVICE_MISSING');
-  assert.equal(ioCode('ERROR: A valid provisioning profile for this executable was not found. (0xe8008015)'), 'IOS_PROFILE_DEVICE_MISSING');
+  assert.equal(ioCode('ERROR: A valid provisioning profile for this executable was not found. (0xe8008015)'), 'IOS_INSTALL_SIGNATURE_REFUSED', 'não prova que falta este iPhone');
+  assert.equal(ioCode('ERROR: The bundle could not be found.'), 'APP_INSTALL_FAILED', 'um arquivo que falta não é aparelho ausente');
   assert.equal(ioCode('ERROR: The tunnel connection to the device was lost. (com.apple.dt.CoreDeviceError error 4000)'), 'IOS_CONNECTION_LOST');
   assert.equal(ioCode('ERROR: Timed out while waiting for the device. '), 'IOS_CONNECTION_LOST');
   assert.equal(ioCode('ERROR: Developer Mode is disabled on the device.'), 'IOS_DEVELOPER_MODE_OFF');

@@ -6,6 +6,7 @@ import { DISK_FULL_OUTPUT, freeBytesOf } from '../../../shared/files/disk-free.m
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { spawn } from '../../../shared/process/child.mjs';
+import { networkFailureOf } from '../../../shared/process/network-failure.mjs';
 import { killTree } from '../../../shared/process/kill-tree.mjs';
 import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
@@ -23,8 +24,9 @@ export function npmFailureCode(stderr) {
   // A cached tarball that no longer matches its recorded integrity: the Runner's own cache is at fault, not the project.
   if (/\bEINTEGRITY\b|ERR_PNPM_TARBALL_INTEGRITY|Integrity check failed for|YN0018/.test(stderr)) return 'DEPENDENCY_CACHE_CORRUPT';
   if (/\bERESOLVE\b|\bETARGET\b|\bE404\b|\bEUSAGE\b|ci can only install/.test(stderr)) return 'DEPENDENCY_INSTALL_FAILED';
+  if (networkFailureOf(stderr) === 'certificate') return 'REGISTRY_CERTIFICATE_UNKNOWN';
   // Only a recognised network failure blames the network; anything else points at the session log.
-  if (/\bE(?:CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN|NETUNREACH|HOSTUNREACH|SOCKETTIMEDOUT)\b|npm (?:error|ERR!) network|CERT_|certificate/i.test(stderr)) return 'REGISTRY_UNREACHABLE';
+  if (/\bE(?:CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN|NETUNREACH|HOSTUNREACH|SOCKETTIMEDOUT)\b|npm (?:error|ERR!) network/i.test(stderr)) return 'REGISTRY_UNREACHABLE';
   return 'DEPENDENCY_INSTALL_FAILED';
 }
 

@@ -13,6 +13,7 @@ import { toolFailure } from '../../../../shared/process/tool-failure.mjs';
 import { caFile } from '../corporate-ca.mjs';
 
 const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+const DOWNLOAD_FAILURES = { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', blocked: 'TOOLCHAIN_DOWNLOAD_BLOCKED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' };
 const EXTRACT_TIMEOUT_MS = 5 * 60 * 1000;
 export const requestContext = async options => ({ env: options.env ?? process.env, corporateCaFile: options.corporateCaFile ?? await caFile() ?? undefined, signal: options.signal, allowLoopbackHttp: options.allowLoopbackHttp === true });
 
@@ -27,7 +28,7 @@ export async function ownedRoot(root, within = dataDir) {
 export const cancelledOr = (error, signal) => signal?.aborted
   // Hitting the overall deadline means the network was too slow, not that the user cancelled.
   ? new RunnerError(signal.reason?.name === 'TimeoutError' ? 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' : 'TOOLCHAIN_INSTALL_FAILED')
-  : downloadFailure(error, 'TOOLCHAIN_DOWNLOAD_BLOCKED');
+  : downloadFailure(error, DOWNLOAD_FAILURES);
 
 export async function fetchText(url, requestOptions, limit = 8 * 1024 * 1024) {
   try { return await readText(await openDownload(url, requestOptions), limit); }
@@ -64,7 +65,7 @@ export async function withDownload({ url, expectedHex, algorithm = 'sha256', roo
   try {
     try {
       await downloadVerified(url, { destination: archive, expectedHex, algorithm, maxBytes, attempts, requestOptions, onProgress: options.onProgress, signal: options.signal, retryDelayMs: options.retryDelayMs ?? 500,
-        failureCodes: { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', blocked: 'TOOLCHAIN_DOWNLOAD_BLOCKED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' } });
+        failureCodes: DOWNLOAD_FAILURES });
     } catch (error) { throw cancelledOr(error, options.signal); }
     await use(archive);
   } catch (error) {

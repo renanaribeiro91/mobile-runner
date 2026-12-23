@@ -167,7 +167,10 @@ test('firewall do Windows: lê o estado e a regra do Runner com netsh; aviso com
   assert.equal(allowed.status, 'ok');
   const blocked = windowsFirewallItem({ state: ON, rules: `Programa: ${exe}\nAção: Bloquear\n`, execPath: exe });
   assert.equal(blocked.status, 'warn');
-  assert.match(blocked.message, /não alcançam o app\. Libere o Mobile Runner no firewall/);
+  assert.match(blocked.message, /pode não chegar ao app\. Libere o Mobile Runner no firewall/);
+  const both = `Programa: ${exe}\nHabilitado: Sim\nAção: Permitir\n\nPrograma: ${exe}\nHabilitado: Sim\nAção: Bloquear\n`;
+  assert.equal(windowsFirewallItem({ state: ON, rules: both, execPath: exe }).status, 'warn', 'no Windows a regra que bloqueia vence');
+  assert.equal(windowsFirewallItem({ state: ON, rules: both.replace(/Sim(?=\nAção: Bloquear)/, 'Não'), execPath: exe }).status, 'ok', 'regra desligada não conta');
   const unknown = windowsFirewallItem({ state: ON, rules: '', execPath: exe });
   assert.equal(unknown.status, 'warn');
   assert.match(unknown.message, /pergunta.*Permitir/);
