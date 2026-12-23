@@ -21,3 +21,4 @@
 - A sessão e os Logs se ajustam a janelas estreitas, sem coluna vazia nem linha quebrada.
 - Emulador com espaços na configuração não some mais da lista.
 - Toda mensagem de erro diz o motivo e o que fazer.
+- Parar uma sessão encerra o servidor do projeto mesmo com o computador muito carregado; antes ele podia ficar aberto.

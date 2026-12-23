@@ -1,6 +1,7 @@
 import { processIdentity } from '../files/runner-lock.mjs';
 import { createDiagnosticLineReader } from '../text/build-diagnostics.mjs';
 import { spawn } from './child.mjs';
+import { killTree } from './kill-tree.mjs';
 import { killOwnedGroup } from './owned-group.mjs';
 import { spawnTarget } from './resolve-binary.mjs';
 
@@ -12,10 +13,16 @@ if (process.env.MR_MFE_GUARDIAN === '1' && typeof process.send === 'function') {
   let cleanupFailed = false;
   let closed = false;
   let childIdentity;
+  const running = () => child.exitCode === null && child.signalCode === null;
+  // The pid of a child that was not reaped yet cannot belong to another process: no identity probe, which fails on a loaded machine, stands between a stop and its process.
+  const endGroup = async () => running() ? killTree(child.pid) : killOwnedGroup(child.pid, await childIdentity);
   const stop = () => {
     if (stopping) return stopping;
-    stopping = child?.pid ? childIdentity.then(startedAt => killOwnedGroup(child.pid, startedAt))
-      .catch(() => { cleanupFailed = true; }) : Promise.resolve();
+    stopping = child?.pid ? endGroup().catch(() => {
+      cleanupFailed = true;
+      // Nobody waits for a guardian that could not end its process: it leaves, and the supervisor ends the group itself.
+      if (running()) process.exit(1);
+    }) : Promise.resolve();
     return stopping;
   };
   process.on('disconnect', () => { void stop(); });
