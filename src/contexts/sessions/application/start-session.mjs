@@ -52,6 +52,7 @@ import { getPlanDigestKey } from '../infrastructure/plan-digest-key.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { startLiveSync } from '../../source/infrastructure/live-sync.mjs';
 import { createRouteHttp } from '../../observation/infrastructure/capture/route-http.mjs';
+import { portReleased } from '../../../shared/process/port-wait.mjs';
 import { startShareProxy } from '../../device-route/infrastructure/share-proxy.mjs';
 import { shareEntryPath } from '../../device-route/domain/share.mjs';
 import { errorMessages } from '../../../shared/domain/error-messages.mjs';
@@ -963,7 +964,9 @@ export function createSessionCoordinator({
     try { entry.reservation = await reservePort(declared, { fixed }); }
     catch (error) {
       if (!fixed || error.code !== 'PORT_IN_USE') throw error;
-      throw new RunnerError('PORT_IN_USE', { port: declared, conflict: (await portConflict(root, declared)).message });
+      const conflict = await portConflict(root, declared);
+      if (conflict.releaseMs && await portReleased(declared, { waitMs: conflict.releaseMs, signal })) entry.reservation = await reservePort(declared, { fixed });
+      else throw new RunnerError('PORT_IN_USE', { port: declared, conflict: conflict.message });
     }
     signal.throwIfAborted();
     onReserved?.(entry.reservation.port);

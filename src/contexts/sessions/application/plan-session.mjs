@@ -2,6 +2,7 @@ import { readRevisionFile, readPackageText, readContractText } from '../../proje
 import { createHash } from 'node:crypto';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import { readFile, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { portReleased } from '../../../shared/process/port-wait.mjs';
 import { portFree } from '../../../shared/process/ports.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -744,8 +745,8 @@ export async function planSession(input, options = {}) {
     if (!Number.isInteger(first) || first < 1 || first > 65535) return issue('MANIFEST_INVALID', 'A porta padrão do projeto é inválida.');
     if (hasFixedPort(serverProfile?.command)) {
       if (!(await portProbe(first))) {
-        const { message, action } = await portConflict(root, first);
-        return { ...issue('PORT_IN_USE', message), ...(action ? { action } : {}) };
+        const { message, action, releaseMs } = await portConflict(root, first);
+        if (!releaseMs || !(await portReleased(first, { probe: portProbe, waitMs: releaseMs }))) return { ...issue('PORT_IN_USE', message), ...(action ? { action } : {}) };
       }
       if (selection.platform === 'web') {
         evidence.portObserved = first;

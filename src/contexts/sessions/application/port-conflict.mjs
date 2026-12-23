@@ -4,17 +4,20 @@ import { listSessions } from './session.mjs';
 import { portOwner } from '../../../shared/process/port-listeners.mjs';
 import { LIVE_STATES as LIVE } from '../../../shared/domain/session-states.mjs';
 
+/** A session that is ending takes seconds to close its server; a port nobody is seen on is let go at once or belongs to a program this account cannot see. */
+const CLOSING_MS = 8000;
+const UNSEEN_MS = 1000;
 
-/** What a busy fixed port says to the person: who holds it and the action that frees it; no action when the owner is unknown. */
+/** What a busy fixed port says to the person: who holds it and the action that frees it; no action when the owner is unknown. `releaseMs`: how long it is worth waiting, because our own session is closing or nobody is seen listening there any more. */
 export async function fixedPortConflict(root, port, { ownerOf = portOwner, sessionsOf = listSessions } = {}) {
   const owner = await ownerOf(port);
   const session = (await sessionsOf(root)).find(candidate => LIVE.has(candidate.state) &&
     (owner ? [owner.pid, ...owner.starters].includes(candidate.processOwner?.pid) : candidate.port === port));
   if (session) {
     const project = (await findRepository(root, session.repositoryId, { optional: true }))?.manifest.displayName ?? session.repositoryId;
-    return { message: `A porta ${port} está ocupada pela sessão de ${project}.`, action: { kind: 'stop-session', sessionId: session.id, label: 'Parar sessão' } };
+    return { message: `A porta ${port} está ocupada pela sessão de ${project}.`, ...(session.state === 'STOPPING' ? { releaseMs: CLOSING_MS } : { action: { kind: 'stop-session', sessionId: session.id, label: 'Parar sessão' } }) };
   }
-  if (!owner) return { message: `A porta ${port} está ocupada por outro programa. Feche-o e tente de novo.` };
+  if (!owner) return { message: `A porta ${port} está ocupada por outro programa. Feche-o e tente de novo.`, releaseMs: UNSEEN_MS };
   return { message: `A porta ${port} está ocupada por ${owner.name}.`, action: { kind: 'stop-port-owner', port, pid: owner.pid, label: 'Encerrar processo' } };
 }
 
