@@ -1,6 +1,6 @@
 import { mkdtemp,mkdir,writeFile,symlink,readFile,lstat,rm,access } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import { runnerRoot } from '../src/cli.mjs';
+import { productRoot as runnerRoot } from '../src/shared/files/paths.mjs';
 import { createSession,transition } from '../src/contexts/sessions/application/session.mjs';
 import { copySnapshot } from '../src/contexts/source/infrastructure/snapshot.mjs';
 import path from 'node:path';

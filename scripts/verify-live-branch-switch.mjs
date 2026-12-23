@@ -2,7 +2,7 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { runnerRoot } from '../src/cli.mjs';
+import { productRoot as runnerRoot } from '../src/shared/files/paths.mjs';
 import { createSession, transition } from '../src/contexts/sessions/application/session.mjs';
 import { copySnapshot } from '../src/contexts/source/infrastructure/snapshot.mjs';
 import { inspectGitSource } from '../src/contexts/source/infrastructure/git-sources.mjs';
