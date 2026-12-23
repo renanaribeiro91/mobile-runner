@@ -37,51 +37,61 @@ export async function crashCause(platform, device, appId, { since = Date.now() -
 
 const crashed = async (platform, device, appId) => new RunnerError('APP_CRASHED', { cause: await crashCause(platform, device, appId) });
 
+/** An app that opens and closes at once looks open for a moment: it only counts as open after this. */
+const SETTLE_MS = 3000;
+const ANDROID_START_TRIES = 15;
+const openFailure = error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); };
+const firstPid = text => text.split(/\s+/)[0];
+
+async function startAndroid(adb, device, appId, profile) {
+  if (!profile) return run(adb, ['-s', device, 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(openFailure);
+  const component = await androidLauncher(adb, device, profile.id, appId);
+  requireCondition(component, 'APP_LAUNCH_FAILED', { cause: `${appId} não tem tela inicial no perfil ${profile.label ?? profile.id} do aparelho` });
+  const started = await run(adb, ['-s', device, 'shell', 'am', 'start', '--user', String(profile.id), '-n', component]).catch(openFailure);
+  if (/Error/.test(started)) openFailure({ stdout: started });
+}
+
+async function launchAndroid(device, appId, { signal, androidUser, onLocked }) {
+  const adb = await androidTool('adb');
+  const profile = await androidProfile(device, androidUser, adb);
+  await run(adb, ['-s', device, 'shell', 'am', 'force-stop', ...(profile ? ['--user', String(profile.id)] : []), appId]).catch(() => {});
+  // An app opened behind the lock screen looks started but nobody sees it: wait for the unlock first.
+  // A lock without PIN (an emulator that just booted) is dismissed by the Runner; only a real lock needs the person.
+  if (await androidLocked(adb, device)) await run(adb, ['-s', device, 'shell', 'wm', 'dismiss-keyguard']).then(() => delay(1000, undefined, { signal })).catch(() => {});
+  await waitWhileLocked(() => androidLocked(adb, device), { signal, onLocked });
+  await startAndroid(adb, device, appId, profile);
+  for (let i = 0; i < ANDROID_START_TRIES; i++) {
+    signal?.throwIfAborted();
+    const pid = await appPid(adb, device, appId);
+    if (/^\d+/.test(pid)) {
+      await delay(SETTLE_MS, undefined, { signal });
+      if (!(await appPid(adb, device, appId)).split(/\s+/).includes(firstPid(pid))) throw await crashed('android', device, appId);
+      return { pid: Number(firstPid(pid)), ...(profile?.hasWork ? { profile: profile.label } : {}) };
+    }
+    await delay(1000);
+  }
+  throw new RunnerError('APP_LAUNCH_FAILED');
+}
+
+async function startPhysicalIos(device, appId, { signal, onLocked }) {
+  const launched = await retryWhileLocked(() => devicectl(['device', 'process', 'launch', '--device', coreDeviceId(device), '--terminate-existing', appId], 60000), 'APP_LAUNCH_FAILED', { signal, onLocked });
+  return launched.process?.processIdentifier;
+}
+
+async function startSimulator(device, appId) {
+  const tool = await xcrun();
+  await run(tool, ['simctl', 'terminate', device, appId]).catch(() => {});
+  const out = await run(tool, ['simctl', 'launch', device, appId], 60000).catch(openFailure);
+  return Number(out.match(/:\s*(\d+)\s*$/m)?.[1]);
+}
+
 /** Opens an installed app and proves its process exists; returns the observed pid. */
 export async function launchApp(platform, device, appId, { signal, androidUser, onLocked } = {}) {
   checkedApp(device, appId);
-  if (platform === 'android') {
-    const adb = await androidTool('adb');
-    const profile = await androidProfile(device, androidUser, adb);
-    const user = profile ? ['--user', String(profile.id)] : [];
-    await run(adb, ['-s', device, 'shell', 'am', 'force-stop', ...user, appId]).catch(() => {});
-    // An app opened behind the lock screen looks started but nobody sees it: wait for the unlock first.
-    // A lock without PIN (an emulator that just booted) is dismissed by the Runner; only a real lock needs the person.
-    if (await androidLocked(adb, device)) await run(adb, ['-s', device, 'shell', 'wm', 'dismiss-keyguard']).then(() => delay(1000, undefined, { signal })).catch(() => {});
-    await waitWhileLocked(() => androidLocked(adb, device), { signal, onLocked });
-    if (profile) {
-      const component = await androidLauncher(adb, device, profile.id, appId);
-      requireCondition(component, 'APP_LAUNCH_FAILED', { cause: `${appId} não tem tela inicial no perfil ${profile.label ?? profile.id} do aparelho` });
-      const started = await run(adb, ['-s', device, 'shell', 'am', 'start', ...user, '-n', component]).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
-      if (/Error/.test(started)) throw toolFailure('APP_LAUNCH_FAILED', { stdout: started }, 'Abrir o app');
-    } else await run(adb, ['-s', device, 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
-    for (let i = 0; i < 15; i++) {
-      signal?.throwIfAborted();
-      const pid = await appPid(adb, device, appId);
-      if (/^\d+/.test(pid)) {
-        await delay(3000, undefined, { signal });
-        const confirmed = await appPid(adb, device, appId);
-        if (confirmed.split(/\s+/).includes(pid.split(/\s+/)[0])) return { pid: Number(pid.split(/\s+/)[0]), ...(profile?.hasWork ? { profile: profile.label } : {}) };
-        throw await crashed(platform, device, appId);
-      }
-      await delay(1000);
-    }
-    throw new RunnerError('APP_LAUNCH_FAILED');
-  }
-  if (isPhysicalIos(device)) {
-    const launched = await retryWhileLocked(() => devicectl(['device', 'process', 'launch', '--device', coreDeviceId(device), '--terminate-existing', appId], 60000), 'APP_LAUNCH_FAILED', { signal, onLocked });
-    const pid = launched.process?.processIdentifier;
-    requireCondition(pid > 0, 'APP_LAUNCH_FAILED');
-    await delay(3000, undefined, { signal });
-    if ((await stillRunning(platform, device, appId)) === false) throw await crashed(platform, device, appId);
-    return { pid };
-  }
-  const tool = await xcrun();
-  await run(tool, ['simctl', 'terminate', device, appId]).catch(() => {});
-  const out = await run(tool, ['simctl', 'launch', device, appId], 60000).catch(error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); });
-  const pid = Number(out.match(/:\s*(\d+)\s*$/m)?.[1]);
+  if (platform === 'android') return launchAndroid(device, appId, { signal, androidUser, onLocked });
+  const pid = isPhysicalIos(device) ? await startPhysicalIos(device, appId, { signal, onLocked }) : await startSimulator(device, appId);
   requireCondition(pid > 0, 'APP_LAUNCH_FAILED');
-  await delay(3000, undefined, { signal });
+  await delay(SETTLE_MS, undefined, { signal });
   if ((await stillRunning(platform, device, appId)) === false) throw await crashed(platform, device, appId);
   return { pid };
 }
