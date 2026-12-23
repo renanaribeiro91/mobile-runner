@@ -2,136 +2,97 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { gitBlobFact } from '../../../source/infrastructure/source-evidence.mjs';
+import { validPattern, workspaceMatch, workspacePatterns } from '../../domain/workspace-patterns.mjs';
 import { gitText, gitTree } from './git.mjs';
 
-const posix = path.posix;
+const { posix } = path;
+const MAX_PACKAGES = 32;
+const LOCKFILES = { 'package-lock.json': 'npm', 'npm-shrinkwrap.json': 'npm', 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun' };
+const PACKAGE_MANAGER = /^(npm|pnpm|yarn|bun)@\d+(?:\.\d+){0,2}(?:[-+][A-Za-z0-9.-]+)?$/;
 const at = (root, filename) => root === '.' ? filename : `${root}/${filename}`;
-const lockNames = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock'];
-const managerOfLock = name => name.endsWith('pnpm-lock.yaml') ? 'pnpm'
-  : name.endsWith('yarn.lock') ? 'yarn' : name.endsWith('bun.lock') ? 'bun' : 'npm';
-const packageManagerPattern = /^(npm|pnpm|yarn|bun)@\d+(?:\.\d+){0,2}(?:[-+][A-Za-z0-9.-]+)?$/;
+const managerOfLock = name => LOCKFILES[posix.basename(name)];
+const declaredManager = value => typeof value === 'string' && PACKAGE_MANAGER.test(value) ? value.split('@')[0] : null;
 
-function declaredManager(value) {
-  return typeof value === 'string' && packageManagerPattern.test(value) ? value.split('@')[0] : null;
+function parsed(read) {
+  try { return read(); }
+  catch { throw new RunnerError('INSPECTION_INVALID'); }
 }
 
-function workspacePatterns(value) {
-  if (!Array.isArray(value) && (value === null || typeof value !== 'object' ||
-      Object.keys(value).some(key => key !== 'packages'))) return null;
-  const patterns = Array.isArray(value) ? value : value?.packages;
-  return Array.isArray(patterns) && patterns.length <= 128 ? patterns : null;
-}
-
-// This driver implements only the deterministic subset of npm workspaces:
-// literal package roots and a single final '*' segment. Other globs require review.
-function validPattern(value) {
-  if (typeof value !== 'string' || !value || value.length > 200 ||
-      value.startsWith('/') || value.includes('\\') || /[\0!?[\]{}]/.test(value)) return false;
-  const segments = value.split('/');
-  return segments.every((segment, index) => segment && segment !== '.' && segment !== '..' &&
-    (segment === '*' ? index === segments.length - 1 : !segment.includes('*')));
-}
-
-function workspaceMatch(pattern, root) {
-  if (pattern === root) return true;
-  return pattern === '*' ? !root.includes('/')
-    : pattern.endsWith('/*') && posix.dirname(root) === pattern.slice(0, -2);
-}
-
-function parentPackages(root, entries) {
-  const parents = [];
-  let ancestor = root;
-  while (ancestor !== '.') {
-    ancestor = posix.dirname(ancestor);
-    if (entries.has(ancestor) && entries.get(ancestor).workspaces !== undefined) parents.push(ancestor);
+/** A package.json with the workspace it declares, there (npm, yarn) or in pnpm-workspace.yaml. */
+async function readEntry(packagePath, { checkout, sha, tree }) {
+  const source = await gitText(checkout, sha, tree, packagePath);
+  const pkg = parsed(() => JSON.parse(source));
+  requireCondition(pkg && typeof pkg === 'object' && !Array.isArray(pkg), 'INSPECTION_INVALID');
+  const pnpmWorkspace = at(posix.dirname(packagePath), 'pnpm-workspace.yaml');
+  let { workspaces } = pkg;
+  if (workspaces === undefined && tree.files.has(pnpmWorkspace)) {
+    const settings = await gitText(checkout, sha, tree, pnpmWorkspace).catch(() => { throw new RunnerError('INSPECTION_INVALID'); });
+    // Without "packages" the file only holds pnpm settings: the project is not a workspace.
+    workspaces = parsed(() => yaml.load(settings)?.packages);
   }
-  return parents;
+  return { pkg, packagePath, workspaces, evidence: gitBlobFact(source, sha, packagePath, 'workspace-inspector') };
 }
 
-/**
- * Git-SHA-only package/workspace discovery. Never loads dependencies or executes npm scripts.
- * A workspace is supported only when all declared patterns are in the allowlisted subset,
- * and its package root matches. The workspace is declared by package.json (npm, yarn) or pnpm-workspace.yaml.
- */
+/** The folders above that declare a workspace, nearest first. */
+function workspacesAbove(root, entries) {
+  const above = [];
+  for (let folder = root; folder !== '.';) {
+    folder = posix.dirname(folder);
+    if (entries.get(folder)?.workspaces !== undefined) above.push(folder);
+  }
+  return above;
+}
+
+/** The workspace this package belongs to, when the nearest one above has a pattern for it. */
+function workspaceOf(root, entries, flag) {
+  const above = workspacesAbove(root, entries);
+  if (!above.length) return null;
+  const [nearest] = above, patterns = workspacePatterns(entries.get(nearest).workspaces);
+  const supported = patterns?.every(validPattern);
+  if (!supported) flag('WORKSPACE_PATTERN_UNSUPPORTED');
+  if (above.length > 1) flag('NESTED_WORKSPACE_REVIEW_REQUIRED');
+  const pattern = supported ? patterns.find(item => workspaceMatch(item, posix.relative(nearest, root))) : undefined;
+  return pattern === undefined ? null : { root: nearest, pattern, entry: entries.get(nearest) };
+}
+
+/** The package manager, from what the package or its workspace declares, else from the only kind of lockfile there is. */
+function managerOf({ own, workspace, lockfiles }, flag) {
+  const lockManagers = [...new Set(lockfiles.map(managerOfLock))];
+  const local = declaredManager(own), parent = declaredManager(workspace);
+  const manager = local ?? parent ?? (lockManagers.length === 1 ? lockManagers[0] : null);
+  if ((own !== undefined && !local) || (workspace !== undefined && !parent)) flag('PACKAGE_MANAGER_UNKNOWN');
+  if (lockfiles.length > 1) flag('MULTIPLE_LOCKFILES');
+  if ((local && parent && local !== parent) || (manager && lockManagers.some(value => value !== manager))) flag('PACKAGE_MANAGER_CONFLICT');
+  if (!manager) flag('PACKAGE_MANAGER_UNVERIFIED');
+  return { manager, spec: [own, workspace].find(value => typeof value === 'string' && value.startsWith(`${manager}@`)) ?? null };
+}
+
+function inspectEntry(root, entry, entries, tree) {
+  const issues = [], flag = code => issues.push(code);
+  if (entry.workspaces !== undefined && !workspacePatterns(entry.workspaces)?.every(validPattern)) flag('WORKSPACE_PATTERN_UNSUPPORTED');
+  const workspace = workspaceOf(root, entries, flag);
+  const lockfiles = [root, ...(workspace ? [workspace.root] : [])].flatMap(folder => Object.keys(LOCKFILES).map(name => at(folder, name))).filter(name => tree.files.has(name));
+  const { manager, spec } = managerOf({ own: entry.pkg.packageManager, workspace: workspace?.entry.pkg.packageManager, lockfiles }, flag);
+  const yarnBerry = manager === 'yarn' && (spec ? Number(spec.slice('yarn@'.length).split('.')[0]) >= 2 : tree.files.has(at(workspace?.root ?? root, '.yarnrc.yml')));
+  const reviewRequired = issues.some(code => code !== 'PACKAGE_MANAGER_UNVERIFIED');
+  return { root, packagePath: entry.packagePath, packageName: typeof entry.pkg.name === 'string' ? entry.pkg.name : null,
+    workspaceRoot: workspace?.root ?? null, workspacePattern: workspace?.pattern ?? null, packageManager: manager, packageManagerSpec: spec, yarnBerry, lockfiles,
+    lockEvidence: lockfiles.map(name => ({ path: name, blobSha: tree.files.get(name).blobSha })),
+    status: reviewRequired ? 'NEEDS_REVIEW' : workspace ? 'WORKSPACE' : 'STANDALONE',
+    issues, evidence: [entry.evidence, ...(workspace ? [workspace.entry.evidence] : [])] };
+}
+
+/** The packages of a commit and the workspaces that join them. Never loads dependencies or runs the project's scripts. */
 export async function inspectPackageLayout({ checkout, sha, tree: suppliedTree } = {}) {
   const tree = suppliedTree ?? await gitTree(checkout, sha);
   const packagePaths = [...tree.files.keys()].filter(name => posix.basename(name) === 'package.json')
     .sort((left, right) => left === 'package.json' ? -1 : right === 'package.json' ? 1 : left.localeCompare(right, 'en'));
-  requireCondition(packagePaths.length <= 32, 'INSPECTION_LIMIT');
+  requireCondition(packagePaths.length <= MAX_PACKAGES, 'INSPECTION_LIMIT');
   const entries = new Map();
-  for (const packagePath of packagePaths) {
-    const source = await gitText(checkout, sha, tree, packagePath);
-    let pkg;
-    try { pkg = JSON.parse(source); }
-    catch { throw new RunnerError('INSPECTION_INVALID'); }
-    requireCondition(pkg && typeof pkg === 'object' && !Array.isArray(pkg), 'INSPECTION_INVALID');
-    const root = posix.dirname(packagePath);
-    const pnpmWorkspace = at(root, 'pnpm-workspace.yaml');
-    let workspaces = pkg.workspaces;
-    if (workspaces === undefined && tree.files.has(pnpmWorkspace)) {
-      // Without "packages" the file only holds pnpm settings: the project is not a workspace.
-      try { workspaces = yaml.load(await gitText(checkout, sha, tree, pnpmWorkspace))?.packages; }
-      catch { throw new RunnerError('INSPECTION_INVALID'); }
-    }
-    entries.set(root, { pkg, packagePath, workspaces,
-      evidence: gitBlobFact(source, sha, packagePath, 'workspace-inspector') });
-  }
-
-  const projects = [], issues = [];
-  for (const [root, entry] of entries) {
-    const projectIssues = [];
-    const flag = code => { projectIssues.push(code); issues.push({ code, packageRoot: root }); };
-    const ownPatterns = entry.workspaces === undefined ? null : workspacePatterns(entry.workspaces);
-    if (entry.workspaces !== undefined &&
-        (!ownPatterns || ownPatterns.some(pattern => !validPattern(pattern)))) flag('WORKSPACE_PATTERN_UNSUPPORTED');
-
-    let workspaceRoot = null, matchedPattern = null, workspaceEntry = null;
-    const parents = parentPackages(root, entries);
-    if (parents.length) {
-      const parent = parents[0];
-      const owner = entries.get(parent);
-      const patterns = workspacePatterns(owner.workspaces);
-      const relative = posix.relative(parent, root);
-      if (patterns?.every(validPattern)) {
-        matchedPattern = patterns.find(pattern => workspaceMatch(pattern, relative)) ?? null;
-        if (matchedPattern) {
-          workspaceRoot = parent;
-          workspaceEntry = owner;
-        }
-      } else flag('WORKSPACE_PATTERN_UNSUPPORTED');
-      if (parents.length > 1) flag('NESTED_WORKSPACE_REVIEW_REQUIRED');
-    }
-
-    const roots = workspaceRoot === null ? [root] : [root, workspaceRoot];
-    const lockfiles = roots.flatMap(candidate => lockNames.map(name => at(candidate, name)))
-      .filter(name => tree.files.has(name));
-    const lockManagers = [...new Set(lockfiles.map(managerOfLock))];
-    const localManager = declaredManager(entry.pkg.packageManager);
-    const parentManager = declaredManager(workspaceEntry?.pkg.packageManager);
-    const manager = localManager ?? parentManager ?? (lockManagers.length === 1 ? lockManagers[0] : null);
-
-    if (entry.pkg.packageManager !== undefined && !localManager ||
-        workspaceEntry?.pkg.packageManager !== undefined && !parentManager) flag('PACKAGE_MANAGER_UNKNOWN');
-    if (lockfiles.length > 1) flag('MULTIPLE_LOCKFILES');
-    if (localManager && parentManager && localManager !== parentManager ||
-        manager && lockManagers.some(value => value !== manager)) flag('PACKAGE_MANAGER_CONFLICT');
-    if (!manager) flag('PACKAGE_MANAGER_UNVERIFIED');
-    const spec = [entry.pkg.packageManager, workspaceEntry?.pkg.packageManager]
-      .find(value => typeof value === 'string' && value.startsWith(`${manager}@`)) ?? null;
-    const installRoot = workspaceRoot ?? root;
-    const yarnBerry = manager === 'yarn' && (spec ? Number(spec.slice(5).split('.')[0]) >= 2 : tree.files.has(at(installRoot, '.yarnrc.yml')));
-
-    const evidence = [entry.evidence, ...(workspaceEntry ? [workspaceEntry.evidence] : [])];
-    const reviewRequired = projectIssues.some(code => code !== 'PACKAGE_MANAGER_UNVERIFIED');
-    projects.push({ root, packagePath: entry.packagePath, packageName: typeof entry.pkg.name === 'string' ? entry.pkg.name : null,
-      workspaceRoot, workspacePattern: matchedPattern, packageManager: manager, packageManagerSpec: spec, yarnBerry, lockfiles,
-      lockEvidence: lockfiles.map(name => ({ path: name, blobSha: tree.files.get(name).blobSha })),
-      status: reviewRequired ? 'NEEDS_REVIEW' : workspaceRoot === null ? 'STANDALONE' : 'WORKSPACE',
-      issues: projectIssues, evidence });
-  }
-
+  for (const packagePath of packagePaths) entries.set(posix.dirname(packagePath), await readEntry(packagePath, { checkout, sha, tree }));
+  const projects = [...entries].map(([root, entry]) => inspectEntry(root, entry, entries, tree));
   return { schemaVersion: 1, inspectorVersion: 1, repoSha: sha,
     driver: { id: 'npm-workspace-layout', version: 1, supportedPatterns: ['literal', 'single-final-star'] },
-    projects, issues,
-    limits: { maxPackages: 32, scriptsExecuted: false, sourceOnly: true } };
+    projects, issues: projects.flatMap(({ root, issues }) => issues.map(code => ({ code, packageRoot: root }))),
+    limits: { maxPackages: MAX_PACKAGES, scriptsExecuted: false, sourceOnly: true } };
 }
