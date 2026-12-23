@@ -1,55 +1,28 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { JAVA_FILES, javaRequirement } from '../domain/java-requirement.mjs';
 import { androidSdkPath } from '../../toolchain/infrastructure/android-sdk.mjs';
+import { installMissingJdk } from '../../toolchain/infrastructure/install/install-jdk.mjs';
 import { jdkFor } from '../../toolchain/infrastructure/jdk.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
-/** Java major an Android Gradle Plugin version needs (Appflow's mapping); unknown versions get the newest. */
-export function javaMajorForAgp(version) {
-  const [major, minor = 0, patch = 0] = String(version ?? '').match(/^\d+(?:\.\d+){0,2}/)?.[0].split('.').map(Number) ?? [];
-  if (!Number.isInteger(major)) return 21;
-  if (major <= 6) return 8;
-  if (major === 7) return 11;
-  if (major === 8 && (minor < 7 || (minor === 7 && patch < 2))) return 17;
-  return 21;
+/** The Java a project needs, from its own files; `read` answers the text of one, or null when it does not exist (a folder, a commit). */
+export async function readJavaRequirement(read, env = {}) {
+  const texts = await Promise.all(JAVA_FILES.map(async name => [name, await read(name).catch(() => null)]));
+  return javaRequirement(Object.fromEntries(texts.filter(([, text]) => text)), env.OVERRIDE_JAVA_VERSION);
 }
+export const requiredJava = (work, env) => readJavaRequirement(name => readFile(path.join(work, name), 'utf8'), env);
 
-/** AGP version declared by the project (build.gradle[.kts], settings plugins block or version catalog); null when not found. */
-async function androidAgpVersion(work) {
-  const read = async file => readFile(path.join(work, 'android', file), 'utf8').catch(() => '');
-  const [build, buildKts, settings, settingsKts, catalog] = await Promise.all(['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings.gradle.kts', 'gradle/libs.versions.toml'].map(read));
-  for (const text of [build, buildKts]) {
-    const dep = text.match(/com\.android\.tools\.build:gradle:(\$?\{?)([\w.-]+)\}?/);
-    if (dep && !dep[1]) return dep[2];
-    const variable = dep && text.match(new RegExp(`\\b${dep[2]}\\s*=\\s*['"]([^'"]+)['"]`));
-    if (variable) return variable[1];
-  }
-  for (const text of [build, buildKts, settings, settingsKts]) {
-    const plugin = text.match(/['"]com\.android\.(?:application|library)['"]\)?\s+version\s+\(?['"]([^'"]+)['"]/);
-    if (plugin) return plugin[1];
-  }
-  return catalog.match(/^\s*(?:agp|androidGradlePlugin)\s*=\s*"([^"]+)"/m)?.[1] ?? null;
-}
-
-export async function androidJavaMajor(work) {
-  return javaMajorForAgp(await androidAgpVersion(work));
-}
-
-/** OVERRIDE_JAVA_VERSION from the linked environment wins over the AGP-derived major (Appflow cookbook). */
-export async function requiredJavaMajor(work, env = {}) {
-  const override = String(env.OVERRIDE_JAVA_VERSION ?? '').trim();
-  return /^\d{1,2}$/.test(override) ? Number(override) : androidJavaMajor(work);
-}
-
-export const chooseJdk = async (work, env, installed) => jdkFor(work, await requiredJavaMajor(work, env), env, installed);
+/** The JDK a build of `work` runs with; the version it needs and the computer does not have is installed, beside the others. */
+export const chooseJdk = async (work, env, deps) => jdkFor(work, await requiredJava(work, env), env, deps);
 
 /** What compiles the Android app besides its own files: the JDK actually picked and the SDK's build tools and platforms. Null when no JDK is found. */
-export async function androidToolchain(work, env = {}) {
+export async function androidToolchain(work, env = {}, { install = installMissingJdk } = {}) {
   const childEnv = { ...await withLoginEnv(), ...env };
-  const { home } = await chooseJdk(work, childEnv);
+  const { home } = await chooseJdk(work, childEnv, { install });
   if (!home) return null;
   const sdk = androidSdkPath(childEnv);
   const listed = folder => readdir(path.join(sdk, folder)).then(names => names.sort(), () => []);

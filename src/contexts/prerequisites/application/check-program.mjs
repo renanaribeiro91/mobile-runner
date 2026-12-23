@@ -7,7 +7,7 @@ import { fix, fixes } from '../domain/prerequisite-fixes.mjs';
 
 /** Environment of a version probe: what the tool needs to start, nothing from the user's secrets. */
 export function probeEnv(platform = process.platform, source = process.env) {
-  const env = Object.fromEntries(['PATH', 'HOME', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'SystemRoot', 'WINDIR'].filter(key => source[key] !== undefined).map(key => [key, source[key]]));
+  const env = Object.fromEntries(['PATH', 'HOME', 'JAVA_HOME', 'DEVELOPER_DIR', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'SystemRoot', 'WINDIR'].filter(key => source[key] !== undefined).map(key => [key, source[key]]));
   return { LANG: 'en_US.UTF-8', ...env, ...windowsChildEnv(platform, source) };
 }
 

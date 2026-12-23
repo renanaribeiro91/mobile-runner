@@ -48,3 +48,12 @@ export async function installJdk(major, options = {}) {
   done(options);
   return { id: 'jdk', version: String(major), home };
 }
+
+const FAILED_FOR_MS = 60 * 1000;
+const failures = new Map();
+/** Installs the JDK a build is missing and answers its home; null when it did not work, and a network that blocks it is not asked again for a minute. */
+export async function installMissingJdk(major, { install = installJdk, now = Date.now, signal } = {}) {
+  if (now() - (failures.get(major) ?? -Infinity) < FAILED_FOR_MS) return null;
+  try { return (await install(major, { signal })).home; }
+  catch (error) { if (signal?.aborted) throw error; failures.set(major, now()); return null; }
+}

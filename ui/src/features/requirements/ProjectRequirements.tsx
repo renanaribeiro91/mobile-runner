@@ -108,7 +108,7 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
       {row.what && <span>{row.what}</span>}
       {row.detail && <span>{hasCode ? messageFor('CORE_FAILURE') : row.detail}</span>}
       {item?.instructions.map(instruction => <span key={instruction}>{instruction}</span>)}
-      {(row.action || row.target || item?.url) && <span className="inline">{row.action}{row.target && <InstallTool target={row.target} installer={installer} />}{!row.target && item?.url && <a href={item.url} target="_blank" rel="noreferrer">Abrir instruções de instalação</a>}</span>}
+      {(row.action || row.target || item?.url) && <span className="inline">{row.action}{row.target && <InstallTool target={row.target} installer={installer} help={item?.url} />}{!row.target && item?.url && <a href={item.url} target="_blank" rel="noreferrer">Abrir instruções de instalação</a>}</span>}
     </CheckRow>;
   };
   if (nothingRuns) return <section aria-labelledby="project-requirements-title" className="requirements">

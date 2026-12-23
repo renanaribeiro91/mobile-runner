@@ -543,7 +543,7 @@ test('celular que não aparece: a pessoa fala do jeito dela e a resposta traz o 
   assert.notEqual(route('o botão Entrar não aparece na tela').tool, 'phone_mirror');
   const mirror = tools.find(tool => tool.name === 'phone_mirror');
   const answer = async (step, phones = []) => JSON.stringify(await mirror.run({}, async channel => channel === 'mirror.phones' ? { limit: 2, phones } : { step }));
-  assert.match(await answer('none'), /mesmo Wi-Fi não basta/);
+  assert.match(await answer('none'), /Na primeira vez, o celular precisa liberar este computador/);
   assert.match(await answer('allow'), /ainda não liberou/);
   assert.match(await answer('code'), /Sempre permitir/);
   assert.doesNotMatch(await answer('none', [{ platform: 'android' }]), /androidMissing/);

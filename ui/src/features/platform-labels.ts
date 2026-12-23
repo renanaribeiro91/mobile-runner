@@ -7,7 +7,7 @@ export const hostIsMac = navigator.userAgent.includes('Macintosh');
 export const hostIsWindows = navigator.userAgent.includes('Windows');
 
 /** Host tools that only exist for iPhone builds; they never show outside a Mac. */
-export const iosToolIds = new Set(['xcode', 'cocoapods', 'simctl']);
+export const iosToolIds = new Set(['xcode', 'apple-account', 'cocoapods', 'simctl']);
 
 /** iPhone builds need Xcode, so the choice only exists on a Mac. */
 export const platformsForHost = (names: string[]) => names.filter(name => name !== 'ios' || hostIsMac);

@@ -1,6 +1,7 @@
 // @ts-check
 import { bytesText } from '../../../shared/domain/bytes.mjs';
 import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/disk-groups.mjs';
+import { installableIds } from '../../../shared/domain/installable-tools.mjs';
 import { ToolError } from '../tool-error.mjs';
 import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
 
@@ -18,15 +19,15 @@ function estimateText(items, result) {
 
 /** The tools of the machine, its disk and its ports. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const machineTools = [
-  { name: 'prerequisites_check', annotations: hints('Conferir ferramentas', true), description: 'Confere as ferramentas da máquina (Git, Java, Android SDK e emulador, Xcode, CocoaPods, simulador do iPhone, disco, rede) e devolve só o que falta ou pede atenção, com a causa e a ação. install diz o id para prerequisite_install quando o Runner instala sozinho. O Node de cada projeto aparece em session_plan.',
+  { name: 'prerequisites_check', annotations: hints('Conferir ferramentas', true), description: 'Confere as ferramentas da máquina (Git, Java, Android SDK e emulador, Xcode e a conta Apple nele, CocoaPods, simulador do iPhone, disco, rede), também contra o que cada projeto cadastrado pede (versão do Java e do Xcode, equipe Apple), e devolve só o que falta ou pede atenção, com a causa e a ação. install (com version, quando vier) é o que passar ao prerequisite_install. O Node de cada projeto aparece em session_plan.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(_args, call) {
       const { prerequisites } = await call('doctor.run', {});
       const pending = prerequisites.filter((/** @type {any} */ item) => item.status !== 'ok');
-      return text({ ready: pending.every((/** @type {any} */ item) => item.status === 'warn'), pending: pending.map((/** @type {any} */ item) => compact({ id: item.id, status: item.status, message: item.message, what: item.what, action: item.action, install: item.prerequisite?.installId, link: item.prerequisite?.url })) });
+      return text({ ready: pending.every((/** @type {any} */ item) => item.status === 'warn'), pending: pending.map((/** @type {any} */ item) => compact({ id: item.id, status: item.status, message: item.message, what: item.what, action: item.action, install: item.prerequisite?.installId, version: item.version, link: item.prerequisite?.url })) });
     } },
-  { name: 'prerequisite_install', annotations: hints('Instalar ferramenta', false, false, true), description: 'Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk, android-sdk, android-emulator (cria o aparelho virtual), cocoapods, ios-simulator-runtime, git. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java e de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. No Mac o Git abre o instalador da Apple: a pessoa conclui nele. Depois confira com prerequisites_check ou session_plan.',
-    inputSchema: { type: 'object', properties: { id: { enum: ['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] }, version: string('Versão: do Node (ex.: 20.11.1) ou do Java (21).'),
+  { name: 'prerequisite_install', annotations: hints('Instalar ferramenta', false, false, true), description: 'Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple). Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java e de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.',
+    inputSchema: { type: 'object', properties: { id: { enum: installableIds }, version: string('Versão: do Node (ex.: 20.11.1) ou do Java (ex.: 17).'),
       confirm: string('Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk e android-emulator).'), cancel: { type: 'boolean', description: 'true cancela a instalação em andamento.' } }, required: ['id'], additionalProperties: false },
     async run(args, call) {
       const done = await call('doctor.install', { id: args.id, ...(args.version ? { version: args.version } : {}), ...(args.confirm ? { confirm: args.confirm } : {}), ...(args.cancel ? { action: 'cancel' } : { wait: true }) });

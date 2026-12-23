@@ -740,12 +740,23 @@ test('Java e Xcode são perguntados de verdade: Java que não roda oferece insta
   const { intent, options } = await setup(t, { contract });
   const noJava = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: { java: async () => null, xcode: async () => ({ ok: true, version: '16' }) } }), 'platform');
   assert.equal(noJava.code, 'TOOLCHAIN_MISSING');
-  assert.deepEqual(noJava.action, { kind: 'install-tool', installId: 'jdk', label: 'Instalar Java' });
+  assert.deepEqual(noJava.action, { kind: 'install-tool', installId: 'jdk', label: 'Instalar Java', version: '21' });
   for (const [reason, code] of [['LICENSE', 'XCODE_LICENSE_REQUIRED'], ['NOT_SELECTED', 'XCODE_NOT_SELECTED'], ['MISSING', 'XCODE_REQUIRED']]) {
     const item = group(await planSession({ ...intent, platform: 'ios' }, { ...options, platform: 'darwin', toolProbes: { java: async () => ({ home: '/j', major: 21 }), xcode: async () => ({ ok: false, reason }) } }), 'platform');
     assert.equal(item.code, code);
     assert.equal(item.action, undefined);
   }
+});
+
+test('o plano avisa, sem bloquear, o Java que será instalado e a conta Apple que falta; o Simulador não pede conta', async t => {
+  const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] }, ios: { scripts: ['runner:start'] } } }, variables: [] };
+  const { intent, options } = await setup(t, { contract });
+  const probes = { java: async () => ({ home: '/j', major: 17 }), xcode: async () => ({ ok: true, version: '26.1' }), jdk: async () => null, teams: async () => [] };
+  const android = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: probes }), 'platform');
+  assert.notEqual(android.status, 'blocked', JSON.stringify(android));
+  assert.match(android.message, /O Java 21, que este projeto pede, será instalado ao iniciar/);
+  const ready = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: { ...probes, jdk: async () => ({ home: '/j', major: 21 }) } }), 'platform');
+  assert.doesNotMatch(ready.message, /será instalado/);
 });
 
 test('app empacotado sem pasta profiles confere o próprio código pela proveniência', async t => {

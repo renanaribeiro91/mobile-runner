@@ -5,14 +5,15 @@ import { installCocoaPods } from '../../contexts/toolchain/infrastructure/instal
 import { installGit } from '../../contexts/toolchain/infrastructure/install/install-git.mjs';
 import { installIosSimulatorRuntime } from '../../contexts/toolchain/infrastructure/install/install-ios-simulator.mjs';
 import { installJdk } from '../../contexts/toolchain/infrastructure/install/install-jdk.mjs';
+import { installSystemPackage } from '../../contexts/toolchain/infrastructure/install/install-system-package.mjs';
+import { openXcode } from '../../contexts/toolchain/infrastructure/install/install-xcode.mjs';
 import { installNodeRuntime } from '../../contexts/toolchain/infrastructure/node/node-install.mjs';
 import { RunnerError, requireCondition } from '../../shared/domain/errors.mjs';
+import { INSTALLABLE_TOOLS } from '../../shared/domain/installable-tools.mjs';
 
 const INSTALL_WAIT_MS = 4 * 60 * 1000;
 const INSTALL_LIMIT_MS = 30 * 60 * 1000;
 const NODE_LIMIT_MS = 10 * 60 * 1000;
-/** The tools whose terms (Google's) someone has to accept. */
-const LICENSED = new Set(['android-sdk', 'android-emulator']);
 
 /** The tools the Runner installs, one at a time. */
 export function createToolInstalls(core) {
@@ -33,7 +34,10 @@ export function createToolInstalls(core) {
     'android-emulator': ({ acceptLicenses, apiLevel }, options) => installAndroidEmulator({ acceptLicenses, apiLevel, ...options }),
     cocoapods: ({ version }, options) => installCocoaPods({ version, ...options }),
     'ios-simulator-runtime': (_payload, options) => installIosSimulatorRuntime(options),
-    git: (_payload, options) => installGit(options),
+    git: (_payload, options) => process.platform === 'darwin' ? installGit(options) : installSystemPackage('git', options),
+    unzip: (_payload, options) => installSystemPackage('unzip', options),
+    xcode: () => openXcode(),
+    'xcode-open': () => openXcode(),
   };
 
   /** The Android terms are the person's to accept: an agent gets there only with the code they granted in the window. */
@@ -54,7 +58,7 @@ export function createToolInstalls(core) {
       return { ...identity, status: running ? 'cancelling' : 'not-running' };
     }
     if (payload.wait && installations.has(key)) return installOutcome(key, identity);
-    const needsLicenses = LICENSED.has(id);
+    const needsLicenses = Boolean(INSTALLABLE_TOOLS[id].licensed);
     if (needsLicenses) assertLicenses(payload, by);
     requireCondition(!isBusy(id, key), 'RUNNER_BUSY');
     const controller = new AbortController();
@@ -69,5 +73,5 @@ export function createToolInstalls(core) {
     return payload.wait ? installOutcome(key, identity) : { ...identity, status: 'started' };
   }
 
-  return { installations, install };
+  return { installations, install, installers };
 }

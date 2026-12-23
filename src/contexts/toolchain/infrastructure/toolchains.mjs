@@ -4,7 +4,8 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
-export const JDK_MAJORS = [21, 17, 11];
+/** The Java versions the Runner installs, the usual one first: the order is also the search order of the programs folder. */
+export const JDK_MAJORS = [21, 17, 11, 25];
 
 /** Toolchains the Runner installs for the user live here, inside dataDir; nothing touches the shell profile. */
 export const toolchainRoot = path.join(dataDir, 'toolchains');
@@ -46,6 +47,10 @@ export async function refreshToolSearchDirs({ platform = process.platform, env =
   const keys = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment'];
   const found = await Promise.all(keys.map(key => read(['query', key, '/v', 'Path']).then(output => registryPathDirs(output, env), () => [])));
   registryDirs = [...new Set(found.flat())];
+  // Everything the Runner starts looks in its own PATH: what was installed while it was open goes at the end of it, so nothing asks for a restart.
+  const known = new Set((env.PATH ?? '').split(';').map(folder => folder.toLowerCase()));
+  const added = registryDirs.filter(folder => !known.has(folder.toLowerCase()));
+  if (added.length) env.PATH = [env.PATH, ...added].filter(Boolean).join(';');
 }
 
 /** Where doctor and plan look for a tool beyond PATH: one list, so both say the same thing. */

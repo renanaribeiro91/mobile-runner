@@ -17,9 +17,9 @@ test('o catálogo diz o que o Runner instala em cada sistema e o que continua li
   const installId = (detector, platform) => prerequisiteLink(prerequisiteFor(detector), platform).installId;
   assert.deepEqual(['emulator', 'sdk', 'adb', 'simctl', 'git', 'jdk', 'cocoapods'].map(detector => installId(detector, 'darwin')),
     ['android-emulator', 'android-sdk', 'android-sdk', 'ios-simulator-runtime', 'git', 'jdk', 'cocoapods']);
-  assert.deepEqual(['emulator', 'simctl', 'git', 'cocoapods'].map(detector => installId(detector, 'linux')), ['android-emulator', null, null, null]);
-  assert.equal(installId('git', 'win32'), null);
-  for (const detector of ['xcode', 'firewall', 'corporate-ca', 'registry']) assert.equal(installId(detector, 'darwin'), null, detector);
+  assert.deepEqual(['emulator', 'simctl', 'git', 'cocoapods'].map(detector => installId(detector, 'linux')), ['android-emulator', null, 'git', null]);
+  assert.equal(installId('git', 'win32'), 'git');
+  for (const detector of ['firewall', 'corporate-ca', 'registry']) assert.equal(installId(detector, 'darwin'), null, detector);
 });
 
 test('npm failure codes separate an out-of-sync lockfile from other install failures', () => {

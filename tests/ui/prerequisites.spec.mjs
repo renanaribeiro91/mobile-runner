@@ -126,13 +126,13 @@ test('Git: o instalador da Apple aberto fica em espera e só some quando o Git r
     const page = await app.firstWindow();
     await page.getByRole('button', { name: /^Ajustes/ }).click();
     await page.getByRole('button', { name: 'Instalar Git' }).click();
-    await expect(page.getByText('Conclua no instalador do sistema; o Runner confere quando você voltar.')).toBeVisible();
+    await expect(page.getByText('Conclua na janela que abriu; o Runner confere quando você voltar.')).toBeVisible();
     await expect(page.getByText('Git ausente.').first()).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText('Git ausente.').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Instalar Git' })).toBeVisible();
     await page.getByRole('button', { name: 'Instalar Git' }).click();
-    await expect(page.getByText('Conclua no instalador do sistema; o Runner confere quando você voltar.')).toBeVisible();
+    await expect(page.getByText('Conclua na janela que abriu; o Runner confere quando você voltar.')).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByText('Git ausente.')).toHaveCount(0);
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
@@ -372,5 +372,40 @@ test('Android SDK sem as ferramentas de linha de comando: aviso com o botão Atu
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(async () => (await readFile(path.join(directory, 'installs.jsonl'), 'utf8').catch(() => '')).trim()).toContain('"id":"android-cmdline-tools"');
     expect((await readFile(path.join(directory, 'installs.jsonl'), 'utf8')).includes('acceptLicenses')).toBe(false);
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('computador novo: um clique instala tudo que falta na ordem certa, aceita os termos uma vez e uma falha não para o resto', async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-all-ui-')));
+  const core = path.join(directory, 'core.mjs'), calls = path.join(directory, 'calls.txt');
+  await writeFile(core, `import { appendFileSync } from 'node:fs';
+  const done = new Set();
+  const item = (id, installId, extra = {}) => done.has(installId) ? { id, status: 'ok', message: id + ' pronto.' } : { id, status: 'missing', message: id + ' ausente.', prerequisite: { code: 'X', title: id, url: 'https://example.com/' + id, instructions: [], installId }, ...extra };
+  process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
+    const answers = { 'doctor.run': { prerequisites: [item('emulator', 'android-emulator'), item('sdk', 'android-sdk'), item('jdk', 'jdk', { version: '17' }), item('git', 'git'), { id: 'npm', status: 'ok', message: 'npm pronto.' }] },
+      'catalog.list': [], 'settings.get': { corporateCaFile: null }, 'prerequisites.catalog': { prerequisites: [] }, 'doctor.install': { id: payload?.id, status: 'started' } };
+    if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
+    process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
+    if (channel !== 'doctor.install') return;
+    appendFileSync(${JSON.stringify(calls)}, JSON.stringify(payload) + '\\n');
+    const status = payload.id === 'git' ? 'failed' : 'installed';
+    if (status === 'installed') done.add(payload.id);
+    setTimeout(() => process.parentPort.postMessage({ event: 'doctor.install', payload: { id: payload.id, status, ...(status === 'failed' ? { code: 'SYSTEM_INSTALLER_MISSING' } : {}) } }), 150);
+  });`);
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: core } });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole('button', { name: /^Ajustes/ }).click();
+    await page.getByRole('button', { name: 'Instalar tudo que falta (4)' }).click();
+    await page.getByRole('dialog', { name: 'Termos do Android SDK' }).getByRole('button', { name: 'Aceitar e instalar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 4/ })).toBeVisible();
+    await expect(page.getByText('4 de 5 prontos')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Instalar tudo que falta/ })).toHaveCount(0);
+    await expect(page.getByText(/Este sistema não tem um instalador/).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ver como instalar' })).toHaveAttribute('href', 'https://example.com/git');
+    expect((await page.getByText('git ausente.').boundingBox()).height).toBeLessThan(40);
+    const asked = (await readFile(calls, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    expect(asked).toEqual([{ id: 'git' }, { id: 'jdk', version: '17' }, { id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true }]);
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });

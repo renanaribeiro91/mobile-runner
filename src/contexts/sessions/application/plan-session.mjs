@@ -5,6 +5,7 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { portFree } from '../../../shared/process/ports.mjs';
 import { chooseDeviceHost } from '../../device-route/infrastructure/device-host.mjs';
+import { macTeams } from '../../devices/infrastructure/ios/signing-team.mjs';
 import { listTargets } from '../../devices/infrastructure/device-targets.mjs';
 import { resolveRunProfile } from '../../projects/application/run-profile.mjs';
 import { resolveProjectRun } from '../../projects/domain/project-run.mjs';
@@ -12,6 +13,7 @@ import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';
 import { stageGitSource } from '../../source/infrastructure/git-sources.mjs';
 import { pingRegistry } from '../../source/infrastructure/registry.mjs';
 import { whatOf } from '../../toolchain/domain/check-copy.mjs';
+import { servingJdk } from '../../toolchain/infrastructure/jdk.mjs';
 import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mjs';
 import { forgetToolProbes, javaProbe, xcodeProbe } from '../../toolchain/infrastructure/tool-probes.mjs';
 import { computeSessionPlanDigest } from '../domain/plan-digest.mjs';
@@ -114,7 +116,7 @@ export async function planSession(input, options = {}) {
     root = dataDir, env = process.env, secretBridge, platform = process.platform,
     portProbe = portFree, portConflict = fixedPortConflict, runtimeResolver = resolveNode,
     stageSource = stageGitSource, fingerprintDependencies = dependencyKey,
-    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe() }, deviceList = listTargets,
+    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe(), jdk: servingJdk, teams: () => macTeams() }, deviceList = listTargets,
     registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = null, deviceHost = chooseDeviceHost, install = input?.install === true,
   } = options;
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.

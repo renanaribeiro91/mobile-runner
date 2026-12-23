@@ -71,7 +71,7 @@ export async function installTargetSdk(env = process.env) {
 }
 
 export async function sdkJavaHome() {
-  const java = await resolveJava({ minMajor: 17 });
+  const java = await resolveJava({ minMajor: 17, prefer: 21 });
   if (java && 'slow' in java && java.slow) throw new RunnerError('JAVA_SLOW');
   if (!java || !('home' in java)) throw new RunnerError('JDK_MISSING');
   return java.home;

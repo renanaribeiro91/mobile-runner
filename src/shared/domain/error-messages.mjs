@@ -316,6 +316,7 @@ export const errorMessages = {
   ANDROID_SDK_NOT_WRITABLE: "O Runner não consegue alterar a pasta do Android SDK que está em uso (a que o ambiente aponta ou a padrão do Android Studio). Dê permissão de escrita nessa pasta, ou tire a configuração que aponta para ela, para o Runner usar o SDK dele, e tente de novo.",
   JAVA_SLOW: "O Java demorou para responder. Verifique de novo em instantes; se repetir, confira se o antivírus está examinando o Java.",
   UNZIP_REQUIRED: "Falta o unzip para descompactar as ferramentas. Instale o unzip pelo gerenciador de pacotes e verifique de novo.",
+  SYSTEM_INSTALLER_MISSING: "Este sistema não tem um instalador que o Runner possa usar para esta ferramenta. Instale-a pelo gerenciador de pacotes (ou baixe do site oficial) e verifique de novo.",
   TOOLCHAIN_INSTALL_FAILED: "Não foi possível instalar a ferramenta. Confira a rede e tente de novo.",
   // Outro projeto
   ENDPOINT_AUDIENCE_INVALID: "O destino do endereço (aparelho, emulador ou rede) é inválido. Atualize o Runner; se repetir, reporte o problema.",

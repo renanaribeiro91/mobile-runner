@@ -5,7 +5,9 @@ import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../shared/p
 import { killTree } from '../../../shared/process/kill-tree.mjs';
 import { spawnTarget } from '../../../shared/process/resolve-binary.mjs';
 import { installedJdk } from '../../toolchain/infrastructure/jdk.mjs';
+import { installMissingJdk } from '../../toolchain/infrastructure/install/install-jdk.mjs';
 import { findSdkManager } from '../../toolchain/infrastructure/sdkmanager.mjs';
+import { JDK_MAJORS } from '../../toolchain/infrastructure/toolchains.mjs';
 import { gradleLauncher } from './gradle-project.mjs';
 import { pathKeyOf } from './native-env.mjs';
 import { recoverPodDownload } from './pod-download.mjs';
@@ -65,7 +67,7 @@ async function cleanGradle(_detected, { work, argv, execute, hostPlatform }) {
 }
 
 async function switchJdk(detected, { childEnv }) {
-  const home = await installedJdk(detected.javaMajor);
+  const home = await installedJdk(detected.javaMajor) ?? (JDK_MAJORS.includes(detected.javaMajor) ? await installMissingJdk(detected.javaMajor) : null);
   if (!home) return null;
   const key = pathKeyOf(childEnv);
   childEnv.JAVA_HOME = home; childEnv[key] = [path.join(home, 'bin'), childEnv[key]].join(path.delimiter);

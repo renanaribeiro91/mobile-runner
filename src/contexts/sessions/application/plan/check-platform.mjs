@@ -2,11 +2,15 @@ import path from 'node:path';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { nativeChoice } from '../../../../shared/domain/pipeline.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
+import { commitNeeds, folderNeeds } from '../../../build/application/native-needs.mjs';
+import { xcodeServes } from '../../../build/domain/capacitor-needs.mjs';
+import { appleAccountVerdict } from '../../../devices/domain/apple-account.mjs';
 import { androidProfile } from '../../../devices/infrastructure/android/android-app.mjs';
 import { chooseTarget, findTarget } from '../../../devices/infrastructure/device-targets.mjs';
 import { PROJECT_CONTRACT_FILE } from '../../../projects/application/project-contract.mjs';
 import { readRevisionFile } from '../../../projects/application/revision-files.mjs';
 import { requiredFields } from '../../../projects/infrastructure/config-contracts.mjs';
+import { installableMajor } from '../../../toolchain/infrastructure/jdk.mjs';
 import { toolSearchDirs } from '../../../toolchain/infrastructure/toolchains.mjs';
 import { XCODE_PROBLEMS } from '../../../toolchain/infrastructure/xcode.mjs';
 import { issue, pending } from './plan-report.mjs';
@@ -15,8 +19,7 @@ const UNREACHABLE_STATES = ['OFFLINE', 'UNAVAILABLE', 'DISCONNECTED'];
 const NOT_READY_ISSUES = { UNAUTHORIZED: 'DEVICE_NOT_READY', CONNECTING: 'DEVICE_NOT_READY', NO_PERMISSIONS: 'DEVICE_NO_PERMISSIONS' };
 const usableTargets = targets => targets.filter(target => !['IMAGE_MISSING', ...Object.keys(NOT_READY_ISSUES), ...UNREACHABLE_STATES].includes(target.state));
 const notReady = code => issue(code, errorMessages[code]);
-const installTool = (installId, label) => ({ action: { kind: 'install-tool', installId, label } });
-const missingTool = (message, installId, label) => ({ ...issue('TOOLCHAIN_MISSING', message), ...installTool(installId, label) });
+const missingTool = (message, installId, label, version) => ({ ...issue('TOOLCHAIN_MISSING', message), action: { kind: 'install-tool', installId, label, ...(version ? { version: String(version) } : {}) } });
 const NO_DEVICE_LIST = {
   android: () => missingTool('O Android SDK não foi encontrado.', 'android-sdk', 'Instalar Android SDK'),
   ios: () => missingTool('Os simuladores do iPhone não estão disponíveis.', 'ios-simulator-runtime', 'Instalar simulador do iPhone'),
@@ -36,19 +39,36 @@ function choiceProblem({ selection: { platform, stage }, nativeFacts, runProfile
   return choice?.needed ? issue(choice.kind === 'flavor' ? 'ANDROID_FLAVOR_REQUIRED' : 'IOS_SCHEME_REQUIRED', `Escolha a variante do ambiente "${stage}": ${choice.options.join(', ')}.`) : null;
 }
 
-/** The shortcuts macOS keeps at /usr/bin/java and /usr/bin/xcodebuild exist without the tool: it is asked, as Prerequisites does. */
-const toolProblem = {
-  async android({ toolProbes }) {
-    const java = await toolProbes.java();
-    return { problem: java ? null : missingTool('Java não encontrado.', 'jdk', 'Instalar Java'), slow: Boolean(java?.slow) };
+/** What this project needs of the computer, from the version chosen: the folder for its working copy, the commit for a branch. */
+const needsOf = ({ repository, selection, gitSource, sourceRoot }) => (gitSource.mode === 'local' ? folderNeeds(repository, selection.platform) : commitNeeds(repository, selection.platform, { root: sourceRoot, sha: gitSource.sha }))
+  .catch(() => ({}));
+
+/** The shortcuts macOS keeps at /usr/bin/java and /usr/bin/xcodebuild exist without the tool: it is asked, as Prerequisites does. `notes` do not stop the session. */
+const checkTools = {
+  async android(plan) {
+    const [java, { java: need }] = await Promise.all([plan.toolProbes.java(), needsOf(plan)]);
+    const version = need ? installableMajor(need) : null;
+    if (!java) return { problem: missingTool('Java não encontrado.', 'jdk', 'Instalar Java', version) };
+    if (java.slow) return { notes: [{ code: 'JAVA_SLOW', message: errorMessages.JAVA_SLOW }] };
+    const absent = version && plan.toolProbes.jdk && !await plan.toolProbes.jdk(need);
+    return absent ? { notes: [{ code: 'JAVA_PROJECT_VERSION', message: `O Java ${version}, que este projeto pede, será instalado ao iniciar; os outros projetos continuam com o deles.` }] } : {};
   },
-  async ios({ toolProbes }) {
-    const xcode = await toolProbes.xcode();
+  async ios(plan) {
+    const [xcode, needs] = await Promise.all([plan.toolProbes.xcode(), needsOf(plan)]);
     if (!xcode.ok) return { problem: issue(XCODE_PROBLEMS[xcode.reason], errorMessages[XCODE_PROBLEMS[xcode.reason]]) };
     const pod = await resolveBinary('pod', { extraDirs: toolSearchDirs() }).catch(() => null);
-    return { problem: pod ? null : missingTool('CocoaPods não encontrado.', 'cocoapods', 'Instalar CocoaPods') };
+    if (!pod) return { problem: missingTool('CocoaPods não encontrado.', 'cocoapods', 'Instalar CocoaPods') };
+    return { teams: needs.teams, notes: xcodeServes(xcode.version, needs.xcode) ? []
+      : [{ code: 'XCODE_PROJECT_VERSION', message: `Este projeto pede o Xcode ${needs.xcode.xcode} ou mais novo e este Mac tem o ${xcode.version}: o build pode falhar. Atualize o Xcode pela App Store.` }] };
   },
 };
+
+/** Only an app built for a real iPhone is signed: the account matters there and nowhere else. */
+async function accountNotes({ chosenDevice, toolProbes, repository }, teams) {
+  if (!chosenDevice?.physical || !teams || !toolProbes.teams) return [];
+  const { ok, message } = appleAccountVerdict({ teams: await toolProbes.teams(), projects: [{ name: repository.manifest.displayName ?? 'Este projeto', teams }] });
+  return ok ? [] : [{ code: 'APPLE_ACCOUNT_MISSING', message }];
+}
 
 /** android/ is often gitignored: only the project's own scripts (cap add android, a generator script) can create it. */
 async function nativeProjectProblem({ selection, projectRun, sourceRoot, gitSource, repository }) {
@@ -102,8 +122,8 @@ async function checkDevice(plan) {
   return profile.problem ?? { status: 'ok', message: `Instala e abre em ${chosen.name}${profile.text}${chosen.state === 'BOOTABLE' ? ' (será ligado)' : ''}.${await tunnelNote(plan, chosen)}` };
 }
 
-/** A Java that is slow to answer is a warning on the final result: every other check (project, devices, images, LAN) still runs. */
-const withSlowJava = result => result.status === 'blocked' ? result : { ...result, status: 'warn', code: result.code ?? 'JAVA_SLOW', message: `${result.message} ${errorMessages.JAVA_SLOW}` };
+/** What does not stop the session goes with the final result as a warning: every other check (project, devices, images, LAN) still runs. */
+const withNotes = (result, notes) => result.status === 'blocked' || !notes.length ? result : { ...result, status: 'warn', code: result.code ?? notes[0].code, message: [result.message, ...notes.map(note => note.message)].join(' ') };
 
 export async function checkPlatform(plan) {
   if (!plan.repository) return pending('Escolha um projeto para conferir a plataforma.');
@@ -116,9 +136,9 @@ export async function checkPlatform(plan) {
   const choice = choiceProblem(plan);
   if (choice) return choice;
   if (platform === 'web') return { status: 'ok', quiet: true, message: 'Roda no navegador.' };
-  const tools = await toolProblem[platform](plan);
+  const tools = await checkTools[platform](plan);
   const problem = tools.problem ?? await nativeProjectProblem(plan);
   if (problem) return problem;
   const result = await checkDevice(plan);
-  return tools.slow ? withSlowJava(result) : result;
+  return withNotes(result, [...(tools.notes ?? []), ...await accountNotes(plan, tools.teams)]);
 }

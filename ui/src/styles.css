@@ -232,6 +232,9 @@ ul.checks > li { overflow-wrap: anywhere; }
 .check-body span { color: var(--muted); }
 .check-body .inline { margin-top: var(--space-1); }
 .check-action { align-self: center; }
+.install-tool { display: inline-grid; justify-items: start; gap: var(--space-2); max-width: 46ch; }
+.install-tool > [role="alert"] { margin: 0; }
+.check-action .install-tool { justify-items: end; }
 .check-group + .check-group { margin-top: var(--space-4); }
 .check-group > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: var(--space-4) 0 0; }
 .check-group > h2 small { color: var(--muted); font-size: var(--font-sm); font-weight: 500; }

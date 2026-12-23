@@ -2,14 +2,14 @@
 export const fix = { darwin: 'Abra Ajustes no Mobile Runner.', win32: 'Abra Ajustes no Mobile Runner.', linux: 'Abra Ajustes no Mobile Runner.' };
 
 export const fixes = {
-  git: { darwin: 'Use o botão desta linha: o Mac abre o instalador da Apple.', win32: 'Instale Git para Windows.', linux: 'Instale Git pelo gerenciador de pacotes.' },
+  git: { darwin: 'Use o botão desta linha: o Mac abre o instalador da Apple.', win32: 'Use o botão desta linha para instalar o Git.', linux: 'Use o botão desta linha para instalar o Git.' },
   jdk: { darwin: 'Use o botão desta linha para instalar o Java.', win32: 'Use o botão desta linha para instalar o Java.', linux: 'Use o botão desta linha para instalar o Java.' },
   adb: { darwin: 'Use o botão desta linha para instalar o Android SDK.', win32: 'Use o botão desta linha para instalar o Android SDK.', linux: 'Use o botão desta linha para instalar o Android SDK.' },
   emulator: { darwin: 'Instale o emulador Android e crie um AVD.', win32: 'Instale o emulador Android e crie um AVD.', linux: 'Instale o emulador Android e crie um AVD.' },
   xcode: { darwin: 'Instale o Xcode e conclua a configuração inicial.', win32: 'iOS requer macOS.', linux: 'iOS requer macOS.' },
   cocoapods: { darwin: 'Use o botão desta linha para instalar o CocoaPods.', win32: 'iOS requer macOS.', linux: 'iOS requer macOS.' },
   simctl: { darwin: 'Instale um runtime iOS no Xcode.', win32: 'iOS requer macOS.', linux: 'iOS requer macOS.' },
-  unzip: { darwin: 'Não aplicável.', win32: 'Não aplicável.', linux: 'Instale unzip pelo gerenciador de pacotes.' },
+  unzip: { darwin: 'Não aplicável.', win32: 'Não aplicável.', linux: 'Use o botão desta linha para instalar o unzip.' },
 };
 
 export const macFixes = {
@@ -19,7 +19,8 @@ export const macFixes = {
   'sdk-tools': 'Use o botão Atualizar: o Runner adiciona as ferramentas de linha de comando ao seu Android SDK, sem mexer no resto.',
   adb: 'Use o botão desta linha: o Runner instala o Android SDK com a ferramenta de aparelhos.',
   emulator: 'Use o botão desta linha: o Runner instala o emulador e cria o aparelho virtual.',
-  xcode: 'Instale o Xcode pela App Store, abra-o uma vez e aceite os termos.',
+  xcode: 'Use o botão desta linha: o Runner abre a App Store ou o Xcode. Conclua lá e volte; ele confere sozinho.',
+  'apple-account': 'Use o botão desta linha: o Runner abre o Xcode. Entre com a sua conta Apple em Settings > Accounts e volte; ele confere sozinho.',
   cocoapods: 'Use o botão desta linha: o Runner instala o CocoaPods.',
   simctl: 'Use o botão desta linha para instalar o runtime do simulador.',
   node: 'O Runner usa a versão do Node que cada projeto pede; se faltar, use o botão Instalar que aparece na verificação.',

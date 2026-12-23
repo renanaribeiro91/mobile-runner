@@ -7,17 +7,21 @@ import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs
 import { buildSigningTeam } from '../../../devices/infrastructure/ios/signing-team.mjs';
 import { getSettings } from '../../../settings/infrastructure/settings.mjs';
 import { pointAppAtDevServer } from '../../../source/infrastructure/live-reload.mjs';
+import { installMissingJdk } from '../../../toolchain/infrastructure/install/install-jdk.mjs';
 import { expandedSteps } from './dev-server.mjs';
 
 /** The Android or iPhone app of a session: compiled once per native project and address, reused after that. */
 export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root }) {
   // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
-  function trackInputs({ entry, intent, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
+  function trackInputs({ entry, intent, signal, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
     const inputs = {};
     entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
       steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
       extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
-      toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
+      toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv, { install: async major => {
+        await phase(entry, 'PHASE_JDK_INSTALL', `Instalando o Java ${major} que o projeto pede. Os outros projetos continuam com o deles.`);
+        return installMissingJdk(major, { signal });
+      } }) });
   }
 
   /** Compiles the project's copy and keeps the file it produced, with where it came from. */

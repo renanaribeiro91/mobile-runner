@@ -62,7 +62,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | Canal | Entrada |
 | --- | --- |
 | `doctor.run`, `prerequisites.catalog`, `catalog.list`, `secrets.status`, `session.list`, `update.check`, `update.apply`, `agents.status`, `agents.access`, `agents.activity`, `copiloto.status`, `copiloto.install`, `copiloto.remove`, `app.relaunch` | Nenhuma. |
-| `doctor.install` | `id` (node, jdk, android-sdk, android-emulator, cocoapods, ios-simulator-runtime ou git); e `version`, `action` (start ou cancel), `wait`, `acceptLicenses`, `apiLevel` e `buildTools`. |
+| `doctor.install` | `id` (um dos de `src/shared/domain/installable-tools.mjs`); e `version`, `action` (start ou cancel), `wait`, `acceptLicenses`, `apiLevel` e `buildTools`. |
 | `catalog.add`, `projects.inspect`, `projects.draft` | `path`; e `app` (só em `catalog.add` e `projects.draft`) e `ref` (só em `projects.inspect`). |
 | `catalog.remove` | `id`. |
 | `contract.read` | `repositoryId`; e `sourceMode` (local ou ref), `ref` e `platformsOnly`. |

@@ -5,6 +5,7 @@ import { redactableValues } from '../../../shared/text/build-diagnostics.mjs';
 import { propertyCredentialValues } from '../../../shared/text/sanitize.mjs';
 import { sessionLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { angularCliPath } from '../../toolchain/infrastructure/angular-cli.mjs';
+import { installMissingJdk } from '../../toolchain/infrastructure/install/install-jdk.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 import { createRepairPolicy } from '../domain/native-repair.mjs';
 import { chooseJdk } from './gradle-project.mjs';
@@ -29,18 +30,16 @@ function buildSecrets(work, env) {
   } };
 }
 
-async function applyJdk(work, childEnv, log) {
-  const { home, needed, major, given } = await chooseJdk(work, childEnv);
-  if (given) {
-    if (major && major !== needed) await log('warn', 'JAVA_HOME_MISMATCH', `O JAVA_HOME aponta para o Java ${major}, mas este projeto precisa do Java ${needed}. Se o build falhar, aponte JAVA_HOME para um JDK ${needed} ou defina OVERRIDE_JAVA_VERSION.`);
-  } else if (home) {
-    childEnv.JAVA_HOME = home;
-    if (major !== needed) await log('warn', 'JDK_FALLBACK', `Este projeto precisa do Java ${needed}, que não está instalado; usando o Java ${major}. Para instalar o correto: https://adoptium.net/temurin/releases/?version=${needed}`);
-  }
+async function applyJdk(work, childEnv, log, install) {
+  const { home, needed, major, given } = await chooseJdk(work, childEnv, { install });
+  if (!home) return;
+  if (!given) childEnv.JAVA_HOME = home;
+  if (major && major < needed) await log('warn', 'JDK_FALLBACK', `Este projeto precisa do Java ${needed}, que não está neste computador e não pôde ser instalado agora; usando o Java ${major}. Se o build falhar, instale o Java ${needed} em Ajustes.`);
+  else if (major) await log('info', 'JDK_CHOSEN', `Java ${major} neste build, como o projeto pede. Os outros projetos continuam com o deles.`);
 }
 
 /** Runs every step in the isolated workspace; the first non-zero exit fails the build with its step. */
-export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier }) {
+export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, sessionId, work, platform, stage, flavorByStage = {}, profile, nodePath, npmCliPath, env = {}, signal, onStep, beforeCompile, physicalDevice = false, signingTeam = async () => null, idleMs = 45 * 60000, localSource, loginEnv = withLoginEnv, installBeautifier = defaultInstallBeautifier, installJava = installMissingJdk }) {
   const steps = await nativeSteps({ work, platform, profile, physicalDevice });
   const source = await loginEnv();
   const childEnv = nativeEnv({ nodePath, env, source });
@@ -52,7 +51,7 @@ export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, s
   // xcbeautify only formats what is shown. It is fetched while the earlier steps run; when it is not there by the time xcodebuild starts (no network, blocked), the log is shown as xcodebuild prints it.
   let beautifier = null;
   if (platform === 'ios') installBeautifier({ signal }).then(file => { beautifier = file ? { file, args: ['--disable-colored-output', '--disable-logging', '--preserve-unbeautified'] } : null; }, () => {});
-  if (platform === 'android') await applyJdk(work, childEnv, log);
+  if (platform === 'android') await applyJdk(work, childEnv, log, installJava);
   const repairs = [];
   let variant;
   const job = { work, platform, stage, flavorByStage, profile, physicalDevice, signingTeam, localSource, env, childEnv, freeBytes, beforeCompile, learnSecrets: secrets.learn, sessionRoot, nodePath, npmCliPath,

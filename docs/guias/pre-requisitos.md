@@ -10,10 +10,10 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 
 | Grupo | O que reúne | O Runner instala? |
 | --- | --- | --- |
-| **Para rodar no navegador** | Git, Node.js, npm, registro npm e espaço em disco | Node.js sim; o Git abre o instalador do sistema |
+| **Para rodar no navegador** | Git, Node.js, npm, registro npm e espaço em disco | Sim; o Git usa o instalador do próprio sistema |
 | **Para rodar no Android** | Java, Android SDK, conexão com o aparelho e emulador | Sim |
 <!--mac-->
-| **Para rodar no iPhone** | Xcode, CocoaPods e simulador do iPhone | CocoaPods e simulador sim; o Xcode não |
+| **Para rodar no iPhone** | Xcode, conta Apple, CocoaPods e simulador do iPhone | CocoaPods e simulador sim; para o Xcode e a conta Apple, o Runner abre o lugar certo e você conclui |
 <!--/mac-->
 | **Rede e segurança** | Acesso do projeto ao registro npm, proxy, certificado da empresa e firewall | A TI instala o certificado no computador |
 
@@ -28,14 +28,15 @@ Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma m
 | **npm** | O gerenciador de pacotes que vem com o Node.js. | Baixar as dependências. |
 | **Download das dependências (npm)** | O acesso ao servidor de onde as dependências são baixadas. | Instalar as dependências do projeto. Pode pedir token. |
 | **Espaço em disco** | Os GB livres no computador. | Guardar cópias, dependências e gravações. A recomendação é 15 GB livres. |
-| **Java** | A plataforma que o Gradle, o compilador do Android, usa. | Compilar apps Android. |
-| **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. |
+| **Java** | A plataforma que o Gradle, o compilador do Android, usa. | Compilar apps Android. Cada projeto usa a versão que ele pede. |
+| **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. O Android Studio não é necessário. |
 | **Conexão com o aparelho Android** | O `adb`, o programa que conversa com o celular Android. | Instalar o app e ler os logs do aparelho. |
 | **Emulador Android** | Um celular Android virtual que roda no computador. | Rodar o app sem um celular de verdade. |
 | **Aceleração do emulador** | Um recurso do sistema que deixa o emulador rápido. Só aparece no Windows (WHPX) e no Linux (KVM). | Ligar o emulador sem lentidão. |
 | **unzip** | Um programa que abre arquivos `.zip`. Só aparece no Linux. | Ferramenta de sistema que o Runner confere no Linux. |
 <!--mac-->
 | **Xcode** | O ambiente da Apple para criar apps de iPhone. | Compilar o app do iPhone. |
+| **Conta Apple no Xcode** | A sua conta Apple, pessoal ou da empresa, dentro do Xcode. | Assinar o app para um iPhone de verdade. O Simulador não pede. |
 | **CocoaPods** | O gerenciador das bibliotecas nativas do iPhone. | Preparar o projeto do iPhone. |
 | **Simulador do iPhone** | Um iPhone virtual que roda no Mac. | Rodar o app sem um iPhone de verdade. |
 | **Firewall do macOS** | O bloqueio de conexões de entrada do Mac. | Deixar o iPhone e o QR alcançarem o computador. Fica em **Atenção** quando o firewall bloqueia o Runner. |
@@ -59,7 +60,7 @@ O que roda em cada sistema:
 - Windows e Linux: navegador e Android.
 - Só o macOS foi validado em máquina real. Em Windows e Linux, os caminhos e comandos são conferidos por testes, sem execução em máquina real.
 
-O que o Runner instala fica na pasta de dados dele (`~/.mobile-runner`) e não troca nada do computador. O Node pedido pelo projeto, o Java 21, o Android SDK e o emulador funcionam assim.
+O que o Runner instala fica na pasta de dados dele (`~/.mobile-runner`) e não troca nada do computador. O Node e o Java pedidos por cada projeto, o Android SDK e o emulador funcionam assim.
 
 ## Antes de começar
 
@@ -75,20 +76,35 @@ Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectad
 1. Abra **Ajustes**. Resultado esperado: o Runner confere ao abrir a tela e mostra o contador, por exemplo "5 de 7 prontos". Em cada grupo, os itens que faltam vêm primeiro, com **Falta** ou **Atenção** e a orientação.
 2. Depois de resolver algo, clique em **Verificar de novo**. Resultado esperado: o contador é atualizado. Enquanto falta algo, o Runner também confere quando a janela dele volta ao primeiro plano ou a rede volta; com tudo pronto, só confere ao abrir a tela ou no botão. Com pendência de rede, confere também a cada 20 segundos enquanto a janela está à vista, com intervalos cada vez maiores (até 2 minutos) se nada mudar.
 
+### Preparar um computador novo
+
+1. Em **Projetos**, adicione os projetos em que você vai trabalhar. Resultado esperado: **Ajustes** passa a conferir o que cada um pede, como a versão do Java.
+2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam.
+   - Para o Android, os termos do Google aparecem uma vez, antes de começar.
+   - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git.
+<!--mac-->
+3. Para o iPhone, o Runner abre o Xcode na App Store. Instale, abra uma vez e aceite os termos. Resultado esperado: ao voltar, o Runner confere sozinho e oferece o simulador.
+4. Para um iPhone de verdade, use **Abrir Xcode** na linha **Conta Apple no Xcode** e entre com a sua conta em **Settings > Accounts** (**Ajustes > Contas**). Resultado esperado: a linha fica em **Pronto**. Se um projeto assina com a equipe de uma empresa, a linha diz qual é: entre com uma conta que faz parte dela.
+<!--/mac-->
+
+### Cada projeto com o seu Java
+
+O Runner lê nos arquivos do projeto qual Java ele pede. Se um projeto pede o 21 e outro o 17, os dois ficam instalados e cada um usa o seu; o Java que você já tinha não muda. Quando falta uma versão, **Ajustes** diz qual projeto a pede. Se você iniciar a sessão antes, o Runner instala a versão nessa hora.
+
 ### Instalar o que falta
 
 1. No item pendente, clique no botão de instalar. Resultado esperado: a linha mostra o andamento, por exemplo "312 MB de 1,7 GB (18%)", e **Cancelar** interrompe a instalação.
-   - Os botões são **Instalar Node** seguido da versão que o projeto pede (por exemplo, Instalar Node 22), **Instalar Java**, **Instalar Android SDK** e **Instalar emulador Android**.
+   - Os botões são **Instalar Node** seguido da versão que o projeto pede (por exemplo, Instalar Node 22), **Instalar Java** (com a versão, quando um projeto pede uma que falta), **Instalar Android SDK** e **Instalar emulador Android**.
 2. Para o Android SDK e o emulador, leia os termos do Google na janela **Termos do Android SDK** e clique em **Aceitar e instalar**. Resultado esperado: o Runner instala o SDK e, no caso do emulador, cria o aparelho virtual `mobile-runner-<api>`, em que `<api>` é a versão do Android.
 3. Se faltar o Java, o botão vira **Instalar Java e Android SDK** (ou **Instalar Java e emulador Android**) e a linha mostra "Etapa 1 de 2, Java". Resultado esperado: o Runner instala o Java e segue para a segunda etapa sozinho.
 4. Clique em **Verificar de novo**. Resultado esperado: o item sai das pendências.
 
-**Instalar Git** abre o instalador do sistema. Conclua a instalação lá e volte ao Runner, que confere sozinho quando a janela dele volta ao primeiro plano.
+**Instalar Git** usa o instalador do próprio sistema: no Windows, o winget; no Linux, o gerenciador de pacotes, com a sua senha pedida pelo sistema.
 <!--mac-->
-No Mac é o instalador da Apple, que também traz as ferramentas de linha de comando.
+No Mac é o instalador da Apple, que também traz as ferramentas de linha de comando. Conclua lá e volte ao Runner, que confere sozinho.
 <!--/mac-->
 <!--mac-->
-No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). O Xcode não é instalado pelo Runner: use o botão **Ver como instalar** do item.
+No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). A Apple só entrega o Xcode pela sua conta: **Instalar Xcode** abre a página dele na App Store e **Abrir Xcode** abre o que já está no Mac, para os termos ou a conta. O Runner nunca vê a sua senha.
 <!--/mac-->
 
 ### Informar o token
@@ -141,15 +157,18 @@ As sobras que uma atualização deixa em `previous/` (`.discard-*`, `.swap`) o m
 Um Mac novo, sem nada instalado, para rodar a Loja no navegador e no Android:
 
 - Em **Ajustes**, o contador mostra "2 de 7 prontos". Em **Para rodar no navegador**, o **Node.js** está em **Falta**.
-- Você clica em **Instalar Node 22** e espera a linha chegar ao fim.
-- Em **Para rodar no Android**, clica em **Instalar Java e Android SDK**, lê os termos em **Termos do Android SDK** e clica em **Aceitar e instalar**.
-- Clica em **Verificar de novo**. O contador sobe e os itens saem das pendências.
+- Você clica em **Instalar tudo que falta**, lê os termos em **Termos do Android SDK** e clica em **Aceitar e instalar**.
+- O Runner instala o Node, o Java que a Loja pede, o Android SDK e o emulador, um depois do outro. O contador sobe e os itens saem das pendências.
 
 ## Se der errado
 
 ### “O Node que o projeto usa não está instalado.”
 
 Clique em **Instalar Node** no item e depois em **Verificar de novo**.
+
+### “Este sistema não tem um instalador que o Runner possa usar para esta ferramenta.”
+
+Aparece no Windows sem o winget e no Linux sem a janela de senha do sistema (`pkexec`) ou com um gerenciador de pacotes que o Runner não conhece. Instale a ferramenta pelo link do item e clique em **Verificar de novo**.
 
 ### “Falta uma ferramenta necessária.”
 

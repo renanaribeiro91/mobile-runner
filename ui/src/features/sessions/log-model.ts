@@ -78,7 +78,7 @@ export function chipCounts(events: LogEvent[], filter: LogFilter) {
 
 const phaseNames: Record<string, string> = {
   PHASE_LINKED_START: 'Projetos ligados', PHASE_LINKED_PROVIDER: 'Projeto ligado', PHASE_LINKED_WAIT: 'Esperando o projeto ligado', PHASE_STAGE_SOURCE: 'Copiar o código', PHASE_NODE_INSTALL: 'Instalar o Node', PHASE_DEPENDENCIES: 'Dependências',
-  PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Gerar o app',
+  PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_JDK_INSTALL: 'Instalar o Java do projeto', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Gerar o app',
   PHASE_ARTIFACT: 'Guardar o app', PHASE_DEVICE: 'Aparelho', PHASE_INSTALL: 'Instalar o app', PHASE_FIRST_REQUEST: 'Primeira tela', PHASE_APP_OBSERVE: 'Observar o app',
 };
 const timing = /levou (\d+(?:\.\d+)?) s\.$/;

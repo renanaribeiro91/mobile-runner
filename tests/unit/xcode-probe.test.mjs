@@ -29,3 +29,17 @@ test('o Xcode escolhido por DEVELOPER_DIR conta como selecionado: a pergunta lev
   assert.equal(result.ok, true);
   assert.equal(seen.DEVELOPER_DIR, '/Applications/Xcode-16.app/Contents/Developer');
 });
+
+test('Xcode instalado e não selecionado funciona sem senha de administrador: o Runner aponta para ele só nos próprios programas', async () => {
+  const env = { PATH: '/usr/bin' };
+  const exec = async (_file, _args, given) => { if (given.DEVELOPER_DIR === '/Applications/Xcode.app/Contents/Developer') return { stdout: 'Xcode 26.1\n' }; throw Object.assign(new Error('falhou'), { stderr: shortcut }); };
+  assert.deepEqual(await probeXcode({ env, resolve: found, exec, apps: async () => ['Xcode-beta.app', 'Xcode.app'], adopt: true }), { ok: true, version: '26.1' });
+  assert.equal(env.DEVELOPER_DIR, '/Applications/Xcode.app/Contents/Developer');
+});
+
+test('Xcode antigo para um projeto é aviso com o nome do projeto; os outros não aparecem', async () => {
+  const item = await detectXcode(async () => ({ ok: true, version: '16.4' }), { ios: [{ name: 'Loja', xcode: { xcode: 26 } }, { name: 'Caixa', xcode: { xcode: 16 } }, { name: 'Sem Capacitor', xcode: null }] });
+  assert.equal(item.status, 'warn');
+  assert.match(item.message, /Loja pede o 26/);
+  assert.doesNotMatch(item.message, /Caixa|Sem Capacitor/);
+});

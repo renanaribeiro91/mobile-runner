@@ -1,0 +1,26 @@
+// @ts-check
+/**
+ * Every tool the Runner installs, or opens the system's own installer for: the one list behind the catalog, the IPC schemas, the agent's tools and the buttons.
+ * A new tool is one entry here and one installer in `tool-installs.mjs`; a test refuses one without the other.
+ * `licensed`: someone has to accept its terms. `needsJava`: its installer runs on Java. `byPerson`: what opens only the person can finish. `order`: what comes first on a new computer.
+ * @typedef {{ order: number, label: string, hostOS: string[], versioned?: boolean, licensed?: boolean, needsJava?: boolean, byPerson?: boolean }} InstallableTool
+ */
+const all = ['darwin', 'linux', 'win32'], mac = ['darwin'];
+
+/** @type {Readonly<Record<string, InstallableTool>>} */
+export const INSTALLABLE_TOOLS = Object.freeze({
+  git: { order: 1, label: 'Instalar Git', hostOS: all },
+  unzip: { order: 2, label: 'Instalar unzip', hostOS: ['linux'] },
+  node: { order: 3, label: 'Instalar Node', hostOS: all, versioned: true },
+  jdk: { order: 4, label: 'Instalar Java', hostOS: all, versioned: true },
+  'android-sdk': { order: 5, label: 'Instalar Android SDK', hostOS: all, licensed: true, needsJava: true },
+  'android-cmdline-tools': { order: 6, label: 'Atualizar', hostOS: all },
+  'android-emulator': { order: 7, label: 'Instalar emulador Android', hostOS: all, licensed: true, needsJava: true },
+  cocoapods: { order: 8, label: 'Instalar CocoaPods', hostOS: mac },
+  'ios-simulator-runtime': { order: 9, label: 'Instalar simulador do iPhone', hostOS: mac },
+  xcode: { order: 10, label: 'Instalar Xcode', hostOS: mac, byPerson: true },
+  'xcode-open': { order: 11, label: 'Abrir Xcode', hostOS: mac, byPerson: true },
+});
+
+export const installableIds = Object.freeze(Object.keys(INSTALLABLE_TOOLS));
+export const licensedIds = Object.freeze(installableIds.filter(id => INSTALLABLE_TOOLS[id].licensed));

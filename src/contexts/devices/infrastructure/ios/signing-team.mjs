@@ -65,16 +65,21 @@ export async function accountTeams({ run = runPlain } = {}) {
   } catch { return []; }
 }
 
+/** Every team this Mac can sign for: the ones with a development certificate here and the ones of the accounts in Xcode (which creates the certificate). @param {{ run?: typeof runPlain }} [deps] */
+export async function macTeams(deps) {
+  const [certified, accounts] = await Promise.all([signingTeams(deps).catch(() => []), accountTeams(deps)]);
+  const known = new Map(accounts.map(team => [team.id, team]));
+  return [...certified.map(team => ({ ...team, name: team.name ?? known.get(team.id)?.name, free: known.get(team.id)?.free ?? false, certified: true })),
+    ...accounts.filter(team => !certified.some(item => item.id === team.id)).map(team => ({ ...team, certified: false }))];
+}
+
 /**
  * The team an iPhone build signs with when the project and its profiles name none: the person's choice; else a paid team this Mac has a development certificate for;
  * else a paid team of the Xcode accounts (Xcode creates the certificate); the free Personal Team last. The id is the 10-character Team ID, never the name. Null without any.
  * @param {string} [preferred] @param {{ run?: typeof runPlain }} [deps]
  */
 export async function buildSigningTeam(preferred, deps) {
-  const [certified, accounts] = await Promise.all([signingTeams(deps).catch(() => []), accountTeams(deps)]);
-  const known = new Map(accounts.map(team => [team.id, team]));
-  const all = [...certified.map(team => ({ ...team, name: team.name ?? known.get(team.id)?.name, free: known.get(team.id)?.free ?? false, certified: true })),
-    ...accounts.filter(team => !certified.some(item => item.id === team.id)).map(team => ({ ...team, certified: false }))];
+  const all = await macTeams(deps);
   const rank = team => (team.free ? 2 : 0) + (team.certified ? 0 : 1);
   return all.find(team => team.id === preferred) ?? [...all].sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }

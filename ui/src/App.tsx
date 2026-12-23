@@ -70,7 +70,7 @@ export function App() {
       {coreStopped && <div className="notice" role="alert" data-tone="warn" data-testid="core-stopped"><span>O Runner parou de responder e as sessões foram encerradas.</span><button type="button" onClick={() => { void invoke('app.relaunch', {}); }}>Reabrir o Runner</button></div>}
       <UpdateBanner status={update} onPrepare={() => { void prepareUpdate(); }} onApply={() => { void applyUpdate(); }} onDismiss={dismissUpdate} />
       <div className="page" hidden={page !== 'doctor'}>
-        <MachineSettings title={<PageTitle page="doctor" />} machine={machine} report={report} installer={installer} active={page === 'doctor'} onOpenSessions={() => setPage('sessions')} />
+        <MachineSettings title={<PageTitle page="doctor" />} machine={machine} report={report} usedPlatforms={usedPlatforms} installer={installer} active={page === 'doctor'} onOpenSessions={() => setPage('sessions')} />
       </div>
       <div className="page" hidden={page !== 'repos'}>
         <PageTitle page="repos" /><p className="page-description">Adicione projetos e edite o arquivo de configuração de cada um.</p>

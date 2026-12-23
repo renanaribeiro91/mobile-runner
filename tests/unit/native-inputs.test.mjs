@@ -74,16 +74,18 @@ test('Android: pasta android e wrapper do Gradle contam; build/ e a web copiada 
 });
 
 test('o Android compilado por outro JDK ou outras build-tools não é reaproveitado', async t => {
+  const { javaBinary } = await import('../../src/contexts/toolchain/infrastructure/toolchains.mjs');
   const { androidToolchain } = await import('../../src/contexts/build/infrastructure/gradle-project.mjs');
   const root = await fixture(t);
   const work = path.join(root, 'app'), jdk = path.join(root, 'jdk'), sdk = path.join(root, 'sdk');
   await mkdir(path.join(work, 'android/app'), { recursive: true });
   await writeFile(path.join(work, 'android/app/build.gradle'), 'android {}');
-  await mkdir(jdk, { recursive: true });
+  await mkdir(path.join(jdk, 'bin'), { recursive: true });
+  await writeFile(javaBinary(jdk), '');
   await mkdir(path.join(sdk, 'build-tools/34.0.0'), { recursive: true });
   await writeFile(path.join(jdk, 'release'), 'JAVA_VERSION="21.0.4"\n');
   const env = { JAVA_HOME: jdk, ANDROID_HOME: sdk };
-  const digest = async () => (await nativeInputsDigest({ work, platform: 'android', live: true, version: 'v', steps: null, env, toolchain: () => androidToolchain(work, env) }));
+  const digest = async () => (await nativeInputsDigest({ work, platform: 'android', live: true, version: 'v', steps: null, env, toolchain: () => androidToolchain(work, env, { install: async () => null }) }));
   const first = await digest();
   assert.equal(first.byNative, true);
   assert.equal((await digest()).digest, first.digest, 'nada mudou: reaproveita');

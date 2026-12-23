@@ -8,7 +8,7 @@ import { errorMessages } from '../../../shared/domain/error-messages.mjs';
 import { createInstallStore } from '../infrastructure/install-store.mjs';
 import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';
 
-const PHASE_STAGES = { PHASE_BUILD: 'BUILDING', PHASE_BUILD_REUSED: 'BUILDING', PHASE_ARTIFACT: 'BUILDING', PHASE_DEVICE: 'INSTALLING', PHASE_INSTALL: 'INSTALLING', PHASE_VALIDATE: 'VALIDATING' };
+const PHASE_STAGES = { PHASE_BUILD: 'BUILDING', PHASE_BUILD_REUSED: 'BUILDING', PHASE_JDK_INSTALL: 'BUILDING', PHASE_ARTIFACT: 'BUILDING', PHASE_DEVICE: 'INSTALLING', PHASE_INSTALL: 'INSTALLING', PHASE_VALIDATE: 'VALIDATING' };
 const codeOf = error => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : 'INSTALL_FAILED';
 
 /**

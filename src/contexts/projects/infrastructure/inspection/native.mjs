@@ -86,6 +86,9 @@ export function androidTasks(facts) {
     : types.map(type => `assemble${cap(type)}`);
 }
 
+/** The Apple teams a project signs with, as written in it; a value that comes from a variable is not one. @param {string} pbxproj */
+export const declaredTeams = pbxproj => [...new Set([...pbxproj.matchAll(/\bDEVELOPMENT_TEAM(?:\[[^\]]*\])?"? = "?([A-Z0-9]{10})"?;/g)].map(match => match[1]))];
+
 /** Bundle ids and deployment target from project.pbxproj; schemes come from the shared .xcscheme files. */
 export function iosFacts(pbxproj, files) {
   const bundleIds = [...new Set([...pbxproj.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "?([\w.$()-]+)"?;/g)].map(match => match[1]))]

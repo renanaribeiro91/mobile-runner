@@ -2,6 +2,7 @@ import Ajv from 'ajv';
 import { channels } from './ipc-channels.mjs';
 import { ENVIRONMENT_KINDS } from '../src/contexts/devices/domain/device-ops.mjs';
 import { REMOVABLE_GROUPS } from '../src/shared/domain/disk-groups.mjs';
+import { installableIds, licensedIds } from '../src/shared/domain/installable-tools.mjs';
 
 // Unimplemented channels remain closed until their use cases define a payload.
 const ajv = new Ajv();
@@ -16,7 +17,7 @@ validators['files.reveal'] = ajv.compile({ type: 'object', required: ['path'], p
 validators['cache.prune'] = ajv.compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true } }, additionalProperties: false });
 validators['catalog.remove'] = ajv.compile({ type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 120 } }, additionalProperties: false });
 validators['doctor.install'] = ajv.compile({ type: 'object', required: ['id'], properties: {
-  id: { enum: ['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
+  id: { enum: installableIds },
   version: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+\\.[0-9]+)?$', maxLength: 30 },
   action: { enum: ['start', 'cancel'] },
   wait: { type: 'boolean' },
@@ -24,7 +25,7 @@ validators['doctor.install'] = ajv.compile({ type: 'object', required: ['id'], p
   apiLevel: { type: 'integer', minimum: 21, maximum: 99 },
   buildTools: { type: 'string', pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+(-rc[0-9]+)?$', maxLength: 20 },
 }, additionalProperties: false,
-  not: { required: ['id'], properties: { id: { enum: ['android-sdk', 'android-emulator'] } },
+  not: { required: ['id'], properties: { id: { enum: licensedIds } },
     not: { anyOf: [{ required: ['acceptLicenses'], properties: { acceptLicenses: { const: true } } }, { required: ['action'], properties: { action: { const: 'cancel' } } }] } } });
 validators['secrets.set'] = ajv.compile({ type: 'object', required: ['scope', 'key', 'value'], properties: { scope: { type: 'string', maxLength: 128 }, key: { type: 'string', maxLength: 128 }, value: { type: 'string', minLength: 1, maxLength: 65536 } }, additionalProperties: false });
 validators['secrets.status'] = ajv.compile({ oneOf: [
@@ -203,7 +204,7 @@ export const agentValidators = {
     properties: { intent: sessionIntent, path: installPath, device: { type: 'string', pattern: devicePattern }, androidUser: sessionIntent.properties.androidUser, confirm: uuid },
     oneOf: [{ required: ['intent'], not: { anyOf: [{ required: ['path'] }, { required: ['device'] }, { required: ['confirm'] }] } }, { required: ['path', 'device'], not: { required: ['intent'] } }] }),
   'doctor.install': ajv.compile({ type: 'object', required: ['id'], additionalProperties: false, properties: {
-    id: { enum: ['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'] },
+    id: { enum: installableIds },
     version: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+\\.[0-9]+)?$', maxLength: 30 }, action: { enum: ['start', 'cancel'] }, wait: { type: 'boolean' }, confirm: uuid } }),
 };
 const words = { type: 'string', minLength: 1, maxLength: 200 };

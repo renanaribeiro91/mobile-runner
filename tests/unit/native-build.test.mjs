@@ -10,6 +10,7 @@ import { nativeSteps } from '../../src/contexts/build/infrastructure/native-step
 import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
 import { findArtifact, safeArtifactName } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { avdImageSdk, compatibleAvd } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
+import { javaBinary } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 import { captureRendered } from '../../src/contexts/sessions/application/run/app-watch.mjs';
 
 const frame = size => { const png = Buffer.alloc(size); png.writeUInt32BE(1080, 16); png.writeUInt32BE(2400, 20); return png; };
@@ -392,6 +393,8 @@ test('build nativo na máquina da pessoa: arquivos locais da pasta, SDK do local
   const root = await fixture(t), work = path.join(root, 'workspace'), folder = path.join(root, 'pasta'), sdk = path.join(root, 'studio-sdk');
   await Promise.all([mkdir(path.join(work, 'android/app'), { recursive: true }), mkdir(path.join(folder, 'android/app/src/dsv'), { recursive: true }), mkdir(path.join(sdk, 'platform-tools'), { recursive: true })]);
   await writeFile(path.join(work, 'package.json'), '{}');
+  await mkdir(path.join(root, 'jdk-do-terminal/bin'), { recursive: true });
+  await writeFile(javaBinary(path.join(root, 'jdk-do-terminal')), '');
   await writeFile(path.join(folder, 'android/local.properties'), `sdk.dir=${sdk}\nstorePassword=segredo-do-keystore\n`);
   await writeFile(path.join(folder, 'android/app/src/dsv/google-services.json'), '{}');
   await writeFile(path.join(work, 'android/gradlew'), `#!/bin/bash

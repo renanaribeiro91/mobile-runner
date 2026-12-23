@@ -1,7 +1,9 @@
+import { INSTALLABLE_TOOLS } from '../../../../src/shared/domain/installable-tools.mjs';
+import { targetFor, type InstallTarget } from '../install-tool';
 import { hostIsMac, iosToolIds } from '../platform-labels';
 import type { Prerequisite } from './machine.types';
 
-const toolNames: Record<string, string> = { git: 'Git', node: 'Node.js', npm: 'npm', android: 'Android SDK', sdk: 'Android SDK', adb: 'Conexão com o aparelho Android', emulator: 'Emulador Android', xcode: 'Xcode', cocoapods: 'CocoaPods', simctl: 'Simulador do iPhone', registry: 'Download das dependências (npm)', disk: 'Espaço em disco', java: 'Java', jdk: 'Java', acceleration: 'Aceleração do emulador', unzip: 'unzip' };
+const toolNames: Record<string, string> = { git: 'Git', node: 'Node.js', npm: 'npm', android: 'Android SDK', sdk: 'Android SDK', adb: 'Conexão com o aparelho Android', emulator: 'Emulador Android', xcode: 'Xcode', 'apple-account': 'Conta Apple no Xcode', cocoapods: 'CocoaPods', simctl: 'Simulador do iPhone', registry: 'Download das dependências (npm)', disk: 'Espaço em disco', java: 'Java', jdk: 'Java', acceleration: 'Aceleração do emulador', unzip: 'unzip' };
 // Web is required to run anything; Android and iPhone only matter for the platforms the person uses.
 const toolGroups = [
   { id: 'web', title: 'Para rodar no navegador', ids: ['git', 'node', 'npm', 'registry', 'disk'] },
@@ -25,6 +27,18 @@ export function machineReport(items: Prerequisite[]) {
     id, title, items: shown.filter(item => id === 'other' ? !known.has(idOf(item)) : ids.includes(idOf(item)))
       .sort((a, b) => Number(a.status === 'ok') - Number(b.status === 'ok') || ids.indexOf(idOf(a)) - ids.indexOf(idOf(b))) })).filter(group => group.items.length > 0);
   return { groups, total: shown.length, ready: shown.filter(item => item.status === 'ok').length };
+}
+/**
+ * Everything that is missing for the person's projects (or, with none yet, for this computer), in the order it has to be installed: what "Instalar tudo que falta" runs.
+ * What only the person can finish comes last, and what depends on it waits for it to be there.
+ */
+export function missingTools({ groups }: ReturnType<typeof machineReport>, usedPlatforms: string[]): InstallTarget[] {
+  const items = groups.filter(group => !usedPlatforms.length || group.id === 'web' || group.id === 'other' || usedPlatforms.includes(group.id)).flatMap(group => group.items)
+    .filter(item => isPending(item) || item.code === 'JAVA_PROJECT_VERSION');
+  const targets = new Map(items.flatMap(item => { const target = targetFor(item.prerequisite?.installId, item.version); return target ? [[target.id, target] as const] : []; }));
+  if (['xcode', 'xcode-open'].some(id => targets.has(id))) targets.delete('ios-simulator-runtime');
+  if (items.some(item => idOf(item) !== 'jdk' && INSTALLABLE_TOOLS[item.prerequisite?.installId ?? '']?.needsJava) && items.some(item => idOf(item) === 'jdk' && item.code !== 'JAVA_SLOW')) targets.set('jdk', targets.get('jdk') ?? targetFor('jdk') as InstallTarget);
+  return [...targets.values()].sort((a, b) => (INSTALLABLE_TOOLS[a.id]?.order ?? 0) - (INSTALLABLE_TOOLS[b.id]?.order ?? 0));
 }
 /** What stops a session: the web tools and the platforms some project runs on. */
 export const blockingCount = ({ groups }: ReturnType<typeof machineReport>, usedPlatforms: string[]) =>
