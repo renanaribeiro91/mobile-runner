@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { invoke, useRunner } from '../../runner';
 import { errorOf, explain, messageFor } from '../../runner-error';
-import type { UpdateStatus, UpdateStep } from './UpdateBanner';
+import type { UpdateStatus, UpdateStep } from './update.types';
 
 type UpdateCheck = { current: string; latest: string; notes: string; available: boolean };
 const DAY = 24 * 60 * 60 * 1000;

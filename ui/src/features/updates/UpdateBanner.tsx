@@ -1,107 +1,59 @@
-import { invoke, onRunner } from '../../runner';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw, X } from 'lucide-react';
 import { messageFor } from '../../runner-error';
-import { LIVE_STATES } from '../../../../src/shared/domain/session-states.mjs';
+import type { UpdateStatus, UpdateStep } from './update.types';
+import { useSessionRunning } from './use-session-running';
 import './updates.css';
 
-export type UpdateStep = 'download' | 'dependencies' | 'build' | 'ready';
-
-/** `phase` drives the banner; the coordinator maps update.check/prepare/apply and update.progress onto it. */
-export type UpdateStatus = {
-  phase: 'idle' | 'available' | 'preparing' | 'ready' | 'applying' | 'applied' | 'error';
-  current?: string;
-  latest?: string;
-  notes?: string;
-  step?: UpdateStep;
-  /** The person pressed Atualizar: once the version is ready it is applied without a second click. */
-  wantsApply?: boolean;
-  /** Already translated message (PT-BR) for phase 'error'. */
-  error?: string;
-};
-
-export type UpdateBannerProps = {
-  status: UpdateStatus;
-  onPrepare: () => void;
-  onApply: () => void;
-  onDismiss: () => void;
-};
-
+type Props = { status: UpdateStatus; onPrepare: () => void; onApply: () => void; onDismiss: () => void };
+const SHOWN_CHANGES = 8;
 const stepLabel: Record<UpdateStep, string> = {
   download: 'Baixando a nova versão…',
   dependencies: 'Preparando os arquivos necessários…',
   build: 'Preparando o aplicativo…',
   ready: 'Finalizando…',
 };
+const done = <CheckCircle2 size={18} aria-hidden />;
+const working = <Loader2 size={18} className="update-spin" aria-hidden />;
+const icons: Record<Exclude<UpdateStatus['phase'], 'idle'>, ReactElement> = {
+  available: <Download size={18} aria-hidden />, preparing: working, applying: working, ready: done, applied: done, error: <AlertTriangle size={18} aria-hidden />,
+};
 
-/** Applying is refused while a session runs, so the banner asks before the click instead of after. */
-function useSessionRunning(enabled: boolean) {
-  const [running, setRunning] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    const refresh = () => {
-      invoke('session.list', {}).then(result => {
-        if (active && Array.isArray(result)) setRunning(result.some(item => LIVE_STATES.has((item as { state?: string })?.state ?? '')));
-      }, () => {});
-    };
-    refresh();
-    const unsubscribe = onRunner('session.*', refresh);
-    return () => { active = false; unsubscribe(); };
-  }, [enabled]);
-  return enabled ? running : null;
+function textOf({ phase, current, latest, step, error }: UpdateStatus, sessionRunning: boolean | null) {
+  if (phase === 'available') return `Nova versão ${latest} disponível.`;
+  if (phase === 'preparing') return `Preparando a versão ${latest}… ${step ? stepLabel[step] : ''}`.trim();
+  if (phase === 'ready') return `A versão ${latest} está pronta.${sessionRunning ? ' Pare as sessões em andamento para atualizar.' : ''}`;
+  if (phase === 'applying') return 'Atualizando… o Runner vai reiniciar.';
+  if (phase === 'applied') return `Atualizado para a versão ${current}.`;
+  return error ?? messageFor('CORE_FAILURE');
 }
 
-export function UpdateBanner({ status, onPrepare, onApply, onDismiss }: UpdateBannerProps) {
-  const { phase, current, latest, notes, step, error } = status;
+/** Only the items of the notes: the version line and the section headings are layout, not changes. */
+function Changes({ notes = '' }: { notes?: string }) {
+  const items = notes.split('\n').flatMap(line => /^\s*[-*+]\s+(.+)$/.exec(line)?.[1].trim() || []);
+  const more = items.length - SHOWN_CHANGES;
+  if (!items.length) return null;
+  return <details><summary>O que mudou</summary><ul>{items.slice(0, SHOWN_CHANGES).map(line => <li key={line}>{line}</li>)}</ul>{more > 0 && <p className="hint">E mais {more} {more === 1 ? 'mudança' : 'mudanças'}.</p>}</details>;
+}
+
+export function UpdateBanner({ status, onPrepare, onApply, onDismiss }: Props) {
+  const { phase, latest, notes } = status;
   const sessionRunning = useSessionRunning(phase === 'ready');
   // biome-ignore lint/correctness/useExhaustiveDependencies: applies once, when the ready version meets a machine with no session running.
   useEffect(() => { if (phase === 'ready' && status.wantsApply && sessionRunning === false) onApply(); }, [phase, status.wantsApply, sessionRunning]);
   if (phase === 'idle') return null;
-  const busy = phase === 'preparing' || phase === 'applying';
-  // Only the items: the version line and the section headings are layout, not changes.
-  const items = (notes ?? '').split('\n').map(line => /^\s*[-*+]\s+(.+)$/.exec(line)?.[1].trim()).filter((line): line is string => Boolean(line));
-  const changes = items.slice(0, 8);
-
-  let icon = <Download size={18} aria-hidden />;
-  let text = '';
-  let actions: ReactNode = null;
-
-  if (phase === 'available') {
-    text = `Nova versão ${latest} disponível.`;
-    actions = <button type="button" className="primary" onClick={onPrepare}><Download size={16} aria-hidden="true" />Atualizar</button>;
-  } else if (phase === 'preparing') {
-    icon = <Loader2 size={18} className="update-spin" aria-hidden />;
-    text = `Preparando a versão ${latest}… ${step ? stepLabel[step] : ''}`.trim();
-  } else if (phase === 'ready') {
-    icon = <CheckCircle2 size={18} aria-hidden />;
-    text = sessionRunning
-      ? `A versão ${latest} está pronta. Pare as sessões em andamento para atualizar.`
-      : `A versão ${latest} está pronta.`;
-    actions = <button type="button" className="primary" onClick={onApply} disabled={sessionRunning !== false}>Atualizar</button>;
-  } else if (phase === 'applying') {
-    icon = <Loader2 size={18} className="update-spin" aria-hidden />;
-    text = 'Atualizando… o Runner vai reiniciar.';
-  } else if (phase === 'applied') {
-    icon = <CheckCircle2 size={18} aria-hidden />;
-    text = `Atualizado para a versão ${current}.`;
-  } else if (phase === 'error') {
-    icon = <AlertTriangle size={18} aria-hidden />;
-    text = error ?? messageFor('CORE_FAILURE');
-    actions = latest ? <button type="button" onClick={onPrepare}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button> : null;
-  }
-
-  return (
-    <section className={`notice update-banner update-${phase}`} data-tone={phase === 'error' ? undefined : 'ok'} role={phase === 'error' ? 'alert' : 'status'} aria-live="polite" aria-busy={busy}>
-      <span className="update-icon">{icon}</span>
-      <div className="update-body">
-        <p>{text}</p>
-        {changes.length > 0 && phase === 'available' && <details><summary>O que mudou</summary><ul>{changes.map(line => <li key={line}>{line}</li>)}</ul>{items.length > changes.length && <p className="hint">E mais {items.length - changes.length} {items.length - changes.length === 1 ? 'mudança' : 'mudanças'}.</p>}</details>}
-      </div>
-      <div className="update-actions">
-        {actions}
-        {!busy && <button type="button" className="ghost update-close" onClick={onDismiss} aria-label="Fechar aviso"><X size={14} aria-hidden /></button>}
-      </div>
-    </section>
-  );
+  const busy = phase === 'preparing' || phase === 'applying', failed = phase === 'error';
+  return <section className={`notice update-banner update-${phase}`} data-tone={failed ? undefined : 'ok'} role={failed ? 'alert' : 'status'} aria-live="polite" aria-busy={busy}>
+    <span className="update-icon">{icons[phase]}</span>
+    <div className="update-body">
+      <p>{textOf(status, sessionRunning)}</p>
+      {phase === 'available' && <Changes notes={notes} />}
+    </div>
+    <div className="update-actions">
+      {phase === 'available' && <button type="button" className="primary" onClick={onPrepare}><Download size={16} aria-hidden="true" />Atualizar</button>}
+      {phase === 'ready' && <button type="button" className="primary" onClick={onApply} disabled={sessionRunning !== false}>Atualizar</button>}
+      {failed && latest && <button type="button" onClick={onPrepare}><RotateCcw size={16} aria-hidden="true" />Tentar de novo</button>}
+      {!busy && <button type="button" className="ghost update-close" onClick={onDismiss} aria-label="Fechar aviso"><X size={14} aria-hidden /></button>}
+    </div>
+  </section>;
 }
