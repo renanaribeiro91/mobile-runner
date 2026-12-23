@@ -36,10 +36,10 @@ const RELAUNCH_DELAY_MS = 2000;
 /** How many times an agent that closed by itself is reopened at once in one session; past that it waits to be asked, so a broken device never loops. */
 const MAX_RESTARTS = 3;
 
-/** Opening the installed agent: tried twice as it is, then installed again; after that, Xcode opens it. */
+/** Opening the installed agent: tried twice as it is, then installed again (at once when the first opening stayed silent); after that, Xcode opens it. */
 const DIRECT_TRIES = 3;
 
-/** An installed agent speaks within 3 s of opening; now and then the first opening after a while stays silent (25 s measured) and the next one answers at once. */
+/** An installed agent speaks within 3 s of opening; now and then the first opening after a while stays silent, and opening it again as it is may stay silent too (55 s measured). Installing it again took 3.5 s and it answered at once. */
 const SILENT_OPEN_MS = 7 * 1000;
 
 /** An installed agent answers in about 3 s: past this, the phone is most likely asking for its passcode. */
@@ -102,6 +102,8 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
   let directMisses = 0;
   /** Opening the installed agent, which has not said it is up yet. */
   let unheard = false;
+  /** The opening was ended for staying silent. */
+  let silenced = false;
   // The secret the relay inside a physical iPhone's agent asks of every tunnel connection (wda-relay.m); an adopted agent keeps its own.
   let relayToken = randomBytes(32).toString('hex');
   const env = agentEnv();
@@ -157,13 +159,13 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     while (directMisses < DIRECT_TRIES) {
       try {
         const args = await direct.command({ xctestrun, coreDevice, bundleId: runnerApp(device), again: directMisses > 1 });
-        unheard = true;
+        unheard = true; silenced = false;
         const client = await launch({ program: tools, xctestrun, prefix: DIRECT_ENV_PREFIX, args, silentMs: directMisses ? undefined : silentOpenMs });
         directMisses = 0;
         return client;
       } catch (error) {
         if (stopped || !anotherWay(error)) throw error;
-        directMisses++;
+        directMisses = silenced ? DIRECT_TRIES - 1 : directMisses + 1;
         if (/** @type {any} */ (error)?.details?.pending) throw error;
       } finally { unheard = false; }
     }
@@ -184,7 +186,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     const run = runLogged(program, args, { env: { ...env, ...Object.fromEntries(Object.entries(told).map(([name, value]) => [prefix + name, value])) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry,
       // Ended here, it is opened again by `watch`.
       onLine: line => { if (!up || !PERMISSION_LOST.test(line)) return; up = false; void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); } });
-    if (silentMs) setTimeout(() => { if (!announced.length && !up && !exited) void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); }, silentMs).unref();
+    if (silentMs) setTimeout(() => { if (announced.length || up || exited) return; silenced = true; void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); }, silentMs).unref();
     const client = clientOf({ port: forwarded?.port ?? port });
     watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken }, () => { exited = true; });
     await waitAgentReady({ run, client, device, launchTimeoutMs, now, stopped: () => stopped, exited: () => exited, failure: () => forwarded?.failure?.(), viaVpn, onAddress: address => { announced = [address]; unheard = false; },

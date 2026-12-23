@@ -453,12 +453,13 @@ test('o iPhone que tira a permissão do app no meio do uso: ele é fechado e rea
   assert.ok(await until(async () => manager.state() === 'ready' && await read(tc.pidFile) !== before, 15000));
 });
 
-test('a abertura que fica muda é trocada por outra em segundos, sem instalar de novo', async t => {
+test('a abertura que fica muda é encerrada em segundos e o app é instalado de novo na hora, sem repetir a mesma abertura', async t => {
   const tc = await toolchain(t, { silentFirst: true });
   const manager = tc.make({ silentOpenMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
   assert.equal((await (await manager.ready()).status()).ready, true);
   assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device process launch')).length, 2);
-  assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, 1);
+  assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, 2);
+  assert.equal((await sinceLines(tc.log, 'test-without-building')).length, 0);
 });
 
 test('a tela que demora a abrir diz só o que a pessoa faz no iPhone', async t => {
