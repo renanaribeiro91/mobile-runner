@@ -40,7 +40,7 @@ test('o Live Reload não copia segredo editado, como .env.production', async t =
   const session = path.join(root, 'sessions/s1');
   await mkdir(path.join(session, 'workspace'), { recursive: true });
   await writeFile(path.join(source, 'a.ts'), 'um'); run('add', '.'); run('commit', '-qm', 'um');
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40 });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40 });
   t.after(() => live.stop());
   for (const file of ['.env.production', 'chave.pem', 'a.ts']) await writeFile(path.join(source, file), 'novo');
   await live.reconcile('.env.production').catch(() => {}); await live.reconcile('chave.pem').catch(() => {}); await live.reconcile('a.ts');

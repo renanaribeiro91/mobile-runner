@@ -13,7 +13,6 @@ import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sou
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
-import { copySnapshot } from '../../src/contexts/source/infrastructure/snapshot.mjs';
 import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
 import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
 import { pointAppAtDevServer } from '../../src/contexts/source/infrastructure/live-reload.mjs';
@@ -32,9 +31,7 @@ const cases = [
   ['SESSION_TRANSITION_INVALID', () => transition('STOPPED', 'RUNNING')],
   ['LOG_BUDGET_INVALID', () => createLogStore({ sessionRoot: os.tmpdir(), sessionId: 's', maxBytes: 0 })],
   ['LOG_BATCH_CONFIG_INVALID', () => createLogStore({ sessionRoot: os.tmpdir(), sessionId: 's', batchSize: 0 })],
-  ['LIVE_DEBOUNCE_INVALID', () => startLiveSync({ sourceRoot: os.tmpdir(), sessionRoot: os.tmpdir(), workspace: 'w', debounceMs: 1 })],
-  ['SNAPSHOT_NAME_INVALID', () => copySnapshot({ source: os.tmpdir(), sessionRoot: os.tmpdir(), name: '../ruim', quotaBytes: 1 })],
-  ['DISK_BUDGET_REQUIRED', () => copySnapshot({ source: os.tmpdir(), sessionRoot: os.tmpdir(), name: 'ok' })],
+  ['LIVE_DEBOUNCE_INVALID', () => startLiveSync({ sourceRoot: os.tmpdir(), sessionRoot: os.tmpdir(), workspaceDir: 'w', debounceMs: 1 })],
   ['SHARE_TARGET_INVALID', () => startShareProxy({ targetPort: 0, address: '192.168.0.10' })],
   ['SHARE_NO_LAN_ADDRESS', () => startShareProxy({ targetPort: 4200, address: null })],
   ['PORT_RESERVATION_FAILED', () => reserveLoopbackPort(-1)],
@@ -79,7 +76,7 @@ test('Live Reload recusa caminho fora do projeto, link simbólico e uso depois d
   await writeFile(path.join(source, 'real.txt'), 'real');
   await symlink('real.txt', path.join(source, 'atalho.txt'));
   // Uma recusa deixa a fila daquela instância rejeitada; cada caso usa a sua.
-  const start = () => startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40 });
+  const start = () => startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40 });
   const outside = await start();
   await assert.rejects(outside.reconcile('../fora.txt'), { code: 'LIVE_PATH_INVALID' });
   const link = await start();

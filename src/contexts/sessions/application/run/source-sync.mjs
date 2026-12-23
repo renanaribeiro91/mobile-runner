@@ -15,7 +15,7 @@ export function createSourceSync() {
   // Working-copy mode: edits in the local source reach the isolated workspace, and the dev server reloads.
   async function startSourceSync(entry, intent, { repository, source }) {
     if (intent.sourceMode !== 'local') return;
-    entry.live = await startLiveSync({ sourceRoot: repository.checkoutPath, sessionRoot: entry.root, workspace: 'workspace',
+    entry.live = await startLiveSync({ sourceRoot: repository.checkoutPath, sessionRoot: entry.root,
       workspaceDir: 'workspace', excludes: ['node_modules', 'dist', '.angular', '.git'], expectedGit: source,
       onIssue: async event => {
         const notice = liveIssueNotice(event);

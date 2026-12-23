@@ -8,7 +8,7 @@ import { fixture } from '../helpers.mjs';
 test('Live Reload copia edição do working copy para o workspace da sessão e ignora node_modules', async t => {
   const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
   await mkdir(path.join(source, 'src'), { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace',
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace',
     excludes: ['node_modules'], debounceMs: 40 });
   t.after(() => live.stop());
   await writeFile(path.join(source, 'src/a.ts'), 'export const a = 1;');
@@ -24,7 +24,7 @@ test('fora do macOS a cópia atômica clona quando o disco clona e copia quando 
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
   Object.defineProperty(process, 'platform', { value: 'linux' });
   t.after(() => Object.defineProperty(process, 'platform', platform));
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40 });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40 });
   t.after(() => live.stop());
   await writeFile(path.join(source, 'a.ts'), 'export const a = 1;');
   await live.reconcile('a.ts');
@@ -36,7 +36,7 @@ test('o que os passos do projeto reescreveram no workspace não é alteração d
   await mkdir(path.join(source, 'src'), { recursive: true }); await mkdir(path.join(session, 'workspace/src'), { recursive: true });
   await writeFile(path.join(source, 'package.json'), '{"a":1}'); await writeFile(path.join(session, 'workspace/package.json'), '{"a":1}');
   const issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: event => issues.push(event) });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: event => issues.push(event) });
   t.after(() => live.stop());
   await new Promise(resolve => setTimeout(resolve, 20));
   await writeFile(path.join(session, 'workspace/package.json'), '{"a":2}');

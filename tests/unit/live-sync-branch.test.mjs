@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, rm, utimes } from 'node:fs/promises';
 import path from 'node:path';
+import { createBranchGuard } from '../../src/contexts/source/infrastructure/branch-guard.mjs';
 import { startLiveSync } from '../../src/contexts/source/infrastructure/live-sync.mjs';
 import { inspectGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
@@ -17,7 +18,7 @@ test('Live Reload segue um commit na mesma branch e para ao trocar de branch na 
   await writeFile(path.join(source, 'a.ts'), 'um');
   run('add', '.'); run('commit', '-qm', 'um');
   const baseline = await inspectGitSource('w', source, {});
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40, expectedGit: baseline });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40, expectedGit: baseline });
   t.after(() => live.stop());
   await writeFile(path.join(source, 'a.ts'), 'dois');
   run('add', '.'); run('commit', '-qm', 'dois');
@@ -41,7 +42,7 @@ async function onMain(t, options) {
   run('add', '.'); run('commit', '-qm', 'um');
   for (const name of ['a.ts', 'b.ts']) await writeFile(path.join(session, 'workspace', name), await readFile(path.join(source, name)));
   const issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40,
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40,
     expectedGit: await inspectGitSource('w', source, {}), onIssue: async event => { issues.push(event.eventCode); }, ...options(run, source) });
   t.after(() => live.stop());
   return { source, live, issues, run, copied: name => readFile(path.join(session, 'workspace', name), 'utf8') };
@@ -49,11 +50,16 @@ async function onMain(t, options) {
 
 test('a branch trocada enquanto o arquivo é aplicado não entra na sessão', async t => {
   let switched = false;
-  const { source, live, issues, copied } = await onMain(t, (run, folder) => ({ transform: async () => {
-    if (switched) return;
-    switched = true;
-    run('switch', '-q', '-c', 'outra');
-    await writeFile(path.join(folder, 'a.ts'), 'tres');
+  const { source, live, issues, copied } = await onMain(t, (run, folder) => ({ guardFor: async options => {
+    const guard = await createBranchGuard(options);
+    return { ...guard, untouched: async () => {
+      if (!switched) {
+        switched = true;
+        run('switch', '-q', '-c', 'outra');
+        await writeFile(path.join(folder, 'a.ts'), 'tres');
+      }
+      return guard.untouched();
+    } };
   } }));
   await writeFile(path.join(source, 'a.ts'), 'dois');
   await live.reconcile('a.ts');
@@ -111,7 +117,7 @@ test('parar com a pasta do projeto apagada encerra o Live Reload: nada continua 
   const run = (...args) => execFileSync(git, ['-C', source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore' });
   run('init', '-q', '-b', 'main'); await writeFile(path.join(source, 'a.ts'), 'um'); run('add', '.'); run('commit', '-qm', 'um');
   const issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40, expectedGit: await inspectGitSource('w', source, {}), onIssue: event => issues.push(event) });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40, expectedGit: await inspectGitSource('w', source, {}), onIssue: event => issues.push(event) });
   await rm(source, { recursive: true, force: true });
   await live.stop();
   assert.equal(live.state.status, 'STOPPED');

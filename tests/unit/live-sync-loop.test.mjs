@@ -10,7 +10,7 @@ async function setup(t) {
   const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
   await mkdir(path.join(source, 'ios/App/App'), { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
   const changes = [], issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['node_modules'], debounceMs: 40,
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', excludes: ['node_modules'], debounceMs: 40,
     onChange: async event => { changes.push(event.relative); }, onIssue: async event => { issues.push(event); } });
   t.after(() => live.stop());
   return { source, session, live, changes, issues };
@@ -69,7 +69,7 @@ test('o package.json que a pasta já tinha alterado ao começar não pede reiní
   await mkdir(source, { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
   await writeFile(path.join(source, 'package.json'), '{"dep":"2.6.2"}');
   const issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
   t.after(() => live.stop());
   await live.reconcile('package.json');
   await writeFile(path.join(source, 'package.json'), '{"dep":"2.6.2"}');
@@ -88,7 +88,7 @@ test('pasta ios em symlink não impede o Live Reload de começar, e o config ger
   const nested = 'android/app/src/main/assets/capacitor.config.json';
   await writeFile(path.join(source, nested), '{"a":1}');
   const issues = [];
-  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
   t.after(() => live.stop());
   await live.reconcile(nested);
   assert.deepEqual(issues, [], 'o conteúdo do começo da sessão é a linha de base');
