@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke, onRunner } from '../../runner';
 import { reloadInstalls, useInstalls } from '../installs';
-import { forgetEnvironment } from './EnvironmentPanel';
+import { forgetEnvironment } from './environment/environment-memory';
 import type { Session } from './session.types';
 import { readSessions, unchanged } from './session-reading';
 import { forgetShare } from './ShareSession';

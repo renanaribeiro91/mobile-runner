@@ -31,3 +31,17 @@ export const sessionDetails = (session: Session, project: string, stage: string)
   reportFacts({ ...session, stage, device: session.device, branch: session.commit?.branch }, { project });
 
 export const namesText = (names: string[]) => names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0] ?? '';
+
+/** What the installed app depends on: Live Reload loads from this computer, a Branch app is self-contained on the device. */
+export function appDependence({ platform, liveReload, device }: Session) {
+  if (platform === 'web') return '';
+  if (liveReload?.state === 'ACTIVE') return 'Este app precisa do Runner aberto; para usar sem ele, escolha Instalar o app.';
+  return liveReload?.code === 'LIVE_RELOAD_BRANCH_APP' ? `Instalado em ${device ?? 'o aparelho'}; funciona sem o Runner.` : '';
+}
+
+/** What is left to say about the session beside its picture. */
+export function sessionStatus(session: Session, hasDevice: boolean) {
+  const shown = hasDevice && session.platform !== 'web' && session.readiness === 'APP_LAUNCHED';
+  const warnings = session.state === 'APP_READY' && session.appWarnings ? `${session.appWarnings} ${session.appWarnings === 1 ? 'aviso' : 'avisos'} do app` : '';
+  return [shown ? '' : readiness(session), warnings].filter(Boolean).join(' · ');
+}

@@ -5,8 +5,8 @@ import { iconSize } from '../icons';
 import { INSPECTOR_TABS } from '../../../../src/contexts/observation/domain/inspector-text.mjs';
 import { SessionNotice } from './SessionNotice';
 import { TabNotice, problemOf, type TabProblem } from './TabNotice';
-import { StoragePanel } from './StoragePanel';
-import { StorePanel } from './StorePanel';
+import { StoragePanel } from './storage/StoragePanel';
+import { StorePanel } from './store/StorePanel';
 
 type Tab = 'elements' | 'storage' | 'store';
 /** Console and network live in the Logs and the page's measures in Desempenho; the inspector only holds what they do not show. */
