@@ -135,7 +135,7 @@ test('sem celular por perto, o que fazer fala de cabo e de Wi-Fi', async () => {
     await expect(android.getByText('Com cabo')).toBeHidden();
     await android.getByText('Preparar um Android').click();
     await expect(android).toContainText('Depuração USB');
-    await expect(android).toContainText('Estar no mesmo Wi-Fi não basta');
+    await expect(android).toContainText('Se ele já foi liberado, desbloqueie a tela');
     await runner.order({ nearby: 'allow' });
     await expect(android).toContainText('Só falta liberar este computador');
     await expect(android).toContainText('Sempre permitir');

@@ -41,3 +41,10 @@ test('o principal só aceita endereço IP e porta válida', async () => {
   assert.deepEqual(answers.map(answer => [answer.id, answer.ok, answer.error?.code]), [['a', false, 'EINVAL'], ['b', false, 'EINVAL']]);
   assert.equal(handleLanConnect({ id: 'c', channel: 'web.command' }, { core }), false);
 });
+
+test('quem ouve os celulares na rede é o principal, e o núcleo recebe o que ele ouviu; sem resposta, nenhum', async () => {
+  const heard = { connect: [{ name: 'adb-A', address: '10.0.0.7:41000' }], pairing: [] };
+  const through = hear => { const core = { postMessage: message => setImmediate(() => bridge.receive(message)) }; const bridge = createLanBridge({ postMessage: message => setImmediate(() => handleLanConnect(message, { core, hear })) }); return bridge.hear(); };
+  assert.deepEqual(await through(async () => heard), heard);
+  assert.deepEqual(await through(async () => { throw new Error('rede'); }), { connect: [], pairing: [] });
+});

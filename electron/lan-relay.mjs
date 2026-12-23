@@ -1,5 +1,6 @@
 // @ts-check
 import net from 'node:net';
+import { hearPhones } from '../src/contexts/devices/infrastructure/android/wireless-announcements.mjs';
 
 /** A loopback port that nobody claims is closed, and its device connection with it. */
 const UNCLAIMED_MS = 10000;
@@ -8,12 +9,14 @@ const UNCLAIMED_MS = 10000;
  * Main's half of the core's LAN bridge (src/contexts/device-route/infrastructure/lan-bridge.mjs): connects to a device on the local network as this app, which is
  * the identity the person allowed in Local Network settings, and offers that connection to the core on a one-time loopback port. Only IP addresses
  * and valid ports are accepted; the answer carries the system's error code when the device cannot be reached.
- * @param {any} message @param {{ core: { postMessage: (message: object) => void } }} deps
+ * It also asks the network which Android phones are there (`lan.hear`).
+ * @param {any} message @param {{ core: { postMessage: (message: object) => void }, hear?: typeof hearPhones }} deps
  */
-export function handleLanConnect(message, { core }) {
-  if (message?.channel !== 'lan.connect' || typeof message.id !== 'string') return false;
+export function handleLanConnect(message, { core, hear = hearPhones }) {
+  if (!['lan.connect', 'lan.hear'].includes(message?.channel) || typeof message.id !== 'string') return false;
   const { host, port, timeoutMs = 2000, localAddress } = message.payload ?? {};
   const reply = (/** @type {object} */ answer) => { try { core.postMessage({ id: message.id, channel: 'lan.connected', ...answer }); } catch { /* the core is going away */ } };
+  if (message.channel === 'lan.hear') { void hear().then(heard => reply({ ok: true, heard }), () => reply({ ok: false })); return true; }
   const valid = net.isIP(host) && Number.isInteger(port) && port > 0 && port < 65536 && (localAddress === undefined || net.isIP(localAddress)) && Number.isFinite(timeoutMs);
   if (!valid) { reply({ ok: false, error: { code: 'EINVAL' } }); return true; }
   const remote = net.connect({ host, port, ...(localAddress ? { localAddress } : {}) });

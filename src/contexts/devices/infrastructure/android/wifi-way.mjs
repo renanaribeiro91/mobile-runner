@@ -1,6 +1,7 @@
 // @ts-check
 import { openNetworkPort } from '../device-network.mjs';
 import { createPortForward } from '../port-forward.mjs';
+import { hearPhones } from './wireless-announcements.mjs';
 
 /**
  * How adb reaches an Android on the Wi-Fi. adb cannot say where a connection leaves from, and a VPN takes the local network into its tunnel, so a phone on the same Wi-Fi never answers it.
@@ -10,9 +11,13 @@ import { createPortForward } from '../port-forward.mjs';
 const ways = new Map();
 /** @type {any} */
 let connect;
+let hear = hearPhones;
 
-/** In the core, macOS allows the local network only to the window's process: connections leave from there. @param {any} open */
-export const leaveThrough = open => { connect = open; };
+/** In the core, macOS allows the local network only to the window's process: connections leave from there and phones are heard there. @param {{ connect: any, hear: typeof hearPhones }} bridge */
+export const leaveThrough = bridge => { connect = bridge.connect; hear = bridge.hear; };
+
+/** The Android phones with Wi-Fi debugging on around this computer. */
+export const phonesHeard = () => hear();
 
 /** The address adb uses for the phone at this one; the same for as long as the Runner is open, with the VPN on or off. @param {string} address `ip:port` @param {{ network?: typeof openNetworkPort }} [deps] @returns {Promise<string>} */
 export async function wifiWay(address, { network = openNetworkPort } = {}) {

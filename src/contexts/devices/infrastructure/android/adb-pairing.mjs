@@ -19,7 +19,7 @@ const hostOf = (/** @type {string} */ address) => address.replace(/:\d+$/, '');
  */
 export async function pairAndroid(code, { adb: tool = () => androidTool('adb'), exec = run, listen = listenWireless, wait = delay, way = wifiWay } = {}) {
   const adb = await tool();
-  return listen(adb, async heard => {
+  return listen(async heard => {
     let asking = await heard('pairing');
     for (let tries = 1; !asking.length && tries < FIND_TRIES; tries++) { await wait(ASK_MS); asking = await heard('pairing'); }
     if (!asking.length) throw new RunnerError('ANDROID_PAIR_NOT_FOUND');

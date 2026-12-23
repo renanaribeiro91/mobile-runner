@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pairAndroid } from '../../src/contexts/devices/infrastructure/android/adb-pairing.mjs';
-import { announcedPhones, findWireless, wirelessStep } from '../../src/contexts/devices/infrastructure/android/adb-wireless.mjs';
+import { findWireless, wirelessStep } from '../../src/contexts/devices/infrastructure/android/adb-wireless.mjs';
 
 const wait = async () => {};
 const way = async address => address;
@@ -17,7 +17,7 @@ function phone({ hears = () => [], accepts = () => true, connects = true, listed
     return args[0] === 'devices' ? `List of devices attached\n${listed}` : '';
   };
   let asked = 0;
-  const listen = async (_adb, use) => use(async service => hears(service, { ...state, asked: ++asked }));
+  const listen = async use => use(async service => hears(service, { ...state, asked: ++asked }));
   return { calls, pair: code => pairAndroid(code, { adb: async () => 'adb', exec, listen, wait, way }), find: now => findWireless('adb', { exec, listen, wait, way, now: () => now }), step: now => wirelessStep('adb', { exec, listen, wait, way, now: () => now }) };
 }
 
@@ -60,9 +60,4 @@ test('a tela sabe até onde o celular chegou: sem sinal, falta liberar ou mostra
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [], false, 400000), 'allow');
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [at('10.0.0.5:8')], false, 500000), 'code');
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [], true, 600000), 'none', 'quem entrou aparece na lista, não aqui');
-});
-
-test('a lista do adb separa quem mostra código de quem já aceita conexão', () => {
-  const text = 'List of discovered mdns services\nadb-A\t_adb-tls-pairing._tcp\t10.0.0.7:37000\nadb-A\t_adb-tls-connect._tcp\t10.0.0.7:41000\n\n';
-  assert.deepEqual([announcedPhones(text, 'pairing'), announcedPhones(text, 'connect')], [[at('10.0.0.7:37000', 'adb-A')], [at('10.0.0.7:41000', 'adb-A')]]);
 });

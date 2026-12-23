@@ -15,7 +15,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 ## Antes de começar
 
-- Na primeira vez, o celular precisa liberar este computador. Estar no mesmo Wi-Fi não basta. Em **Preparar um Android**, a própria página mostra os passos: uma vez com cabo, marcando **Sempre permitir**; depois ele funciona também pelo Wi-Fi ([Executar no Android](android.md)).
+- Na primeira vez, o celular precisa liberar este computador. Estar no mesmo Wi-Fi não basta. Depois de liberado, se ele não aparecer pelo Wi-Fi, desbloqueie a tela: bloqueado, ele pode não responder. Em **Preparar um Android**, a própria página mostra os passos: uma vez com cabo, marcando **Sempre permitir**; depois ele funciona também pelo Wi-Fi ([Executar no Android](android.md)).
 - Funciona pelo cabo ou pelo Wi-Fi, na mesma rede do computador.
 - Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
 <!--mac-->

@@ -2,10 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 
+const HEAR_MS = 6000;
+
 /**
  * macOS grants Local Network access per app identity, and the core runs in a helper process that Settings never lists, so the person cannot allow it:
  * a connection to a device on the local network is opened by Electron main (the app the person allowed) and handed back to the core over loopback.
  * `connect` has the signature of a plain TCP connect and fails with the same system error code main got (EHOSTUNREACH, ECONNREFUSED, ETIMEDOUT).
+ * `hear` asks the local network for Android phones from there too.
  * @param {{ postMessage: (message: object) => void }} port
  */
 export function createLanBridge(port) {
@@ -18,6 +21,15 @@ export function createLanBridge(port) {
       const call = pending.get(message.id);
       if (call) { pending.delete(message.id); clearTimeout(call.timer); call.settle(message); }
       return true;
+    },
+    /** @returns {Promise<{ connect: { name: string, address: string }[], pairing: { name: string, address: string }[] }>} */
+    hear() {
+      return new Promise(resolve => {
+        const id = randomUUID(), none = { connect: [], pairing: [] };
+        const timer = setTimeout(() => { pending.delete(id); resolve(none); }, HEAR_MS);
+        pending.set(id, { timer, settle: message => resolve(message.heard ?? none) });
+        try { port.postMessage({ id, channel: 'lan.hear' }); } catch { clearTimeout(timer); pending.delete(id); resolve(none); }
+      });
     },
     /** @param {string} host @param {number} remotePort @param {number} timeoutMs @param {string} [localAddress] @returns {Promise<import('node:net').Socket>} */
     connect(host, remotePort, timeoutMs, localAddress) {

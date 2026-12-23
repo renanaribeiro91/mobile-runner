@@ -1,51 +1,27 @@
 // @ts-check
-import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { freePort } from '../../../../shared/network/free-port.mjs';
-import { childRegistry } from '../../../../shared/process/child-registry.mjs';
-import { exec as execFile, spawn } from '../../../../shared/process/child.mjs';
 import { run } from '../device-command.mjs';
-import { wifiWay } from './wifi-way.mjs';
+import { phonesHeard, wifiWay } from './wifi-way.mjs';
 
-const LISTENER_ENV = { ADB_MDNS_AUTO_CONNECT: '0', ADB_LOCAL_TRANSPORT_MAX_PORT: '5553' };
 const ASK_MS = 500;
-/** A phone is heard within a second of listening; the last ones of a crowded network take a little more. */
-const LOOK_TRIES = 5;
+/** A phone is heard within a second or two; one that just left the cable takes a little more. */
+const LOOK_TRIES = 4;
 /** Asking more often finds nothing new and only costs the network. */
 const AGAIN_MS = 5000;
 
-/** @typedef {{ name: string, address: string }} Heard */
-/** The phones `adb mdns services` hears for one service: `name<TAB>_adb-tls-connect._tcp<TAB>address:port`. @param {string} text @param {'pairing' | 'connect'} service @returns {Heard[]} */
-export const announcedPhones = (text, service) => text.split('\n').flatMap(line => {
-  const [name, kind, address] = line.trim().split(/\s+/);
-  return kind?.startsWith(`_adb-tls-${service}.`) && /:\d+$/.test(address ?? '') ? [{ name, address }] : [];
-});
-
+/** @typedef {import('./wireless-announcements.mjs').Heard} Heard */
 /**
- * Listens for the Android phones on the Wi-Fi while `use` runs. adb stops hearing the network when it changes (a VPN, another Wi-Fi) and stays deaf until it restarts, which would drop
- * every phone it holds; so each look has a new listener of its own, which connects to nothing.
- * @template T @param {string} adb @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @returns {Promise<T>}
+ * Listens for the Android phones on the Wi-Fi while `use` runs. Not through adb: a new one takes seconds to hear anything, and the one that holds the phones goes deaf when the network changes.
+ * @template T @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @returns {Promise<T>}
  */
-export async function listenWireless(adb, use) {
-  const port = await freePort();
-  const env = { ...process.env, ...LISTENER_ENV };
-  // A child of the Runner, never a daemon: a Runner that closes or dies meanwhile leaves nothing open (`childRegistry`).
-  const listener = spawn(adb, ['-P', String(port), '--one-device', 'none', 'server', 'nodaemon'], { env, stdio: 'ignore' });
-  let ended = false;
-  listener.once('error', () => { ended = true; }); listener.once('exit', () => { ended = true; });
-  await childRegistry.remember(listener.pid);
-  // Asking before it answers would make adb start a daemon of its own there.
-  const heard = async (/** @type {'pairing' | 'connect'} */ service) => ended || !(await answers(port)) ? []
-    : announcedPhones((await execFile(adb, ['-P', String(port), 'mdns', 'services'], { timeout: 5000, env }).catch(() => ({ stdout: '' }))).stdout, service);
-  try { return await use(heard); }
-  finally { listener.kill('SIGKILL'); await childRegistry.forget(listener.pid); }
+export function listenWireless(use) {
+  /** Both services come in one answer: asking for them together asks the network once. @type {ReturnType<typeof phonesHeard> | undefined} */
+  let asking;
+  return use(async service => {
+    asking ??= phonesHeard().finally(() => { asking = undefined; });
+    return (await asking)[service];
+  });
 }
-
-const answers = (/** @type {number} */ port) => new Promise(resolve => {
-  const socket = connect({ host: '127.0.0.1', port });
-  socket.once('connect', () => { socket.destroy(); resolve(true); });
-  socket.once('error', () => resolve(false));
-});
 
 /** @type {Promise<void> | undefined} */
 let looking;
@@ -66,11 +42,11 @@ export function wirelessStep(adb, deps) {
 export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = wifiWay } = {}) {
   if (looking) return looking;
   if (now() - lookedAt < AGAIN_MS) return Promise.resolve();
-  looking = listen(adb, async heard => {
+  looking = listen(async heard => {
     const asked = new Set();
     const seen = { asking: false, refused: false };
     for (let tries = 0; tries < LOOK_TRIES; tries++) {
-      await wait(ASK_MS);
+      if (tries) await wait(ASK_MS);
       const [open, asking] = await Promise.all([heard('connect'), heard('pairing')]);
       if (asking.length) { seen.asking = true; nearby = { ...nearby, asking: true }; }
       const fresh = open.filter(({ address }) => !asked.has(address));

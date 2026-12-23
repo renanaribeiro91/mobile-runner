@@ -23,14 +23,14 @@ function AndroidSteps() {
   if (step !== 'none') return <><p role="status"><strong>Achei um Android com a Depuração por Wi-Fi ligada.</strong> Só falta liberar este computador, uma vez, pelo cabo.</p>
     <ol>{ALLOW}<li>Tire o cabo. Ele aparece aqui pelo Wi-Fi sozinho, em alguns segundos.</li></ol></>;
   return <>
-    <p role="status">Nenhum sinal do celular ainda. Estar no mesmo Wi-Fi não basta: na primeira vez, ele precisa liberar este computador.</p>
+    <p role="status">Nenhum sinal do celular ainda. Se ele já foi liberado, desbloqueie a tela: bloqueado, ele pode não responder no Wi-Fi. Na primeira vez, siga os passos.</p>
     <h4>1. Faça aparecer o menu do desenvolvedor</h4>
     <p>No celular, abra <b>{devicePaths.androidAbout}</b> e toque sete vezes em <b>Número da versão</b>. No Samsung, ele fica em <b>Informações do software</b>. Isso só mostra o menu: ainda falta ligar a opção dentro dele.</p>
     <h4>2. Libere este computador, uma vez</h4>
     <p>Volte para <b>Configurações</b> e abra <b>Opções do desenvolvedor</b>: fica no fim da lista ou dentro de <b>Sistema</b>. No Samsung, se a opção estiver cinza, desligue antes <b>Bloqueador automático</b>, em <b>Configurações › Segurança e privacidade</b>.</p>
     <ol>{ALLOW}</ol>
     <h4>3. Para usar sem cabo</h4>
-    <p>No Android 11 ou mais novo, com o celular no mesmo Wi-Fi do computador, ligue <b>Depuração por Wi-Fi</b>, que em alguns celulares se chama <b>Depuração sem fio</b>, e tire o cabo. Ele aparece aqui sozinho, em alguns segundos.</p>
+    <p>No Android 11 ou mais novo, com o celular no mesmo Wi-Fi do computador, ligue <b>Depuração por Wi-Fi</b>, que em alguns celulares se chama <b>Depuração sem fio</b>, e tire o cabo. Com a tela desbloqueada, ele aparece aqui sozinho, em alguns segundos.</p>
   </>;
 }
 

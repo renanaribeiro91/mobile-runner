@@ -13,7 +13,7 @@ export function createWindowBridges() {
   const webBridge = createWebCommandBridge(process.parentPort);
   // Connections to devices on the local network leave from main: macOS allows Local Network to the app the person sees in Settings, not to this helper.
   const lanBridge = createLanBridge(process.parentPort);
-  leaveThrough(lanBridge.connect);
+  leaveThrough(lanBridge);
   const windowTasks = createWindowTasks({ post: payload => emit('window.task', payload) });
   // The Android SDK terms are Google's: the window shows the request and only the person's yes lets an agent's install run sdkmanager --licenses.
   const actionApprovals = createApprovals({ ask: request => emit('device.confirmation', request) });
