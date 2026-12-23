@@ -18,8 +18,9 @@ export const INSTALLABLE_TOOLS = Object.freeze({
   'android-emulator': { order: 7, label: 'Instalar emulador Android', hostOS: all, licensed: true, needsJava: true },
   cocoapods: { order: 8, label: 'Instalar CocoaPods', hostOS: mac },
   'ios-simulator-runtime': { order: 9, label: 'Instalar simulador do iPhone', hostOS: mac },
-  xcode: { order: 10, label: 'Instalar Xcode', hostOS: mac, byPerson: true },
-  'xcode-open': { order: 11, label: 'Abrir Xcode', hostOS: mac, byPerson: true },
+  'android-studio': { order: 10, label: 'Instalar Android Studio', hostOS: all, licensed: true },
+  xcode: { order: 11, label: 'Instalar Xcode', hostOS: mac, byPerson: true },
+  'xcode-open': { order: 12, label: 'Abrir Xcode', hostOS: mac, byPerson: true },
 });
 
 export const installableIds = Object.freeze(Object.keys(INSTALLABLE_TOOLS));

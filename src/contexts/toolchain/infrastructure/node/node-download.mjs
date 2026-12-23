@@ -54,7 +54,7 @@ export async function downloadNodeArchive(version, { runtimeDir = path.join(data
   try {
     const expectedHex = await publishedChecksum({ version, filename, base, mirror, request });
     await downloadVerified(new URL(`v${version}/${filename}`, mirror ?? base).href, { destination, expectedHex, maxBytes: MAX_ARCHIVE_BYTES, requestOptions: request, onProgress, signal, retryDelayMs,
-      failureCodes: { interrupted: 'NODE_DOWNLOAD_INTERRUPTED', checksum: 'NODE_CHECKSUM_MISMATCH' } });
+      failureCodes: { blocked: 'NODE_DOWNLOAD_BLOCKED', interrupted: 'NODE_DOWNLOAD_INTERRUPTED', checksum: 'NODE_CHECKSUM_MISMATCH' } });
     return { archivePath: destination, filename, version };
   } catch (error) {
     await unlink(destination).catch(failure => { if (failure.code !== 'ENOENT') throw failure; });

@@ -13,7 +13,7 @@ import { fix, macFix, macFixes } from '../domain/prerequisite-fixes.mjs';
 import { linuxFirewall, macFirewall, windowsFirewall } from './check-firewall.mjs';
 import { appleAccountItem } from './check-apple-account.mjs';
 import { detectJava } from './check-java.mjs';
-import { accelerationItem, detectAcceleration, detectXcode, emulatorVerdict, macSdk } from './check-native-tools.mjs';
+import { accelerationItem, androidStudioItem, detectAcceleration, detectXcode, emulatorVerdict, macSdk } from './check-native-tools.mjs';
 import { detectNode } from './check-node.mjs';
 import { executable } from './check-program.mjs';
 import { corporateProxyItem, projectNetworkCheckBounded } from './check-project-network.mjs';
@@ -51,6 +51,7 @@ export async function doctorHost({ secretBridge } = {}) {
     detectNode(),
     executable('adb', 'Ferramenta de aparelhos Android', 'adb', ['version'], { extraDirs: sdks.map(sdk => path.join(sdk, 'platform-tools')), fix: process.platform === 'darwin' ? macFix('adb') : undefined }),
     emulator,
+    androidStudioItem(),
     (async () => {
       try { return diskItem(await freeBytesOf(dataDir).catch(error => error.code === 'ENOENT' ? freeBytesOf(os.homedir()) : Promise.reject(error))); }
       catch { return { id: 'disk', status: 'warn', code: 'PREREQ_MISSING', message: 'Não foi possível verificar o espaço em disco.', fix }; }

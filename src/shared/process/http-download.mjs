@@ -17,6 +17,9 @@ function bypassProxy(url, noProxy = '') {
   });
 }
 
+/** A web page where a file was asked for is a network's own notice (a file type the company blocks, a sign-in), not the file. */
+export const isPage = response => /^text\/html\b/i.test(response.headers['content-type'] ?? '');
+
 export async function readText(response, limit) {
   let text = '', count = 0;
   for await (const chunk of response) { count += chunk.length; requireCondition(count <= limit, 'TOOLCHAIN_INSTALL_FAILED'); text += chunk.toString('utf8'); }
@@ -71,7 +74,7 @@ export async function openDownload(urlString, { env = process.env, corporateCaFi
         return;
       }
       // A ranged request may be answered with 206 (resumed) or 200 (range ignored: the caller restarts); callers read statusCode.
-      if (response.statusCode !== 200 && !(rangeStart && response.statusCode === 206)) { response.resume(); reject(new RunnerError('TOOLCHAIN_INSTALL_FAILED', { status: response.statusCode })); return; }
+      if (response.statusCode !== 200 && !(rangeStart && response.statusCode === 206)) { response.resume(); reject(new RunnerError('TOOLCHAIN_INSTALL_FAILED', { status: response.statusCode, ...(isPage(response) ? { page: true } : {}) })); return; }
       resolve(response);
     });
     request.setTimeout(30000, () => request.destroy(new RunnerError('TOOLCHAIN_INSTALL_FAILED', { timeout: true })));

@@ -1520,6 +1520,8 @@
    "properties": {
     "id": {
      "enum": [
+      "git",
+      "unzip",
       "node",
       "jdk",
       "android-sdk",
@@ -1527,7 +1529,9 @@
       "android-emulator",
       "cocoapods",
       "ios-simulator-runtime",
-      "git"
+      "android-studio",
+      "xcode",
+      "xcode-open"
      ]
     },
     "version": {
@@ -1567,7 +1571,8 @@
      "id": {
       "enum": [
        "android-sdk",
-       "android-emulator"
+       "android-emulator",
+       "android-studio"
       ]
      }
     },
@@ -3892,6 +3897,8 @@
    "properties": {
     "id": {
      "enum": [
+      "git",
+      "unzip",
       "node",
       "jdk",
       "android-sdk",
@@ -3899,7 +3906,9 @@
       "android-emulator",
       "cocoapods",
       "ios-simulator-runtime",
-      "git"
+      "android-studio",
+      "xcode",
+      "xcode-open"
      ]
     },
     "version": {
@@ -7886,12 +7895,14 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk, android-sdk, android-emulator (cria o aparelho virtual), cocoapods, ios-simulator-runtime, git. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java e de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. No Mac o Git abre o instalador da Apple: a pessoa conclui nele. Depois confira com prerequisites_check ou session_plan.",
+   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple). Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles e o android-studio precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "id": {
       "enum": [
+       "git",
+       "unzip",
        "node",
        "jdk",
        "android-sdk",
@@ -7899,16 +7910,18 @@
        "android-emulator",
        "cocoapods",
        "ios-simulator-runtime",
-       "git"
+       "android-studio",
+       "xcode",
+       "xcode-open"
       ]
      },
      "version": {
       "type": "string",
-      "description": "Versão: do Node (ex.: 20.11.1) ou do Java (21)."
+      "description": "Versão: do Node (ex.: 20.11.1) ou do Java (ex.: 17)."
      },
      "confirm": {
       "type": "string",
-      "description": "Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk e android-emulator)."
+      "description": "Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk, android-emulator e android-studio)."
      },
      "cancel": {
       "type": "boolean",
@@ -7933,7 +7946,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Confere as ferramentas da máquina (Git, Java, Android SDK e emulador, Xcode, CocoaPods, simulador do iPhone, disco, rede) e devolve só o que falta ou pede atenção, com a causa e a ação. install diz o id para prerequisite_install quando o Runner instala sozinho. O Node de cada projeto aparece em session_plan.",
+   "description": "Confere as ferramentas da máquina (Git, Java, Android SDK, emulador e Android Studio, Xcode e a conta Apple nele, CocoaPods, simulador do iPhone, disco, rede), também contra o que cada projeto cadastrado pede (versão do Java e do Xcode, equipe Apple), e devolve só o que falta ou pede atenção, com a causa e a ação; optional marca o que é opcional. install (com version, quando vier) é o que passar ao prerequisite_install. O Node de cada projeto aparece em session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {

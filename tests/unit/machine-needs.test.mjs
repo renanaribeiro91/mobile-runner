@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { validators } from '../../electron/ipc-schemas.mjs';
 import { appleAccountItem } from '../../src/contexts/prerequisites/application/check-apple-account.mjs';
 import { absentJavas, detectJava, javaItem } from '../../src/contexts/prerequisites/application/check-java.mjs';
 import { prerequisiteCatalog, prerequisiteLink } from '../../src/contexts/prerequisites/application/prerequisite-catalog.mjs';
 import { projectNeeds } from '../../src/contexts/prerequisites/application/project-needs.mjs';
+import { androidStudioItem } from '../../src/contexts/prerequisites/application/check-native-tools.mjs';
 import { declaredTeams } from '../../src/contexts/projects/infrastructure/inspection/native.mjs';
 import { installSystemPackage } from '../../src/contexts/toolchain/infrastructure/install/install-system-package.mjs';
+import { installAndroidStudio, studioDownload } from '../../src/contexts/toolchain/infrastructure/install/install-android-studio.mjs';
+import { androidStudioPlaces, findAndroidStudio, studioJava } from '../../src/contexts/toolchain/infrastructure/android-studio.mjs';
+import { jdkPlaces } from '../../src/contexts/toolchain/infrastructure/jdk.mjs';
 import { openXcode } from '../../src/contexts/toolchain/infrastructure/install/install-xcode.mjs';
 import { createToolInstalls } from '../../src/entrypoints/core/tool-installs.mjs';
 import { installMissingJdk } from '../../src/contexts/toolchain/infrastructure/install/install-jdk.mjs';
@@ -102,4 +109,88 @@ test('Java que não pôde ser baixado não é pedido de novo por um minuto; canc
   assert.equal(asked, 2);
   at = 61_000;
   assert.equal(await installMissingJdk(11, { install: async () => ({ home: '/j11' }), now }), '/j11');
+});
+
+test('Android Studio é oferecido e nunca cobrado: sem ele é opcional, com ele está pronto, e onde o Google não publica não aparece', async () => {
+  const absent = await androidStudioItem(async () => null, { platform: 'win32', arch: 'x64' });
+  assert.deepEqual([absent.status, absent.optional], ['warn', true]);
+  const here = await androidStudioItem(async () => '/s', { platform: 'linux', arch: 'x64' });
+  assert.deepEqual([here.status, here.optional], ['ok', undefined]);
+  assert.equal(await androidStudioItem(async () => null, { platform: 'linux', arch: 'arm64' }), null);
+  assert.deepEqual(['darwin', 'linux', 'win32'].map(platform => prerequisiteLink(prerequisiteCatalog.find(item => item.code === 'ANDROID_STUDIO_OPTIONAL'), platform).installId), Array(3).fill('android-studio'));
+});
+
+test('as pastas do Android Studio são uma lista só, também para o Java que vem nele; pasta vazia não conta como instalado', async t => {
+  for (const platform of ['darwin', 'linux', 'win32']) {
+    const place = { platform, env: { ProgramFiles: '/p', LOCALAPPDATA: '/l' }, home: '/h' };
+    assert.deepEqual(jdkPlaces(place).one, androidStudioPlaces(place).map(folder => studioJava(folder, platform)));
+  }
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'studio-')); t.after(() => rm(folder, { recursive: true, force: true }));
+  assert.equal(await findAndroidStudio({ platform: 'linux', places: [folder] }), null);
+  await writeFile(path.join(folder, 'product-info.json'), '{}');
+  assert.equal(await findAndroidStudio({ platform: 'linux', places: [folder] }), folder);
+});
+
+const studioRow = (file, sum) => `<tr><td>X</td><td><button data-modal-dialog-id="a"\n>${file}</button> <br> texto</td><td>1.5 GB</td>\n<td>${sum}</td></tr>`;
+const studioPage = ['mac.dmg', 'mac_arm.dmg', 'linux.tar.gz'].map((end, index) => `${studioRow(`android-studio-x1-${end}`, String(index).repeat(64))}<a href="https://edgedl.me.gvt1.com/android/studio/1/android-studio-x1-${end}">b</a>`).join('\n');
+
+test('Android Studio: o arquivo do sistema e a conferência dele saem da mesma linha da página do Google; endereço de fora é recusado', () => {
+  const of = (platform, arch, page = studioPage) => studioDownload(page, { platform, arch });
+  assert.deepEqual(of('darwin', 'x64'), { url: 'https://edgedl.me.gvt1.com/android/studio/1/android-studio-x1-mac.dmg', expectedHex: '0'.repeat(64) });
+  assert.deepEqual([of('darwin', 'arm64').expectedHex[0], of('linux', 'x64').expectedHex[0]], ['1', '2']);
+  assert.throws(() => of('linux', 'arm64'), { code: 'PLATFORM_UNSUPPORTED' });
+  for (const page of ['', studioPage.replaceAll('edgedl.me.gvt1.com', 'gvt1.com.exemplo.net'), studioRow('android-studio-x1-mac.dmg', 'curto')]) assert.throws(() => of('darwin', 'x64', page), { code: 'TOOLCHAIN_INSTALL_FAILED' });
+});
+
+test('Android Studio: no Windows vem do winget; o que já existe não é tocado; no Linux uma pasta da pessoa com o mesmo nome não é trocada', async t => {
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), 'studio-'))); t.after(() => rm(home, { recursive: true, force: true }));
+  const calls = [], run = async (file, args) => { calls.push([file, ...args].join(' ')); return { stdout: '', stderr: '' }; };
+  await installAndroidStudio({ platform: 'win32', places: [path.join(home, 'nada')], resolve: async name => `/b/${name}`, run });
+  assert.match(calls[0], /^\/b\/winget install --id Google\.AndroidStudio --exact/);
+  const folder = path.join(home, 'android-studio'); await mkdir(folder); await writeFile(path.join(folder, 'meu.txt'), 'x');
+  const { createServer } = await import('node:http');
+  const server = createServer((_request, response) => response.end(studioPage)); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
+  const options = { platform: 'linux', arch: 'x64', home, places: [folder], pageUrl: `http://127.0.0.1:${server.address().port}/`, allowLoopbackHttp: true };
+  await assert.rejects(installAndroidStudio(options), { code: 'TOOLCHAIN_INSTALL_FAILED' });
+  assert.deepEqual(await readdir(folder), ['meu.txt']);
+  await writeFile(path.join(folder, 'product-info.json'), '{}');
+  assert.deepEqual(await installAndroidStudio({ ...options, pageUrl: 'http://127.0.0.1:1/' }), { id: 'android-studio' });
+});
+
+test('baixar o Android Studio não impede instalar o Android SDK ao mesmo tempo; dois do SDK continuam um de cada vez', async () => {
+  const { installers, install } = createToolInstalls({ window: { emit() {} } });
+  let finish; const pending = new Promise(resolve => { finish = resolve; });
+  for (const id of ['android-studio', 'android-sdk', 'android-emulator']) installers[id] = () => pending;
+  assert.equal((await install({ id: 'android-studio', acceptLicenses: true })).status, 'started');
+  assert.equal((await install({ id: 'android-sdk', acceptLicenses: true })).status, 'started');
+  await assert.rejects(install({ id: 'android-emulator', acceptLicenses: true }), { code: 'RUNNER_BUSY' });
+  await assert.rejects(install({ id: 'android-studio', acceptLicenses: true }), { code: 'RUNNER_BUSY' });
+  finish({});
+});
+
+test('download: rede que cai várias vezes é retomada do ponto em que parou; página de bloqueio no lugar do arquivo é dita como bloqueio, sem insistir minutos', async t => {
+  const { createServer } = await import('node:http');
+  const { createHash } = await import('node:crypto');
+  const { downloadVerified } = await import('../../src/shared/process/download-verified.mjs');
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'baixar-')); t.after(() => rm(folder, { recursive: true, force: true }));
+  const bytes = Buffer.alloc(200_000, 7); let mode = 'cut', asked = 0;
+  const server = createServer((request, response) => {
+    asked++;
+    if (mode !== 'cut') { response.writeHead(mode, { 'content-type': 'text/html; charset=UTF-8' }); response.end('<html>File Transfer Blocked</html>'); return; }
+    const from = Number(/bytes=(\d+)-/.exec(request.headers.range ?? '')?.[1] ?? 0);
+    if (asked > 1 && asked < 10) { request.socket.destroy(); return; }
+    response.writeHead(from ? 206 : 200, { 'content-length': bytes.length - from, ...(from ? { 'content-range': `bytes ${from}-${bytes.length - 1}/${bytes.length}` } : {}) });
+    if (asked === 1) { response.write(bytes.subarray(0, 100_000)); setTimeout(() => request.socket.destroy(), 100); return; }
+    response.end(bytes.subarray(from));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => server.close());
+  const fetchTo = (name, attempts) => downloadVerified(`http://127.0.0.1:${server.address().port}/x.dmg`, { destination: path.join(folder, name), expectedHex: createHash('sha256').update(bytes).digest('hex'), maxBytes: 1e6, attempts, requestOptions: { env: {}, allowLoopbackHttp: true }, retryDelayMs: 1,
+    failureCodes: { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', blocked: 'TOOLCHAIN_DOWNLOAD_BLOCKED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' } });
+  await fetchTo('a', 30);
+  assert.equal(asked, 10);
+  for (const [status, tries] of [[503, 5], [200, 1]]) {
+    mode = status; asked = 0;
+    await assert.rejects(fetchTo(`b${status}`, 30), { code: 'TOOLCHAIN_DOWNLOAD_BLOCKED' });
+    assert.equal(asked, tries, String(status));
+  }
 });

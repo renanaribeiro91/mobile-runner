@@ -14,7 +14,7 @@ import type { MachineCheck } from './use-machine-check';
 const states: Record<string, { state: string; label: string }> = { ok: { state: 'ok', label: 'Pronto' }, warn: { state: 'warn', label: 'Atenção' } };
 
 function PrerequisiteRow({ item, action }: { item: Prerequisite; action: ReactNode }) {
-  const { state, label } = states[item.status] ?? { state: 'blocked', label: 'Falta' };
+  const { state, label } = item.optional ? { state: 'pending', label: 'Opcional' } : states[item.status] ?? { state: 'blocked', label: 'Falta' };
   return <CheckRow state={state} label={label} title={titleOf(item)} action={action}>
     {item.what && <span>{item.what}</span>}
     {item.status !== 'ok' && <><span>{item.message}</span>{!action && item.action && item.action !== item.message && <span>{item.action}</span>}</>}

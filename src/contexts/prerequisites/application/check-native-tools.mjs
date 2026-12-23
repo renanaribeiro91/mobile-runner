@@ -6,12 +6,13 @@ import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { avdImageSdk, compatibleAvd } from '../../devices/infrastructure/android/avd.mjs';
 import { xcodeServes } from '../../build/domain/capacitor-needs.mjs';
 import { checkAcceleration } from '../../toolchain/infrastructure/acceleration.mjs';
+import { findAndroidStudio } from '../../toolchain/infrastructure/android-studio.mjs';
 import { androidSdks, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 import { findSdkManager } from '../../toolchain/infrastructure/sdkmanager.mjs';
 import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
 import { XCODE_PROBLEMS, probeXcode } from '../../toolchain/infrastructure/xcode.mjs';
-import { fix, macFix } from '../domain/prerequisite-fixes.mjs';
+import { fix, fixes, macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** Hardware acceleration, as the emulator itself answers (`-accel-check`, exit 0 = usable: KVM, WHPX, AEHD, HAXM); on Linux, without an emulator to ask, /dev/kvm. */
 export async function detectAcceleration(sdks, { check = checkAcceleration, resolve = resolveBinary, kvm = () => access('/dev/kvm', 6), platform = process.platform } = {}) {
@@ -60,6 +61,15 @@ export function sdkItem(sdks) {
   if (sdks.some(sdk => sdk.adb && sdk.manager)) return { id: 'sdk', status: 'ok', message: 'Android SDK encontrado.', fix: macFix('sdk') };
   if (sdks.some(sdk => sdk.adb)) return { id: 'sdk', status: 'warn', code: 'SDK_TOOLS_OUTDATED', message: 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.', fix: macFix('sdk-tools') };
   return { id: 'sdk', status: 'missing', code: 'PREREQ_MISSING', message: sdks.some(sdk => sdk.home) ? 'O Android SDK está incompleto.' : 'O Android SDK não foi encontrado.', fix: macFix('sdk') };
+}
+
+/** Android Studio is offered, never owed: the apps build and run without it. */
+export async function androidStudioItem(find = findAndroidStudio, { platform = process.platform, arch = process.arch } = {}) {
+  const own = { id: 'android-studio', fix: fixes['android-studio'] };
+  if (await find()) return { ...own, status: 'ok', message: 'Android Studio encontrado.' };
+  // Google publishes none for Linux on ARM: nothing to offer there.
+  return platform === 'linux' && arch !== 'x64' ? null
+    : { ...own, status: 'warn', optional: true, message: 'Os apps rodam sem ele. Instale se você também vai abrir ou editar o código Android.' };
 }
 
 export async function macSdk() {

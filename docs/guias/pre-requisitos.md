@@ -11,7 +11,7 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 | Grupo | O que reúne | O Runner instala? |
 | --- | --- | --- |
 | **Para rodar no navegador** | Git, Node.js, npm, registro npm e espaço em disco | Sim; o Git usa o instalador do próprio sistema |
-| **Para rodar no Android** | Java, Android SDK, conexão com o aparelho e emulador | Sim |
+| **Para rodar no Android** | Java, Android SDK, conexão com o aparelho, emulador e Android Studio (opcional) | Sim |
 <!--mac-->
 | **Para rodar no iPhone** | Xcode, conta Apple, CocoaPods e simulador do iPhone | CocoaPods e simulador sim; para o Xcode e a conta Apple, o Runner abre o lugar certo e você conclui |
 <!--/mac-->
@@ -29,7 +29,8 @@ Cada linha da tela é uma ferramenta ou uma condição do computador. Cada uma m
 | **Download das dependências (npm)** | O acesso ao servidor de onde as dependências são baixadas. | Instalar as dependências do projeto. Pode pedir token. |
 | **Espaço em disco** | Os GB livres no computador. | Guardar cópias, dependências e gravações. A recomendação é 15 GB livres. |
 | **Java** | A plataforma que o Gradle, o compilador do Android, usa. | Compilar apps Android. Cada projeto usa a versão que ele pede. |
-| **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. O Android Studio não é necessário. |
+| **Android SDK** | O conjunto de ferramentas oficiais do Android. | Compilar e instalar apps Android. |
+| **Android Studio** | O programa do Google para abrir e editar código Android. | É opcional: os apps rodam sem ele. O botão instala para quem também vai mexer no código Android. |
 | **Conexão com o aparelho Android** | O `adb`, o programa que conversa com o celular Android. | Instalar o app e ler os logs do aparelho. |
 | **Emulador Android** | Um celular Android virtual que roda no computador. | Rodar o app sem um celular de verdade. |
 | **Aceleração do emulador** | Um recurso do sistema que deixa o emulador rápido. Só aparece no Windows (WHPX) e no Linux (KVM). | Ligar o emulador sem lentidão. |
@@ -51,6 +52,7 @@ O estado de cada item quer dizer:
 | **Pronto** | O item está certo. | Nada. |
 | **Atenção** | O item funciona, mas tem um alerta. Não impede uma sessão. | Leia a mensagem e decida. |
 | **Falta** | O item impede rodar. | Use o botão do item. |
+| **Opcional** | O item não está no computador e não faz falta para rodar. Não entra na conta dos prontos. | Instale se for usar. |
 
 O que roda em cada sistema:
 
@@ -60,7 +62,7 @@ O que roda em cada sistema:
 - Windows e Linux: navegador e Android.
 - Só o macOS foi validado em máquina real. Em Windows e Linux, os caminhos e comandos são conferidos por testes, sem execução em máquina real.
 
-O que o Runner instala fica na pasta de dados dele (`~/.mobile-runner`) e não troca nada do computador. O Node e o Java pedidos por cada projeto, o Android SDK e o emulador funcionam assim.
+O que o Runner instala fica na pasta de dados dele (`~/.mobile-runner`) e não troca nada do computador. O Node e o Java pedidos por cada projeto, o Android SDK e o emulador funcionam assim. O Android Studio é um programa seu e fica no lugar de costume: na pasta Aplicativos do Mac, em Arquivos de Programas no Windows e em `~/android-studio`, com atalho no menu, no Linux.
 
 ## Antes de começar
 
@@ -79,9 +81,9 @@ Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectad
 ### Preparar um computador novo
 
 1. Em **Projetos**, adicione os projetos em que você vai trabalhar. Resultado esperado: **Ajustes** passa a conferir o que cada um pede, como a versão do Java.
-2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam.
+2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam. O Android Studio entra junto e vem depois do que é necessário, porque o download é grande.
    - Para o Android, os termos do Google aparecem uma vez, antes de começar.
-   - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git.
+   - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git e o Android Studio.
 <!--mac-->
 3. Para o iPhone, o Runner abre o Xcode na App Store. Instale, abra uma vez e aceite os termos. Resultado esperado: ao voltar, o Runner confere sozinho e oferece o simulador.
 4. Para um iPhone de verdade, use **Abrir Xcode** na linha **Conta Apple no Xcode** e entre com a sua conta em **Settings > Accounts** (**Ajustes > Contas**). Resultado esperado: a linha fica em **Pronto**. Se um projeto assina com a equipe de uma empresa, a linha diz qual é: entre com uma conta que faz parte dela.
@@ -94,7 +96,7 @@ O Runner lê nos arquivos do projeto qual Java ele pede. Se um projeto pede o 21
 ### Instalar o que falta
 
 1. No item pendente, clique no botão de instalar. Resultado esperado: a linha mostra o andamento, por exemplo "312 MB de 1,7 GB (18%)", e **Cancelar** interrompe a instalação.
-   - Os botões são **Instalar Node** seguido da versão que o projeto pede (por exemplo, Instalar Node 22), **Instalar Java** (com a versão, quando um projeto pede uma que falta), **Instalar Android SDK** e **Instalar emulador Android**.
+   - Os botões são **Instalar Node** seguido da versão que o projeto pede (por exemplo, Instalar Node 22), **Instalar Java** (com a versão, quando um projeto pede uma que falta), **Instalar Android SDK**, **Instalar emulador Android** e **Instalar Android Studio**.
 2. Para o Android SDK e o emulador, leia os termos do Google na janela **Termos do Android SDK** e clique em **Aceitar e instalar**. Resultado esperado: o Runner instala o SDK e, no caso do emulador, cria o aparelho virtual `mobile-runner-<api>`, em que `<api>` é a versão do Android.
 3. Se faltar o Java, o botão vira **Instalar Java e Android SDK** (ou **Instalar Java e emulador Android**) e a linha mostra "Etapa 1 de 2, Java". Resultado esperado: o Runner instala o Java e segue para a segunda etapa sozinho.
 4. Clique em **Verificar de novo**. Resultado esperado: o item sai das pendências.
@@ -180,13 +182,17 @@ Confira a conexão com a internet. Se o registro fica numa rede privada (da empr
 
 ### O download do Node é interrompido pela rede da empresa
 
-O Runner retoma o download. Se a rede continuar interrompendo, aparece “A rede da empresa interrompeu o download do Node.”. Escolha uma saída:
+O Runner retoma o download. Se a rede continuar interrompendo, aparece “O download do Node parou porque a rede caiu ou ficou lenta demais.”. Escolha uma saída:
 
 1. Tentar em outra rede. Resultado esperado: **Instalar Node** conclui e **Verificar de novo** mostra o Node.
 2. Usar um espelho da empresa. Se a TI mantém um espelho de `nodejs.org/dist` (servidor de artefatos interno), defina `NODEJS_ORG_MIRROR` (ou `NVM_NODEJS_ORG_MIRROR`) com a URL `https://…`, sem usuário e senha, e abra o Runner de novo. Resultado esperado: o Runner baixa pelo espelho.
    - O Runner confere o checksum com o `SHASUMS256.txt` de `nodejs.org`.
    - Se `nodejs.org` estiver bloqueado até para esse arquivo, defina também `MR_NODE_MIRROR_TRUST_CHECKSUMS=1`: o checksum passa a vir do espelho, então use só um espelho em que a empresa confia.
 3. Instalar o Node pelo instalador oficial de `nodejs.org`, na versão que o projeto pede, e clicar em **Verificar de novo**. Resultado esperado: o Runner reconhece o Node instalado.
+
+### “Esta rede bloqueou o download da ferramenta”
+
+Algumas empresas não deixam baixar certos tipos de arquivo, como instaladores. O Runner reconhece a página de bloqueio e para de insistir. Peça à TI para liberar o arquivo ou instalar a ferramenta e clique em **Verificar de novo**. Se for o Android Studio, siga sem ele: os apps rodam do mesmo jeito.
 
 ### “O registro npm pede acesso. Informe o token em Ajustes.”
 

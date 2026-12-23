@@ -2,9 +2,9 @@ import { open } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createHash } from 'node:crypto';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
-import { openDownload } from './http-download.mjs';
+import { isPage, openDownload } from './http-download.mjs';
 
-const DOWNLOAD_ATTEMPTS = 5;
+const DOWNLOAD_ATTEMPTS = 5, LONGEST_DELAY_MS = 10000;
 const tlsFailure = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS|ERR_SSL|HOSTNAME_MISMATCH)/;
 
 /** Catalog error for a failed download: access or certificate problems are named `blockedCode`; anything else is a plain install failure. */
@@ -30,19 +30,21 @@ function totalOf(response, size) {
 
 /**
  * Downloads `url` into `destination` (created exclusively), resuming cut connections, and checks the digest.
- * Callers delete `destination` on failure. `failureCodes` names the catalog codes for a link that keeps dropping and for a digest mismatch.
+ * `attempts`: how many cuts in a row it bears; a long download asks for more than the usual, so a network that drops for a minute does not throw it away.
+ * Callers delete `destination` on failure. `failureCodes` names the catalog codes for a link that keeps dropping, for a network that answers with its own page and for a digest mismatch.
  */
-export async function downloadVerified(url, { destination, expectedHex, algorithm = 'sha256', maxBytes, requestOptions, onProgress, signal, retryDelayMs = 500, failureCodes }) {
+export async function downloadVerified(url, { destination, expectedHex, algorithm = 'sha256', maxBytes, requestOptions, onProgress, signal, retryDelayMs = 500, attempts = DOWNLOAD_ATTEMPTS, failureCodes }) {
   const output = await open(destination, 'ax', 0o600);
   let hash = createHash(algorithm), size = 0, totalBytes;
   const progress = () => { try { onProgress?.({ step: 'download', receivedBytes: size, ...(totalBytes === undefined ? {} : { totalBytes }) }); } catch {} };
   let lastProgress = performance.now();
   try {
-    // Give up after DOWNLOAD_ATTEMPTS cuts in a row with no progress; a throttled link that keeps advancing goes on (bounded).
+    // Give up after `attempts` cuts in a row with no progress; a throttled link that keeps advancing goes on (bounded).
     for (let attempt = 1, stalled = 0; ; attempt++) {
       const startSize = size;
       try {
         const response = await openDownload(url, { ...requestOptions, rangeStart: size });
+        if (isPage(response)) { response.destroy(); throw new RunnerError(failureCodes.blocked); }
         const total = totalOf(response, size);
         if (response.statusCode !== 206 && size) { // The server ignored Range and resent the whole file.
           await output.truncate(0); hash = createHash(algorithm); size = 0;
@@ -61,8 +63,9 @@ export async function downloadVerified(url, { destination, expectedHex, algorith
       } catch (error) {
         if (signal?.aborted || !retryable(error)) throw error;
         stalled = size > startSize ? 1 : stalled + 1;
-        if (stalled >= DOWNLOAD_ATTEMPTS || attempt >= DOWNLOAD_ATTEMPTS * 10) throw new RunnerError(failureCodes.interrupted, { attempts: attempt });
-        await delay(retryDelayMs * stalled, undefined, { signal });
+        if (error.details?.page && stalled >= DOWNLOAD_ATTEMPTS) throw new RunnerError(failureCodes.blocked, { status: error.details.status });
+        if (stalled >= attempts || attempt >= attempts * 10) throw new RunnerError(failureCodes.interrupted, { attempts: attempt });
+        await delay(Math.min(retryDelayMs * stalled, LONGEST_DELAY_MS), undefined, { signal });
       }
     }
     await output.sync();

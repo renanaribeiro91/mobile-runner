@@ -382,7 +382,7 @@ test('computador novo: um clique instala tudo que falta na ordem certa, aceita o
   const done = new Set();
   const item = (id, installId, extra = {}) => done.has(installId) ? { id, status: 'ok', message: id + ' pronto.' } : { id, status: 'missing', message: id + ' ausente.', prerequisite: { code: 'X', title: id, url: 'https://example.com/' + id, instructions: [], installId }, ...extra };
   process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
-    const answers = { 'doctor.run': { prerequisites: [item('emulator', 'android-emulator'), item('sdk', 'android-sdk'), item('jdk', 'jdk', { version: '17' }), item('git', 'git'), { id: 'npm', status: 'ok', message: 'npm pronto.' }] },
+    const answers = { 'doctor.run': { prerequisites: [item('emulator', 'android-emulator'), item('sdk', 'android-sdk'), item('jdk', 'jdk', { version: '17' }), item('git', 'git'), { id: 'npm', status: 'ok', message: 'npm pronto.' }, item('android-studio', 'android-studio', { status: 'warn', optional: true })] },
       'catalog.list': [], 'settings.get': { corporateCaFile: null }, 'prerequisites.catalog': { prerequisites: [] }, 'doctor.install': { id: payload?.id, status: 'started' } };
     if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
     process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
@@ -396,16 +396,19 @@ test('computador novo: um clique instala tudo que falta na ordem certa, aceita o
   try {
     const page = await app.firstWindow();
     await page.getByRole('button', { name: /^Ajustes/ }).click();
-    await page.getByRole('button', { name: 'Instalar tudo que falta (4)' }).click();
+    await expect(page.getByText('1 de 5 prontos')).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Android Studio' }).getByText('Opcional', { exact: true })).toBeVisible();
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT.replace('.png', '-antes.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Instalar tudo que falta (5)' }).click();
     await page.getByRole('dialog', { name: 'Termos do Android SDK' }).getByRole('button', { name: 'Aceitar e instalar' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 4/ })).toBeVisible();
-    await expect(page.getByText('4 de 5 prontos')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 5/ })).toBeVisible();
+    await expect(page.getByText('5 de 6 prontos')).toBeVisible();
     await expect(page.getByRole('button', { name: /Instalar tudo que falta/ })).toHaveCount(0);
     await expect(page.getByText(/Este sistema não tem um instalador/).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver como instalar' })).toHaveAttribute('href', 'https://example.com/git');
     expect((await page.getByText('git ausente.').boundingBox()).height).toBeLessThan(40);
     const asked = (await readFile(calls, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
-    expect(asked).toEqual([{ id: 'git' }, { id: 'jdk', version: '17' }, { id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true }]);
+    expect(asked).toEqual([{ id: 'git' }, { id: 'jdk', version: '17' }, { id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true }, { id: 'android-studio', acceptLicenses: true }]);
     if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });

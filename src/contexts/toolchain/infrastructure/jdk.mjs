@@ -2,6 +2,7 @@ import { exec } from '../../../shared/process/child.mjs';
 import { access, readFile, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { androidStudioPlaces, studioJava } from './android-studio.mjs';
 import { JDK_MAJORS, javaBinary, managedJdkHome } from './toolchains.mjs';
 
 export async function javaHomeMajor(home) {
@@ -13,13 +14,14 @@ const present = file => access(file).then(() => true, () => false);
 /** Where each system, package manager and IDE keeps its JDKs: `many` holds one per folder, `one` is a JDK. */
 export function jdkPlaces({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {
   const own = ['.sdkman/candidates/java', '.jdks', '.asdf/installs/java', '.local/share/mise/installs/java'].map(folder => path.join(home, folder));
+  const studios = androidStudioPlaces({ platform, env, home }).map(place => studioJava(place, platform));
   if (platform === 'darwin') return { many: ['/Library/Java/JavaVirtualMachines', path.join(home, 'Library/Java/JavaVirtualMachines'), '/opt/homebrew/opt', '/usr/local/opt', ...own],
-    one: ['/Applications', path.join(home, 'Applications')].map(folder => path.join(folder, 'Android Studio.app/Contents/jbr')) };
+    one: studios };
   if (platform === 'win32') {
     const programs = [env.ProgramFiles ?? 'C:\\Program Files', env['ProgramFiles(x86)']].filter(Boolean);
-    return { many: [...programs.flatMap(base => ['Java', 'Eclipse Adoptium', 'Microsoft', 'Amazon Corretto', 'Zulu', 'BellSoft'].map(name => path.join(base, name))), ...own], one: [...programs, path.join(env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local'), 'Programs')].flatMap(base => [path.join(base, 'Android', 'Android Studio', 'jbr'), path.join(base, 'Android Studio', 'jbr')]) };
+    return { many: [...programs.flatMap(base => ['Java', 'Eclipse Adoptium', 'Microsoft', 'Amazon Corretto', 'Zulu', 'BellSoft'].map(name => path.join(base, name))), ...own], one: studios };
   }
-  return { many: ['/usr/lib/jvm', '/usr/java', ...own], one: ['/opt/android-studio/jbr', '/usr/local/android-studio/jbr', '/snap/android-studio/current/jbr', path.join(home, 'android-studio/jbr')] };
+  return { many: ['/usr/lib/jvm', '/usr/java', ...own], one: studios };
 }
 
 /** The JDKs already on the computer, by major: only files are read, no Java is started. A JRE (no compiler) does not build an app, so it does not count. */

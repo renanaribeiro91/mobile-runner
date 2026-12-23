@@ -56,28 +56,36 @@ export async function swapInFolder(source, destination, { move = rename, copy = 
   } finally { await rm(staged, { recursive: true, force: true }); }
 }
 
-/** Downloads, verifies and safely extracts one archive, then hands the extracted top-level folder to `place`. */
-export async function installArchive({ url, expectedHex, algorithm = 'sha256', root, entry, lock, place, options }) {
+/** Downloads and verifies one file, hands it to `use` and deletes it whatever happens. */
+export async function withDownload({ url, expectedHex, algorithm = 'sha256', root, options, maxBytes = MAX_ARCHIVE_BYTES, attempts, suffix = '.part' }, use) {
   const requestOptions = await requestContext(options);
   await ownedRoot(root);
-  const archive = await ownedPath(root, `download-${randomUUID()}.part`);
-  let extracted;
+  const archive = await ownedPath(root, `download-${randomUUID()}${suffix}`);
   try {
     try {
-      await downloadVerified(url, { destination: archive, expectedHex, algorithm, maxBytes: MAX_ARCHIVE_BYTES, requestOptions, onProgress: options.onProgress, signal: options.signal, retryDelayMs: options.retryDelayMs ?? 500,
-        failureCodes: { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' } });
+      await downloadVerified(url, { destination: archive, expectedHex, algorithm, maxBytes, attempts, requestOptions, onProgress: options.onProgress, signal: options.signal, retryDelayMs: options.retryDelayMs ?? 500,
+        failureCodes: { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', blocked: 'TOOLCHAIN_DOWNLOAD_BLOCKED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' } });
     } catch (error) { throw cancelledOr(error, options.signal); }
-    extracted = await mkdtemp(path.join(root, 'extract-'));
-    await extractArchive(archive, extracted, { allowedName: name => name === entry || name.startsWith(`${entry}/`), onProgress: options.onProgress, signal: options.signal, timeout: EXTRACT_TIMEOUT_MS });
-    const lockFile = await ownedPath(root, `${lock}.lock`);
-    const handle = await takeToolchainLock(lockFile);
-    try { await place(path.join(extracted, entry)); } finally { await releaseToolchainLock(handle, lockFile); }
+    await use(archive);
   } catch (error) {
     throw toolFailure('TOOLCHAIN_INSTALL_FAILED', error, 'Instalar ferramenta');
   } finally {
     await unlink(archive).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    if (extracted) await rm(extracted, { recursive: true, force: true });
   }
+}
+
+/** Downloads, verifies and safely extracts one archive, then hands the extracted top-level folder to `place`. */
+export async function installArchive({ entry, lock, place, maxExtractedBytes, extractTimeoutMs = EXTRACT_TIMEOUT_MS, ...download }) {
+  const { root, options } = download;
+  await withDownload(download, async archive => {
+    const extracted = await mkdtemp(path.join(root, 'extract-'));
+    try {
+      await extractArchive(archive, extracted, { allowedName: name => name === entry || name.startsWith(`${entry}/`), onProgress: options.onProgress, signal: options.signal, timeout: extractTimeoutMs, maxBytes: maxExtractedBytes });
+      const lockFile = await ownedPath(root, `${lock}.lock`);
+      const handle = await takeToolchainLock(lockFile);
+      try { await place(path.join(extracted, entry)); } finally { await releaseToolchainLock(handle, lockFile); }
+    } finally { await rm(extracted, { recursive: true, force: true }); }
+  });
 }
 
 /** `waiting` means the work continues outside the Runner (Apple's installer): not installed yet. */
