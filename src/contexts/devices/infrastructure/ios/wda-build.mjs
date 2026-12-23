@@ -3,9 +3,9 @@ import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { RELAY_VERSION, relaySource } from '../../../device-route/infrastructure/wda-relay.mjs';
 import { WDA_VERSION } from '../../../toolchain/infrastructure/install/install-webdriveragent.mjs';
 import { deviceFailure, reasonOf, runLogged } from './wda-output.mjs';
+import { AGENT_SOURCE_VERSION, agentSource } from './wda-source.mjs';
 
 /** The builds going on now, by folder. */
 const builds = new Map();
@@ -48,7 +48,7 @@ export function createWdaBuild({ root, install, xcodebuild, buildIdleMs, onBuild
 
   async function ensureBuilt(/** @type {import('./wda-agent.d.mts').DeviceTarget | undefined} */ device) {
     const { program, build } = await xcodeBuild();
-    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}-relay${RELAY_VERSION}` : `build-${build}`);
+    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}-runner${AGENT_SOURCE_VERSION}` : `build-${build}`);
     const existing = await built(derived);
     if (existing) return { program, xctestrun: existing };
     // Two sessions on two Simulators share one build: the second waits for the first.
@@ -56,8 +56,8 @@ export function createWdaBuild({ root, install, xcodebuild, buildIdleMs, onBuild
       onBuilding();
       builds.set(derived, (async () => {
         const { source: pinned } = await install({ root });
-        // A physical iPhone's agent carries the relay of the app's route to this Mac (the iPhone's `adb reverse`); a Simulator shares the Mac's network and needs none.
-        const source = device ? await relaySource(pinned) : pinned;
+        // A physical iPhone's agent carries the relay of the app's route to this Mac (the iPhone's `adb reverse`) and light frames for Wi-Fi; a Simulator shares the Mac's network and needs neither.
+        const source = device ? await agentSource(pinned) : pinned;
         await rm(derived, { recursive: true, force: true });
         await mkdir(derived, { recursive: true, mode: 0o700 });
         const common = ['-derivedDataPath', derived];

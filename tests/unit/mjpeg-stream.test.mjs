@@ -54,6 +54,21 @@ test('lê o servidor do WebDriverAgent (HTTP/1.0 multipart): tamanho em pixels p
   assert.deepEqual(events[1].data, jpeg(7));
 });
 
+test('imagem que para de chegar com a conexão aberta (o iPhone sumiu do Wi-Fi) termina em segundos, em vez de ficar congelada como ao vivo', async t => {
+  const sockets = new Set();
+  const server = net.createServer(socket => {
+    sockets.add(socket); socket.on('error', () => {});
+    socket.write('HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=--BoundaryString\r\n\r\n');
+    socket.write(Buffer.concat([Buffer.from('--BoundaryString\r\n\r\n'), jpeg(7), Buffer.from('\r\n')]));
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => { for (const socket of sockets) socket.destroy(); server.close(); });
+  const events = [];
+  await new Promise(resolve => startMjpegStream({ url: `http://127.0.0.1:${server.address().port}`, size: { width: 1, height: 1 }, silentMs: 150,
+    emit: event => { events.push(event); if (event.kind === 'end') resolve(); } }));
+  assert.deepEqual(events.map(event => event.kind), ['meta', 'image', 'end']);
+  assert.equal(events[2].reason, 'DEVICE_UNREACHABLE');
+});
+
 test('sem servidor, o fim diz que o controle do iPhone não respondeu; parar antes não avisa nada', async () => {
   const events = [];
   await new Promise(resolve => startMjpegStream({ url: 'http://127.0.0.1:1', size: { width: 1, height: 1 }, emit: event => { events.push(event); if (event.kind === 'end') resolve(); } }));

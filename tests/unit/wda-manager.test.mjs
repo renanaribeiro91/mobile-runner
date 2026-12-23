@@ -44,10 +44,12 @@ if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}
   const xcrunLog = path.join(root, 'xcrun.log');
   await writeFile(path.join(bin, 'xcrun'), `#!/bin/sh\necho "$@ alive=$(kill -0 $(cat ${JSON.stringify(pidFile)} 2>/dev/null) 2>/dev/null && echo yes || echo no)" >> ${JSON.stringify(xcrunLog)}\n`); await chmod(path.join(bin, 'xcrun'), 0o755);
   const source = path.join(root, 'wda-source');
-  // The pinned WDA's FBWebServer.m, reduced to the two places where the Runner inserts the relay of a physical iPhone's route.
+  // The pinned WDA's FBWebServer.m, and FBImageProcessor.m, reduced to the places the Runner patches for a physical iPhone.
   const install = async () => {
     await mkdir(path.join(source, 'WebDriverAgentLib', 'Routing'), { recursive: true });
     await writeFile(path.join(source, 'WebDriverAgentLib', 'Routing', 'FBWebServer.m'), '@implementation FBWebServer\n- (void)startServing\n{\n  [self initScreenshotsBroadcaster];\n}\n@end\n');
+    await mkdir(path.join(source, 'WebDriverAgentLib', 'Utilities'), { recursive: true });
+    await writeFile(path.join(source, 'WebDriverAgentLib', 'Utilities', 'FBImageProcessor.m'), 'CGFloat recompressionQuality = MAX(0.9, 0.5);\n');
     return { source };
   };
   const make = (extra = {}) => createWdaManager({ udid: 'UDID-1', root: path.join(root, 'wda'), install, xcodebuild: path.join(bin, 'xcodebuild'), xcrun: path.join(bin, 'xcrun'), launchTimeoutMs: 60000, ...extra });
@@ -391,7 +393,7 @@ test('iPhone de verdade: compila assinado com o time e o id próprio, em cache p
   const manager = tc.make({ device: phone(closed) }); t.after(() => manager.stop());
   const client = await manager.ready();
   const [build] = await tc.builds();
-  assert.match(build, new RegExp(`-destination id=00008101-001650DC0E00801E -derivedDataPath ${tc.root}/wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E-relay1 -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123456 PRODUCT_BUNDLE_IDENTIFIER=dev.mobilerunner.wda.team123456 GCC_TREAT_WARNINGS_AS_ERRORS=0`));
+  assert.match(build, new RegExp(`-destination id=00008101-001650DC0E00801E -derivedDataPath ${tc.root}/wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E-runner2 -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=TEAM123456 PRODUCT_BUNDLE_IDENTIFIER=dev.mobilerunner.wda.team123456 GCC_TREAT_WARNINGS_AS_ERRORS=0`));
   assert.doesNotMatch(build, /CODE_SIGNING_ALLOWED=NO/);
   const launch = (await read(tc.log)).split('\n').find(line => line.startsWith('test-without-building'));
   assert.match(launch, /-destination id=00008101-001650DC0E00801E$/);
@@ -448,6 +450,26 @@ test('iPhone fora do usbmux (só pela rede): o agente abre mas o Runner não o a
   assert.ok(Date.now() - started < 10000);
   const pid = Number(await read(tc.pidFile));
   assert.ok(await until(() => !alive(pid)), 'o agente foi derrubado');
+});
+
+test('quem só espelha tira da frente o app do agente, e nunca um app que a pessoa abriu; numa sessão ele não aperta nada', async t => {
+  for (const [aside, top, pressed] of [[true, 'dev.mobilerunner.wda.team123456.xctrunner', ['home']], [true, 'br.com.loja', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', []]]) {
+    const tc = await toolchain(t), buttons = [];
+    const manager = tc.make({ aside, device: phone(), clientOf: () => ({ status: async () => ({ ready: true }), settings: async () => {}, appOnTop: async () => top, pressButton: async name => { buttons.push(name); }, close: async () => {} }) });
+    await manager.ready();
+    assert.deepEqual(buttons, pressed);
+    await manager.stop({ keep: false });
+  }
+});
+
+test('o iPhone que sumiu e voltou abre no pedido seguinte, sem repetir a falha guardada', async t => {
+  const tc = await toolchain(t);
+  let away = true;
+  const manager = tc.make({ retryAfterMs: 60000, device: { ...phone(), forward: async () => ({ port: away ? 1 : 8100, failure: () => away && existsSync(tc.pidFile) ? new Error('DEVICE_NOT_CONNECTED') : undefined, close: async () => {} }) } });
+  await assert.rejects(manager.ready(), { code: 'IOS_DEVICE_USB_REQUIRED' });
+  away = false;
+  assert.ok(await manager.ready());
+  await manager.stop({ keep: false });
 });
 
 test('VPN que leva o endereço do iPhone para fora da rede local: a falha diz isso e o que fazer; sem VPN, fala da rede Wi-Fi', async t => {
