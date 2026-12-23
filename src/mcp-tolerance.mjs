@@ -19,6 +19,7 @@ const ENUM_WORDS = {
   web: ['navegador', 'browser', 'chrome', 'safari', 'firefox', 'site', 'pagina'], android: ['emuladorandroid', 'androidemulator', 'celularandroid'], ios: ['iphone', 'ipad', 'simulador', 'simulator', 'apple', 'iosdevice', 'iphonefisico'],
   local: ['codigo', 'pasta', 'meucodigo', 'proprio'], published: ['publicado', 'publica', 'endereco', 'producao'], tap: ['click', 'clique', 'clicar', 'toque', 'tocar', 'press'], type: ['digitar', 'digite', 'escrever', 'escreva', 'input'], scroll: ['rolar', 'role', 'descer', 'subir'],
   swipe: ['deslizar', 'arrastar'], long_press: ['longpress', 'segurar', 'toquelongo'], clear: ['limpar', 'apagar'], navigate: ['abrir', 'ir', 'goto', 'open'], text: ['texto'], json: ['objeto'],
+  http: ['network', 'rede', 'requisicoes', 'requests', 'fetch', 'xhr'], console: ['log', 'logs', 'browser'], build: ['compilacao', 'compilar'], activity: ['agente', 'atividade'], runner: ['sessao'],
 };
 /** The tools that read `say` themselves; every other tool takes what its fields lack from the words in `hear`. */
 export const NATIVE_SAY = new Set(['runner_ask', 'session_run', 'session_logs', 'inspector_storage', 'inspector_sources', 'device_environment']);

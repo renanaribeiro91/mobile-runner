@@ -8728,10 +8728,14 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Lista as sessões com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) e a pasta do projeto (folder) para usar Playwright ou Appium.",
+   "description": "Lista as sessões em execução (all: true traz também as que terminaram) com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) e a pasta do projeto (folder) para usar Playwright ou Appium. links diz, por projeto ligado, se o app usa o código local ou o publicado, com branch e commit.",
    "inputSchema": {
     "type": "object",
     "properties": {
+     "all": {
+      "type": "boolean",
+      "description": "Inclui as sessões que terminaram."
+     },
      "say": {
       "type": "string",
       "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."

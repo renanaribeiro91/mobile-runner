@@ -104,7 +104,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `mirror.phones` | Sem campos. Devolve `limit` e `phones`: `id`, `platform`, `name`, `connection` (usb ou wifi), `ready` e, se não estiver pronto, `missing` com o que falta. |
 | `task.done` | A janela responde um pedido do evento “window.task”: `id`, `ok` e `result`, ou `code` e `reason` na falha. |
 | `device.act` | `sessionId`, `action`; e os campos de cada gesto: `ref`, `at`, `obs`, `text`, `direction`, `amount`, `to`, `key`, `url`, `durationMs`, `until`, `maxScrolls`, `confirm` e `check`. |
-| `device.capabilities` | `sessionId`; e `open`, `retry` e `window`. Só `window: true` calcula `window` (adb e leitura de processos): o aviso de controle não pede. |
+| `device.capabilities` | `sessionId`; e `open`, `retry` e `window`. Só `window: true` calcula `window` (adb e leitura de processos): o aviso de controle não pede. Pedido pelo agente com o controle pronto, traz também `battery` do celular (`level`, `charging` e `warning`). |
 | `device.touch` | `sessionId`, `phase` (down, move, up ou cancel), `x`, `y`. |
 | `device.approve` | `id`, `allow`; e `sessionId`. |
 | `inspector.pick` | `sessionId`, `action` (hover, select ou stop); e `x` e `y`. |

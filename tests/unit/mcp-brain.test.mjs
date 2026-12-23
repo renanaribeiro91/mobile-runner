@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { slotsOf } from '../../src/contexts/sessions/domain/intents.mjs';
 import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import { handleMessage, serveMcp, tools } from '../../src/mcp.mjs';
@@ -529,4 +530,9 @@ test('no espelhamento, capturar e gravar nunca viram tirar o celular da tela', (
   for (const [said, action] of [['espelha o iphone', 'show'], ['tira um print do espelhamento', 'capture'], ['encerra a gravação do espelhamento', 'record_stop'], ['para de gravar o espelhamento', 'record_stop'],
     ['para a gravação do espelhamento', 'record_stop'], ['grava o espelhamento para o ticket', 'record_start'], ['começa a gravar o espelhamento', 'record_start'], ['tira o android do espelhamento', 'hide'],
     ['para o espelhamento', 'hide'], ['fecha o espelhamento', 'hide'], ['espelha o android para a reunião', 'show'], ['quais celulares dá para espelhar', 'list']]) assert.equal(hear('phone_mirror', said).fields.action, action, said);
+});
+
+test('pergunta sobre branches não vira nome de branch; branch dita continua entendida', () => {
+  for (const said of ['quais branches tem na loja', 'qual branch está na pasta da loja', 'show branches of store', 'lista a branch atual']) assert.equal(slotsOf(said).ref, undefined, said);
+  for (const [said, ref] of [['branch develop da loja', 'develop'], ['as opções da branch feature/login', 'feature/login']]) assert.equal(slotsOf(said).ref, ref, said);
 });

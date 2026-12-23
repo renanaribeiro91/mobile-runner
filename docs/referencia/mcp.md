@@ -80,15 +80,15 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | Ferramenta | Para que serve |
 | --- | --- |
 | `runner_ask` | Entrada única: o pedido nas palavras da pessoa vai para a ferramenta certa; faltando algo, responde com a pergunta e as opções reais. |
-| `session_run` | Roda um app pelas palavras da pessoa: acha projeto e ligados, instala o que falta, inicia e espera o app. |
+| `session_run` | Roda um app pelas palavras da pessoa: acha projeto e ligados, instala o que falta, inicia, espera o app e, com o controle já ligado, devolve a primeira tela lida (nunca liga o controle para isso). |
 | `session_plan` | Mostra as pendências e devolve o `planDigest` que o início exige. |
 | `session_start` | Inicia a sessão com o `planDigest`. |
 | `session_stop` | Para a sessão e limpa a cópia de trabalho. Desliga o emulador ou simulador que o Runner ligou para ela, se nenhuma outra sessão o usa; aparelho que já estava ligado e aparelho físico ficam como estavam. |
 | `session_verify` | Confere se os processos de uma sessão que não confirmou a parada já terminaram. |
 | `session_link` | Troca, numa sessão que roda, a ligação com um projeto entre `local` (o código dele) e `published` (o endereço publicado): só o servidor do app reinicia, na mesma sessão. Acha o projeto pelas palavras da pessoa ("usa o publicado do pagamentos"). A sessão do projeto ligado continua rodando. |
 | `session_rerun` | Roda de novo uma sessão encerrada, com as mesmas escolhas. Com uma sessão igual já em andamento, devolve ela (`existing: true`, com uma nota), como `session_run`. |
-| `sessions_list` | Lista as sessões, com pasta do projeto (`folder`), tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
-| `session_summary` | Resume a sessão: estado, contagens, pasta do projeto, erros do console e requisições com falha. |
+| `sessions_list` | Lista as sessões em execução (`all: true` inclui as que terminaram; sem ele, a resposta diz quantas ficaram de fora), com `links` (por projeto ligado, `source` `código local` ou `publicado`, com branch e commit), com pasta do projeto (`folder`), tipo (`kind`: Desenvolver, Testar uma branch; a mesma função da lista e do detalhe), estado, versão, porta, aparelho e Live Reload. |
+| `session_summary` | Resume a sessão: estado, de onde vem cada parte do código (branch, commit e arquivos alterados da pasta, projetos ligados e o que vem do endereço publicado), contagens, pasta do projeto, erros do console e requisições com falha. |
 | `session_logs` | Lê os logs com filtros e continua de onde parou. A resposta tem até 20 mil caracteres: linha enorme vem cortada, com o id que a traz inteira, e o que não coube vem dito. A pilha vem com arquivo:linha do código do app quando o servidor da sessão serve o source map (`file.js.map` ou o endereço que o script anuncia); sem ele, uma linha avisa e as posições são do arquivo servido. |
 | `session_request` | Abre uma requisição da sessão (navegador, Android ou iPhone) por inteiro, com a pilha de quem a chamou (iniciador) quando o aparelho informa. |
 | `session_screenshot` | Devolve a última captura da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle do aparelho. |
@@ -113,7 +113,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `device_start_over` | Começa o app da sessão do zero no aparelho (Android, Simulador e iPhone): sai do aparelho com os dados, o build da sessão é instalado de novo e abre. Apaga dados: pede o sim da pessoa na janela (`confirm`). |
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
 | `phone_mirror` | Espelha celulares de verdade lado a lado, sem projeto nem sessão: lista, mostra, tira, captura e grava todos num arquivo só. |
-| `device_capabilities` | Diz o que o agente pode fazer no aparelho e o que está limitado, com o motivo. |
+| `device_capabilities` | Diz o que o agente pode fazer no aparelho e o que está limitado, com o motivo, e a bateria do celular (`battery`: `level`, `charging` e, abaixo de 30% fora do carregador, `warning`). |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. Sem `maxNodes`, listas com mais de 20 itens parecidos vêm resumidas; com ele, vêm inteiras até o número pedido. Só o que se toca traz a posição. |
 | `device_act` | Toca, digita, rola, desliza e abre endereços. Com `target`, `near` e `inside` escolhem entre elementos de mesmo nome. A resposta traz o que entrou e saiu da tela, o título, o diálogo aberto e, no toque por ponto, o que havia nele; com `expect`, diz se o texto esperado apareceu. "A tela não mudou" só é dito depois de uma segunda olhada. No iPhone, digitar confere se o campo mudou e tenta de novo uma vez antes de responder `TYPE_NO_EFFECT`. Com uma notificação sobre o topo do app, no Android e no iPhone, o toque ali primeiro a recolhe para a central de notificações, sem abri-la. Rolar nunca aciona os gestos das bordas da tela. |
 | `device_flow` | Faz até 20 passos numa chamada (ações de `device_act` ou esperas) e para no primeiro que não der certo, com o motivo, o tempo de cada passo e a tela final. Não apaga dados. |

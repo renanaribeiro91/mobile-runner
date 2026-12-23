@@ -58,6 +58,7 @@ Pedido: "Roda a loja no navegador e abre o carrinho."
 Pedido: "O total do carrinho não atualiza, investiga."
 
 > - **Causa:** o app envia a quantidade como texto (`"2"`), o servidor só aceita número e recusa a conta. A tela fica com o total antigo.
+> - **Tipo:** defeito.
 > - **Onde no código:** `src/app/carrinho/carrinho.service.ts:48`.
 > - **Como reproduzir:** 1. Abrir o carrinho com 1 item. 2. Tocar em Aumentar quantidade.
 > - **Prova:** sessão `3f2a9c1e`, requisição `0mxqh2k9a-3c` (`POST 500 /carrinho/total`) e captura das 14:02.

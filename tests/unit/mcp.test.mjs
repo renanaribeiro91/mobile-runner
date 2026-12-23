@@ -73,8 +73,8 @@ test('ferramenta desconhecida e sessions_list', async () => {
   assert.deepEqual(JSON.parse(listed.result.content[0].text), [{ id: sessions[0].id, project: 'fed', environment: 'dev', platform: 'web', state: 'RUNNING', kind: 'Desenvolver', url: 'http://localhost:4200', port: 4200, remoteUrl: sessions[0].remoteUrl }]);
   const rich = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => [{ ...sessions[0], variant: 'a', commit: { branch: 'develop' }, commitSha: 'abc', artifact: { name: 'app.apk', appId: 'br.app' }, links: [{ repositoryId: 'x', sessionId: 'y' }], createdAt: '2026-12-03T10:00:00Z' }], '');
   assert.deepEqual(JSON.parse(rich.result.content[0].text)[0], { id: sessions[0].id, project: 'fed', environment: 'dev', platform: 'web', variant: 'a', state: 'RUNNING', kind: 'Desenvolver', branch: 'develop', code: 'develop · local · abc', commit: 'abc', url: 'http://localhost:4200', port: 4200,
-    remoteUrl: sessions[0].remoteUrl, artifact: { name: 'app.apk', appId: 'br.app' }, links: [{ repositoryId: 'x', sessionId: 'y' }], startedAt: '2026-12-03T10:00:00Z' });
-  const views = async extra => JSON.parse((await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => [{ ...sessions[0], ...extra }], '')).result.content[0].text)[0];
+    remoteUrl: sessions[0].remoteUrl, artifact: { name: 'app.apk', appId: 'br.app' }, links: [{ project: 'x', source: 'código local', session: 'y' }], startedAt: '2026-12-03T10:00:00Z' });
+  const views = async extra => JSON.parse((await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: { all: true } }), async () => [{ ...sessions[0], ...extra }], '')).result.content[0].text)[0];
   const branch = await views({ sourceMode: 'ref', ref: 'develop', commit: { branch: 'develop' }, appVersion: '1.4.2' });
   assert.deepEqual([branch.code, branch.version], ['develop · v1.4.2', 'v1.4.2']);
   const local = await views({ sourceMode: 'local', commit: { branch: 'develop' }, appVersion: '1.4.2' });
@@ -702,7 +702,7 @@ test('Live Reload: a janela e o agente leem o mesmo estado da sessão, com o mot
     const summary = (await call('session_summary', { session: SESSION }, { 'session.list': [{ id: SESSION, state: 'RUNNING', liveReload }], 'logs.summary': { total: 0, byChannel: {}, bySeverity: {}, navigations: { count: 0, last: null }, consoleErrors: [], failedRequests: [], lastId: null } })).text;
     assert.match(summary, new RegExp(`Live Reload: ${liveReload.state}`));
   }
-  assert.equal(JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'STOPPED' }] })).text)[0].liveReload, undefined, 'sessão que terminou não diz nada');
+  assert.equal(JSON.parse((await call('sessions_list', { all: true }, { 'session.list': [{ id: SESSION, state: 'STOPPED' }] })).text)[0].liveReload, undefined, 'sessão que terminou não diz nada');
 });
 
 test('o app parado no aparelho: a janela e o agente leem o mesmo aviso, e o agente sabe qual op chama', async () => {
@@ -712,7 +712,7 @@ test('o app parado no aparelho: a janela e o agente leem o mesmo aviso, e o agen
   assert.deepEqual([stopped.status, stopped.action, stopped.message], ['PAGE_STOPPED', 'device_app relaunch', errorMessages.APP_PAGE_STOPPED]);
   assert.equal((await read('CLOSED')).action, 'device_app launch');
   assert.equal((await read('DEVICE_LOST')).action, undefined);
-  assert.equal(JSON.parse((await call('sessions_list', {}, { 'session.list': [{ id: SESSION, state: 'STOPPED', appStatus: 'PAGE_STOPPED' }] })).text)[0].app, undefined);
+  assert.equal(JSON.parse((await call('sessions_list', { all: true }, { 'session.list': [{ id: SESSION, state: 'STOPPED', appStatus: 'PAGE_STOPPED' }] })).text)[0].app, undefined);
 });
 
 test('device_capabilities diz o estado do controle com o motivo e deixa tentar de novo pelo mesmo canal da janela', async () => {
@@ -814,4 +814,27 @@ test('session_logs mostra a pilha como o DevTools: só a origem nas linhas comun
   assert.match(error, /em logger[\s\S]*em runTask/);
   const full = await call('session_logs', { session: SESSION, detail: true }, { 'logs.query': logged });
   assert.equal(full.text.match(/runTask/g).length, 2);
+});
+
+test('sessions_list traz só as que rodam e diz quantas terminaram; links dizem se o código é local ou publicado', async () => {
+  const LINKED = '33333333-3333-4333-8333-333333333333';
+  const sessions = [{ id: SESSION, state: 'RUNNING', repositoryId: 'loja', links: [{ repositoryId: 'pagamentos', sessionId: LINKED }, { repositoryId: 'entregas', source: 'published', fallbackReason: 'a porta não respondeu' }] },
+    { id: LINKED, state: 'RUNNING', repositoryId: 'pagamentos', commit: { branch: 'feature/pix', short: 'abc1234' } }, { id: 'velha', state: 'STOPPED' }];
+  const listed = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: {} }), async () => sessions, '');
+  const [first, ...rest] = JSON.parse(listed.result.content[0].text);
+  assert.equal(rest.length, 1);
+  assert.match(listed.result.content[1].text, /^1 sessão terminou/);
+  assert.equal(first.links[0].source, 'código local');
+  assert.match(first.links[0].code, /feature\/pix/);
+  assert.deepEqual(first.links[1], { project: 'entregas', source: 'publicado', reason: 'a porta não respondeu' });
+  const all = await handleMessage(rpc('tools/call', { name: 'sessions_list', arguments: { all: true } }), async () => sessions, '');
+  assert.equal(JSON.parse(all.result.content[0].text).length, 3);
+});
+
+test('session_summary diz de onde vem cada parte do código e quantos arquivos foram alterados', async () => {
+  const session = { id: SESSION, state: 'RUNNING', repositoryId: 'loja', sourceMode: 'local', commit: { branch: 'develop', short: 'aaa1111' }, links: [{ repositoryId: 'entregas', source: 'published' }] };
+  const { text } = await call('session_summary', { session: SESSION }, { 'session.list': [session], 'logs.summary': { total: 0, byChannel: {}, bySeverity: {}, consoleErrors: [], failedRequests: [], navigations: { count: 0 } }, 'git.branches': { changes: 2 }, 'session.options': { contract: { requires: ['entregas', 'cupons'] } } });
+  assert.match(text, /Código: .*develop.* · 2 arquivos alterados na pasta/);
+  assert.match(text, /Ligado entregas: publicado/);
+  assert.match(text, /1 de 2 projetos que o app usa vêm do endereço publicado/);
 });

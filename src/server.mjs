@@ -32,6 +32,8 @@ import { filterLogs, isFiltered, summarizeLogs } from './contexts/observation/ap
 import { dataDir } from './shared/files/paths.mjs';
 import { createSessionCoordinator, STOPPED_BY_YOU } from './contexts/sessions/application/start-session.mjs';
 import { childRegistry } from './shared/process/child-registry.mjs';
+import { createBatteryNotice } from './contexts/devices/application/battery-notice.mjs';
+import { androidBattery, iosBattery } from './contexts/devices/domain/battery.mjs';
 import { runFlow } from './contexts/devices/application/device-flow.mjs';
 import { navigatePage, readPage } from './contexts/devices/application/page-navigation.mjs';
 import { currentLocation } from './contexts/devices/application/device-location.mjs';
@@ -554,7 +556,16 @@ const estimateCache = groups => {
   result.catch(() => estimates.delete(key));
   return result;
 };
+const battery = createBatteryNotice({ tell: (sessionId, text) => void noticeInSession(sessionId, 'DEVICE_BATTERY_LOW', text), read: async sessionId => {
+  const { platform, device } = coordinator.get(sessionId) ?? {};
+  if (platform === 'android' && device?.id && !device.id.startsWith('emulator-')) return androidBattery(String(await adbRunner(device.id)(['shell', 'dumpsys', 'battery'])));
+  // Only an agent already open is asked: the battery is never a reason to open it on the phone.
+  if (platform === 'ios' && isPhysicalIos(device?.id) && (tunnels.has(sessionId) || engaged.has(sessionId))) return iosBattery(await (await sessionWda.get(sessionId)?.wda.ready())?.battery());
+  return undefined;
+} });
 const emitSession = payload => {
+  if (CONTROL_STATES.has(payload?.state)) void battery.check(payload.id);
+  else if (payload?.state) battery.forget(payload.id);
   estimates.clear();
   if (payload?.state === 'STOPPED') void cleanAutomatically();
   if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void releasePrepared(payload.id)?.catch(() => {}); sessionWda.delete(payload.id); tunnels.delete(payload.id); engaged.delete(payload.id); agentChoice.delete(payload.id); mirrors.delete(payload.id); origins.delete(payload.id); }
@@ -863,6 +874,8 @@ async function handleRequest(channel, payload, by = 'person') {
       // Whether the device is shown outside the Runner now (and what the window can do about it) costs adb and process reads: only a caller that asks for `window` pays for it.
       const window = payload.window ? await coordinator.deviceWindow(payload.sessionId).catch(() => undefined) : undefined;
       if (window) result = { ...result, window };
+      const charge = payload.window && by === 'agent' && result.state === 'ready' ? await battery.of(payload.sessionId) : undefined;
+      if (charge) result = { ...result, battery: charge };
     }
     else if (channel === 'device.agentControl') {
       assertControllable(payload.sessionId);

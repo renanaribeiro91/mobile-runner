@@ -173,7 +173,7 @@ test('com session só espera, sem resolver nem planejar', async () => {
   const fake = runner({ 'session.list': () => [polls++ ? ready : { id: 's1', state: 'STARTING', platform: 'web' }] });
   const out = await run({ project: 'loja', session: 's1' }, fake);
   assert.match(out, /Sessão s1: pronta/);
-  assert.deepEqual([...new Set(fake.channels())], ['session.list']);
+  assert.deepEqual([...new Set(fake.channels())], ['session.list', 'device.capabilities']);
 });
 
 test('sessão que falhou devolve a causa; app aberto ou servidor de pé é pronto; só compilado diz que faltou o aparelho', async () => {
@@ -344,4 +344,14 @@ test('palavra comum parecida com branch não vira testar branch e o aparelho rea
   const out = await runSession({ say: 'testa a tela em branco da loja no android', platform: 'android' }, fake.call, { buildIntent: intent => intent, pollMs: 5 });
   assert.match(out, /^Iniciou Desenvolver \(Live Reload\) · Loja Móvel · Pixel 8\n/);
   assert.equal(fake.calls.find(([channel]) => channel === 'git.branches'), undefined);
+});
+
+test('pronta traz a primeira tela lida; tela ainda vazia é esperada; controle desligado nunca é ligado para isso', async () => {
+  let reads = 0;
+  const seen = runner({ 'device.capabilities': () => ({ state: 'ready' }), 'device.observe': () => ({ nodes: reads++ ? [{ ref: 'n1' }] : [], text: '[n1] botão "Entrar"' }) });
+  assert.match(await run({ project: 'loja movel', environment: 'dev' }, seen), /pronta em http:\/\/localhost:4200\. Primeira tela \(não precisa ler de novo\):\n\[n1\] botão "Entrar"/);
+  assert.equal(reads, 2);
+  const off = runner({ 'device.capabilities': () => ({ state: 'off' }) });
+  assert.match(await run({ project: 'loja movel', environment: 'dev' }, off), /pronta em .* Use device_observe/);
+  assert.ok(!off.channels().includes('device.observe'));
 });

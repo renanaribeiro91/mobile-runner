@@ -61,6 +61,7 @@ const agentMessages = {
   ARGUMENT_INVALID: 'Argumentos inválidos para a ferramenta. Confira os campos e os formatos.',
   INSPECTOR_UNAVAILABLE: 'O inspetor não lê esta página neste aparelho (veja o motivo): repetir não muda nada. As outras ferramentas do inspetor continuam valendo.',
   INSPECTOR_FAILED: 'A página do app não respondeu ao inspetor. Chame a ferramenta de novo; se repetir, abra o app de novo.',
+  WDA_UNAVAILABLE: 'O controle do iPhone não respondeu (veja o motivo). Se ele ainda está abrindo, espere uns segundos e repita a ação. Se não, chame device_capabilities com retry: true, que recomeça o controle; se voltar a falhar, peça à pessoa para desbloquear o iPhone e ligar o cabo.',
   VIEW_UNAVAILABLE: 'Este aparelho não mostra a tela sem uma sessão (veja o motivo em devices_list, campo view). Rode uma sessão nele para ver a tela.',
 };
 
@@ -255,10 +256,10 @@ function appText(session, url) {
   return url ? `ainda abrindo em ${url}` : 'ainda abrindo';
 }
 /** @param {any} session @param {any} summary */
-function summaryText(session, summary) {
+function summaryText(session, summary, code) {
   const url = session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined);
   const { phase, navigations } = summary;
-  return [`Sessão ${session.id}: ${session.state}${session.reason ? ` (${session.reason}${session.reasonDetail ? `: ${session.reasonDetail}` : ''})` : ''}`, codeView(session).code ? `Código: ${codeView(session).code}` : '', phase ? `Etapa: ${phase.message}` : '',
+  return [`Sessão ${session.id}: ${session.state}${session.reason ? ` (${session.reason}${session.reasonDetail ? `: ${session.reasonDetail}` : ''})` : ''}`, ...code, phase ? `Etapa: ${phase.message}` : '',
     session.liveReload ? `Live Reload: ${session.liveReload.state}${session.liveReload.code ? ` (${errorMessages[session.liveReload.code] ?? session.liveReload.code})` : ''}` : '',
     `App: ${appText(session, url)}`,
     session.sourcePath ? `Pasta do projeto: ${session.sourcePath}` : '', `Eventos no período: ${summary.total}${summary.from ? ` (de ${summary.from.slice(11, 19)} a ${summary.to.slice(11, 19)})` : ''}`, `Por origem: ${JSON.stringify(summary.byChannel)}`, `Por nível: ${JSON.stringify(summary.bySeverity)}`,
@@ -266,6 +267,17 @@ function summaryText(session, summary) {
     '', 'Últimos erros do console:', ...(summary.consoleErrors.length ? [...summary.consoleErrors.map((/** @type {any} */ event) => logLine(event)), unmappedNote(summary.consoleErrors).trim()].filter(Boolean) : ['(nenhum)']),
     '', 'Requisições com erro (status 400 ou mais, ou que falharam):', ...(summary.failedRequests.length ? summary.failedRequests.map((/** @type {any} */ event) => logLine(event)) : ['(nenhuma)']),
     ...(summary.lastId ? ['', `Último id: ${summary.lastId} (use em since para ler só o que vier depois)`] : [])].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+}
+
+/** Which code each part of the running app comes from: the app itself, each linked project and what the app still takes from the published address. A folder with changes of its own says how many. @param {any} session @param {any[]} sessions @param {(channel: string, payload: object) => Promise<any>} call */
+async function codeLines(session, sessions, call) {
+  const live = isLive(session), local = session.sourceMode !== 'ref';
+  const changesOf = async (/** @type {string} */ id) => { const count = (await call('git.branches', { repositoryId: id }).catch(() => null))?.changes; return count ? ` · ${count} ${count === 1 ? 'arquivo alterado' : 'arquivos alterados'} na pasta` : ''; };
+  const links = linksView(session, sessions) ?? [];
+  const [own, options, ...linked] = await Promise.all([live && local ? changesOf(session.repositoryId) : '', live ? call('session.options', { repositoryId: session.repositoryId, ...(local ? { sourceMode: 'local' } : { sourceMode: 'ref', ref: session.ref }) }).catch(() => null) : null,
+    ...links.map(async (/** @type {any} */ link) => `Ligado ${link.project}: ${link.source}${link.code ? ` · ${link.code}` : ''}${live && link.session && sessions.find(item => item.id === link.session)?.sourceMode !== 'ref' ? await changesOf(link.project) : ''}${link.reason ? ` (${link.reason})` : ''}`)]);
+  const code = codeView(session).code, asked = options?.contract?.requires?.length ?? 0;
+  return [code ? `Código: ${code}${own}` : '', ...linked, asked > links.length ? `${asked - links.length} de ${asked} projetos que o app usa vêm do endereço publicado, não do código desta máquina.` : ''].filter(Boolean);
 }
 
 const installView = (/** @type {any} */ operation) => compact({ id: operation.id, state: operation.state, device: operation.device?.name, platform: operation.platform, source: operation.source, error: operation.error,
@@ -279,14 +291,18 @@ const appView = session => {
 };
 /** The code a session runs, in the one format every screen uses; the same for `sessions_list` and `session_summary`. @param {any} session */
 const codeView = session => ({ version: session.appVersion ? `v${session.appVersion}` : undefined, code: sessionCode(session) || undefined });
-const sessionView = (/** @type {any} */ session) => compact({ id: session.id, project: session.repositoryId, environment: session.stage, platform: session.platform, variant: session.variant, state: session.state, kind: kindLabel(session),
+/** Each linked project of a session: its own code (with branch and commit, from the session that serves it) or the published address. @param {any} session @param {any[]} sessions */
+const linksView = (session, sessions) => session.links?.map((/** @type {any} */ link) => compact({ project: link.repositoryId, source: link.source === 'published' ? 'publicado' : 'código local', session: link.source === 'published' ? undefined : link.sessionId,
+  code: link.source === 'published' ? undefined : sessionCode(sessions.find(item => item.id === link.sessionId) ?? {}) || undefined, reason: link.fallbackReason }));
+/** @param {any} session @param {any[]} [sessions] */
+const sessionView = (session, sessions = []) => compact({ id: session.id, project: session.repositoryId, environment: session.stage, platform: session.platform, variant: session.variant, state: session.state, kind: kindLabel(session),
   reason: session.reason, branch: session.commit?.branch, ...codeView(session), commit: session.commitSha, url: session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined), port: session.port, remoteUrl: session.remoteUrl,
-  folder: session.sourcePath, device: session.device, deviceId: session.deviceId, artifact: session.artifact, links: session.links, liveReload: liveReloadView(session.liveReload), app: appView(session), startedAt: session.createdAt });
+  folder: session.sourcePath, device: session.device, deviceId: session.deviceId, artifact: session.artifact, links: linksView(session, sessions), liveReload: liveReloadView(session.liveReload), app: appView(session), startedAt: session.createdAt });
 
 const opLine = (/** @type {string} */ op, /** @type {any} */ info) => info.via ? `${op}: ${info.via}${info.degraded ? ` (limitado: ${info.reason})` : ''}` : `${op}: indisponível (${info.reason})`;
 /** @param {any} report */
 const capabilitiesText = report => [`Plataforma ${report.platform} · estado ${report.state}${report.mode ? ` · modo ${report.mode}${report.modeReason ? ` (agente do iPhone indisponível: ${report.modeReason})` : ''}` : ''}`,
-  ...(report.code ? [`Controle: ${errorMessages[report.code] ?? report.code}${report.reason ? ` Motivo: ${report.reason}.` : ''}${report.action ? ' Chame device_capabilities com retry para tentar de novo.' : ''}`] : []), ...Object.entries(report.ops).map(([op, info]) => opLine(op, info)),
+  ...(report.battery ? [`Bateria: ${report.battery.level}%${report.battery.charging ? ', carregando' : ''}.${report.battery.warning ? ` ${report.battery.warning}` : ''}`] : []), ...(report.code ? [`Controle: ${errorMessages[report.code] ?? report.code}${report.reason ? ` Motivo: ${report.reason}.` : ''}${report.action ? ' Chame device_capabilities com retry para tentar de novo.' : ''}`] : []), ...Object.entries(report.ops).map(([op, info]) => opLine(op, info)),
   ...(report.operations ? ['Mudanças no aparelho (device_app, device_environment):', ...Object.entries(report.operations).map(([op, info]) => opLine(op, info))] : [])].join('\n');
 /** @param {any} done */
 const operationText = done => `${done.resumo}.${done.resultado === undefined ? '' : ` ${JSON.stringify(done.resultado)}`}${done.limite ? ` Limite: ${done.limite}` : ''}`;
@@ -444,9 +460,15 @@ const definitions = [
   { name: 'session_start', annotations: hints('Iniciar sessão', false, false, false), description: 'Inicia a sessão que session_plan liberou: leve project, environment e platform iguais aos do plano e o planDigest que ele devolveu. Para rodar de uma vez, do pedido da pessoa até o app pronto, prefira session_run.',
     inputSchema: { type: 'object', properties: { ...intent, planDigest: string('planDigest devolvido por session_plan.') }, required: ['project', 'environment', 'platform', 'planDigest'], additionalProperties: false },
     async run(args, call) { return text(await call('session.start', { intent: buildIntent(args), planDigest: args.planDigest })); } },
-  { name: 'sessions_list', annotations: hints('Sessões', true), description: 'Lista as sessões com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) e a pasta do projeto (folder) para usar Playwright ou Appium.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    async run(_args, call) { return text((await call('session.list', {})).map(sessionView)); } },
+  { name: 'sessions_list', annotations: hints('Sessões', true), description: 'Lista as sessões em execução (all: true traz também as que terminaram) com estado e dados de conexão (url, remoteUrl, device, deviceId, platform) e a pasta do projeto (folder) para usar Playwright ou Appium. links diz, por projeto ligado, se o app usa o código local ou o publicado, com branch e commit.',
+    inputSchema: { type: 'object', properties: { all: { type: 'boolean', description: 'Inclui as sessões que terminaram.' } }, additionalProperties: false },
+    async run(args, call) {
+      const sessions = /** @type {any[]} */ (await call('session.list', {}));
+      const shown = args.all ? sessions : sessions.filter(isLive);
+      const ended = sessions.length - shown.length;
+      const listed = text(shown.map(session => sessionView(session, sessions)));
+      return ended ? { ...listed, content: [...listed.content, { type: 'text', text: `${ended} ${ended === 1 ? 'sessão terminou' : 'sessões terminaram'} e não ${ended === 1 ? 'está' : 'estão'} na lista: chame com all: true para ver.` }] } : listed;
+    } },
   { name: 'app_install', fillsEnvironment: true, deviceFits: (/** @type {any} */ device) => device.state === 'ATTACHED', requiredWhen: (/** @type {any} */ args) => args.file ? ['device'] : [], annotations: hints('Instalar app', false, false, true), description: 'Começa a instalar um app no aparelho sem abrir sessão e devolve na hora o id da instalação: o app fica completo e funciona sem o Runner, sem observador e sem Live Reload. Acompanhe com app_install_status. Duas formas: uma Branch (project, environment, platform android ou ios e ref: o Runner compila e instala) ou um arquivo (file: caminho de um .apk, .ipa ou .app, mais device). Sem device na Branch, o Runner escolhe um e diz qual. Um arquivo só é instalado com o sim da pessoa: a primeira chamada devolve CONFIRMATION_REQUIRED; o Runner pergunta na janela e, depois do sim, repita a chamada com confirm igual ao código. Pedir de novo a mesma instalação para o mesmo aparelho devolve a que já está em andamento; aparelhos diferentes instalam juntos. Antes de instalar, confere plataforma, processador e versão do sistema com o aparelho e diz o motivo exato quando não serve. Use devices_list para escolher o aparelho.',
     inputSchema: { type: 'object', properties: { project: intent.project, environment: intent.environment, platform: { enum: ['android', 'ios'] }, variant: intent.variant, ref: string('Branch, tag ou SHA a instalar (obrigatório com project).'), device: intent.device,
       file: string('Caminho absoluto de um .apk, .ipa ou .app, no lugar de project.'), confirm: string('Código que a pessoa aprovou na janela para instalar o arquivo.') }, additionalProperties: false },
@@ -561,7 +583,7 @@ const definitions = [
       const [sessions, summary] = await Promise.all([call('session.list', {}), call('logs.summary', { sessionId: args.session, ...filterPayload(args) })]);
       const session = sessions.find((/** @type {any} */ item) => item.id === args.session);
       if (!session) throw new ToolError('SESSION_NOT_FOUND');
-      return text(summaryText(session, summary));
+      return text(summaryText(session, summary, await codeLines(session, sessions, call)));
     } },
   { name: 'session_screenshot', sessionPools: LIVE_THEN_ENDED, annotations: hints('Última captura', true), description: 'A última captura de tela que a sessão guardou (PNG); sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle. Para guardar um print agora, use session_capture.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },

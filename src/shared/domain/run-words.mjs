@@ -10,7 +10,7 @@ import { distance, fold, words } from './resolution.mjs';
 const PLATFORMS = [[/\b(android|emulador android)\b/, 'android'], [/\b(iphone|ipad|ios|simulador|simulator)\b/, 'ios'], [/\b(web|navegador|browser|chrome|safari|firefox|site)\b/, 'web']];
 const ENVIRONMENT_WORDS = /\b(prod|producao|production|hml|homolog|homologacao|dev|desenvolvimento|development|staging|stage|qa|uat)\b/;
 const FILLER = new Set(['roda', 'rode', 'rodar', 'abre', 'abrir', 'sobe', 'subir', 'inicia', 'iniciar', 'executa', 'testa', 'testar', 'quero', 'preciso', 'por', 'favor', 'pra', 'para', 'o', 'a', 'os', 'as', 'um', 'uma', 'app', 'aplicativo', 'projeto', 'no', 'na', 'nos', 'nas', 'em', 'do', 'da', 'de', 'meu', 'minha', 'live', 'reload', 'liveload', 'local', 'pasta', 'codigo', 'fisico', 'physical', 'emulador', 'emulator', 'simulador', 'simulator', 'e', 'ai']);
-const NOT_A_REF = new Set([...FILLER, 'atual', 'essa', 'esta', 'este', 'esse', 'corrente', 'current', 'variante', 'variant', 'ambiente', 'com', 'ligado', 'ligada', 'junto', 'usando', 'ate', 'branch']);
+const NOT_A_REF = new Set([...FILLER, 'atual', 'essa', 'esta', 'este', 'esse', 'corrente', 'current', 'variante', 'variant', 'ambiente', 'com', 'ligado', 'ligada', 'junto', 'usando', 'ate', 'branch', 'tem', 'ha', 'existe', 'existem', 'que', 'qual', 'quais', 'foi', 'e', 'ou', 'is', 'are', 'of', 'in', 'on', 'from']);
 const CURRENT_WORDS = /\b(essa|esta|esse|este|atual|corrente|current|checkout)\b/;
 const NOT_BRANCH = new Set(['branco', 'branca', 'brancos', 'brancas', 'banco', 'bancos', 'brinca', 'brincar', 'blanch']);
 const isBranchWord = (/** @type {string} */ word) => word === 'ramo' || word === 'branches' || word === 'branchs' || (word.length >= 5 && !NOT_BRANCH.has(word) && distance(word, 'branch') <= 1);
@@ -25,8 +25,10 @@ export function interpretRun(text) {
   const heard = { linkTo: [], linkCue: false, rest: [] };
   const tokens0 = text.split(/\s+/);
   const at = tokens0.findIndex(token => isBranchWord(fold(token)));
-  const after = at >= 0 ? tokens0[at + 1]?.replace(/^[^\w./-]+|[^\w./-]+$/g, '') : undefined;
-  const named = after && !NOT_A_REF.has(fold(after)) && !PLATFORMS.some(([pattern]) => pattern.test(fold(after))) && !ENVIRONMENT_WORDS.test(fold(after)) ? after : undefined;
+  const after = at >= 0 ? tokens0[at + 1]?.replace(/^[^\p{L}\p{N}_./-]+|[^\p{L}\p{N}_./-]+$/gu, '') : undefined;
+  // "branches" asks which ones there are; only one of them is a branch to run.
+  const plural = at >= 0 && /^(?:branches|branchs|ramos)$/.test(fold(tokens0[at]));
+  const named = after && (!plural || /[/\d]/.test(after)) && !NOT_A_REF.has(fold(after)) && !PLATFORMS.some(([pattern]) => pattern.test(fold(after))) && !ENVIRONMENT_WORDS.test(fold(after)) ? after : undefined;
   const tagged = text.match(/\btag\s+([\w./-]+)/i)?.[1];
   const slashed = text.match(/\b(?:na|no)\s+([\w.-]+\/[\w./-]+)/i);
   const refText = named ?? tagged ?? slashed?.[1];

@@ -10,6 +10,9 @@ import { TERMINAL_STATES } from './shared/domain/session-states.mjs';
 const MAX_WAIT_SECONDS = 240;
 const DEFAULT_WAIT_SECONDS = 120;
 const PLAN_ROUNDS = 3;
+/** How long a ready session waits for its first screen to have something on it, and how much of it the answer brings. */
+const FIRST_SCREEN_MS = 20_000;
+const FIRST_SCREEN_NODES = 60;
 const DEV_NAMES = /^(dev|desenv|development|desenvolvimento|local)$/;
 const PHYSICAL_TERMS = new Set(['fisico', 'physical']);
 const VIRTUAL_TERMS = new Set(['emulador', 'emulator', 'simulador', 'simulator']);
@@ -159,6 +162,19 @@ export const notOpenedText = session => {
 };
 const isBuiltOnly = (/** @type {any} */ session) => session.state === 'RUNNING' && session.readiness === 'ARTIFACT_READY';
 
+/** What the app shows when the session is ready, so "ready" is said of a screen that was read; without a control to read it, what to do next. It never turns the control on. @param {string} id @param {number} end @param {number} pollMs @param {(channel: string, payload: object) => Promise<any>} call */
+async function firstScreen(id, end, pollMs, call) {
+  const later = 'Use device_observe para ver a tela e session_summary para o estado e os erros.';
+  for (const stop = Math.min(end, Date.now() + FIRST_SCREEN_MS); ;) {
+    const report = await call('device.capabilities', { sessionId: id }).catch(() => null);
+    if (!report || !['ready', 'preparing'].includes(report.state)) return later;
+    const seen = report.state === 'ready' ? await call('device.observe', { sessionId: id, maxNodes: FIRST_SCREEN_NODES }).catch(() => null) : null;
+    if (seen?.nodes?.length) return `Primeira tela (não precisa ler de novo):\n${seen.text}`;
+    if (Date.now() >= stop) return `${report.state === 'preparing' ? 'O controle da tela ainda está abrindo' : 'O app abriu, mas a tela ainda está vazia'}. ${later}`;
+    await new Promise(resolve => setTimeout(resolve, pollMs));
+  }
+}
+
 /**
  * Waits for the session to be ready, failed or out of time; returns the line that tells the agent what happened and what to use next.
  * @param {string} id @param {number} seconds @param {number} pollMs @param {(channel: string, payload: object) => Promise<any>} call @param {{ session?: any }} [seen] the session as last read
@@ -175,7 +191,7 @@ async function waitFor(id, seconds, pollMs, call, seen = {}) {
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }
   const url = sessionUrl(session);
-  if (isReady(session)) return `Sessão ${id}: pronta${url ? ` em ${url}` : ''}. Use device_observe para ver a tela e session_summary para o estado e os erros.`;
+  if (isReady(session)) return `Sessão ${id}: pronta${url ? ` em ${url}` : ''}. ${await firstScreen(id, end, pollMs, call)}`;
   if (notOpened(session)) return `Sessão ${id}: ${notOpenedText(session)}. Veja a tela com device_observe e os erros com session_summary session="${id}".`;
   if (isBuiltOnly(session)) return `Sessão ${id}: app compilado, mas não foi instalado nem aberto num aparelho. Veja session_artifact para o arquivo e devices_list para os aparelhos.`;
   if (FAILED_STATES.has(session.state)) {

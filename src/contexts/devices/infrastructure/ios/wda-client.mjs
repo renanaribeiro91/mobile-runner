@@ -119,6 +119,8 @@ export function createWdaClient({ port, fetchImpl = fetch, timeoutMs = REQUEST_T
     keys: (/** @type {string} */ text) => inSession('POST', '/wda/keys', { value: [text] }),
     /** WDA's own settings, such as the live screen's quality and frame rate. */
     async settings(/** @type {Record<string, unknown>} */ values) { await inSession('POST', '/appium/settings', { settings: values }); told = { ...told, ...values }; },
+    /** iOS's own reading of the phone's battery. */
+    battery: () => inSession('GET', '/wda/batteryInfo'),
     pressButton: (/** @type {string} */ name) => inSession('POST', '/wda/pressButton', { name }),
     /** The app at the top of the screen, whatever the agent was told to prefer (asked outside the session): a notification banner answers as the system, not as the app under it. */
     appOnTop: async () => String((await call('GET', '/wda/activeAppInfo'))?.bundleId ?? ''),
