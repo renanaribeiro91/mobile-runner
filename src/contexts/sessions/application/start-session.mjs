@@ -1,11 +1,9 @@
 import { nativeDevices } from '../../devices/infrastructure/devices.mjs';
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { isUncertain } from '../../../shared/domain/session-states.mjs';
-import { isStageName } from '../../../shared/domain/stage.mjs';
-import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
+import { inside } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { detectSystemProxy } from '../../../shared/network/system-proxy.mjs';
 import { reserveLoopbackPort } from '../../../shared/process/ports.mjs';
@@ -30,13 +28,12 @@ import { inspectGitSource, stageGitSource } from '../../source/infrastructure/gi
 import { readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/registry.mjs';
 import { installNodeRuntime } from '../../toolchain/infrastructure/node/node-install.mjs';
 import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mjs';
-import { STOPPED_BY_YOU } from '../domain/stop-reason.constants.mjs';
 import { processesGone } from '../infrastructure/session-processes.mjs';
 import { planSession } from './plan-session.mjs';
 import { fixedPortConflict } from './port-conflict.mjs';
-import { remoteRequests } from './run/device-routes.mjs';
-import { digest, materializeConfig, validatePlan } from './run/session-proof.mjs';
-import { OWNER } from './session.mjs';
+import { acceptedIntent, createEntry, createSessionFolder, followCancel } from './run/session-entry.mjs';
+import { materializeConfig, validatePlan } from './run/session-proof.mjs';
+import { createSessionViews } from './run/session-views.mjs';
 import { createJournal } from './run/journal.mjs';
 import { createHostRouting } from './run/host-routing.mjs';
 import { createSessionDevices } from './run/session-devices.mjs';
@@ -54,8 +51,6 @@ import { createLiveReloadRoute } from './run/live-reload-route.mjs';
 import { createNativeRun } from './run/native-run.mjs';
 import { createSessionRun } from './run/session-run.mjs';
 import { createDeviceWindow } from './run/device-window.mjs';
-
-const sessionName = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}$/;
 
 /**
  * Per-core coordinator. A caller supplies a previously displayed planDigest;
@@ -119,45 +114,20 @@ export function createSessionCoordinator({
   async function start(input, { planDigest, id = randomUUID(), signal, install = false, onPhase } = {}) {
     checkRoot();
     if (env === process.env) await detectSystemProxy();
-    requireCondition(input && typeof input === 'object' && !Array.isArray(input) &&
-      typeof input.repositoryId === 'string' && isStageName(input.stage) &&
-      ['web', 'android', 'ios'].includes(input.platform) && sessionName.test(id) && digest.test(planDigest) &&
-      Object.keys(input).every(key =>
-        ['repositoryId', 'stage', 'platform', 'variant', 'sourceMode', 'ref', 'branchSide', 'device', 'androidUser', 'links'].includes(key)), 'COMMAND_INVALID');
-    requireCondition(input.links === undefined || (Array.isArray(input.links) && input.links.length <= 16 && input.links.every(link => typeof link?.repositoryId === 'string' && ['local', 'ref'].includes(link.sourceMode) && (link.sourceMode === 'ref' ? typeof link.ref === 'string' && link.ref !== '' : link.ref === undefined))), 'COMMAND_INVALID');
-    // Snapshot prevents a caller mutating the RunIntent during asynchronous work.
-    const intent = JSON.parse(JSON.stringify(input));
+    const intent = acceptedIntent(input, { id, planDigest });
     signal?.throwIfAborted();
-    const first = await planner(intent, { root, env, secretBridge, install, reuseShown: true });
+    const report = await planner(intent, { root, env, secretBridge, install, reuseShown: true });
     signal?.throwIfAborted();
-    const proof = validatePlan(first, intent, planDigest);
+    const proof = validatePlan(report, intent, planDigest);
     requireCondition(!sessions.has(id), 'RUNNER_BUSY');
-    await mkdir(await ownedPath(root, 'sessions'), { recursive: true, mode: 0o700 });
-    const sessionRoot = await ownedPath(root, `sessions/${id}`);
-    try { await mkdir(sessionRoot, { mode: 0o700 }); }
-    catch (error) { if (error.code === 'EEXIST') throw new RunnerError('RUNNER_BUSY'); throw error; }
-    await mkdir(path.join(sessionRoot, 'receipts'), { mode: 0o700 });
-    const entry = { id, root: sessionRoot, controller: new AbortController(), writes: Promise.resolve(),
-      reservation: null, process: null, stopRequested: false, closing: null, install, onPhase,
-      state: { schemaVersion: 3, owner: OWNER, id, repositoryId: intent.repositoryId, ...(install ? { install: true } : {}), ownsProcesses: false,
-        stage: intent.stage, platform: intent.platform, variant: intent.variant,
-        // Known from the first state, so a start that fails early still says which way it was started.
-        sourceMode: intent.sourceMode ?? 'local', ...(intent.sourceMode === 'ref' ? { ref: intent.ref } : {}),
-        // What "Rodar de novo" repeats; the intent holds choices only, never config values.
-        intent: Object.fromEntries(['repositoryId', 'stage', 'platform', 'variant', 'sourceMode', 'ref', 'branchSide', 'device', 'androidUser', 'links']
-          .filter(key => intent[key] !== undefined).map(key => [key, intent[key]])),
-        createdAt: new Date().toISOString(), commitSha: proof.commitSha,
-        planDigest, state: 'READY', readiness: 'UNVERIFIED', appReady: 'UNVERIFIED',
-        updatedAt: new Date().toISOString() } };
+    const entry = createEntry({ id, folder: await createSessionFolder(root, id), intent, install, planDigest, commitSha: proof.commitSha, onPhase });
     sessions.set(id, entry);
-    const abort = () => { entry.stopRequested = true; entry.stoppedByYou ||= signal?.reason?.message === STOPPED_BY_YOU; entry.controller.abort(); };
-    signal?.addEventListener('abort', abort, { once: true });
-    entry.detach = () => signal?.removeEventListener('abort', abort);
+    const cancel = followCancel(entry, signal);
     try {
       await persist(entry);
       await setState(entry, 'STARTING');
       entry.control = await startControl(entry, () => stop(id).catch(() => {}));
-      if (signal?.aborted) abort();
+      cancel.check();
       entry.startPromise = run(entry, intent, proof).finally(async () => {
         if (['STOPPED', 'FAILED'].includes(entry.state.state)) await closeControl(entry);
       });
@@ -235,13 +205,8 @@ export function createSessionCoordinator({
     return { ...entry.state };
   }
 
-  return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, closeDeviceOutside, restartDevice: restartDeviceOfSession, deviceWindow, startOver, markAppReady, recordObserved, /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */ bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }), /** The page connection the app's WebView shares with the recorder, when attached. */ agentOf: id => sessions.get(id)?.agent, peersOf: id => [...(sessions.get(id)?.livePeers ?? [])], pageOf: id => sessions.get(id)?.appObserver?.page?.(), /** The last address the app's page reported. */ pageUrl: id => sessions.get(id)?.pageUrl,
-    /** Hears the app's WebView page attach and drop (it restarts); returns the way to stop listening. */
-    watchPage(id, watcher) { const entry = sessions.get(id); if (!entry) return () => {}; (entry.pageWatchers ??= new Set()).add(watcher); return () => entry.pageWatchers.delete(watcher); },
-    /** Every session this Runner holds, as last saved. */
-    states: () => [...sessions.values()].flatMap(entry => entry.state ? [entry.state] : []),
-    get(id) {
-      const entry = sessions.get(id);
-      return entry?.state && { ...entry.state, ...(entry.liveProxy ? { deviceRequests: entry.liveProxy.requests(), deviceLastRequestAt: entry.liveProxy.lastRequestAt() } : {}), ...(entry.remoteProxies?.length ? { remoteRequests: remoteRequests(entry) } : {}) };
-    } };
+  return { start, installBranch, stop, verify, stopAll, relink, openDeviceOutside, closeDeviceOutside, restartDevice: restartDeviceOfSession, deviceWindow, startOver, markAppReady, recordObserved,
+    /** Boots a device the way a session does (an emulator gets the same DNS), for the agent and the screen alike. */
+    bootDevice: async (platform, device) => devices.ensureTarget(platform, device, { dnsServers: await emulatorDns({ platform }) }),
+    ...createSessionViews(sessions) };
 }
