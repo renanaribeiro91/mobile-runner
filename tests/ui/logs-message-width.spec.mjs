@@ -41,6 +41,8 @@ test('Logs sem rede na lista: a mensagem usa a largura toda, e a contagem de rep
     await expect(page.locator('[data-testid="log-view"] .log-meta')).toHaveText('×2');
     await page.setViewportSize({ width: 500, height: 700 });
     await expect.poll(() => unused(page, '0 mensagem')).toBe(0);
+    await expect(page.locator('[data-testid="log-view"] .log-meta')).toBeVisible();
+    expect(await page.locator('[data-testid="log-view"] .log-count').evaluate(count => { const box = count.getBoundingClientRect(), line = count.closest('.log-line').getBoundingClientRect(); return box.width > 0 && box.right <= line.right; })).toBe(true);
   } finally { await app.close(); await server.close(); }
 });
 

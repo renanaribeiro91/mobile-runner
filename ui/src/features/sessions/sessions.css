@@ -234,8 +234,9 @@ button.segment[aria-pressed="true"] { background: var(--surface-active); color: 
   .log-table .col-method, .log-table .col-ms, .log-table .col-size { display: none; }
   .log-wide, .log-table[data-net="true"] .log-wide { grid-column: span 2; }
   .log-step > .log-meta { display: none; }
-  .log-table:not([data-net="true"]) .log-head > :last-child, .log-table:not([data-net="true"]) .log-line > .log-meta { display: none; }
-  .log-table:not([data-net="true"]) { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr); }
+  /* The right column is only as wide as the count or the failure a line has. */
+  .log-table:not([data-net="true"]) .log-head > :last-child { display: none; }
+  .log-table:not([data-net="true"]) { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) auto; }
 }
 .session-bar { position: relative; }
 .env-panel { display: grid; gap: var(--space-4); align-content: start; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); --control-sm: var(--control-h); }
