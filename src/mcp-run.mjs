@@ -169,7 +169,8 @@ async function firstScreen(id, end, pollMs, call) {
     const report = await call('device.capabilities', { sessionId: id }).catch(() => null);
     if (!report || !['ready', 'preparing'].includes(report.state)) return later;
     const seen = report.state === 'ready' ? await call('device.observe', { sessionId: id, maxNodes: FIRST_SCREEN_NODES }).catch(() => null) : null;
-    if (seen?.nodes?.length) return `Primeira tela (não precisa ler de novo):\n${seen.text}`;
+    // The reading is its header and one line per element.
+    if (seen?.text?.includes('\n')) return `Primeira tela (não precisa ler de novo):\n${seen.text}`;
     if (Date.now() >= stop) return `${report.state === 'preparing' ? 'O controle da tela ainda está abrindo' : 'O app abriu, mas a tela ainda está vazia'}. ${later}`;
     await new Promise(resolve => setTimeout(resolve, pollMs));
   }

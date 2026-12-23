@@ -348,8 +348,8 @@ test('palavra comum parecida com branch não vira testar branch e o aparelho rea
 
 test('pronta traz a primeira tela lida; tela ainda vazia é esperada; controle desligado nunca é ligado para isso', async () => {
   let reads = 0;
-  const seen = runner({ 'device.capabilities': () => ({ state: 'ready' }), 'device.observe': () => ({ nodes: reads++ ? [{ ref: 'n1' }] : [], text: '[n1] botão "Entrar"' }) });
-  assert.match(await run({ project: 'loja movel', environment: 'dev' }, seen), /pronta em http:\/\/localhost:4200\. Primeira tela \(não precisa ler de novo\):\n\[n1\] botão "Entrar"/);
+  const seen = runner({ 'device.capabilities': () => ({ state: 'ready' }), 'device.observe': () => ({ obs: 1, text: reads++ ? 'obs 1 · web · 1 nós\n[e1] button "Entrar"' : 'obs 1 · web · 0 nós' }) });
+  assert.match(await run({ project: 'loja movel', environment: 'dev' }, seen), /pronta em http:\/\/localhost:4200\. Primeira tela \(não precisa ler de novo\):\nobs 1 · web · 1 nós\n\[e1\] button "Entrar"/);
   assert.equal(reads, 2);
   const off = runner({ 'device.capabilities': () => ({ state: 'off' }) });
   assert.match(await run({ project: 'loja movel', environment: 'dev' }, off), /pronta em .* Use device_observe/);
