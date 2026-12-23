@@ -98,7 +98,7 @@ test('o leitor atravessa shadow root aberto, slot e iframe da mesma origem, e ma
 test('lista longa vira resumo e o texto compacto cita ref, papel, nome, retângulo e origem', async () => {
   const { control, context } = await open();
   try {
-    const seen = await control.observe({ scope: 'all', maxNodes: 1000 });
+    const seen = await control.observe({ scope: 'all' });
     expect(seen.text).toMatch(/^obs 1 · web · \d+x\d+ · \d+ nós · omitidos 22/);
     expect(seen.text).toContain('… +22 itens parecidos (use scroll ou root)');
     expect(seen.text).toMatch(/\[e\d+\] button "Entrar" \d+,\d+ \d+x\d+ web/);

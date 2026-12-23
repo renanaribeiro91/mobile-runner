@@ -38,10 +38,13 @@ export function closestTo(nodes, text) {
   return flatten(nodes).filter(node => node.name || node.value).map(node => ({ node, points: score(node) })).filter(item => item.points).sort((a, b) => b.points - a.points || (a.node.name ?? '').length - (b.node.name ?? '').length)[0]?.node;
 }
 
-/** Something that can be acted on and has no name takes the one of the texts inside it, as the person reads it. @param {any[]} nodes @returns {any[]} */
+const acts = (/** @type {any} */ node) => node.actions?.includes('tap');
+const own = (/** @type {any[]} */ nodes) => nodes.flatMap(node => acts(node) ? [] : [node.name, ...own(node.children ?? [])]).filter(Boolean);
+
+/** Something that can be acted on and has no name takes the one of the texts inside it, as the person reads it. What a button inside it says is the button's: with it, one name would mean two elements. @param {any[]} nodes @returns {any[]} */
 export const nameFromInside = nodes => nodes.map(node => {
   const children = nameFromInside(node.children ?? []);
-  if (node.name || !node.actions?.includes('tap') || node.role === 'textbox') return { ...node, children };
-  const name = [...new Set(flatten(children).map(child => child.name).filter(Boolean))].slice(0, CHANGE_NAMES).join(' · ');
+  if (node.name || !acts(node) || node.role === 'textbox') return { ...node, children };
+  const name = [...new Set(own(children))].slice(0, CHANGE_NAMES).join(' · ');
   return { ...node, ...(name ? { name } : {}), children };
 });

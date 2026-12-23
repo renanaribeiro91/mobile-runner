@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { namedNodes } from '../../src/contexts/devices/domain/named-nodes.mjs';
+import { nameFromInside } from '../../src/contexts/devices/domain/screen-facts.mjs';
 import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
 import { runFlow } from '../../src/contexts/devices/application/device-flow.mjs';
 import { flatten, pruneTree } from '../../src/contexts/devices/domain/device-tree.mjs';
@@ -152,4 +154,13 @@ test('com maxNodes pedido, os itens parecidos vêm todos', () => {
   const rows = [node('l', 'list', 'Pedidos', rect(0, 0, 400, 800), { children: Array.from({ length: 40 }, (_, index) => node(`r${index}`, 'button', `Pedido ${index}`, rect(0, index * 20))) })];
   assert.ok(flatten(pruneTree(rows).nodes).length < 30);
   assert.equal(flatten(pruneTree(rows, { maxNodes: 300, similar: false }).nodes).length, 41);
+});
+
+test('botão dentro de um elemento tocável sem nome não dá dois elementos com o mesmo nome; cartão toma só o que é dele', () => {
+  const rect = { x: 0, y: 0, w: 100, h: 40 }, actions = ['tap'];
+  const [host] = nameFromInside([{ ref: 'e1', role: 'generic', rect, actions, children: [{ ref: 'e2', role: 'button', name: 'Continuar', rect, actions, children: [] }] }]);
+  assert.equal(host.name, undefined);
+  assert.equal(namedNodes([host], 'Continuar').length, 1);
+  const [card] = nameFromInside([{ role: 'generic', rect, actions, children: [{ role: 'text', name: 'Pedido 42', rect, children: [] }, { role: 'button', name: 'Repetir', rect, actions, children: [] }] }]);
+  assert.equal(card.name, 'Pedido 42');
 });
