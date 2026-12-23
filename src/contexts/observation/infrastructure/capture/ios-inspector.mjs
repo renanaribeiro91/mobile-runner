@@ -2,8 +2,8 @@ import net from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createCollector } from './cdp-collector.mjs';
 import { createPageChannel } from './page-channel.mjs';
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { decodeBinary, encodeBinary } from '../../../../shared/text/plist.mjs';
+import { createPageTarget } from './ios-page-target.mjs';
 
 const POLL_MS = 2000;
 // Nothing tells when an app opens its inspector, so it is looked for again, each time a little later (up to this many times `pollMs`) while it does not attach; a change of what is found (the app opened, its page appeared) goes back to `pollMs`.
@@ -67,72 +67,60 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
   const stopped = new AbortController();
   if (signal?.aborted) stopped.abort(); else signal?.addEventListener('abort', () => stopped.abort(), { once: true });
   let announced = false, reported = false, told, current;
+  /** The app's id in the inspector, looked for until it shows up. The Simulator names apps `process-<name>` instead of their bundle id: then the app that is not Apple's is ours, but only when it is the only one. */
+  async function findApp(apps) {
+    for (let tries = 0; tries < findTries && !stopped.signal.aborted; tries++) {
+      await wait(200, stopped.signal);
+      const others = [...apps].filter(([, app]) => !/com\.apple\./.test(app.WIRApplicationBundleIdentifierKey ?? ''));
+      const found = [...apps].find(([, app]) => app.WIRApplicationBundleIdentifierKey === bundleId) ?? (others.length === 1 ? others[0] : undefined);
+      if (found) return found[0];
+    }
+    return undefined;
+  }
+
   async function attach() {
     const channel = wirChannel(await openSocket());
     stopped.signal.addEventListener('abort', () => channel.close(), { once: true });
     const connection = randomUUID().toUpperCase(), sender = randomUUID().toUpperCase();
-    let appId, pageId, targetId, nextId = 0, resolveListing, collector, shared, heard = Date.now();
-    const inner = new Map();
-    void channel.closed.then(() => { for (const call of inner.values()) call.reject(new RunnerError('CDP_DISCONNECTED')); inner.clear(); });
-    const listing = new Promise(resolve => { resolveListing = resolve; });
     const apps = new Map();
-    const rawSend = message => channel.send('_rpc_forwardSocketData:', { WIRConnectionIdentifierKey: connection, WIRApplicationIdentifierKey: appId, WIRPageIdentifierKey: pageId, WIRSenderKey: sender,
-      WIRSocketDataKey: Buffer.from(JSON.stringify(message)) });
-    // From iOS 13 the page is a "target": commands travel wrapped and replies come back wrapped.
-    // A reply that never comes (the page swapped during a navigation) fails the one command, as on Android, instead of holding every reading behind it.
-    const send = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++nextId;
-      const timer = setTimeout(() => {
-        inner.delete(id); reject(new RunnerError('CDP_TIMEOUT'));
-        // Nothing at all came from the phone while waiting: the link is dead (Wi-Fi dropped), so it is closed now and the attach loop reconnects instead of waiting minutes for TCP to notice.
-        if (Date.now() - heard >= commandTimeoutMs) channel.close();
-      }, commandTimeoutMs);
-      inner.set(id, { resolve: value => { clearTimeout(timer); resolve(value); }, reject: error => { clearTimeout(timer); reject(error); } });
-      if (targetId) rawSend({ id: ++nextId, method: 'Target.sendMessageToTarget', params: { targetId, message: JSON.stringify({ id, method, params }) } });
-      else rawSend({ id, method, params });
+    let appId, pageId, resolveListing, collector;
+    const listing = new Promise(resolve => { resolveListing = resolve; });
+    const addressed = extra => ({ WIRConnectionIdentifierKey: connection, WIRApplicationIdentifierKey: appId, ...extra });
+    const enable = () => collector.enable(true);
+    const target = createPageTarget({
+      commandTimeoutMs, dead: () => channel.close(),
+      write: message => channel.send('_rpc_forwardSocketData:', addressed({ WIRPageIdentifierKey: pageId, WIRSenderKey: sender, WIRSocketDataKey: Buffer.from(JSON.stringify(message)) })),
+      onTarget() { void enable(); if (current) onPage(true); },
+      onTargetGone() { if (current) onPage(false); },
+      onEvent: (method, params) => shared.dispatch(method, params),
     });
-    shared = createPageChannel(send);
-    const handle = message => {
-      if (message.id !== undefined) { const call = inner.get(message.id); inner.delete(message.id); message.error ? call?.reject(new Error(message.error.message)) : call?.resolve(message.result); }
-      // A page reports its frames as targets too: only the page itself is driven.
-      else if (message.method === 'Target.targetCreated') { const info = message.params.targetInfo; if (!info?.isProvisional && (info?.type ?? 'page') === 'page') { targetId = info.targetId; void enable(); if (current) onPage(true); } }
-      else if (message.method === 'Target.didCommitProvisionalTarget') { targetId = message.params.newTargetId; void enable(); if (current) onPage(true); }
-      // The page's own process ended (the WebContent crashed): a navigation commits its new target first, so only the target in use going away is a lost page.
-      else if (message.method === 'Target.targetDestroyed' && message.params.targetId === targetId) { if (current) onPage(false); }
-      else if (message.method === 'Target.dispatchMessageFromTarget') { try { handle(JSON.parse(message.params.message)); } catch { /* not JSON */ } }
-      else shared.dispatch(message.method, message.params);
-    };
-    const enable = () => collector?.enable(true);
+    void channel.closed.then(target.close);
+    const shared = createPageChannel(target.send);
     collector = createCollector({ command: shared.command, emit: record });
     shared.subscribe(collector.onMessage);
     channel.onMessage = (selector, argument) => {
-      heard = Date.now();
+      target.alive();
       if (selector === '_rpc_reportConnectedApplicationList:' || selector === '_rpc_applicationConnected:') {
         const list = argument.WIRApplicationDictionaryKey ?? { [argument.WIRApplicationIdentifierKey]: argument };
         for (const [id, app] of Object.entries(list)) apps.set(id, app);
       } else if (selector === '_rpc_applicationDisconnected:' && argument.WIRApplicationIdentifierKey === appId) channel.close();
       else if (selector === '_rpc_applicationSentListing:' && argument.WIRApplicationIdentifierKey === appId) resolveListing(Object.values(argument.WIRListingKey ?? {}));
-      else if (selector === '_rpc_applicationSentData:') { try { handle(JSON.parse(Buffer.from(argument.WIRMessageDataKey).toString('utf8'))); } catch { /* not JSON */ } }
+      else if (selector === '_rpc_applicationSentData:') target.receive(Buffer.from(argument.WIRMessageDataKey ?? '').toString('utf8'));
     };
     channel.send('_rpc_reportIdentifier:', { WIRConnectionIdentifierKey: connection });
     channel.send('_rpc_getConnectedApplications:', { WIRConnectionIdentifierKey: connection });
-    for (let tries = 0; tries < findTries && !appId && !stopped.signal.aborted; tries++) {
-      await wait(200, stopped.signal);
-      // The Simulator names apps `process-<name>` instead of their bundle id: then the app that is not Apple's is ours, but only when it is the only one.
-      const others = [...apps].filter(([, app]) => !/com\.apple\./.test(app.WIRApplicationBundleIdentifierKey ?? ''));
-      appId = ([...apps].find(([, app]) => app.WIRApplicationBundleIdentifierKey === bundleId) ?? (others.length === 1 ? others[0] : undefined))?.[0];
-    }
+    appId = await findApp(apps);
     if (!appId) { channel.close(); return 'no-app'; }
-    channel.send('_rpc_forwardGetListing:', { WIRConnectionIdentifierKey: connection, WIRApplicationIdentifierKey: appId });
+    channel.send('_rpc_forwardGetListing:', addressed());
     const pages = await Promise.race([listing, wait(2000, stopped.signal).then(() => [])]);
     // An app with several pages (Safari with tabs) lists the oldest first: the newest is the one the person just opened.
     const page = pages.filter(isWebPage).at(-1);
     if (!page) { channel.close(); return 'no-page'; }
     pageId = page.WIRPageIdentifierKey;
-    channel.send('_rpc_forwardSocketSetup:', { WIRConnectionIdentifierKey: connection, WIRApplicationIdentifierKey: appId, WIRPageIdentifierKey: pageId, WIRSenderKey: sender, WIRAutomaticallyPause: false });
+    channel.send('_rpc_forwardSocketSetup:', addressed({ WIRPageIdentifierKey: pageId, WIRSenderKey: sender, WIRAutomaticallyPause: false }));
     // Older builds send no target: after a moment the page is driven directly.
     await wait(settleMs, stopped.signal);
-    if (!targetId) await enable();
+    if (target.direct()) await enable();
     reported = true;
     current = shared;
     onPage(true);
