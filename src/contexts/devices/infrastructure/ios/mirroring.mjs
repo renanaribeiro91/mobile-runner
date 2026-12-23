@@ -5,7 +5,7 @@ import { createMirroringWindow, pngSize } from './mirroring-window.mjs';
 
 const KEYS = { home: 'home', apps: 'apps', enter: 'enter', delete: 'delete', tab: 'tab', esc: 'escape' };
 const KEY_REASON = 'No iPhone Mirroring o Runner só aperta início, apps recentes, enter, apagar, tab e esc; voltar e volume não existem.';
-const SAME = 'Usa a janela do iPhone Mirroring: ela vem para a frente e o ponteiro do mouse se move um instante; só funciona com o iPhone desbloqueado e a janela visível.';
+const SAME = 'Usa a janela do iPhone Mirroring: ela vem para a frente e o ponteiro do mouse se move um instante; só funciona com o iPhone bloqueado e por perto e com a janela visível.';
 const LOCKED = /iPhone (?:Locked|Bloqueado)|Unlock (?:your )?iPhone|Desbloqueie o iPhone|iPhone (?:in Use|em Uso)|Unable to connect|N[ãa]o foi poss[ií]vel conectar/i;
 
 /** A Vision box (0 to 1, origin at the bottom left) as pixels of the image (origin at the top left). @param {{ x: number, y: number, w: number, h: number }} box @param {{ width: number, height: number }} image */
@@ -75,7 +75,7 @@ export function createMirroring(deps = {}) {
       return shot(view, async (png, file) => {
         const read = await screen.ask(['ocr', file]);
         const nodes = ocrNodes(read);
-        if (LOCKED.test(nodes.map(node => node.name).join('\n')) && nodes.length < 12) throw screen.blocked(new RunnerError('MIRRORING_NOT_READY', { reason: 'o iPhone está bloqueado ou em uso: desbloqueie o iPhone e conecte no iPhone Mirroring' }));
+        if (LOCKED.test(nodes.map(node => node.name).join('\n')) && nodes.length < 12) throw screen.blocked(new RunnerError('MIRRORING_NOT_READY', { reason: 'o iPhone Mirroring não está mostrando a tela: deixe o iPhone por perto e com a tela bloqueada, e siga o que a janela dele pedir no Mac' }));
         screen.ready();
         const { width, height } = pngSize(png);
         return { screen: { w: width, h: height, scale: Math.round(width / view.w), orientation: width > height ? 'landscape' : 'portrait' }, nodes };

@@ -8,3 +8,4 @@
 - iPhone que recusa a assinatura do app não é mais descrito como aparelho fora do perfil sem prova disso.
 - Falta de espaço ao instalar o CocoaPods não aparece mais como bloqueio de rede.
 - No Windows, uma regra de firewall que bloqueia o Runner é percebida mesmo quando outra permite.
+- Ver o iPhone pelo app Espelhamento do iPhone: os textos agora explicam por que a tela dele fica bloqueada, sem instruções que se contradizem.

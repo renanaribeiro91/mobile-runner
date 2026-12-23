@@ -94,7 +94,7 @@ test('rolar usa a roda do mouse no sentido do que se quer ver; deslizar e arrast
   assert.equal(gestures(fake.calls).at(-3).args[0], 'click');
 });
 
-test('sem janela, sem permissão ou com o iPhone bloqueado o motivo diz o que fazer, e o estado vira blocked', async () => {
+test('sem janela, sem permissão ou com o iPhone sem mostrar a tela o motivo diz o que fazer, e o estado vira blocked', async () => {
   const closed = createDeviceControl({ native: createMirroring(fakeHelper({ running: false, window: null, screenCapture: true, accessibility: true })), platform: 'ios' });
   await assert.rejects(closed.observe(), error => error.code === 'MIRRORING_NOT_READY' || /abra o app iPhone Mirroring/.test(error.details?.reason ?? ''));
   const hidden = createMirroring(fakeHelper({ running: true, window: null, screenCapture: true, accessibility: true }));
@@ -103,7 +103,7 @@ test('sem janela, sem permissão ou com o iPhone bloqueado o motivo diz o que fa
   const noPermission = createMirroring(fakeHelper({ ...READY, screenCapture: false }));
   await assert.rejects(noPermission.observe(), error => error.code === 'MIRRORING_PERMISSION_MISSING' && /Gravação de Tela/.test(error.details.reason));
   const locked = createMirroring(fakeHelper(READY, [{ text: 'iPhone Locked', x: 0.1, y: 0.5, w: 0.5, h: 0.05, confidence: 1 }]));
-  await assert.rejects(locked.observe(), error => error.code === 'MIRRORING_NOT_READY' && /desbloqueie o iPhone/.test(error.details.reason));
+  await assert.rejects(locked.observe(), error => error.code === 'MIRRORING_NOT_READY' && /com a tela bloqueada/.test(error.details.reason));
   assert.equal(locked.state(), 'blocked');
   assert.equal(createMirroring(fakeHelper()).state(), 'preparing');
 });

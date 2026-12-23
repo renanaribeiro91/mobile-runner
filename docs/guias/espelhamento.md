@@ -25,7 +25,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
 | No Wi-Fi, com a chave de **Agentes** ligada | Sozinha, em alguns segundos, com o iPhone desbloqueado. O Runner usa um app dele no iPhone, o automatizador. Na primeira vez neste Mac, prepará-lo leva alguns minutos. | Até dois |
-| No Wi-Fi, com a chave de **Agentes** desligada | Pelo app Espelhamento do iPhone, da Apple, aberto no Mac, com o iPhone bloqueado e por perto. O Runner não abre nada no iPhone. | Um |
+| No Wi-Fi, com a chave de **Agentes** desligada | Pelo app Espelhamento do iPhone, da Apple, aberto no Mac, com o iPhone por perto e com a tela bloqueada. Esse app só funciona assim: se você desbloqueia o iPhone, ele para. O Runner não abre nada no iPhone. | Um |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
 - Sem cabo, o iPhone pode pedir o código de desbloqueio antes de mostrar a tela: digite no próprio iPhone. No cabo, ele não pede.

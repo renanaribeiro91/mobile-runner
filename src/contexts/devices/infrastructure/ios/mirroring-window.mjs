@@ -35,7 +35,7 @@ export function createMirroringWindow({ helper = () => ensureHelper(), run = run
   /** The window to act on, or the reason it is not there; only seeing it (`see`) asks for less. */
   async function window({ see = false } = {}) {
     const state = /** @type {any} */ (await run(await program(), ['state']));
-    if (!state.running || !state.window) throw blocked(new RunnerError('MIRRORING_NOT_READY', { reason: !state.running ? 'abra no Mac o app Espelhamento do iPhone (iPhone Mirroring) e deixe o iPhone bloqueado e por perto' : 'deixe a janela do iPhone Mirroring visível, em uma área de trabalho aberta' }));
+    if (!state.running || !state.window) throw blocked(new RunnerError('MIRRORING_NOT_READY', { reason: !state.running ? 'abra no Mac o app Espelhamento do iPhone (iPhone Mirroring) e deixe o iPhone por perto e com a tela bloqueada; esse app da Apple só funciona assim e para quando você desbloqueia o iPhone' : 'deixe a janela do iPhone Mirroring visível, em uma área de trabalho aberta' }));
     const accessible = see || state.accessibility;
     if (!state.screenCapture || !accessible) throw blocked(new RunnerError('MIRRORING_PERMISSION_MISSING', { reason: `falta liberar ${[!state.screenCapture && 'Gravação de Tela', !accessible && 'Acessibilidade'].filter(Boolean).join(' e ')} ao Mobile Runner` }));
     return state.window;
