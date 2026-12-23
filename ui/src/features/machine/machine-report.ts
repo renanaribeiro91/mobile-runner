@@ -32,7 +32,7 @@ export function machineReport(items: Prerequisite[]) {
 }
 /**
  * Everything that is missing for the person's projects (or, with none yet, for this computer), in the order it has to be installed: what "Instalar tudo que falta" runs.
- * What only the person can finish comes last, and what depends on it waits for it to be there.
+ * What only the person can finish comes after what the Runner does alone, and what depends on it waits for it to be there.
  */
 export function missingTools({ groups }: ReturnType<typeof machineReport>, usedPlatforms: string[]): InstallTarget[] {
   const items = groups.filter(group => !usedPlatforms.length || group.id === 'web' || group.id === 'other' || usedPlatforms.includes(group.id)).flatMap(group => group.items)

@@ -194,3 +194,9 @@ test('download: rede que cai várias vezes é retomada do ponto em que parou; p�
     assert.equal(asked, tries, String(status));
   }
 });
+
+test('instalar tudo: o Android Studio, opcional e grande, fica por último e não faz ninguém esperar', () => {
+  const byOrder = [...installableIds].sort((a, b) => INSTALLABLE_TOOLS[a].order - INSTALLABLE_TOOLS[b].order);
+  assert.deepEqual(byOrder.slice(-3), ['xcode', 'xcode-open', 'android-studio']);
+  assert.equal(new Set(byOrder.map(id => INSTALLABLE_TOOLS[id].order)).size, byOrder.length);
+});

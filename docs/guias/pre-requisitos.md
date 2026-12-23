@@ -81,7 +81,7 @@ Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectad
 ### Preparar um computador novo
 
 1. Em **Projetos**, adicione os projetos em que você vai trabalhar. Resultado esperado: **Ajustes** passa a conferir o que cada um pede, como a versão do Java.
-2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam. O Android Studio entra junto e vem depois do que é necessário, porque o download é grande.
+2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam. O Android Studio entra junto e fica por último, porque o download é grande (cerca de 1,5 GB): em uma internet lenta pode passar de meia hora, e você já pode usar o Runner enquanto isso.
    - Para o Android, os termos do Google aparecem uma vez, antes de começar.
    - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git e o Android Studio.
 <!--mac-->
