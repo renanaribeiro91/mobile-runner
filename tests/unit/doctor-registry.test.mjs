@@ -11,7 +11,7 @@ test('doctor informa uma única verificação de credencial sem expor o token', 
   const npmrc = path.join(root, 'npmrc');
   const registry = 'https://registry.example.test/repo/';
   const command = "import('./src/contexts/prerequisites/application/doctor.mjs').then(async m => console.log(JSON.stringify((await m.doctorHost()).filter(x => x.id === 'registry'))))";
-  const env = { ...process.env, NPM_CONFIG_USERCONFIG: npmrc, npm_config_registry: registry, MR_DATA_DIR: root };
+  const env = { ...process.env, NPM_CONFIG_USERCONFIG: npmrc, npm_config_registry: registry, MR_DATA_DIR: root, HOME: root, SHELL: '/bin/sh' };
   for (const config of ['', '//registry.example.test/repo/:_authToken=SENTINEL_TOKEN\n']) {
     await writeFile(npmrc, config);
     const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', command], { env, timeout: 60000 });
