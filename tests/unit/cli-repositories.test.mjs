@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { parseArguments, sourceRoots } from '../../src/cli.mjs';
+import { parseArguments, sourceRoots } from '../../src/entrypoints/cli/arguments.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('CLI reconhece comandos de catálogo e rejeita opções de outro comando', () => {

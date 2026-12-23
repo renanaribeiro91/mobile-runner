@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArguments } from '../../src/cli.mjs';
+import { parseArguments } from '../../src/entrypoints/cli/arguments.mjs';
 
 test('CLI rejects arbitrary command/unknown args without reflecting values', () => {
   assert.throws(() => parseArguments(['session', 'start', '--command', 'secret']), { code: 'ARGUMENT_INVALID' });

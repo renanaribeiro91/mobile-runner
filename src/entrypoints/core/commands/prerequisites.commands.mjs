@@ -1,4 +1,4 @@
-import { execute } from '../../../cli.mjs';
+import { execute } from '../../cli/execute.mjs';
 
 /** What the machine needs: checked and installed. */
 export const prerequisitesCommands = core => ({

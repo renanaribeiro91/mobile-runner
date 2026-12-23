@@ -6,7 +6,7 @@ import { appendFile, mkdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
-import { parseArguments } from '../../src/cli.mjs';
+import { parseArguments } from '../../src/entrypoints/cli/arguments.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 async function v5Session(t) {
