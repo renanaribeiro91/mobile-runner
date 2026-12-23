@@ -5,6 +5,7 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from '../../../../shared/process/child.mjs';
+import { onDevice } from './adb-address.mjs';
 
 const VENDOR = new URL('../../../../../vendor/scrcpy/', import.meta.url);
 const REMOTE_JAR = '/data/local/tmp/mobile-runner-scrcpy.jar';
@@ -93,7 +94,7 @@ export function createTouchInjector({ adb, exec, device, server = vendoredServer
     if (!Number.isInteger(port) || port <= 0) throw new Error('o adb não abriu a porta do toque');
     let output = '';
     let exited = false;
-    const child = spawnProcess(await adb(), ['-s', device, 'shell', `CLASSPATH=${REMOTE_JAR}`, 'app_process', '/', SERVER_CLASS, version, ...serverOptions(scid)], { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnProcess(await adb(), [...onDevice(device), 'shell', `CLASSPATH=${REMOTE_JAR}`, 'app_process', '/', SERVER_CLASS, version, ...serverOptions(scid)], { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [child.stdout, child.stderr]) stream?.on('data', chunk => { output = (output + chunk).slice(-OUTPUT_TAIL); });
     child.once('exit', () => { exited = true; });
     child.once('error', () => { exited = true; });

@@ -2,6 +2,7 @@ import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { avdNameOf } from './android/adb-devices.mjs';
 import { deviceId, run } from './device-command.mjs';
 import { coreDeviceId, devicectl, isPhysicalIos, physicalUdid, xcrun } from './ios/devicectl.mjs';
+import { onDevice } from './android/adb-address.mjs';
 
 /** What names a device the same before and after it is turned on: an emulator is its virtual device (`avd:name`) whether it is off (`avd:name`) or running (`emulator-5554`); every other device keeps its id. */
 export async function deviceIdentity(platform, id) {
@@ -23,7 +24,7 @@ export function simulatorVersionLabel(listing, udid) {
 /** The OS name and version of the chosen device, or undefined when the system does not say. */
 export async function osVersion(platform, device) {
   try {
-    if (platform === 'android') return androidVersionLabel(await run(await androidTool('adb'), ['-s', device, 'shell', 'getprop', 'ro.build.version.release'], 10000));
+    if (platform === 'android') return androidVersionLabel(await run(await androidTool('adb'), [...onDevice(device), 'shell', 'getprop', 'ro.build.version.release'], 10000));
     if (isPhysicalIos(device)) {
       const { devices = [] } = await devicectl(['list', 'devices']);
       return iosVersionLabel(devices.find(item => item.identifier === coreDeviceId(device))?.deviceProperties?.osVersionNumber);
@@ -38,7 +39,7 @@ export async function deviceFacts(platform, device) {
   try {
     if (platform === 'android') {
       const adb = await androidTool('adb');
-      const [abis, sdk] = await Promise.all([run(adb, ['-s', device, 'shell', 'getprop', 'ro.product.cpu.abilist'], 10000), run(adb, ['-s', device, 'shell', 'getprop', 'ro.build.version.sdk'], 10000)]);
+      const [abis, sdk] = await Promise.all([run(adb, [...onDevice(device), 'shell', 'getprop', 'ro.product.cpu.abilist'], 10000), run(adb, [...onDevice(device), 'shell', 'getprop', 'ro.build.version.sdk'], 10000)]);
       return { ...facts, abis: abis.trim().split(',').filter(Boolean), sdk: Number(sdk.trim()) || null };
     }
     const label = await osVersion(platform, device);

@@ -1,6 +1,6 @@
 import { createPhoneMirror } from '../../contexts/devices/application/phone-mirror.mjs';
 import { mirroredPhones } from '../../contexts/devices/domain/mirrored-phones.mjs';
-import { reconnectWireless } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
+import { reconnectWireless } from '../../contexts/devices/infrastructure/android/adb-address.mjs';
 import { connectedPhones } from '../../contexts/devices/infrastructure/device-targets.mjs';
 import { captureCable, startCableScreen } from '../../contexts/devices/infrastructure/ios/cable-screen.mjs';
 import { createMirroring } from '../../contexts/devices/infrastructure/ios/mirroring.mjs';

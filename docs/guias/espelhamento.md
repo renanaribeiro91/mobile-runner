@@ -17,6 +17,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 - No Android, ligue a **Depuração USB** nas opções do desenvolvedor do celular. Na primeira vez, o celular pergunta se confia neste computador: aceite.
 - Funciona pelo cabo ou pelo Wi-Fi. Pelo Wi-Fi, o celular precisa já ter sido autorizado e estar na mesma rede do computador.
+- Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
 <!--mac-->
 - No iPhone, toque em **Confiar** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:
 
@@ -26,7 +27,6 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | No Wi-Fi | Sozinha, em alguns segundos, com o iPhone desbloqueado. O Runner usa um app dele no iPhone. Na primeira vez neste Mac, prepará-lo leva alguns minutos. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
-- Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela.
 - Se o iPhone pedir o código ao abrir a tela, digite nele. Para ele não pedir mais, ligue **Ajustes › Desenvolvedor › Ativar Automação de Interface** no iPhone.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.

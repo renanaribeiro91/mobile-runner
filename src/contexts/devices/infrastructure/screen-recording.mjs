@@ -6,6 +6,7 @@ import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { deviceId, run } from './device-command.mjs';
 import { isPhysicalIos, xcrun } from './ios/devicectl.mjs';
+import { onDevice } from './android/adb-address.mjs';
 
 const RECORD_PART_SECONDS = 170;
 
@@ -34,7 +35,7 @@ export async function startRecording(platform, device, file) {
     if (stopped) return;
     const started = Date.now();
     const index = ++parts;
-    child = spawn(adb, ['-s', device, 'shell', 'screenrecord', '--time-limit', String(RECORD_PART_SECONDS), '--bit-rate', '6000000', remote(index)], { shell: false, stdio: 'ignore' });
+    child = spawn(adb, [...onDevice(device), 'shell', 'screenrecord', '--time-limit', String(RECORD_PART_SECONDS), '--bit-rate', '6000000', remote(index)], { shell: false, stdio: 'ignore' });
     running = new Promise(resolve => {
       child.once('error', resolve);
       child.once('close', () => {
@@ -48,13 +49,13 @@ export async function startRecording(platform, device, file) {
   spawnPart();
   return { async stop() {
     stopped = true;
-    await run(adb, ['-s', device, 'shell', 'pkill', '-2', 'screenrecord'], 5000).catch(() => {});
+    await run(adb, [...onDevice(device), 'shell', 'pkill', '-2', 'screenrecord'], 5000).catch(() => {});
     await Promise.race([running, delay(15000).then(() => child?.kill())]);
     const pulled = [];
     for (let index = 1; index <= parts; index += 1) {
       const local = parts === 1 ? file : file.replace(/\.mp4$/, `-p${index}.mp4`);
-      try { await run(adb, ['-s', device, 'pull', remote(index), local], 60000); pulled.push(local); } catch { /* a part that never started has nothing to pull */ }
-      await run(adb, ['-s', device, 'shell', 'rm', '-f', remote(index)], 5000).catch(() => {});
+      try { await run(adb, [...onDevice(device), 'pull', remote(index), local], 60000); pulled.push(local); } catch { /* a part that never started has nothing to pull */ }
+      await run(adb, [...onDevice(device), 'shell', 'rm', '-f', remote(index)], 5000).catch(() => {});
     }
     if (pulled.length < 2) return pulled;
     const ffmpeg = await resolveBinary('ffmpeg').catch(() => null);

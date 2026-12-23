@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { deviceId, run } from '../device-command.mjs';
+import { onDevice } from './adb-address.mjs';
 
 const androidKeys = { back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', apps: 'KEYCODE_APP_SWITCH', enter: 'KEYCODE_ENTER', delete: 'KEYCODE_DEL', tab: 'KEYCODE_TAB', escape: 'KEYCODE_ESCAPE' };
 const CLEAR_MARGIN = 4;
@@ -61,7 +62,7 @@ export async function sendInput(platform, device, input, { adb, exec = run, slee
   const tool = adb ?? await androidTool('adb');
   const perform = async list => {
     for (const { args, pauseMs } of list) {
-      const output = await exec(tool, ['-s', device, 'shell', 'input', ...args], 10000);
+      const output = await exec(tool, [...onDevice(device), 'shell', 'input', ...args], 10000);
       if (inputFailed(String(output ?? ''))) throw new RunnerError('INPUT_UNSUPPORTED');
       if (pauseMs) await sleep(pauseMs);
     }

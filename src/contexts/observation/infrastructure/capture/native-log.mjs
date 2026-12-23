@@ -3,6 +3,7 @@ import { exec, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
 import { appPid } from '../../../devices/infrastructure/android/android-app.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
+import { onDevice } from '../../../devices/infrastructure/android/adb-address.mjs';
 
 const FLUSH_MS = 300;
 /** The store takes batches of this many events at most, so a burst goes in several calls and loses nothing. */
@@ -89,7 +90,7 @@ export function startNativeLog({ platform, device, appId, simulator = false, rec
         const tool = await adb();
         while (!stopped) {
           const pid = await pidOf(tool, device, appId).catch(() => '');
-          if (pid && !stopped) await stream(tool, ['-s', device, 'logcat', '-v', 'epoch', '-T', '1', ...String(pid).split(/\s+/).map(one => `--pid=${one}`), debug ? '*:V' : '*:I'], androidLine);
+          if (pid && !stopped) await stream(tool, [...onDevice(device), 'logcat', '-v', 'epoch', '-T', '1', ...String(pid).split(/\s+/).map(one => `--pid=${one}`), debug ? '*:V' : '*:I'], androidLine);
           if (!stopped) await wait();
         }
       } else {

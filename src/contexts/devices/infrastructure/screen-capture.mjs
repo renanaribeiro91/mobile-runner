@@ -7,6 +7,7 @@ import { exec, spawn } from '../../../shared/process/child.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { deviceId } from './device-command.mjs';
 import { isPhysicalIos, xcrun } from './ios/devicectl.mjs';
+import { onDevice } from './android/adb-address.mjs';
 
 /** Current device screen as PNG bytes (the Simulator can also give JPEG, cheaper to encode); physical iPhones have no capture command. */
 export async function captureScreen(platform, device, type = 'png') {
@@ -24,7 +25,7 @@ export async function captureScreen(platform, device, type = 'png') {
   }
   const adb = await androidTool('adb');
   return new Promise((resolve, reject) => {
-    const child = spawn(adb, ['-s', device, 'exec-out', 'screencap', '-p'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    const child = spawn(adb, [...onDevice(device), 'exec-out', 'screencap', '-p'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
     const chunks = [];
     const timer = setTimeout(() => child.kill(), 15000);
     child.stdout.on('data', chunk => chunks.push(chunk));

@@ -9,6 +9,7 @@ import { coreDeviceId, devicectl, isPhysicalIos } from '../../../devices/infrast
 import { simctlRunner } from '../../../devices/infrastructure/ios/simulator.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
+import { onDevice } from '../../../devices/infrastructure/android/adb-address.mjs';
 
 const MAX_BYTES = 200 * 1024 * 1024;
 
@@ -33,7 +34,7 @@ export function databasesFor({ platform, device, appId }) {
   const source = (() => {
     if (platform === 'android') {
       const adb = adbRunner(device);
-      const adbBytes = async (/** @type {string[]} */ args) => (await exec(await androidTool('adb'), ['-s', device, ...args], { encoding: 'buffer', maxBuffer: MAX_BYTES + 1024 * 1024, timeout: 60000 })).stdout;
+      const adbBytes = async (/** @type {string[]} */ args) => (await exec(await androidTool('adb'), [...onDevice(device), ...args], { encoding: 'buffer', maxBuffer: MAX_BYTES + 1024 * 1024, timeout: 60000 })).stdout;
       return androidSource({ appId, adb, adbBytes });
     }
     if (isPhysicalIos(device)) {

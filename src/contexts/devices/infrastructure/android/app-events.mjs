@@ -1,6 +1,7 @@
 // @ts-check
 import { exec, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
+import { onDevice } from './adb-address.mjs';
 
 const TAGS = ['wm_set_resumed_activity', 'am_set_resumed_activity', 'am_crash', 'am_anr'];
 /** @type {[RegExp, string][]} */
@@ -29,7 +30,7 @@ const NAMES = /** @type {Record<string, string>} */ ({ CAMERA: 'câmera', RECORD
  * Tells what the system did around the app while someone records it, as it happens: one `adb logcat` of the event buffer, no polling. `note` receives the steps; the returned function ends it.
  * @param {{ device: string, appId: string, note: (step: { action: string, place?: string, name?: string, answer?: string, at?: number }) => void, spawn?: typeof nodeSpawn, adb?: () => Promise<string>, dump?: (adb: string) => Promise<string> }} options
  */
-export function watchAppEvents({ device, appId, note, spawn = nodeSpawn, adb = () => androidTool('adb'), dump = async tool => (await exec(tool, ['-s', device, 'shell', 'dumpsys', 'package', appId], { timeout: 5000, maxBuffer: 8 * 1024 * 1024 })).stdout }) {
+export function watchAppEvents({ device, appId, note, spawn = nodeSpawn, adb = () => androidTool('adb'), dump = async tool => (await exec(tool, [...onDevice(device), 'shell', 'dumpsys', 'package', appId], { timeout: 5000, maxBuffer: 8 * 1024 * 1024 })).stdout }) {
   let stopped = false;
   /** @type {import('node:child_process').ChildProcess | undefined} */
   let child;
@@ -37,7 +38,7 @@ export function watchAppEvents({ device, appId, note, spawn = nodeSpawn, adb = (
     const tool = await adb();
     let known = answersOf(await dump(tool).catch(() => ''));
     if (stopped) return;
-    child = spawn(tool, ['-s', device, 'logcat', '-b', 'events', '-v', 'epoch', '-T', '1', '-s', ...TAGS], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+    child = spawn(tool, [...onDevice(device), 'logcat', '-b', 'events', '-v', 'epoch', '-T', '1', '-s', ...TAGS], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
     child.once('error', () => {});
     let tail = '', first = true, asked = 0, outside = false;
     const answer = async (/** @type {number} */ at) => {

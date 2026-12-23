@@ -4,8 +4,8 @@ import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../../share
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { deviceId, run } from '../device-command.mjs';
 import { avdNameOf } from './adb-devices.mjs';
-import { parseAdbDevices } from './android.mjs';
 import { avdHeadless } from './avd.mjs';
+import { adbPhones, onDevice } from './adb-address.mjs';
 
 /** Two starts of the same virtual device boot it once: the second finds it running. */
 const emulatorBoots = new Map();
@@ -69,26 +69,26 @@ export async function waitAndroidBoot(adb, serial, signal, patience) {
 /** Whether an online device holds `adb reverse` routes: a restart of the adb server would drop them for the sessions using them. */
 async function holdsReverseRoutes(adb, devices) {
   for (const device of devices.filter(item => item.attached)) {
-    if ((await run(adb, ['-s', device.id, 'reverse', '--list'], 5000).catch(() => '')).trim()) return true;
+    if ((await run(adb, [...onDevice(device.id), 'reverse', '--list'], 5000).catch(() => '')).trim()) return true;
   }
   return false;
 }
 
 /** `adb devices`, with one adb server restart when it lists an offline device (a stale server is the usual cause); with reverse routes in use it only waits for the device to come back. */
 export async function adbDevices(adb, onRepair) {
-  let devices = parseAdbDevices(await run(adb, ['devices', '-l']));
+  let devices = await adbPhones(adb);
   if (!devices.some(device => device.state === 'offline')) return devices;
   if (await holdsReverseRoutes(adb, devices)) {
     for (let attempt = 0; attempt < 3 && devices.some(device => device.state === 'offline'); attempt++) {
       await delay(2000);
-      devices = parseAdbDevices(await run(adb, ['devices', '-l']));
+      devices = await adbPhones(adb);
     }
     return devices;
   }
   await run(adb, ['kill-server']).catch(() => {});
   await run(adb, ['start-server'], 30000);
   onRepair?.('adb reiniciado para reconectar aparelhos offline');
-  return parseAdbDevices(await run(adb, ['devices', '-l']));
+  return adbPhones(adb);
 }
 
 /** Shuts an emulator down. */

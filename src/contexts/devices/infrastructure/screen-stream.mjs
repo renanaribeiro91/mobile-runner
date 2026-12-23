@@ -2,6 +2,7 @@ import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { spawn } from '../../../shared/process/child.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { deviceId, run } from './device-command.mjs';
+import { adbPhones, onDevice } from './android/adb-address.mjs';
 
 /** Physical screen size in pixels; an override (`wm size 720x1600`) wins because it is what input uses. */
 export function parseWmSize(output) {
@@ -20,7 +21,7 @@ export async function startScreenStream(platform, device, emit) {
   requireCondition(platform === 'android' && deviceId.test(device), 'SCREENSHOT_FAILED');
   let stopped = false; let child = null;
   const adb = await androidTool('adb');
-  const size = parseWmSize(await run(adb, ['-s', device, 'shell', 'wm', 'size'], 5000));
+  const size = parseWmSize(await run(adb, [...onDevice(device), 'shell', 'wm', 'size'], 5000));
   // Encoders reject odd sizes; above 1080 px wide the stream costs more than the panel shows.
   const scale = Math.min(1, 1080 / size.width);
   const even = value => Math.max(2, Math.round(value * scale / 2) * 2);
@@ -30,7 +31,7 @@ export async function startScreenStream(platform, device, emit) {
   const spawnRecorder = () => {
     if (stopped) return;
     const started = Date.now();
-    child = spawn(adb, ['-s', device, 'exec-out', 'screenrecord', '--output-format=h264', '--bit-rate', '4000000',
+    child = spawn(adb, [...onDevice(device), 'exec-out', 'screenrecord', '--output-format=h264', '--bit-rate', '4000000',
       '--size', `${video.width}x${video.height}`, '-'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
     child.stdout.on('data', data => emit({ kind: 'h264', data }));
     child.once('error', () => {});
@@ -39,7 +40,8 @@ export async function startScreenStream(platform, device, emit) {
       // A recorder that dies at once (device gone, encoder busy) must not respawn forever.
       failures = Date.now() - started < 3000 ? failures + 1 : 0;
       if (failures >= 3) { stopped = true; emit({ kind: 'end', reason: 'SCREEN_STREAM_FAILED' }); return; }
-      setTimeout(spawnRecorder, 50);
+      // The cable was pulled or plugged: the recorder goes on by the way the phone answers now.
+      void adbPhones(adb).catch(() => {}).then(() => setTimeout(spawnRecorder, 50));
     });
   };
   spawnRecorder();

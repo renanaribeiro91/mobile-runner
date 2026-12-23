@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { watchIphone } from '../../src/contexts/devices/application/iphone-watch.mjs';
 import { iphoneView } from '../../src/contexts/devices/domain/iphone-view.mjs';
-import { reconnectWireless } from '../../src/contexts/devices/infrastructure/android/adb-devices.mjs';
+import { reconnectWireless } from '../../src/contexts/devices/infrastructure/android/adb-address.mjs';
 import { captureCable, startCableScreen } from '../../src/contexts/devices/infrastructure/ios/cable-screen.mjs';
 
 const turn = () => new Promise(resolve => setImmediate(resolve));

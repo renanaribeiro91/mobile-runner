@@ -6,9 +6,8 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs
 import { once } from '../../../shared/domain/once.mjs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
-import { reconnectWireless } from './android/adb-devices.mjs';
 import { androidLauncher, androidLocked, androidProfile, appPid } from './android/android-app.mjs';
-import { androidCrashCause, parseAdbDevices } from './android/android.mjs';
+import { androidCrashCause } from './android/android.mjs';
 import { installApp } from './app-install.mjs';
 import { checkedApp, run } from './device-command.mjs';
 import { adbLost } from './device-failures.mjs';
@@ -16,11 +15,12 @@ import { retryWhileLocked, waitWhileLocked } from './device-lock.mjs';
 import { coreDeviceId, devicectl, isPhysicalIos, physicalAppProcess, xcrun } from './ios/devicectl.mjs';
 import { physicalAppStatus } from './ios/iphone-app.mjs';
 import { simulatorAppRunning, simulatorBooted } from './ios/simulator.mjs';
+import { adbPhones, onDevice, reconnectWireless } from './android/adb-address.mjs';
 
 /** Why the app just closed, as the platform recorded it; undefined when nothing was recorded (an iPhone keeps its crash reports on the device). */
 export async function crashCause(platform, device, appId, { since = Date.now() - 120000, reports = path.join(homedir(), 'Library/Logs/DiagnosticReports') } = {}) {
   try {
-    if (platform === 'android') return androidCrashCause(await run(await androidTool('adb'), ['-s', device, 'logcat', '-b', 'crash', '-d', '-t', '400'], 10000), appId);
+    if (platform === 'android') return androidCrashCause(await run(await androidTool('adb'), [...onDevice(device), 'logcat', '-b', 'crash', '-d', '-t', '400'], 10000), appId);
     if (isPhysicalIos(device)) return undefined;
     const recent = [];
     for (const name of (await readdir(reports)).filter(name => name.endsWith('.ips'))) {
@@ -46,20 +46,20 @@ const openFailure = error => { throw adbLost(error) ? new RunnerError('DEVICE_UN
 const firstPid = text => text.split(/\s+/)[0];
 
 async function startAndroid(adb, device, appId, profile) {
-  if (!profile) return run(adb, ['-s', device, 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(openFailure);
+  if (!profile) return run(adb, [...onDevice(device), 'shell', 'monkey', '-p', appId, '-c', 'android.intent.category.LAUNCHER', '1']).catch(openFailure);
   const component = await androidLauncher(adb, device, profile.id, appId);
   requireCondition(component, 'APP_LAUNCH_FAILED', { cause: `${appId} não tem tela inicial no perfil ${profile.label ?? profile.id} do aparelho` });
-  const started = await run(adb, ['-s', device, 'shell', 'am', 'start', '--user', String(profile.id), '-n', component]).catch(openFailure);
+  const started = await run(adb, [...onDevice(device), 'shell', 'am', 'start', '--user', String(profile.id), '-n', component]).catch(openFailure);
   if (/Error/.test(started)) openFailure({ stdout: started });
 }
 
 async function launchAndroid(device, appId, { signal, androidUser, onLocked }) {
   const adb = await androidTool('adb');
   const profile = await androidProfile(device, androidUser, adb);
-  await run(adb, ['-s', device, 'shell', 'am', 'force-stop', ...(profile ? ['--user', String(profile.id)] : []), appId]).catch(() => {});
+  await run(adb, [...onDevice(device), 'shell', 'am', 'force-stop', ...(profile ? ['--user', String(profile.id)] : []), appId]).catch(() => {});
   // An app opened behind the lock screen looks started but nobody sees it: wait for the unlock first.
   // A lock without PIN (an emulator that just booted) is dismissed by the Runner; only a real lock needs the person.
-  if (await androidLocked(adb, device)) await run(adb, ['-s', device, 'shell', 'wm', 'dismiss-keyguard']).then(() => delay(1000, undefined, { signal })).catch(() => {});
+  if (await androidLocked(adb, device)) await run(adb, [...onDevice(device), 'shell', 'wm', 'dismiss-keyguard']).then(() => delay(1000, undefined, { signal })).catch(() => {});
   await waitWhileLocked(() => androidLocked(adb, device), { signal, onLocked });
   await startAndroid(adb, device, appId, profile);
   for (let i = 0; i < ANDROID_START_TRIES; i++) {
@@ -123,9 +123,9 @@ export async function appStatus(platform, device, appId, { ctl = devicectl, read
   let reachable;
   if (platform === 'android') {
     const adb = await androidTool('adb');
-    const listing = await read(adb, ['devices'], 10000).catch(() => null);
-    if (listing === null) return undefined;
-    reachable = parseAdbDevices(listing).some(item => item.id === device && item.state === 'device') || await reconnectWireless(adb, device, read);
+    const phones = await adbPhones(adb, read).catch(() => null);
+    if (phones === null) return undefined;
+    reachable = phones.some(item => item.id === device && item.state === 'device') || await reconnectWireless(adb, device, read);
   } else if (isPhysicalIos(device)) {
     return physicalAppStatus(device, appId, ctl);
   } else {
@@ -138,7 +138,7 @@ export async function appStatus(platform, device, appId, { ctl = devicectl, read
 }
 
 export async function terminateApp(platform, device, appId) {
-  if (platform === 'android') await run(await androidTool('adb'), ['-s', device, 'shell', 'am', 'force-stop', appId]).catch(() => {});
+  if (platform === 'android') await run(await androidTool('adb'), [...onDevice(device), 'shell', 'am', 'force-stop', appId]).catch(() => {});
   else if (isPhysicalIos(device)) {
     const running = await physicalAppProcess(device, appId).catch(() => undefined);
     if (running) await devicectl(['device', 'process', 'terminate', '--device', coreDeviceId(device), '--pid', String(running.processIdentifier)]).catch(() => {});

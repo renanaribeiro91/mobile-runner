@@ -4,7 +4,6 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { appInstalled, installApp } from '../../src/contexts/devices/infrastructure/app-install.mjs';
-import { cableSerialFor } from '../../src/contexts/devices/infrastructure/android/adb-devices.mjs';
 import { installOnIphone, removeIphoneApp } from '../../src/contexts/devices/infrastructure/ios/iphone-app.mjs';
 import { androidInstallFailure, iosDeviceFailure } from '../../src/contexts/devices/infrastructure/device-failures.mjs';
 import { createApprovals } from '../../src/shared/domain/approvals.mjs';
@@ -141,12 +140,6 @@ test('o app está no aparelho só quando o aparelho confirma; qualquer dúvida �
   assert.equal(await appInstalled('ios', device, 'nome inválido; rm', { ctl: answer([{ url: 'x' }]) }), false);
 });
 
-test('cabo: um aparelho por Wi-Fi que também está plugado usa o serial do cabo', async () => {
-  const exec = async (_adb, args) => args.includes('getprop') ? 'R58M123\n' : 'List of devices attached\nR58M123\tdevice\n192.168.0.5:5555\tdevice\n';
-  assert.equal(await cableSerialFor('adb', '192.168.0.5:5555', exec), 'R58M123');
-  assert.equal(await cableSerialFor('adb', 'R58M123', exec), undefined, 'já é o cabo');
-  assert.equal(await cableSerialFor('adb', 'adb-XYZ._adb-tls-connect._tcp', async (_a, args) => args.includes('getprop') ? 'ZZZ' : 'List of devices attached\n'), undefined);
-});
 
 async function fakeAdb(t, script) {
   const sdk = await mkdtemp(path.join(os.tmpdir(), 'fake-sdk-'));

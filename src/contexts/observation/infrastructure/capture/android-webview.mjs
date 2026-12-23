@@ -1,6 +1,7 @@
 import { createCollector } from './cdp-collector.mjs';
 import { createPageChannel } from './page-channel.mjs';
 import { reduxHookScript } from '../inspector/redux-hook.mjs';
+import { onDevice } from '../../../devices/infrastructure/android/adb-address.mjs';
 
 const SOCKET = /@?webview_devtools_remote_(\d+)/g;
 const POLL_MS = 2000;
@@ -48,7 +49,7 @@ export function connectCdp(url, WebSocketImpl = WebSocket) {
 export function startAndroidObserver({ adb, serial, appId, run, record, log = () => {}, onPage = () => {}, onUnavailable = () => {}, signal, fetchJson = url => fetch(url, { signal: AbortSignal.timeout(ATTACH_MS) }).then(response => response.json()), WebSocketImpl, pollMs = POLL_MS }) {
   const stopped = new AbortController();
   let current, lastPid, silent = 0, told = false, seenPids;
-  const adbRun = (...args) => run(adb, ['-s', serial, ...args], 10000);
+  const adbRun = (...args) => run(adb, [...onDevice(serial), ...args], 10000);
 
   /** The app's processes, and whether it (re)opened or changed process since the last look: then it is looked at again at the base rate. */
   async function findApp() {

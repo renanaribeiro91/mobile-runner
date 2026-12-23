@@ -3,8 +3,8 @@ import { runIdle } from '../../../../shared/process/run-idle.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { checkedApp, deviceId, run } from '../device-command.mjs';
 import { androidInstallFailure } from '../device-failures.mjs';
-import { cableSerialFor } from './adb-devices.mjs';
 import { chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
+import { adbPhones, onDevice } from './adb-address.mjs';
 
 /**
  * Android user the app goes to: the personal profile, unless `choice` says otherwise.
@@ -13,7 +13,7 @@ import { chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
 export async function androidProfile(device, choice, adb) {
   requireCondition(deviceId.test(device), 'COMMAND_INVALID');
   adb ??= await androidTool('adb');
-  const listing = await run(adb, ['-s', device, 'shell', 'pm', 'list', 'users'], 10000).catch(() => '');
+  const listing = await run(adb, [...onDevice(device), 'shell', 'pm', 'list', 'users'], 10000).catch(() => '');
   const users = parseAndroidUsers(listing);
   if (!users.length) {
     if (choice === undefined) return null;
@@ -24,25 +24,25 @@ export async function androidProfile(device, choice, adb) {
 
 /** Launcher component of the app inside one Android user; `am start -p` does not resolve it. */
 export async function androidLauncher(adb, device, userId, appId) {
-  const out = await run(adb, ['-s', device, 'shell', 'cmd', 'package', 'resolve-activity', '--brief', '--user', String(userId),
+  const out = await run(adb, [...onDevice(device), 'shell', 'cmd', 'package', 'resolve-activity', '--brief', '--user', String(userId),
     '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', appId], 10000).catch(() => '');
   const found = out.trim().split(/\r?\n/).pop()?.match(/^[\w.$]+\/[\w.$]+$/)?.[0];
   if (found) return found;
   // A managed profile can refuse the cross-user query from the shell: the package's own table names its launcher.
-  const dump = await run(adb, ['-s', device, 'shell', 'dumpsys', 'package', appId], 15000).catch(() => '');
+  const dump = await run(adb, [...onDevice(device), 'shell', 'dumpsys', 'package', appId], 15000).catch(() => '');
   return dump.match(/android\.intent\.action\.MAIN:\s+\w+ ([\w.$]+\/[\w.$]+) filter/)?.[1];
 }
 
 export async function appPid(adb, device, appId, exec = run) {
   for (let attempt = 0; ; attempt++) {
-    try { return (await exec(adb, ['-s', device, 'shell', 'pidof', appId], 15000)).trim(); }
+    try { return (await exec(adb, [...onDevice(device), 'shell', 'pidof', appId], 15000)).trim(); }
     catch (error) { if (error.code === 1 || attempt >= 2) return ''; }
   }
 }
 
 /** Android says the lock screen is up only when it is: no such line means unlocked, never a false "locked". */
 export async function androidLocked(adb, device, exec = run) {
-  const out = await exec(adb, ['-s', device, 'shell', 'dumpsys', 'window'], 15000).catch(() => '');
+  const out = await exec(adb, [...onDevice(device), 'shell', 'dumpsys', 'window'], 15000).catch(() => '');
   return /\b(?:mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing|isStatusBarKeyguard)=true\b/.test(out);
 }
 
@@ -55,26 +55,25 @@ const STORE_INSTALLERS = /installerPackageName=(?:com\.android\.vending|com\.sec
  */
 export async function removeDebugInstall(adb, device, appId, profile, { exec = run, confirm } = {}) {
   const user = profile ? ['--user', String(profile.id)] : [];
-  const present = await exec(adb, ['-s', device, 'shell', 'pm', 'path', ...user, appId], 15000).then(out => /package:/.test(out), () => false);
+  const present = await exec(adb, [...onDevice(device), 'shell', 'pm', 'path', ...user, appId], 15000).then(out => /package:/.test(out), () => false);
   if (!present) return { reinstalled: false };
-  const dump = await exec(adb, ['-s', device, 'shell', 'dumpsys', 'package', appId], 20000).catch(() => '');
+  const dump = await exec(adb, [...onDevice(device), 'shell', 'dumpsys', 'package', appId], 20000).catch(() => '');
   const kept = STORE_INSTALLERS.test(dump) ? 'store' : /(?:pkgFlags|flags)=\[[^\]]*\bDEBUGGABLE\b/.test(dump) ? undefined : 'release';
   if (kept && !(await confirm?.({ appId, device, source: kept }))) return { reinstalled: false, kept };
-  await (profile ? exec(adb, ['-s', device, 'shell', 'pm', 'uninstall', '--user', String(profile.id), appId], 60000) : exec(adb, ['-s', device, 'uninstall', appId], 60000)).catch(() => {});
+  await (profile ? exec(adb, [...onDevice(device), 'shell', 'pm', 'uninstall', '--user', String(profile.id), appId], 60000) : exec(adb, [...onDevice(device), 'uninstall', appId], 60000)).catch(() => {});
   return { reinstalled: true };
 }
 
 const ADB_INSTALL_IDLE_MS = 120000;
 
 /** `adb install` that ends on silence: a stalled transfer is cut and tried once more (by cable when the phone is also plugged in), then reported as stalled. */
-export async function adbInstall(adb, device, args, { signal, idleMs = ADB_INSTALL_IDLE_MS, exec = runIdle, cable = cableSerialFor } = {}) {
-  let serial = device;
+export async function adbInstall(adb, device, args, { signal, idleMs = ADB_INSTALL_IDLE_MS, exec = runIdle, look = adbPhones } = {}) {
   for (let attempt = 0; ; attempt++) {
-    try { return await exec(adb, ['-s', serial, 'install', ...args], { idleMs, signal }); }
+    try { return await exec(adb, [...onDevice(device), 'install', ...args], { idleMs, signal }); }
     catch (error) {
       if (!error?.idle) throw error;
       if (attempt >= 1 || signal?.aborted) throw new RunnerError('ANDROID_INSTALL_STALLED');
-      serial = (await cable(adb, device)) ?? device;
+      await look(adb).catch(() => {});
     }
   }
 }
@@ -82,7 +81,7 @@ export async function adbInstall(adb, device, args, { signal, idleMs = ADB_INSTA
 /** Installs through the owner and then adds the app to the work profile: a managed profile often refuses `install --user` from the shell but accepts `install-existing`. */
 export async function installInProfile(adb, device, profile, appId, artifact, { signal, exec = run, install = adbInstall } = {}) {
   await install(adb, device, ['-r', '-t', '-d', artifact], { signal }).catch(error => { throw error instanceof RunnerError ? error : androidInstallFailure(error, profile); });
-  const added = await exec(adb, ['-s', device, 'shell', 'pm', 'install-existing', '--user', String(profile.id), appId], 60000).catch(error => { throw androidInstallFailure(error, profile); });
+  const added = await exec(adb, [...onDevice(device), 'shell', 'pm', 'install-existing', '--user', String(profile.id), appId], 60000).catch(error => { throw androidInstallFailure(error, profile); });
   if (!/installed for user/i.test(added)) throw androidInstallFailure({ stderr: added }, profile);
 }
 
@@ -97,6 +96,6 @@ export async function installStamp(platform, device, appId) {
   try {
     checkedApp(device, appId);
     if (platform !== 'android') return undefined;
-    return updateStamp(await run(await androidTool('adb'), ['-s', device, 'shell', 'dumpsys', 'package', appId], 20000));
+    return updateStamp(await run(await androidTool('adb'), [...onDevice(device), 'shell', 'dumpsys', 'package', appId], 20000));
   } catch { return undefined; }
 }
