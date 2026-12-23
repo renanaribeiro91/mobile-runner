@@ -538,10 +538,10 @@ test('linha de Rede abre o detalhe completo, sem máscara; corpo grande abre rá
     await expect(page.getByTestId('request-detail')).toContainText('Bearer SEGREDO');
     expect(await page.getByTestId('request-body').locator('.request-line').count()).toBeLessThan(200);
     await view.getByRole('button', { name: /GET \/logo\.png/ }).click();
-    await expect(page.getByText('image/png · 2.0 KB')).toBeVisible();
+    await expect(page.getByText('image/png · 2 KB')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Salvar arquivo' })).toBeVisible();
     await view.getByRole('button', { name: /GET \/favicon\.ico/ }).click();
-    await expect(page.getByText(/Conteúdo não disponível: o aparelho informou 299\.2 KB/)).toBeVisible();
+    await expect(page.getByText(/Conteúdo não disponível: o aparelho informou 299 KB/)).toBeVisible();
   } finally { await runner.close(); }
 });
 
