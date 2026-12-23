@@ -1,9 +1,0 @@
-const UNITS = ['B', 'KB', 'MB', 'GB'];
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-
-/** A size as people read it: "812 B", "3,4 KB", "42 MB", "9,8 GB". */
-export const bytesText = (value: number) => {
-  let unit = 0, amount = value;
-  while (amount >= 1024 && unit < UNITS.length - 1) { amount /= 1024; unit++; }
-  return `${number.format(unit === UNITS.length - 1 || amount < 10 ? amount : Math.round(amount))} ${UNITS[unit]}`;
-};

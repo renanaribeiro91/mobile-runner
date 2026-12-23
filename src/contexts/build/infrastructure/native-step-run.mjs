@@ -11,7 +11,8 @@ import { freeOrUnknown } from './native-compile.mjs';
 import { withoutCi } from './native-env.mjs';
 import { repairNativeCause } from './native-repair.mjs';
 import { gradleDaemonPids } from './native/gradle-daemons.mjs';
-import { runStep, saveStepOutput } from './run-step.mjs';
+import { runStep } from './run-step.mjs';
+import { saveStepOutput } from './step-output.mjs';
 
 const DISK_ALMOST_FULL = 1024 ** 3;
 
