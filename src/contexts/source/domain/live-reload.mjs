@@ -1,5 +1,5 @@
 // @ts-check
-import { TERMINAL_STATES } from '../../../shared/domain/session-states.mjs';
+import { TERMINAL_STATES, isRunning } from '../../../shared/domain/session-states.mjs';
 
 /** Why a session has no Live Reload, or what broke it while it ran: codes with a phrase in the error catalog. */
 export const LIVE_RELOAD_CODES = Object.freeze({ branch: 'LIVE_RELOAD_BRANCH_APP', noRoute: 'LIVE_RELOAD_NO_ROUTE', expired: 'DEVICE_ROUTE_EXPIRED', noFirstScreen: 'APP_FIRST_SCREEN_TIMEOUT' });
@@ -17,5 +17,5 @@ export function liveReloadOf(session) {
   const recovered = session.liveIssue === LIVE_RELOAD_CODES.noFirstScreen && Number(session.deviceRequests) > 0;
   if (session.liveIssue && !recovered) return { state: 'FAILED', code: session.liveIssue, action: 'restart' };
   if (session.live === 'ACTIVE') return { state: 'ACTIVE' };
-  return ['RUNNING', 'APP_READY'].includes(session.state ?? '') ? { state: 'UNAVAILABLE', code: session.sourceMode === 'ref' ? LIVE_RELOAD_CODES.branch : LIVE_RELOAD_CODES.noRoute } : { state: 'CONFIGURED' };
+  return isRunning(session) ? { state: 'UNAVAILABLE', code: session.sourceMode === 'ref' ? LIVE_RELOAD_CODES.branch : LIVE_RELOAD_CODES.noRoute } : { state: 'CONFIGURED' };
 }

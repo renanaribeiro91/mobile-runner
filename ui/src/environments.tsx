@@ -18,6 +18,7 @@ import type { RequirementsFocus } from './features/prerequisites';
 import type { Installer } from './features/install-tool';
 import { messageFor, explain } from './runner-error';
 import './features/projects/projects.css';
+import { isRunning } from '../../src/shared/domain/session-states.mjs';
 
 type StageSpec = { angularConfiguration: string | null };
 type Manifest = { id: string; kind?: string; displayName: string; angularProject?: string; stages: Record<string, StageSpec>; variants: string[]; platforms: Record<string, object | null> };
@@ -66,7 +67,7 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
   const alive = useRef(true);
   const loadRunning = useCallback(() => {
     invoke('session.list', {}).then(result => {
-      if (alive.current && Array.isArray(result)) setRunning(new Set((result as RunningSession[]).filter(item => ['RUNNING', 'APP_READY'].includes(item.state) && item.repositoryId).map(item => item.repositoryId as string)));
+      if (alive.current && Array.isArray(result)) setRunning(new Set((result as RunningSession[]).filter(item => isRunning(item) && item.repositoryId).map(item => item.repositoryId as string)));
     }, () => {});
   }, []);
 // biome-ignore lint/correctness/useExhaustiveDependencies: a lista e as sessões são relidas ao abrir, ao voltar para a janela e quando o núcleo avisa que mudaram.

@@ -1,7 +1,6 @@
 // @ts-check
 import { createSessionWindows } from './session-windows.mjs';
-
-const LIVE = ['RUNNING', 'APP_READY'];
+import { isRunning } from '../src/shared/domain/session-states.mjs';
 
 /** The web sessions in progress and the Runner window each one opens in, which records the app's console and requests while the session runs. */
 export function createWebSessions({ open }) {
@@ -42,7 +41,7 @@ export function createWebSessions({ open }) {
       return Boolean(id);
     },
     note(/** @type {{ id: string, state: string, platform?: string, serverUrl?: string }} */ session) {
-      const live = LIVE.includes(session.state);
+      const live = isRunning(session);
       if (!live) windows.close(session.id);
       if (!live || session.platform !== 'web' || typeof session.serverUrl !== 'string') { forget(session.id); return; }
       try { idByOrigin.set(new URL(session.serverUrl).origin, session.id); urls.set(session.id, session.serverUrl); } catch { /* an address that is not a URL is not opened */ }

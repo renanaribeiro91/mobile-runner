@@ -2,7 +2,7 @@
 import { kindLabel, sessionCode } from '../../contexts/projects/domain/version-label.mjs';
 import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../contexts/sessions/domain/app-status.mjs';
 import { errorMessages } from '../../shared/domain/error-messages.mjs';
-import { LIVE_STATES } from '../../shared/domain/session-states.mjs';
+import { LIVE_STATES, isRunning } from '../../shared/domain/session-states.mjs';
 import { logLine, unmappedNote } from './log-text.mjs';
 import { notOpenedText } from './run/wait-for-session.mjs';
 import { isEnded, isLive } from './request/sessions.mjs';
@@ -47,7 +47,7 @@ export async function codeLines(session, sessions, call) {
 const liveReloadView = live => live && compact({ state: live.state, reason: live.code, message: errorMessages[live.code ?? ''], action: live.action });
 /** What is wrong with the app on the device, with the op that fixes it: the same notice the window shows. @param {any} session */
 const appView = session => {
-  const [, code] = (['RUNNING', 'APP_READY'].includes(session.state) && session.appStatus !== 'OPEN' && APP_STATUS_NOTICES[session.appStatus]) || [];
+  const [, code] = (isRunning(session) && session.appStatus !== 'OPEN' && APP_STATUS_NOTICES[session.appStatus]) || [];
   return code && compact({ status: session.appStatus, message: errorMessages[code], action: APP_STATUS_OPS[session.appStatus] && `device_app ${APP_STATUS_OPS[session.appStatus]}` });
 };
 /** The code a session runs, in the one format every screen uses; the same for `sessions_list` and `session_summary`. @param {any} session */

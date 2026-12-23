@@ -1,5 +1,6 @@
 import { requireCondition } from '../../../../shared/domain/errors.mjs';
 import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
+import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 /** The session's virtual device outside and inside the Runner. */
 export function createDeviceWindow({ devices, sessions }) {
@@ -7,9 +8,7 @@ export function createDeviceWindow({ devices, sessions }) {
    * Opens the session's virtual device outside the Runner. A Simulator opens as it is; an emulator restarts with a window (the app is installed again), so that only happens when `restart` says the person agreed.
    */
   async function openDeviceOutside(id, { restart = false } = {}) {
-    const entry = sessions.get(id);
-    const device = entry?.state?.device;
-    requireCondition(device?.id && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_LIVE');
+    const { entry, device } = liveDevice(id);
     if (entry.state.platform === 'ios') {
       requireCondition(!isPhysicalIos(device.id), 'DEVICE_OPEN_UNSUPPORTED');
       await devices.openSimulatorWindow(device.id);
@@ -37,7 +36,7 @@ export function createDeviceWindow({ devices, sessions }) {
   function liveDevice(id) {
     const entry = sessions.get(id);
     const device = entry?.state?.device;
-    requireCondition(device?.id && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_LIVE');
+    requireCondition(device?.id && isRunning(entry.state), 'SESSION_NOT_LIVE');
     return { entry, device };
   }
 

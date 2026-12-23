@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { CONTROL_STATES } from '../../contexts/devices/application/device-controls.mjs';
+import { isRunning } from '../../shared/domain/session-states.mjs';
 import { createInspector } from '../../contexts/observation/application/inspector.mjs';
 import { databasesFor } from '../../contexts/observation/infrastructure/inspector/databases.mjs';
 import { createInspectorHub } from '../../contexts/observation/infrastructure/inspector/hub.mjs';
@@ -21,7 +21,7 @@ export function createAppInspection(core) {
   const watchedPages = new Map();
   async function inspectorLink(sessionId) {
     const live = core.sessions.coordinator.get(sessionId);
-    if (!CONTROL_STATES.has(live?.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+    if (!isRunning(live)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
     if (live.platform === 'web') return { via: 'web', link: { command: (method, params) => core.window.webBridge.command(sessionId, method, params, true), subscribe: handler => core.window.webBridge.subscribe(sessionId, handler) } };
     const page = live.platform === 'android' ? core.sessions.coordinator.pageOf(sessionId) : undefined;
     if (page) {

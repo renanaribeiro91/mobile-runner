@@ -10,6 +10,7 @@ import { providedOutput } from '../../../projects/application/project-contract.m
 import { runProjectSteps } from '../../../projects/application/project-steps.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';
 import { seconds } from '../../domain/elapsed.mjs';
+import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 export const expandedSteps = (profile, variables) => profile?.steps?.map(argv => expandForSpawn(argv, variables));
 
@@ -45,7 +46,7 @@ export function createDevServer({ adapter, failRunning, persist, phase, portConf
       if (entry.stopRequested || entry.closing || launched.superseded) return;
       // Still starting (the app builds while its server runs): the start fails with the cause where it next checks, instead of reaching RUNNING without an app.
       if (entry.state.state === 'STARTING') { entry.devServerExited = true; return; }
-      if (!['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+      if (!isRunning(entry.state)) return;
       failRunning(entry, Boolean(result?.cleanupFailed), 'MFE_PROCESS_EXITED');
     }).catch(() => {});
   }

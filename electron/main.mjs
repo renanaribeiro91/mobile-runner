@@ -33,6 +33,7 @@ import { createWebRecorder } from './web-recorder.mjs';
 import { createWebSessions } from './web-sessions.mjs';
 import { createWindowCalls } from './window-calls.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from './window-state.mjs';
+import { isRunning } from '../src/shared/domain/session-states.mjs';
 
 const ANDROID_LICENSE_URL = 'https://developer.android.com/studio/terms'; // The terms link of the install dialog.
 const PROBE_PARTITION = 'mr-app-probe', PROBE_TIMEOUT_MS = 180_000, UPDATED_NOTICE_MS = 1500;
@@ -111,7 +112,7 @@ function checkAppReady(/** @type {any} */ live, /** @type {any} */ child) {
 
 function sessionChanged(/** @type {any} */ live, /** @type {any} */ child) {
   wakeLock.note(live);
-  if (!['RUNNING', 'APP_READY'].includes(live.state)) shares.revoke(live.id);
+  if (!isRunning(live)) shares.revoke(live.id);
   webSessions.note(live);
   checkAppReady(live, child);
 }

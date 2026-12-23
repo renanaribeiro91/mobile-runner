@@ -8,9 +8,9 @@ import { reportFacts, sessionReport } from '../domain/session-report.mjs';
 import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
+import { isRunning } from '../../../shared/domain/session-states.mjs';
 
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
-const LIVE = ['RUNNING', 'APP_READY'];
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g, '-');
 
@@ -36,7 +36,7 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
 
   const liveSession = (/** @type {string} */ sessionId) => {
     const session = live(sessionId);
-    if (!LIVE.includes(session?.state)) throw new RunnerError('SESSION_NOT_LIVE');
+    if (!isRunning(session)) throw new RunnerError('SESSION_NOT_LIVE');
     return session;
   };
   const nativeDevice = (/** @type {any} */ session) => {

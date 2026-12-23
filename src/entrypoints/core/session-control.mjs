@@ -1,6 +1,6 @@
 import { createAgentControl } from '../../contexts/devices/application/agent-control.mjs';
 import { createDeviceControl } from '../../contexts/devices/application/device-control.mjs';
-import { CONTROL_STATES, createControlRegistry } from '../../contexts/devices/application/device-controls.mjs';
+import { createControlRegistry } from '../../contexts/devices/application/device-controls.mjs';
 import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { createTouchInjector } from '../../contexts/devices/infrastructure/android/touch-injector.mjs';
 import { isPhysicalIos } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
@@ -9,6 +9,7 @@ import { releaseIdleAgents } from '../../contexts/devices/infrastructure/ios/wda
 import { getSettings, onSettingsChanged } from '../../contexts/settings/infrastructure/settings.mjs';
 import { androidTool } from '../../contexts/toolchain/infrastructure/android-sdk.mjs';
 import { RunnerError, requireCondition } from '../../shared/domain/errors.mjs';
+import { isRunning } from '../../shared/domain/session-states.mjs';
 
 /** The control of a live session's device: the switch, what is prepared ahead and who may act. */
 export function createSessionControl(core) {
@@ -37,7 +38,7 @@ export function createSessionControl(core) {
     const on = value.agentControlAll === true;
     if (on === controlForAll) return;
     controlForAll = on;
-    const open = core.sessions.coordinator.states().filter(session => session.device?.id && CONTROL_STATES.has(session.state)).map(session => session.id);
+    const open = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session)).map(session => session.id);
     for (const sessionId of applyToOpen(on, open)) void core.screens.restartIosScreen(sessionId).catch(() => {});
   });
   // The switch (`engaged`) turns the device's control on or off. On the iPhone and the Simulator nothing of it runs while it is off; the Android touch server is invisible on the phone, so the person's open screen keeps it ready whatever the switch says.
@@ -62,7 +63,7 @@ export function createSessionControl(core) {
     return { close: () => adapters.close?.(), screen: adapters.screen, warm: adapters.warm, control: createDeviceControl({ platform: live.platform, refs, log: event => core.notes.activityLog(sessionId, event), ask, ...adapters }) };
   } });
   function assertControllable(sessionId) {
-    if (!CONTROL_STATES.has(core.sessions.coordinator.get(sessionId)?.state)) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
+    if (!isRunning(core.sessions.coordinator.get(sessionId))) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
   }
   function actingOf(sessionId, by, start = true) {
     try { return controlOf(sessionId, by, start); }
@@ -108,7 +109,7 @@ export function createSessionControl(core) {
   /** The live session whose device is shown: the device comes from it, never from the window. */
   function liveDevice(sessionId) {
     const live = core.sessions.coordinator.get(sessionId);
-    requireCondition(live?.device?.id && CONTROL_STATES.has(live.state), 'SESSION_NOT_LIVE');
+    requireCondition(live?.device?.id && isRunning(live), 'SESSION_NOT_LIVE');
     return live;
   }
   /** Lets the control go in the background, so the next request opens it from nothing (the build the device agent needs is kept). */

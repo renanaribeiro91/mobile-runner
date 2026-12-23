@@ -1,5 +1,5 @@
 // @ts-check
-import { CONTROL_STATES } from './device-controls.mjs';
+import { isRunning } from '../../../shared/domain/session-states.mjs';
 
 /**
  * The device answers again after being lost: its control starts from nothing, the window's screen restarts when it was watching and the window is told.
@@ -11,7 +11,7 @@ import { CONTROL_STATES } from './device-controls.mjs';
 export function createDeviceReconnect({ live, stopScreen, releasePrepared, drop, prepare, wantsScreen, beginScreen, notify }) {
   const active = (/** @type {string} */ sessionId) => {
     const found = live(sessionId);
-    return found?.device?.id && CONTROL_STATES.has(found.state) ? found : null;
+    return found?.device?.id && isRunning(found) ? found : null;
   };
   return async function reconnectDevice(/** @type {string} */ sessionId) {
     if (!active(sessionId)) return;

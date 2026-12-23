@@ -4,7 +4,6 @@ import path from 'node:path';
 import { readInstallable } from '../../contexts/build/infrastructure/native/package-info.mjs';
 import { createShares } from '../../contexts/device-route/application/share.mjs';
 import { createBatteryNotice } from '../../contexts/devices/application/battery-notice.mjs';
-import { CONTROL_STATES } from '../../contexts/devices/application/device-controls.mjs';
 import { androidBattery, iosBattery } from '../../contexts/devices/domain/battery.mjs';
 import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { nativeDevices } from '../../contexts/devices/infrastructure/devices.mjs';
@@ -15,7 +14,7 @@ import { checkedAlsoStop, stopSession } from '../../contexts/sessions/applicatio
 import { createSessionCoordinator } from '../../contexts/sessions/application/start-session.mjs';
 import { STOPPED_BY_YOU } from '../../contexts/sessions/domain/stop-reason.constants.mjs';
 import { planner } from '../planner.mjs';
-import { LIVE_STATES, isUncertain } from '../../shared/domain/session-states.mjs';
+import { LIVE_STATES, isRunning, isUncertain } from '../../shared/domain/session-states.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';
 
 /** The sessions of this core: planned, started, announced and removed. */
@@ -51,12 +50,12 @@ export function createSessionServices(core) {
     return undefined;
   } });
   const emitSession = payload => {
-    if (CONTROL_STATES.has(payload?.state)) void battery.check(payload.id);
+    if (isRunning(payload)) void battery.check(payload.id);
     else if (payload?.state) battery.forget(payload.id);
     core.disk.estimates.clear();
     if (payload?.state === 'STOPPED') void core.disk.cleanAutomatically();
     if (['STOPPING', 'STOPPED', 'FAILED'].includes(payload?.state)) { void core.control.releasePrepared(payload.id)?.catch(() => {}); core.iphoneAgent.sessionWda.delete(payload.id); core.iphoneAgent.tunnels.delete(payload.id); core.control.engaged.delete(payload.id); core.control.agentChoice.delete(payload.id); core.adapters.mirrors.delete(payload.id); core.logs.origins.delete(payload.id); }
-    if (payload?.state && !CONTROL_STATES.has(payload.state)) { core.screens.wantedScreens.delete(payload.id); core.screens.stopScreen(payload.id); void core.control.controls.drop(payload.id); void core.inspection.inspector.close(payload.id).catch(() => {}); core.inspection.watchedPages.get(payload.id)?.(); core.inspection.watchedPages.delete(payload.id); }
+    if (payload?.state && !isRunning(payload)) { core.screens.wantedScreens.delete(payload.id); core.screens.stopScreen(payload.id); void core.control.controls.drop(payload.id); void core.inspection.inspector.close(payload.id).catch(() => {}); core.inspection.watchedPages.get(payload.id)?.(); core.inspection.watchedPages.delete(payload.id); }
     core.window.emit('session.changed', payload);
   };
   /** Starts in the background and answers at once; progress arrives as session.changed events. */

@@ -3,6 +3,7 @@ import { seconds } from '../../domain/elapsed.mjs';
 import { failureMessage, providerFailure } from '../../domain/failure-message.mjs';
 import { STOPPED_BY_YOU } from '../../domain/stop-reason.constants.mjs';
 import { runningProvider } from '../project-links.mjs';
+import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
 export const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local', fallbackReason }) => ({ repositoryId, sessionId, startedHere, source, ...(fallbackReason ? { fallbackReason } : {}), ...version }));
@@ -124,7 +125,7 @@ export function createLinkedProjects({ failRunning, launchLinked, persist, persi
    */
   async function relink(id, repositoryId, source = 'local', reason = undefined) {
     const entry = sessions.get(id);
-    requireCondition(entry?.providers && ['RUNNING', 'APP_READY'].includes(entry.state.state), 'SESSION_NOT_FOUND');
+    requireCondition(entry?.providers && isRunning(entry.state), 'SESSION_NOT_FOUND');
     requireCondition(['local', 'published'].includes(source) && [undefined, STOPPED_BY_YOU].includes(reason), 'ARGUMENT_INVALID');
     const provider = entry.providers.find(item => item.repository.id === repositoryId);
     requireCondition(provider, 'REMOTE_LINK_UNVERIFIED');

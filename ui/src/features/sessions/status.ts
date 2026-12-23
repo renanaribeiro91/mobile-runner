@@ -1,11 +1,11 @@
-import { TERMINAL_STATES, mainStatus } from '../../../../src/shared/domain/session-states.mjs';
+import { TERMINAL_STATES, isRunning, mainStatus } from '../../../../src/shared/domain/session-states.mjs';
 
 /** A session in one of these states changes no more: its logs are read once, not polled. */
 export const terminalStates = TERMINAL_STATES;
 
 /** What the person sees as the session's state: the app closed or the device gone on the device itself outweighs "Em execução", and an app that is not open on the device yet shows the step it is in. */
 export const statusOf = (session: { state: string; platform?: string; readiness?: string; appStatus?: string }): [string, string | undefined] => {
-  if (['RUNNING', 'APP_READY'].includes(session.state)) {
+  if (isRunning(session)) {
     if (session.appStatus === 'CLOSED') return ['App fechado', 'warn'];
     if (session.appStatus === 'DEVICE_LOST') return ['Aparelho desconectado', 'warn'];
     if (session.appStatus === 'PAGE_STOPPED') return ['A página do app parou', 'warn'];

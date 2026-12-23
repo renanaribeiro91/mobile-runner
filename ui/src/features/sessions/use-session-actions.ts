@@ -4,6 +4,7 @@ import { explain } from '../../runner-error';
 import { removeInstalls } from '../installs';
 import { terminalStates } from './status';
 import type { SessionList } from './use-session-list';
+import { isRunning } from '../../../../src/shared/domain/session-states.mjs';
 
 type Kept = { id: string; reason: 'LIVE' | 'UNCERTAIN' };
 
@@ -63,7 +64,7 @@ export function useSessionActions({ sessions, selectedId, isInstall, pick, refre
     const staying = (sessions.find(item => item.id === providerId)?.usedBy ?? []).filter(user => !except.includes(user.id)).flatMap(user => {
       const host = sessions.find(item => item.id === user.id);
       const link = host?.links?.find(item => item.sessionId === providerId);
-      return host && link && ['RUNNING', 'APP_READY'].includes(host.state) ? [{ sessionId: user.id, repositoryId: link.repositoryId }] : [];
+      return host && link && isRunning(host) ? [{ sessionId: user.id, repositoryId: link.repositoryId }] : [];
     });
     return (await Promise.all(staying.map(host => relink(host.sessionId, host.repositoryId, 'published', 'stopped-by-you')))).every(Boolean);
   }

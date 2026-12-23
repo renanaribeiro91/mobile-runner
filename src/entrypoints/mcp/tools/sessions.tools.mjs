@@ -1,6 +1,6 @@
 // @ts-check
 import { bestMatch, optionList, resolveTerm } from '../../../shared/domain/resolution.mjs';
-import { hasEnded, isUncertain } from '../../../shared/domain/session-states.mjs';
+import { hasEnded, isRunning, isUncertain } from '../../../shared/domain/session-states.mjs';
 import { filterPayload, logFilters } from '../log-text.mjs';
 import { buildIntent, intent } from '../run-intent.mjs';
 import { linkSource } from '../run/link-source.mjs';
@@ -53,7 +53,7 @@ export const sessionsTools = [
       const users = (live?.usedBy ?? []).map((/** @type {any} */ user) => all.find((/** @type {any} */ item) => item.id === user.id)).filter((/** @type {any} */ item) => item && isLive(item));
       for (const host of users) {
         if (args.users === 'stop') await call('session.stop', { sessionId: host.id });
-        else if (['RUNNING', 'APP_READY'].includes(host.state)) {
+        else if (isRunning(host)) {
           const link = host.links?.find((/** @type {any} */ item) => item.sessionId === args.session);
           if (link) await call('session.relink', { sessionId: host.id, repositoryId: link.repositoryId, source: 'published', reason: 'stopped-by-you' });
         }

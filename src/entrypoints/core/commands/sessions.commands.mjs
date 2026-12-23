@@ -2,7 +2,7 @@ import { fixedPortConflict, protectedPortOwner, stopPortOwner } from '../../../c
 import { publicSession } from '../../../contexts/sessions/application/public-session.mjs';
 import { listSessions, readSession, verifySession, withLinkUsers } from '../../../contexts/sessions/application/session.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { isUncertain } from '../../../shared/domain/session-states.mjs';
+import { isRunning, isUncertain } from '../../../shared/domain/session-states.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { portOwner } from '../../../shared/process/port-listeners.mjs';
 
@@ -32,7 +32,7 @@ export const sessionsCommands = core => ({
   },
   'session.share': async (payload, { by }) => {
     const { sessionId, enabled } = payload;
-    const isUp = () => ['RUNNING', 'APP_READY'].includes(core.sessions.coordinator.get(sessionId)?.state);
+    const isUp = () => isRunning(core.sessions.coordinator.get(sessionId));
     if (!enabled) { await core.sessions.shares.stop(sessionId); return { sessionId, enabled }; }
     if (by === 'agent') requireCondition(isUp(), 'SESSION_NOT_LIVE');
     if (by === 'agent') core.window.actionApprovals.require(`share_session:${sessionId}`, payload.confirm, { op: 'share_session', project: await core.projects.projectName(core.sessions.coordinator.get(sessionId)?.repositoryId) });

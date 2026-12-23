@@ -1,9 +1,6 @@
 // @ts-check
 import { createRefTable } from '../domain/device-tree.mjs';
 
-/** A session whose device the Runner can still drive: any other state ends its controller. */
-export const CONTROL_STATES = new Set(['RUNNING', 'APP_READY']);
-
 /** What a control that lost its agent answers with: the session has not ended, the agent is gone (a `pending` one is still opening and is asked again, not restarted). */
 const lostAgent = (/** @type {any} */ error) => error?.code === 'WDA_UNAVAILABLE' && !error?.details?.pending && !error?.pending;
 /** `send` repeats only when the request cannot have reached the device (`maybeSent` marks a timeout or an unreadable answer): a tap already applied is never tapped twice. */

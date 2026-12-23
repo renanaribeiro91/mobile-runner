@@ -7,13 +7,14 @@ import { configuredCells } from '../../projects/domain/project-run.mjs';
 import { readProjectFile } from '../../projects/infrastructure/project-file.mjs';
 import { listGitRefs, readHead, readRef } from '../../source/infrastructure/git-sources.mjs';
 import { listSessions, withLinkUsers } from './session.mjs';
+import { isRunning } from '../../../shared/domain/session-states.mjs';
 
 /** The live session of a project that serves an address in the given version (any version when none is given); never a stopped one. */
 export async function runningProvider(root, repositoryId, version) {
   return runningIn(await listSessions(root), repositoryId, version);
 }
 
-const liveOf = (sessions, repositoryId) => sessions.filter(session => session.repositoryId === repositoryId && ['RUNNING', 'APP_READY'].includes(session.state) && typeof session.remoteUrl === 'string');
+const liveOf = (sessions, repositoryId) => sessions.filter(session => session.repositoryId === repositoryId && isRunning(session) && typeof session.remoteUrl === 'string');
 const runningIn = (sessions, repositoryId, version) => liveOf(sessions, repositoryId).find(session => !version || sameVersion(versionOf(session), version));
 const portOf = session => Number(session.port) || Number(/:(\d+)\//.exec(session.remoteUrl ?? '')?.[1]) || null;
 

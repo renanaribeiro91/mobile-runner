@@ -3,6 +3,7 @@ import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { isBlankPng } from '../../../devices/infrastructure/screen-capture.mjs';
 import { sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
 import { APP_STATUS_NOTICES } from '../../domain/app-status.mjs';
+import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 // A WebView paints a blank frame first: wait for a frame that is not blank and holds steady between two captures.
 // shortcut: size heuristic (`isBlankPng`), not pixel analysis; upgrade if a splash is larger than 1/100 byte per pixel and the app takes long behind it.
@@ -47,7 +48,7 @@ export function createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, page
     if (attached) { if (entry.state.appStatus === 'PAGE_STOPPED') void reportAppStatus(entry, 'OPEN'); return; }
     entry.pageLostTimer = setTimeout(async () => {
       entry.pageLostTimer = null;
-      if (entry.stopRequested || !['RUNNING', 'APP_READY'].includes(entry.state.state) || entry.state.appStatus !== 'OPEN') return;
+      if (entry.stopRequested || !isRunning(entry.state) || entry.state.appStatus !== 'OPEN') return;
       if ((await appRuns().catch(() => undefined)) === true) await reportAppStatus(entry, 'PAGE_STOPPED');
     }, pageStoppedMs);
     entry.pageLostTimer.unref?.();
@@ -70,7 +71,7 @@ export function createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, page
   async function checkScreen(entry, intent, target, screen, signal) {
     let readable = false;
     const captured = await captureRendered(() => devices.screenshot(intent.platform, target.id, screen).then(() => readFile(screen)).then(png => { readable = true; return png; }), signal, renderCheck);
-    if (signal.aborted || !['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+    if (signal.aborted || !isRunning(entry.state)) return;
     if (captured) await persistExtra(entry, { screenshot: screen });
     else if (readable) await phase(entry, 'APP_SCREEN_NOT_RENDERED', `${errorMessages.APP_SCREEN_NOT_RENDERED}${entry.lastConsoleCause ? ` Último erro do console: ${entry.lastConsoleCause}.` : ''}`, 'warn');
   }

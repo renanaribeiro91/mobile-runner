@@ -21,6 +21,7 @@ import { readiness, sessionDetails, when } from './session-text';
 import { ShareDetails } from './ShareSession';
 import { SpaceBar } from './SpaceBar';
 import { terminalStates } from './status';
+import { isRunning } from '../../../../src/shared/domain/session-states.mjs';
 
 type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; session: Session; label: string; stage: string; active: boolean; errorsRequest: boolean; onErrorsShown: () => void;
   stopping: boolean; rerunning: boolean; revealing: boolean; relations: Relations; onAskStop: (extra: { recording: boolean }) => void; onRetryStop: () => void; onRerun: () => void; onReveal: () => void; showErrors: () => void };
@@ -54,7 +55,7 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
   useEffect(() => { if (copied === 'idle') return; const timer = setTimeout(() => setCopied('idle'), 2500); return () => clearTimeout(timer); }, [copied]);
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');
   const terminal = terminalStates.has(session.state);
-  const running = ['RUNNING', 'APP_READY'].includes(session.state);
+  const running = isRunning(session);
   // What the installed app depends on: Live Reload loads from this computer, a Branch app is self-contained on the device.
   const liveState = session.liveReload?.state;
   const sourceNote = running && session.platform !== 'web' && liveState === 'ACTIVE' ? 'Este app precisa do Runner aberto; para usar sem ele, escolha Instalar o app.'

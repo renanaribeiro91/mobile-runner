@@ -4,6 +4,7 @@ import { endpointFor } from '../../../../shared/domain/network-endpoint.mjs';
 import { routeObserveScript } from '../../../observation/infrastructure/capture/page-bootstrap.mjs';
 import { agentPage, createAgentRegistry } from '../../../observation/infrastructure/inspector/agent-link.mjs';
 import { LIVE_RELOAD_CODES } from '../../../source/domain/live-reload.mjs';
+import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 export const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
 const TUNNEL_CLOSE_MS = 3000;
@@ -25,7 +26,7 @@ export function deviceAudience(intent, target, choice) {
 export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosReverse, persistExtra, phase, reverse, routed, runnerNote, shareProxy }) {
   /** The route closes after its time limit: the session keeps running, so the device must be told it lost the app. */
   function routeExpired(entry) {
-    if (!['RUNNING', 'APP_READY'].includes(entry.state.state)) return;
+    if (!isRunning(entry.state)) return;
     void persistExtra(entry, { liveIssue: LIVE_RELOAD_CODES.expired }).catch(() => {});
     void entry.noteReach?.('warn', 'DEVICE_ROUTE_EXPIRED', errorMessages.DEVICE_ROUTE_EXPIRED);
   }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONTROL_STATES, createControlRegistry } from '../../src/contexts/devices/application/device-controls.mjs';
+import { createControlRegistry } from '../../src/contexts/devices/application/device-controls.mjs';
+import { isRunning } from '../../src/shared/domain/session-states.mjs';
 
 function registry() {
   const opened = [], closed = [];
@@ -45,7 +46,9 @@ test('ao parar o núcleo todos os agentes de aparelho fecham, mesmo quando um de
 });
 
 test('só sessão rodando tem aparelho para controlar', () => {
-  assert.deepEqual([...CONTROL_STATES].sort(), ['APP_READY', 'RUNNING']);
+  const states = ['CREATED', 'READY', 'STARTING', 'RUNNING', 'APP_READY', 'STOPPING', 'STOPPED', 'STOP_FAILED', 'FAILED'];
+  assert.deepEqual(states.filter(state => isRunning({ state })), ['RUNNING', 'APP_READY']);
+  assert.equal(isRunning(undefined), false);
 });
 
 test('as referências da sessão sobrevivem ao controle quando ele recomeça, e morrem com a sessão', async () => {
