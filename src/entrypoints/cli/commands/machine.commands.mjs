@@ -2,7 +2,7 @@ import { nativeCapabilities } from '../../../contexts/build/infrastructure/nativ
 import { pruneCache } from '../../../contexts/housekeeping/application/cache-prune.mjs';
 import { doctorHost } from '../../../contexts/prerequisites/application/doctor.mjs';
 import { inspectGitSource } from '../../../contexts/source/infrastructure/git-sources.mjs';
-import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node-runtime.mjs';
+import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/node-install.mjs';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { sourceRoots } from '../arguments.mjs';
 

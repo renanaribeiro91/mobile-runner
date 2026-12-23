@@ -5,7 +5,7 @@ import { installCocoaPods } from '../../contexts/toolchain/infrastructure/instal
 import { installGit } from '../../contexts/toolchain/infrastructure/install/install-git.mjs';
 import { installIosSimulatorRuntime } from '../../contexts/toolchain/infrastructure/install/install-ios-simulator.mjs';
 import { installJdk } from '../../contexts/toolchain/infrastructure/install/install-jdk.mjs';
-import { installNodeRuntime } from '../../contexts/toolchain/infrastructure/node-runtime.mjs';
+import { installNodeRuntime } from '../../contexts/toolchain/infrastructure/node/node-install.mjs';
 import { RunnerError, requireCondition } from '../../shared/domain/errors.mjs';
 
 const INSTALL_WAIT_MS = 4 * 60 * 1000;

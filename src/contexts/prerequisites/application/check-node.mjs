@@ -4,7 +4,7 @@ import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { exec } from '../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { nodeMirror } from '../../toolchain/infrastructure/node-runtime.mjs';
+import { nodeMirror } from '../../toolchain/infrastructure/node/node-download.mjs';
 import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
 import { macFix } from '../domain/prerequisite-fixes.mjs';
 

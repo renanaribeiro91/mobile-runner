@@ -8,7 +8,8 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { downloadNodeArchive, installNodeRuntime } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { downloadNodeArchive } from '../../src/contexts/toolchain/infrastructure/node/node-download.mjs';
+import { installNodeRuntime } from '../../src/contexts/toolchain/infrastructure/node/node-install.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('download verifica SHA-256 e remove arquivo parcial após divergência', async t => {

@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFile, } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { downloadNodeArchive, nodeMirror } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { downloadNodeArchive, nodeMirror } from '../../src/contexts/toolchain/infrastructure/node/node-download.mjs';
 
 const filename = 'node-v22.1.0-darwin-arm64.tar.gz';
 const archive = randomBytes(300 * 1024);

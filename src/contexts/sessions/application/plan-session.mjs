@@ -14,7 +14,7 @@ import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';
 import { stageGitSource } from '../../source/infrastructure/git-sources.mjs';
 import { pingRegistry } from '../../source/infrastructure/registry.mjs';
 import { whatOf } from '../../toolchain/domain/check-copy.mjs';
-import { resolveNode } from '../../toolchain/infrastructure/node-runtime.mjs';
+import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mjs';
 import { forgetToolProbes, javaProbe, xcodeProbe } from '../../toolchain/infrastructure/tool-probes.mjs';
 import { computeSessionPlanDigest } from '../domain/plan-digest.mjs';
 import { findIdenticalSession } from './identical-session.mjs';

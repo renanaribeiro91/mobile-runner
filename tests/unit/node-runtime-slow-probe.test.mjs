@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, chmod } from 'node:fs/promises';
 import path from 'node:path';
-import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs';
 import { fixture } from '../helpers.mjs';
 
 // A runtime scanned on first run answers slowly; it must still win over any Node installed on the host.

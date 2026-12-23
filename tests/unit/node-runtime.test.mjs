@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, copyFile, chmod, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { resolveNode, selectNodeVersion } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { selectNodeVersion } from '../../src/contexts/toolchain/domain/node-version.mjs';
+import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs';
 import { fixture } from '../helpers.mjs';
 
 test('resolve versão exata e maior patch parcial, rejeitando aliases', async t => {

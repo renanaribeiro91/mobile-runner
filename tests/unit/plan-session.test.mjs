@@ -382,7 +382,7 @@ test('token npm não é confundido com acesso e rotação não expõe credencial
 
 test('Node não instalado ou versão inválida bloqueia sem acessar a rede', async t => {
   const { options, intent } = await setup(t, { nvmrc: 'lts/*' });
-  const { resolveNode } = await import('../../src/contexts/toolchain/infrastructure/node-runtime.mjs');
+  const { resolveNode } = await import('../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs');
   const invalid = await planSession(intent, { ...options, runtimeResolver: resolveNode });
   assertUnreadyReport(invalid);
   assert.equal(group(invalid, 'node').code, 'NODE_VERSION_UNRESOLVED');

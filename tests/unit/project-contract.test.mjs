@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { availability, calledScripts, declaredPlatforms, projectCell, resolveProjectRun, variableCells } from '../../src/contexts/projects/domain/project-run.mjs';
-import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node-runtime.mjs';
+import { resolveNode } from '../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs';
 import { fixture } from '../helpers.mjs';
 import { contractProblemText } from '../../src/contexts/projects/domain/contract-problems.mjs';
 import { draftProjectContract } from '../../src/contexts/projects/application/draft-project-contract.mjs';

@@ -22,7 +22,7 @@ const INDIRECT_CODES = [
   'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // infrastructure/deps-cache.mjs
   'DISK_FULL', // domain/save-room.mjs
   'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // application/plan-session.mjs
-  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-runtime.mjs e toolchain-install.mjs
+  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-download.mjs e toolchain-install.mjs
   'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em application/start-session.mjs
   'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em application/session.mjs
   'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', 'IOS_REVERSE_UNAVAILABLE', 'IOS_REVERSE_DOWN', 'IOS_REVERSE_BACK', // aviso do plano e do log em application/start-session.mjs

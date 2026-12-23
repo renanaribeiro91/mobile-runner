@@ -10,7 +10,7 @@ import { readContractText, readRevisionFile } from '../../../projects/applicatio
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';
 import { inspectGitSource } from '../../../source/infrastructure/git-sources.mjs';
 import { gitBlobFact, packageEvidence, runnerManifestEvidence, runnerSourceHash } from '../../../source/infrastructure/source-evidence.mjs';
-import { cachedIndex } from '../../../toolchain/infrastructure/node-runtime.mjs';
+import { cachedIndex } from '../../../toolchain/infrastructure/node/node-index.mjs';
 import { issue, pending } from './plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
 
