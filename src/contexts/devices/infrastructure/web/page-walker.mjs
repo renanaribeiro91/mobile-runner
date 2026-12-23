@@ -96,17 +96,53 @@ export function pageWalker(request) {
       if (parent.tagName === 'SLOT' && !list.length) list = childrenOf(parent);
       for (let i = 0; i < list.length; i++) emit(list[i], offset, inNamed, out);
     }
+    const inside = (left, top, w, h) => left < width && top < height && left + w > 0 && top + h > 0;
+    const pixels = (left, top, box) => ({ x: px(left), y: px(top), w: px(box.width), h: px(box.height) });
+
+    function emitText(node, offset, out) {
+      const text = collapse(node.nodeValue || '');
+      const box = text ? node.parentElement?.getBoundingClientRect() : undefined;
+      if (!box || !(box.width > 0)) return;
+      const left = box.left + offset.x, top = box.top + offset.y;
+      if (scope === 'all' || inside(left, top, box.width, box.height)) out.push({ key: undefined, role: 'text', name: text, rect: pixels(left, top, box), source: 'web', children: [] });
+    }
+    // The document of a frame the page may read; null for one of another origin.
+    function frameDocument(node) {
+      try { return node.contentDocument?.documentElement ? node.contentDocument : null; } catch (_e) { return null; }
+    }
+    function ownText(node) {
+      let own = '';
+      for (const child of childrenOf(node)) if (child.nodeType === 3) own += ' ' + (child.nodeValue || '');
+      return collapse(own);
+    }
+    function shownValue(node, textbox) {
+      if (!textbox) return undefined;
+      return typeof node.value === 'string' ? node.value : node.isContentEditable === true ? collapse(node.textContent || '') : undefined;
+    }
+    function actionsOf(node, role, textbox, scrolls) {
+      const tappable = (node.tagName === 'A' && node.hasAttribute('href')) || TEXT_NAME_ROLES[role] || node.tagName === 'SUMMARY' || typeof node.onclick === 'function';
+      return [tappable && 'tap', textbox && 'type', scrolls && 'scroll'].filter(Boolean);
+    }
+    function stateOf(node, secure, scrolls) {
+      const flags = { disabled: node.disabled === true || node.getAttribute('aria-disabled') === 'true', focused: node === active, checked: node.checked === true || node.getAttribute('aria-checked') === 'true',
+        selected: node.getAttribute('aria-selected') === 'true', secure: secure, scrollable: scrolls };
+      return Object.fromEntries(Object.entries(flags).filter((flag) => flag[1]));
+    }
+    function itemOf(node, role, name, box, children) {
+      const tag = node.tagName.toLowerCase();
+      const own = !node.shadowRoot && role === 'generic' ? ownText(node) : '';
+      const secure = node.tagName === 'INPUT' && (node.getAttribute('type') || '').toLowerCase() === 'password';
+      const textbox = role === 'textbox' || role === 'combobox' || role === 'slider';
+      const scrolls = scrollable(node);
+      const item = { key: idOf(node), role: role === 'generic' && own ? 'text' : role, name: name || own || undefined, value: secure ? undefined : shownValue(node, textbox), rect: box,
+        source: 'web', state: stateOf(node, secure, scrolls), actions: actionsOf(node, role, textbox, scrolls), children: children };
+      if (tag.indexOf('-') > 0 && !node.shadowRoot && !childrenOf(node).length && box.w > 0 && window.customElements.get(tag)) item.opaque = 'sombra fechada';
+      return item;
+    }
+
     function emit(node, offset, inNamed, out) {
       if (++visited > MAX_VISITED) return;
-      if (node.nodeType === 3) {
-        const text = collapse(node.nodeValue || '');
-        if (text && !inNamed) {
-          const box = node.parentElement?.getBoundingClientRect();
-          const seenBox = box && box.width > 0 && (scope === 'all' || (box.left + offset.x < width && box.top + offset.y < height && box.left + offset.x + box.width > 0 && box.top + offset.y + box.height > 0));
-          if (seenBox) out.push({ key: undefined, role: 'text', name: text, rect: { x: px(box.left + offset.x), y: px(box.top + offset.y), w: px(box.width), h: px(box.height) }, source: 'web', children: [] });
-        }
-        return;
-      }
+      if (node.nodeType === 3) { if (!inNamed) emitText(node, offset, out); return; }
       if (node.nodeType !== 1 || SKIP[node.tagName]) return;
       const style = getComputedStyle(node);
       if (style.display === 'none') return;
@@ -116,52 +152,18 @@ export function pageWalker(request) {
       const left = rect.left + offset.x, top = rect.top + offset.y;
       // A page drawn see-through is waiting for its turn (the next one, before it slides in): nobody sees it yet. A small see-through field stays, it is how a styled checkbox is made.
       if (scope === 'viewport' && style.opacity === '0' && rect.width * rect.height >= width * height / 2) return;
-      const onScreen = rect.width > 0 && rect.height > 0 && left < width && top < height && left + rect.width > 0 && top + rect.height > 0;
-      const hidden = style.visibility === 'hidden' || (scope === 'viewport' && !onScreen && rect.width > 0 && rect.height > 0);
+      const sized = rect.width > 0 && rect.height > 0;
+      const hidden = style.visibility === 'hidden' || (scope === 'viewport' && sized && !inside(left, top, rect.width, rect.height));
       const children = [];
       const name = hidden ? '' : nameOf(node, role);
       const named = (Boolean(name) && Boolean(TEXT_NAME_ROLES[role]) && !node.getAttribute('aria-label')) || (role === 'generic' && !node.shadowRoot && node.tagName !== 'SLOT');
-      let childOffset = offset;
       if (node.tagName === 'IFRAME' || node.tagName === 'FRAME') {
-        let doc = null;
-        try { doc = node.contentDocument; } catch (_e) { doc = null; }
-        if (doc?.documentElement) {
-          childOffset = { x: offset.x + rect.left + node.clientLeft, y: offset.y + rect.top + node.clientTop };
-          emit(doc.documentElement, childOffset, false, children);
-        }
-        else if (!hidden) return out.push({ key: idOf(node), role: 'frame', name: name || undefined, rect: { x: px(left), y: px(top), w: px(rect.width), h: px(rect.height) }, source: 'web', opaque: 'iframe de outra origem', children: [] });
-      } else if (node.shadowRoot) walk(node.shadowRoot, offset, named, children);
-      else walk(node, offset, named, children);
+        const doc = frameDocument(node);
+        if (doc) emit(doc.documentElement, { x: left + node.clientLeft, y: top + node.clientTop }, false, children);
+        else if (!hidden) { out.push({ key: idOf(node), role: 'frame', name: name || undefined, rect: pixels(left, top, rect), source: 'web', opaque: 'iframe de outra origem', children: [] }); return; }
+      } else walk(node.shadowRoot || node, offset, named, children);
       if (hidden) { for (let c = 0; c < children.length; c++) out.push(children[c]); return; }
-      let own = '';
-      if (!node.shadowRoot && role === 'generic') {
-        for (const child of childrenOf(node)) if (child.nodeType === 3) own += ' ' + (child.nodeValue || '');
-        own = collapse(own);
-      }
-      const tag = node.tagName.toLowerCase();
-      const closed = tag.indexOf('-') > 0 && !node.shadowRoot && !childrenOf(node).length && rect.width > 0 && !!window.customElements.get(tag);
-      const secure = node.tagName === 'INPUT' && (node.getAttribute('type') || '').toLowerCase() === 'password';
-      const textbox = role === 'textbox' || role === 'combobox' || role === 'slider';
-      const actions = [];
-      if (node.tagName === 'A' && node.hasAttribute('href') || TEXT_NAME_ROLES[role] || node.tagName === 'SUMMARY' || typeof node.onclick === 'function' || role === 'checkbox' || role === 'radio') actions.push('tap');
-      if (textbox) actions.push('type');
-      const scrolls = scrollable(node);
-      if (scrolls) actions.push('scroll');
-      const disabled = node.disabled === true || node.getAttribute('aria-disabled') === 'true';
-      let value;
-      if (!secure && textbox && typeof node.value === 'string') value = node.value;
-      else if (!secure && node.isContentEditable === true && textbox) value = collapse(node.textContent || '');
-      const state = {};
-      if (disabled) state.disabled = true;
-      if (node === active) state.focused = true;
-      if (node.checked === true || node.getAttribute('aria-checked') === 'true') state.checked = true;
-      if (node.getAttribute('aria-selected') === 'true') state.selected = true;
-      if (secure) state.secure = true;
-      if (scrolls) state.scrollable = true;
-      const item = { key: idOf(node), role: role === 'generic' && own ? 'text' : role, name: name || own || undefined, value: value, rect: { x: px(left), y: px(top), w: px(rect.width), h: px(rect.height) },
-        source: 'web', state: state, actions: actions, children: children };
-      if (closed) item.opaque = 'sombra fechada';
-      out.push(item);
+      out.push(itemOf(node, role, name, pixels(left, top, rect), children));
     }
     const roots = [];
     emit(document.documentElement, { x: 0, y: 0 }, false, roots);
