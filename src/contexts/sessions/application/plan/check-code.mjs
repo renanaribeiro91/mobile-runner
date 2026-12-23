@@ -7,7 +7,8 @@ import { resolveRunProfile } from '../../../projects/application/run-profile.mjs
 import { packageLayoutProblem } from '../../../projects/domain/package-layout.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';
 import { inspectGitSource } from '../../../source/infrastructure/git-sources.mjs';
-import { gitBlobFact, packageEvidence, runnerManifestEvidence, runnerSourceHash } from '../../../source/infrastructure/source-evidence.mjs';
+import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../source/infrastructure/source-evidence.mjs';
+import { runnerSourceHash } from '../../../source/infrastructure/runner-source.mjs';
 import { issue, pending } from './plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
 

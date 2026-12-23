@@ -17,7 +17,7 @@ import { reachesMacOverLan } from '../../src/contexts/sessions/application/plan/
 import { fixedPortConflict } from '../../src/contexts/sessions/application/port-conflict.mjs';
 import { createSession, withLinkUsers } from '../../src/contexts/sessions/application/session.mjs';
 import { computeSessionPlanDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';
-import { runnerSourceHash } from '../../src/contexts/source/infrastructure/source-evidence.mjs';
+import { runnerSourceHash } from '../../src/contexts/source/infrastructure/runner-source.mjs';
 import { setSettings } from '../../src/contexts/settings/infrastructure/settings.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 

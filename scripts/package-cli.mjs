@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { dataDir } from '../src/shared/files/paths.mjs';
 import { ownedPath } from '../src/shared/files/owned-paths.mjs';
-import { runnerSourceHash } from '../src/contexts/source/infrastructure/source-evidence.mjs';
+import { runnerSourceHash } from '../src/contexts/source/infrastructure/runner-source.mjs';
 import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
 import { requireCondition } from '../src/shared/domain/errors.mjs';
 const exec=promisify(execFile),source=fileURLToPath(new URL('../',import.meta.url));
