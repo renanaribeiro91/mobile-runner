@@ -1,4 +1,5 @@
 // @ts-check
+import { adbPhones } from './android/adb-address.mjs';
 import { spawn } from '../../../shared/process/child.mjs';
 import net from 'node:net';
 import { parseAdbLine } from './android/android.mjs';
@@ -115,16 +116,29 @@ export function watchUsbmux({ onChange, socketPath = USBMUXD, connect = net.crea
   return { stop() { stopped = true; timers.clear(timer); socket?.destroy(); socket = undefined; } };
 }
 
+/** `watchAdb` with each phone once, by its own serial: on the cable and on the Wi-Fi at the same time it is one. @param {Parameters<typeof watchAdb>[0] & { phones?: typeof adbPhones, watch?: typeof watchAdb }} options */
+export function watchPhones({ adb, onList, phones = adbPhones, watch = watchAdb, ...options }) {
+  let turn = 0;
+  const watcher = watch({ ...options, adb, onList: async list => {
+    const mine = ++turn;
+    const file = await adb();
+    const each = file ? await phones(file).catch(() => null) : null;
+    if (mine === turn) onList(each?.map(({ id, state }) => ({ serial: id, state })) ?? list);
+  } });
+  return { ...watcher, stop: () => { turn++; watcher.stop(); } };
+}
+
 /**
  * One shared view of the physical phones plugged into or reachable from this computer. It runs only while someone subscribes:
  * adb and usbmuxd announce changes (no polling), and the slower `iphones()` read (devicectl, a spawn) runs on an event, on `refresh()`, or on a long
  * interval for phones that are only on the Wi-Fi and so announce nothing.
+ * A phone that turns its Wi-Fi debugging on announces it only on the network: `wireless()` looks for it while someone watches, and adb then tells it is here.
  * Emulators (from the same adb stream) and booted Simulators (`simulators()`, read with the phones) are not part of the view the agents see, but turning one on or off is a change
  * the device pickers must hear, so it makes the listeners hear again with the same view.
- * @param {{ platform?: NodeJS.Platform, adb: () => Promise<string | null>, iphones: () => Promise<any[] | null>, simulators?: () => Promise<string[] | null>, identity: (serial: string) => Promise<{ manufacturer: string | null, model: string | null } | null>,
+ * @param {{ platform?: NodeJS.Platform, adb: () => Promise<string | null>, iphones: () => Promise<any[] | null>, simulators?: () => Promise<string[] | null>, wireless?: () => Promise<void>, wirelessMs?: number, identity: (serial: string) => Promise<{ manufacturer: string | null, model: string | null } | null>,
  *   androidWatch?: typeof watchAdb, usbmuxWatch?: typeof watchUsbmux, slowMs?: number, settleMs?: number, identityRetryMs?: number }} deps
  */
-export function createDeviceWatch({ platform = process.platform, adb, iphones, simulators = async () => null, identity, androidWatch = watchAdb, usbmuxWatch = watchUsbmux, slowMs = 30000, settleMs = 400, identityRetryMs = 30000 }) {
+export function createDeviceWatch({ platform = process.platform, adb, iphones, simulators = async () => null, wireless = async () => {}, wirelessMs = 10000, identity, androidWatch = watchPhones, usbmuxWatch = watchUsbmux, slowMs = 30000, settleMs = 400, identityRetryMs = 30000 }) {
   /** The platforms each listener needs: only those are read. @type {Map<(view: { android: any[] | null, ios: any[] | null }) => void, Set<string>>} */
   const listeners = new Map();
   const wanted = () => new Set([...listeners.values()].flatMap(platforms => [...platforms]));
@@ -135,7 +149,7 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
   const makers = new Map();
   /** @type {Map<string, ReturnType<typeof setTimeout>>} */
   const identityRetries = new Map();
-  let adbWatch; let muxWatch; let slowTimer; let slowDelay = slowMs; let settleTimer; let reading = false; let again = false; let generation = 0;
+  let adbWatch; let muxWatch; let slowTimer; /** @type {ReturnType<typeof setTimeout> | undefined} */ let wirelessTimer; let slowDelay = slowMs; let settleTimer; let reading = false; let again = false; let generation = 0;
   const stats = { iphoneReads: 0, adbStreams: 0 };
   const snapshot = () => ({
     android: android?.filter(item => !item.serial.startsWith('emulator-')).map(item => ({ ...item, manufacturer: makers.get(item.serial)?.manufacturer ?? null, model: makers.get(item.serial)?.model ?? null })) ?? null,
@@ -178,6 +192,11 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
     generation++; last = '';
     const needs = wanted();
     running = [...needs].sort().join(',');
+    if (needs.has('android')) {
+      const mine = generation;
+      const look = () => { void wireless().catch(() => {}).then(() => { if (mine === generation) wirelessTimer = setTimeout(look, wirelessMs); }); };
+      look();
+    }
     if (needs.has('android')) { stats.adbStreams++; adbWatch = androidWatch({ adb, onList: list => {
       android = list;
       for (const serial of [...makers.keys()]) if (!list.some(item => item.serial === serial)) { makers.delete(serial); clearTimeout(identityRetries.get(serial)); identityRetries.delete(serial); }
@@ -204,7 +223,7 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
   }
   function stop() {
     generation++; reading = false; again = false;
-    adbWatch?.stop(); muxWatch?.stop(); clearTimeout(slowTimer); clearTimeout(settleTimer);
+    adbWatch?.stop(); muxWatch?.stop(); clearTimeout(slowTimer); clearTimeout(wirelessTimer); clearTimeout(settleTimer);
     for (const timer of identityRetries.values()) clearTimeout(timer);
     identityRetries.clear();
     adbWatch = muxWatch = slowTimer = settleTimer = undefined;

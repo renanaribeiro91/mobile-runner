@@ -20,7 +20,7 @@ const until = async (check, ms = 60000) => { const end = Date.now() + ms; while 
  * A real executable standing in for xcodebuild: it logs its arguments, answers -version, writes an xctestrun where `-derivedDataPath` says,
  * and for test-without-building runs a real HTTP server on the port the manager chose (TEST_RUNNER_USE_PORT), on the address it asked for (TEST_RUNNER_USE_IP).
  */
-async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '', announces = '', directFails = 0, says = '' } = {}) {
+async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '', announces = '', directFails = 0, silentFirst = false, says = '' } = {}) {
   const root = await fixture(t), bin = path.join(root, 'bin');
   await mkdir(bin);
   const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
@@ -48,6 +48,7 @@ if [ "$1 $2" = "codesign -d" ]; then echo certificate > "\${3#--extract-certific
 if [ "$1 $4" = "devicectl launch" ]; then
   tries=${JSON.stringify(path.join(root, 'direct-tries'))}; echo x >> "$tries"
   if [ "$(wc -l < "$tries")" -le ${directFails} ]; then echo "App terminated due to signal 6." >&2; exit 1; fi
+  ${silentFirst ? 'if [ "$(wc -l < "$tries")" -eq 1 ]; then exec sleep 60; fi' : ''}
   echo $$ > ${JSON.stringify(pidFile)}
   ${says ? `if [ "$(wc -l < "$tries")" -eq 1 ]; then (while [ ! -f ${JSON.stringify(path.join(root, 'say'))} ]; do sleep 0.05; done; echo "${says}") & fi` : ''}
   exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$DEVICECTL_CHILD_USE_PORT" 127.0.0.1
@@ -432,8 +433,8 @@ test('iPhone com iOS 17 ou mais novo: abre direto o app instalado, instala uma v
   assert.equal((await sinceLines(tc.log, 'test-without-building')).length, 0);
 });
 
-test('o app instalado que não abre é instalado de novo; se ainda assim não abrir, o Xcode abre', async t => {
-  for (const [directFails, installs, xcode] of [[1, 2, 0], [2, 2, 1]]) {
+test('o app instalado que não abre é aberto outra vez, depois instalado de novo; se ainda assim não abrir, o Xcode abre', async t => {
+  for (const [directFails, installs, xcode] of [[1, 1, 0], [2, 2, 0], [3, 2, 1]]) {
     const tc = await toolchain(t, { directFails });
     const manager = tc.make({ device: { ...phone(), coreDevice: 'CORE-1' } });
     assert.equal((await (await manager.ready()).status()).ready, true);
@@ -452,11 +453,19 @@ test('o iPhone que tira a permissão do app no meio do uso: ele é fechado e rea
   assert.ok(await until(async () => manager.state() === 'ready' && await read(tc.pidFile) !== before, 15000));
 });
 
+test('a abertura que fica muda é trocada por outra em segundos, sem instalar de novo', async t => {
+  const tc = await toolchain(t, { silentFirst: true });
+  const manager = tc.make({ silentOpenMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
+  assert.equal((await (await manager.ready()).status()).ready, true);
+  assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device process launch')).length, 2);
+  assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, 1);
+});
+
 test('a tela que demora a abrir diz só o que a pessoa faz no iPhone', async t => {
   const tc = await toolchain(t, { ready: false });
   const manager = tc.make({ waitMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
   await until(() => existsSync(tc.pidFile) || (manager.warm(), false), 15000);
-  await assert.rejects(manager.screen(), error => error.details.pending && /digite nele.*Ativar Automação de Interface/.test(error.details.reason));
+  await assert.rejects(manager.screen(), error => error.details.pending && error.details.otherWay && /digite nele.*Ativar Automação de Interface/.test(error.details.reason));
 });
 
 test('o agente do iPhone que sai sozinho fecha os dois encaminhamentos, sem esperar o fim da sessão', async t => {

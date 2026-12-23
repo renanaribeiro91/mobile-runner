@@ -1,8 +1,8 @@
 // @ts-check
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { freePort } from '../../../../shared/network/free-port.mjs';
 import { devicePaths } from '../../../../shared/domain/device-paths.mjs';
 import { childRegistry } from '../../../../shared/process/child-registry.mjs';
 import { spawn } from '../../../../shared/process/child.mjs';
@@ -36,11 +36,14 @@ const RELAUNCH_DELAY_MS = 2000;
 /** How many times an agent that closed by itself is reopened at once in one session; past that it waits to be asked, so a broken device never loops. */
 const MAX_RESTARTS = 3;
 
-/** Opening the installed agent: tried as it is, then installed again; after that, Xcode opens it. */
-const DIRECT_TRIES = 2;
+/** Opening the installed agent: tried twice as it is, then installed again; after that, Xcode opens it. */
+const DIRECT_TRIES = 3;
+
+/** An installed agent speaks within 3 s of opening; now and then the first opening after a while stays silent (25 s measured) and the next one answers at once. */
+const SILENT_OPEN_MS = 7 * 1000;
 
 /** An installed agent answers in about 3 s: past this, the phone is most likely asking for its passcode. */
-const SCREEN_WAIT_MS = 8 * 1000;
+const SCREEN_WAIT_MS = 12 * 1000;
 
 /** iOS took the agent's permission away: it still answers that it is ready and never gives a picture again. */
 const PERMISSION_LOST = /Not authorized for performing UI testing actions/;
@@ -66,14 +69,6 @@ const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira
 /** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */
 const LOOPBACK = '127.0.0.1';
 
-async function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, LOOPBACK, () => { const { port } = /** @type {import('node:net').AddressInfo} */ (server.address()); server.close(() => resolve(port)); });
-  });
-}
-
 /**
  * Builds, starts and stops the WebDriverAgent that drives one iOS Simulator, or with `device` one physical iPhone (built signed with the person's team and
  * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
@@ -81,11 +76,11 @@ async function freePort() {
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * `aside` sends the agent's app to the background once it opens, for whoever only wants to see the phone; `appInFront` is the app already open that comes back to the front instead.
  * @param {{ udid: string, aside?: boolean, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
- *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
+ *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, silentOpenMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
  *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
 export function createWdaManager({ udid, aside = false, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
-  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
+  buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, silentOpenMs = SILENT_OPEN_MS, now = Date.now, onAutomation, terminateOnDevice,
   onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
@@ -161,9 +156,9 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     const direct = createDirectLaunch({ xcrun: tools, env, spawnImpl, registry });
     while (directMisses < DIRECT_TRIES) {
       try {
-        const args = await direct.command({ xctestrun, coreDevice, bundleId: runnerApp(device), again: directMisses > 0 });
+        const args = await direct.command({ xctestrun, coreDevice, bundleId: runnerApp(device), again: directMisses > 1 });
         unheard = true;
-        const client = await launch({ program: tools, xctestrun, prefix: DIRECT_ENV_PREFIX, args });
+        const client = await launch({ program: tools, xctestrun, prefix: DIRECT_ENV_PREFIX, args, silentMs: directMisses ? undefined : silentOpenMs });
         directMisses = 0;
         return client;
       } catch (error) {
@@ -176,7 +171,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     return launch(viaXcode);
   }
 
-  async function launch(/** @type {{ program: string, args: string[], prefix: string, xctestrun: string }} */ { program, args, prefix, xctestrun }) {
+  async function launch(/** @type {{ program: string, args: string[], prefix: string, xctestrun: string, silentMs?: number }} */ { program, args, prefix, xctestrun, silentMs }) {
     // The address the agent announces is where it listens: a name lookup can hold an address it does not (IPv6, or the phone's previous one).
     let announced = /** @type {string[]} */ ([]);
     forwarded = device ? await device.forward(DEVICE_PORT, () => announced) : undefined;
@@ -185,12 +180,12 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
     screenPort = forwardedScreen?.port ?? mjpegPort;
     const told = { USE_PORT: String(port), MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? { MR_RELAY_PORT: String(RELAY_DEVICE_PORT), MR_RELAY_TOKEN: relayToken } : { USE_IP: LOOPBACK }) };
-    let up = false;
+    let up = false, exited = false;
     const run = runLogged(program, args, { env: { ...env, ...Object.fromEntries(Object.entries(told).map(([name, value]) => [prefix + name, value])) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry,
       // Ended here, it is opened again by `watch`.
       onLine: line => { if (!up || !PERMISSION_LOST.test(line)) return; up = false; void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); } });
+    if (silentMs) setTimeout(() => { if (!announced.length && !up && !exited) void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); }, silentMs).unref();
     const client = clientOf({ port: forwarded?.port ?? port });
-    let exited = false;
     watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken }, () => { exited = true; });
     await waitAgentReady({ run, client, device, launchTimeoutMs, now, stopped: () => stopped, exited: () => exited, failure: () => forwarded?.failure?.(), viaVpn, onAddress: address => { announced = [address]; unheard = false; },
       onUiAutomationOff: () => { if (device) onAutomation?.(device.hardwareUdid, 'missing'); } });
@@ -235,7 +230,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
       return client;
     }, cause => {
       // A locked phone is not a failure: whoever shows the screen asks again, and it opens once the person unlocks it.
-      const error = cause?.code === 'IOS_DEVICE_LOCKED' ? new RunnerError(cause.code, { reason: 'o iPhone está bloqueado; desbloqueie a tela e o Runner continua sozinho', pending: true }) : cause;
+      const error = cause?.code === 'IOS_DEVICE_LOCKED' ? new RunnerError(cause.code, { reason: 'o iPhone está bloqueado; desbloqueie a tela e o Runner continua sozinho', pending: true, otherWay: true }) : cause;
       const repeated = failure?.code === error?.code && failure?.details?.reason === error?.details?.reason;
       phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
       void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
@@ -265,7 +260,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
       const pending = starting ?? begin();
       const outcome = await Promise.race([pending, delay(Math.min(within, waitMs), 'late', { ref: false })]);
       // `pending`: still building or opening, not failed; whoever waits may simply ask again.
-      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: unheard ? PASSCODE : REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true, ...(phase === 'building' || unheard ? {} : { quiet: true }) });
+      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: unheard ? PASSCODE : REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true, ...(unheard ? { otherWay: true } : phase === 'building' ? {} : { quiet: true }) });
       return outcome;
     },
     /** The relay's secret of the agent this manager runs or adopted. */

@@ -17,6 +17,7 @@ function png(width, height, [r, g, b]) {
 const fakeCore = `
 import { appendFileSync, existsSync, readFileSync, unlinkSync } from 'node:fs';
 const data = JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, 'utf8')), files = new Map(), on = new Set();
+let nearby = 'none';
 const note = body => appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify(body) + '\\n');
 const event = (name, payload) => process.parentPort.postMessage({ event: name, payload });
 const send = (deviceId, body) => event('device.screen', { deviceId, ...body });
@@ -27,12 +28,15 @@ setInterval(() => {
   if (order.lost) send(order.lost, { kind: 'lost', text: order.text });
   if (order.end) send(order.end, { kind: 'end', reason: 'DEVICE_STREAM_ENDED' });
   if (order.picture) picture(order.picture, order.turned);
+  if (order.nearby) nearby = order.nearby;
   if (order.task) event('window.task', order.task);
 }, 50);
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
   else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones };
+  else if (channel === 'devices.nearby') result = { step: nearby };
+  else if (channel === 'devices.pair') { note({ channel, ...payload }); if (payload.code === '000000') { process.parentPort.postMessage({ id, ok: false, error: { code: 'ANDROID_PAIR_REFUSED' } }); return; } result = { connected: true }; }
   else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
@@ -128,7 +132,24 @@ test('sem celular por perto, o que fazer fala de cabo e de Wi-Fi', async () => {
   const { page } = runner;
   try {
     await runner.open();
-    await expect(page.locator('.mirror-setup')).toContainText('Wi-Fi');
+    const android = page.locator('.mirror-setup .phone-setup').first();
+    await expect(android.getByText('Com cabo')).toBeHidden();
+    await android.getByText('Preparar um Android').click();
+    await expect(android).toContainText('Depuração USB');
+    await expect(android).toContainText('Estar no mesmo Wi-Fi não basta');
+    await runner.order({ nearby: 'allow' });
+    await expect(android).toContainText('Só falta liberar este computador');
+    await expect(android).not.toContainText('Número da versão');
+    if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
+    await runner.order({ nearby: 'code' });
+    await expect(android).toContainText('Digite os seis números');
+    const code = android.getByLabel('Código que aparece no celular'), connect = android.getByRole('button', { name: 'Conectar' });
+    await code.fill('12a3'); await expect(code).toHaveValue('123'); await expect(connect).toBeDisabled();
+    await code.fill('000000'); await connect.click();
+    await expect(android.locator('.notice')).toContainText('não aceitou o código');
+    await code.fill('123456'); await code.press('Enter');
+    await expect(android.locator('.notice')).toContainText('Pronto');
+    expect(await runner.calls('devices.pair')).toEqual([{ channel: 'devices.pair', code: '000000' }, { channel: 'devices.pair', code: '123456' }]);
   } finally { await runner.close(); }
 });
 

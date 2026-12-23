@@ -32,7 +32,7 @@ export function permissionLabel(allowed?: boolean): Shown {
 export const platformControl: Record<Platform, { name: string; text: string }> = {
   web: { name: 'Navegador', text: 'O agente usa a própria janela da sessão. Nada é instalado e não há automatizador.' },
   android: { name: 'Android', text: 'O Runner toca pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela e não há automatizador.' },
-  ios: { name: 'iPhone e Simulador', text: 'O iOS só aceita toques de fora por um app no aparelho, o automatizador. O Runner cuida dele sozinho: abre quando é preciso e fecha quando a sessão termina.' },
+  ios: { name: 'iPhone e Simulador', text: 'O iOS só aceita toques de fora por um app no aparelho, o automatizador. Ele é um adicional: o Runner abre e fecha sozinho, e o seu app roda com ou sem ele.' },
 };
 
 /** What the permission of a session explains: what it means now and its platform's line. */

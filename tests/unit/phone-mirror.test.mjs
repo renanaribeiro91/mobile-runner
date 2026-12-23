@@ -31,7 +31,7 @@ test('só telefones de verdade entram, os prontos primeiro, e o que não está p
     ios: [{ id: 'sim', name: 'iPhone 17', state: 'ATTACHED' }],
   });
   assert.deepEqual(phones.map(phone => [phone.name, phone.ready]), [['Pixel 8', true], ['Galaxy S23', false]]);
-  assert.match(phones[1].missing, /depuração/i);
+  assert.match(phones[1].missing, /Permitir/);
 });
 
 test('um celular é achado pelo id, pelo nome ou pelo tipo', () => {

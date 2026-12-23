@@ -59,3 +59,28 @@ test('a janela atrasada recebe só a imagem mais nova; tamanho, fim e dados H.26
   assert.equal(due, null);
   assert.equal(sent.length, 6, 'parar descarta o que esperava');
 });
+
+test('com o controle mudo ou o iPhone bloqueado, a tela aparece pelo outro caminho, e o controle assume quando abre', async () => {
+  const frames = [], stops = [];
+  let open = false, beside;
+  const waiting = Object.assign(new Error('x'), { details: { pending: true, otherWay: true, reason: 'digite o código' } });
+  const screen = startControlScreen({
+    source: async () => { if (!open) throw waiting; return { url: 'u' }; },
+    stream: () => { frames.push({ kind: 'controle' }); return { stop: () => stops.push('controle') }; },
+    other: emit => { beside = emit; return { stop: () => stops.push('outro') }; },
+    emit: frame => frames.push(frame), wait: () => new Promise(resolve => setTimeout(resolve, 2)),
+  });
+  const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 1)); } assert.fail('não aconteceu a tempo'); };
+  await until(() => beside);
+  beside({ kind: 'wait', text: 'abra o app da Apple' });
+  assert.ok(!frames.some(frame => /Apple/.test(frame.text ?? '')), 'o outro caminho não pede nada à pessoa');
+  beside({ kind: 'meta', width: 2, height: 4, interactive: true }); beside({ kind: 'image', data: 1 });
+  assert.deepEqual(frames.slice(-2).map(frame => [frame.kind, frame.viewOnly]), [['meta', true], ['image', undefined]]);
+  const said = frames.length;
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(frames.length, said, 'com imagem na tela, nenhum texto de espera');
+  open = true;
+  await until(() => frames.at(-1).kind === 'controle');
+  assert.deepEqual(stops, ['outro']);
+  screen.stop();
+});

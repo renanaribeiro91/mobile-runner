@@ -25,23 +25,24 @@
 .mirror-remove { flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin-left: auto; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
 
 /* The free place: beside a phone it has the outline of one. */
-.mirror-add { display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); width: min(420px, 100%); min-width: 0; overflow: auto; }
+.mirror-add { display: flex; flex-direction: column; justify-content: safe center; gap: var(--space-4); width: min(420px, 100%); min-width: 0; overflow: auto; }
 .mirror-add[data-beside] { flex: 0 1 340px; margin-top: var(--name-h); padding: var(--space-6); border: 2px dashed var(--line-strong); border-radius: var(--radius-device); }
 .mirror-add > * { flex: none; margin: 0; }
 .mirror-add > p { color: var(--muted); }
 .mirror-looking { display: flex; align-items: center; gap: var(--space-2); }
-.mirror-phones, .mirror-setup { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+.mirror-phones { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 .mirror-phones button { display: flex; align-items: center; gap: var(--space-3); width: 100%; height: auto; min-height: 64px; padding: var(--space-3) var(--space-4); text-align: left; white-space: normal; }
 .mirror-phones button:disabled { opacity: 1; cursor: default; background: transparent; }
-.mirror-phones :is(svg), .mirror-setup svg { flex: none; color: var(--accent); }
+.mirror-phones svg { flex: none; color: var(--accent); }
 .mirror-phones button:disabled svg { color: var(--muted); }
-.mirror-phones span, .mirror-setup span { display: grid; flex: 1; min-width: 0; }
+.mirror-phones span { display: grid; flex: 1; min-width: 0; }
 .mirror-phones strong { overflow-wrap: anywhere; }
 .mirror-phones small { color: var(--muted); font-size: var(--font-sm); font-weight: 400; }
 .mirror-phones small[data-missing] { color: var(--warn); }
 .mirror-phones b { flex: none; color: var(--accent); font-weight: 600; }
-.mirror-setup li { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); color: var(--muted); }
-.mirror-setup strong { color: var(--text); }
+.mirror-setup { display: grid; gap: var(--space-2); }
+.mirror-setup .phone-setup { padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.mirror-setup details[open] { padding-bottom: var(--space-4); }
 .mirror-help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .mirror-ghost { --ratio: .4615; display: grid; place-content: center; justify-items: center; gap: var(--space-3); align-self: center; height: auto; width: min(100cqh * .4615, 40cqw); aspect-ratio: 9 / 19.5; padding: var(--space-5); border: 2px dashed var(--line-strong); border-radius: var(--radius-device); color: var(--muted); text-align: center; }
 

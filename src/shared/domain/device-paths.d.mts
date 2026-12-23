@@ -1,0 +1,1 @@
+export const devicePaths: Readonly<Record<"iphoneDeveloperMode" | "iphoneUiAutomation" | "iphoneTrustComputer" | "iphoneTrustApp" | "macScreenRecording" | "xcodeAccounts" | "androidAbout" | "androidDeveloperOptions", string>>;

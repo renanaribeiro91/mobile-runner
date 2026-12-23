@@ -22,6 +22,9 @@ export function slotsOf(text) {
 }
 
 const START = /\b(roda|rode|rodar|sobe|subir|inicia|iniciar|executa|executar|testa|testar|run|start|launch|open|abre|abrir)\b/;
+/** "meu android não aparece", "não reconhece o celular", "como pareio o telefone": the list says what each phone lacks. */
+const PHONE = '(?:celular|telefone|iphone|android)', LOST = '(?:nao|n) (?:ta |esta )?(?:aparece|aparecendo|acha|achando|encontra|encontrando|conecta|conectando|reconhece|reconhecendo)';
+const PHONE_MISSING = new RegExp(`\\b${PHONE}\\b.*\\b${LOST}\\b|\\b${LOST}\\b.*\\b${PHONE}\\b|\\b(?:parear|pareia|pareio|pareamento|preparar|preparo)\\b.*\\b${PHONE}\\b`);
 const VIRTUAL = /\b(emulador|simulador|aparelho virtual|emulator|simulator|avd)\b/;
 const MAKE = /\b(apaga|apagar|exclui|excluir|remove|remover|delete|deleta|tira|tirar)\b/;
 const SESSION_WORD = /\b(sessao|sessoes|session|sessions)\b/;
@@ -91,8 +94,8 @@ export const INTENTS = [
     hears: said => { if (/linha de comando|cmdline|command.?line/.test(said)) return { id: 'android-cmdline-tools' }; const id = ['android-emulator', 'android-sdk', 'cocoapods', 'jdk', 'node', 'git'].find(name => said.includes(name.replace('-', ' ')) || said.includes(name)); return id ? { id } : /\bjava\b/.test(said) ? { id: 'jdk' } : /\bsdk\b/.test(said) ? { id: 'android-sdk' } : {}; } },
   { tool: 'devices_list', when: [/\b(aparelhos|dispositivos|devices|celulares|emuladores|simuladores)\b/, /\b(lista|quais|mostra|tem|conectados|disponiveis|list|show|which|connected)\b/], weight: 3 },
   { tool: 'device_view', when: [/\b(ve|ver|veja|mostra|mostrar|show|see)\b/, /\b(tela|screen)\b/, /\b(aparelho|emulador|simulador|celular|device)\b/], weight: 5 },
-  { tool: 'phone_mirror', when: [/\b(espelha|espelhe|espelhar|espelhamento|espelhados?|mirror|mirroring)\b/], weight: 8,
-    hears: said => ({ action: /\b(quais|lista|listar|list|which)\b/.test(said) ? 'list'
+  { tool: 'phone_mirror', when: [new RegExp(`\\b(espelha|espelhe|espelhar|espelhamento|espelhados?|mirror|mirroring)\\b|${PHONE_MISSING.source}`)], weight: 8,
+    hears: said => ({ action: PHONE_MISSING.test(said) || /\b(quais|lista|listar|list|which)\b/.test(said) ? 'list'
       : /\b(grava|grave|gravar|gravacao|record|recording)\b/.test(said) ? /\b(parar|pare|termina|terminar|termine|encerra|encerrar|encerre|finaliza|finalizar|stop)\b|\bpara (a |de |o )?(grava|record)|^para\b/.test(said) ? 'record_stop' : 'record_start'
       : /\b(captura|capturar|capture|print|foto)\b/.test(said) ? 'capture'
       : /\b(tira|tirar|tire|remove|remover|remova|fecha|fechar|feche|encerra|encerrar|encerre|parar|pare|stop|hide)\b|^para\b|\bpara de espelh/.test(said) ? 'hide' : 'show', ...(/\biphone\b/.test(said) ? { device: 'iphone' } : /\bandroid\b/.test(said) ? { device: 'android' } : {}) }) },

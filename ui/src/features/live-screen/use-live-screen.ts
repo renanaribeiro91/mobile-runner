@@ -10,6 +10,8 @@ export type ScreenStatus = 'connecting' | 'live' | 'lost' | 'ended' | 'unsupport
 type ScreenEvent = { sessionId?: string; deviceId?: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'lost' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
 type Size = { width: number; height: number };
 const MAX_PIXELS = 8192;
+/** The last picture stays while the stream opens again; past this it no longer passes for a live one. */
+const STALE_MS = 1500;
 const validSize = (event: ScreenEvent): event is ScreenEvent & Size => [event.width, event.height].every(value => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_PIXELS);
 
 /** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */
@@ -30,6 +32,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
   const [attempt, setAttempt] = useState(0);
   // The last picture stays on the canvas while the window is away: coming back shows it at once and the live image replaces it, with no "opening" screen in between.
   const picture = useRef(false);
+  const stale = useRef<ReturnType<typeof setTimeout>>(undefined);
   // biome-ignore lint/correctness/useExhaustiveDependencies: another device starts without a picture.
   useEffect(() => { picture.current = false; }, [id]);
 
@@ -57,7 +60,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
     const offscreen = node.transferControlToOffscreen();
     painter.postMessage({ type: 'canvas', canvas: offscreen }, [offscreen]);
     painter.onmessage = ({ data }: MessageEvent<MirrorOut>) => {
-      if (data.type === 'frame') { picture.current = true; setPainted({ width: data.width, height: data.height }); setStatus(current => current === 'live' ? current : 'live'); }
+      if (data.type === 'frame') { clearTimeout(stale.current); picture.current = true; setPainted({ width: data.width, height: data.height }); setStatus(current => current === 'live' ? current : 'live'); }
       else if (data.type === 'unsupported') setStatus('unsupported');
       else { shots.current.get(data.id)?.(data.bytes); shots.current.delete(data.id); }
     };
@@ -95,12 +98,13 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       }
     });
     setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
+    stale.current = setTimeout(() => setStatus(current => current === 'live' ? 'lost' : current), STALE_MS);
     invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
     return () => {
-      unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
+      clearTimeout(stale.current); unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
       void invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
     };
   }, [field, id, streaming, attempt]);

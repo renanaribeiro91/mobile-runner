@@ -537,3 +537,14 @@ test('pergunta sobre branches não vira nome de branch; branch dita continua ent
   for (const said of ['quais branches tem na loja', 'qual branch está na pasta da loja', 'show branches of store', 'lista a branch atual']) assert.equal(slotsOf(said).ref, undefined, said);
   for (const [said, ref] of [['branch develop da loja', 'develop'], ['as opções da branch feature/login', 'feature/login']]) assert.equal(slotsOf(said).ref, ref, said);
 });
+
+test('celular que não aparece: a pessoa fala do jeito dela e a resposta traz o próximo passo, pelo ponto em que o celular está', async () => {
+  for (const said of ['meu celular android não aparece na lista, por que?', 'o iphone não tá aparecendo', 'não reconhece o celular', 'como pareio o telefone android']) assert.deepEqual([route(said).tool, hear('phone_mirror', said).slots.action ?? hear('phone_mirror', said).fields.action], ['phone_mirror', 'list'], said);
+  assert.notEqual(route('o botão Entrar não aparece na tela').tool, 'phone_mirror');
+  const mirror = tools.find(tool => tool.name === 'phone_mirror');
+  const answer = async (step, phones = []) => JSON.stringify(await mirror.run({}, async channel => channel === 'mirror.phones' ? { limit: 2, phones } : { step }));
+  assert.match(await answer('none'), /mesmo Wi-Fi não basta/);
+  assert.match(await answer('allow'), /ainda não liberou/);
+  assert.match(await answer('code'), /mostrando o código agora/);
+  assert.doesNotMatch(await answer('none', [{ platform: 'android' }]), /androidMissing/);
+});

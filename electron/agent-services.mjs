@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { claudeProfiles } from '../src/contexts/agents/infrastructure/claude-profiles.mjs';
 import { readDeviceEvidence } from '../src/contexts/devices/infrastructure/device-evidence.mjs';
+import { onDevice } from '../src/contexts/devices/infrastructure/android/adb-address.mjs';
+import { findWireless } from '../src/contexts/devices/infrastructure/android/adb-wireless.mjs';
 import { createDeviceWatch } from '../src/contexts/devices/infrastructure/device-watch.mjs';
 import { signingTeams } from '../src/contexts/devices/infrastructure/ios/signing-team.mjs';
 import { androidTool } from '../src/contexts/toolchain/infrastructure/android-sdk.mjs';
@@ -29,9 +31,9 @@ export function createAgentServices({ root, dataDir, appPath, openSettings, scre
     return text ? Object.values(JSON.parse(text).devices ?? {}).flat().map(device => device.udid).sort() : null;
   };
   /** @type {ReturnType<typeof createDeviceWatch>} */
-  const devices = createDeviceWatch({ adb, simulators: bootedSimulators,
+  const devices = createDeviceWatch({ adb, simulators: bootedSimulators, wireless: async () => { const file = await adb(); if (file) await findWireless(file); },
     iphones: createIphoneReader(execFileText, { onChange: () => { if (devices.watching()) void devices.refresh(); } }),
-    identity: async (/** @type {string} */ serial) => { const file = await adb(); return file ? androidIdentity(await execFileText(file, ['-s', serial, 'shell', ANDROID_IDENTITY_COMMAND], 10_000)) : null; } });
+    identity: async (/** @type {string} */ serial) => { const file = await adb(); return file ? androidIdentity(await execFileText(file, [...onDevice(serial), 'shell', ANDROID_IDENTITY_COMMAND], 10_000)) : null; } });
   const mac = process.platform === 'darwin';
   return {
     devices,

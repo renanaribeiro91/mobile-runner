@@ -48,4 +48,4 @@ export type Action =
   | { type: 'checking' }
   | { type: 'report'; report: Preflight }
   | { type: 'error'; message?: string };
-export type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; connection?: 'usb' | 'wifi'; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };
+export type Device = { id: string; name: string; state: DeviceState; physical?: boolean; created?: boolean; connection?: 'usb' | 'wifi'; view?: { available: boolean; reason?: string }; profiles?: { id: number; kind: 'work' | 'personal'; label: string; running: boolean }[] };

@@ -1,7 +1,10 @@
 import { viewOf } from '../../../contexts/devices/domain/device-view.mjs';
+import { pairAndroid } from '../../../contexts/devices/infrastructure/android/adb-pairing.mjs';
+import { wirelessStep } from '../../../contexts/devices/infrastructure/android/adb-wireless.mjs';
 import { listTargets } from '../../../contexts/devices/infrastructure/device-targets.mjs';
 import { captureScreen } from '../../../contexts/devices/infrastructure/screen-capture.mjs';
 import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../contexts/devices/infrastructure/virtual-devices.mjs';
+import { androidTool } from '../../../contexts/toolchain/infrastructure/android-sdk.mjs';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 
 /** The devices of this machine, and the phones on the Mirroring tab. */
@@ -14,6 +17,8 @@ export const devicesCommands = core => ({
     if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
     return { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
   },
+  'devices.nearby': async () => ({ step: wirelessStep(await androidTool('adb')) }),
+  'devices.pair': payload => pairAndroid(payload.code),
   'devices.boot': payload => core.sessions.coordinator.bootDevice(payload.platform, payload.device),
   'devices.models': payload => virtualDeviceChoices(payload.platform),
   'devices.create': payload => createVirtualDevice(payload.platform, { model: payload.model, system: payload.system }),

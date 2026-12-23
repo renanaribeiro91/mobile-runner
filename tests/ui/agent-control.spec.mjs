@@ -331,7 +331,7 @@ test('Agente pode tocar e digitar: uma chave só, igual em toda plataforma; a ab
     await expect(control.getByRole('switch')).toBeChecked();
     await expect(control.getByRole('switch')).toBeChecked();
     await expect(control.getByRole('button', { name: /automatizador/ })).toHaveCount(0);
-    await explains(control, 'O agente pode tocar, digitar, rolar e navegar no app', 'O Runner cuida dele sozinho: abre quando é preciso e fecha quando a sessão termina.');
+    await explains(control, 'O agente pode tocar, digitar, rolar e navegar no app', 'Ele é um adicional: o Runner abre e fecha sozinho, e o seu app roda com ou sem ele.');
     await expect(control).not.toContainText('Claude');
     await shoot(page, 'sessao-iphone-permitido');
     expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(36);
@@ -347,7 +347,7 @@ test('Agente pode tocar e digitar: uma chave só, igual em toda plataforma; a ab
     await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: /^Agentes/ }).click();
     const all = page.getByRole('switch', { name: 'Agente pode tocar e digitar' });
     await expect(all).toBeChecked();
-    await expect(page.getByRole('region', { name: 'O que o agente pode fazer no app' }).getByText('O Runner cuida dele sozinho')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'O que o agente pode fazer no app' }).getByText('o Runner abre e fecha sozinho')).toBeVisible();
     await all.uncheck();
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'settings.set').map(call => call.payload)).toContainEqual({ agentMayAct: false });
   } finally { await runner.close(); }

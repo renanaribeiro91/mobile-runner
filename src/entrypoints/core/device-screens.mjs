@@ -42,7 +42,7 @@ export function createDeviceScreens(core) {
       if (frame.kind === 'end') { comeBack(sessionId, frame); return; }
       if (frame.kind === 'image' || frame.kind === 'h264') failures.delete(sessionId);
       if (frame.kind === 'meta') size = { width: frame.width, height: frame.height };
-      core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: true } : {}) });
+      core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: !frame.viewOnly } : {}) });
     });
     let opened;
     try { opened = await openScreen(sessionId, live, emit, current); }
@@ -85,11 +85,12 @@ export function createDeviceScreens(core) {
     if (iphoneView({ connection: phone?.connection, touch: true, automatorFailed: !controlMayOpen(control) || !teams.length }) !== 'automator') return { stream: watchPhone(sessionId, device.id, emit) };
     if (!current()) return undefined;
     core.control.engage(sessionId);
-    return { stream: startIosScreen(sessionId, emit), byControl: true };
+    return { stream: startIosScreen(sessionId, emit, appleScreen(sessionId)), byControl: true };
   }
+  const appleScreen = sessionId => send => startStillScreen({ capture: async () => Buffer.from(await mirrorShot(sessionId), 'base64'), emit: send });
   /** The session's iPhone without its control: by the cable, else by Apple's app. */
   const watchPhone = (sessionId, device, emit) => watchIphone({ look: () => core.mirror.iphoneNow(device), cable: (name, send) => startCableScreen({ name, emit: send }),
-    mirroring: send => startStillScreen({ capture: async () => Buffer.from(await mirrorShot(sessionId), 'base64'), emit: send }), emit, explain: pictureCause, wait: delay });
+    mirroring: appleScreen(sessionId), emit, explain: pictureCause, wait: delay });
   /** A picture that does not come from the control gives way to it as soon as it is ready, with no one asking; one that failed is tried again meanwhile, less and less often. */
   async function upgradeWhenReady(sessionId, live, current) {
     let retryAt = 0, wait = CONTROL_RETRY_MS;
@@ -108,7 +109,7 @@ export function createDeviceScreens(core) {
     wantsScreen: sessionId => wantedScreens.has(sessionId), beginScreen, notify: sessionId => { if (core.control.engaged.has(sessionId)) void core.notes.agentNote(sessionId, 'Reconectou ao aparelho', 'reconnect'); core.window.emit('device.reconnected', { sessionId }); } });
   const mirrorShot = sessionId => core.mirror.mirroringShot(core.adapters.mirrorOf(sessionId), 'Para ver o iPhone aqui pelo Wi-Fi', 'Ou conecte o cabo: a tela aparece sozinha. O app continua funcionando no iPhone.');
   /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
-  const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => core.control.controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
+  const startIosScreen = (sessionId, emit, other) => startControlScreen({ other, source: () => core.control.controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
 
   return { wantedScreens, screens, stopScreen, beginScreen, reconnectDevice };
 }

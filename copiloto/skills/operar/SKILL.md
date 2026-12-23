@@ -10,7 +10,7 @@ O QUE JÁ SE SABE NÃO SE PERGUNTA; O RESULTADO SE CONFERE NA TELA
 ```
 ## Quando usar
 - Use: o pedido é fazer ou ver algo no app: rodar, entrar na sessão, ir a uma tela, tocar, digitar, ler a tela.
-- Mostrar, comparar ou gravar celulares de verdade, sem rodar projeto, é `phone_mirror`: não precisa de sessão e não toca na tela.
+- Mostrar, comparar ou gravar celulares de verdade, sem rodar projeto, é `phone_mirror`: não precisa de sessão e não toca na tela. Celular que não aparece: `phone_mirror` com `list` diz o que falta e o próximo passo da pessoa.
 - Não use: conferir o resultado de um fluxo (`validar`), explicar defeito (`investigar`), cumprir spec (`executar-spec`).
 ## Passos
 O Runner já instrui o método das ferramentas (`session_run` com `say`, `device_observe`, `device_flow`, `device_act`, `device_wait`); aqui só o que fica por conta de quem opera.

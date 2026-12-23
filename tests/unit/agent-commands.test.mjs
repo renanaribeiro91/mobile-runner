@@ -21,6 +21,6 @@ test('a permissão tem os mesmos dois estados em toda plataforma', () => {
 
 test('o automatizador só existe no iPhone e no Simulador, e a pessoa não cuida dele', () => {
   for (const platform of ['web', 'android']) assert.match(platformControl[platform].text, /não há automatizador/);
-  assert.match(platformControl.ios.text, /O Runner cuida dele sozinho/);
+  assert.match(platformControl.ios.text, /adicional: o Runner abre e fecha sozinho, e o seu app roda com ou sem ele/);
   assert.match(permissionStates.denied.text, /Você continua usando tudo normalmente/);
 });

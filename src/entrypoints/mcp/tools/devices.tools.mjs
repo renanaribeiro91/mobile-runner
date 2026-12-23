@@ -2,6 +2,13 @@
 import { hints, string, text } from '../tool-kit.mjs';
 
 /** The devices: listed, created, opened and mirrored. @type {import('./tool.d.mts').ToolDefinition[]} */
+/** The person's next step for an Android that is not in the list; the code is typed in the window, by who holds the phone. */
+const ANDROID_MISSING = {
+  code: 'Um Android está mostrando o código agora: a pessoa abre Espelhamento › Preparar um Android e digita os seis números.',
+  allow: 'Um Android com a Depuração por Wi-Fi ligada está na rede e ainda não liberou este computador. No celular: Depuração por Wi-Fi › Parear dispositivo com código. No Runner: Espelhamento › Preparar um Android, e digitar os seis números. Só na primeira vez.',
+  none: 'Nenhum sinal de um Android. Estar no mesmo Wi-Fi não basta: na primeira vez, o celular precisa liberar este computador. Com cabo: Depuração USB e Permitir. Sem cabo (Android 11 ou mais novo): Depuração por Wi-Fi e o código de seis números. Os passos estão em Espelhamento › Preparar um Android.',
+};
+
 export const devicesTools = [
   { name: 'devices_list', annotations: hints('Aparelhos', true), description: 'Lista os aparelhos de uma plataforma: conectados (ATTACHED), emuladores e simuladores que dá para ligar (BOOTABLE, use devices_boot) e emulador sem imagem instalada (IMAGE_MISSING). Cada aparelho traz view: available, ou o motivo de a tela não aparecer sem sessão (device_view). Um celular que o adb vê mas não pode usar aparece como UNAUTHORIZED (a pessoa autoriza a depuração USB no aparelho) ou OFFLINE (sem conexão). Aparelho físico só é usado quando o id dele é escolhido. O id vai em device de session_plan e session_start.',
     inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] }, models: { type: 'boolean', description: 'true: em vez dos aparelhos, lista os modelos (com o tamanho de tela quando a ferramenta informa) e os sistemas que devices_create aceita; need diz a ferramenta a instalar (prerequisite_install) quando não há sistema instalado.' } }, required: ['platform'], additionalProperties: false },
@@ -12,11 +19,16 @@ export const devicesTools = [
       const { dataUrl } = await call('device.view', { platform: args.platform, device: args.device, action: 'screenshot' });
       return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }] };
     } },
-  { name: 'phone_mirror', annotations: hints('Espelhar celulares', false, false, false), description: 'A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.',
+  { name: 'phone_mirror', annotations: hints('Espelhar celulares', false, false, false), description: 'A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um e, sem Android, até onde ele chegou e o próximo passo da pessoa ("meu celular não aparece"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.',
     inputSchema: { type: 'object', properties: { action: { enum: ['list', 'show', 'hide', 'capture', 'record_start', 'record_stop'], description: 'O que fazer. Sem ela, list.' }, device: string('Id ou nome do celular, para show e hide.') }, additionalProperties: false },
     async run(args, call) {
       const action = args.action ?? 'list';
-      if (action === 'list') return text(await call('mirror.phones', {}));
+      if (action === 'list') {
+        const seen = await call('mirror.phones', {});
+        if (seen.phones?.some((/** @type {any} */ phone) => phone.platform === 'android')) return text(seen);
+        const { step } = await call('devices.nearby', {}).catch(() => ({ step: 'none' }));
+        return text({ ...seen, androidMissing: ANDROID_MISSING[/** @type {keyof typeof ANDROID_MISSING} */ (step)] ?? ANDROID_MISSING.none });
+      }
       return text(await call('mirror.control', { action, ...(args.device ? { device: args.device } : {}) }));
     } },
   { name: 'devices_boot', deviceFits: (/** @type {any} */ device) => device.state === 'BOOTABLE', annotations: hints('Ligar aparelho virtual', false, false, true), description: 'Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. Sem aparelho virtual, use prerequisite_install android-emulator.',

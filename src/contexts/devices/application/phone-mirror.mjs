@@ -39,7 +39,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     if (platform === 'android') return androidStream(id, emit);
     if (entry.view === 'cable') return cableStream(name, emit);
     if (entry.view === 'mirroring') return mirroringStream(emit);
-    return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit });
+    return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit, ...(appleTaken(entry) ? {} : { other: mirroringStream }) });
   }
 
   /** Shows the phone until its picture ends. @param {Shown} entry @returns {Promise<Ending>} */

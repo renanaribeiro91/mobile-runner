@@ -1,4 +1,5 @@
 import { InstallTool, targetFor, type Installer } from '../install-tool';
+import { MissingPhone } from '../phone-setup/PhoneSetup';
 import { deviceLabel, deviceNote, deviceUsable } from './install-file';
 import { Segmented } from './Segmented';
 import type { Objective } from './session-choice.types';
@@ -30,6 +31,7 @@ export function DeviceField({ platform, target, choice: { selection, objective, 
         </select>
         {emulator && installer && <InstallTool target={emulator} installer={installer} />}
         {tools}</div>}
+    {devices && !target.failed && <MissingPhone platform={platform} devices={devices} />}
     {target.hasWorkProfile && <Segmented name="new-session-android-user" label="Instalar no perfil" value={target.androidUser} onChange={value => changeField('androidUser', value)}
       options={[{ value: 'work', label: 'Trabalho' }, { value: 'personal', label: 'Pessoal' }]} />}
   </>;

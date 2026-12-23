@@ -15,11 +15,11 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 ## Antes de começar
 
-- No Android, ligue a **Depuração USB** nas opções do desenvolvedor do celular. Na primeira vez, o celular pergunta se confia neste computador: aceite.
-- Funciona pelo cabo ou pelo Wi-Fi. Pelo Wi-Fi, o celular precisa já ter sido autorizado e estar na mesma rede do computador.
+- Na primeira vez, o celular precisa liberar este computador. Estar no mesmo Wi-Fi não basta. Em **Preparar um Android**, a própria página mostra os passos, com cabo ou só pelo Wi-Fi ([Executar no Android](android.md)).
+- Funciona pelo cabo ou pelo Wi-Fi, na mesma rede do computador.
 - Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
 <!--mac-->
-- No iPhone, toque em **Confiar** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:
+- No iPhone, siga **Preparar um iPhone** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:
 
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Ana vai mostrar o novo carrinho da Loja num Galaxy e num Pixel:
 
 ### O celular não aparece na lista
 
-Confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procurar de novo**. Pelo Wi-Fi, confira se os dois estão na mesma rede e se ela deixa um aparelho falar com o outro; redes de visitantes costumam bloquear.
+Se é a primeira vez dele neste computador, abra os passos que ficam abaixo da lista. Se já funcionou antes, confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procurar de novo**. Pelo Wi-Fi, confira se os dois estão na mesma rede e se ela deixa um aparelho falar com o outro; redes de visitantes costumam bloquear.
 
 <!--mac-->
 ### “O Runner não encontrou este iPhone”

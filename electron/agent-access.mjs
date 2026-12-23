@@ -1,9 +1,9 @@
+import { adbPhones, onDevice } from '../src/contexts/devices/infrastructure/android/adb-address.mjs';
 import { execFile } from '../src/shared/process/child.mjs';
 import { access as fileAccess, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import { iphoneReachable } from '../src/contexts/devices/infrastructure/ios/devicectl.mjs';
 import { androidTool } from '../src/contexts/toolchain/infrastructure/android-sdk.mjs';
-import { parseAdbLine } from '../src/contexts/devices/infrastructure/android/android.mjs';
 import { devicePaths } from '../src/shared/domain/device-paths.mjs';
 
 /** Links the access items offer; the window opens only addresses it knows. */
@@ -31,12 +31,6 @@ async function systemName(/** @type {NodeJS.Platform} */ platform, exec = run) {
 const XIAOMI = /xiaomi|redmi|poco/i;
 const XIAOMI_STEP = 'Em Xiaomi, Redmi e POCO, ligue também Depuração USB (Configurações de segurança).';
 const hhmm = (/** @type {number} */ at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-/** @param {string | null} list the output of `adb devices` */
-export function androidDevices(list) {
-  return (list ?? '').split('\n').slice(1).flatMap(line => parseAdbLine(line) ?? [])
-    .filter(item => !item.serial.startsWith('emulator-'));
-}
 
 /** One device shell line per property, each named, so the answer does not depend on which line came first: the maker as `m=` and the model as `n=`. */
 export const ANDROID_IDENTITY_COMMAND = 'echo m=$(getprop ro.product.manufacturer); echo n=$(getprop ro.product.model)';
@@ -212,8 +206,9 @@ export function createAgentAccess({ platform = process.platform, exec = run, adb
     const snap = watch?.watching() ? watch.snapshot().android : null;
     if (snap) return snap;
     const adbPath = await adb();
-    const list = androidDevices(adbPath ? await exec(adbPath, ['devices']) : null);
-    return Promise.all(list.map(async item => ({ ...item, ...(item.state === 'device' && adbPath ? androidIdentity(await exec(adbPath, ['-s', item.serial, 'shell', ANDROID_IDENTITY_COMMAND], IDENTITY_TIMEOUT_MS)) : null) })));
+    const phones = adbPath ? await adbPhones(adbPath, (file, args, timeout) => exec(file, args, timeout)).catch(() => null) : null;
+    const list = phones?.filter(phone => !phone.id.startsWith('emulator-')).map(({ id, state }) => ({ serial: id, state })) ?? null;
+    return list && Promise.all(list.map(async item => ({ ...item, ...(item.state === 'device' && adbPath ? androidIdentity(await exec(adbPath, [...onDevice(item.serial), 'shell', ANDROID_IDENTITY_COMMAND], IDENTITY_TIMEOUT_MS)) : null) })));
   }
 
   const status = async () => {

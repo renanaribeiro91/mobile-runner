@@ -4,6 +4,7 @@ import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { isCreatedAvd, isCreatedSimulator } from '../domain/virtual-devices.mjs';
 import { adbPhones, reconnectWireless } from './android/adb-address.mjs';
+import { findWireless } from './android/adb-wireless.mjs';
 import { androidAdbTargets, cachedProfiles, profileCache } from './android/adb-devices.mjs';
 import { avdImageSdk, compatibleAvd } from './android/avd.mjs';
 import { run } from './device-command.mjs';
@@ -26,7 +27,9 @@ export function findTarget(targets, requested) {
 export async function connectedPhones(platform) {
   if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
   const adb = await androidTool('adb').catch(() => null);
-  return adb ? androidAdbTargets(await adbPhones(adb)).filter(device => device.physical) : [];
+  if (!adb) return [];
+  void findWireless(adb);
+  return androidAdbTargets(await adbPhones(adb)).filter(device => device.physical);
 }
 
 /** Whether a phone answers this computer now, by cable or Wi-Fi; an Android reached by address is asked for again, because adb never does it. */
@@ -39,6 +42,7 @@ export async function devicePresent(platform, id) {
 export async function listTargets(platform, { strict = false } = {}) {
   if (platform === 'android') {
     const adb = await androidTool('adb');
+    void findWireless(adb);
     const found = androidAdbTargets(await adbPhones(adb));
     for (const serial of profileCache.keys()) if (!found.some(device => device.id === serial)) profileCache.delete(serial);
     const attached = await Promise.all(found.map(async device => {

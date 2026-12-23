@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createDeviceWatch, createTrackParser, watchAdb, watchUsbmux } from '../../src/contexts/devices/infrastructure/device-watch.mjs';
+import { createDeviceWatch, createTrackParser, watchAdb, watchPhones, watchUsbmux } from '../../src/contexts/devices/infrastructure/device-watch.mjs';
 import { encodeXml } from '../../src/shared/text/plist.mjs';
 
 const frame = text => `${text.length.toString(16).padStart(4, '0')}${text}`;
@@ -287,4 +287,27 @@ test('a tela de uma plataforma só observa essa plataforma: Android não lê iOS
   spawned.length = 0;
   await watch.refresh();
   assert.deepEqual(spawned, []);
+});
+
+test('com uma tela aberta, o Android do Wi-Fi é procurado de tempo em tempo; sem ninguém olhando, para', async () => {
+  let looks = 0;
+  const watch = createDeviceWatch({ platform: 'linux', adb: async () => '/sdk/adb', iphones: async () => [], identity: async () => null, androidWatch: () => ({ stop() {} }), wireless: async () => { looks++; }, wirelessMs: 5 });
+  const stop = watch.subscribe(() => {}, ['android']);
+  await wait(60);
+  assert.ok(looks >= 2);
+  stop();
+  const before = looks;
+  await wait(30);
+  assert.ok(looks <= before + 1);
+});
+
+test('o mesmo Android no cabo e no Wi-Fi chega uma vez só, e a resposta que atrasa ou vem depois de parar não vale', async () => {
+  const lists = []; const answers = []; let push;
+  const watcher = watchPhones({ adb: async () => '/sdk/adb', onList: list => lists.push(list), watch: ({ onList }) => { push = onList; return { stop() {} }; }, phones: () => new Promise(resolve => answers.push(resolve)) });
+  const raw = [{ serial: 'R58A', state: 'device' }, { serial: '10.0.0.7:41000', state: 'device' }];
+  void push(raw); void push(raw); await wait(5);
+  answers[1]([{ id: 'R58A', state: 'device' }]); answers[0]([]); await wait(5);
+  assert.deepEqual(lists, [[{ serial: 'R58A', state: 'device' }]]);
+  void push(raw); await wait(5); watcher.stop(); answers[2]([]); await wait(5);
+  assert.equal(lists.length, 1);
 });

@@ -9,6 +9,9 @@ import { createWdaManager } from '../../contexts/devices/infrastructure/ios/wda-
 import { getSettings } from '../../contexts/settings/infrastructure/settings.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';
 
+/** Whoever leaves the Mirroring page for a moment finds the phone's picture at once when it comes back. */
+const MIRROR_PARKED_MS = 3 * 60 * 1000;
+
 /** The Runner's agent on iPhones and Simulators: who uses it, and the route of an app through it. */
 export function createIphoneAgent(core) {
   // A real iPhone is driven by WebDriverAgent signed with the team of this Mac's keychain and reached over usbmux with the cable or over Wi-Fi without it; without a way to sign it, by the iPhone Mirroring window.
@@ -22,7 +25,7 @@ export function createIphoneAgent(core) {
   const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, appInFront: openApp(sessionId), inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
   const physicalWda = (sessionId, device) => { core.mirror.phoneMirror.handOver(device); return remember(sessionId, device, physicalAgent(device, { appInFront: openApp(sessionId), onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) })); };
   /** The Runner's agent on a real iPhone: a session drives it, the mirror only looks through it. */
-  const physicalAgent = (device, { aside = false, appInFront, onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, aside, appInFront, inUse: () => agentInUse(device), onNotice, device: async () => {
+  const physicalAgent = (device, { aside = false, appInFront, onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, aside, appInFront, ...(aside ? { parkedMs: MIRROR_PARKED_MS } : {}), inUse: () => agentInUse(device), onNotice, device: async () => {
       const hardware = await physicalHardware(device);
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
       const { open } = createIphonePath({ hardware, read: () => physicalHardware(device), connect: core.window.lanBridge.connect, peers });

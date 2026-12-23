@@ -105,6 +105,8 @@ const phoneId = { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' };
 // The live picture belongs to a session or, in Espelhamento, to a phone with none.
 validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
 validators['task.done'] = payload => !!payload && typeof payload === 'object' && typeof payload.id === 'string' && /^[0-9a-f-]{36}$/.test(payload.id) && typeof payload.ok === 'boolean' && (payload.code === undefined || /^[A-Z][A-Z0-9_]{2,79}$/.test(payload.code));
+validators['devices.pair'] = ajv.compile({ type: 'object', required: ['code'], properties: { code: { type: 'string', pattern: '^[0-9]{6}$' } }, additionalProperties: false });
+validators['devices.nearby'] = ajv.compile({ type: 'object', properties: {}, additionalProperties: false });
 validators['mirror.phones'] = ajv.compile({ type: 'object', properties: {}, additionalProperties: false });
 const pixel = { type: 'integer', minimum: 0, maximum: 20000 };
 validators['inspector.pick'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['hover', 'select', 'stop'] }, x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 } }, additionalProperties: false });

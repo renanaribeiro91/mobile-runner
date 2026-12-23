@@ -86,7 +86,7 @@ O jeito de tocar muda conforme o aparelho, e o Runner cuida disso sozinho:
 <!--mac-->
 | **iPhone e Simulador** | Sim, e o Runner cuida dele | Por um app que o Runner abre no aparelho, o automatizador, porque o iOS não aceita toques de fora sem ele. |
 
-O automatizador só existe no iPhone e no Simulador, e você não liga nem desliga nada: o Runner o abre quando é preciso e o fecha quando a sessão termina. Na primeira vez neste Mac ele leva alguns minutos. A chave fala só do agente: desligada, o agente não toca, e você continua vendo a tela, clicando e digitando pelo Runner. O Espelhamento não depende dela.
+O automatizador é um adicional: só existe no iPhone e no Simulador, e serve para tocar nele pelo computador. Você não liga nem desliga nada: o Runner o abre quando é preciso e o fecha quando a sessão termina. Se você o fechar no iPhone, nada se perde: o app continua rodando e você pode tocar no próprio iPhone; o Runner abre o automatizador de novo quando precisar. Na primeira vez neste Mac ele leva alguns minutos. A chave fala só do agente: desligada, o agente não toca, e você continua vendo a tela, clicando e digitando pelo Runner. O Espelhamento não depende dela.
 <!--/mac-->
 
 ### O que pedir

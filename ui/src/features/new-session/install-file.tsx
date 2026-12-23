@@ -6,10 +6,11 @@ import { messageFor, explain } from '../../runner-error';
 import { startInstall } from '../installs';
 import { watchDevices } from '../device-watch';
 import type { Installer } from '../install-tool';
+import { MissingPhone } from '../phone-setup/PhoneSetup';
 import { CreateDevice, DeleteDevice } from './virtual-devices';
 
 export type DeviceState = 'ATTACHED' | 'BOOTABLE' | 'IMAGE_MISSING' | 'DISCONNECTED' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'OFFLINE' | 'CONNECTING' | 'NO_PERMISSIONS';
-type Device = { id: string; name: string; state: DeviceState; created?: boolean; connection?: 'usb' | 'wifi' };
+type Device = { id: string; name: string; state: DeviceState; created?: boolean; connection?: 'usb' | 'wifi'; view?: { available: boolean; reason?: string } };
 type Checked = { platform: 'android' | 'ios'; appId: string | null; name: string; problem: string | null };
 
 type Platform = 'android' | 'ios';
@@ -18,7 +19,7 @@ const accepted: Record<Platform, string> = { android: 'um .apk', ios: 'um .ipa o
 const noDevice: Record<Platform, string> = { android: 'Nenhum aparelho Android disponível. Ligue um emulador ou conecte um aparelho.', ios: 'Nenhum iPhone ou Simulador disponível. Abra um Simulador ou conecte um iPhone.' };
 const platformOf = (path: string): Platform | null => /\.apk$/i.test(path) ? 'android' : /\.(ipa|app)\/?$/i.test(path) ? 'ios' : null;
 const baseName = (path: string) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? path;
-const notes: Record<DeviceState, string> = { ATTACHED: ' (conectado)', BOOTABLE: ' (liga sozinho)', IMAGE_MISSING: ' (emulador não instalado)', DISCONNECTED: '', UNAVAILABLE: ' (sem conexão)', UNAUTHORIZED: ' (autorize a depuração USB no aparelho)', OFFLINE: ' (sem conexão)', CONNECTING: ' (conectando)', NO_PERMISSIONS: ' (libere o USB no Linux)' };
+const notes: Record<DeviceState, string> = { ATTACHED: ' (conectado)', BOOTABLE: ' (liga sozinho)', IMAGE_MISSING: ' (emulador não instalado)', DISCONNECTED: '', UNAVAILABLE: ' (sem conexão)', UNAUTHORIZED: ' (toque em Permitir no celular)', OFFLINE: ' (sem conexão)', CONNECTING: ' (conectando)', NO_PERMISSIONS: ' (libere o USB no Linux)' };
 export const deviceNote = (state: DeviceState) => notes[state] ?? '';
 /** The device name with how it is connected right now (a phone moved from the cable to Wi-Fi is the same phone). */
 export const deviceLabel = (device: { name: string; connection?: 'usb' | 'wifi' }) => device.connection ? `${device.name} (${device.connection === 'usb' ? 'USB' : 'Wi-Fi'})` : device.name;
@@ -118,6 +119,7 @@ export function InstallFile({ state, installer }: { state: InstallFileState; ins
           {devices.map(item => <option key={item.id} value={item.id} disabled={!deviceUsable(item.state)}>{deviceLabel(item)}{deviceNote(item.state)}</option>)}
         </select>
         {tools}</div>)}
+    {file && devices !== null && !listFailed && <MissingPhone platform={platform} devices={devices} />}
     {problem && <p role="alert">{problem}</p>}
   </fieldset>;
 }

@@ -39,6 +39,8 @@
   "devices.delete",
   "devices.list",
   "devices.models",
+  "devices.nearby",
+  "devices.pair",
   "devices.watch",
   "doctor.install",
   "doctor.run",
@@ -1466,6 +1468,24 @@
       "android",
       "ios"
      ]
+    }
+   },
+   "additionalProperties": false
+  },
+  "devices.nearby": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "devices.pair": {
+   "type": "object",
+   "required": [
+    "code"
+   ],
+   "properties": {
+    "code": {
+     "type": "string",
+     "pattern": "^[0-9]{6}$"
     }
    },
    "additionalProperties": false
@@ -5296,6 +5316,8 @@
   "devices.delete": 300000,
   "devices.list": 300000,
   "devices.models": 300000,
+  "devices.nearby": 300000,
+  "devices.pair": 300000,
   "devices.watch": 300000,
   "doctor.install": 300000,
   "doctor.run": 300000,
@@ -7796,7 +7818,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.",
+   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um e, sem Android, até onde ele chegou e o próximo passo da pessoa (\"meu celular não aparece\"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.",
    "inputSchema": {
     "type": "object",
     "properties": {

@@ -421,13 +421,13 @@ test('celular Android que o adb não deixa usar aparece com o motivo curto e nã
       { id: 'RF8N9', name: 'Galaxy S21', state: 'UNAUTHORIZED', physical: true }, { id: '0123ABC', name: 'Pixel 7', state: 'OFFLINE', physical: true }] });
     try {
       await section.getByRole('radio', { name: 'Android' }).check();
-      const unauthorized = section.locator('#new-session-device option', { hasText: 'Galaxy S21 (autorize a depuração USB no aparelho)' });
+      const unauthorized = section.locator('#new-session-device option', { hasText: 'Galaxy S21 (toque em Permitir no celular)' });
       await expect(unauthorized).toBeDisabled();
       await expect(section.locator('#new-session-device option', { hasText: 'Pixel 7 (sem conexão)' })).toBeDisabled();
       await expect(section.locator('#new-session-device option', { hasText: 'Pixel 8 (conectado)' })).toBeEnabled();
       await installApp(section, 'De um arquivo');
       await section.getByRole('button', { name: 'Escolher arquivo…' }).click();
-      await expect(section.locator('#install-file-device option', { hasText: '(autorize a depuração USB no aparelho)' })).toBeDisabled();
+      await expect(section.locator('#install-file-device option', { hasText: '(toque em Permitir no celular)' })).toBeDisabled();
       await expect(section.locator('#install-file-device option', { hasText: 'Pixel 7 (sem conexão)' })).toBeDisabled();
     } finally { await app.close(); }
   });
