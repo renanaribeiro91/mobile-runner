@@ -6576,7 +6576,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite); hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.",
+   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.",
    "inputSchema": {
     "type": "object",
     "properties": {

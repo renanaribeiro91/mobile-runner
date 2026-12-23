@@ -53,6 +53,12 @@ export function handleWebCommand(message, { open, core, inspect = () => {}, peek
   const peeking = onlyIfOpen === true && PEEK_METHODS.has(method);
   const window = peeking ? peek(sessionId) : open(sessionId);
   if (method === 'Runner.pageSize') { reply({ ok: true, value: window ? pageSizeOf(window) : null }); return true; }
+  // A window just opened (or whose debugger is being attached again) is given a moment before the page counts as unavailable.
+  const opened = async (/** @type {(target: any) => boolean} */ ready) => {
+    let target = window;
+    for (let waited = 0; !ready(target) && waited < controlWaitMs; waited += CONTROL_POLL_MS) { await new Promise(resolve => setTimeout(resolve, CONTROL_POLL_MS)); target = open(sessionId); }
+    return target;
+  };
   // Not CDP: "Janela inteira", which fills the work area of the monitor the window is on (no system full screen) and gives the earlier size back on leaving it.
   const ownCommand = method === 'Runner.window';
   const canRun = (/** @type {any} */ target) => Boolean(target?.maximize);
@@ -61,20 +67,23 @@ export function handleWebCommand(message, { open, core, inspect = () => {}, peek
     else { fitWindow(target, params.mode); reply({ ok: true, value: {} }); }
   };
   if (ownCommand && canRun(window)) { runOwn(window); return true; }
-  // Not CDP either: the video of the session's own window, recorded in main where the window lives.
-  if (method === 'Runner.recordStart' || method === 'Runner.recordStop') {
+  // Not CDP either: the video of the session's own window, recorded in main where the window lives. Starting waits for the window like any other command.
+  const recording = method === 'Runner.recordStart';
+  const canRecord = (/** @type {any} */ target) => Boolean(target?.webContents);
+  if (recording || method === 'Runner.recordStop') {
     const fail = (/** @type {any} */ error) => reply({ ok: false, error: { code: typeof error?.code === 'string' ? error.code : 'WEB_COMMAND_FAILED' } });
     if (!recorder) { fail({ code: 'CAPTURE_UNSUPPORTED' }); return true; }
     if (method === 'Runner.recordStop') { recorder.stop(sessionId).then((/** @type {any} */ value) => reply({ ok: true, value }), fail); return true; }
-    if (!window?.webContents) { fail({ code: 'WEB_CONTROL_UNAVAILABLE' }); return true; }
-    recorder.start(sessionId, window, String(params?.file ?? '')).then((/** @type {any} */ value) => reply({ ok: true, value }), fail);
+    void (async () => {
+      const target = canRecord(window) ? window : await opened(canRecord);
+      if (!canRecord(target)) { fail({ code: 'WEB_CONTROL_UNAVAILABLE' }); return; }
+      await recorder.start(sessionId, target, String(params?.file ?? '')).then((/** @type {any} */ value) => reply({ ok: true, value }), fail);
+    })();
     return true;
   }
   void (async () => {
-    // A window just opened (or whose debugger is being attached again) is given a moment before the page counts as unavailable.
-    let target = window;
-    const ready = (/** @type {any} */ item) => ownCommand ? canRun(item) : item?.webContents?.debugger?.isAttached();
-    for (let waited = 0; !peeking && !ready(target) && waited < controlWaitMs; waited += CONTROL_POLL_MS) { await new Promise(resolve => setTimeout(resolve, CONTROL_POLL_MS)); target = open(sessionId); }
+    const ready = (/** @type {any} */ item) => ownCommand ? canRun(item) : Boolean(item?.webContents?.debugger?.isAttached());
+    const target = peeking || ready(window) ? window : await opened(ready);
     if (ownCommand) { if (canRun(target)) runOwn(target); else reply({ ok: false, error: { code: 'WEB_CONTROL_UNAVAILABLE' } }); return; }
     const debuggerOf = target?.webContents?.debugger;
     if (!debuggerOf?.isAttached()) { reply({ ok: false, error: { code: 'WEB_CONTROL_UNAVAILABLE' } }); return; }

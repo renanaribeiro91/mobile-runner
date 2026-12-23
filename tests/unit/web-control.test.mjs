@@ -176,3 +176,15 @@ test('gravar a janela da sessão: começa e para no processo principal, e os có
   const none = []; handleWebCommand(command('Runner.recordStop'), { open: () => window, core: { postMessage: answer => none.push(answer) } }); await settle();
   assert.deepEqual(none[0].error, { code: 'CAPTURE_UNSUPPORTED' }, 'sem gravador, diz que não grava');
 });
+
+test('gravar logo depois de abrir a sessão espera a janela carregar, em vez de dizer que ela não existe', async () => {
+  const answers = [], recorded = [], window = { webContents: {} };
+  let looks = 0;
+  handleWebCommand(command('Runner.recordStart', { file: '/d/v' }), { open: () => ++looks > 2 ? window : null, core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 2000,
+    recorder: { start: async (_id, target) => { recorded.push(target); return { file: '/d/v.mp4' }; }, stop: async () => ({}) } });
+  for (let i = 0; i < 100 && !answers.length; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual([answers[0].ok, recorded], [true, [window]]);
+  handleWebCommand(command('Runner.recordStart', { file: '/d/v' }), { open: () => null, core: { postMessage: answer => answers.push(answer) }, controlWaitMs: 150, recorder: { start: async () => assert.fail('sem janela'), stop: async () => ({}) } });
+  for (let i = 0; i < 100 && answers.length < 2; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(answers[1].error.code, 'WEB_CONTROL_UNAVAILABLE');
+});
