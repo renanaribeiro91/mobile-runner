@@ -139,6 +139,7 @@ test('sem celular por perto, o que fazer fala de cabo e de Wi-Fi', async () => {
     await expect(android).toContainText('Estar no mesmo Wi-Fi não basta');
     await runner.order({ nearby: 'allow' });
     await expect(android).toContainText('Só falta liberar este computador');
+    await expect(android).toContainText('Sempre permitir');
     await expect(android).not.toContainText('Número da versão');
     if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
     await runner.order({ nearby: 'code' });

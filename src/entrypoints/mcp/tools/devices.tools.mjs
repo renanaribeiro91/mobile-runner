@@ -5,8 +5,8 @@ import { hints, string, text } from '../tool-kit.mjs';
 /** The person's next step for an Android that is not in the list; the code is typed in the window, by who holds the phone. */
 const ANDROID_MISSING = {
   code: 'Um Android está mostrando o código agora: a pessoa abre Espelhamento › Preparar um Android e digita os seis números.',
-  allow: 'Um Android com a Depuração por Wi-Fi ligada está na rede e ainda não liberou este computador. No celular: Depuração por Wi-Fi › Parear dispositivo com código. No Runner: Espelhamento › Preparar um Android, e digitar os seis números. Só na primeira vez.',
-  none: 'Nenhum sinal de um Android. Estar no mesmo Wi-Fi não basta: na primeira vez, o celular precisa liberar este computador. Com cabo: Depuração USB e Permitir. Sem cabo (Android 11 ou mais novo): Depuração por Wi-Fi e o código de seis números. Os passos estão em Espelhamento › Preparar um Android.',
+  allow: 'Um Android com a Depuração por Wi-Fi ligada está na rede e ainda não liberou este computador. Com cabo: conectar uma vez, marcar Sempre permitir e tocar em Permitir; depois disso o Wi-Fi funciona sem código. Sem cabo, no celular: Depuração por Wi-Fi › Parear dispositivo com código. No Runner: Espelhamento › Preparar um Android, e digitar os seis números. Só na primeira vez.',
+  none: 'Nenhum sinal de um Android. Estar no mesmo Wi-Fi não basta: na primeira vez, o celular precisa liberar este computador. Com cabo: Depuração USB, marcar Sempre permitir e tocar em Permitir. Sem cabo (Android 11 ou mais novo): Depuração por Wi-Fi e o código de seis números. Os passos estão em Espelhamento › Preparar um Android.',
 };
 
 export const devicesTools = [

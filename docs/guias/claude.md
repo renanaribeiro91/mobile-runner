@@ -181,7 +181,7 @@ No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Te
 ### Liberar o controle uma vez
 
 1. Em **Neste Mac**, use o botão ou o link de cada item. Resultado esperado: o item some da lista ou mostra o passo que falta no sistema.
-2. No grupo de cada Android, siga os passos de **Depuração USB**. Resultado esperado: cada Android conectado aparece com o nome dele; o aparelho mostra **✓ Pronto para o agente** quando autoriza este computador, ou diz o passo que falta (por exemplo, tocar em **Permitir** no aparelho).
+2. No grupo de cada Android, siga os passos de **Depuração USB**. Resultado esperado: cada Android conectado aparece com o nome dele; o aparelho mostra **✓ Pronto para o agente** quando autoriza este computador, ou diz o passo que falta (por exemplo, marcar **Sempre permitir** e tocar em **Permitir** no aparelho).
 
 <!--mac-->
 No Mac, **Liberar** em **Ferramentas de desenvolvedor** abre a janela de senha do próprio macOS. Depois, o item some da lista e o Mac deixa de pedir sua senha cada vez que o agente abre o controle do iPhone ou do Simulador.

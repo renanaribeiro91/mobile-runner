@@ -61,7 +61,7 @@ export function androidGroups(devices) {
     /** @type {AccessItem[]} */
     let items;
     if (phone.state === 'device') items = [{ ...base, state: 'ok' }];
-    else if (phone.state === 'unauthorized') items = [{ ...base, detail: 'O aparelho está esperando você autorizar este computador.', steps: ['Desbloqueie o aparelho e toque em Permitir na pergunta sobre este computador.', ...xiaomi] }];
+    else if (phone.state === 'unauthorized') items = [{ ...base, detail: 'O aparelho está esperando você autorizar este computador.', steps: ['Desbloqueie o aparelho e, na pergunta sobre este computador, marque Sempre permitir e toque em Permitir.', ...xiaomi] }];
     else if (phone.state === 'no permissions') items = [{ ...base, detail: 'O Linux não liberou o acesso USB a este aparelho.', url: accessUrls.usbRules, steps: ['Adicione seu usuário ao grupo plugdev e instale a regra udev do fabricante do aparelho.', 'Reconecte o cabo e confira de novo.'] }];
     else return [];
     return [{ id: `android:${phone.serial}`, name: `${phone.model || phone.serial} · Android`, items }];

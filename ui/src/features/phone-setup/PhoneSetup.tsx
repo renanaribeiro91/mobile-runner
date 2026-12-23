@@ -13,12 +13,20 @@ const WAITING = ['UNAUTHORIZED', 'NO_PERMISSIONS'];
 
 const PAIR = <>toque em <b>Depuração por Wi-Fi</b> e depois em <b>Parear dispositivo com código</b>. Ele mostra seis números: digite aqui.</>;
 
+/** Without the box the phone lets this computer in only while the cable is there; with it, Wi-Fi debugging takes it as paired. */
+const ALWAYS = <>Ligue <b>Depuração USB</b> e conecte o celular desbloqueado. Quando ele perguntar, marque a caixinha <b>Sempre permitir</b> e só depois toque em <b>Permitir</b>.</>;
+
 /** Only what is missing: the Runner looks at how far the phone got and the steps already done are not repeated. */
 function AndroidSteps() {
   const step = useAndroidStep();
   if (step === 'code') return <><p role="status"><strong>Achei o celular.</strong> Digite os seis números que ele está mostrando.</p><PairAndroid /></>;
   if (step === 'allow') return <><p role="status"><strong>Achei um Android com a Depuração por Wi-Fi ligada.</strong> Só falta liberar este computador, uma vez.</p>
-    <p>No celular, em <b>{devicePaths.androidDeveloperOptions}</b>, {PAIR}</p><PairAndroid /></>;
+    <dl>
+      <dt>Com cabo, sem código</dt>
+      <dd>{ALWAYS} Depois pode tirar o cabo: ele aparece aqui pelo Wi-Fi sozinho.</dd>
+      <dt>Sem cabo</dt>
+      <dd>No celular, em <b>{devicePaths.androidDeveloperOptions}</b>, {PAIR}<PairAndroid /></dd>
+    </dl></>;
   return <>
     <p role="status">Nenhum sinal do celular ainda. Estar no mesmo Wi-Fi não basta: na primeira vez, ele precisa liberar este computador.</p>
     <h4>1. Faça aparecer o menu do desenvolvedor</h4>
@@ -26,6 +34,13 @@ function AndroidSteps() {
     <h4>2. Abra o menu e ligue uma opção</h4>
     <p>Volte para <b>Configurações</b> e abra <b>Opções do desenvolvedor</b>: fica no fim da lista ou dentro de <b>Sistema</b>. Desça até <b>Depuração</b>. No Samsung, se a opção estiver cinza, desligue antes <b>Bloqueador automático</b>, em <b>Configurações › Segurança e privacidade</b>.</p>
     <dl>
+      <dt>Com cabo</dt>
+      <dd><ol>
+        <li>Ligue <b>Depuração USB</b>.</li>
+        <li>Desbloqueie o celular e conecte-o direto no computador, sem adaptador, com um cabo que passe dados, não só carga.</li>
+        <li>Quando o celular perguntar, marque a caixinha <b>Sempre permitir</b> e só depois toque em <b>Permitir</b>.</li>
+        <li>Para usar também sem cabo, no Android 11 ou mais novo, ligue <b>Depuração por Wi-Fi</b>. Depois pode tirar o cabo: ele aparece aqui pelo Wi-Fi, sem código.</li>
+      </ol></dd>
       <dt>Sem cabo (Android 11 ou mais novo)</dt>
       <dd><ol>
         <li>Deixe o celular no mesmo Wi-Fi do computador.</li>
@@ -33,12 +48,6 @@ function AndroidSteps() {
         <li>Toque no nome dela, não na chave, para abrir a tela dela.</li>
         <li>Toque em <b>Parear dispositivo com código</b> e deixe os seis números na tela.</li>
         <li>Digite os seis números aqui:<PairAndroid /></li>
-      </ol></dd>
-      <dt>Com cabo</dt>
-      <dd><ol>
-        <li>Ligue <b>Depuração USB</b>.</li>
-        <li>Desbloqueie o celular e conecte-o direto no computador, sem adaptador, com um cabo que passe dados, não só carga.</li>
-        <li>No celular, marque <b>Sempre permitir</b> e toque em <b>Permitir</b>.</li>
       </ol></dd>
     </dl>
   </>;
