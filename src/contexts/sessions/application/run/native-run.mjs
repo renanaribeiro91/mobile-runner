@@ -15,11 +15,11 @@ import { createNativeAppBuild } from './native-app-build.mjs';
 import { createNativeRecovery } from './native-recovery.mjs';
 
 /** Android and iPhone: build, install, open and follow the app. */
-export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, deviceBack, deviceHost, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostProfile, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
+export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostProfile, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
   const { trackInputs, buildApp } = createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root });
   const { installToKeep, openForSession, awaitFirstScreen } = createAppOnDevice({ devices, endPhase, firstScreenMs, installOptions, noteInstall, persistExtra, phase, root, watchLateFirstScreen });
   const { followConsole } = createAppConsole({ devices, notePage, observeApp, phase, recordObserved, routeKnown });
-  const { enableRecovery } = createNativeRecovery({ closeControl, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root });
+  const { enableRecovery } = createNativeRecovery({ closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root });
 
   const sessionOf = entry => ({ ...entry.state, stop: () => stop(entry.id) });
   const requireDevServer = entry => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');

@@ -3,6 +3,7 @@ import { isRunning } from '../../../../shared/domain/session-states.mjs';
 import { hostKey, watchDeviceHost } from '../../../device-route/infrastructure/device-host.mjs';
 import { forgetInstalledBuild } from '../../../installs/infrastructure/installed-apps.mjs';
 import { failureMessage } from '../../domain/failure-message.mjs';
+import { exclusive } from './device-work.mjs';
 
 const DEVICE_RESTARTS = {
   window: { start: 'Reiniciando o emulador com janela; o app é instalado de novo.', done: 'O emulador abriu com janela e o app voltou.' },
@@ -11,7 +12,7 @@ const DEVICE_RESTARTS = {
 };
 
 /** What brings a running app back: the device restarted, the app started over, or the Mac on another network. Each one ends in `launch`, the same build and open of a start. */
-export function createNativeRecovery({ closeControl, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root }) {
+export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root }) {
   async function recovering(entry, work) {
     entry.recovering = true;
     try { return await work(); }
@@ -79,9 +80,14 @@ export function createNativeRecovery({ closeControl, deviceBack, deviceHost, dev
       isBusy: () => entry.recovering || !isRunning(entry.state),
       onLost: () => entry.noteReach('info', 'DEVICE_HOST_LOST', errorMessages.DEVICE_HOST_LOST),
       onChange: async (next, { wasLost }) => {
-        if (entry.stopRequested) return;
-        await recovering(entry, () => moveToHost(job, next, wasLost, launch))
-          .catch(error => entry.noteReach('warn', 'DEVICE_HOST_RECOVERY_FAILED', `O Runner não conseguiu ajustar o app ao novo endereço do computador: ${failureMessage(error)}`));
+        if (entry.stopRequested) return true;
+        try { await exclusive(entry, 'network', () => recovering(entry, () => moveToHost(job, next, wasLost, launch))); return true; }
+        catch (error) {
+          if (!entry.stopRequested) await entry.noteReach('warn', 'DEVICE_HOST_RECOVERY_FAILED', `O Runner não conseguiu ajustar o app ao novo endereço do computador: ${failureMessage(error)}`);
+          return false;
+        }
+        // Stopped while the routes were being opened again: the ones that opened after the stop close here.
+        finally { if (entry.stopRequested) await closeRoutes(entry); }
       } });
   }
 

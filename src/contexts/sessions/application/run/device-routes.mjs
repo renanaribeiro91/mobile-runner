@@ -62,7 +62,12 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
   /** The linked projects' bridges listen at the new route's address (same port and token), and the app's variables that point at them are rewritten for the build that follows. */
   async function moveBridges(entry, routes, context, next) {
     routes.choice = next;
-    entry.remoteProxies = await Promise.all((entry.remoteProxies ?? []).map(proxy => proxy.reopen(next)));
+    // Each one takes its place as it opens: when one fails, the next attempt knows the ones already open.
+    await Promise.all((entry.remoteProxies ?? []).map(async proxy => {
+      const moved = await proxy.reopen(next);
+      if (!entry.remoteProxies.includes(proxy)) { await moved.stop().catch(() => {}); return; }
+      entry.remoteProxies = entry.remoteProxies.map(item => item === proxy ? moved : item);
+    }));
     routes.remoteUrls.length = 0;
     for (const link of entry.linked.filter(item => item.source !== 'published')) {
       const proxy = entry.remoteProxies.find(item => item.repositoryId === link.repositoryId);

@@ -28,7 +28,9 @@ export function createBranchObserver({ buildCache, deviceRoute, hostFor, moveBri
       reached.stop = async () => { await undo(); await stopEndpoint(); };
     }
     entry.observerEndpoint = reached;
-    const described = at => ({ address: observedAddress(audience, at, entry.observerEndpoint.port, remoteUrls), token: entry.observerEndpoint.token, url: endpoint(entry.observerEndpoint.port).url.replace(/\/$/, entry.observerEndpoint.path) });
+    // Kept apart from the open endpoint: an attempt to move it that failed midway is tried again with the same ones, compiled into the app.
+    const { port, token, path } = reached;
+    const described = at => ({ address: observedAddress(audience, at, port, remoteUrls), token, url: endpoint(port).url.replace(/\/$/, path) });
     // Over the LAN the Mac's network can change under the packaged app: the observer and the bridges listen at the new address (same port and token) for the build that follows.
     if (audience === 'physical-device') {
       entry.hostChoice = choice;
@@ -36,9 +38,9 @@ export function createBranchObserver({ buildCache, deviceRoute, hostFor, moveBri
       entry.rebindRoutes = async next => {
         const old = entry.observerEndpoint;
         entry.observerEndpoint = null;
-        await old.stop().catch(() => {});
+        await old?.stop().catch(() => {});
         await moveBridges(entry, routes, context, next);
-        entry.observerEndpoint = await startObserverEndpoint({ address: routes.bindOf(next).address, port: old.port, onEvents: observe, token: old.token });
+        entry.observerEndpoint = await startObserverEndpoint({ address: routes.bindOf(next).address, port, onEvents: observe, token });
         entry.hostChoice = next;
         return described(next);
       };

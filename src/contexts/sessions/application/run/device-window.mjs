@@ -1,6 +1,7 @@
 import { requireCondition } from '../../../../shared/domain/errors.mjs';
 import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
 import { isRunning } from '../../../../shared/domain/session-states.mjs';
+import { exclusive } from './device-work.mjs';
 
 /** The session's virtual device outside and inside the Runner. */
 export function createDeviceWindow({ devices, sessions }) {
@@ -20,15 +21,6 @@ export function createDeviceWindow({ devices, sessions }) {
     requireCondition(restart, 'DEVICE_RESTART_REQUIRED');
     await restartingEmulator(entry, 'window');
     return { opened: true, restarted: true };
-  }
-
-  // Restarting the device and starting the app over both end in one install and launch, so only one runs at a time: a second request of the same kind joins the one in progress, another kind waits its turn.
-  function exclusive(entry, kind, work) {
-    const running = entry.deviceWork;
-    if (running?.kind === kind) return running.done;
-    const done = (running ? running.done.catch(() => {}) : Promise.resolve()).then(work).finally(() => { if (entry.deviceWork?.done === done) entry.deviceWork = null; });
-    entry.deviceWork = { kind, done };
-    return done;
   }
 
   const restartingEmulator = (entry, mode) => exclusive(entry, 'restart', () => entry.restartEmulator(mode));

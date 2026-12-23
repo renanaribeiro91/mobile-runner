@@ -178,3 +178,10 @@ test('com as interfaces iguais só reexamina a rede na checagem lenta; mudou a i
   stop();
   assert.equal(asked, 3);
 });
+
+test('ajuste que falha é tentado de novo no mesmo endereço, no máximo mais duas vezes', async () => {
+  const other = { kind: 'ipv6', host: 'b.sslip.io', bind: '2804:2::1' };
+  const run = async outcomes => { const seen = []; const { stop } = watch([other], { onChange: (_next, { wasLost }) => { seen.push(wasLost); return outcomes.shift() ?? false; } }); await settleFor(160); stop(); return seen; };
+  assert.deepEqual(await run([false, true]), [false, true]);
+  assert.deepEqual(await run([]), [false, true, true]);
+});

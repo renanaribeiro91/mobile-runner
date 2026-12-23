@@ -30,19 +30,21 @@ export function createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostPr
     const address = addressFor(liveBound);
     const { url } = endpoint(liveBound, shareEntryPath(entry.liveProxy.token));
     // The Mac's network changed: the route listens at the new address again (same port and token) and the address the app must point at is returned.
+    // Port and token are kept apart from the open route: an attempt that failed midway is tried again with the same ones, the only ones the installed app knows.
+    const { token } = entry.liveProxy;
     entry.rebindRoutes = physical ? async next => {
       routes.choice = next;
       const old = entry.liveProxy;
       entry.liveProxy = null;
-      await old.stop().catch(() => {});
+      await old?.stop().catch(() => {});
       peers.clear(); hosts.clear();
-      entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port, devices: peers, hosts, observe, agent, ...bindOf(next), token: old.token });
+      entry.liveProxy = await shareProxy({ targetPort: serverPort, ttlMs: LIVE_RELOAD_ACCESS_MS, onExpire: () => routeExpired(entry), port: liveBound, devices: peers, hosts, observe, agent, ...bindOf(next), token });
       await moveBridges(entry, routes, context, next);
       entry.hostChoice = next;
       const bound = boundPort(entry.liveProxy);
-      return { serving, url: endpoint(bound, shareEntryPath(entry.liveProxy.token)).url, address: addressFor(bound), token: entry.liveProxy.token };
+      return { serving, url: endpoint(bound, shareEntryPath(token)).url, address: addressFor(bound), token };
     } : null;
-    return { serving, url, address, token: entry.liveProxy.token };
+    return { serving, url, address, token };
   }
 
   return { startNativeLiveReload };
