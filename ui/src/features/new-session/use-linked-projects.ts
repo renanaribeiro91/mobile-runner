@@ -82,7 +82,7 @@ export function useLinkedProjects({ active, choice: { selection, preflight, disp
       const { repositoryId: id, label } = providerOf(row, picked);
       return isLinked(id) && versionOf(id) ? linkMismatch(offers[linkKey(id, versionOf(id))], row, label) : '';
     },
-    useCode: (row: LinkRow, on: boolean) => { const { repositoryId: id } = providerOf(row, picked); decide(on ? [...without(row), linkTo(id, versionOf(id))] : without(row)); },
+    setOnCode: (row: LinkRow, on: boolean) => { const { repositoryId: id } = providerOf(row, picked); decide(on ? [...without(row), linkTo(id, versionOf(id))] : without(row)); },
     pickProvider(row: LinkRow, id: string) {
       const linked = isLinked(providerOf(row, picked).repositoryId);
       setPicked(current => ({ ...current, [row.name]: id }));

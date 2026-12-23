@@ -20,7 +20,7 @@ function LinkedProjectRow({ row, linked, onReread }: { row: LinkRow; linked: Lin
     <span className="link-name"><span id={id}>{picked.label}</span>
       {(running || onCode) && <span className="link-status">{running ? 'em execução' : 'inicia com a sessão'}</span>}</span>
     <select className="link-choice" aria-label={`De onde vem ${picked.label}`} value={onCode ? 'local' : 'published'}
-      onChange={event => linked.useCode(row, event.target.value === 'local')}>
+      onChange={event => linked.setOnCode(row, event.target.value === 'local')}>
       <option value="local">Seu código</option><option value="published">Endereço publicado</option></select>
     {row.providers.length > 1 && <select className="link-source" aria-label={`Projeto que oferece ${picked.label}`} value={picked.repositoryId} onChange={event => linked.pickProvider(row, event.target.value)}>{row.providers.map(item => <option key={item.repositoryId} value={item.repositoryId}>de {item.name}</option>)}</select>}
     {onCode && <span className="link-version"><RefPicker id={`${id}-version`} key={picked.repositoryId} branches={providerRef?.branches ?? []} tags={providerRef?.tags ?? []} value={ref} display={ref || folderText(picked)}
