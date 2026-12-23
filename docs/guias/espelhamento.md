@@ -27,7 +27,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | No Wi-Fi | Sozinha, em alguns segundos, com o iPhone desbloqueado. O Runner usa um app dele no iPhone. Na primeira vez neste Mac, prepará-lo leva alguns minutos. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
-- Se o iPhone pedir o código ao abrir a tela, digite nele. Para ele não pedir mais, ligue **Ajustes › Desenvolvedor › Ativar Automação de Interface** no iPhone.
+- Sem cabo, o iPhone pode pedir o código de desbloqueio antes de mostrar a tela: digite no próprio iPhone. No cabo, ele não pede.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.
 

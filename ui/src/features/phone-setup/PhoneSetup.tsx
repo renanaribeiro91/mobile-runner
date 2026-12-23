@@ -40,8 +40,13 @@ function IphoneSteps() {
     <p>Conecte o cabo, desbloqueie o iPhone e toque em <b>Confiar</b>.</p>
     <h4>2. Para rodar apps, ou ver a tela sem cabo</h4>
     <p>No iPhone, abra <b>{devicePaths.iphoneDeveloperMode}</b>, ligue e reinicie o aparelho.</p>
-    <h4>3. Use com ou sem cabo</h4>
-    <p>Sem cabo, deixe o iPhone desbloqueado e no mesmo Wi-Fi do Mac. Se ele pedir o código, digite nele. Para não pedir mais, ligue <b>{devicePaths.iphoneUiAutomation}</b>.</p>
+    <h4>3. Pronto para usar</h4>
+    <dl>
+      <dt>Com cabo</dt>
+      <dd>A tela aparece direto.</dd>
+      <dt>Sem cabo</dt>
+      <dd>Deixe o iPhone desbloqueado e no mesmo Wi-Fi do Mac. Se ele pedir o código de desbloqueio, digite no próprio iPhone.</dd>
+    </dl>
   </>;
 }
 

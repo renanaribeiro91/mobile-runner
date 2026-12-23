@@ -130,7 +130,7 @@ export function createIphoneReader(exec = run, { onChange = () => {}, now = Date
  */
 export function iphoneGroups(phones, evidence = {}) {
   const modePurpose = 'Deixa o agente instalar o app neste iPhone e abri-lo.';
-  const automationPurpose = 'Evita que o iPhone peça o código dele toda vez que o agente toca e digita no app.';
+  const automationPurpose = 'Evita que o iPhone peça o código dele quando o agente toca no app ou quando a tela aparece sem cabo.';
   return (phones ?? []).filter(phone => phone.connected).map(phone => {
     const seen = evidence[phone.udid];
     const trusted = phone.paired !== false;
