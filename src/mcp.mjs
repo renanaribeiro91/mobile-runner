@@ -408,6 +408,13 @@ const definitions = [
       const { dataUrl } = await call('device.view', { platform: args.platform, device: args.device, action: 'screenshot' });
       return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }] };
     } },
+  { name: 'phone_mirror', annotations: hints('Espelhar celulares', false, false, false), description: 'A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite); hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.',
+    inputSchema: { type: 'object', properties: { action: { enum: ['list', 'show', 'hide', 'capture', 'record_start', 'record_stop'], description: 'O que fazer. Sem ela, list.' }, device: string('Id ou nome do celular, para show e hide.') }, additionalProperties: false },
+    async run(args, call) {
+      const action = args.action ?? 'list';
+      if (action === 'list') return text(await call('mirror.phones', {}));
+      return text(await call('mirror.control', { action, ...(args.device ? { device: args.device } : {}) }));
+    } },
   { name: 'devices_boot', deviceFits: (/** @type {any} */ device) => device.state === 'BOOTABLE', annotations: hints('Ligar aparelho virtual', false, false, true), description: 'Liga um emulador Android (id avd:Nome) ou um simulador do iPhone (id de devices_list com state BOOTABLE) e espera ele ficar pronto, sem abrir sessão. Útil para deixar o aparelho pronto antes de session_start; session_start também liga o aparelho escolhido. Devolve o id do aparelho ligado. O aparelho ligado aqui fica ligado até a pessoa desligá-lo: uma sessão só desliga o que ela mesma ligou. Sem aparelho virtual, use prerequisite_install android-emulator.',
     inputSchema: { type: 'object', properties: { platform: { enum: ['android', 'ios'] }, device: string('Id do aparelho (devices_list).') }, required: ['platform', 'device'], additionalProperties: false },
     async run(args, call) { return text(await call('devices.boot', { platform: args.platform, device: args.device })); } },

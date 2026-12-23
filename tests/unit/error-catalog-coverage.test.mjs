@@ -46,6 +46,9 @@ const INDIRECT_CODES = [
   'WEB_COMMAND_DENIED', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
 ];
 
+// Falhas que a própria janela descobre e responde ao agente.
+const WINDOW_CODES = ['MIRROR_EMPTY', 'MIRROR_NOT_LIVE'];
+
 async function productionSource() {
   const files = [];
   const walk = async (directory) => {
@@ -74,8 +77,10 @@ test('todo código lançado tem frase no catálogo (linha de base só diminui)',
 test('toda frase do catálogo tem quem a lance; códigos indiretos existem no código', async () => {
   const thrown = await thrownCodes(root);
   const source = await productionSource();
-  const orphans = Object.keys(errorMessages).filter((code) => !thrown.has(code) && !INDIRECT_CODES.includes(code)).sort();
+  const orphans = Object.keys(errorMessages).filter((code) => !thrown.has(code) && !INDIRECT_CODES.includes(code) && !WINDOW_CODES.includes(code)).sort();
   assert.deepEqual(orphans, [...BASELINE_ORPHANS].sort(), 'Frase órfã nova ou já corrigida na linha de base.');
+  const mirror = await readFile(path.join(root, 'ui/src/features/mirror/Mirror.tsx'), 'utf8');
+  for (const code of WINDOW_CODES) assert.ok(mirror.includes(`'${code}'`), `${code} não aparece mais na janela`);
   for (const code of INDIRECT_CODES) {
     assert.ok(Object.hasOwn(errorMessages, code), `${code} está na lista de indiretos mas não tem frase`);
     assert.ok(!thrown.has(code), `${code} agora é lançado direto: tire-o de INDIRECT_CODES`);

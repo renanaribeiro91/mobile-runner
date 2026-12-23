@@ -72,6 +72,10 @@ export const INTENTS = [
     hears: said => { if (/linha de comando|cmdline|command.?line/.test(said)) return { id: 'android-cmdline-tools' }; const id = ['android-emulator', 'android-sdk', 'cocoapods', 'jdk', 'node', 'git'].find(name => said.includes(name.replace('-', ' ')) || said.includes(name)); return id ? { id } : /\bjava\b/.test(said) ? { id: 'jdk' } : /\bsdk\b/.test(said) ? { id: 'android-sdk' } : {}; } },
   { tool: 'devices_list', when: [/\b(aparelhos|dispositivos|devices|celulares|emuladores|simuladores)\b/, /\b(lista|quais|mostra|tem|conectados|disponiveis|list|show|which|connected)\b/], weight: 3 },
   { tool: 'device_view', when: [/\b(ve|ver|veja|mostra|mostrar|show|see)\b/, /\b(tela|screen)\b/, /\b(aparelho|emulador|simulador|celular|device)\b/], weight: 5 },
+  { tool: 'phone_mirror', when: [/\b(espelha|espelhe|espelhar|espelhamento|espelhados?|mirror|mirroring)\b/], weight: 8,
+    hears: said => ({ action: /\b(quais|lista|listar|list|which)\b/.test(said) ? 'list' : /\b(tira|tirar|remove|remover|fecha|fechar|encerra|encerrar|hide)\b/.test(said) ? 'hide'
+      : /\b(grava|gravar|gravacao|record|recording)\b/.test(said) ? /\b(para|parar|pare|termina|stop)\b/.test(said) ? 'record_stop' : 'record_start'
+      : /\b(captura|capturar|print|foto|capture)\b/.test(said) ? 'capture' : 'show', ...(/\biphone\b/.test(said) ? { device: 'iphone' } : /\bandroid\b/.test(said) ? { device: 'android' } : {}) }) },
   { tool: 'devices_boot', when: [/\b(liga|ligar|boot|sobe|inicia|start)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_create', when: [/\b(cria|criar|create|novo|nova)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_delete', when: [MAKE, VIRTUAL], weight: 4 },

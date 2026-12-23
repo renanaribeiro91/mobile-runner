@@ -133,3 +133,38 @@ test('resumo das evidências: nome do projeto, branch da pasta, ambiente pelo no
   const stopped = make({ read: async () => ({ root, state: { ...local, state: 'STOPPED', updatedAt: '2026-11-20T10:00:01.000Z' } }) }).evidence;
   assert.match(await readFile(path.join((await stopped.evidence(sessionId, {})).dir, 'resumo.md'), 'utf8'), /Fim: 20 de novembro de 2026 às \d\d:00:01\n/);
 });
+
+test('iPhone físico: o vídeo é gravado pela janela, com o passo a passo, uma gravação por vez', async () => {
+  const asked = [];
+  const windowRecord = async (id, action, options) => { asked.push([id, action, options]); return action === 'start' ? { recording: true } : { file: '/dados/recordings/video.mp4', folder: '/dados/recordings', steps: 'video.md' }; };
+  const phone = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), windowRecord });
+  assert.deepEqual(await phone.evidence.recordStart(sessionId, { withSteps: true }), { recording: true });
+  await assert.rejects(phone.evidence.recordStart(sessionId), { code: 'RECORDING_ALREADY_RUNNING' });
+  assert.deepEqual(await phone.evidence.recordStop(sessionId), { file: '/dados/recordings/video.mp4', files: ['/dados/recordings/video.mp4'], steps: path.join('/dados/recordings', 'video.md') });
+  assert.deepEqual(asked, [[sessionId, 'start', { steps: true }], [sessionId, 'stop', undefined]]);
+  assert.deepEqual(phone.recorded, [], 'nenhum gravador de linha de comando é aberto');
+  await assert.rejects(phone.evidence.recordStop(sessionId), { code: 'RECORDING_NOT_RUNNING' });
+});
+
+test('iPhone físico: a janela que não começou a gravar não deixa a gravação presa, e a que está fechando não segura o encerramento', async () => {
+  let ready = false;
+  const windowRecord = async (_id, action) => { if (action === 'stop') return new Promise(() => {}); if (!ready) throw Object.assign(new Error(), { code: 'SCREEN_STREAM_FAILED' }); };
+  const { evidence } = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), windowRecord });
+  await assert.rejects(evidence.recordStart(sessionId), { code: 'SCREEN_STREAM_FAILED' });
+  ready = true;
+  assert.deepEqual(await evidence.recordStart(sessionId), { recording: true });
+  await evidence.stopAll();
+});
+
+test('o que a janela salvou (Capturar e Gravar) entra na pasta de evidências da sessão', async () => {
+  const id = '32345678-1234-1234-1234-123456789abc', saved = path.join(root, 'recordings');
+  await mkdir(saved, { recursive: true });
+  for (const name of ['loja.mp4', 'loja.md', 'tela.png']) await writeFile(path.join(saved, name), name);
+  const { evidence } = make();
+  await evidence.keep(id, [path.join(saved, 'loja.mp4'), path.join(saved, 'loja.md')]);
+  await evidence.keep(id, [path.join(saved, 'tela.png')]);
+  const { dir, files } = await evidence.evidence(id);
+  assert.deepEqual(files.filter(name => name.includes('/')), ['capturas/tela.png', 'videos/loja.md', 'videos/loja.mp4']);
+  assert.equal(await readFile(path.join(dir, 'videos/loja.mp4'), 'utf8'), 'loja.mp4');
+  assert.equal(await readFile(path.join(saved, 'loja.mp4'), 'utf8'), 'loja.mp4', 'o arquivo da pasta de gravações continua lá');
+});

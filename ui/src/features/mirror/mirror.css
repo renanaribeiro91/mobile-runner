@@ -1,0 +1,30 @@
+.mirror { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; height: max(560px, calc(100vh - 80px)); }
+.mirror > p { margin: 0; }
+.mirror-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+.mirror-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.mirror-actions .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec-dot); }
+.mirror-stage { display: grid; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 420px); justify-content: center; gap: var(--space-6); padding: var(--space-6); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.mirror-slot { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; gap: var(--space-3); min-width: 0; min-height: 0; }
+/* The phone takes all the room there is without leaving its own proportion, standing or lying down. */
+.mirror-screen { container-type: size; display: grid; place-items: center; width: 100%; min-height: 0; }
+.mirror-screen .device-frame { grid-area: auto; height: auto; max-width: none; width: min(100cqw - 2 * var(--bezel), (100cqh - 2 * var(--bezel)) * var(--ratio, .4615)); }
+.mirror-slot .device-frame canvas { cursor: default; }
+.mirror-name { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-2); max-width: 100%; min-width: 0; }
+.mirror-name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mirror-name .badge { flex: none; }
+.mirror-add { grid-template-rows: none; align-content: center; justify-items: stretch; gap: var(--space-3); overflow: auto; }
+.mirror-add h2, .mirror-add p { margin: 0; }
+.mirror-phones { margin: 0; padding: 0; list-style: none; }
+.mirror-phones li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.mirror-phones li > div { display: grid; min-width: 0; margin-right: auto; }
+.mirror-phones span { color: var(--muted); font-size: var(--font-sm); }
+.mirror-phones span[data-missing] { color: var(--warn); }
+.mirror-phones button { flex: none; }
+.mirror-help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+/* Apresentar: only the phones over a clean background; the same pictures stay where they are, so nothing reopens. */
+.mirror[data-presenting] .mirror-stage { position: fixed; inset: 0; z-index: 40; border: 0; border-radius: 0; background: var(--bg); grid-auto-columns: minmax(0, 1fr); }
+.mirror[data-presenting] :is(.mirror-head, .mirror-notice, .mirror-add, .mirror-remove) { display: none; }
+.mirror-leave { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 41; opacity: .7; }
+.mirror-leave:is(:hover, :focus-visible) { opacity: 1; }
+@media (max-width: 760px) { .mirror { height: auto; } .mirror-stage { grid-auto-flow: row; grid-template-rows: none; grid-auto-columns: minmax(0, 1fr); padding: var(--space-4); } .mirror-slot:not(.mirror-add) { height: 560px; } }

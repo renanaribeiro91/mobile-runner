@@ -59,6 +59,7 @@
   "install.remove",
   "install.run",
   "logs.query",
+  "mirror.phones",
   "prerequisites.catalog",
   "process.stopPortOwner",
   "projects.draft",
@@ -91,6 +92,7 @@
   "session.verify",
   "settings.get",
   "settings.set",
+  "task.done",
   "update.apply",
   "update.check",
   "update.prepare"
@@ -864,13 +866,28 @@
   "device.stream": {
    "type": "object",
    "required": [
-    "sessionId",
     "action"
+   ],
+   "oneOf": [
+    {
+     "required": [
+      "sessionId"
+     ]
+    },
+    {
+     "required": [
+      "deviceId"
+     ]
+    }
    ],
    "properties": {
     "sessionId": {
      "type": "string",
      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "deviceId": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9._:-]{1,128}$"
     },
     "action": {
      "enum": [
@@ -2141,6 +2158,11 @@
    },
    "additionalProperties": false
   },
+  "mirror.phones": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
   "prerequisites.catalog": {
    "type": "object",
    "additionalProperties": false
@@ -2206,9 +2228,6 @@
   "recording.append": "function",
   "recording.check": {
    "type": "object",
-   "required": [
-    "sessionId"
-   ],
    "properties": {
     "sessionId": {
      "type": "string",
@@ -2223,7 +2242,6 @@
   "recording.save": {
    "type": "object",
    "required": [
-    "sessionId",
     "id",
     "extension"
    ],
@@ -3198,6 +3216,7 @@
    },
    "additionalProperties": false
   },
+  "task.done": "function",
   "update.apply": {
    "type": "object",
    "additionalProperties": false
@@ -3723,6 +3742,34 @@
      }
     }
    ]
+  },
+  "mirror.control": {
+   "type": "object",
+   "required": [
+    "action"
+   ],
+   "properties": {
+    "action": {
+     "enum": [
+      "show",
+      "hide",
+      "capture",
+      "record_start",
+      "record_stop"
+     ]
+    },
+    "device": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    }
+   },
+   "additionalProperties": false
+  },
+  "mirror.phones": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
   },
   "process.stopPortOwner": {
    "type": "object",
@@ -4385,6 +4432,7 @@
   "install.remove": 300000,
   "install.run": 300000,
   "logs.query": 300000,
+  "mirror.phones": 300000,
   "prerequisites.catalog": 300000,
   "process.stopPortOwner": 300000,
   "projects.draft": 300000,
@@ -4417,6 +4465,7 @@
   "session.verify": 300000,
   "settings.get": 300000,
   "settings.set": 300000,
+  "task.done": 300000,
   "update.apply": 300000,
   "update.check": 300000,
   "update.prepare": 300000
@@ -6516,6 +6565,41 @@
     "required": [
      "session"
     ],
+    "additionalProperties": false
+   }
+  },
+  "phone_mirror": {
+   "annotations": {
+    "title": "Espelhar celulares",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um; show coloca um na tela (sem device, os que estiverem prontos, até o limite); hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. Só mostra e grava: para tocar no app, use uma sessão.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "enum": [
+       "list",
+       "show",
+       "hide",
+       "capture",
+       "record_start",
+       "record_stop"
+      ],
+      "description": "O que fazer. Sem ela, list."
+     },
+     "device": {
+      "type": "string",
+      "description": "Id ou nome do celular, para show e hide."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
     "additionalProperties": false
    }
   },

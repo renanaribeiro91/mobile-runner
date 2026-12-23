@@ -12,6 +12,7 @@ Para quem desenvolve apps Angular, Ionic e Capacitor e precisa testar uma branch
 - Live Reload: o app atualiza enquanto você edita os arquivos da sua pasta.
 - Roda vários projetos juntos. Por exemplo, um micro-frontend local dentro do app principal, quando o outro projeto compatível está rodando.
 - Mostra os logs da sessão: build, console do app e rede, como no DevTools. Você filtra por origem e nível.
+- Espelha até dois celulares de verdade lado a lado, sem projeto nem sessão, para apresentar, comparar e gravar num vídeo só. Veja [Espelhar celulares](docs/guias/espelhamento.md).
 - Instala o que falta quando consegue: Node do projeto, Android SDK, emulador, CocoaPods e runtime do Simulator.
 - Corrige sozinho as falhas conhecidas e registra o que fez no log da sessão.
 - Permite que o Claude inicie sessões, leia logs, abra requisições e valide uma história. Veja [Usar com o Claude](docs/guias/claude.md).

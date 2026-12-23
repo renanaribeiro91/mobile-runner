@@ -1,0 +1,149 @@
+// @ts-check
+import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { MAX_MIRRORED } from '../domain/mirrored-phones.constants.mjs';
+import { phonesMeant } from '../domain/mirrored-phones.mjs';
+import { latestImageFirst, startControlScreen } from './control-screen.mjs';
+
+/** @typedef {import('../domain/mirrored-phones.mjs').Phone} Phone */
+/** @typedef {{ stop: () => void }} Stream */
+/** @typedef {{ screen: () => Promise<any>, stop: () => Promise<unknown> | void }} PhoneAgent */
+/** @typedef {{ reason?: string, detail?: string, painted?: boolean, moved?: boolean }} Ending */
+/** @typedef {{ phone: Phone, stopped: boolean, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
+
+const RETRY_MS = [500, 1000, 2000, 4000, 5000];
+/** A phone that is there and still gives no picture this many times in a row has a cause the person must see. */
+const TRIES = 3;
+
+/**
+ * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
+ * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
+ * the mirror's own agent to a session that starts, so two never compete for the phone.
+ * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
+ * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent,
+ *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, wait?: (ms: number) => Promise<unknown> }} deps
+ */
+export function createPhoneMirror({ list, androidStream, sessionAgent, createAgent, agentStream, mirroringStream, post, askWindow, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) }) {
+  /** @type {Map<string, Shown>} */
+  const shown = new Map();
+  /** What the last look found: showing a phone the person has just seen in the list does not look again. @type {Phone[]} */
+  let seen = [];
+  const look = async () => { seen = await list(); return seen; };
+
+  /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
+  async function open(entry, emit) {
+    const { id, platform, via } = entry.phone;
+    if (platform === 'android') return androidStream(id, emit);
+    if (via === 'mirroring') return mirroringStream(emit);
+    return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit });
+  }
+
+  /** Shows the phone until its picture ends. @param {Shown} entry @returns {Promise<Ending>} */
+  function show(entry) {
+    return new Promise(resolve => {
+      /** @type {Stream | undefined} */
+      let stream;
+      let over = false, painted = false;
+      const emit = latestImageFirst(frame => post(entry.phone.id, frame));
+      const finish = (/** @type {Ending} */ ending) => {
+        if (over) return;
+        over = true; entry.finish = undefined;
+        stream?.stop(); emit.stop();
+        resolve({ painted, ...ending });
+      };
+      entry.finish = finish;
+      open(entry, frame => {
+        if (over) return;
+        if (frame.kind === 'end') { finish({ reason: frame.reason, detail: frame.detail }); return; }
+        if (frame.kind === 'image' || frame.kind === 'h264') painted = true;
+        emit(frame.kind === 'meta' ? { ...frame, interactive: false } : frame);
+      }).then(opened => { stream = opened; if (over) opened.stop(); }, error => finish({ reason: error?.code ?? 'SCREEN_STREAM_FAILED', detail: error?.details?.reason }));
+    });
+  }
+
+  const pause = (/** @type {Shown} */ entry, /** @type {number} */ ms) => Promise.race([wait(ms), new Promise(resolve => { entry.wake = () => resolve(undefined); })]);
+
+  /** @param {Shown} entry */
+  async function keep(entry) {
+    let failures = 0;
+    while (!entry.stopped) {
+      const ending = await show(entry);
+      if (entry.stopped) return;
+      if (ending.moved) continue;
+      failures = ending.painted ? 0 : failures + 1;
+      if (failures >= TRIES) {
+        release(entry);
+        post(entry.phone.id, { kind: 'end', reason: ending.reason, detail: ending.detail });
+        return;
+      }
+      post(entry.phone.id, { kind: 'lost' });
+      await pause(entry, RETRY_MS[failures]);
+      for (let looks = 0; !entry.stopped; looks++) {
+        const found = (await look().catch(() => /** @type {Phone[]} */ ([]))).find(phone => phone.id === entry.phone.id);
+        if (found?.ready) { entry.phone = found; break; }
+        post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
+        await pause(entry, RETRY_MS[Math.min(looks, RETRY_MS.length - 1)]);
+      }
+    }
+  }
+
+  /** @param {Shown} entry */
+  function release(entry) {
+    entry.stopped = true;
+    if (shown.get(entry.phone.id) === entry) shown.delete(entry.phone.id);
+    entry.wake?.(); entry.finish?.({});
+    const agent = entry.agent;
+    entry.agent = undefined;
+    void Promise.resolve(agent?.stop()).catch(() => {});
+  }
+
+  const naming = (/** @type {Phone[]} */ phones) => phones.map(phone => `${phone.name}${phone.missing ? ` (${phone.missing})` : ''}`).join('; ');
+
+  return {
+    /** What the agent asks for: `show`, `hide`, `capture`, `record_start` or `record_stop`. @param {{ action: string, device?: string }} request */
+    async control({ action, device }) {
+      if (action !== 'show' && action !== 'hide') return askWindow({ action });
+      const phones = await look();
+      // One that dropped is on the screen and no longer in the list: it can still be taken off.
+      const known = action === 'hide' ? [...new Map([...phones, ...[...shown.values()].map(entry => entry.phone)].map(phone => [phone.id, phone])).values()] : phones;
+      const meant = phonesMeant(known, device);
+      const usable = action === 'hide' ? meant : meant.filter(phone => phone.ready);
+      if (!usable.length) throw new RunnerError('MIRROR_PHONE_NOT_READY', { reason: phones.length ? `Celulares encontrados: ${naming(phones)}.` : 'Nenhum celular encontrado: ligue pelo cabo ou use um já autorizado na mesma rede Wi-Fi.' });
+      if (action === 'show' && usable.length > MAX_MIRRORED) throw new RunnerError('MIRROR_CHOICE_NEEDED', { reason: `Diga qual espelhar (até ${MAX_MIRRORED}): ${naming(usable)}.` });
+      let answer;
+      for (const phone of usable) answer = await askWindow({ action, device: phone.id });
+      return answer;
+    },
+    async phones() {
+      const phones = await look();
+      // Whoever asks again was told a phone came or went: one that is waiting to come back looks now.
+      for (const entry of shown.values()) entry.wake?.();
+      return { limit: MAX_MIRRORED, phones };
+    },
+    /** @param {string} id */
+    async start(id) {
+      const phone = seen.find(item => item.id === id && item.ready) ?? (await look()).find(item => item.id === id);
+      if (!phone) throw new RunnerError('DEVICE_UNREACHABLE');
+      if (!phone.ready) throw new RunnerError('VIEW_UNAVAILABLE', { reason: phone.missing });
+      const before = shown.get(id);
+      if (before) release(before);
+      if (shown.size >= MAX_MIRRORED) throw new RunnerError('MIRROR_LIMIT', { limit: MAX_MIRRORED });
+      /** @type {Shown} */
+      const entry = { phone, stopped: false };
+      shown.set(id, entry);
+      void keep(entry);
+    },
+    /** @param {string} id */
+    stop(id) { const entry = shown.get(id); if (entry) release(entry); },
+    stopAll() { for (const entry of [...shown.values()]) release(entry); },
+    /** @param {string} id */
+    has: id => shown.has(id),
+    /** A session is about to open its own agent on this phone. @param {string} id */
+    handOver(id) {
+      const entry = shown.get(id), agent = entry?.agent;
+      if (!entry || !agent) return;
+      entry.agent = undefined;
+      void Promise.resolve(agent.stop()).catch(() => {});
+      entry.finish?.({ moved: true });
+    },
+  };
+}

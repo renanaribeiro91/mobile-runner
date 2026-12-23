@@ -134,6 +134,7 @@ Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna
 | `device_restart` | "Liga o aparelho de novo." | Depois de o emulador ou o Simulador desligar (por exemplo, você fechou a janela do emulador pelo X), liga o aparelho de novo sem janela e abre o app da sessão. |
 | `device_start_over` | "Apaga o app e instala do zero." | Em qualquer aparelho, com o seu sim na janela do Runner: o app sai do aparelho com os dados dele, o app desta sessão é instalado de novo e abre. Um app de loja ou de versão final só sai com o seu sim. |
 | `device_view` | "Me mostra a tela do celular conectado." | Captura a tela de um aparelho sem sessão (Android conectado ou emulador ligado). Onde não dá, diz o motivo. |
+| `phone_mirror` | "Espelha os dois celulares." "Grava os celulares espelhados." | Na página **Espelhamento**, lista os celulares de verdade, coloca até dois lado a lado, tira, captura uma imagem ou grava um vídeo só com todos, sem projeto nem sessão. Só mostra: para tocar no app, use uma sessão. |
 
 #### Usar o app: ver, tocar, esperar e mudar o aparelho
 

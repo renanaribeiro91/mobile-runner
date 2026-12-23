@@ -167,8 +167,8 @@ Não verificado: Android.
 | Arquivo | O que traz | Pode ir no ticket? |
 | --- | --- | --- |
 | `resumo.md` | Onde rodou, suas notas, a contagem e os erros | Sim, depois de ler |
-| `capturas/` | As imagens da tela | Sim, se não mostrarem dados pessoais |
-| `videos/` | As gravações da sessão | Sim, se não mostrarem dados pessoais |
+| `capturas/` | As imagens da tela, salvas por você ou pelo agente | Sim, se não mostrarem dados pessoais |
+| `videos/` | As gravações da sessão, feitas por você ou pelo agente, com o passo a passo de cada uma | Sim, se não mostrarem dados pessoais |
 | `logs.md` | Todas as linhas da sessão | Só para uso interno |
 | `requisicoes/` | Cada requisição completa, com tokens e dados enviados | Só para uso interno |
 

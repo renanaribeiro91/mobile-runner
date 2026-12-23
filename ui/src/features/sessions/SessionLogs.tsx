@@ -14,7 +14,7 @@ import { Field, LogFlyout } from './LogFlyout';
 import { curlCommand, curlWindows, fetchCode } from './curl';
 import { hostIsWindows } from '../platform-labels';
 import { watchLogs } from './watch-logs';
-import { SavedNotice, saveFile, useSaved } from './saved-file';
+import { SavedNotice, saveFile, useSaved } from '../saved-file';
 import { StackTrace, ValueTree, argsAsJson, detailAsText, textArgs } from './ValueTree';
 import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, bridgeLine, quietChannels, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
 

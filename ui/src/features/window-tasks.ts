@@ -1,0 +1,39 @@
+import { useEffect, useRef } from 'react';
+import { errorOf } from '../runner-error';
+
+type Payload = Record<string, unknown>;
+type Task = { id: string; task: string; payload: Payload };
+type Handler = (payload: Payload) => Promise<unknown>;
+const handlers = new Map<string, Handler>();
+let waiting: Task[] = [];
+
+const keyOf = ({ task, payload }: Task) => typeof payload.sessionId === 'string' ? `${task}:${payload.sessionId}` : task;
+async function run(item: Task, handler: Handler) {
+  const answer = await handler(item.payload).then(result => ({ ok: true, result: result ?? {} }), error => { const { code, reason } = errorOf(error); return { ok: false, code, ...(reason ? { reason } : {}) }; });
+  await window.runner.invoke('task.done', { id: item.id, ...answer }).catch(() => {});
+}
+
+/** The core asks the window for something only it can do: `open` brings up the screen that does it, and the task waits there until that screen is ready to answer. */
+export function listenToTasks(open: (task: string, payload: Payload) => void) {
+  return window.runner.on(message => {
+    if (message.event !== 'window.task') return;
+    const item = message.payload as unknown as Task;
+    open(item.task, item.payload);
+    const handler = handlers.get(keyOf(item));
+    if (handler) void run(item, handler); else waiting.push(item);
+  });
+}
+
+/** This screen answers the task `key` while it is mounted, always with the handler of its last render. */
+export function useWindowTask(key: string, handler: Handler) {
+  const latest = useRef(handler);
+  latest.current = handler;
+  useEffect(() => {
+    const answer: Handler = payload => latest.current(payload);
+    handlers.set(key, answer);
+    const mine = waiting.filter(item => keyOf(item) === key);
+    waiting = waiting.filter(item => keyOf(item) !== key);
+    for (const item of mine) void run(item, answer);
+    return () => { if (handlers.get(key) === answer) handlers.delete(key); };
+  }, [key]);
+}

@@ -136,6 +136,13 @@ export function androidAdbTargets(devices) {
   });
 }
 
+/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. */
+export async function connectedPhones(platform) {
+  if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
+  const adb = await androidTool('adb').catch(() => null);
+  return adb ? androidAdbTargets(parseAdbDevices(await run(adb, ['devices', '-l']))).filter(device => device.physical) : [];
+}
+
 /** Running devices plus bootable virtual ones, so the user can pick before building. */
 export async function listTargets(platform, { strict = false } = {}) {
   if (platform === 'android') {

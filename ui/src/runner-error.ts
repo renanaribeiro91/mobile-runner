@@ -17,6 +17,9 @@ export function errorOf(error: unknown): { code: string; prerequisites: string[]
   return { code: 'CORE_FAILURE', prerequisites: [] };
 }
 
+/** A failure found by the window itself, read by `errorOf` like the ones the core sends. */
+export const failure = (code: string) => new Error(JSON.stringify({ code, prerequisites: [] }));
+
 export function messageFor(code: string): string {
   return errorMessages[code] ?? errorMessages.CORE_FAILURE;
 }

@@ -386,6 +386,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
   }
 
   return {
+    /** Whether it was stopped: it never starts again. */
+    ended: () => stopped,
     /** idle, building, launching, ready or failed. */
     state: () => phase,
     /** The error that made it fail, while it is failed. */
@@ -435,10 +437,17 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       stopped = true;
       const current = running;
       running = undefined; starting = undefined; phase = 'idle';
-      await Promise.race([current?.client.close?.().catch(() => {}), delay(SESSION_CLOSE_MS)]);
+      const goodbye = Promise.race([current?.client.close?.().catch(() => {}), delay(SESSION_CLOSE_MS)]);
+      const key = device?.hardwareUdid ?? udid;
+      // Whoever opens an agent on this device now waits for this one to be left there and takes it over, instead of opening a second.
+      if (current && keep && !closing.has(key)) {
+        const parking = goodbye.then(() => {}).finally(() => { if (closing.get(key) === parking) closing.delete(key); });
+        closing.set(key, parking);
+      }
+      await goodbye;
       if (current && keep) {
         // Only the WDA session ends: the runner app and its xcodebuild stay up for the next session, so nothing here can take SpringBoard down.
-        const id = device?.hardwareUdid ?? udid, old = parked.get(id);
+        const id = key, old = parked.get(id);
         forwarded = undefined; forwardedScreen = undefined;
         if (old) { parked.delete(id); clearTimeout(old.timer); }
         park(id, Object.assign(current, { closeApp, inUse, parkedMs }));

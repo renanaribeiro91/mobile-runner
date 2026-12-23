@@ -101,7 +101,11 @@ validators['artifact.reveal'] = ajv.compile({ type: 'object', required: ['sessio
 validators['artifact.screenshot'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['session.rerun'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['device.view'] = ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false });
-validators['device.stream'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
+const phoneId = { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' };
+// The live picture belongs to a session or, in Espelhamento, to a phone with none.
+validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
+validators['task.done'] = payload => !!payload && typeof payload === 'object' && typeof payload.id === 'string' && /^[0-9a-f-]{36}$/.test(payload.id) && typeof payload.ok === 'boolean' && (payload.code === undefined || /^[A-Z][A-Z0-9_]{2,79}$/.test(payload.code));
+validators['mirror.phones'] = ajv.compile({ type: 'object', properties: {}, additionalProperties: false });
 const pixel = { type: 'integer', minimum: 0, maximum: 20000 };
 validators['inspector.pick'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['hover', 'select', 'stop'] }, x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 } }, additionalProperties: false });
 validators['device.location'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
@@ -127,11 +131,11 @@ validators['devices.create'] = ajv.compile({ type: 'object', required: ['platfor
 validators['devices.delete'] = ajv.compile({ type: 'object', required: ['platform', 'device'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' } }, additionalProperties: false });
 // Recordings arrive as bytes, which JSON Schema cannot describe: chunks are checked by hand, capped at 16 MiB each.
 // Files the person saves from a session (recording, capture, logs) go through the same two calls; `name` is what the file is called before the date.
-validators['recording.save'] = ajv.compile({ type: 'object', required: ['sessionId', 'id', 'extension'], properties: { sessionId, id: sessionId, extension: { enum: ['mp4', 'webm', 'png', 'md'] }, name: { type: 'string', maxLength: 160 } }, additionalProperties: false });
-validators['recording.append'] = payload => !!payload && typeof payload === 'object' && Object.keys(payload).filter(key => key !== 'name').sort().join() === 'bytes,extension,id,sessionId' &&
+validators['recording.save'] = ajv.compile({ type: 'object', required: ['id', 'extension'], properties: { sessionId, id: sessionId, extension: { enum: ['mp4', 'webm', 'png', 'md'] }, name: { type: 'string', maxLength: 160 } }, additionalProperties: false });
+validators['recording.append'] = payload => !!payload && typeof payload === 'object' && Object.keys(payload).filter(key => key !== 'name' && key !== 'sessionId').sort().join() === 'bytes,extension,id' &&
   validators['recording.save']({ sessionId: payload.sessionId, id: payload.id, extension: payload.extension, ...(payload.name === undefined ? {} : { name: payload.name }) }) &&
   payload.bytes instanceof Uint8Array && payload.bytes.byteLength > 0 && payload.bytes.byteLength <= 2 ** 24;
-validators['recording.check'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, steps: { type: 'boolean' } }, additionalProperties: false });
+validators['recording.check'] = ajv.compile({ type: 'object', properties: { sessionId, steps: { type: 'boolean' } }, additionalProperties: false });
 validators['session.capture'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['session.record'] = ajv.compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['start', 'stop'] }, steps: { type: 'boolean' } }, additionalProperties: false });
 validators['session.share'] = ajv.compile({ type: 'object', required: ['sessionId', 'enabled'], properties: { sessionId, enabled: { type: 'boolean' } }, additionalProperties: false });
@@ -185,6 +189,8 @@ export const agentValidators = {
   'session.share': ajv.compile({ type: 'object', required: ['sessionId', 'enabled'], properties: { sessionId, enabled: { type: 'boolean' }, confirm: uuid }, additionalProperties: false }),
   'update.apply': ajv.compile({ type: 'object', properties: { confirm: uuid }, additionalProperties: false }),
   'update.status': ajv.compile({ type: 'object', additionalProperties: false }),
+  'mirror.phones': validators['mirror.phones'],
+  'mirror.control': ajv.compile({ type: 'object', required: ['action'], properties: { action: { enum: ['show', 'hide', 'capture', 'record_start', 'record_stop'] }, device: { type: 'string', minLength: 1, maxLength: 128 } }, additionalProperties: false }),
   'device.view': ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false }),
   'inspector.sources': ajv.compile({ type: 'object', required: ['sessionId', 'action'], additionalProperties: false, properties: { sessionId, action: { enum: ['scripts', 'source', 'breakpoint_set', 'breakpoint_remove', 'pause', 'resume', 'step_over', 'step_into', 'step_out', 'evaluate'] },
     url: { type: 'string', minLength: 1, maxLength: 500 }, scriptId: { type: 'string', maxLength: 50 }, line: { type: 'integer', minimum: 1, maximum: 10000000 }, condition: { type: 'string', maxLength: 1000 }, breakpointId: { type: 'string', maxLength: 300 }, expression: { type: 'string', minLength: 1, maxLength: 5000 } } }),

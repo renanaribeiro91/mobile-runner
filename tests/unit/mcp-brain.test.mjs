@@ -53,7 +53,7 @@ const ask = (say, fake, connection = {}, extra = {}) => use('runner_ask', { say,
 /** One phrase for every tool, in the way a person says it. */
 const PHRASES = {
   session_run: 'sobe a loja no navegador', runner_status: 'o runner está aberto?', projects_list: 'lista os projetos', project_options: 'quais branches tem',
-  prerequisites_check: 'confere as ferramentas da máquina', prerequisite_install: 'instala o cocoapods', devices_list: 'quais aparelhos estão conectados', device_view: 'mostra a tela do emulador',
+  prerequisites_check: 'confere as ferramentas da máquina', prerequisite_install: 'instala o cocoapods', devices_list: 'quais aparelhos estão conectados', device_view: 'mostra a tela do emulador', phone_mirror: 'espelha o iphone',
   devices_boot: 'liga o emulador', devices_create: 'cria um emulador novo', devices_delete: 'apaga o emulador', device_open_outside: 'abre o emulador numa janela separada', device_close_outside: 'fecha a janela do emulador', device_restart: 'liga o emulador de novo', device_start_over: 'apaga o app do aparelho e instala do zero',
   session_plan: 'planeja a sessão', session_start: 'inicia com o plandigest', sessions_list: 'quais sessões estão rodando', app_install: 'instala o app.apk no celular',
   app_install_status: 'como está o andamento da instalação', session_stop: 'para a sessão', session_link: 'usa o publicado do pagamentos', session_verify: 'confere se os processos pararam',

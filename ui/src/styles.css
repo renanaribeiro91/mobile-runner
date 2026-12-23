@@ -76,7 +76,7 @@ nav button[aria-current="page"] svg { color: var(--accent); }
 main { min-width: 0; padding: var(--space-6) clamp(var(--space-5), 2.5vw, var(--space-10)) var(--space-12); }
 .page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); width: 100%; max-width: 1240px; margin-inline: auto; align-content: start; }
 .page[hidden] { display: none; }
-.page > h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--font-xl); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+:is(.page, .mirror-head) > h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--font-xl); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
 .page-description { margin: calc(var(--space-2) * -1) 0 var(--space-2); max-width: 72ch; }
 .skip-link { position: fixed; top: var(--space-2); left: var(--space-4); z-index: 10; padding: var(--space-2) var(--space-4); background: var(--accent); color: var(--on-accent); border-radius: var(--radius-md); }
 .skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

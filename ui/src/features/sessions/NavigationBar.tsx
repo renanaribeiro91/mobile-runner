@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
 import { MediaTools } from './DeviceScreen';
-import { SavedNotice, useSaved, type Saved } from './saved-file';
+import { SavedNotice, useSaved, type Saved } from '../saved-file';
 import { stepsWanted } from './record-steps';
 
 type Page = { url: string | null; webview: boolean; canGoBack: boolean; canGoForward: boolean; note?: string };

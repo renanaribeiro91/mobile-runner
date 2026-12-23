@@ -3,8 +3,8 @@ import { createAnnexBParser } from './annexb';
 
 /** What the window sends the worker that paints the device screen: the page's main thread only forwards bytes. */
 export type MirrorIn = { type: 'canvas'; canvas: OffscreenCanvas } | { type: 'start' } | { type: 'stop' } | { type: 'h264' | 'image'; data: Uint8Array } | { type: 'png'; id: number };
-/** What it answers: the first picture of a start, the picture's size, a browser that cannot decode H.264, a screenshot. */
-export type MirrorOut = { type: 'frame' } | { type: 'unsupported' } | { type: 'png'; id: number; bytes: Uint8Array | null };
+/** What it answers: the first picture of a start and every change of its size (the phone turned), a browser that cannot decode H.264, a screenshot. */
+export type MirrorOut = { type: 'frame'; width: number; height: number } | { type: 'unsupported' } | { type: 'png'; id: number; bytes: Uint8Array | null };
 
 let target: OffscreenCanvas | null = null;
 let context: OffscreenCanvasRenderingContext2D | null = null;
@@ -21,9 +21,10 @@ function draw(image: VideoFrame | ImageBitmap) {
   if (!target || !context) return;
   const width = 'displayWidth' in image ? image.displayWidth : image.width;
   const height = 'displayHeight' in image ? image.displayHeight : image.height;
-  if (target.width !== width || target.height !== height) { target.width = width; target.height = height; }
+  const turned = target.width !== width || target.height !== height;
+  if (turned) { target.width = width; target.height = height; }
   context.drawImage(image, 0, 0);
-  if (!announced) { announced = true; tell({ type: 'frame' }); }
+  if (!announced || turned) { announced = true; tell({ type: 'frame', width, height }); }
 }
 
 const parser = createAnnexBParser(unit => {

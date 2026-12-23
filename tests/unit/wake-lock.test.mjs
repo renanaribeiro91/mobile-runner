@@ -26,3 +26,9 @@ test('sessões que não trabalham não seguram o Mac acordado e o fim do core li
   lock.clear();
   assert.deepEqual(blocker.calls, [['start', 'prevent-app-suspension'], ['stop', 7]]);
 });
+
+test('espelhar celulares também mantém a tela do computador acesa', () => {
+  const blocker = recorder();
+  createWakeLock(blocker, 'prevent-display-sleep').note({ id: 'celular', state: 'RUNNING' });
+  assert.deepEqual(blocker.calls, [['start', 'prevent-display-sleep']]);
+});

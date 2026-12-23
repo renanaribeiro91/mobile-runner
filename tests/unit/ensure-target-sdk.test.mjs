@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
-import { androidAdbTargets, bootPatience, ensureTarget, listTargets } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidAdbTargets, bootPatience, connectedPhones, ensureTarget, listTargets } from '../../src/contexts/devices/infrastructure/devices.mjs';
 import { parseAdbDevices } from '../../src/contexts/devices/infrastructure/android/android.mjs';
 import { managedAndroidSdk } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
@@ -237,4 +237,18 @@ esac`);
   process.env.ANDROID_HOME = own; process.env.ANDROID_AVD_HOME = avdHome;
   t.after(() => { for (const [key, value] of Object.entries(saved)) value === undefined ? delete process.env[key] : process.env[key] = value; });
   assert.equal((await ensureTarget('android', 'avd:mobile-runner-36', { idleMs: 20000 })).id, 'emulator-5556');
+});
+
+test('os celulares ligados ao computador vêm sem emulador e sem procurar aparelhos virtuais', async t => {
+  const root = await fixture(t), own = path.join(root, 'own'), touched = path.join(root, 'touched');
+  await script(path.join(own, 'platform-tools/adb'), `case "$*" in
+  devices*) echo "List of devices attached"; printf 'emulator-5554\\tdevice\n'; printf 'R5CT123\\tdevice usb:1-1 model:SM_S911B\n'; printf '192.168.0.12:5555\\tdevice model:Pixel_8\n';;
+esac`);
+  await script(path.join(own, 'emulator/emulator'), `touch ${touched}`);
+  const saved = process.env.ANDROID_HOME;
+  process.env.ANDROID_HOME = own;
+  t.after(() => { if (saved === undefined) delete process.env.ANDROID_HOME; else process.env.ANDROID_HOME = saved; });
+  const phones = await connectedPhones('android');
+  assert.deepEqual(phones.map(phone => [phone.id, phone.connection]), [['R5CT123', 'usb'], ['192.168.0.12:5555', 'wifi']]);
+  await assert.rejects(readFile(touched), { code: 'ENOENT' });
 });

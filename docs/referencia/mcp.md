@@ -24,6 +24,8 @@ Ação que apaga ou muda a máquina sempre passa pelo sim da pessoa na janela (`
 
 `device_view` captura a tela de um aparelho sem abrir sessão (Android conectado e Simulador ligado); onde não dá (iPhone físico, aparelho desligado) responde `VIEW_UNAVAILABLE` com o motivo, o mesmo que `devices_list` traz em `view`. As ferramentas do inspetor distinguem `INSPECTOR_UNAVAILABLE` (a página não oferece a leitura: repetir não muda nada) de `INSPECTOR_FAILED` (não respondeu: chame de novo).
 
+`phone_mirror` usa a página Espelhamento. `list` chama `mirror.phones`; as outras ações (`show`, `hide`, `capture`, `record_start`, `record_stop`) chamam `mirror.control`, que pede à janela a mesma ação do botão. `show` e `hide` devolvem quem ficou na tela (`showing`); `capture` e `record_stop`, o arquivo. Com mais celulares prontos do que o limite e sem `device`, responde `MIRROR_CHOICE_NEEDED` com os nomes; janela que não responde em 45 segundos vira `WINDOW_NOT_ANSWERING`.
+
 O inspetor da sessão também é do agente, nas três plataformas (o iPhone lê a página pela rota do Live Reload): `inspector_dom` (elementos de um seletor e o CSS calculado), `inspector_storage` (localStorage, sessionStorage, cookies e os bancos: IndexedDB na página e SQLite do app, somente leitura e sobre uma cópia) `inspector_sources` (o depurador do DevTools, que não é aba da janela: scripts, código de um arquivo, breakpoint por arquivo e linha, pausa, continua, passos e avaliação de uma expressão; no iPhone lido pelo agente do Live Reload devolve o motivo de não haver depurador), `inspector_performance` (memória, DOM, listeners e tempo em scripts e layout; `gc` coleta o lixo antes) e `inspector_store` (ações e estados do NgRx ou Redux, com o que cada ação mudou). A janela mostra Elementos, Armazenamento e Store na aba **Inspetor**.
 
 **Palavras da pessoa.** `device_environment`, `inspector_storage`, `inspector_sources` e `session_logs` aceitam `say`, o pedido em português ou inglês, sem acento e sem sintaxe técnica: "deixa sem internet", "internet lenta", "volta a rede", "fonte grande", "abre o link https://…", "estou em São Paulo", "limpa os dados do app", "mostra o localStorage", "o que tem no banco", "o que deu erro", "as chamadas que falharam", "o log nativo", "põe um breakpoint na linha 40 do app.js", "continua", "roda isso no app: document.title". `evaluate` de `inspector_sources` roda JavaScript na página do app, com o mesmo nível de confiança de `device_act`: o agente já age na página como a pessoa. Vários pedidos num `say` rodam em ordem e a resposta diz o que foi aplicado e o que falhou, com o motivo. Pedido ambíguo ou desconhecido devolve as opções reais, nunca erro mudo. Em sessão de navegador "o que tem no banco" responde com o IndexedDB. O painel **Ambiente** da janela e essas ferramentas usam as mesmas operações do catálogo (`src/contexts/devices/domain/device-ops.mjs`); `tests/unit/environment-panel.test.mjs` falha se uma ação do painel não tiver ferramenta.
@@ -71,7 +73,7 @@ Canais da janela que o agente não alcança, e por quê:
 | `device.stream`, `device.touch`, `device.viewport`, `device.location`, `device.powerOff`, `recording.*`, `session.page`, `session.navigate` | Transmissão e toque da imagem na janela (o agente usa `device_observe`, `device_act`, `device_environment` e `session_record_*`) e o botão de desligar o emulador. |
 | `projects.inspect`, `projects.draft`, `files.pick`, `files.reveal`, `prerequisites.catalog`, `install.match`, `session.match`, `session.requestSave`, `devices.watch`, `app.relaunch`, `update.progress` | Diálogos de arquivo e eventos da janela. `catalog.add` valida a pasta e `contract_read` traz o rascunho; o catálogo de ferramentas é o que `prerequisites_check` já devolve. |
 
-## Lista das 57 ferramentas
+## Lista das 58 ferramentas
 
 Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude.md).
 
@@ -91,7 +93,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `session_request` | Abre uma requisição da sessão (navegador, Android ou iPhone) por inteiro, com a pilha de quem a chamou (iniciador) quando o aparelho informa. |
 | `session_screenshot` | Devolve a última captura da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle do aparelho. |
 | `session_capture` | Tira uma captura da tela do aparelho agora. |
-| `session_record_start` | Começa a gravação da tela (uma por sessão), com o passo a passo; `steps: false` grava só o vídeo. |
+| `session_record_start` | Começa a gravação da tela (uma por sessão), com o passo a passo; `steps: false` grava só o vídeo. No iPhone físico, a janela do Runner abre a sessão e grava a imagem dela. |
 | `session_record_stop` | Para a gravação e devolve o caminho do vídeo (`file`) e do passo a passo (`steps`). |
 | `session_artifact` | Devolve o app que a sessão compilou, com caminho e sha256. |
 | `session_evidence` | Monta a pasta de evidências para o ticket. |
@@ -110,6 +112,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `device_restart` | Liga de novo o aparelho virtual (emulador ou Simulador) que desligou, sem janela, e abre o app. |
 | `device_start_over` | Começa o app da sessão do zero no aparelho (Android, Simulador e iPhone): sai do aparelho com os dados, o build da sessão é instalado de novo e abre. Apaga dados: pede o sim da pessoa na janela (`confirm`). |
 | `device_view` | Captura a tela de um aparelho sem abrir sessão. |
+| `phone_mirror` | Espelha celulares de verdade lado a lado, sem projeto nem sessão: lista, mostra, tira, captura e grava todos num arquivo só. |
 | `device_capabilities` | Diz o que o agente pode fazer no aparelho e o que está limitado, com o motivo. |
 | `device_observe` | Lê a tela como árvore de elementos, com referências. |
 | `device_act` | Toca, digita, rola, desliza e abre endereços. No iPhone, digitar confere se o campo mudou e tenta de novo uma vez antes de responder `TYPE_NO_EFFECT`. Com uma notificação sobre o topo do app, no Android e no iPhone, o toque ali primeiro a recolhe para a central de notificações, sem abri-la. Rolar nunca aciona os gestos das bordas da tela. |

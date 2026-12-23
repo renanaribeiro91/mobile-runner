@@ -33,6 +33,7 @@ Cada guia segue o mesmo caminho: para que serve, antes de começar, passos com o
 
 - [Gerenciar sessões](guias/sessoes-e-aparelhos.md): a tela da sessão, os logs, parar, compartilhar e apagar sessões
 - [Acompanhar o aparelho ao vivo](guias/ver-aparelho-no-runner.md): ver a tela do aparelho, capturar e gravar
+- [Espelhar celulares](guias/espelhamento.md): até dois celulares lado a lado, sem projeto nem sessão, para apresentar, comparar e gravar
 
 ## Claude
 

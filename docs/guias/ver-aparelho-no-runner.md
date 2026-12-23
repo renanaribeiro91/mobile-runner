@@ -16,6 +16,8 @@ Também dá para capturar imagens e gravar a tela em vídeo, com um arquivo que 
 | **Reconectar** | Pede a imagem de novo quando a transmissão cai. |
 | Seta de **Elementos** (aba **Inspetor**) | Como no Chrome: passe o mouse na imagem para ver o contorno do elemento e clique para achá-lo em **Elementos**. |
 
+Para mostrar um celular sem projeto nem sessão, ou dois lado a lado, use **Espelhamento** ([Espelhar celulares](espelhamento.md)).
+
 ## Antes de começar
 
 - Uma sessão em execução num aparelho, com o app já aberto ([Executar no Android](android.md)). Sessões do navegador não têm painel de aparelho.
@@ -50,7 +52,7 @@ Letras com acento, como `ç` e `ã`, não são enviadas pelo teclado do computad
 
 ### Capturar a tela
 
-1. Clique em **Capturar a tela**. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. A imagem é um PNG chamado projeto, branch, `captura` e a data e hora.
+1. Clique em **Capturar a tela**. Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. A imagem é um PNG chamado projeto, branch, `captura` e a data e hora. Ela também entra na pasta de evidências da sessão, assim como os vídeos.
 
 ### Gravar a tela
 

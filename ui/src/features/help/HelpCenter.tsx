@@ -7,7 +7,7 @@ import { headingSlug } from './heading-slug';
 import { forHost } from './host-text';
 import './help.css';
 
-type Page = 'doctor' | 'repos' | 'new' | 'sessions' | 'agents';
+type Page = 'doctor' | 'repos' | 'new' | 'sessions' | 'mirror' | 'agents';
 type Guide = { file: string; title: string; page: Page; macOnly?: true };
 type Group = { title: string; guides: Guide[] };
 
@@ -37,6 +37,7 @@ const allGroups: Group[] = [
   { title: 'Acompanhar', guides: [
     { file: 'sessoes-e-aparelhos.md', title: 'Gerenciar sessões', page: 'sessions' },
     { file: 'ver-aparelho-no-runner.md', title: 'Acompanhar o aparelho ao vivo', page: 'sessions' },
+    { file: 'espelhamento.md', title: 'Espelhar celulares', page: 'mirror' },
   ] },
   { title: 'Claude', guides: [
     { file: 'claude.md', title: 'Usar com o Claude', page: 'agents' },
@@ -52,7 +53,7 @@ const markdownFiles = import.meta.glob('../../../../docs/guias/*.md', { query: '
 const imageFiles = import.meta.glob('../../../../docs/guias/img/*.{png,jpg,jpeg,webp,svg}', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 const guideContent = Object.fromEntries(Object.entries(markdownFiles).map(([path, content]) => [path.split('/').pop()!, forHost(content, hostIsMac)])) as Record<string, string>;
 const guides = groups.flatMap(group => group.guides);
-const pageLabels: Record<Page, string> = { doctor: 'Ajustes', repos: 'Projetos', new: 'Nova sessão', sessions: 'Sessões', agents: 'Agentes' };
+const pageLabels: Record<Page, string> = { doctor: 'Ajustes', repos: 'Projetos', new: 'Nova sessão', sessions: 'Sessões', mirror: 'Espelhamento', agents: 'Agentes' };
 const guideNames = new Set(guides.map(guide => guide.file));
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);

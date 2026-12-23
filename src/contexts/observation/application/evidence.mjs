@@ -1,4 +1,5 @@
 // @ts-check
+import { constants } from 'node:fs';
 import { chmod, copyFile, readdir, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
@@ -25,9 +26,9 @@ export const evidencePayloads = {
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
  * @param {{ dataDir: string, live: (id: string) => any, read: (id: string) => Promise<{ root: string, state: any }>, logs: (query: object) => Promise<any[]>,
  *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string, options?: { start?: boolean }) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
- *   steps?: ReturnType<typeof import('./step-recorder.mjs').createStepRecorder>, webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
+ *   steps?: ReturnType<typeof import('./step-recorder.mjs').createStepRecorder>, windowRecord?: (sessionId: string, action: 'start' | 'stop', options?: { steps: boolean }) => Promise<any>, webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
  */
-export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, webRecord, steps, projectName = async id => id,
+export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, windowRecord, webRecord, steps, projectName = async id => id,
   freeBytes = freeBytesOf, now = () => new Date() }) {
   const recordings = new Map();
 
@@ -68,8 +69,14 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     const session = liveSession(sessionId);
     const web = session.platform === 'web';
     if (web && !webRecord) throw new RunnerError('CAPTURE_UNSUPPORTED');
-    const device = web ? '' : nativeDevice(session);
     if (recordings.has(sessionId)) throw new RunnerError('RECORDING_ALREADY_RUNNING');
+    // A real iPhone has no recording command: the window records the picture it shows, exactly as its Gravar button does.
+    if (windowRecord && isPhysicalIos(session.device?.id)) {
+      await windowRecord(sessionId, 'start', { steps: withSteps });
+      recordings.set(sessionId, { window: true });
+      return { recording: true };
+    }
+    const device = web ? '' : nativeDevice(session);
     const directory = await store(sessionId, 'videos');
     if (await freeBytes(directory) < MIN_FREE_BYTES) throw new RunnerError('DISK_SPACE_CRITICAL');
     if (web) {
@@ -89,6 +96,7 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     const entry = recordings.get(sessionId);
     requireCondition(entry, 'RECORDING_NOT_RUNNING');
     recordings.delete(sessionId);
+    if (entry.window) { const { file, folder, steps: written } = await /** @type {NonNullable<typeof windowRecord>} */ (windowRecord)(sessionId, 'stop'); return { file, files: [file], ...(written ? { steps: path.join(folder, written) } : {}) }; }
     steps?.end(sessionId);
     let files;
     try { files = await entry.recorder.stop(); requireCondition(files.length > 0, 'RECORDING_FAILED'); }
@@ -99,9 +107,25 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     return { file: files[0], files, ...(written ? { steps: written } : {}) };
   }
 
+  /** What the window saved for a session (its Capturar and Gravar buttons) joins the session's evidence too; where the disk can, the copy takes no space. @param {string} sessionId @param {string[]} files */
+  async function keep(sessionId, files) {
+    const directory = await store(sessionId, files[0].endsWith('.png') ? 'captures' : 'videos');
+    for (const file of files) {
+      const target = path.join(directory, path.basename(file));
+      await copyFile(file, target, constants.COPYFILE_FICLONE);
+      await chmod(target, 0o600);
+    }
+  }
+
   /** Called when the core stops a session or shuts down, so no recorder outlives its device. */
   async function stopAll(/** @type {string} [sessionId] */ sessionId = undefined) {
-    for (const id of sessionId ? [sessionId] : [...recordings.keys()]) if (recordings.has(id)) await recordStop(id).catch(() => {});
+    for (const id of sessionId ? [sessionId] : [...recordings.keys()]) {
+      const entry = recordings.get(id);
+      if (!entry) continue;
+      const stopped = recordStop(id).catch(() => {});
+      // The window finishes its own file; a window that is closing never holds the core.
+      if (!entry.window) await stopped;
+    }
   }
 
   async function evidence(/** @type {string} */ sessionId, { title = '', notes = '' } = {}) {
@@ -147,5 +171,5 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     return { dir: directory, files };
   }
 
-  return { capture, view, recordStart, recordStop, stopAll, evidence };
+  return { capture, view, recordStart, recordStop, keep, stopAll, evidence };
 }

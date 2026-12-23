@@ -108,6 +108,14 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O app fechou logo depois de abrir no aparelho." | O app caiu logo na abertura. | Abra o app pelo aparelho para ver o erro e confira os logs da sessão. |
 | "A sessão parou antes de o app ficar pronto." | Uma etapa falhou antes da primeira tela. | Leia as linhas anteriores do log para ver em que etapa ela parou. |
 
+### Espelhamento
+
+| O que aparece | Causa | O que fazer |
+| --- | --- | --- |
+| "Conexão perdida. A imagem volta sozinha." | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
+| "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique em **Remover** num deles. |
+| "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](espelhamento.md). |
+
 ### Projeto e versão
 
 | O que aparece | Causa | O que fazer |

@@ -2,15 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House, Minimize2, RotateCcw, ListChecks } from 'lucide-react';
-import type { MirrorIn, MirrorOut } from './mirror-worker';
-import { errorOf, messageFor, explain } from '../../runner-error';
+import { useLiveScreen } from '../live-screen/use-live-screen';
+import { useRecorder } from '../live-screen/use-recorder';
+import { useWindowTask } from '../window-tasks';
+import { errorOf, failure, messageFor, explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
 import { Hint } from '../hint';
 import { AgentMark, useAgentMark } from './AgentMark';
-import { stepsWanted, useRecordSteps } from './record-steps';
-import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
+import { useRecordSteps } from './record-steps';
+import { SavedNotice, saveFile, useSaved } from '../saved-file';
 
-type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'off' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
 type Input = { action: 'tap'; x: number; y: number } | { action: 'swipe'; x: number; y: number; x2: number; y2: number; durationMs: number; path?: Timed[] }
   | { action: 'text'; text: string } | { action: 'key'; key: 'back' | 'home' | 'apps' | 'enter' | 'delete' } | { action: 'power-off' };
 
@@ -34,164 +35,42 @@ const BRING_BACK_TIP = 'Fecha a janela do emulador: ele reinicia sem janela, o q
 const START_OVER_TIP = 'Apaga o login e os dados do app neste aparelho, instala de novo o app desta sessão e abre. A sessão, os logs e o Live Reload continuam. Pergunta antes.';
 const STEPS_ON_TIP = 'Passo a passo ligado: junto do vídeo sai um arquivo com cada toque, o minuto, as chamadas e os erros. O que você digita não é salvo. Clique para desligar.';
 const STEPS_OFF_TIP = 'Passo a passo desligado: só o vídeo é salvo. Clique para salvar junto um arquivo com cada toque, o minuto, as chamadas e os erros.';
-const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
 /** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
 export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Records any live picture (canvas or captured window) and saves it through the core into dataDir/recordings. */
-export function useRecorder(sessionId: string, name: string, source: () => MediaStream | null, setNotice: (text: string) => void, setSaved: (saved: Saved) => void) {
-  const [recording, setRecording] = useState<{ recorder: MediaRecorder; started: number } | null>(null);
-  const [elapsed, setElapsed] = useState(0);
-  const checking = useRef(false);
-  useEffect(() => {
-    if (!recording) return;
-    const timer = setInterval(() => { if (!document.hidden) setElapsed(Math.floor((Date.now() - recording.started) / 1000)); }, 500);
-    return () => clearInterval(timer);
-  }, [recording]);
-  useEffect(() => () => { if (recording?.recorder.state === 'recording') recording.recorder.stop(); }, [recording]);
-  function toggle() {
-    if (recording) { if (recording.recorder.state === 'recording') recording.recorder.stop(); return; }
-    const stream = source(); const mimeType = recorderType();
-    if (!stream || !mimeType) { setNotice(messageFor('CORE_FAILURE')); return; }
-    if (checking.current) return;
-    checking.current = true;
-    void window.runner.invoke('recording.check', { sessionId, steps: stepsWanted() })
-      .then(() => start(stream, mimeType), error => setNotice(explain(error)))
-      .finally(() => { checking.current = false; });
-  }
-  function start(stream: MediaStream, mimeType: string) {
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
-    const id = crypto.randomUUID(); const extension = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-    let written: Promise<unknown> = Promise.resolve();
-    // Each chunk goes to the core as it arrives, so a long recording never piles up in the page.
-    let failure: unknown;
-    const fail = (error: unknown) => { failure ??= error; if (recorder.state === 'recording') recorder.stop(); };
-    recorder.ondataavailable = event => {
-      if (!event.data.size) return;
-      written = written.then(() => event.data.arrayBuffer()).then(buffer => window.runner.invoke('recording.append', { sessionId, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
-    };
-    // The screen draws only when the picture changes: a still screen would give an empty video, so a frame is asked for every second while recording.
-    const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
-    const keep = track?.requestFrame ? setInterval(() => track.requestFrame?.(), 1000) : undefined;
-    recorder.onstop = () => {
-      clearInterval(keep);
-      setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
-      void written.then(() => { if (failure) throw failure; return window.runner.invoke('recording.save', { sessionId, id, extension, name }); })
-        .then(result => { setNotice(''); setSaved(result as Saved); }, error => setNotice(explain(error)));
-    };
-    recorder.start(1000);
-    setNotice(''); setRecording({ recorder, started: Date.now() });
-  }
-  return { recording, elapsed, toggle };
-}
-
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 const FOCUS_READ_MS = 3000;
+const LIVE_WAIT_MS = 30000;
 const PREPARING_TOUCH = 'Preparando o toque…';
 const NO_TOUCH = 'No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.';
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const holder = useRef<HTMLDivElement>(null);
-  const meta = useRef<{ width: number; height: number; interactive: boolean } | null>(null);
-  const [status, setStatus] = useState<'connecting' | 'live' | 'off' | 'ended' | 'unsupported'>('connecting');
-  const [problem, setProblem] = useState('');
+  // Held on while it records, and while the agent waits for the picture to record it.
+  const [keep, setKeep] = useState(false);
+  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
-  const [waiting, setWaiting] = useState('');
-  const [offText, setOffText] = useState('');
-  const [interactive, setInteractive] = useState(false);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
-  const [visible, setVisible] = useState(false);
-  const [shown, setShown] = useState(() => !document.hidden);
-  const [attempt, setAttempt] = useState(0);
-  // The last picture stays on the canvas while the window is away: coming back shows it at once and the live image replaces it, with no "opening" screen in between.
-  const picture = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: another session starts without a picture.
-  useEffect(() => { picture.current = false; }, [sessionId]);
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useSaved();
   useEffect(() => { if (!notice || notice.endsWith('…')) return; const timer = setTimeout(() => setNotice(''), 8000); return () => clearTimeout(timer); }, [notice]);
-  const { recording, elapsed, toggle: toggleRecording } = useRecorder(sessionId, `${fileName}-gravacao`, () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved);
+  const { recording, elapsed, toggle: toggleRecording, begin, finish } = useRecorder({ sessionId, name: `${fileName}-gravacao`, source: () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved });
+  useEffect(() => setKeep(Boolean(recording)), [recording]);
+  const live = useRef(false);
+  live.current = status === 'live';
+  useWindowTask(`session.record:${sessionId}`, async payload => {
+    if (payload.action === 'stop') return finish();
+    setKeep(true);
+    for (const end = Date.now() + LIVE_WAIT_MS; !live.current; await new Promise(resolve => setTimeout(resolve, 200))) if (Date.now() > end) { setKeep(false); throw failure('SCREEN_STREAM_FAILED'); }
+    await begin(payload.steps === true).catch(error => { setKeep(false); throw error; });
+    return { recording: true };
+  });
   const capture = () => {
     setNotice('');
-    void shot().then(bytes => { if (!bytes) throw new Error('CORE_FAILURE'); return saveFile(sessionId, 'png', `${fileName}-captura`, bytes); }).then(setSaved, error => setNotice(explain(error)));
+    void shot().then(bytes => { if (!bytes) throw failure('CORE_FAILURE'); return saveFile(sessionId, 'png', `${fileName}-captura`, bytes); }).then(setSaved, error => setNotice(explain(error)));
   };
   const mark = useAgentMark(sessionId);
   const typed = useRef('');
   const typingTimer = useRef(0);
-
-  // Streams only while the panel is on screen and the window is visible, or while it records: hidden pages cost no device or CPU time, and a recording never freezes on the last frame.
-  const streaming = (visible && shown) || Boolean(recording);
-  useEffect(() => {
-    const change = () => setShown(!document.hidden);
-    document.addEventListener('visibilitychange', change);
-    return () => document.removeEventListener('visibilitychange', change);
-  }, []);
-  useEffect(() => {
-    const node = holder.current; if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-
-  // The picture is decoded and painted by a worker that owns the canvas: the window's own thread only hands it bytes, so logs, clicks and scrolling never wait for a frame.
-  const worker = useRef<Worker | null>(null);
-  const shots = useRef(new Map<number, (bytes: Uint8Array | null) => void>());
-  const shotId = useRef(0);
-  useEffect(() => {
-    const target = canvas.current; if (!target) return;
-    const mirror = new Worker(new URL('./mirror-worker.ts', import.meta.url), { type: 'module' });
-    const offscreen = target.transferControlToOffscreen();
-    mirror.postMessage({ type: 'canvas', canvas: offscreen }, [offscreen]);
-    mirror.onmessage = ({ data }: MessageEvent<MirrorOut>) => {
-      if (data.type === 'frame') { picture.current = true; setStatus(current => current === 'live' ? current : 'live'); }
-      else if (data.type === 'unsupported') setStatus('unsupported');
-      else { shots.current.get(data.id)?.(data.bytes); shots.current.delete(data.id); }
-    };
-    worker.current = mirror;
-    return () => { mirror.terminate(); worker.current = null; };
-  }, []);
-  const shot = () => new Promise<Uint8Array | null>(resolve => {
-    const id = ++shotId.current; shots.current.set(id, resolve);
-    worker.current?.postMessage({ type: 'png', id } satisfies MirrorIn);
-  });
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-opens the stream when the user clicks Reconectar.
-  useEffect(() => {
-    if (!streaming) return;
-    const mirror = worker.current; if (!mirror) return;
-    // Coming back asks for a new key frame: starting the stream again makes the device send one, and the picture is repainted once.
-    mirror.postMessage({ type: 'start' } satisfies MirrorIn);
-    const unsubscribe = window.runner.on(message => {
-      if (message.event !== 'device.screen') return;
-      const event = message.payload as unknown as ScreenEvent;
-      if (event?.sessionId !== sessionId) return;
-      if (event.kind === 'meta' && typeof event.width === 'number' && typeof event.height === 'number' && Number.isInteger(event.width) && Number.isInteger(event.height) && event.width > 0 && event.height > 0 && event.width <= 8192 && event.height <= 8192) {
-        meta.current = { width: event.width, height: event.height, interactive: event.interactive === true };
-        setDimensions({ width: event.width, height: event.height });
-        setInteractive(event.interactive === true);
-      } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
-        const data = event.data;
-        mirror.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
-      } else if (event.kind === 'off' && event.text) {
-        setOffText(event.text); setStatus('off');
-      } else if (event.kind === 'wait' && event.text) {
-        setWaiting(event.text);
-      } else if (event.kind === 'end') {
-        setStatus('ended'); setProblem(event.reason ? `${messageFor(event.reason)}${event.detail ? ` Motivo: ${event.detail}.` : ''}` : 'A transmissão da tela terminou. Selecione Reconectar para continuar.');
-      }
-    });
-    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
-    window.runner.invoke('device.stream', { sessionId, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
-      const { code, reason } = errorOf(error);
-      setStatus('ended'); setProblem(reason ?? messageFor(code));
-    });
-    return () => {
-      unsubscribe(); mirror.postMessage({ type: 'stop' } satisfies MirrorIn);
-      void window.runner.invoke('device.stream', { sessionId, action: 'stop' }).catch(() => {});
-    };
-  }, [sessionId, streaming, attempt]);
 
   // An emulator started by the Runner has no window: the core says so (DEVICE_RESTART_REQUIRED) and showing it restarts it with one, after the person agrees; the image reconnects when it is back.
   // Taking it back inside the Runner is the same restart the other way (DEVICE_CLOSE_RESTART_REQUIRED); the Simulator closes at once, because the device stays on.

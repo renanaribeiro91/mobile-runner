@@ -144,6 +144,8 @@ function openInSessionBrowser(url) {
 }
 const probed = new Set();
 const wakeLock = createWakeLock(powerSaveBlocker);
+// The display never sleeps in the middle of a presentation: it stays on while a phone is mirrored.
+const displayLock = createWakeLock(powerSaveBlocker, 'prevent-display-sleep');
 // One tunnel serves every probe: they share the mr-app-probe partition, so its proxy setting is shared too.
 let probeTunnel;
 const probeProxy = () => probeTunnel ??= startResolvingProxy().catch(error => { probeTunnel = undefined; throw error; });
@@ -169,7 +171,7 @@ app.whenReady().then(async () => {
     child.on('error', () => {}); // Electron emits exit after a fatal V8 error.
     child.on('exit', () => {
       if (core !== child) return;
-      core = null; wakeLock.clear(); liveWebSessions.clear(); webSessionUrls.clear(); for (const id of sessionWindows.ids()) closeSessionBrowser(id); activeShares.clear(); shareVersions.clear(); probed.clear();
+      core = null; wakeLock.clear(); displayLock.clear(); liveWebSessions.clear(); webSessionUrls.clear(); for (const id of sessionWindows.ids()) closeSessionBrowser(id); activeShares.clear(); shareVersions.clear(); probed.clear();
       for (const call of pending.values()) { clearTimeout(call.timer); call.reject(ipcError('CORE_EXITED')); }
       pending.clear();
       if (shuttingDown) return;
@@ -270,6 +272,10 @@ app.whenReady().then(async () => {
         if (shareVersions.get(payload.sessionId) === shareVersion && result.enabled && typeof result.url === 'string' && Number.isFinite(expiresAt) && expiresAt > Date.now()) activeShares.set(payload.sessionId, { url: result.url, expiresAt });
       }
       // The core resolves the artifact path inside dataDir; only the main process may open Finder.
+      // While it records, the window keeps painting even covered or minimized: a video never freezes on the last picture.
+      if (channel === 'recording.check' || (channel === 'recording.append' && ['mp4', 'webm'].includes(payload.extension))) window?.webContents.setBackgroundThrottling(false);
+      if (channel === 'recording.save' && ['mp4', 'webm'].includes(payload.extension)) window?.webContents.setBackgroundThrottling(true);
+      if (channel === 'device.stream' && payload.deviceId) displayLock.note({ id: payload.deviceId, state: result.streaming ? 'RUNNING' : 'STOPPED' });
       if (channel === 'files.reveal') { shell.showItemInFolder(result.path); return { revealed: true }; }
       if (channel === 'artifact.reveal') { shell.showItemInFolder(result.file); return { revealed: true }; }
       if (channel === 'recording.save') return { name: path.basename(result.file), folder: path.dirname(result.file), file: result.file, ...(result.steps ? { steps: path.basename(result.steps) } : {}) };

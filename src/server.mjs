@@ -6,7 +6,7 @@ import { createInstaller } from './contexts/installs/application/install-app.mjs
 import { isActive as isActiveInstall } from './contexts/installs/domain/install-operation.mjs';
 import { readInstallable } from './contexts/build/infrastructure/native/package-info.mjs';
 import * as nativeDevices from './contexts/devices/infrastructure/devices.mjs';
-import { adbRunner, captureRenderedScreen, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './contexts/devices/infrastructure/devices.mjs';
+import { adbRunner, captureRenderedScreen, connectedPhones, coreDeviceId, devicectl, isPhysicalIos, listTargets, physicalHardware, stillRunning, terminateApp, powerOffEmulator, sendInput, startRecording, simctlRunner, startScreenStream, captureScreen } from './contexts/devices/infrastructure/devices.mjs';
 import { androidTool } from './contexts/toolchain/infrastructure/android-sdk.mjs';
 import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from './contexts/devices/infrastructure/virtual-devices.mjs';
 import { readReceipt } from './contexts/build/infrastructure/artifacts/collect.mjs';
@@ -79,6 +79,9 @@ import { withLoginEnv } from './contexts/toolchain/infrastructure/login-env.mjs'
 import { openDevicePort } from './contexts/devices/infrastructure/ios/ios-device-socket.mjs';
 import { createDevicectlOps } from './contexts/devices/infrastructure/ios/ops-devicectl.mjs';
 import { createMirroring } from './contexts/devices/infrastructure/ios/mirroring.mjs';
+import { createWindowTasks } from './contexts/agents/application/window-tasks.mjs';
+import { createPhoneMirror } from './contexts/devices/application/phone-mirror.mjs';
+import { mirroredPhones } from './contexts/devices/domain/mirrored-phones.mjs';
 import { createIosDevice } from './contexts/devices/infrastructure/ios/ios-device.mjs';
 import { createAndroidOps } from './contexts/devices/infrastructure/android/ops-android.mjs';
 import { createWebOps } from './contexts/devices/infrastructure/web/ops-web.mjs';
@@ -99,7 +102,7 @@ const recordingFiles = new Map();
 async function newRecordingFile({ sessionId, name, extension }) {
   const now = new Date(), two = value => String(value).padStart(2, '0');
   const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}_${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
-  const base = (name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|-+$/g, '').slice(0, 100) || sessionId.slice(0, 8);
+  const base = (name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|-+$/g, '').slice(0, 100) || sessionId?.slice(0, 8) || 'espelhamento';
   for (let copy = 1; ; copy += 1) {
     const file = await ownedPath(dataDir, `recordings/${base}-${stamp}${copy > 1 ? `-${copy}` : ''}.${extension}`);
     if (await access(file).then(() => false, () => true)) return file;
@@ -155,7 +158,8 @@ const installer = createInstaller({ confirmReplace, root: dataDir, devices: nati
 const shares = createShares();
 const stepRecorder = createStepRecorder({ read: id => readSession(dataDir, id), logs: query => queryLogs(query), readBody: readRequest, projectName: id => projectName(id),
   watchPhone: (state, note) => state.platform === 'android' && state.device?.id && state.artifact?.appId ? watchAppEvents({ device: state.device.id, appId: state.artifact.appId, note }) : () => {} });
-const evidence = createEvidence({ dataDir, steps: stepRecorder, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: (id, options) => printOf(id, options), startRecording, projectName: id => projectName(id),
+const windowTasks = createWindowTasks({ post: payload => process.parentPort.postMessage({ event: 'window.task', payload }) });
+const evidence = createEvidence({ dataDir, windowRecord: (sessionId, action, options) => windowTasks.ask('session.record', { sessionId, action, ...options }), steps: stepRecorder, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: (id, options) => printOf(id, options), startRecording, projectName: id => projectName(id),
   webRecord: (id, action, params) => webBridge.command(id, action === 'start' ? 'Runner.recordStart' : 'Runner.recordStop', params) });
 const starts = new Map();
 // One live screen per session; frames go to the window as events, never through a request/response.
@@ -333,10 +337,12 @@ const controlNotices = sessionId => (severity, code, message) => void noticeInSe
 /** The sessions whose app reaches this Mac through the agent on the iPhone. */
 const tunnels = new Set();
 /** Whether some session still needs the agent of this device: its control is on, its app's route goes through it, or it is opening there (or on a device not known yet) and may ask for it at once. */
-const agentInUse = device => coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
+const agentInUse = device => phoneMirror.has(device) || coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
   && (engaged.has(session.id) || tunnels.has(session.id) || session.state === 'READY' || session.state === 'STARTING'));
 const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
-const physicalWda = (sessionId, device) => remember(sessionId, createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId), device: async () => {
+const physicalWda = (sessionId, device) => { phoneMirror.handOver(device); return remember(sessionId, physicalAgent(device, { onNotice: controlNotices(sessionId), peers: () => coordinator.peersOf(sessionId) })); };
+/** The Runner's agent on a real iPhone: a session drives it, the mirror only looks through it. */
+const physicalAgent = (device, { onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice, device: async () => {
     const hardware = await physicalHardware(device);
     const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
     // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
@@ -347,10 +353,10 @@ const physicalWda = (sessionId, device) => remember(sessionId, createWdaManager(
       forward: (port, announced = () => []) => createPortForward({ open: () => stream(port, announced) }), stream };
     function stream(port, announced = () => []) {
       return openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
-        network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...(tunnel ? [tunnel] : []), ...announced(), ...coordinator.peersOf(sessionId)] })
+        network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: lanBridge.connect, extra: () => [...(tunnel ? [tunnel] : []), ...announced(), ...peers()] })
           .catch(error => { if (error?.message === 'DEVICE_NOT_CONNECTED') renewTunnel(); throw error; }) });
     }
-  }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } }));
+  }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 // The iPhone's agent of each session, whoever created it (the control or the app's route): the route's relay lives in it.
 const sessionWda = new Map();
 const remember = (sessionId, wda) => { sessionWda.set(sessionId, wda); return wda; };
@@ -447,13 +453,30 @@ async function stillOf(sessionId, device) {
   if (!isPhysicalIos(device)) return captureScreen('ios', device, 'jpeg');
   return Buffer.from(await mirrorShot(sessionId), 'base64');
 }
-async function mirrorShot(sessionId) {
-  try { return await mirrorOf(sessionId).screenshot(); }
+const mirrorShot = sessionId => mirroringShot(mirrorOf(sessionId), 'Para ver o iPhone aqui sem o controle pelo agente', 'Ou ligue "Controle pelo agente" na sessão.');
+/** The picture of the iPhone Mirroring app; while the app is not ready the window waits and says what the person does. */
+async function mirroringShot(app, purpose, otherWay) {
+  try { return await app.screenshot(); }
   catch (error) {
     if (!String(error?.code).startsWith('MIRRORING_')) throw error;
-    throw new RunnerError(error.code, { ...error.details, pending: true, reason: `Para ver o iPhone aqui sem o controle pelo agente, ${error.details?.reason ?? 'abra o app iPhone Mirroring'}. Ou ligue "Controle pelo agente" na sessão.` });
+    throw new RunnerError(error.code, { ...error.details, pending: true, reason: `${purpose}, ${error.details?.reason ?? 'abra o app iPhone Mirroring'}. ${otherWay}` });
   }
 }
+let mirroringApp;
+const phoneMirror = createPhoneMirror({
+  list: async () => {
+    const [android, ios] = await Promise.all([connectedPhones('android'), connectedPhones('ios')]);
+    return mirroredPhones({ android, ios, signed: !ios.length || (await signingTeams().catch(() => [])).length > 0 });
+  },
+  androidStream: (id, emit) => startScreenStream('android', id, emit),
+  sessionAgent: id => { const live = coordinator.states().find(session => session.platform === 'ios' && session.device?.id === id && sessionWda.has(session.id)); const agent = live && sessionWda.get(live.id); return agent?.ended() ? undefined : agent; },
+  createAgent: id => physicalAgent(id),
+  agentStream: startMjpegStream,
+  mirroringStream: emit => startStillScreen({ emit, interactive: false,
+    capture: async () => Buffer.from(await mirroringShot(mirroringApp ??= createMirroring(), 'Para espelhar este iPhone sem uma conta Apple no Xcode', 'Ou entre com a sua conta Apple nos Ajustes do Xcode, na aba Contas.'), 'base64') }),
+  post: (deviceId, frame) => process.parentPort.postMessage({ event: 'device.screen', payload: { deviceId, ...frame } }),
+  askWindow: request => windowTasks.ask('mirror', request),
+});
 /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
 const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
 // Holding the lock makes this core the only owner, so live sessions on disk are orphans.
@@ -801,6 +824,13 @@ async function handleRequest(channel, payload, by = 'person') {
       if (!png) throw Object.assign(new Error(), { code: 'SCREENSHOT_UNAVAILABLE' });
       result = { dataUrl: typeof png === 'string' ? png : `data:image/png;base64,${png.toString('base64')}` };
     }
+    else if (channel === 'mirror.phones') result = await phoneMirror.phones();
+    else if (channel === 'mirror.control') result = await phoneMirror.control(payload);
+    else if (channel === 'task.done') { windowTasks.done(payload); result = {}; }
+    else if (channel === 'device.stream' && payload.deviceId) {
+      if (payload.action === 'start') await phoneMirror.start(payload.deviceId); else phoneMirror.stop(payload.deviceId);
+      result = { streaming: payload.action === 'start' };
+    }
     else if (channel === 'device.stream' || channel === 'device.powerOff') {
       // The device comes from the live session, never from the renderer.
       const live = coordinator.get(payload.sessionId);
@@ -871,14 +901,16 @@ async function handleRequest(channel, payload, by = 'person') {
       const directory = await ownedPath(dataDir, 'recordings');
       await mkdir(directory, { recursive: true, mode: 0o700 });
       if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' });
-        const written = ['mp4', 'webm'].includes(payload.extension) ? await stepRecorder.save(payload.sessionId, result.file).catch(() => undefined) : undefined;
-        if (written) result = { ...result, steps: written }; }
+        const written = payload.sessionId && ['mp4', 'webm'].includes(payload.extension) ? await stepRecorder.save(payload.sessionId, result.file).catch(() => undefined) : undefined;
+        if (written) result = { ...result, steps: written };
+        // The file is already saved: failing to join the evidence never costs it.
+        if (payload.sessionId && ['mp4', 'webm', 'png'].includes(payload.extension)) await evidence.keep(payload.sessionId, [result.file, ...(written ? [written] : [])]).catch(() => {}); }
       else {
         // A video never takes the disk below what builds and the system need; a screenshot or a log file only has to fit.
         const video = channel === 'recording.check' || ['mp4', 'webm'].includes(payload.extension);
         const noRoom = saveRoomError({ free: await freeBytesOf(directory), bytes: payload.bytes?.byteLength ?? 0, video });
         if (noRoom) throw Object.assign(new Error(), { code: noRoom });
-        if (channel === 'recording.check') { if (payload.steps) await stepRecorder.start(payload.sessionId).catch(() => {}); else stepRecorder.drop(payload.sessionId); result = { ok: true }; }
+        if (channel === 'recording.check') { if (payload.sessionId) { if (payload.steps) await stepRecorder.start(payload.sessionId).catch(() => {}); else stepRecorder.drop(payload.sessionId); } result = { ok: true }; }
         else {
           if (!recordingFiles.has(payload.id)) recordingFiles.set(payload.id, await newRecordingFile(payload));
           await appendFile(recordingFiles.get(payload.id), payload.bytes, { mode: 0o600 });
@@ -976,7 +1008,7 @@ async function handleRequest(channel, payload, by = 'person') {
     }
     else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId, { withSteps: payload.steps === true }) : await evidence.recordStop(payload.sessionId);
     else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
-    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await releaseParkedAgents(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
+    else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); phoneMirror.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await releaseParkedAgents(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
     else if (channel === 'settings.get') result = { ...await getSettings(), ...(payload?.signingTeams ? { signingTeams: await signingTeams().catch(() => []) } : {}) };
     else if (channel === 'settings.set') result = await setSettings(payload);
     else if (channel === 'secrets.set') { await secretBridge.set(payload.scope, payload.key, payload.value); result = { saved: true }; }

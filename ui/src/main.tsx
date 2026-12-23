@@ -7,7 +7,7 @@ import '@fontsource-variable/inter';
 import type { LucideIcon } from 'lucide-react';
 import { iconSize } from './features/icons';
 import { RefreshCw } from 'lucide-react';
-import { AppWindow, BookOpen, Bot, Monitor, Moon, Settings, Sun, FolderGit2, LoaderCircle, Play, TerminalSquare } from 'lucide-react';
+import { AppWindow, BookOpen, Bot, Monitor, Moon, Smartphone, Settings, Sun, FolderGit2, LoaderCircle, Play, TerminalSquare } from 'lucide-react';
 import { NewSession } from './features/new-session/NewSession';
 import './styles.css';
 import type { PrerequisiteLink, RequirementsFocus } from './features/prerequisites';
@@ -17,6 +17,7 @@ import { SigningTeam } from './features/settings/SigningTeam';
 import { AgentApproval } from './features/sessions/AgentApproval';
 import { Skeleton } from './features/skeleton';
 import { reveal } from './features/reveal';
+import { listenToTasks } from './features/window-tasks';
 import { UpdateBanner, type UpdateStatus, type UpdateStep } from './features/updates/UpdateBanner';
 import { errorOf, messageFor, explain } from './runner-error';
 import { CheckRow } from './features/check-row';
@@ -35,9 +36,10 @@ declare global { interface Window { runner: { pathOf?(file: File): string; invok
 // Loaded on first use: the guides (with their Markdown renderer) and custom flows are not needed to start a session.
 const HelpCenter = lazy(() => import('./features/help/HelpCenter').then(module => ({ default: module.HelpCenter })));
 const Environments = lazy(() => import('./environments').then(module => ({ default: module.Environments })));
+const Mirror = lazy(() => import('./features/mirror/Mirror').then(module => ({ default: module.Mirror })));
 const Agents = lazy(() => import('./features/agents/Agents').then(module => ({ default: module.Agents })));
 // Warm the chunks once the first screen is idle, so opening them later does not wait on disk.
-const warm = () => { void import('./environments'); prefetchSessions(); void import('./features/agents/Agents'); void import('./features/help/HelpCenter'); };
+const warm = () => { void import('./environments'); prefetchSessions(); void import('./features/mirror/Mirror'); void import('./features/agents/Agents'); void import('./features/help/HelpCenter'); };
 if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
 const loading = <Skeleton label="Carregando…" />;
 
@@ -57,9 +59,9 @@ function App() {
   const [page, setPage] = useState('new');
   const openGuide = (file: string) => { setHelpGuide(current => ({ file, request: (current?.request ?? 0) + 1 })); setPage('help'); };
   const [helpGuide, setHelpGuide] = useState<{ file: string; request: number }>();
-  const [opened, setOpened] = useState({ help: false, repos: false, sessions: false });
+  const [opened, setOpened] = useState({ help: false, repos: false, sessions: false, mirror: false });
   // A screen is loaded the first time it is opened, then stays mounted so its state survives navigation.
-  useEffect(() => { if (page === 'help' || page === 'repos' || page === 'sessions') setOpened(current => current[page] ? current : { ...current, [page]: true }); }, [page]);
+  useEffect(() => { if (page === 'help' || page === 'repos' || page === 'sessions' || page === 'mirror') setOpened(current => current[page] ? current : { ...current, [page]: true }); }, [page]);
   const [projectsVersion, setProjectsVersion] = useState(0);
   useEffect(() => window.runner.on(message => { if (message.event === 'project.changed' || message.event === 'catalog.changed') setProjectsVersion(version => version + 1); }), []);
   const editingProjects = page === 'repos';
@@ -88,6 +90,11 @@ function App() {
     setFocus({ ...next });
     setPage('repos');
   };
+  // The agent asks for something only a screen here can do: that screen opens and answers.
+  useEffect(() => listenToTasks((task, payload) => {
+    if (task === 'mirror') setPage('mirror');
+    else if (typeof payload.sessionId === 'string') { const id = payload.sessionId; setOpenItem(current => ({ id, request: (current?.request ?? 0) + 1 })); setPage('sessions'); }
+  }), []);
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateStatus>({ phase: 'idle' });
   const [versionCheck, setVersionCheck] = useState<{ text: string; detail?: string }>({ text: 'verificando…' });
@@ -268,10 +275,11 @@ function App() {
       {item.status !== 'ok' && <><span>{item.message}</span>{!action && item.action && item.action !== item.message && <span>{item.action}</span>}</>}
     </CheckRow>;
   };
-  const iconOf = { new: Play, sessions: TerminalSquare, repos: FolderGit2, agents: Bot, doctor: Settings, help: BookOpen };
+  const iconOf = { new: Play, sessions: TerminalSquare, mirror: Smartphone, repos: FolderGit2, agents: Bot, doctor: Settings, help: BookOpen };
   const pages = [
     { id: 'new', icon: Play, label: 'Nova sessão' },
     { id: 'sessions', icon: TerminalSquare, label: 'Sessões' },
+    { id: 'mirror', icon: Smartphone, label: 'Espelhamento' },
     { id: 'repos', icon: FolderGit2, label: 'Projetos' },
     { id: 'agents', icon: Bot, label: 'Agentes' },
     { id: 'doctor', icon: Settings, label: 'Ajustes', badge: blocking },
@@ -316,6 +324,7 @@ function App() {
       <div className="page" hidden={page !== 'repos'}><PageTitle icon={iconOf.repos}>Projetos</PageTitle><p className="page-description">Adicione projetos e edite o arquivo de configuração de cada um.</p>{opened.repos && <ScreenBoundary><Suspense fallback={loading}><Environments focus={focus} installer={installer} onNewSession={id => { setChoose(current => ({ id, request: (current?.request ?? 0) + 1 })); setPage('new'); }} onOpenSettings={() => setPage('doctor')} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}</div>
       <div className="page" hidden={page !== 'new'}><PageTitle icon={iconOf.new}>Nova sessão</PageTitle><p className="page-description">Escolha o projeto e onde rodar.</p><ScreenBoundary><NewSession installer={installer} active={page === 'new'} choose={choose} onStarted={() => setPage('sessions')} onOpen={id => { setOpenItem(current => ({ id, request: (current?.request ?? 0) + 1 })); setPage('sessions'); }} onPrerequisites={() => setPage('doctor')} onOpenGuide={openGuide} onRequirements={openRequirements} /></ScreenBoundary></div>
       <div className="page" hidden={page !== 'sessions'}><PageTitle icon={iconOf.sessions}>Sessões</PageTitle><p className="page-description">Acompanhe execuções, abra resultados e consulte os logs de cada sessão.</p>{opened.sessions && <ScreenBoundary><Sessions active={page === 'sessions'} open={openItem} onNewSession={() => setPage('new')} onConfigureRepositories={() => setPage('repos')} /></ScreenBoundary>}</div>
+      <div className="page" hidden={page !== 'mirror'}>{opened.mirror && <ScreenBoundary><Suspense fallback={loading}><Mirror title={<PageTitle icon={iconOf.mirror}>Espelhamento</PageTitle>} active={page === 'mirror'} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}</div>
       <div className="page" hidden={page !== 'agents'}><PageTitle icon={iconOf.agents}>Agentes</PageTitle><p className="page-description">Ligue o Claude Code ao Mobile Runner para ele rodar, ver e mexer nos seus apps por você. Deixe o Runner aberto enquanto o agente trabalha.</p>{page === 'agents' && <ScreenBoundary><Suspense fallback={loading}><Agents /></Suspense></ScreenBoundary>}</div>
       <div className="page" hidden={page !== 'help'}><PageTitle icon={iconOf.help}>Ajuda</PageTitle><p className="page-description">Guias para configurar projetos, rodar aplicativos e acompanhar seus aparelhos.</p>{opened.help && <ScreenBoundary><Suspense fallback={loading}><HelpCenter onNavigate={setPage} open={helpGuide} /></Suspense></ScreenBoundary>}</div>
     </main>
