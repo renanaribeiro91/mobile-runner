@@ -17,6 +17,17 @@ export function downloadFailure(error, blockedCode) {
 // Network drops and 5xx are worth resuming; 4xx, size limits and other RunnerErrors are final.
 const retryable = error => error?.details?.timeout === true || (error instanceof RunnerError ? error.details?.status >= 500 : true);
 
+/** The full size the server announces, if it does; a resumed answer has to continue exactly at `size`. */
+function totalOf(response, size) {
+  if (response.statusCode === 206) {
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers['content-range'] ?? '');
+    if (!range || Number(range[1]) !== size) { response.destroy(); throw new RunnerError('TOOLCHAIN_INSTALL_FAILED'); }
+    return Number(range[3]);
+  }
+  const length = response.headers['content-length'];
+  return typeof length === 'string' && /^\d+$/.test(length) && Number.isSafeInteger(Number(length)) ? Number(length) : undefined;
+}
+
 /**
  * Downloads `url` into `destination` (created exclusively), resuming cut connections, and checks the digest.
  * Callers delete `destination` on failure. `failureCodes` names the catalog codes for a link that keeps dropping and for a digest mismatch.
@@ -32,13 +43,8 @@ export async function downloadVerified(url, { destination, expectedHex, algorith
       const startSize = size;
       try {
         const response = await openDownload(url, { ...requestOptions, rangeStart: size });
-        const length = response.headers['content-length'];
-        let total = typeof length === 'string' && /^\d+$/.test(length) && Number.isSafeInteger(Number(length)) ? Number(length) : undefined;
-        if (response.statusCode === 206) {
-          const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers['content-range'] ?? '');
-          if (!range || Number(range[1]) !== size) { response.destroy(); throw new RunnerError('TOOLCHAIN_INSTALL_FAILED'); }
-          total = Number(range[3]);
-        } else if (size) { // The server ignored Range and resent the whole file.
+        const total = totalOf(response, size);
+        if (response.statusCode !== 206 && size) { // The server ignored Range and resent the whole file.
           await output.truncate(0); hash = createHash(algorithm); size = 0;
         }
         requireCondition(total === undefined || total <= maxBytes, 'TOOLCHAIN_INSTALL_FAILED');

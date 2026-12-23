@@ -29,6 +29,27 @@ async function referencedDependencyKeys(root, sessionRoot) {
   return keys;
 }
 
+/** The caches no running session uses, that may go now. */
+async function unusedCaches(root, depsRoot, { includeDependencies, cutoff }) {
+  const sessions = await listSessions(root), referenced = new Set();
+  for (const session of sessions) {
+    if (TERMINAL_STATES.has(session.state)) continue;
+    for (const key of await referencedDependencyKeys(root, await ownedPath(root, `sessions/${session.id}`, { existing: true }))) referenced.add(key);
+  }
+  // A session still starting may be about to link a cache it has not linked yet: complete caches wait for it.
+  const starting = sessions.some(session => ['READY', 'STARTING'].includes(session.state));
+  if (starting) includeDependencies = false;
+  const chosen = [];
+  for (const name of await readdir(depsRoot)) {
+    // Interrupted installs (`<key>.tmp-*`) and the failure logs older versions left beside them are always garbage; complete caches only on request or by age, and when unreferenced.
+    const interrupted = /\.tmp-|\.log$/.test(name), key = name.split('.')[0];
+    if (name.startsWith('.') || referenced.has(key)) continue;
+    if (!(interrupted || includeDependencies || !starting && await unusedSince(path.join(depsRoot, name, '.complete'), cutoff))) continue;
+    chosen.push({ interrupted, key, target: await ownedPath(depsRoot, name, { existing: true }) });
+  }
+  return chosen;
+}
+
 /**
  * Complete caches go only under the same `deps/.lock` an install or a reuse holds while it links, so a cache is
  * never removed from under a session that is taking it. A busy lock skips the whole pass; sessions are read
@@ -45,22 +66,7 @@ export async function pruneDependencies(root, result, { includeDependencies, cut
     catch (error) { if (error.code === 'RUNNER_BUSY') return; throw error; }
   }
   try {
-    const sessions = await listSessions(root), referenced = new Set();
-    for (const session of sessions) {
-      if (TERMINAL_STATES.has(session.state)) continue;
-      for (const key of await referencedDependencyKeys(root, await ownedPath(root, `sessions/${session.id}`, { existing: true }))) referenced.add(key);
-    }
-    // A session still starting may be about to link a cache it has not linked yet: complete caches wait for it.
-    const starting = sessions.some(session => ['READY', 'STARTING'].includes(session.state));
-    if (starting) includeDependencies = false;
-    const chosen = [];
-    for (const name of await readdir(depsRoot)) {
-      // Interrupted installs (`<key>.tmp-*`) and the failure logs older versions left beside them are always garbage; complete caches only on request or by age, and when unreferenced.
-      const interrupted = /\.tmp-|\.log$/.test(name), key = name.split('.')[0];
-      if (name.startsWith('.') || referenced.has(key)) continue;
-      if (!(interrupted || includeDependencies || !starting && await unusedSince(path.join(depsRoot, name, '.complete'), cutoff))) continue;
-      chosen.push({ interrupted, key, target: await ownedPath(depsRoot, name, { existing: true }) });
-    }
+    const chosen = await unusedCaches(root, depsRoot, { includeDependencies, cutoff });
     // Each cache is measured at once: one by one, a dozen of them took most of a minute.
     const sizes = await Promise.all(chosen.map(({ target }) => sizeOf(target)));
     for (const [index, { interrupted, key, target }] of chosen.entries()) {

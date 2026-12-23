@@ -1,14 +1,12 @@
 // @ts-check
 import { constants } from 'node:fs';
-import { chmod, copyFile, link, readdir, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, link, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { reportFacts, sessionReport } from '../domain/session-report.mjs';
-import { splitFiles, ticketText } from '../domain/ticket-text.mjs';
+import { createEvidenceFolder } from './evidence-folder.mjs';
 import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
-import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
-import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
+import { privateDirectory } from '../../../shared/files/owned-paths.mjs';
 import { isRunning } from '../../../shared/domain/session-states.mjs';
 
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
@@ -140,51 +138,5 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     }
   }
 
-  /** The folder of a session for a ticket, the text to paste, and which files go with it (`attach`) or stay in the team (`internal`). */
-  async function evidence(/** @type {string} */ sessionId, { title = '', notes = '' } = {}) {
-    const { state } = await read(sessionId);
-    const clean = (/** @type {string} */ value) => sanitizeLogEvent({ message: value }).message;
-    const folder = path.join('evidence', `${now().toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`);
-    const directory = await privateDirectory(dataDir, folder);
-    const files = [];
-    const put = async (/** @type {string} */ name, /** @type {string | Buffer} */ data) => { await writeFile(await ownedPath(directory, name), data, { mode: 0o600 }); files.push(name); };
-    const events = (await logs({ sessionId }).catch(() => [])).map(event => ['console', 'http'].includes(event.channel) ? event : { ...event, message: clean(event.message) });
-    for (const [kind, folderName] of [['captures', 'capturas'], ['videos', 'videos']]) {
-      const source = await ownedPath(dataDir, `artifacts/${sessionId}/${kind}`, { existing: true }).catch(() => null);
-      const names = source ? await readdir(source).catch(() => []) : [];
-      if (!names.length) continue;
-      await privateDirectory(directory, folderName);
-      for (const name of names.sort()) {
-        const target = await ownedPath(directory, `${folderName}/${name}`);
-        await copyFile(path.join(/** @type {string} */ (source), name), target, constants.COPYFILE_FICLONE);
-        await chmod(target, 0o600);
-        files.push(`${folderName}/${name}`);
-      }
-    }
-    // The session's requests travel complete (headers and bodies, nothing masked): the owner decided the app's own traffic is evidence as is.
-    const requests = await ownedPath(dataDir, `sessions/${sessionId}/requests`, { existing: true }).catch(() => null);
-    const requestNames = requests ? await readdir(requests).catch(() => []) : [];
-    if (requestNames.length) {
-      await privateDirectory(directory, 'requisicoes');
-      for (const name of requestNames.sort()) {
-        const target = await ownedPath(directory, `requisicoes/${name}`);
-        await copyFile(path.join(/** @type {string} */ (requests), name), target);
-        await chmod(target, 0o600);
-      }
-      files.push(`requisicoes/ (${requestNames.length} arquivos)`);
-    }
-    const report = {
-      title: clean(title) || `Evidência da sessão ${sessionId.slice(0, 8)}`, events, notes: notes && clean(notes), generatedAt: now().toISOString(),
-      facts: reportFacts({ ...state, stage: state.stageName && state.stageName !== state.stage ? `${state.stageName} (${state.stage})` : state.stage, device: state.device?.name,
-        sourceMode: state.intent?.sourceMode, ref: state.intent?.ref, branch: state.commit?.branch }, { project: state.repositoryId ? await projectName(state.repositoryId) : '' }),
-    };
-    const listed = [...files, 'logs.md', 'resumo.md', 'ticket.md'], split = splitFiles(listed);
-    await put('logs.md', sessionReport({ ...report, requestLink: id => requestNames.includes(`${id}.json`) ? `requisicoes/${id}.json` : undefined, files: listed }));
-    await put('resumo.md', sessionReport({ ...report, brief: true, files: listed }));
-    const ticket = ticketText({ ...report, attach: split.attach });
-    await put('ticket.md', ticket);
-    return { dir: directory, files, ticket, ...split };
-  }
-
-  return { capture, view, recordStart, recordStop, recordingNow, windowEnded, keep, stopAll, evidence };
+  return { capture, view, recordStart, recordStop, recordingNow, windowEnded, keep, stopAll, evidence: createEvidenceFolder({ dataDir, read, logs, projectName, now }) };
 }

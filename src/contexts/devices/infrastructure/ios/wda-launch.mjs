@@ -17,6 +17,28 @@ const unreachableReason = async (address, viaVpn) => await viaVpn(address) === t
   ? `o controle abriu no aparelho (${address}), mas a VPN deste Mac está levando esse endereço para fora da rede local. Ligue o cabo USB, ou peça a quem cuida da VPN para liberar a rede local`
   : `o controle abriu no aparelho (${address}), mas este Mac não consegue falar com ele pela rede. Confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou ligue o cabo USB`;
 
+/** Why the agent closed while opening. @param {string[]} tail @param {import('./wda-agent.d.mts').DeviceTarget | undefined} device @param {() => void} onUiAutomationOff */
+function closedFailure(tail, device, onUiAutomationOff) {
+  const text = tail.join('\n');
+  if (device && /UI Automation/i.test(text)) onUiAutomationOff();
+  if (iosServiceInterrupted(text)) return new RunnerError('WDA_SERVICE_INTERRUPTED', { reason: reasonOf(tail) });
+  if (device) return deviceFailure(tail, 'WDA_UNAVAILABLE');
+  return deviceAvailability({ message: text }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(tail) || 'o agente do iOS fechou ao abrir' });
+}
+
+/** A cause the phone itself already told. @param {string[]} tail @param {import('./wda-agent.d.mts').DeviceTarget | undefined} device */
+function knownFailure(tail, device) {
+  const known = device ? iosDeviceFailure({ message: tail.join('\n') }, 'NONE') : undefined;
+  return known?.code === 'NONE' ? undefined : known;
+}
+
+/** Past the ceiling the tool was still writing: it never got ready, which is not the same as falling silent (`silentMs`). @param {string[]} tail @param {import('./wda-agent.d.mts').DeviceTarget | undefined} device @param {number | undefined} silentMs */
+function notReadyReason(tail, device, silentMs) {
+  if (silentMs !== undefined) return `o agente do iOS parou de responder enquanto abria (${Math.round(silentMs / 1000)} s sem resposta)`;
+  const last = reasonOf(tail);
+  return `o agente do iOS não ficou pronto em ${Math.round(LAUNCH_CEILING_MS / 60000)} min${device ? ' (pelo cabo USB ele abre bem mais rápido que pelo Wi-Fi)' : ''}${last ? `; última mensagem do Xcode: ${last}` : ''}`;
+}
+
 /**
  * Waits until the agent that is opening answers ready. It ends early, naming the cause, when the agent closes, the phone cannot be reached or the session stops.
  * @param {{ run: import('./wda-agent.d.mts').LoggedRun, client: any, device: import('./wda-agent.d.mts').DeviceTarget | undefined, launchTimeoutMs: number, now: () => number, stopped: () => boolean, exited: () => boolean,
@@ -31,9 +53,7 @@ export async function waitAgentReady({ run, client, device, launchTimeoutMs, now
   let missingSince = 0;
   for (;;) {
     if (stopped()) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
-    if (exited() && device && /UI Automation/i.test(run.tail().join('\n'))) onUiAutomationOff();
-    if (exited() && iosServiceInterrupted(run.tail().join('\n'))) throw new RunnerError('WDA_SERVICE_INTERRUPTED', { reason: reasonOf(run.tail()) });
-    if (exited()) throw device ? deviceFailure(run.tail(), 'WDA_UNAVAILABLE') : deviceAvailability({ message: run.tail().join('\n') }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(run.tail()) || 'o agente do iOS fechou ao abrir' });
+    if (exited()) throw closedFailure(run.tail(), device, onUiAutomationOff);
     const status = await client.status().catch(() => undefined);
     if (status?.ready === true) break;
     const address = announcedAddress(run.tail());
@@ -53,17 +73,9 @@ export async function waitAgentReady({ run, client, device, launchTimeoutMs, now
     if (run.output() !== heard) { heard = run.output(); quietSince = now(); }
     if (now() - quietSince >= launchTimeoutMs || now() >= ceiling) {
       await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-      const known = device ? iosDeviceFailure({ message: run.tail().join('\n') }, 'NONE') : undefined;
-      if (known && known.code !== 'NONE') throw known;
+      const silentMs = now() >= ceiling ? undefined : now() - quietSince;
       // The agent prints its address once it listens: then it did open on the device and only this Mac cannot reach it.
-      const listening = Boolean(listeningSince);
-      // Past the ceiling the tool was still writing: it never got ready, which is not the same as falling silent.
-      const last = reasonOf(run.tail());
-      throw new RunnerError('WDA_UNAVAILABLE', { reason: listening
-        ? await unreachableReason(announced, viaVpn)
-        : now() >= ceiling
-          ? `o agente do iOS não ficou pronto em ${Math.round(LAUNCH_CEILING_MS / 60000)} min${device ? ' (pelo cabo USB ele abre bem mais rápido que pelo Wi-Fi)' : ''}${last ? `; última mensagem do Xcode: ${last}` : ''}`
-          : `o agente do iOS parou de responder enquanto abria (${Math.round((now() - quietSince) / 1000)} s sem resposta)`, pending: !listening });
+      throw knownFailure(run.tail(), device) ?? new RunnerError('WDA_UNAVAILABLE', { reason: listeningSince ? await unreachableReason(announced, viaVpn) : notReadyReason(run.tail(), device, silentMs), pending: !listeningSince });
     }
     await delay(POLL_MS);
   }
