@@ -96,8 +96,9 @@ Exemplo do arquivo, num app de loja:
 | --- | --- |
 | Toque, com o nome do botão | Rolagem da tela |
 | Campo preenchido, só o nome do campo | O texto digitado |
+| Teclado de senha mostrado pelo app, como um passo só | Quais teclas foram tocadas |
 | Chamada que o passo causou; a repetida aparece uma vez, com o total | Imagens, fontes e arquivos do próprio app |
-| Resposta da chamada que falhou | Resposta da que deu certo, cabeçalhos e tokens |
+| Resposta da chamada que falhou, com senha, token, CPF e e-mail cobertos | Resposta da que deu certo, cabeçalhos e tokens |
 | Tela que abriu, aviso que apareceu, erro do app, app que fechou | Bateria, sinal e outras mensagens do aparelho |
 | Câmera, galeria, navegador e ajustes; permissão pedida e a resposta | Notificações dos seus outros apps |
 | Evento de analytics | |

@@ -1705,9 +1705,11 @@ export function createSessionCoordinator({
     // Where the page is and what the person did in it never reach the inspector: they always count.
     const locations = events.filter(event => event?.kind === 'location' || event?.kind === 'step');
     if (locations.length) void recordObserved(entry.id, locations, { viaRoute: true }).catch(() => {});
-    if (!entry.appObserver?.page?.()) { void recordObserved(entry.id, events).catch(() => {}); return; }
+    const rest = events.filter(event => !locations.includes(event));
+    if (!rest.length) return;
+    if (!entry.appObserver?.page?.()) { void recordObserved(entry.id, rest).catch(() => {}); return; }
     entry.routeHttp ??= createRouteHttp({ ...routeHttpOptions });
-    void entry.routeHttp.unseen(events).then(fresh => fresh.length ? recordObserved(entry.id, fresh, { viaRoute: true }) : undefined).catch(() => {});
+    void entry.routeHttp.unseen(rest).then(fresh => fresh.length ? recordObserved(entry.id, fresh, { viaRoute: true }) : undefined).catch(() => {});
   }
 
   async function recordObserved(id, events = [], { viaRoute = false } = {}) {

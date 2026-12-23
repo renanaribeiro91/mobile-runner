@@ -12,7 +12,7 @@ export const stepsScript = report => `(function () {
   window.__runnerSteps = 1;
   function send(step) { try { step.kind = 'step'; ${report} } catch (e) {} }
   var CLICKABLE = 'button,a,summary,select,option,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],ion-button,ion-tab-button,ion-item,ion-card,ion-chip,ion-back-button,ion-menu-button,ion-segment-button,ion-fab-button,input[type=submit],input[type=button]';
-  var FIELD = 'input:not([type=submit]):not([type=button]),textarea,select,ion-input,ion-textarea,ion-select,[contenteditable=true]';
+  var FIELD = 'input:not([type=submit]):not([type=button]),textarea,select,ion-input,ion-textarea,ion-select,[contenteditable]:not([contenteditable=false])';
   function clean(text) { text = String(text || '').replace(/\\s+/g, ' ').trim(); return text.length > 60 ? text.slice(0, 59) + '…' : text; }
   function attr(el, name) { return el.getAttribute && el.getAttribute(name) || ''; }
   function visible(el) { return !!(el && el.getClientRects && el.getClientRects().length); }
@@ -28,6 +28,8 @@ export const stepsScript = report => `(function () {
     var host = !own && el.querySelector && el.querySelector('slot') && el.getRootNode && el.getRootNode().host;
     return host ? nameOf(host) : own;
   }
+  // A key of a keypad drawn by the app (a PIN, a password): one character, digits as "1 ou 5", or a digit spelled out. It counts as typing.
+  function isKey(name) { return name.length === 1 || /^\\d[\\d\\s,.\\/|-]*(?:(?:ou|or|e)\\s*\\d+)*$/i.test(name) && name.length <= 12 || /^(?:zero|um|dois|tr[eê]s|quatro|cinco|seis|sete|oito|nove|one|two|three|four|five|six|seven|eight|nine)$/i.test(name); }
   function shown() {
     var heads = [].slice.call(document.querySelectorAll('ion-title,h1,[role=heading]')).filter(visible), alerts = [].slice.call(document.querySelectorAll('ion-toast,ion-alert,[role=alert],[role=alertdialog],[role=dialog],dialog[open],.toast')).filter(visible);
     return { title: heads.length ? clean(heads[heads.length - 1].textContent) : '', alert: alerts.length ? clean((alerts[alerts.length - 1].header || '') + ' ' + (alerts[alerts.length - 1].message || alerts[alerts.length - 1].innerText || '')) : '' };
@@ -49,7 +51,8 @@ export const stepsScript = report => `(function () {
     if (target.closest && target.closest(FIELD) && !(el && /^(button|a)$/i.test(el.tagName))) return;
     if (!el && target.closest && target.closest('label')) return;
     watch();
-    send({ action: 'tap', name: nameOf(el || target), link: !!el });
+    var name = nameOf(el || target);
+    send(isKey(name) ? { action: 'keys' } : { action: 'tap', name: name, link: !!el });
   }, true);
   document.addEventListener('change', function (event) {
     var el = event.composedPath ? event.composedPath()[0] : event.target;

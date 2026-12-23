@@ -11,6 +11,7 @@ for (const [tag, inside] of [['ion-button', '<button><span><slot></slot></span><
 </script>
 <ion-button>Entrar</ion-button><ion-item>Pedido 01</ion-item><ion-button id="icone"><ion-icon name="cart" aria-label="Carrinho" style="display:inline-block;width:20px;height:20px"></ion-icon></ion-button>
 <button aria-label="Fechar">x</button><x-shell>texto da tela inteira</x-shell>
+<div role="button">7</div><button>1 ou 5</button><button aria-label="três">3</button><button>2 itens</button><div id="livre" contenteditable style="width:80px;height:20px">conversa</div>
 <label for="senha">Senha</label><input id="senha" type="password"><label><input id="termos" type="checkbox"> Aceito os termos</label>`;
 
 test('cada toque leva o nome que a tela mostra, também em componentes com o botão por dentro; o que se digita nunca sai da página', async () => {
@@ -26,11 +27,14 @@ test('cada toque leva o nome que a tela mostra, também em componentes com o bot
     await page.getByRole('button', { name: 'Fechar' }).click();
     await page.getByRole('button', { name: 'Dentro' }).click();
     await page.locator('#vazio').click();
+    for (const name of ['7', '1 ou 5', 'três', '2 itens']) await page.getByRole('button', { name, exact: true }).click();
+    await page.locator('#livre').click();
     await page.locator('#senha').fill('segredo987');
     await page.locator('#termos').click();
     const steps = await page.evaluate(() => window.steps);
-    expect(steps.filter(step => step.action === 'tap').map(step => step.name)).toEqual(['Entrar', 'Pedido 01', 'Carrinho', 'Fechar', 'Dentro', '']);
-    expect(steps.filter(step => step.action !== 'tap').map(step => [step.action, step.name])).toEqual([['fill', 'Senha'], ['check', 'Aceito os termos']]);
-    expect(JSON.stringify(steps)).not.toContain('segredo987');
+    expect(steps.filter(step => step.action === 'tap').map(step => step.name)).toEqual(['Entrar', 'Pedido 01', 'Carrinho', 'Fechar', 'Dentro', '', '2 itens']);
+    expect(steps.filter(step => step.action === 'keys')).toEqual(Array(3).fill({ action: 'keys', kind: 'step' }));
+    expect(steps.filter(step => !['tap', 'keys'].includes(step.action)).map(step => [step.action, step.name])).toEqual([['fill', 'Senha'], ['check', 'Aceito os termos']]);
+    expect(JSON.stringify(steps)).not.toMatch(/segredo987|conversa|1 ou 5/);
   } finally { await app.close(); await rm(root, { recursive: true, force: true }); }
 });

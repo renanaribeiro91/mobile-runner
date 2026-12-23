@@ -20,7 +20,7 @@ O PACOTE MOSTRA SÓ O PROVADO E DIZ O QUE NÃO FOI
 ## Resposta
 - **Pasta:** o caminho completo e o que há nela.
 - **Texto para o ticket:** pronto para colar, com o que foi testado, onde (projeto, branch, commit, ambiente, plataforma), resultado, como reproduzir se houve erro, e o que não foi verificado.
-- **Antes de anexar:** `resumo.md`, `capturas/` e `videos/` (com o passo a passo de cada vídeo) são o anexo; o passo a passo mostra a resposta das chamadas que falharam, confira se ela não traz dado pessoal; `logs.md` e `requisicoes/` trazem o tráfego completo do app, com tokens e dados pessoais.
+- **Antes de anexar:** `resumo.md`, `capturas/` e `videos/` (com o passo a passo de cada vídeo) são o anexo; o passo a passo mostra a resposta das chamadas que falharam, com senha, token, CPF e e-mail cobertos; mesmo assim, confira se ela não traz dado pessoal; `logs.md` e `requisicoes/` trazem o tráfego completo do app, com tokens e dados pessoais.
 ## Pare e pergunte quando
 - Anexar em Jira, Octane ou outro sistema: só se a pessoa pedir; mostre antes o texto e os arquivos.
 - `logs.md` ou `requisicoes/` iriam no anexo: diga o que eles contêm e espere o sim.

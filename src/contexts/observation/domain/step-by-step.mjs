@@ -23,13 +23,17 @@ const CLOSED_MS = 25_000;
 
 /** A person's document or phone inside a screen text never reaches the file. */
 const safe = (/** @type {string | undefined} */ text) => plain(String(text ?? '')).replace(/\d[\d.\-/ ]{5,}\d/g, '•••').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '•••').trim();
+/** The answer of a request that failed, without what identifies or authenticates someone. */
+const safeBody = (/** @type {string} */ text) => safe(text.replace(/("[^"]*(?:token|senha|password|secret|jwt|cpf|cnpj|e-?mail|telefone|phone|celular|nome|carteir)[^"]*"\s*:\s*)(?:"(?:\\.|[^"\\])*"|-?\d[\d.]*)/gi, '$1"•••"'));
 const quoted = (/** @type {string | undefined} */ text, fallback = '') => safe(text) ? `“${safe(text)}”` : fallback;
 /** Minute and second of the video. @param {number} ms */
 export const moment = ms => { const seconds = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`; };
+const cut = (/** @type {string} */ text) => text.length > BODY_CHARS ? `${text.slice(0, BODY_CHARS)}…` : text;
 const lasted = (/** @type {number} */ ms) => ms >= 1000 ? `${(ms / 1000).toFixed(1).replace('.', ',').replace(',0', '')} s` : `${ms} ms`;
 
 /** @param {Step} step @returns {string | undefined} */
 function titleOf(step) {
+  if (step.action === 'keys') return 'Digitou em um teclado mostrado na tela';
   if (step.action === 'tap') return `Tocou em ${quoted(step.name, 'um botão sem nome')}`;
   if (step.action === 'fill') return `${step.chosen ? 'Escolheu uma opção em' : 'Preencheu'} ${quoted(step.name, 'um campo sem nome')}`;
   if (step.action === 'check') return `${step.on ? 'Marcou' : 'Desmarcou'} ${quoted(step.name, 'uma opção sem nome')}`;
@@ -68,6 +72,7 @@ export function buildSteps({ steps, logs, from, to, platform, bodies = {} }) {
     }
     const twin = ['permission', 'notification', 'closed'].includes(step.action) && entries.findLast(entry => entry.step?.action === step.action && step.at - entry.at < (step.action === 'closed' ? CLOSED_MS : SAME_MS));
     if (twin) { if (step.answer && !twin.step?.answer) { twin.step = step; twin.title = /** @type {string} */ (titleOf(step)); } continue; }
+    if (step.action === 'keys' && last?.step?.action === 'keys') continue;
     const title = titleOf(step);
     if (!title) continue;
     const entry = add(step.at, title, step, ['closed', 'frozen'].includes(step.action));
@@ -99,7 +104,7 @@ export function buildSteps({ steps, logs, from, to, platform, bodies = {} }) {
     .map(({ at, title, notes, failed, requests }) => {
       const lines = [...requests.values()].slice(0, REQUESTS_SHOWN).flatMap(item => [
         `${item.method} ${safe(item.path)} ${item.status}${item.ms === undefined ? '' : `, ${lasted(item.ms)}`}${item.times > 1 ? ` (${item.times} vezes)` : ''}`,
-        ...(item.body ? [`Resposta: ${item.body.length > BODY_CHARS ? `${item.body.slice(0, BODY_CHARS)}…` : item.body}`] : [])]);
+        ...(item.body ? [`Resposta: ${cut(safeBody(item.body))}`] : [])]);
       if (requests.size > REQUESTS_SHOWN) lines.push(`E mais ${requests.size - REQUESTS_SHOWN} chamadas.`);
       return { at: at - from, title, failed, notes: [...lines, ...notes] };
     });

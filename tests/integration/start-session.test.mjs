@@ -1097,7 +1097,8 @@ test('Testar uma branch sem servidor web no ambiente: o app abre completo e só 
   });
   const branch = { ...intent, platform: 'android' };
   const digest = computeSessionPlanDigest(branch, context.plan().evidence);
-  const coordinator = createSessionCoordinator({ ...context.dependencies, planner: async () => ({ ...context.plan(), planDigest: digest }) });
+  const steps = [];
+  const coordinator = createSessionCoordinator({ ...context.dependencies, onStep: (id, step) => steps.push([id, step.name]), planner: async () => ({ ...context.plan(), planDigest: digest }) });
   t.after(() => coordinator.stopAll());
   const started = await coordinator.start(branch, { planDigest: digest, id: 'observed-branch' });
   assert.ok(!embedded.before.includes('__runnerObserve'));
@@ -1112,6 +1113,9 @@ test('Testar uma branch sem servidor web no ambiente: o app abre completo e só 
   assert.equal((await fetch(url.replace(/\/[^/]+$/, '/errado'), { method: 'POST', body: '{}' })).status, 404);
   const sent = await fetch(url, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ events: [{ kind: 'console', level: 'log', text: 'olá do app' }] }) });
   assert.equal(sent.status, 204);
+  await fetch(url, { method: 'POST', body: JSON.stringify({ events: [{ kind: 'step', action: 'tap', name: 'Entrar' }, { kind: 'console', level: 'log', text: 'entrou' }] }) });
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(steps, [['observed-branch', 'Entrar']], 'cada toque conta uma vez só');
   await started.stop();
   await assert.rejects(fetch(url, { method: 'POST', body: '{}' }));
 });
