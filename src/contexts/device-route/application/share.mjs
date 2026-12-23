@@ -13,7 +13,7 @@ export function createShares() {
     async start(session, isOpen = () => true) {
       const port = shareTargetPort(session);
       if (!active.has(session.id)) {
-        const pending = chooseDeviceHost().then(choice => startShareProxy({ targetPort: port, isOpen, address: choice.bind, advertise: choice.host,
+        const pending = chooseDeviceHost().then(choice => startShareProxy({ targetPort: port, isOpen, address: choice.bind, advertise: choice.host, compress: true,
           onExpire: () => { if (active.get(session.id) === pending) active.delete(session.id); } }));
         active.set(session.id, pending);
       }

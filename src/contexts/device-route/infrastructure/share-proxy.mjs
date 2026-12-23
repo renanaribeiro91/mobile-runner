@@ -1,10 +1,12 @@
 import http from 'node:http';
 import net from 'node:net';
+import { pipeline } from 'node:stream';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { SHARE_TTL_MS, shareEntryPath, shareUrl } from '../domain/share.mjs';
+import { fastGzip, gzipHeaders, plainBody } from './compress.mjs';
 import { lanAddress } from './endpoint-resolver.mjs';
 import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver } from '../domain/observed-page.mjs';
 
@@ -21,8 +23,9 @@ const sameSecret = (left, right) => timingSafeEqual(digest(left), digest(right))
  * native proxy drops cookies; everyone else gets nothing. Expiry and revocation close every connection.
  * With `observe` (`{ onEvents, script }`), every request that passes is reported as an event (the DevTools collector's shape) and the HTML it serves carries a small script that
  * reports the page's console, errors and requests to other hosts back through the same route: the app is observed with nothing set on the device.
+ * With `compress` the app's files travel in gzip: for a device reached over the air. What the Network list keeps is the answer as the server gave it.
  */
-export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false }) {
+export async function startShareProxy({ targetPort, address = lanAddress(), ttlMs = SHARE_TTL_MS, onExpire = () => {}, token = randomBytes(24).toString('base64url'), advertise = address, port: listenPort = 0, devices = new Set(), hosts = new Set(), isOpen = () => true, observe = undefined, agent = undefined, trustedChannel = false, compress = false }) {
   requireCondition(Number.isInteger(targetPort) && targetPort > 0 && targetPort < 65536, 'SHARE_TARGET_INVALID');
   requireCondition(address && advertise, 'SHARE_NO_LAN_ADDRESS');
   const sockets = new Set();
@@ -96,12 +99,17 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
         });
         return;
       }
-      res.writeHead(response.statusCode, response.headers); response.pipe(res);
+      const packed = compress ? gzipHeaders(req, response) : null;
+      res.writeHead(response.statusCode, packed ?? response.headers);
+      pipeline(packed ? [response, fastGzip(), res] : [response, res], () => {});
       if (!observe) return;
       const kept = []; let size = 0;
       const readable = READABLE.test(type);
       if (readable) response.on('data', chunk => { size += chunk.length; if (size <= MAX_BODY) kept.push(chunk); });
-      response.on('end', () => report(response, readable && size <= MAX_BODY ? Buffer.concat(kept) : undefined, readable ? (size > MAX_BODY ? 'maior que 8 MB' : undefined) : 'arquivo do app'));
+      response.on('end', () => {
+        const body = readable && size <= MAX_BODY ? plainBody(Buffer.concat(kept), response.headers['content-encoding']) : undefined;
+        report(response, body, body ? undefined : !readable ? 'arquivo do app' : size > MAX_BODY ? 'maior que 8 MB' : 'compactado em um formato que o Runner não lê');
+      });
     });
     upstream.on('error', () => {
       // The app's server did not answer: the Network list says so, instead of the request vanishing.

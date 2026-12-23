@@ -1033,7 +1033,8 @@ export function createSessionCoordinator({
     const { audience, physical } = deviceAudience(intent, target, choice);
     const routes = { choice, peers: new Set(), hosts: new Set(), remoteUrls: [],
       // Loopback is a channel only this Mac and the device's channel reach (adb reverse, the iPhone's tunnel, the Simulator): the device's address tells nothing there.
-      bindOf: host => physical ? { address: host.bind, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true },
+      // What goes over the air to an iPhone travels compressed; adb reverse and the Simulator are already this Mac's speed.
+      bindOf: host => physical ? { address: host.bind, compress: true, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true, compress: host?.kind === 'ios-reverse' },
       boundPort: proxy => Number(new URL(proxy.url).port),
       endpoint: (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: routes.choice?.host }) };
     // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
