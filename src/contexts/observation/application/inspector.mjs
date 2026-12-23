@@ -63,12 +63,10 @@ const PICK_GROUP = 'runner-pick';
 /**
  * The injected agent of the iPhone (chobitsu) has no `DOM.getNodeForLocation` and its overlay takes an object, not a backend id: the page itself says which element is under the point
  * (`elementFromPoint`, in the points the screen already speaks) and the overlay outlines that object, released at once so moving the pointer keeps nothing in the page; picking runs the agent's own inspect mode at the point.
- * @param {{ push(sessionId: string, method: string, params: object): boolean }} hub
  * @param {import('../infrastructure/inspector/hub.mjs').PageLink} link
- * @param {string} sessionId
  * @param {'hover' | 'select'} action
  */
-async function pickByObject(hub, link, sessionId, action, x, y) {
+async function pickByObject(link, action, x, y) {
   if (action === 'select') {
     // chobitsu has no way to hand one node to the window (`DOM.querySelector` and `DOM.requestNode` do not push it), but its own inspect mode does: it sends the node and the way to it on the pointer's move and names it on the click.
     // The pointer is the Runner's, so the events are made here, at the point, for whichever of the mouse or the touch listeners the page has.
@@ -152,7 +150,7 @@ export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf =
         picking.set(link, armed);
       }
       const scale = await armed;
-      if (via === 'agent') return pickByObject(hub, link, sessionId, action, Math.round(x / scale), Math.round(y / scale));
+      if (via === 'agent') return pickByObject(link, action, Math.round(x / scale), Math.round(y / scale));
       let node;
       try { node = await link.command('DOM.getNodeForLocation', { x: Math.round(x / scale), y: Math.round(y / scale), includeUserAgentShadowDOM: false }); }
       catch { throw new RunnerError('INSPECTOR_UNAVAILABLE', { reason: 'Esta página não informa o elemento sob um ponto: use o seletor do próprio painel Elementos.' }); }

@@ -38,7 +38,7 @@ test('o valor vem só do Runner: o .env da pasta não preenche nem entra na sess
   assert.deepEqual(status.map(item => [item.key ?? item.name, item.present]), [['API_KEY', true], ['TOKEN', false], ['OPCIONAL', false]]);
 });
 
-import { materializeConfig } from '../../src/contexts/sessions/application/start-session.mjs';
+import { materializeConfig } from '../../src/contexts/sessions/application/run/session-proof.mjs';
 import { requiredFields } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
 import { computeConfigDigest, configDigestParts } from '../../src/contexts/sessions/domain/plan-digest.mjs';
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';

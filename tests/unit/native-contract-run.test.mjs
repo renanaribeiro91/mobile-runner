@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
 import { resolveProjectRun } from '../../src/contexts/projects/domain/project-run.mjs';
-import { runnerVariables } from '../../src/contexts/sessions/application/start-session.mjs';
+import { runnerVariables } from '../../src/contexts/sessions/domain/runner-variables.mjs';
 import { nativeSteps, runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
 
 test('scripts nativos declarados recebem variáveis e antecedem a compilação Android', async t => {

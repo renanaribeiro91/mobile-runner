@@ -36,7 +36,6 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
   // Address alone is not enough: Host and Origin must name this route (or a sibling route of the same session),
   // otherwise any page on an authorized machine could reach the dev server through DNS rebinding or a cross-site WebSocket.
   const own = new Set();
-  const named = req => own.has(req.headers.host ?? '') && (!req.headers.origin || hosts.has(req.headers.origin.replace(/^http:\/\//, '')));
   // On a channel the Mac itself opened to the device (adb reverse, the iPhone's relay) every client is this Mac's loopback: the address tells nothing,
   // so it is not asked (a page restored from the WebView's cache, or an app reopened without its link, still passes); Host and Origin still are.
   const loopback = address => /^(?:127\.|::1$|::ffff:127\.)/.test(address ?? '');

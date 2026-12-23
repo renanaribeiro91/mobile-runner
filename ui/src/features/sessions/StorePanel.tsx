@@ -10,8 +10,7 @@ import { DataTree } from './ValueTree';
 type Entry = { n: number; type: string; t: number; action: unknown };
 type Diff = { path: string; kind: 'added' | 'removed' | 'changed'; before?: unknown; after?: unknown };
 type Snapshot = { available: boolean; message?: string; reason?: string; actions: Entry[]; last: number; state?: unknown; diff?: Diff[] };
-/** How long the first reading may take before the tab says so and offers to try again: the person never waits on an endless "Procurando". */
-const STORE_WAIT_MS = 8000;
+/** Said when the first reading takes too long (`useSlow`): the person never waits on an endless "Procurando". */
 const STORE_SLOW: TabProblem = { kind: 'failed', reason: 'O app demorou para responder sobre o store.' };
 const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { appSigningSettings, developmentTeamFor, gradleTask, nativeEnv, nativeSteps, repairNativeCause } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { findArtifact, safeArtifactName } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { avdImageSdk, compatibleAvd } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
-import { captureRendered } from '../../src/contexts/sessions/application/start-session.mjs';
+import { captureRendered } from '../../src/contexts/sessions/application/run/app-watch.mjs';
 
 const frame = size => { const png = Buffer.alloc(size); png.writeUInt32BE(1080, 16); png.writeUInt32BE(2400, 20); return png; };
 
@@ -224,7 +224,7 @@ test('Simulador compila com assinatura local ad hoc: sem ela o app perde as enti
 });
 
 test('variáveis do Runner compatíveis com Appflow', async () => {
-  const { runnerVariables } = await import('../../src/contexts/sessions/application/start-session.mjs');
+  const { runnerVariables } = await import('../../src/contexts/sessions/domain/runner-variables.mjs');
   const vars = runnerVariables({ stage: 'dsv', platform: 'android', variant: 'brand', ref: 'origin/feature/x' }, 'id-1', 'a'.repeat(40));
   assert.equal(vars.CI_GIT_REF, 'feature/x');
   assert.equal(vars.CI_PLATFORM, 'android');

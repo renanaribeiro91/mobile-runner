@@ -2,7 +2,7 @@
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { runIdle } from '../../../shared/process/run-idle.mjs';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
 
 /** The working copy is stuck after this long without git writing progress (never less than the old 5-minute limit). */

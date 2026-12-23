@@ -9,7 +9,6 @@ import { scratchDirectory } from '../../../../shared/files/owned-paths.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { ensureHelper, runHelper } from './mirroring-helper.mjs';
 
-const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
 const KEYS = { home: 'home', apps: 'apps', enter: 'enter', delete: 'delete', tab: 'tab', esc: 'escape' };
 const KEY_REASON = 'No iPhone Mirroring o Runner só aperta início, apps recentes, enter, apagar, tab e esc; voltar e volume não existem.';
 const SAME = 'Usa a janela do iPhone Mirroring: ela vem para a frente e o ponteiro do mouse se move um instante; só funciona com o iPhone desbloqueado e a janela visível.';

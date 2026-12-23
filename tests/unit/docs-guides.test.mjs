@@ -121,7 +121,7 @@ test('mensagens do produto não mostram comandos de terminal nem termos antigos'
     assert.doesNotMatch(message, bannedProductText, code);
     assert.doesNotMatch(message, shellInProduct, code);
   }
-  for (const file of ['src/contexts/prerequisites/application/doctor.mjs', 'src/contexts/prerequisites/application/prerequisite-catalog.mjs', 'src/contexts/sessions/application/plan-session.mjs', 'src/contexts/sessions/application/start-session.mjs', 'src/contexts/source/infrastructure/registry.mjs']) {
+  for (const file of ['src/contexts/prerequisites/application/doctor.mjs', 'src/contexts/prerequisites/application/prerequisite-catalog.mjs', 'src/contexts/source/infrastructure/registry.mjs', ...(await walk(path.join(root, 'src/contexts/sessions'), /\.mjs$/)).map(file => path.relative(root, file))]) {
     const literals = [...(await read(path.join(root, file))).matchAll(/'([^'\n]{25,})'/g)].map(match => match[1])
       .filter(text => /[áéíóúãõç]| o | de | do |Confira |Instale /.test(text) && !/^(?:\/|--|[\w./-]+$)/.test(text));
     for (const text of literals) {

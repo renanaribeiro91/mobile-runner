@@ -30,7 +30,8 @@ import { watchSessionLogs } from './contexts/observation/infrastructure/logs/log
 import { closeLogStores, eventId, onLogAppended, sessionLogStore, setLogMaxBytes } from './contexts/observation/infrastructure/logs/log-store.mjs';
 import { filterLogs, isFiltered, summarizeLogs } from './contexts/observation/application/log-query.mjs';
 import { dataDir } from './shared/files/paths.mjs';
-import { createSessionCoordinator, STOPPED_BY_YOU } from './contexts/sessions/application/start-session.mjs';
+import { createSessionCoordinator } from './contexts/sessions/application/start-session.mjs';
+import { STOPPED_BY_YOU } from './contexts/sessions/domain/stop-reason.constants.mjs';
 import { childRegistry } from './shared/process/child-registry.mjs';
 import { createBatteryNotice } from './contexts/devices/application/battery-notice.mjs';
 import { androidBattery, iosBattery } from './contexts/devices/domain/battery.mjs';
