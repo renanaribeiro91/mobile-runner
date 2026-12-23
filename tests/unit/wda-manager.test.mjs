@@ -20,7 +20,7 @@ const until = async (check, ms = 60000) => { const end = Date.now() + ms; while 
  * A real executable standing in for xcodebuild: it logs its arguments, answers -version, writes an xctestrun where `-derivedDataPath` says,
  * and for test-without-building runs a real HTTP server on the port the manager chose (TEST_RUNNER_USE_PORT), on the address it asked for (TEST_RUNNER_USE_IP).
  */
-async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '', announces = '' } = {}) {
+async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '', announces = '', directFails = 0, says = '' } = {}) {
   const root = await fixture(t), bin = path.join(root, 'bin');
   await mkdir(bin);
   const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
@@ -34,7 +34,8 @@ if [ "$1" = "build-for-testing" ]; then
   ${buildSeconds ? `sleep ${buildSeconds}` : ''}
   ${failBuild ? `echo "${failBuild}" >&2; exit 65` : ''}
   while [ $# -gt 0 ]; do if [ "$1" = "-derivedDataPath" ]; then dd="$2"; fi; shift; done
-  mkdir -p "$dd/Build/Products"; echo plist > "$dd/Build/Products/WebDriverAgentRunner_iphonesimulator26.5.xctestrun"; exit 0
+  mkdir -p "$dd/Build/Products"; echo plist > "$dd/Build/Products/WebDriverAgentRunner_iphonesimulator26.5.xctestrun"
+  app="$dd/Build/Products/Debug-iphoneos/WebDriverAgentRunner-Runner.app/Frameworks"; mkdir -p "$app/XCTest.framework" "$app/Testing.framework" "$app/Other.framework"; exit 0
 fi
 ${launchFails ? `if [ "$1" = "test-without-building" ]; then echo "${launchFails}" >&2; exit 70; fi` : ''}
 ${launchFailsOnce ? `if [ "$1" = "test-without-building" ] && [ ! -f ${JSON.stringify(path.join(root, 'tried'))} ]; then touch ${JSON.stringify(path.join(root, 'tried'))}; echo "${launchFailsOnce}" >&2; exit 70; fi` : ''}
@@ -42,7 +43,15 @@ if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}
 `;
   await writeFile(path.join(bin, 'xcodebuild'), script); await chmod(path.join(bin, 'xcodebuild'), 0o755);
   const xcrunLog = path.join(root, 'xcrun.log');
-  await writeFile(path.join(bin, 'xcrun'), `#!/bin/sh\necho "$@ alive=$(kill -0 $(cat ${JSON.stringify(pidFile)} 2>/dev/null) 2>/dev/null && echo yes || echo no)" >> ${JSON.stringify(xcrunLog)}\n`); await chmod(path.join(bin, 'xcrun'), 0o755);
+  await writeFile(path.join(bin, 'xcrun'), `#!/bin/sh\necho "$@ alive=$(kill -0 $(cat ${JSON.stringify(pidFile)} 2>/dev/null) 2>/dev/null && echo yes || echo no)" >> ${JSON.stringify(xcrunLog)}
+if [ "$1 $2" = "codesign -d" ]; then echo certificate > "\${3#--extract-certificates=}0"; fi
+if [ "$1 $4" = "devicectl launch" ]; then
+  tries=${JSON.stringify(path.join(root, 'direct-tries'))}; echo x >> "$tries"
+  if [ "$(wc -l < "$tries")" -le ${directFails} ]; then echo "App terminated due to signal 6." >&2; exit 1; fi
+  echo $$ > ${JSON.stringify(pidFile)}
+  ${says ? `if [ "$(wc -l < "$tries")" -eq 1 ]; then (while [ ! -f ${JSON.stringify(path.join(root, 'say'))} ]; do sleep 0.05; done; echo "${says}") & fi` : ''}
+  exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$DEVICECTL_CHILD_USE_PORT" 127.0.0.1
+fi\n`); await chmod(path.join(bin, 'xcrun'), 0o755);
   const source = path.join(root, 'wda-source');
   // The pinned WDA's FBWebServer.m, and FBImageProcessor.m, reduced to the places the Runner patches for a physical iPhone.
   const install = async () => {
@@ -404,6 +413,50 @@ test('iPhone de verdade: compila assinado com o time e o id próprio, em cache p
   await manager.stop({ keep: false }); await again.ready();
   assert.equal((await tc.builds()).length, 1, 'mesmo time e aparelho: não compila de novo');
   assert.deepEqual(closed.sort(), [8100, 9100], 'parar fecha o encaminhamento do comando e o da tela');
+});
+
+const DIRECT = 'dev.mobilerunner.wda.team123456.xctrunner';
+const sinceLines = async (file, start) => (await read(file)).split('\n').filter(line => line.startsWith(start));
+
+test('iPhone com iOS 17 ou mais novo: abre direto o app instalado, instala uma vez só e o Xcode não abre nada', async t => {
+  const tc = await toolchain(t);
+  const manager = tc.make({ device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
+  assert.equal((await (await manager.ready()).status()).ready, true);
+  const app = path.join(tc.root, 'wda/17.2.1/build-device-17F42-TEAM123456-arm64e-00008101-001650DC0E00801E-runner2/direct/WebDriverAgentRunner-Runner.app');
+  assert.deepEqual(['XCTest.framework', 'Testing.framework', 'Other.framework'].map(name => existsSync(path.join(app, 'Frameworks', name))), [false, false, true], 'sem as bibliotecas que só o Xcode usa');
+  assert.match((await sinceLines(tc.xcrunLog, 'devicectl device process launch'))[0], new RegExp(`--device CORE-1 --terminate-existing --console ${DIRECT}`));
+  await manager.stop({ keep: false });
+  const again = tc.make({ device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => again.stop({ keep: false }));
+  await again.ready();
+  assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, 1);
+  assert.equal((await sinceLines(tc.log, 'test-without-building')).length, 0);
+});
+
+test('o app instalado que não abre é instalado de novo; se ainda assim não abrir, o Xcode abre', async t => {
+  for (const [directFails, installs, xcode] of [[1, 2, 0], [2, 2, 1]]) {
+    const tc = await toolchain(t, { directFails });
+    const manager = tc.make({ device: { ...phone(), coreDevice: 'CORE-1' } });
+    assert.equal((await (await manager.ready()).status()).ready, true);
+    assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, installs);
+    assert.equal((await sinceLines(tc.log, 'test-without-building')).length, xcode);
+    await manager.stop({ keep: false });
+  }
+});
+
+test('o iPhone que tira a permissão do app no meio do uso: ele é fechado e reaberto na hora, sem ninguém pedir', async t => {
+  const tc = await toolchain(t, { says: 'Error Domain=XCTDaemonErrorDomain Code=41 Not authorized for performing UI testing actions.' });
+  const manager = tc.make({ device: { ...phone(), coreDevice: 'CORE-1' }, relaunchDelayMs: 50 }); t.after(() => manager.stop({ keep: false }));
+  await manager.ready();
+  const before = await read(tc.pidFile);
+  await writeFile(path.join(tc.root, 'say'), '');
+  assert.ok(await until(async () => manager.state() === 'ready' && await read(tc.pidFile) !== before, 15000));
+});
+
+test('a tela que demora a abrir diz só o que a pessoa faz no iPhone', async t => {
+  const tc = await toolchain(t, { ready: false });
+  const manager = tc.make({ waitMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
+  await until(() => existsSync(tc.pidFile) || (manager.warm(), false), 15000);
+  await assert.rejects(manager.screen(), error => error.details.pending && /digite nele.*Ativar Automação de Interface/.test(error.details.reason));
 });
 
 test('o agente do iPhone que sai sozinho fecha os dois encaminhamentos, sem esperar o fim da sessão', async t => {

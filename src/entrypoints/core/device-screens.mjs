@@ -85,7 +85,6 @@ export function createDeviceScreens(core) {
     if (iphoneView({ connection: phone?.connection, touch: true, automatorFailed: !controlMayOpen(control) || !teams.length }) !== 'automator') return { stream: watchPhone(sessionId, device.id, emit) };
     if (!current()) return undefined;
     core.control.engage(sessionId);
-    emit({ kind: 'wait', text: 'na primeira vez neste Mac pode levar alguns minutos' });
     return { stream: startIosScreen(sessionId, emit), byControl: true };
   }
   /** The session's iPhone without its control: by the cable, else by Apple's app. */

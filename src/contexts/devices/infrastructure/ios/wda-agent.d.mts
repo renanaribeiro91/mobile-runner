@@ -7,6 +7,8 @@ export interface DeviceTarget {
   arch: string;
   team: string;
   bundleId: string;
+  /** What devicectl calls the phone, when its iOS opens the installed agent without Xcode. */
+  coreDevice?: string;
   forward: (port: number, announced?: () => string[]) => Promise<Forward>;
   stream?: (port: number) => Promise<Socket>;
 }

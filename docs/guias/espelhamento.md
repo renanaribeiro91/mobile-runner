@@ -23,10 +23,11 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
-| No Wi-Fi | Pelo app Espelhamento do iPhone, da Apple, com o iPhone bloqueado e a mesma conta Apple do Mac. Se ele não estiver disponível, o Runner abre um app dele no iPhone e a tela aparece do mesmo jeito. | Até dois |
+| No Wi-Fi | Sozinha, em alguns segundos, com o iPhone desbloqueado. O Runner usa um app dele no iPhone. Na primeira vez neste Mac, prepará-lo leva alguns minutos. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
-- Dois iPhones no Wi-Fi: o segundo também aparece sozinho, por um app que o Runner abre nele. Se você ligar o cabo, a imagem passa para o cabo.
+- Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela.
+- Se o iPhone pedir o código ao abrir a tela, digite nele. Para ele não pedir mais, ligue **Ajustes › Desenvolvedor › Ativar Automação de Interface** no iPhone.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.
 
@@ -86,9 +87,9 @@ Abra **Ajustes do Sistema**, **Privacidade e Segurança**, **Câmera** e ligue *
 O macOS só informa o nome. Mude o nome de um deles em **Ajustes**, **Geral**, **Sobre**, ou deixe só um no cabo.
 <!--/mac-->
 
-### “Conexão perdida. A imagem volta sozinha.”
+### “Abrindo a tela do celular…” não sai da tela
 
-O cabo soltou, o Wi-Fi caiu ou o celular saiu da rede. O lugar dele continua guardado e o Runner tenta de novo sozinho. O outro celular não é afetado.
+O cabo soltou, o Wi-Fi caiu, o celular saiu da rede ou está bloqueado. O lugar dele continua guardado e o Runner tenta de novo sozinho. O outro celular não é afetado.
 
 ### A imagem parou e apareceu Tentar de novo
 

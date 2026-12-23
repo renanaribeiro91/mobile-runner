@@ -1,7 +1,7 @@
 import { createIosReverse } from '../../contexts/device-route/infrastructure/ios-reverse.mjs';
 import { terminateApp } from '../../contexts/devices/infrastructure/app-launch.mjs';
 import { recordAutomation } from '../../contexts/devices/infrastructure/device-evidence.mjs';
-import { physicalHardware } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
+import { coreDeviceId, physicalHardware } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
 import { createIphonePath } from '../../contexts/devices/infrastructure/ios/iphone-path.mjs';
 import { chooseTeam, signingTeams } from '../../contexts/devices/infrastructure/ios/signing-team.mjs';
 import { createPortForward } from '../../contexts/devices/infrastructure/ios/usbmux-forward.mjs';
@@ -26,7 +26,7 @@ export function createIphoneAgent(core) {
       const hardware = await physicalHardware(device);
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
       const { open } = createIphonePath({ hardware, read: () => physicalHardware(device), connect: core.window.lanBridge.connect, peers });
-      return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
+      return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`, ...(hardware.ios >= 17 ? { coreDevice: coreDeviceId(device) } : {}),
         forward: (port, announced) => createPortForward({ open: () => open(port, announced) }), stream: open };
     }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => core.window.emit('device.evidence', {})).catch(() => {}); } });
   // The iPhone's agent of each session, whoever created it (the control or the app's route): the route's relay lives in it.

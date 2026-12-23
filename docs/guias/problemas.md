@@ -117,7 +117,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "Conexão perdida. A imagem volta sozinha." | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
+| "Abrindo a tela do celular…" não sai da tela | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
 | "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique no **X** ao lado do nome de um deles. |
 | "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](espelhamento.md). |
 

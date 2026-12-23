@@ -1,11 +1,12 @@
 import { useEffect, type CSSProperties } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { iconSize, PlatformIcon } from '../icons';
+import { asSentence } from '../live-screen/as-sentence';
 import { useLiveScreen, type ScreenStatus } from '../live-screen/use-live-screen';
 import type { Phone, Tile } from './phone.types';
 
 export const connectionOf = (phone: Phone) => phone.connection === 'usb' ? 'USB' : phone.connection === 'wifi' ? 'Wi-Fi' : '';
-const LABELS: Record<ScreenStatus, string> = { connecting: 'Abrindo', live: 'Ao vivo', lost: 'Reconectando', ended: 'Parou', unsupported: 'Sem vídeo' };
+const LABELS: Record<ScreenStatus, string> = { connecting: 'Abrindo', live: 'Ao vivo', lost: 'Abrindo', ended: 'Parou', unsupported: 'Sem vídeo' };
 
 /** One mirrored phone: its name, how it is connected and its live picture. It opens, drops and comes back without touching the one beside it. */
 export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; keep: boolean; onTile: (id: string, tile: Tile | null) => void; onRemove: () => void }) {
@@ -23,8 +24,7 @@ export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; kee
       <canvas ref={canvas} role="img" aria-label={`Tela de ${phone.name}`} />
       {status !== 'live' && <div className="device-overlay" role="status">
         {(status === 'connecting' || status === 'lost') && <LoaderCircle className="spin" size={24} aria-hidden="true" />}
-        {status === 'connecting' && <p>{waiting ? `Preparando a tela: ${waiting}.` : 'Abrindo a tela do celular…'}</p>}
-        {status === 'lost' && <><p>Conexão perdida. A imagem volta sozinha.</p>{waiting && <p>{waiting}</p>}</>}
+        {(status === 'connecting' || status === 'lost') && <><p>Abrindo a tela do celular…</p>{waiting && <p>{asSentence(waiting)}</p>}</>}
         {status === 'unsupported' && <p>Este computador não conseguiu mostrar o vídeo do celular.</p>}
         {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar de novo</button></>}
       </div>}

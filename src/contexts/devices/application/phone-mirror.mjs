@@ -10,14 +10,14 @@ import { latestImageFirst, startControlScreen } from './control-screen.mjs';
 /** @typedef {{ stop: () => void }} Stream */
 /** @typedef {{ screen: () => Promise<any>, stop: (options?: { keep?: boolean }) => Promise<unknown> | void }} PhoneAgent */
 /** @typedef {{ reason?: string, detail?: string, painted?: boolean, moved?: boolean }} Ending */
-/** @typedef {{ phone: Phone, stopped: boolean, appleEmpty?: boolean, automatorFailed?: boolean, view?: import('../domain/iphone-view.mjs').IphoneView, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
+/** @typedef {{ phone: Phone, stopped: boolean, automatorFailed?: boolean, view?: import('../domain/iphone-view.mjs').IphoneView, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
 
 
 /**
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
  * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
  * the mirror's own agent to a session that starts, so two never compete for the phone.
- * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the automator opens by itself when Apple's app is with another phone or shows nothing, and Apple's app is tried again when the automator does not open.
+ * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the cable, else the automator, which opens by itself, and Apple's app when the automator does not open.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
  * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent, cableStream: (name: string, emit: (frame: any) => void) => Stream,
  *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
@@ -30,7 +30,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
   /** Every phone that was ready once: one that is away when its page comes back is waited for. @type {Map<string, Phone>} */
   const known = new Map();
   const appleTaken = (/** @type {Shown} */ entry) => [...shown.values()].some(other => other !== entry && other.view === 'mirroring');
-  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automator: Boolean(sessionAgent(entry.phone.id)), appleBusy: Boolean(entry.appleEmpty) || appleTaken(entry), automatorFailed: entry.automatorFailed });
+  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automatorFailed: entry.automatorFailed });
   const look = async () => { seen = await list(); for (const phone of seen) if (phone.ready) known.set(phone.id, phone); return seen; };
 
   /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
@@ -39,7 +39,6 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     if (platform === 'android') return androidStream(id, emit);
     if (entry.view === 'cable') return cableStream(name, emit);
     if (entry.view === 'mirroring') return mirroringStream(emit);
-    emit({ kind: 'wait', text: 'pelo Wi-Fi pode levar cerca de um minuto' });
     return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit });
   }
 
@@ -60,8 +59,6 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       open(entry, frame => {
         if (over) return;
         if (frame.kind === 'end') { finish({ reason: frame.reason, detail: frame.detail }); return; }
-        // Apple's app asks something of the person before it shows this phone: the automator shows it with nothing asked.
-        if (frame.kind === 'wait' && entry.view === 'mirroring' && !painted && !entry.automatorFailed) { entry.appleEmpty = true; finish({ moved: true }); return; }
         if (frame.kind === 'image' || frame.kind === 'h264') painted = true;
         emit(frame.kind === 'meta' ? { ...frame, interactive: false } : frame);
       }).then(opened => { stream = opened; if (over) opened.stop(); }, error => finish({ reason: error?.code ?? 'SCREEN_STREAM_FAILED', detail: error?.details?.reason }));

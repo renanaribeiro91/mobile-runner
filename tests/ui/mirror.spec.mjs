@@ -142,8 +142,7 @@ test('o que cai guarda o lugar e volta sozinho, sem derrubar o outro; o que paro
     await expect(page.getByText('Ao vivo')).toHaveCount(2);
     await runner.order({ lost: 'galaxy', text: 'Desbloqueie o celular.' });
     const fallen = runner.tile('Galaxy S23');
-    await expect(fallen).toContainText('Reconectando');
-    await expect(fallen).toContainText('Conexão perdida. A imagem volta sozinha.');
+    await expect(fallen).toContainText('Abrindo a tela do celular…');
     await expect(fallen).toContainText('Desbloqueie o celular.');
     await expect(runner.tile('Pixel 8')).toContainText('Ao vivo');
     await runner.order({ picture: 'galaxy' });

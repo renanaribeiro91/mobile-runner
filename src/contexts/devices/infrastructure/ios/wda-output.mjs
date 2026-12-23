@@ -17,7 +17,7 @@ const TAIL_LINES = 40;
 const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
 
 /** One `xcodebuild` or `xcrun` run: the process (own group, no shell) and the last lines it printed. */
-export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof import('../../../../shared/process/child.mjs').spawn, registry?: import('./wda-agent.d.mts').ProcessRegistry }} */ options) {
+export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof import('../../../../shared/process/child.mjs').spawn, registry?: import('./wda-agent.d.mts').ProcessRegistry, onLine?: (line: string) => void }} */ options) {
   const child = options.spawnImpl(file, args, { shell: false, detached: true, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
   // The group outlives this process only if it is killed: the next start finds it recorded and ends it.
   if (options.registry) { void options.registry.remember(child.pid); child.once('close', () => { void options.registry.forget(child.pid); }); }
@@ -30,7 +30,7 @@ export function runLogged(/** @type {string} */ file, /** @type {string[]} */ ar
     idle?.touch(); chunks++;
     const lines = (partial + chunk.toString('utf8')).split(/\r?\n/);
     partial = lines.pop() ?? '';
-    for (const line of lines) { tail.push(line); if (tail.length > TAIL_LINES) tail.shift(); }
+    for (const line of lines) { options.onLine?.(line); tail.push(line); if (tail.length > TAIL_LINES) tail.shift(); }
   };
   child.stdout?.on('data', feed); child.stderr?.on('data', feed);
   const done = new Promise(resolve => {

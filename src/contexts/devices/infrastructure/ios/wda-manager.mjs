@@ -3,14 +3,17 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { devicePaths } from '../../../../shared/domain/device-paths.mjs';
 import { childRegistry } from '../../../../shared/process/child-registry.mjs';
 import { spawn } from '../../../../shared/process/child.mjs';
+import { killTree } from '../../../../shared/process/kill-tree.mjs';
 import { lanRouteViaTunnel } from '../../../device-route/infrastructure/lan-route.mjs';
 import { RELAY_DEVICE_PORT } from '../../../device-route/infrastructure/wda-relay.mjs';
 import { installWebDriverAgent } from '../../../toolchain/infrastructure/install/install-webdriveragent.mjs';
 import { managedWdaDir } from '../../../toolchain/infrastructure/toolchains.mjs';
 import { agentEnv, createWdaBuild, tool } from './wda-build.mjs';
 import { createWdaClient } from './wda-client.mjs';
+import { DIRECT_ENV_PREFIX, anotherWay, createDirectLaunch } from './wda-direct.mjs';
 import { waitAgentReady } from './wda-launch.mjs';
 import { runLogged } from './wda-output.mjs';
 import { SESSION_CLOSE_MS, closing, discard, park, parked } from './wda-parking.mjs';
@@ -32,6 +35,17 @@ const RELAUNCH_DELAY_MS = 2000;
 
 /** How many times an agent that closed by itself is reopened at once in one session; past that it waits to be asked, so a broken device never loops. */
 const MAX_RESTARTS = 3;
+
+/** Opening the installed agent: tried as it is, then installed again; after that, Xcode opens it. */
+const DIRECT_TRIES = 2;
+
+/** An installed agent answers in about 3 s: past this, the phone is most likely asking for its passcode. */
+const SCREEN_WAIT_MS = 8 * 1000;
+
+/** iOS took the agent's permission away: it still answers that it is ready and never gives a picture again. */
+const PERMISSION_LOST = /Not authorized for performing UI testing actions/;
+
+const PASSCODE = `se o iPhone pedir o código, digite nele. Para ele não pedir mais, ligue ${devicePaths.iphoneUiAutomation}`;
 
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
 
@@ -90,6 +104,9 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
   /** @type {Forward | undefined} */
   let forwardedScreen;
   let screenPort = 0;
+  let directMisses = 0;
+  /** Opening the installed agent, which has not said it is up yet. */
+  let unheard = false;
   // The secret the relay inside a physical iPhone's agent asks of every tunnel connection (wda-relay.m); an adopted agent keeps its own.
   let relayToken = randomBytes(32).toString('hex');
   const env = agentEnv();
@@ -132,10 +149,34 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     return kept.client;
   }
 
-  async function launch(/** @type {string} */ program, /** @type {string} */ xctestrun) {
+  /** Opens the agent the fastest way that works on this device: the one a session left, the one installed on the phone, or through Xcode. */
+  async function open(/** @type {string} */ program, /** @type {string} */ xctestrun) {
     phase = 'launching';
     const adopted = await adopt(xctestrun);
     if (adopted) return adopted;
+    const viaXcode = { program, xctestrun, prefix: 'TEST_RUNNER_', args: ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${device?.hardwareUdid ?? udid}`] };
+    const { coreDevice } = device ?? {};
+    if (!device || !coreDevice) return launch(viaXcode);
+    const tools = await tool(xcrun, 'xcrun');
+    const direct = createDirectLaunch({ xcrun: tools, env, spawnImpl, registry });
+    while (directMisses < DIRECT_TRIES) {
+      try {
+        const args = await direct.command({ xctestrun, coreDevice, bundleId: runnerApp(device), again: directMisses > 0 });
+        unheard = true;
+        const client = await launch({ program: tools, xctestrun, prefix: DIRECT_ENV_PREFIX, args });
+        directMisses = 0;
+        return client;
+      } catch (error) {
+        if (stopped || !anotherWay(error)) throw error;
+        directMisses++;
+        if (/** @type {any} */ (error)?.details?.pending) throw error;
+      } finally { unheard = false; }
+    }
+    await direct.replaced(xctestrun);
+    return launch(viaXcode);
+  }
+
+  async function launch(/** @type {{ program: string, args: string[], prefix: string, xctestrun: string }} */ { program, args, prefix, xctestrun }) {
     // The address the agent announces is where it listens: a name lookup can hold an address it does not (IPv6, or the phone's previous one).
     let announced = /** @type {string[]} */ ([]);
     forwarded = device ? await device.forward(DEVICE_PORT, () => announced) : undefined;
@@ -143,12 +184,15 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     const port = device ? DEVICE_PORT : /** @type {number} */ (await freePort());
     const mjpegPort = device ? DEVICE_MJPEG_PORT : /** @type {number} */ (await freePort());
     screenPort = forwardedScreen?.port ?? mjpegPort;
-    const run = runLogged(program, ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${device?.hardwareUdid ?? udid}`],
-      { env: { ...env, TEST_RUNNER_USE_PORT: String(port), TEST_RUNNER_MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? { TEST_RUNNER_MR_RELAY_PORT: String(RELAY_DEVICE_PORT), TEST_RUNNER_MR_RELAY_TOKEN: relayToken } : { TEST_RUNNER_USE_IP: LOOPBACK }) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry });
+    const told = { USE_PORT: String(port), MJPEG_SERVER_PORT: String(mjpegPort), ...(device ? { MR_RELAY_PORT: String(RELAY_DEVICE_PORT), MR_RELAY_TOKEN: relayToken } : { USE_IP: LOOPBACK }) };
+    let up = false;
+    const run = runLogged(program, args, { env: { ...env, ...Object.fromEntries(Object.entries(told).map(([name, value]) => [prefix + name, value])) }, timeoutMs: 24 * 60 * 60 * 1000, spawnImpl, registry,
+      // Ended here, it is opened again by `watch`.
+      onLine: line => { if (!up || !PERMISSION_LOST.test(line)) return; up = false; void killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); } });
     const client = clientOf({ port: forwarded?.port ?? port });
     let exited = false;
     watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken }, () => { exited = true; });
-    await waitAgentReady({ run, client, device, launchTimeoutMs, now, stopped: () => stopped, exited: () => exited, failure: () => forwarded?.failure?.(), viaVpn, onAddress: address => { announced = [address]; },
+    await waitAgentReady({ run, client, device, launchTimeoutMs, now, stopped: () => stopped, exited: () => exited, failure: () => forwarded?.failure?.(), viaVpn, onAddress: address => { announced = [address]; unheard = false; },
       onUiAutomationOff: () => { if (device) onAutomation?.(device.hardwareUdid, 'missing'); } });
     // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
     await client.settings(GESTURE_SETTINGS).catch(() => {});
@@ -156,7 +200,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     const app = appInFront();
     if ((app || aside) && await client.appOnTop().catch(() => '') === (device ? runnerApp(device) : RUNNER_BUNDLE_ID)) await (app ? client.activate(app) : client.pressButton('home')).catch(() => {});
     running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken };
-    phase = 'ready';
+    phase = 'ready'; up = true;
     // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
     if (device) onAutomation?.(device.hardwareUdid, 'ok');
     return client;
@@ -179,11 +223,11 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
       if (typeof deviceSpec === 'function' && !device) device = await deviceSpec();
       const { program, xctestrun } = await ensureBuilt(device);
       // The test service of the system dies now and then and is back a moment later: one new try, in the same phases, before failing.
-      return await launch(program, /** @type {string} */ (xctestrun)).catch(async error => {
+      return await open(program, /** @type {string} */ (xctestrun)).catch(async error => {
         if (error?.code !== 'WDA_SERVICE_INTERRUPTED' || stopped) throw error;
         await delay(relaunchDelayMs);
         if (stopped) throw error;
-        return launch(program, /** @type {string} */ (xctestrun));
+        return open(program, /** @type {string} */ (xctestrun));
       });
     })().then(client => {
       failure = undefined;
@@ -214,14 +258,14 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
     /** Starts preparing without waiting. */
     warm() { if (!stopped && !starting && !holdsFailure()) begin(); },
     /** The client of a running WDA; starts one if needed and waits up to `waitMs`. */
-    async ready() {
+    async ready({ within = waitMs } = {}) {
       if (stopped) throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou' });
       if (running) return running.client;
       if (holdsFailure()) throw failure;
       const pending = starting ?? begin();
-      const outcome = await Promise.race([pending, delay(waitMs, 'late', { ref: false })]);
+      const outcome = await Promise.race([pending, delay(Math.min(within, waitMs), 'late', { ref: false })]);
       // `pending`: still building or opening, not failed; whoever waits may simply ask again.
-      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true });
+      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: unheard ? PASSCODE : REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true, ...(phase === 'building' || unheard ? {} : { quiet: true }) });
       return outcome;
     },
     /** The relay's secret of the agent this manager runs or adopted. */
@@ -244,7 +288,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
      * The stream settings are best effort: an older WDA keeps its defaults and still streams.
      */
     async screen() {
-      const client = await this.ready();
+      const client = await this.ready({ within: SCREEN_WAIT_MS });
       await client.settings(SCREEN_SETTINGS).catch(() => {});
       const { scale, w, h } = await client.screen();
       return { url: `http://${LOOPBACK}:${screenPort}`, size: { width: Math.round(w * scale), height: Math.round(h * scale) } };

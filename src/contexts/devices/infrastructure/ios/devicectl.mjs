@@ -61,7 +61,7 @@ export async function physicalHardware(device) {
   const found = entry?.hardwareProperties;
   requireCondition(found, 'DEVICE_UNREACHABLE');
   if (!found.udid) throw new RunnerError('IOS_DEVICE_NOT_TRUSTED');
-  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry), reachable: iphoneReachable(entry) };
+  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry), reachable: iphoneReachable(entry), ios: Number.parseInt(entry.deviceProperties?.osVersionNumber, 10) || 0 };
 }
 
 export async function physicalAppProcess(device, appId, ctl = devicectl) {
