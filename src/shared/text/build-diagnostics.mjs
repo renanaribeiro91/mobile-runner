@@ -3,12 +3,18 @@ import { redactValues, sanitizeLogEvent } from './sanitize.mjs';
 
 // Only recognized build diagnostics become readable lines; any other output may hold
 // unrecognizable secrets and stays a byte count. Known secret values are removed verbatim.
+// `[!]` is how xcbeautify marks a warning and how CocoaPods marks everything it says; only what CocoaPods says of a failure is an error. `[x]` is xcbeautify's error.
+const BRACKET_FAILURE = /^\[!\] (?:Unable to|Failed to|Could not|CocoaPods could not|Invalid |No `?Podfile|Error |An error|Oh no|\/usr\/bin\/)|^\[x\] /;
+/** A warning as xcbeautify and CocoaPods mark it. @param {string} line */
+export const isBracketWarning = line => /^\[!\] /.test(line) && !BRACKET_FAILURE.test(line);
 const DIAGNOSTICS = [
   // A shell that cannot find the tool a script calls (exit 127), a missing module or a busy port: the cause of a start that dies at once.
   [/(?:command not found|: not found|No such file or directory|Cannot find module|MODULE_NOT_FOUND|\bENOENT\b|already in use|EADDRINUSE)/, 'error'],
   // Compilers report causes as `<file>: error: ...`; without these lines a failed native build has no explanation.
   [/(?:^|: )(?:fatal )?error: |^The following build commands failed:|^> Task :\S+ FAILED$/, 'error'],
-  [/^(✘ \[ERROR\]|ERROR\b|Error: |error TS\d+|(?:✖ )?Failed to compile|FAILURE: |\* What went wrong:|BUILD FAILED|\*\* BUILD FAILED \*\*|e: |\S+\.(?:swift|m|kt|java|gradle):\d+(?::\d+)?: error\b|\[!\] |\S+\.(?:ts|html|s?css|js|mjs):\d+:\d+ - error\b)/, 'error'],
+  [/^(✘ \[ERROR\]|ERROR\b|Error: |error TS\d+|(?:✖ )?Failed to compile|FAILURE: |\* What went wrong:|BUILD FAILED|\*\* BUILD FAILED \*\*|e: |\S+\.(?:swift|m|kt|java|gradle):\d+(?::\d+)?: error\b|\S+\.(?:ts|html|s?css|js|mjs):\d+:\d+ - error\b)/, 'error'],
+  [BRACKET_FAILURE, 'error'],
+  [/^\[!\] /, 'warn'],
   // Gradle's "What went wrong" body: without these lines a failed build has no cause in the log.
   [/^(Execution failed for task|A problem occurred|Could not (?:resolve|find|determine|get|create|open|read)|Caused by: |Failed to |> (?:Could not|Failed|A failure|A problem|Execution failed|Unable to|Compilation failed|There were failing|Received status code|Connect to |Connect timed out|Read timed out|Connection refused|No route to host|Proxy|PKIX path|Remote host terminated|No cached version|\S*Exception\b))/, 'error'],
   // Project scripts in Portuguese ("[runner] ERRO: ...") must not vanish from the log either.

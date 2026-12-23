@@ -1,3 +1,5 @@
+import { isBracketWarning } from '../../../shared/text/build-diagnostics.mjs';
+
 const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
 const QUIET_TASK = /^> Task \S+\s+(?:UP-TO-DATE|NO-SOURCE|FROM-CACHE|SKIPPED)$/;
 const TASK = /^> Task (\S+)$/;
@@ -47,7 +49,7 @@ export function createBuildPresenter({ now = Date.now } = {}) {
       const text = line.trim();
       if (QUIET_TASK.test(text)) { quietTasks++; return []; }
       if (DOWNLOAD.test(text)) { downloads++; return []; }
-      if (WARNING.test(text)) {
+      if (WARNING.test(text) || isBracketWarning(text)) {
         const key = warningKey(text), known = warnings.get(key);
         warningCount++;
         if (known) known.count++; else warnings.set(key, { count: 1, text });

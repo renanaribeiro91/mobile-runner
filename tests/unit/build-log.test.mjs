@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { buildDiagnostics } from '../../src/shared/text/build-diagnostics.mjs';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createBuildPresenter } from '../../src/contexts/observation/domain/build-log.mjs';
@@ -67,6 +68,16 @@ test('xcodebuild formatado: avisos iguais em arquivos diferentes viram uma linha
   assert.ok(out.some(item => item.severity === 'error' && /cannot find/.test(item.text)));
   assert.equal(out.at(-1).text, 'Falhou em 2m 35s');
   assert.deepEqual(p.finish(), [], 'nada fica para depois do veredito');
+});
+
+test('avisos que o formatador do Xcode marca com [!] são avisos; o que o CocoaPods diz que falhou e o [x] continuam erro', () => {
+  const warned = ["[!] /a/Foo.m:10:5: 'x' is deprecated [-Wdeprecated-declarations]", "[!] Run script build phase 'Copy' will be run during every build", '[!]  /a/Pods.xcodeproj: The iOS deployment target is set to 9.0'];
+  const failed = ['[!] Unable to find a specification for `Pagamentos`', '[!] CocoaPods could not find compatible versions for pod "Loja"', '[x] /a/App.xcodeproj: Signing for "App" requires a development team'];
+  for (const line of warned) assert.equal(buildDiagnostics(line).lines[0]?.severity, 'warn', line);
+  for (const line of failed) assert.equal(buildDiagnostics(line).lines[0]?.severity, 'error', line);
+  const out = present([...warned, ...failed]);
+  assert.ok(texts(out).includes('Avisos: 3 (3 diferentes)'));
+  for (const line of failed) assert.ok(texts(out).includes(line), line);
 });
 
 test('sem linha de veredito (processo morto) a contagem ainda sai ao terminar', () => {
