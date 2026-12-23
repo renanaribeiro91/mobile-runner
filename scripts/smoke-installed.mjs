@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { dataDir } from '../src/shared/files/paths.mjs';
 import { resolveBinary } from '../src/shared/process/resolve-binary.mjs';
-import { fileHash } from '../src/contexts/source/infrastructure/snapshot.mjs';
+import { fileHash } from '../src/shared/files/file-hash.mjs';
 import { labels as L } from './videos/lib/labels.mjs';
 import { cloneDemoProject, makeTemp } from './videos/lib/env.mjs';
 

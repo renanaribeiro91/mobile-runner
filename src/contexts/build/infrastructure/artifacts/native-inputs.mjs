@@ -1,9 +1,9 @@
 // @ts-check
-import { exec } from '../../../../shared/process/child.mjs';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { fileHash } from '../../../../shared/files/file-hash.mjs';
+import { exec } from '../../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 
 const NATIVE_DIR = { android: 'android', ios: 'ios' };
@@ -12,12 +12,6 @@ const ROOT_FILES = /^(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|ya
 const GENERATED_DIRS = new Set(['build', 'Pods', 'DerivedData', 'xcuserdata', '.gradle', '.cxx', 'node_modules', '.git', '.runner-derived']);
 const WEB_BUNDLES = new Set(['ios/App/App/public', 'ios/www', 'android/app/src/main/assets/public', 'android/app/src/main/assets/www']);
 const CONCURRENCY = 16;
-
-const hashFile = async file => {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  return hash.digest('hex');
-};
 
 async function listInputs(work, platform) {
   const files = [];
@@ -40,7 +34,7 @@ async function hashAll(work, files) {
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, async () => {
     while (next < files.length) {
       const index = next++;
-      hashes[index] = (await lstat(path.join(work, files[index])).catch(() => null))?.isFile() ? await hashFile(path.join(work, files[index])) : null;
+      hashes[index] = (await lstat(path.join(work, files[index])).catch(() => null))?.isFile() ? await fileHash(path.join(work, files[index])) : null;
     }
   }));
   return hashes;
