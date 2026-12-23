@@ -32,16 +32,25 @@ const KEYCHAIN = { service: 'mobile-runner.vault', account: 'mobile-runner' };
  * changes, so reinstalling or updating the app (a new signing identity) keeps reading what was stored. Electron's
  * safeStorage ties its key to the app's signature and loses it at every reinstall.
  */
-export const securityKeychain = {
-  async get() {
-    try { return (await exec('/usr/bin/security', ['find-generic-password', '-s', KEYCHAIN.service, '-a', KEYCHAIN.account, '-w'], { timeout: 20000 })).stdout.trim() || null; }
+export function createSecurityKeychain({ run = exec } = {}) {
+  async function get() {
+    try { return (await run('/usr/bin/security', ['find-generic-password', '-s', KEYCHAIN.service, '-a', KEYCHAIN.account, '-w'], { timeout: 20000 })).stdout.trim() || null; }
     catch (error) { if (error.code === 44) return null; throw new RunnerError('SECRET_STORAGE_UNAVAILABLE'); }
-  },
-  async set(value) {
-    try { await exec('/usr/bin/security', ['add-generic-password', '-s', KEYCHAIN.service, '-a', KEYCHAIN.account, '-w', value, '-U'], { timeout: 20000 }); }
-    catch { throw new RunnerError('SECRET_STORAGE_UNAVAILABLE'); }
-  },
-};
+  }
+  /** The command goes by standard input: as an argument, the key would show to any program that lists the processes. */
+  async function set(/** @type {string} */ value) {
+    requireCondition(/^[A-Za-z0-9+/=]+$/.test(value), 'SECRET_STORAGE_UNAVAILABLE');
+    const running = run('/usr/bin/security', ['-i'], { timeout: 20000 });
+    running.child?.stdin?.on('error', () => {});
+    running.child?.stdin?.end(`add-generic-password -s ${KEYCHAIN.service} -a ${KEYCHAIN.account} -w ${value} -U\n`);
+    await running.catch(() => {});
+    // `security -i` ends well even when the command fails: only reading the key back proves it was kept.
+    if (await get() !== value) throw new RunnerError('SECRET_STORAGE_UNAVAILABLE');
+  }
+  return { get, set };
+}
+
+export const securityKeychain = createSecurityKeychain();
 
 const MAGIC = Buffer.from('MRV1');
 /** AES-256-GCM with a Keychain-held key: MRV1 | iv(12) | tag(16) | ciphertext. Anything else (a safeStorage file, garbage) fails to decrypt. */

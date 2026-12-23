@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createSecretStore, resolveCliSecrets, cliSecretStatus } from '../../src/contexts/settings/infrastructure/secrets.mjs';
+import { createSecretStore, resolveCliSecrets, cliSecretStatus, createSecurityKeychain } from '../../src/contexts/settings/infrastructure/secrets.mjs';
 
 test('segredos CLI são isolados por repositório e stage, status não retorna valores', async t => {
   await fixture(t);
@@ -119,4 +119,25 @@ test('o cofre não depende do nome do app: chave do Keychain com nome fixo e dad
   assert.match(main, /const electronData = path\.join\(dataDir, 'electron'\);/);
   assert.match(main, /app\.setPath\('userData', electronData\);/);
   assert.doesNotMatch(main, /app\.(setName|getName)|app\.name/);
+});
+
+test('a chave do cofre nunca vai como argumento do security, e só conta como guardada depois de relida', async () => {
+  const key = Buffer.alloc(32, 7).toString('base64');
+  const fake = keeps => {
+    let stored = null; const args = [];
+    const run = (_file, list) => {
+      args.push(list);
+      if (list[0] !== '-i') return stored ? Promise.resolve({ stdout: `${stored}\n` }) : Promise.reject(Object.assign(new Error('44'), { code: 44 }));
+      const done = Promise.resolve({ stdout: '' });
+      done.child = { stdin: { on() {}, end(text) { if (keeps) stored = / -w (\S+) -U\n$/.exec(text)[1]; } } };
+      return done;
+    };
+    return { keychain: createSecurityKeychain({ run }), args };
+  };
+  const good = fake(true);
+  await good.keychain.set(key);
+  assert.equal(await good.keychain.get(), key);
+  assert.ok(!good.args.flat().includes(key));
+  await assert.rejects(fake(false).keychain.set(key), { code: 'SECRET_STORAGE_UNAVAILABLE' });
+  await assert.rejects(good.keychain.set('a -U\ndelete-keychain'), { code: 'SECRET_STORAGE_UNAVAILABLE' });
 });
