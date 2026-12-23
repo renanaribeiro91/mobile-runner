@@ -7,7 +7,8 @@ import path from 'node:path';
 import { createWebCommandBridge } from '../../src/contexts/devices/infrastructure/web/web-command-bridge.mjs';
 import { handleWebCommand, inspectorMethod } from '../../electron/web-control.mjs';
 import vm from 'node:vm';
-import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT, agentPage, createAgentRegistry, linkFromSocket } from '../../src/contexts/observation/infrastructure/inspector/agent-link.mjs';
+import { createAgentRegistry, linkFromSocket } from '../../src/contexts/observation/infrastructure/inspector/agent-link.mjs';
+import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT, agentPage } from '../../src/contexts/observation/infrastructure/inspector/agent-page.mjs';
 import { createInspectorHub } from '../../src/contexts/observation/infrastructure/inspector/hub.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

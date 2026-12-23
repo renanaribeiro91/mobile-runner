@@ -19,31 +19,31 @@ const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOE
 // Frases cujo código chega ao usuário sem passar por RunnerError/requireCondition literal (mapas,
 // tabelas, `reason`, códigos montados). O teste exige que cada um ainda exista no código de produção.
 const INDIRECT_CODES = [
-  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // infrastructure/deps-cache.mjs
-  'DISK_FULL', // domain/save-room.mjs
-  'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // application/plan-session.mjs
-  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em node-download.mjs e toolchain-install.mjs
-  'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em application/start-session.mjs
-  'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em application/session.mjs
-  'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', 'IOS_REVERSE_UNAVAILABLE', 'IOS_REVERSE_DOWN', 'IOS_REVERSE_BACK', // aviso do plano e do log em application/start-session.mjs
+  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // src/contexts/source/infrastructure/deps-cache.mjs
+  'DISK_FULL', // src/contexts/housekeeping/domain/save-room.mjs
+  'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // src/contexts/sessions/application/plan-session.mjs
+  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em src/contexts/toolchain/infrastructure/node/node-download.mjs e toolchain-install.mjs
+  'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em src/contexts/sessions/application/start-session.mjs
+  'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em src/contexts/sessions/application/session.mjs
+  'DEVICE_LAN_MISSING', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', 'IOS_REVERSE_UNAVAILABLE', 'IOS_REVERSE_DOWN', 'IOS_REVERSE_BACK', // aviso do plano e do log em src/contexts/sessions/application/start-session.mjs
   'NATIVE_BUILD_FAILED', 'NATIVE_SIGNING_FAILED', 'NATIVE_SIGNING_NO_TEAM', 'NATIVE_KEYSTORE_FAILED', 'NATIVE_SIGNING_APP_ID', 'NATIVE_UNRECOVERED_CAP_COPY', 'NATIVE_UNRECOVERED_DERIVED_DATA', 'NATIVE_UNRECOVERED_GRADLE',
   'NATIVE_UNRECOVERED_JDK', 'NATIVE_REPAIR_PODS_INCOMPLETE', 'NATIVE_REPAIR_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS', 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', 'NATIVE_UNRECOVERED_PODS_REPO', 'NATIVE_UNRECOVERED_SDK_LICENSES',
   'NATIVE_UNRECOVERED_SDK_PACKAGES', // domain/native-repair.mjs
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
-  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // infrastructure/registry.mjs
+  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // src/contexts/source/infrastructure/registry.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
-  'UPDATE_PREPARE_FAILED', // entrypoints/core/runner-update.mjs
+  'UPDATE_PREPARE_FAILED', // src/entrypoints/core/runner-update.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
-  'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em infrastructure/native/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
-  'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
-  'INSTALL_PLATFORM_MISMATCH', 'INSTALL_ARCH_INCOMPATIBLE', 'INSTALL_OS_TOO_OLD', 'INSTALL_IPA_ON_SIMULATOR', 'INSTALL_SIMULATOR_BUILD_ON_DEVICE', 'INSTALL_DEVICE_BUILD_ON_SIMULATOR', 'INSTALL_DEVICE_NOT_IN_PROFILE', // domain/install-compat.mjs (código devolvido por installProblem)
-  'INSTALL_FAILED', 'INSTALL_UNKNOWN', 'INSTALL_OPENED_AND_CLOSED', 'INSTALL_NOT_OPENED', 'INSTALL_OPEN_CANCELLED', 'INSTALL_CLEANUP_FAILED', // application/install-app.mjs e domain/install-operation.mjs (código gravado na operação, não lançado)
+  'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em src/contexts/toolchain/infrastructure/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
+  'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de src/contexts/sessions/application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
+  'INSTALL_PLATFORM_MISMATCH', 'INSTALL_ARCH_INCOMPATIBLE', 'INSTALL_OS_TOO_OLD', 'INSTALL_IPA_ON_SIMULATOR', 'INSTALL_SIMULATOR_BUILD_ON_DEVICE', 'INSTALL_DEVICE_BUILD_ON_SIMULATOR', 'INSTALL_DEVICE_NOT_IN_PROFILE', // src/contexts/installs/domain/install-compat.mjs (código devolvido por installProblem)
+  'INSTALL_FAILED', 'INSTALL_UNKNOWN', 'INSTALL_OPENED_AND_CLOSED', 'INSTALL_NOT_OPENED', 'INSTALL_OPEN_CANCELLED', 'INSTALL_CLEANUP_FAILED', // src/contexts/installs/application/install-app.mjs e src/contexts/installs/domain/install-operation.mjs (código gravado na operação, não lançado)
   'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
-  'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em entrypoints/core/device-screens.mjs
+  'CONTROL_NOT_READY', // estado do controle em src/contexts/devices/application/device-control.mjs e fim da tela em src/entrypoints/core/device-screens.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
-  'NATIVE_TRUST_REFUSED', // aviso do log em application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
-  'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs
-  'WEB_COMMAND_DENIED', // respostas { code } de electron/web-control.mjs, repassadas por infrastructure/control/web-command-bridge.mjs
+  'NATIVE_TRUST_REFUSED', // aviso do log em src/contexts/sessions/application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
+  'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // src/contexts/source/infrastructure/live-sync.mjs, dito no log por src/contexts/sessions/application/start-session.mjs
+  'WEB_COMMAND_DENIED', // respostas { code } de electron/web-control.mjs, repassadas por src/contexts/devices/infrastructure/web/web-command-bridge.mjs
 ];
 
 // Falhas que a própria janela descobre e responde ao agente.

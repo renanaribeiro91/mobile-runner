@@ -2,7 +2,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { endpointFor } from '../../../../shared/domain/network-endpoint.mjs';
 import { routeObserveScript } from '../../../observation/infrastructure/capture/page-bootstrap.mjs';
-import { agentPage, createAgentRegistry } from '../../../observation/infrastructure/inspector/agent-link.mjs';
+import { createAgentRegistry } from '../../../observation/infrastructure/inspector/agent-link.mjs';
+import { agentPage } from '../../../observation/infrastructure/inspector/agent-page.mjs';
 import { LIVE_RELOAD_CODES } from '../../../source/domain/live-reload.mjs';
 import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
