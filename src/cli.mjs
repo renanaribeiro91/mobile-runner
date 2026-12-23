@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dataDir, productRoot } from './shared/files/paths.mjs';
+import { dataDir } from './shared/files/paths.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -24,7 +24,7 @@ import { createShares } from './contexts/device-route/application/share.mjs';
 import { listRepositories, findRepository, removeRepository } from './contexts/projects/application/catalog.mjs';
 import { addRepository } from './contexts/projects/application/register-project.mjs';
 import { registerWorkingCopy } from './contexts/projects/application/working-copies.mjs';
-import { planner } from './planner.mjs';
+import { planner } from './entrypoints/planner.mjs';
 import { createSessionCoordinator } from './contexts/sessions/application/start-session.mjs';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
 import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
@@ -32,7 +32,7 @@ import { inspectRepositoryPath } from './contexts/projects/application/inspect-p
 import { draftProjectContract } from './contexts/projects/application/draft-project-contract.mjs';
 import { pruneCache } from './contexts/housekeeping/application/cache-prune.mjs';
 import { REMOVABLE_GROUPS } from './shared/domain/disk-groups.mjs';
-import { CLI_HELP } from './cli-help.mjs';
+import { CLI_HELP } from './entrypoints/cli/help.constants.mjs';
 
 const logSchema = JSON.parse(await readFile(new URL('./contracts/log-event.schema.json', import.meta.url), 'utf8'));
 const logValidator = new Ajv();

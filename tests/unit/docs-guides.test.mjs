@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
-import { CLI_HELP } from '../../src/cli-help.mjs';
+import { CLI_HELP } from '../../src/entrypoints/cli/help.constants.mjs';
 import { channels } from '../../electron/ipc-channels.mjs';
 import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
 

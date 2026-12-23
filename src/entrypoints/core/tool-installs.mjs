@@ -1,0 +1,73 @@
+import { installAndroidEmulator } from '../../contexts/toolchain/infrastructure/install/install-android-emulator.mjs';
+import { installAndroidSdk, updateCommandLineTools } from '../../contexts/toolchain/infrastructure/install/install-android-sdk.mjs';
+import { installStatus } from '../../contexts/toolchain/infrastructure/install/install-archive.mjs';
+import { installCocoaPods } from '../../contexts/toolchain/infrastructure/install/install-cocoapods.mjs';
+import { installGit } from '../../contexts/toolchain/infrastructure/install/install-git.mjs';
+import { installIosSimulatorRuntime } from '../../contexts/toolchain/infrastructure/install/install-ios-simulator.mjs';
+import { installJdk } from '../../contexts/toolchain/infrastructure/install/install-jdk.mjs';
+import { installNodeRuntime } from '../../contexts/toolchain/infrastructure/node-runtime.mjs';
+import { RunnerError, requireCondition } from '../../shared/domain/errors.mjs';
+
+const INSTALL_WAIT_MS = 4 * 60 * 1000;
+const INSTALL_LIMIT_MS = 30 * 60 * 1000;
+const NODE_LIMIT_MS = 10 * 60 * 1000;
+/** The tools whose terms (Google's) someone has to accept. */
+const LICENSED = new Set(['android-sdk', 'android-emulator']);
+
+/** The tools the Runner installs, one at a time. */
+export function createToolInstalls(core) {
+  const installations = new Map();
+  /** What an agent gets back: the end of the install, or `started` when it is still running after the wait (ask again to keep waiting). */
+  async function installOutcome(key, identity) {
+    const { outcome } = installations.get(key);
+    let timer;
+    const done = await Promise.race([outcome, new Promise(resolve => { timer = setTimeout(resolve, INSTALL_WAIT_MS, { status: 'started' }); })]);
+    clearTimeout(timer);
+    return { ...identity, ...done };
+  }
+  const installers = {
+    node: ({ version }, options) => installNodeRuntime(version, options),
+    jdk: ({ version }, options) => installJdk(Number(version ?? 21), options),
+    'android-cmdline-tools': (_payload, options) => updateCommandLineTools(options),
+    'android-sdk': ({ acceptLicenses, apiLevel, buildTools }, options) => installAndroidSdk({ acceptLicenses, apiLevel, buildTools, ...options }),
+    'android-emulator': ({ acceptLicenses, apiLevel }, options) => installAndroidEmulator({ acceptLicenses, apiLevel, ...options }),
+    cocoapods: ({ version }, options) => installCocoaPods({ version, ...options }),
+    'ios-simulator-runtime': (_payload, options) => installIosSimulatorRuntime(options),
+    git: (_payload, options) => installGit(options),
+  };
+
+  /** The Android terms are the person's to accept: an agent gets there only with the code they granted in the window. */
+  function assertLicenses(payload, by) {
+    if (by === 'agent') core.window.actionApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' });
+    else if (payload.acceptLicenses !== true) throw new RunnerError('ANDROID_LICENSE_NOT_ACCEPTED');
+  }
+  /** One install of the same thing at a time, and one sdkmanager at a time on the managed SDK. */
+  const isBusy = (id, key) => installations.has(key) || (id.startsWith('android-') && [...installations.keys()].some(running => running.startsWith('android-')));
+
+  /** Installs, waits for or cancels a tool: it runs in the background and its progress arrives as doctor.install events. */
+  async function install(payload, by) {
+    const { id, version } = payload, key = `${id}:${version ?? ''}`, identity = { id, ...(version ? { version } : {}) };
+    requireCondition(Object.hasOwn(installers, id), 'COMMAND_INVALID');
+    if (payload.action === 'cancel') {
+      const running = installations.get(key);
+      running?.controller.abort();
+      return { ...identity, status: running ? 'cancelling' : 'not-running' };
+    }
+    if (payload.wait && installations.has(key)) return installOutcome(key, identity);
+    const needsLicenses = LICENSED.has(id);
+    if (needsLicenses) assertLicenses(payload, by);
+    requireCondition(!isBusy(id, key), 'RUNNER_BUSY');
+    const controller = new AbortController();
+    const emit = event => core.window.emit('doctor.install', { ...identity, ...event });
+    // Progress keeps status 'started'; step and byte counts (or percent) let the window show how far it is.
+    const onProgress = ({ step, receivedBytes, totalBytes, percent, detail }) => emit({ status: 'started', step, receivedBytes, totalBytes, percent, detail });
+    const outcome = installers[id]({ ...payload, acceptLicenses: needsLicenses || payload.acceptLicenses === true }, { onProgress, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(id === 'node' ? NODE_LIMIT_MS : INSTALL_LIMIT_MS)]) }).then(
+      done => ({ status: installStatus(done) }),
+      error => ({ status: controller.signal.aborted ? 'cancelled' : 'failed', code: error.code ?? 'TOOLCHAIN_INSTALL_FAILED' }),
+    ).then(done => { emit(done); return done; }).finally(() => installations.delete(key));
+    installations.set(key, { controller, outcome });
+    return payload.wait ? installOutcome(key, identity) : { ...identity, status: 'started' };
+  }
+
+  return { installations, install };
+}

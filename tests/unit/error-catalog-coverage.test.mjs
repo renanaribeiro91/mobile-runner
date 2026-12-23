@@ -32,14 +32,14 @@ const INDIRECT_CODES = [
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
   'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', // infrastructure/registry.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
-  'UPDATE_PREPARE_FAILED', // server.mjs
+  'UPDATE_PREPARE_FAILED', // entrypoints/core/runner-update.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
   'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em infrastructure/native/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
   'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
   'INSTALL_PLATFORM_MISMATCH', 'INSTALL_ARCH_INCOMPATIBLE', 'INSTALL_OS_TOO_OLD', 'INSTALL_IPA_ON_SIMULATOR', 'INSTALL_SIMULATOR_BUILD_ON_DEVICE', 'INSTALL_DEVICE_BUILD_ON_SIMULATOR', 'INSTALL_DEVICE_NOT_IN_PROFILE', // domain/install-compat.mjs (código devolvido por installProblem)
   'INSTALL_FAILED', 'INSTALL_UNKNOWN', 'INSTALL_OPENED_AND_CLOSED', 'INSTALL_NOT_OPENED', 'INSTALL_OPEN_CANCELLED', 'INSTALL_CLEANUP_FAILED', // application/install-app.mjs e domain/install-operation.mjs (código gravado na operação, não lançado)
   'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
-  'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em server.mjs
+  'CONTROL_NOT_READY', // estado do controle em application/device-control.mjs e fim da tela em entrypoints/core/device-screens.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
   'NATIVE_TRUST_REFUSED', // aviso do log em application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // infrastructure/live-sync.mjs, dito no log por application/start-session.mjs

@@ -1,11 +1,11 @@
 // @ts-check
-import { errorMessages } from './shared/domain/error-messages.mjs';
-import { startLine } from './contexts/projects/domain/version-label.mjs';
-import { bestMatch, fold, label, optionList, resolveTerm, words } from './shared/domain/resolution.mjs';
-import { interpretRun, variantsIn } from './shared/domain/run-words.mjs';
-import { TERMINAL_STATES } from './shared/domain/session-states.mjs';
+import { errorMessages } from '../../shared/domain/error-messages.mjs';
+import { startLine } from '../../contexts/projects/domain/version-label.mjs';
+import { bestMatch, fold, label, optionList, resolveTerm, words } from '../../shared/domain/resolution.mjs';
+import { interpretRun, variantsIn } from '../../shared/domain/run-words.mjs';
+import { TERMINAL_STATES } from '../../shared/domain/session-states.mjs';
 
-/** @typedef {import('./shared/domain/resolution.mjs').Named} Named */
+/** @typedef {import('../../shared/domain/resolution.mjs').Named} Named */
 
 const MAX_WAIT_SECONDS = 240;
 const DEFAULT_WAIT_SECONDS = 120;

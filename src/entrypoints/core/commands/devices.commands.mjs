@@ -1,0 +1,31 @@
+import { viewOf } from '../../../contexts/devices/domain/device-view.mjs';
+import { listTargets } from '../../../contexts/devices/infrastructure/device-targets.mjs';
+import { captureScreen } from '../../../contexts/devices/infrastructure/screen-capture.mjs';
+import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../contexts/devices/infrastructure/virtual-devices.mjs';
+import { RunnerError } from '../../../shared/domain/errors.mjs';
+
+/** The devices of this machine, and the phones on the Mirroring tab. */
+export const devicesCommands = core => ({
+  'devices.list': async payload => (await listTargets(payload.platform)).map(device => ({ ...device, view: viewOf({ platform: payload.platform, state: device.state, physical: device.physical }) })),
+  // A device's screen with no session: the device is read from the list again (never from the window's say) and offers the screen only when its adapter does.
+  'device.view': async payload => {
+    const target = (await listTargets(payload.platform)).find(device => device.id === payload.device);
+    const view = target ? viewOf({ platform: payload.platform, state: target.state, physical: target.physical }) : { available: false, reason: 'O aparelho não aparece mais na lista.' };
+    if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
+    return { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
+  },
+  'devices.boot': payload => core.sessions.coordinator.bootDevice(payload.platform, payload.device),
+  'devices.models': payload => virtualDeviceChoices(payload.platform),
+  'devices.create': payload => createVirtualDevice(payload.platform, { model: payload.model, system: payload.system }),
+  'devices.delete': payload => deleteVirtualDevice(payload.platform, payload.device),
+  // The device comes from the live session, never from the renderer. An emulator that restarts ends its screen stream by itself; the window connects again when it answers.
+  'device.openOutside': payload => core.sessions.coordinator.openDeviceOutside(payload.sessionId, { restart: payload.restart }),
+  'device.closeOutside': payload => core.sessions.coordinator.closeDeviceOutside(payload.sessionId, { restart: payload.restart }),
+  'device.restartDevice': payload => core.sessions.coordinator.restartDevice(payload.sessionId),
+  'device.startOver': async (payload, { by }) => {
+    if (by === 'agent') core.window.actionApprovals.require(`start_over:${payload.sessionId}`, payload.confirm, { op: 'start_over', sessionId: payload.sessionId, ...(core.sessions.coordinator.get(payload.sessionId)?.device?.name ? { device: core.sessions.coordinator.get(payload.sessionId).device.name } : {}) });
+    return core.sessions.coordinator.startOver(payload.sessionId);
+  },
+  'mirror.phones': () => core.mirror.phoneMirror.phones(),
+  'mirror.control': payload => core.mirror.phoneMirror.control(payload),
+});

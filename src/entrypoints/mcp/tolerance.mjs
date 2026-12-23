@@ -1,8 +1,8 @@
 // @ts-check
-import { hear, slotsOf } from './contexts/sessions/domain/intents.mjs';
-import { bestMatch, fold, label, optionList, resolveTerm, words as wordsOf } from './shared/domain/resolution.mjs';
-import { LIVE_STATES } from './shared/domain/session-states.mjs';
-import { defaultEnvironment, isPhysical, projectInPhrase, resolveDevice, resolveProject, onlyPlatform } from './mcp-run.mjs';
+import { hear, slotsOf } from '../../contexts/sessions/domain/intents.mjs';
+import { bestMatch, fold, label, optionList, resolveTerm, words as wordsOf } from '../../shared/domain/resolution.mjs';
+import { LIVE_STATES } from '../../shared/domain/session-states.mjs';
+import { defaultEnvironment, isPhysical, projectInPhrase, resolveDevice, resolveProject, onlyPlatform } from './run-session.mjs';
 
 /**
  * What an agent may write instead of the exact field names and values of a tool: the request is understood or answered with a question, never an error.
@@ -101,7 +101,7 @@ const fieldsText = tool => Object.keys(tool.inputSchema.properties).map(name => 
 /** The reply for a request that can't go on: what is missing or unusable, with the real options. @param {any} tool @param {string[]} problems @param {string[]} [help] */
 export const question = (tool, problems, help = []) => `Para ${tool.name} falta acertar: ${problems.join('; ')}.${help.length ? `\n${help.join('\n')}` : ''}\nCampos: ${fieldsText(tool)}. Responda com o que falta e chame ${tool.name} de novo.`;
 
-/** @typedef {import('./mcp-run.mjs').Ask} Ask */
+/** @typedef {import('./run-session.mjs').Ask} Ask */
 
 export const isLive = (/** @type {any} */ session) => LIVE_STATES.has(session.state);
 export const isEnded = (/** @type {any} */ session) => !LIVE_STATES.has(session.state);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, tools } from '../../src/mcp.mjs';
-import { runSession } from '../../src/mcp-run.mjs';
+import { runSession } from '../../src/entrypoints/mcp/run-session.mjs';
 
 const rpc = (method, params, id = 1) => ({ jsonrpc: '2.0', id, method, params });
 const catalog = [{ id: 'loja-app', manifest: { displayName: 'Loja Móvel' } }, { id: 'pagamentos', manifest: { displayName: 'Pagamentos' } }, { id: 'pagamentos-web', manifest: { displayName: 'Pagamentos Web' } }];

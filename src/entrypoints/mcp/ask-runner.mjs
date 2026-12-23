@@ -1,6 +1,6 @@
 // @ts-check
-import { EXAMPLES, hear, route } from './contexts/sessions/domain/intents.mjs';
-import { words } from './shared/domain/resolution.mjs';
+import { EXAMPLES, hear, route } from '../../contexts/sessions/domain/intents.mjs';
+import { words } from '../../shared/domain/resolution.mjs';
 
 /** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */
 

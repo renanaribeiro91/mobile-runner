@@ -24,7 +24,8 @@ flowchart TB
 | `src/contexts/<assunto>/application/` | Coordena os casos de uso do assunto. |
 | `src/contexts/<assunto>/infrastructure/` | Lê arquivos, resolve ferramentas, executa processos e guarda resultados. |
 | `src/shared/` | O que todo assunto usa: erros, frases, arquivos, processos, rede da máquina. |
-| `src/server.mjs` | Expõe os casos de uso ao processo Electron. |
+| `src/server.mjs` | Recebe as chamadas do processo Electron. |
+| `src/entrypoints/core/` | Monta o motor: um serviço por responsabilidade e, em `commands/`, uma tabela de comandos por assunto. |
 | `electron/` | Valida canais, intermedeia o IPC e integra recursos do sistema. |
 | `ui/src/` | Mostra opções, estados, logs e ações. |
 | `src/cli.mjs` | Apresenta os mesmos casos de uso no terminal. |

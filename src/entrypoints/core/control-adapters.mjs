@@ -1,0 +1,69 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import { OPS } from '../../contexts/devices/application/device-control.mjs';
+import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
+import { sendInput } from '../../contexts/devices/infrastructure/android/adb-input.mjs';
+import { createAndroidInput } from '../../contexts/devices/infrastructure/android/android-input.mjs';
+import { createAndroidNative } from '../../contexts/devices/infrastructure/android/android-native.mjs';
+import { createAndroidOps } from '../../contexts/devices/infrastructure/android/ops-android.mjs';
+import { stillRunning, terminateApp } from '../../contexts/devices/infrastructure/app-launch.mjs';
+import { coreDeviceId, devicectl } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
+import { createIosDevice } from '../../contexts/devices/infrastructure/ios/ios-device.mjs';
+import { createIosNative, withNativeGestures } from '../../contexts/devices/infrastructure/ios/ios-native.mjs';
+import { createMirroring } from '../../contexts/devices/infrastructure/ios/mirroring.mjs';
+import { createDevicectlOps } from '../../contexts/devices/infrastructure/ios/ops-devicectl.mjs';
+import { createSimctlOps } from '../../contexts/devices/infrastructure/ios/ops-simctl.mjs';
+import { simctlRunner } from '../../contexts/devices/infrastructure/ios/simulator.mjs';
+import { captureRenderedScreen } from '../../contexts/devices/infrastructure/screen-capture.mjs';
+import { createCdpPage } from '../../contexts/devices/infrastructure/web/cdp-page.mjs';
+import { createWebOps } from '../../contexts/devices/infrastructure/web/ops-web.mjs';
+import { RunnerError } from '../../shared/domain/errors.mjs';
+
+/** How each platform is seen and touched: the page, the native screen and the device's own operations. */
+export function createControlAdapters(core) {
+  const mirrors = new Map();
+  const mirrorOf = sessionId => { if (!mirrors.has(sessionId)) mirrors.set(sessionId, createMirroring()); return mirrors.get(sessionId); };
+  // The page of the app's WebView is the connection the recorder already holds: the controller rides on it, never opens another.
+  function webAdapters(sessionId) {
+    const command = (method, params) => core.window.webBridge.command(sessionId, method, params);
+    return { web: createCdpPage({ command, live: true }), operations: createWebOps({ command }) };
+  }
+  function androidAdapters(sessionId, device, appId) {
+    const web = createCdpPage({ command: (method, params) => {
+      const page = core.sessions.coordinator.pageOf(sessionId);
+      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+    } });
+    const adb = adbRunner(device);
+    // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
+    const injector = core.control.injectorOf(sessionId, device);
+    const input = createAndroidInput({ injector, sleep: delay, fallback: action => sendInput('android', device, action),
+      report: reason => void core.notes.noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `Os toques seguem funcionando neste aparelho, só um pouco mais devagar, porque o toque rápido não ficou pronto. Motivo: ${reason}.`) });
+    if (core.control.androidWantsTouch(sessionId)) void injector.warm();
+    return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web, note: core.notes.unlockNote(sessionId),
+      capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId }), close: () => injector.stop(), warm: () => void injector.warm() };
+  }
+  // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
+  function iosSimulatorAdapters(sessionId, device, appId) {
+    const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.simulatorWda(sessionId, device));
+    if (core.control.engaged.has(sessionId)) wda.warm();
+    const reader = createCdpPage({ command: (method, params) => {
+      const page = core.sessions.coordinator.pageOf(sessionId);
+      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+    } });
+    const native = createIosNative({ wda, web: reader, appId, note: core.notes.unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
+    return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
+  }
+  function physicalIosAdapters(sessionId, device, appId) {
+    const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.physicalWda(sessionId, device));
+    if (core.control.engaged.has(sessionId)) wda.warm();
+    const reader = createCdpPage({ command: (method, params) => {
+      const page = core.sessions.coordinator.pageOf(sessionId);
+      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+    } });
+    const native = createIosNative({ wda, web: reader, appId, physical: true, note: core.notes.unlockNote(sessionId), capture: async () => (await (await wda.ready()).screenshot()) });
+    const pair = createIosDevice({ wda, native, web: withNativeGestures(reader, native), mirroring: mirrorOf(sessionId), ops: OPS });
+    return { ...pair, close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm(),
+      operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };
+  }
+
+  return { webAdapters, androidAdapters, physicalIosAdapters, iosSimulatorAdapters, mirrorOf, mirrors };
+}

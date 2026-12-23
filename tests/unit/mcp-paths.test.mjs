@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, tools } from '../../src/mcp.mjs';
-import { prepare } from '../../src/mcp-tolerance.mjs';
+import { prepare } from '../../src/entrypoints/mcp/tolerance.mjs';
 import { interpretRun } from '../../src/shared/domain/run-words.mjs';
 import { bestMatch, resolveTerm } from '../../src/shared/domain/resolution.mjs';
 

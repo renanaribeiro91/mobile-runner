@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import { channels } from '../../electron/ipc-channels.mjs';
 import { agentValidators, controlValidators, validators } from '../../electron/ipc-schemas.mjs';
-import { CLI_HELP } from '../../src/cli-help.mjs';
+import { CLI_HELP } from '../../src/entrypoints/cli/help.constants.mjs';
 import { callTimeout, tools } from '../../src/mcp.mjs';
 
 const SNAPSHOT = new URL('../fixtures/public-surface.json', import.meta.url);

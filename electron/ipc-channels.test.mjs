@@ -181,8 +181,8 @@ test('install.run answers at once with the operation id: it has no long wait of 
 test('update.apply answers at once and its outcome is an event: no deadline can report a finished update as an error', async () => {
   const { timeouts } = await import('../src/shared/domain/ipc-timeouts.mjs');
   assert.equal(timeouts['update.apply'], undefined);
-  const [core, main] = await Promise.all(['../src/server.mjs', './main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
-  assert.match(core.match(/channel === 'update\.apply'[\s\S]*?\n {4}\}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
+  const [core, main] = await Promise.all(['../src/entrypoints/core/runner-update.mjs', './main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
+  assert.match(core.match(/async function apply\([\s\S]*?\n {2}\}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
   assert.match(main, /message\.event === 'update\.progress' && message\.payload\?\.step === 'applied'\) setTimeout\(\(\) => \{ quitConfirmed = true; app\.relaunch\(\); app\.quit\(\); \}/);
   assert.doesNotMatch(main, /channel === 'update\.apply'/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLI_HELP } from '../../src/cli-help.mjs';
+import { CLI_HELP } from '../../src/entrypoints/cli/help.constants.mjs';
 import { parseArguments, sessionIntent } from '../../src/cli.mjs';
 
 test('toda opção de session plan/start citada na ajuda é aceita pelo analisador', () => {

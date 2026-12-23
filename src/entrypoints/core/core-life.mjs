@@ -1,0 +1,56 @@
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { startAgentSocket } from '../../contexts/agents/infrastructure/agent-socket.mjs';
+import { releaseParkedAgents } from '../../contexts/devices/infrastructure/ios/wda-parking.mjs';
+import { migrateDataDir } from '../../contexts/housekeeping/infrastructure/data-migrations.mjs';
+import { closeLogStores, sessionLogStore } from '../../contexts/observation/infrastructure/logs/log-store.mjs';
+import { listSessions, readSession, reconcileOrphanSessions } from '../../contexts/sessions/application/session.mjs';
+import { LIVE_STATES } from '../../shared/domain/session-states.mjs';
+import { dataDir } from '../../shared/files/paths.mjs';
+import { acquireRunnerLock } from '../../shared/files/runner-lock.mjs';
+import { childRegistry } from '../../shared/process/child-registry.mjs';
+import { codeOf, failureOf } from './request-failure.mjs';
+
+const loopLagLimitMs = 1000;
+
+/** The life of the core: the lock on the data folder, the door for agents and the watch over its own delays. */
+export function createCoreLife(core) {
+  // Holding the lock makes this core the only owner, so live sessions on disk are orphans.
+  let agentSocket = null;
+  const lock = acquireRunnerLock(dataDir).then(async held => { await migrateDataDir(dataDir, { lock: held }); await reconcileOrphanSessions(dataDir); await childRegistry.reap(); await core.sessions.installer.recover(); agentSocket = await startAgentSocket({ dataDir, handle: core.agents.handleAgentRequest, failure: failureOf, onActivity: payload => core.window.emit('agents.activity', payload) }).catch(() => null); })
+    .then(() => null, error => error);
+  // The window learns the core is usable again (first start or after a crash restart).
+  void lock.then(error => core.window.emit('core.ready', error ? { code: codeOf(error, 'RUNNER_IO_FAILURE') } : {}));
+  // Housekeeping runs once the core is usable and never delays a session: what was unused for 30 days can be rebuilt.
+  void lock.then(error => { if (!error) setTimeout(() => import('../../contexts/housekeeping/application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(core.disk.cleanAutomatically), 60000).unref(); });
+  const loopDelay = monitorEventLoopDelay({ resolution: 20 });
+  loopDelay.enable();
+  setInterval(() => {
+    const lagMs = Math.round(loopDelay.percentile(99) / 1e6);
+    loopDelay.reset();
+    if (lagMs <= loopLagLimitMs) return;
+    void listSessions(dataDir).then(sessions => Promise.all(sessions.filter(session => LIVE_STATES.has(session.state)).map(async session => {
+      const { root } = await readSession(dataDir, session.id);
+      if (!core.sessions.isLive(session.id)) return;
+      await sessionLogStore({ sessionRoot: root, sessionId: session.id })
+        .append({ channel: 'runner', severity: 'warn', code: 'CORE_EVENT_LOOP_LAG', message: 'O Runner ficou um tempo sem responder; a máquina pode estar sobrecarregada.', ts: new Date().toISOString() });
+    }))).catch(() => {});
+  }, 10000).unref();
+
+  /** Closes everything this core opened, in the order that loses nothing: agents first, the logs and the child processes last. */
+  async function shutdown() {
+    await agentSocket?.close();
+    agentSocket = null;
+    await core.recordings.evidence.stopAll();
+    core.mirror.phoneMirror.stopAll();
+    for (const sessionId of [...core.screens.screens.keys()]) core.screens.stopScreen(sessionId);
+    for (const controller of core.sessions.starts.values()) controller.abort();
+    await core.sessions.shares.stopAll();
+    await core.sessions.coordinator.stopAll();
+    await core.control.controls.dropAll();
+    await releaseParkedAgents();
+    await closeLogStores();
+    await childRegistry.reap();
+  }
+
+  return { lock, shutdown, agentActivity: () => agentSocket?.activity() ?? { active: false, sessions: [] } };
+}

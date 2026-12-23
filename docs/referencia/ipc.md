@@ -141,7 +141,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 
 `session.options` também devolve `contract` (`names`, `availability`, `provides`, `requires`) quando a versão tem o arquivo, e `session.linkable` lista só as sessões que o `requires` do app aceita, com `label` (o nome) e `input` (a variável), a branch e as alterações da pasta de cada projeto (`current`) e as sessões vivas dele com a versão de cada uma (`running`). `links` leva `{ repositoryId, sourceMode: 'local' | 'ref', ref? }`: a pasta do projeto ou uma branch ou tag dele.
 
-A existência de um canal indica que a interface pode solicitá-lo; não comprova funcionamento em todas as plataformas. O servidor de casos de uso está em `src/server.mjs`. Indicadores internos emitidos pelo processo principal chegam ao renderer pelo evento `runner:event` e não são canais públicos.
+A existência de um canal indica que a interface pode solicitá-lo; não comprova funcionamento em todas as plataformas. Quem responde a cada canal está em `src/entrypoints/core/commands/`, uma tabela por assunto. Indicadores internos emitidos pelo processo principal chegam ao renderer pelo evento `runner:event` e não são canais públicos.
 
 Os canais do agente (MCP) estão em [MCP e canais do agente](mcp.md).
 
