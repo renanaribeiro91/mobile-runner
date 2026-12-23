@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { findCode } from '../../src/contexts/source/application/find-code.mjs';
 import { followCode } from '../../src/contexts/source/application/follow-code.mjs';
-import { httpCalls } from '../../src/contexts/source/domain/code-path.mjs';
+import { addressOf, httpCalls } from '../../src/contexts/source/domain/code-path.mjs';
 import { neighbourProjects } from '../../src/contexts/source/infrastructure/code-grep.mjs';
 
 async function projects(t, all) {
@@ -119,7 +119,7 @@ test('React com Express, e Spring: o mesmo caminho, sem regra por projeto', asyn
 
 test('endereço montado em outro arquivo é dito como está escrito; o que não é chamada de rede fica fora', () => {
   const source = "carregar() {\n  this.form.get('nome');\n  params.get('id');\n  this.http.get(this.endpoints.montar());\n  fetch('/a/' + id, { method: 'PUT' });\n  http.request({ method: 'POST', url: `${BASE}/b?x=1` });\n}";
-  assert.deepEqual(httpCalls(source, [{ from: 0, to: source.length }]).map(({ line, verb, address, written }) => [line, verb, address ?? written]), [[4, 'GET', 'this.endpoints.montar()'], [5, 'PUT', '/a/:x'], [6, 'POST', '/b']]);
+  assert.deepEqual(httpCalls(source, [{ from: 0, to: source.length }]).map(({ line, verb, written }) => [line, verb, addressOf(written, source) ?? written]), [[4, 'GET', 'this.endpoints.montar()'], [5, 'PUT', '/a/:x'], [6, 'POST', '/b']]);
 });
 
 test('os projetos ao lado são só os que têm Git, com limite', async t => {
@@ -127,4 +127,26 @@ test('os projetos ao lado são só os que têm Git, com limite', async t => {
   await mkdir(path.join(path.dirname(all.loja.root), 'solta'));
   assert.deepEqual((await neighbourProjects(all.loja.root, 10)).map(folder => path.basename(folder)).sort(), ['outro', 'servidor']);
   assert.equal((await neighbourProjects(all.loja.root, 1)).length, 1);
+});
+
+test('endereço que vem de constantes de outro arquivo é resolvido, também passando por uma variável; o efeito que só envia a ação fica fora', async t => {
+  const { app } = await projects(t, { app: {
+    'src/perfil.page.html': '<button (click)="salvar()">Salvar perfil</button>\n',
+    'src/perfil.page.ts': "import { PerfilActions } from './perfil.actions';\nexport class PerfilPage extends BasePage {\n  salvar() { this.store.dispatch(PerfilActions.salvar()); }\n}\n",
+    'src/perfil.effects.ts': `import { PerfilService } from './perfil.service';
+export class PerfilEffects {
+  outro$ = createEffect(() => this.actions$.pipe(ofType(PerfilActions.abrir), map(() => PerfilActions.salvar()), tap(() => this.http.get('/errado/um'))));
+  salvar$ = createEffect(() => this.actions$.pipe(
+    ofType(PerfilActions.salvar),
+    switchMap(() => this.service.gravar()),
+  ));
+  constructor(private service: PerfilService) {}
+}
+`,
+    'src/base.service.ts': "import { Enderecos } from './enderecos';\nexport class BaseService {\n  gravar() {\n    const url = `${this.base}${Enderecos.perfil.gravar}`;\n    return this.http.put(url, {});\n  }\n}\n",
+    'src/perfil.service.ts': "import { BaseService } from './base.service';\nexport class PerfilService extends BaseService {}\n",
+    'src/enderecos.ts': "export const Enderecos = {\n  conta: { gravar: '/conta' },\n  perfil: { gravar: 'perfil/dados' },\n};\n",
+  } });
+  const { calls } = await follow('Salvar perfil', [app]);
+  assert.deepEqual(calls.map(call => `${call.verb} ${call.address}`), ['PUT /perfil/dados']);
 });

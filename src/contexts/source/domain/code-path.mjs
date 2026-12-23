@@ -42,7 +42,7 @@ export function methodAt(source, line) {
   return methodsOf(source).filter(method => lineAt(source, method.from) <= line && lineAt(source, method.to) >= line).sort((a, b) => (a.to - a.from) - (b.to - b.from))[0]?.name;
 }
 
-/** The named methods plus the ones of the same file they call; the whole file when none of them is there. @param {string} source @param {string[] | undefined} names @returns {Piece[]} */
+/** The named methods plus the ones of the same file they call; nothing when none of them is there; the whole file when none is asked for. @param {string} source @param {string[] | undefined} names @returns {Piece[]} */
 export function piecesFor(source, names) {
   const methods = methodsOf(source);
   /** @type {Set<string>} */
@@ -55,7 +55,21 @@ export function piecesFor(source, names) {
     for (const method of own) for (const [, called] of source.slice(method.from + name.length, method.to).matchAll(/(?:\bthis\s*\.\s*|[^.\w$])([\w$]+)\s*\(/g)) add(called);
   };
   for (const name of names ?? []) add(name);
-  return wanted.size ? methods.filter(method => wanted.has(method.name)) : [{ from: 0, to: source.length }];
+  return names ? methods.filter(method => wanted.has(method.name)) : [{ from: 0, to: source.length }];
+}
+
+/** The class this one takes its other methods from. @param {string} source */
+export const baseClass = source => /\bclass\s+[\w$]+(?:<[^>{]*>)?\s+extends\s+([\w$]+)/.exec(source)?.[1];
+
+/** The part of a file that runs when an action is sent to the store: the effect or the saga that listens for it, not the ones that send it. @param {string} source @param {string} action @returns {Piece[]} */
+export function listenersOf(source, action) {
+  const heard = new RegExp(`\\b(?:ofType|take|takeLatest|takeEvery|takeLeading)\\s*(?:<[^(]*>)?\\(`, 'g');
+  return [...source.matchAll(heard)].flatMap(match => {
+    const open = match.index + match[0].length - 1;
+    if (!new RegExp(`(?<![\\w$.])${escaped(action)}(?![\\w$])`).test(source.slice(open, closing(source, open)))) return [];
+    const effect = source.lastIndexOf('createEffect(', match.index), end = effect < 0 ? -1 : closing(source, effect + 'createEffect'.length);
+    return [end > match.index ? { from: effect, to: end } : { from: match.index, to: closing(source, open) }];
+  });
 }
 
 /** The names a file brings from others. @param {string} source */
@@ -88,16 +102,40 @@ export function usedNames(source, pieces) {
 const CALL = /([\w$)\]]+)?\s*(\.)?\s*\b(get|post|put|patch|delete|request|fetch|ajax)\s*(?:<[^;(]*>)?\s*\(/gi;
 const CLIENT = /http|axios|api|client|fetch|request|rest/i;
 
-/** An address written in the code, with what changes from one call to the next as `:x`. @param {string} expression @param {string} source */
-function addressOf(expression, source) {
-  const literal = (/** @type {string} */ name) => new RegExp(`(?<![\\w$])${escaped(name)}\\s*(?::\\s*string\\s*)?[:=]\\s*(['"\`])([^'"\`\\n]*/[^'"\`\\n]*)\\1`).exec(source)?.[2];
-  const parts = [...expression.matchAll(/`((?:[^`\\]|\\.)*)`|'([^'\n]*)'|"([^"\n]*)"|([\w$]+(?:\??\.[\w$]+)*)(?:\([^()]*\))?/g)]
-    .map(([, template, single, double, name]) => template !== undefined ? template.replace(/\$\{\s*(?:this\.)?([\w$.]+)\s*\}/g, (_all, inner) => literal(inner.split('.').pop()) ?? ':x').replace(/\$\{[^}]*\}/g, ':x') : single ?? double ?? literal(String(name).split('.').pop() ?? '') ?? ':x');
-  const path = parts.join('').replace(/^[a-z]+:\/\/[^/]+/i, '').replace(/^(?::x)+(?=\/)/, '').split(/[?#]/)[0].replace(/(?::x)+/g, ':x');
-  return /[\w-]*\/[\w-]|^\/?[a-z][\w-]*$/i.test(path) && path !== ':x' ? path.replace(/^(?!\/)/, '/') : undefined;
+/** A name with its members: `Enderecos.pedidos.listar`. */
+const CHAIN = /(?<![\w$.'"`])(?:this\??\.)?([A-Za-z_$][\w$]*(?:\??\.[\w$]+)*)/g;
+const memberOf = (/** @type {string} */ chain) => chain.split(/\??\./).pop() ?? '';
+
+/** The text a name is given in a file: `listar: '/pedidos'`, `BASE = "/v1"`. Of several, the one after the group it is in. @param {string} source @param {string} chain */
+export function writtenText(source, chain) {
+  const names = chain.split(/\??\./), group = names.length > 2 ? source.search(new RegExp(`(?<![\\w$])${escaped(names[names.length - 2])}\\s*[:=]`)) : -1;
+  const value = new RegExp(`(?<![\\w$])['"]?${escaped(memberOf(chain))}['"]?\\s*(?::\\s*string\\s*)?[:=]\\s*(['"\`])([^'"\`\\n]+)\\1`);
+  return value.exec(source.slice(Math.max(0, group)))?.[2] ?? value.exec(source)?.[2];
 }
 
-/** The HTTP calls in a piece of a file. One whose address is put together elsewhere is told with the text it is written with. @param {string} source @param {Piece[]} pieces @returns {{ line: number, verb?: string, address?: string, written: string }[]} */
+/** The names of an address that another file may give a text to. @param {string} expression @param {string} source */
+export function namesToFind(expression, source) {
+  const code = expression.replace(/'[^'\n]*'|"[^"\n]*"/g, ' ').replace(/`(?:[^`\\]|\\.)*`/g, text => [...text.matchAll(/\$\{([^}]*)\}/g)].map(match => match[1]).join(' '));
+  return [...code.matchAll(CHAIN)].map(match => match[1]).filter(chain => /^[A-Z]/.test(chain) && writtenText(source, chain) === undefined);
+}
+
+/** An address written in the code, with what changes from one call to the next as `:x`. @param {string} expression @param {string} source @param {Map<string, string>} [elsewhere] what other files give the names */
+export function addressOf(expression, source, elsewhere = new Map()) {
+  const textFor = (/** @type {string} */ chain) => { const clean = chain.replace(/^this\??\./, ''); return elsewhere.get(clean) ?? writtenText(source, clean) ?? ':x'; };
+  const parts = [...expression.matchAll(/`((?:[^`\\]|\\.)*)`|'([^'\n]*)'|"([^"\n]*)"|([\w$]+(?:\??\.[\w$]+)*)(\()?/g)].map(([, template, single, double, chain, called]) => template !== undefined
+    ? template.replace(/\$\{\s*([\w$.?]+)\s*\}/g, (_all, inner) => textFor(inner)) : single ?? double ?? (called ? ':x' : textFor(chain)));
+  const path = parts.join('').replace(/\$\{[^}]*\}/g, ':x').replace(/^[a-z]+:\/\/[^/]+/i, '').replace(/^(?::x)+(?=[\w/])/, '').split(/[?#]/)[0].replace(/(?::x)+/g, ':x');
+  return /[\w-]*\/[\w-]|^\/?[a-z][\w-]*$/i.test(path) ? path.replace(/^(?!\/)/, '/') : undefined;
+}
+
+/** What a local name of the same method was given before the call: `const url = …`. @param {string} expression @param {string} before */
+function spelledOut(expression, before) {
+  if (!/^[\w$]+$/.test(expression)) return expression;
+  const given = [...before.matchAll(new RegExp(`(?:const|let|var)\\s+${escaped(expression)}\\s*(?::\\s*[\\w$]+\\s*)?=\\s*([^;]+?)\\s*(?:;|\\n\\s*(?:const|let|return|this|if)\\b)`, 'g'))].pop()?.[1];
+  return given ?? expression;
+}
+
+/** The HTTP calls in a piece of a file. `written` is the address as the code writes it. @param {string} source @param {Piece[]} pieces @returns {{ line: number, verb?: string, written: string }[]} */
 export function httpCalls(source, pieces) {
   const calls = new Map();
   for (const { from, to } of pieces) {
@@ -111,7 +149,7 @@ export function httpCalls(source, pieces) {
       const first = byObject || firstArgument(/^request$/i.test(word) && /^['"](?:GET|POST|PUT|PATCH|DELETE)['"]\s*,/i.test(inside) ? inside.slice(inside.indexOf(',') + 1) : inside);
       const verb = /^(get|post|put|patch|delete)$/i.test(word) ? word : /\bmethod\s*:\s*['"](\w+)/.exec(inside)?.[1] ?? /^['"](\w+)['"]\s*,/.exec(inside)?.[1] ?? (/^fetch$/i.test(word) ? 'get' : undefined);
       const at = lineAt(source, open);
-      calls.set(at, { line: at, ...(verb ? { verb: verb.toUpperCase() } : {}), ...(first && addressOf(first, source) ? { address: addressOf(first, source) } : {}), written: (first ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) });
+      calls.set(at, { line: at, ...(verb ? { verb: verb.toUpperCase() } : {}), written: spelledOut((first ?? '').trim(), text.slice(0, match.index)).replace(/\s+/g, ' ') });
     }
   }
   return [...calls.values()];
