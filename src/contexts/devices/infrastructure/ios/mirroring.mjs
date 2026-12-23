@@ -1,13 +1,7 @@
 // @ts-check
-import { execFile } from '../../../../shared/process/child.mjs';
-import { readFile, rm } from 'node:fs/promises';
-import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { glidePoints } from '../../domain/device-tree.mjs';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { scratchDirectory } from '../../../../shared/files/owned-paths.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { ensureHelper, runHelper } from './mirroring-helper.mjs';
+import { centerOf, glidePoints } from '../../domain/device-tree.mjs';
+import { createMirroringWindow, pngSize } from './mirroring-window.mjs';
 
 const KEYS = { home: 'home', apps: 'apps', enter: 'enter', delete: 'delete', tab: 'tab', esc: 'escape' };
 const KEY_REASON = 'No iPhone Mirroring o Runner só aperta início, apps recentes, enter, apagar, tab e esc; voltar e volume não existem.';
@@ -18,9 +12,6 @@ const LOCKED = /iPhone (?:Locked|Bloqueado)|Unlock (?:your )?iPhone|Desbloqueie 
 export const visionToPixels = (box, image) => ({
   x: Math.round(box.x * image.width), y: Math.round((1 - box.y - box.h) * image.height), w: Math.round(box.w * image.width), h: Math.round(box.h * image.height),
 });
-
-/** The size of a PNG, from its header. @param {Buffer} png */
-export const pngSize = png => ({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) });
 
 /** The text boxes Vision found as unified nodes: pixels of the captured window, `source: 'ocr'`, never passed off as exact. @param {{ width: number, height: number, items: any[] }} read */
 export function ocrNodes(read) {
@@ -33,57 +24,17 @@ export function ocrNodes(read) {
  * Sees and drives a real iPhone through the iPhone Mirroring window of this Mac, for when the agent on the phone cannot be signed. It reads the screen as text
  * boxes (OCR of a capture of the window) and acts with the mouse and keyboard through `mr-mirror` (public Quartz events). It cannot know roles, states or
  * the tree behind the pixels, so `degraded` says so for every op. `state()` is what the last check found: preparing, ready or blocked (with `reason()`).
- * @param {{ helper?: () => Promise<string>, run?: typeof runHelper, shoot?: (windowId: number, file: string) => Promise<void>, root?: string }} [deps]
+ * @param {import('./mirroring-window.mjs').MirroringDeps} [deps]
  */
-export function createMirroring({ helper = () => ensureHelper(), run = runHelper, shoot = defaultShoot, root = dataDir } = {}) {
-  /** @type {Promise<string> | undefined} */
-  let binary;
-  /** @type {'preparing' | 'ready' | 'blocked'} */
-  let phase = 'preparing';
-  let why = '';
-  let whyCode = '';
-  /** @type {{ width: number, height: number, windowW: number, windowH: number } | undefined} */
-  let sizes;
-  const program = () => (binary ??= helper().catch(error => { binary = undefined; throw error; }));
-  const blocked = (/** @type {RunnerError} */ error) => { phase = 'blocked'; why = String(error.details?.reason ?? error.code); whyCode = error.code; return error; };
+export function createMirroring(deps = {}) {
+  const screen = createMirroringWindow(deps);
+  const { window, shot, capture, toScreen, tell: helperRun } = screen;
 
-  /** The window to act on, or the reason it is not there. */
-  async function window() {
-    const state = /** @type {any} */ (await run(await program(), ['state']));
-    if (!state.running || !state.window) throw blocked(new RunnerError('MIRRORING_NOT_READY', { reason: !state.running ? 'abra o app iPhone Mirroring e conecte o iPhone' : 'deixe a janela do iPhone Mirroring visível, em uma área de trabalho aberta' }));
-    if (!state.screenCapture || !state.accessibility) throw blocked(new RunnerError('MIRRORING_PERMISSION_MISSING', { reason: `falta liberar ${[!state.screenCapture && 'Gravação de Tela', !state.accessibility && 'Acessibilidade'].filter(Boolean).join(' e ')} ao Mobile Runner` }));
-    return state.window;
-  }
-
-  /** Shoots the window into a scratch folder under `dataDir`, runs `use(png, file)` and removes the folder. */
-  async function shot(/** @type {any} */ view, /** @type {(png: Buffer, file: string) => any} */ use) {
-    const directory = await scratchDirectory(root, 'mirror-');
-    try {
-      const file = path.join(directory, 'window.png');
-      await shoot(view.windowId, file);
-      const png = await readFile(file);
-      sizes = { ...pngSize(png), windowW: view.w, windowH: view.h };
-      return await use(png, file);
-    } finally { await rm(directory, { recursive: true, force: true }); }
-  }
-  const capture = (/** @type {any} */ view) => shot(view, png => png);
-
-  /** Pixels of the capture to a point of the Mac's screen, with the window where it is now. */
-  async function toScreen(/** @type {any} */ view) {
-    if (!sizes || sizes.windowW !== view.w || sizes.windowH !== view.h) await capture(view);
-    const size = /** @type {NonNullable<typeof sizes>} */ (sizes);
-    const fx = size.width / view.w, fy = size.height / view.h;
-    return { point: (/** @type {{ x: number, y: number }} */ p) => ({ x: Math.round((view.x + p.x / fx) * 10) / 10, y: Math.round((view.y + p.y / fy) * 10) / 10 }), size, fx, fy };
-  }
-
-  const centerOf = (/** @type {any} */ entry) => ({ x: Math.round(entry.rect.x + entry.rect.w / 2), y: Math.round(entry.rect.y + entry.rect.h / 2) });
   async function pointOf(/** @type {any} */ entry, /** @type {any} */ args, /** @type {any} */ map) {
     if (entry) return centerOf(entry);
     if (args.at) return { x: args.at.x, y: args.at.y };
     return { x: Math.round(map.size.width / 2), y: Math.round(map.size.height / 2) };
   }
-  /** @param {string[]} args @param {string} [input] */
-  const helperRun = async (args, input) => { await run(await program(), args, input === undefined ? {} : { input }); };
 
   async function gesture(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {number} */ ms) {
     const view = await window();
@@ -104,11 +55,11 @@ export function createMirroring({ helper = () => ensureHelper(), run = runHelper
 
   return {
     mode: () => 'mirroring',
-    state: () => phase,
-    reason: () => why,
-    problem: () => whyCode,
+    state: screen.state,
+    reason: screen.reason,
+    problem: screen.problem,
     /** Checks the window now (compiles the helper on the first call) so `state()` is true. */
-    async probe() { try { await window(); phase = 'ready'; why = ''; whyCode = ''; } catch (error) { if (phase !== 'blocked') blocked(/** @type {RunnerError} */ (error)); } return phase; },
+    async probe() { try { await window(); screen.ready(); } catch (error) { if (screen.state() !== 'blocked') screen.blocked(/** @type {RunnerError} */ (error)); } return screen.state(); },
     unsupported: {
       navigate: 'Abrir um endereço não existe pelo iPhone Mirroring; abra o Safari com device_app launch e digite o endereço.',
     },
@@ -122,10 +73,10 @@ export function createMirroring({ helper = () => ensureHelper(), run = runHelper
     async observe(/** @type {any} */ _options = {}) {
       const view = await window();
       return shot(view, async (png, file) => {
-        const read = /** @type {any} */ (await run(await program(), ['ocr', file]));
+        const read = await screen.ask(['ocr', file]);
         const nodes = ocrNodes(read);
-        if (LOCKED.test(nodes.map(node => node.name).join('\n')) && nodes.length < 12) throw blocked(new RunnerError('MIRRORING_NOT_READY', { reason: 'o iPhone está bloqueado ou em uso: desbloqueie o iPhone e conecte no iPhone Mirroring' }));
-        phase = 'ready'; why = '';
+        if (LOCKED.test(nodes.map(node => node.name).join('\n')) && nodes.length < 12) throw screen.blocked(new RunnerError('MIRRORING_NOT_READY', { reason: 'o iPhone está bloqueado ou em uso: desbloqueie o iPhone e conecte no iPhone Mirroring' }));
+        screen.ready();
         const { width, height } = pngSize(png);
         return { screen: { w: width, h: height, scale: Math.round(width / view.w), orientation: width > height ? 'landscape' : 'portrait' }, nodes };
       });
@@ -179,10 +130,4 @@ export function createMirroring({ helper = () => ensureHelper(), run = runHelper
       return png.toString('base64');
     },
   };
-}
-
-/** `screencapture -l <window id>` is Apple's own tool for one window (needs the Screen Recording permission); `-o` leaves out the shadow. */
-async function defaultShoot(/** @type {number} */ windowId, /** @type {string} */ file) {
-  const program = await resolveBinary('screencapture', { extraDirs: ['/usr/sbin'] }).catch(() => { throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'screencapture' }); });
-  await new Promise((resolve, reject) => execFile(program, ['-l', String(windowId), '-x', '-o', file], { timeout: 15000 }, error => error ? reject(new RunnerError('MIRRORING_PERMISSION_MISSING', { reason: 'falta liberar Gravação de Tela ao Mobile Runner' })) : resolve(undefined)));
 }

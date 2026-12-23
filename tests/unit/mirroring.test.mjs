@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
-import { createMirroring, ocrNodes, pngSize, visionToPixels } from '../../src/contexts/devices/infrastructure/ios/mirroring.mjs';
+import { createMirroring, ocrNodes, visionToPixels } from '../../src/contexts/devices/infrastructure/ios/mirroring.mjs';
+import { pngSize } from '../../src/contexts/devices/infrastructure/ios/mirroring-window.mjs';
 import { MIRROR_SOURCE, ensureHelper, runHelper } from '../../src/contexts/devices/infrastructure/ios/mirroring-helper.mjs';
 
 const SETTINGS = fileURLToPath(new URL('../fixtures/mirroring/settings.png', import.meta.url));

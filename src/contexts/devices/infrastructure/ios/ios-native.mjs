@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { glidePoints } from '../../domain/device-tree.mjs';
+import { centerOf, glidePoints } from '../../domain/device-tree.mjs';
 import { createFusedObserver } from '../fused-observation.mjs';
 import { parseWdaSource, toPoints } from '../../domain/wda-tree.mjs';
 import { problemState } from '../../domain/device-states.mjs';
@@ -59,7 +59,6 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     return alert ? { ...seen, nodes: [...seen.nodes, alertNode(alert, seen.screen)] } : seen;
   }
 
-  const centerOf = (/** @type {any} */ entry) => ({ x: Math.round(entry.rect.x + entry.rect.w / 2), y: Math.round(entry.rect.y + entry.rect.h / 2) });
   async function pointOf(/** @type {any} */ client, /** @type {any} */ entry, /** @type {any} */ args) {
     if (entry) return centerOf(entry);
     if (args.at) return { x: args.at.x, y: args.at.y };

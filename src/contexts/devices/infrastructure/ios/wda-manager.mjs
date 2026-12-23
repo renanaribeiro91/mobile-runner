@@ -211,13 +211,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true });
       return outcome;
     },
+    /** The relay's secret of the agent this manager runs or adopted. */
+    relayToken: () => relayToken,
     /**
      * The relay inside a physical iPhone's agent, once the agent runs (it starts it and waits as long as the start takes, which has its own limits):
      * `open()` is a fresh stream to it (cable, CoreDevice tunnel or Wi-Fi, like the agent's own) and `token()` its secret. Fails with why the agent could not run.
      * It outlives `stop()` with `keep` (the agent stays parked on the phone): the app's route does not depend on the screen being open.
      */
-    /** The relay's secret of the agent this manager runs or adopted. */
-    relayToken: () => relayToken,
     async relay() {
       if (!deviceSpec) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'só o iPhone físico usa o túnel do agente' });
       if (stopped) throw new RunnerError('IOS_REVERSE_FAILED', { reason: 'a sessão terminou' });

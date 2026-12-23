@@ -17,6 +17,8 @@ const steady = (/** @type {string | undefined} */ text) => text && !TICKING.test
 /** @param {string} text @param {number} max */
 const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
 export const center = (/** @type {any} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+/** Where a touch on an element goes: its center, in whole pixels. */
+export const centerOf = (/** @type {any} */ entry) => { const { x, y } = center(entry.rect); return { x: Math.round(x), y: Math.round(y) }; };
 
 /**
  * One adapter node, cleaned: strings clipped, values of secure fields dropped, rect rounded.
