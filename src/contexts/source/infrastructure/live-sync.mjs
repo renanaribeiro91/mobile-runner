@@ -286,10 +286,9 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspace, worksp
       clearTimeout(timer);
       stopping = true;
       // Flush queued changes before stopping; process only existing session files.
-      if (!stopped) await this.flush();
-      stopped = true;
-      watcher.close();
-      await busy;
+      try { if (!stopped) await this.flush(); }
+      catch (error) { await issue(error); }
+      finally { stopped = true; watcher.close(); }
       state.status = 'STOPPED';
     },
   };

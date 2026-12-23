@@ -103,3 +103,17 @@ test('dirtyPaths lista o que a pasta tem além do commit, sem os ignorados', asy
   await rm(path.join(source, 'b.ts'));
   assert.deepEqual((await dirtyPaths(source)).sort(), ['a.ts', 'b.ts', 'novo.ts']);
 });
+
+test('parar com a pasta do projeto apagada encerra o Live Reload: nada continua observando nem copiando', async t => {
+  const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
+  await mkdir(source, { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore' });
+  run('init', '-q', '-b', 'main'); await writeFile(path.join(source, 'a.ts'), 'um'); run('add', '.'); run('commit', '-qm', 'um');
+  const issues = [];
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspace: 'workspace', workspaceDir: 'workspace', excludes: ['.git'], debounceMs: 40, expectedGit: await inspectGitSource('w', source, {}), onIssue: event => issues.push(event) });
+  await rm(source, { recursive: true, force: true });
+  await live.stop();
+  assert.equal(live.state.status, 'STOPPED');
+  await assert.rejects(live.reconcile('a.ts'), { code: 'LIVE_WATCH_STOPPED' });
+});
