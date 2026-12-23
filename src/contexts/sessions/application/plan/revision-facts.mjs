@@ -1,4 +1,5 @@
-import { inspectProjects, inspectRepositoryPath, installSpec } from '../../../projects/application/inspect-projects.mjs';
+import { inspectProjects, inspectRepositoryPath } from '../../../projects/application/inspect-projects.mjs';
+import { installSpec } from '../../../projects/domain/package-layout.mjs';
 import { projectInstallCommand } from '../../../projects/application/project-contract.mjs';
 import { readPackageText } from '../../../projects/application/revision-files.mjs';
 import { appVersionOf } from '../../../projects/domain/version-label.mjs';

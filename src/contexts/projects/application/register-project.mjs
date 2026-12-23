@@ -14,7 +14,8 @@ import { mutateCatalog } from '../infrastructure/catalog-file.mjs';
 import { loadRepositoryManifest } from '../infrastructure/config-contracts.mjs';
 import { gitText, gitTree } from '../infrastructure/inspection/git.mjs';
 import { listRepositories } from './catalog.mjs';
-import { inspectRepositoryPath, packageLayoutProblem } from './inspect-projects.mjs';
+import { packageLayoutProblem } from '../domain/package-layout.mjs';
+import { inspectRepositoryPath } from './inspect-projects.mjs';
 
 /**
  * `nodeVersion` is the major/minor the user chose when nothing in the project declares one; it is kept in the
@@ -148,7 +149,7 @@ async function addInspectedRepository(checkout, root, appName, chosenNode) {
   }
   const stages = projectContract
     ? Object.fromEntries(Object.keys(projectContract.environments).map(name => [name, { angularConfiguration: null }]))
-    : suggestStages({ flavors: (app.native?.android?.flavors ?? []).map(flavor => flavor.name), angularConfigurations: 'angularConfigurations' in app ? app.angularConfigurations : [] });
+    : suggestStages({ flavors: (app.native?.android?.flavors ?? []).map(flavor => flavor.name), angularConfigurations: /** @type {{ angularConfigurations?: string[] }} */ (app).angularConfigurations ?? [] });
   const manifest = { schemaVersion: 4, id, repositoryPackageName: app.packageName, kind: 'app',
     // The folder is how people name a project; the app name only disambiguates multi-app workspaces.
     displayName: (path.basename(checkout).length >= 3 ? `${path.basename(checkout)}${inspected.apps.length > 1 ? ` · ${app.name}` : ''}` : `${app.name} (${app.kind})`).slice(0, 90), adapterId: app.kind === 'ionic' ? 'ionic-app-web' : 'angular-app-web',

@@ -11,7 +11,8 @@ import { angularCliPath } from '../../src/contexts/toolchain/infrastructure/angu
 import { nativeEnv } from '../../src/contexts/build/infrastructure/native-env.mjs';
 import { installFor } from '../../src/contexts/sessions/application/plan/revision-facts.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
-import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/contexts/projects/application/inspect-projects.mjs';
+import { inspectProjects } from '../../src/contexts/projects/application/inspect-projects.mjs';
+import { installSpec, packageLayoutProblem } from '../../src/contexts/projects/domain/package-layout.mjs';
 import { parseProjectContract, projectInstallCommand } from '../../src/contexts/projects/application/project-contract.mjs';
 import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
 import { ensureDependencies } from '../../src/contexts/source/infrastructure/deps-cache.mjs';

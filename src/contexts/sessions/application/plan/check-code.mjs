@@ -4,7 +4,7 @@ import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { productRoot } from '../../../../shared/files/paths.mjs';
 import { findRepository, forSourceMode } from '../../../projects/application/catalog.mjs';
 import { resolveRunProfile } from '../../../projects/application/run-profile.mjs';
-import { packageLayoutProblem } from '../../../projects/application/inspect-projects.mjs';
+import { packageLayoutProblem } from '../../../projects/domain/package-layout.mjs';
 import { PROJECT_CONTRACT_FILE, parseProjectContract, withContractEnvironments, withContractNode, withContractPlatforms } from '../../../projects/application/project-contract.mjs';
 import { readContractText, readRevisionFile } from '../../../projects/application/revision-files.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';

@@ -6,9 +6,6 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 
 export const JDK_MAJORS = [21, 17, 11];
 
-/** Used when the project's package.json declares no packageManager. npm is the one bundled with the project's Node. */
-export const PACKAGE_MANAGER_VERSIONS = { yarn: '1.22.22', pnpm: '10.34.9' };
-
 /** Toolchains the Runner installs for the user live here, inside dataDir; nothing touches the shell profile. */
 export const toolchainRoot = path.join(dataDir, 'toolchains');
 export const managedAndroidSdk = path.join(toolchainRoot, 'android-sdk');
