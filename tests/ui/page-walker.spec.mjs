@@ -246,3 +246,17 @@ test('uma animação que nunca acaba não segura a leitura, e um campo pequeno t
   expect(find(nodes, 'checkbox', 'Aceito')).toBeTruthy();
   await context.close();
 });
+
+test('a página que ficou por baixo de outra inteira não é lida; por baixo de um fundo transparente ou de algo menor, continua', async () => {
+  const { control, tab, context } = await open();
+  const seen = async over => {
+    await tab.evaluate(style => { document.body.innerHTML = `<div style="position:fixed;inset:0;background:#fff"><button>Entrar</button></div><div style="position:fixed;${style}"><button>Início</button></div>`; }, over);
+    const { nodes } = await control.observe({ format: 'json' });
+    return ['Entrar', 'Início'].filter(name => find(nodes, 'button', name));
+  };
+  expect(await seen('inset:0;background:#fff')).toEqual(['Início']);
+  expect(await seen('inset:0;background:rgba(0,0,0,.5)')).toEqual(['Entrar', 'Início']);
+  expect(await seen('inset:0;background:#fff;opacity:.9')).toEqual(['Entrar', 'Início']);
+  expect(await seen('inset:60px 0 0;background:#fff')).toEqual(['Entrar', 'Início']);
+  await context.close();
+});

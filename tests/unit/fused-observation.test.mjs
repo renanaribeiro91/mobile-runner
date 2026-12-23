@@ -98,3 +98,23 @@ test('página ilegível: lê o nativo e diz o porquê; sem nenhuma das duas, fal
   const none = createFusedObserver({ readNative: async () => { throw Object.assign(new Error('x'), { details: { reason: 'sem nativo' } }); }, web: { observe: async () => { throw Object.assign(new Error('x'), { details: { reason: 'sem página' } }); } }, unavailable: reason => new Error(reason) });
   await assert.rejects(none({}), /sem nativo; sem página/);
 });
+
+test('tela nativa aberta por cima da página: a página que ficou atrás não entra na leitura, e volta a entrar quando reaparece', async () => {
+  let behind = false, reads = 0, next = page();
+  const home = { screen, nodes: [{ role: 'heading', name: 'Biometria', rect: { x: 0, y: 0, w: 400, h: 100 }, children: [] }] };
+  const observe = createFusedObserver({ readNative: async () => { reads++; return behind ? home : native(); }, web: { observe: async () => next }, unavailable: reason => new Error(reason) });
+  assert.ok(entrar(await observe({ scope: 'viewport' })));
+  behind = true; next = page({ visible: false });
+  const over = await observe({ scope: 'viewport' });
+  assert.equal(entrar(over), undefined);
+  assert.ok(flatten(over.nodes).some(node => node.name === 'Biometria'));
+  behind = false; next = page({ visible: true });
+  assert.ok(entrar(await observe({ scope: 'viewport' })));
+  assert.equal(reads, 3);
+});
+
+test('página que se diz escondida mas aparece na leitura nativa continua sendo lida', async () => {
+  const { observe, set } = setup();
+  set(page({ visible: false }));
+  assert.ok(entrar(await observe({ scope: 'viewport' })));
+});

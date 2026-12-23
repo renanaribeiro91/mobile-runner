@@ -152,6 +152,7 @@ export function pageWalker(request) {
       const left = rect.left + offset.x, top = rect.top + offset.y;
       // A page drawn see-through is waiting for its turn (the next one, before it slides in): nobody sees it yet. A small see-through field stays, it is how a styled checkbox is made.
       if (scope === 'viewport' && style.opacity === '0' && rect.width * rect.height >= width * height / 2) return;
+      if (scope === 'viewport' && !offset.x && !offset.y && rect.width * rect.height >= width * height / 2 && coveredWhole(node, rect, width, height)) return;
       const sized = rect.width > 0 && rect.height > 0;
       const hidden = style.visibility === 'hidden' || (scope === 'viewport' && sized && !inside(left, top, rect.width, rect.height));
       const children = [];
@@ -168,7 +169,7 @@ export function pageWalker(request) {
     const roots = [];
     emit(document.documentElement, { x: 0, y: 0 }, false, roots);
     return { screen: { w: px(width), h: px(height), scale: dpr, orientation: width > height ? 'landscape' : 'portrait' }, nodes: roots, loading: document.readyState !== 'complete', url: location.href,
-      focus: document.hasFocus(), editing: activeField().editable };
+      focus: document.hasFocus(), visible: document.visibilityState !== 'hidden', editing: activeField().editable };
   }
 
   // A page sliding or fading in shows two pages at once: a reading waits, for a moment, for what moves over most of the screen, and for the page that left to be put away. What never ends (a spinner) or is small (a ripple) is not waited for.
@@ -202,6 +203,25 @@ export function pageWalker(request) {
     let hit = doc.elementFromPoint(x, y);
     while (hit && hit.shadowRoot) { const inner = hit.shadowRoot.elementFromPoint(x, y); if (!inner || inner === hit) break; hit = inner; }
     return hit;
+  }
+  function solid(el) {
+    const style = getComputedStyle(el), color = /rgba?\(([^)]+)\)/.exec(style.backgroundColor), parts = color ? color[1].split(/[ ,/]+/) : [];
+    return parts.length >= 3 && (parts.length < 4 || Number(parts[3]) === 1);
+  }
+  // Whether another page is drawn over all of this one, with a background of its own: navigation libraries keep the page that was left under the one that came. A see-through backdrop (a dialog) hides nothing.
+  function coveredWhole(node, rect, width, height) {
+    const hit = node.ownerDocument === document ? topmostAt(document, width / 2, height / 2) : null;
+    if (!hit || composedContains(node, hit)) return false;
+    const left = Math.max(rect.left, 0), top = Math.max(rect.top, 0), right = Math.min(rect.right, width), bottom = Math.min(rect.bottom, height);
+    let covers = false;
+    for (let over = hit; over; over = over.assignedSlot || parentGetter.call(over) || over.host) {
+      if (over === node || (over.nodeType === 1 && composedContains(over, node))) return covers;
+      if (over.nodeType !== 1) continue;
+      if (Number(getComputedStyle(over).opacity) < 1) return false;
+      const box = over.getBoundingClientRect();
+      covers = covers || (solid(over) && box.left <= left && box.top <= top && box.right >= right && box.bottom >= bottom);
+    }
+    return covers;
   }
   function frame() {
     return new Promise((resolve) => { let done = false; const finish = () => { if (!done) { done = true; resolve(); } }; requestAnimationFrame(finish); setTimeout(finish, 50); });
