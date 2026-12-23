@@ -60,19 +60,21 @@ test('main rejects pending work on exit, limits restarts and restricts security 
   const source = readFileSync(new URL('./main.mjs', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('import.meta.url', "'file:///fake/electron/main.mjs'");
   const dialog = { showErrorBox: (title, text) => boxes.push([title, text]) }; let running = 0;
+  // The pieces are the real ones: only Electron, the disk and the network are stand-ins.
+  const pieces = Object.assign({}, ...await Promise.all(['active-shares', 'core-calls', 'core-process', 'ipc-error', 'page-guard', 'web-sessions', 'window-calls'].map(name => import(`./${name}.mjs`))));
   const ctx = { STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,
     dataDir: '/fake/data', userDataDir: '/fake/data', timeouts: (await import('../src/shared/domain/ipc-timeouts.mjs')).timeouts, channels, validators: Object.fromEntries(channels.map(channel => [channel, () => true])),
-    createSecretStore: () => ({}), createSessionWindows: (await import('./session-windows.mjs')).createSessionWindows, handleCoreSecrets: () => false, handleLanConnect: () => false, probeAppReady() {},
+    createSecretStore: () => ({}), handleCoreSecrets: () => false, handleLanConnect: () => false, probeAppReady() {},
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
-    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createAgentConnections: () => ({ refresh: async () => {} }), createWebRecorder: () => ({ stopAll: async () => {} }), createCopilotoInstall: () => ({ refresh: async () => {} }), readFileSync: () => '{"version":"0.0.0"}', process, URL, setTimeout, clearTimeout, console,
+    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createWebRecorder: () => ({ stopAll: async () => {} }), process, URL, setTimeout, clearTimeout, console,
     screen: { getAllDisplays: () => [] }, installAppMenu() {}, minSize: {}, restoreWindowState: () => ({ width: 1280, height: 800 }),
     trackWindowState() {}, windowStateFile: () => '/fake/window.json',
-    execFile() {}, resolveAgentTarget: async () => ({}), androidTool: async () => null, ANDROID_IDENTITY_COMMAND: '', androidIdentity: () => null, createIphoneReader: () => async () => [], readDeviceEvidence: async () => ({}),
-    createDeviceWatch: () => ({ watching: () => false }), createWakeLock: () => ({ note() {}, clear() {}, count: () => running }), powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false }, createAgentAccess: () => ({ subscribe: () => () => {} }) };
+    createWakeLock: () => ({ note() {}, clear() {}, count: () => running }), powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false },
+    createAgentServices: () => ({ devices: { watching: () => false }, access: {}, connections: { refresh: async () => {} }, copiloto: { refresh: async () => {} } }), DEV_CSP: '', ...pieces };
   vm.runInNewContext(source, ctx);
   stray(new Error('DATA_DIR_INVALID'));
   assert.match(boxes[0][1], /\/fake\/data/); assert.deepEqual(exits, [1]);
@@ -183,6 +185,7 @@ test('update.apply answers at once and its outcome is an event: no deadline can 
   assert.equal(timeouts['update.apply'], undefined);
   const [core, main] = await Promise.all(['../src/entrypoints/core/runner-update.mjs', './main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
   assert.match(core.match(/async function apply\([\s\S]*?\n {2}\}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
-  assert.match(main, /message\.event === 'update\.progress' && message\.payload\?\.step === 'applied'\) setTimeout\(\(\) => \{ quitConfirmed = true; app\.relaunch\(\); app\.quit\(\); \}/);
+  assert.match(main, /event === 'update\.progress' && payload\?\.step === 'applied'\) setTimeout\(relaunch/);
+  assert.match(main, /const relaunch = \(\) => \{ quitConfirmed = true; app\.relaunch\(\); app\.quit\(\); \}/);
   assert.doesNotMatch(main, /channel === 'update\.apply'/);
 });
