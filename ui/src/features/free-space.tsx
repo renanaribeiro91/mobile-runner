@@ -5,6 +5,7 @@ import { Disclosure } from './disclosure';
 import { explain } from '../runner-error';
 import { hostIsMac } from './platform-labels';
 import { CLEANUP_ITEMS, type CleanupItem } from '../../../src/shared/domain/disk-groups.mjs';
+import { bytesText } from './bytes';
 
 type Entry = { bytes: number; freed: number; blocked?: string };
 type Measure = Entry | { failure: string };
@@ -17,7 +18,6 @@ const ITEMS = CLEANUP_ITEMS.filter(item => item.id !== 'iphone' || hostIsMac);
 const GROUP_IDS = ITEMS.flatMap(item => item.groups);
 const STAYS = 'Ficam: sessões em andamento, cópias com alterações suas, o app, as configurações e as senhas salvas.';
 
-const gb = (bytes: number) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB` : `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`;
 const reasonOf = (code: string) => ['EPERM', 'EACCES'].includes(code) ? 'o sistema negou a permissão' : ['EBUSY', 'ENOTEMPTY'].includes(code) ? 'a pasta está em uso' : 'o sistema recusou';
 const nameOf = (group: string) => ITEMS.find(item => item.groups.includes(group))?.name ?? group;
 const blockedText = (holders: Holder[], names: Record<string, string>, installing: boolean) => {
@@ -68,12 +68,12 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
   const total = picked.reduce((amount, item) => amount + sum(item, usage, 'freed'), 0);
   const measuring = GROUP_IDS.filter(id => usage[id] === undefined).length;
   const anyFreeable = ITEMS.some(item => sum(item, usage, 'freed') > 0);
-  const label = total ? `Liberar ${gb(total)}` : 'Liberar espaço';
+  const label = total ? `Liberar ${bytesText(total)}` : 'Liberar espaço';
   async function prune() {
     setConfirming(false); setBusy(true); setMessage(''); setFailures([]);
     try {
       const result = await window.runner.invoke('cache.prune', { groups: picked.flatMap(item => item.groups) }) as Result;
-      setMessage(`${gb(result.bytesFreed)} liberados.`);
+      setMessage(`${bytesText(result.bytesFreed)} liberados.`);
       setFailures(result.failed.map(item => `${nameOf(item.group)}: ${item.name} continua ocupando espaço porque ${reasonOf(item.code)} (${item.code}).`));
       setReload(count => count + 1);
     } catch (error) { setFailures([explain(error)]); }
@@ -90,8 +90,8 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
     if (!pending && !unmeasured && !(bytes && (freeable || blocked || emulatorOn))) return null;
     const keptNote = item.id === 'copies' ? kept.map(copy => `Fica: ${names[copy.repositoryId]?.trim() || 'Projeto'}, ${copy.reason === 'UNSAVED' ? 'tem alterações suas' : 'em uso por uma sessão'}.`).join(' ') : '';
     const waitEmulator = emulatorOn && !blocked && 'Fica disponível quando o emulador desligar.';
-    const partial = item.id !== 'copies' && freeable && freed < bytes && `${gb(bytes - freed)} em uso ficam.`;
-    const size = pending ? 'Calculando…' : unmeasured ? 'Não medido' : gb(bytes);
+    const partial = item.id !== 'copies' && freeable && freed < bytes && `${bytesText(bytes - freed)} em uso ficam.`;
+    const size = pending ? 'Calculando…' : unmeasured ? 'Não medido' : bytesText(bytes);
     const detail = [item.what, item.effect, partial, keptNote, waitEmulator].filter(Boolean).join(' ');
     return <li key={item.id}>
       <label className="check-line"><input type="checkbox" checked={freeable && chosen.has(item.id)} disabled={!freeable || busy}
@@ -117,7 +117,7 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
     </div>
     <ConfirmDialog open={confirming} title={`${label}?`} confirmLabel={label} onConfirm={() => { void prune(); }} onCancel={() => setConfirming(false)}>
       <div className="free-space-confirm">
-        <ul className="free-space-groups" aria-label="O que será apagado">{picked.map(item => <li key={item.id}><span className="free-space-name">{item.name}</span><strong>{gb(sum(item, usage, 'freed'))}</strong><small className="hint">{item.effect}</small></li>)}</ul>
+        <ul className="free-space-groups" aria-label="O que será apagado">{picked.map(item => <li key={item.id}><span className="free-space-name">{item.name}</span><strong>{bytesText(sum(item, usage, 'freed'))}</strong><small className="hint">{item.effect}</small></li>)}</ul>
         <p className="hint">{STAYS}</p>
         <p>Não dá para desfazer.</p>
       </div>

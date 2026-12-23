@@ -139,6 +139,7 @@ input[type="search"] { -webkit-appearance: none; }
 input[type="number"]::-webkit-inner-spin-button { display: none; }
 textarea { height: auto; padding: var(--space-2) var(--space-3); line-height: 1.5; resize: vertical; }
 select { appearance: none; -webkit-appearance: none; padding-right: var(--space-8); background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
+input:placeholder-shown { text-overflow: ellipsis; }
 input::placeholder, textarea::placeholder { color: var(--placeholder); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
 input:disabled, select:disabled, textarea:disabled { color: var(--muted); border-color: var(--line-strong); cursor: not-allowed; }
@@ -271,10 +272,6 @@ ul.notes > li { margin: var(--space-2) 0; }
 .codeblock pre { padding: var(--space-3); max-height: 320px; }
 .notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); list-style: disc; color: var(--muted); }
 .notes li { padding: var(--space-half) 0; }
-.value-row { display: grid; grid-template-columns: minmax(140px, 220px) auto minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; border-top: 1px solid var(--line); }
-.value-row:first-child { border-top: 0; }
-.value-row code { justify-self: start; }
-@media (max-width: 1100px) { .value-row { grid-template-columns: 1fr auto; } .value-row input { grid-column: 1 / -1; } }
 
 /* ---------- New session ---------- */
 .choice-options { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin: var(--space-2) 0 0; }
@@ -372,6 +369,13 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .session-observe > [role="tabpanel"] > .logs-panel { height: 100%; }
 .session-tabs { margin: 0; min-height: 40px; }
 @media (max-width: 700px) { .session-tabs [role="tab"]:not([aria-selected="true"]) { font-size: 0; gap: 0; padding: 0 var(--space-3); } }
+/* The smallest window keeps the menu beside the page: names stay whole and what gives way is the space around them. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .page > section { padding-inline: var(--space-4); }
+  .session-tabs [role="tab"] { padding: 0 var(--space-2); }
+  :is(.session-actions, .mirror-actions) { gap: var(--space-1); }
+  :is(.session-actions, .mirror-actions) :is(button, a.button) { padding-inline: var(--space-3); }
+}
 /* Wide windows: the work area of the open session is as tall as the window. */
 @media (min-width: 1101px) {
   main:has(.page:not([hidden]) .session-space) { display: flex; flex-direction: column; padding-block: var(--space-4) var(--space-4); }
@@ -381,7 +385,7 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
   .page:has(.session-space) > section { flex: 1; display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); }
   /* The work area takes whatever the lines above it leave of the window, never less than it needs; its content scrolls inside it and never stretches it. */
   .session-space { flex: 1; display: flex; flex-direction: column; margin-top: var(--space-1); }
-  .session-space > .session-work { flex: 1 0 480px; contain: size; }
+  .session-space > .session-work { flex: 1 0 420px; contain: size; }
 }
 @media (max-width: 1100px) {
   .session-head { display: none; }
@@ -407,7 +411,9 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .device-head { grid-area: head; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 var(--space-2); min-width: 0; margin-bottom: var(--space-1); line-height: 1.3; }
 /* One thin bar: the name, what kind of device it is (each cut with an ellipsis) and the connection chip at the end. */
 .device-name { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-md); font-weight: 600; }
-.device-kind { grid-column: 2; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--font-sm); }
+/* Whole or not at all: with no room for the whole text it goes to a second line, which is out of sight; the title always has it. */
+.device-kind { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; min-width: 0; height: 1lh; overflow: hidden; overflow-wrap: anywhere; color: var(--muted); font-size: var(--font-sm); }
+.device-kind::before { content: "\200b"; }
 .device-head-end { grid-column: 3; grid-row: 1; display: flex; align-items: center; align-self: center; gap: var(--space-1); min-width: 0; }
 .device-head-end .badge { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .device-head-end .hint-trigger { margin-left: 0; }
@@ -551,7 +557,7 @@ summary > svg.lucide { margin-right: var(--space-2); vertical-align: -3px; color
 .tabs [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-2); }
 /* The identity of an open session or install: labelled fields side by side; a value that does not fit is cut with an ellipsis and carries its full text in the title. */
 .session-identity { flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), max-content)); gap: var(--space-2) var(--space-5); margin: 0; }
-.session-fact { display: grid; gap: var(--space-half); min-width: 0; max-width: 28rem; }
+.session-fact { display: grid; align-content: start; gap: var(--space-half); min-width: 0; max-width: 28rem; }
 .session-fact dt { color: var(--muted); font: 600 11px/16px "Inter Variable", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .session-fact dd { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; font-size: var(--font-sm); }
 .session-fact dd > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

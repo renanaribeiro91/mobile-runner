@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { ConfirmDialog } from './confirm';
+import { bytesText } from './bytes';
 
 export type ToolInstall = { status: string; step?: string; percent?: number; receivedBytes?: number; totalBytes?: number; message?: string; stage?: string };
 export type InstallTarget = { id: 'node' | 'jdk' | 'android-sdk' | 'android-cmdline-tools' | 'android-emulator' | 'cocoapods' | 'ios-simulator-runtime' | 'git'; label: string; payload: object; needsLicense?: boolean; before?: InstallTarget };
 export type Installer = { blocked?: boolean; state(target: InstallTarget): ToolInstall | undefined; start(target: InstallTarget): void; cancel(target: InstallTarget): void };
 
 const steps: Record<string, string> = { download: 'Baixando…', verify: 'Verificando…', extract: 'Instalando…', licenses: 'Aplicando os termos…', packages: 'Instalando…', install: 'Instalando…', emulator: 'Instalando o emulador…', 'system-image': 'Baixando a imagem do sistema…', avd: 'Criando o aparelho virtual…', 'system-installer': 'Instalador do sistema aberto…', done: 'Finalizando…' };
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-const size = (bytes: number) => bytes >= 1073741824 ? `${number.format(bytes / 1073741824)} GB` : `${Math.floor(bytes / 1048576)} MB`;
-const progressOf = (state?: ToolInstall) => state?.receivedBytes && state.totalBytes && state.percent !== undefined ? ` ${size(state.receivedBytes)} de ${size(state.totalBytes)} (${state.percent}%)`
-  : state?.percent !== undefined ? ` ${state.percent}%` : state?.receivedBytes ? ` ${size(state.receivedBytes)}` : '';
+const progressOf = (state?: ToolInstall) => state?.receivedBytes && state.totalBytes && state.percent !== undefined ? ` ${bytesText(state.receivedBytes)} de ${bytesText(state.totalBytes)} (${state.percent}%)`
+  : state?.percent !== undefined ? ` ${state.percent}%` : state?.receivedBytes ? ` ${bytesText(state.receivedBytes)}` : '';
 const licenseUrl = 'https://developer.android.com/studio/terms';
 
 /** Which install to offer comes from the catalog (`installId`, decided by the core for this system); this only shapes the button. */

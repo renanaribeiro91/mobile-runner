@@ -4,17 +4,17 @@
 .ns-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
 .new-session h3.ns-title { margin: 0; color: var(--muted); font-size: var(--font-sm); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .ns-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-3); }
-.ns-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--field-border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); cursor: pointer; }
+.ns-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--field-border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); cursor: pointer; }
 .ns-card:hover:not([data-disabled="true"]) { background: var(--surface-hover); }
 .ns-card[data-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) var(--tint), transparent); box-shadow: inset 0 0 0 1px var(--accent); }
 .ns-card[data-disabled="true"] { opacity: .6; cursor: not-allowed; }
 .ns-card:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .ns-card input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
-.ns-card > svg { color: var(--accent); margin-top: var(--space-half); }
-.ns-card-text { display: grid; gap: var(--space-1); min-width: 0; }
+.ns-card > svg { color: var(--accent); }
+.ns-card-text { display: contents; }
 .ns-card-title { font-size: var(--font-md); font-weight: 600; }
-.ns-card-facts { display: block; }
-.ns-card-note { color: var(--muted); font-size: var(--font-sm); font-weight: 400; line-height: 1.4; }
+.ns-card-facts { display: block; margin-top: var(--space-1); }
+.ns-card-note { grid-column: 1 / -1; color: var(--muted); font-size: var(--font-sm); font-weight: 400; line-height: 1.4; }
 .ns-side { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
 .ns-status { display: grid; gap: var(--space-3); min-width: 0; }
 .ns-status:empty { display: none; }
@@ -24,6 +24,7 @@
 .ns-summary { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
 .ns-summary [role="alert"], .ns-summary .notice { margin: 0; }
 .ns-summary { overflow-wrap: anywhere; }
+.ns-summary .session-fact dd > span { white-space: normal; }
 .ns-summary ul.checks > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .ns-summary .check-action { justify-self: start; }
 .long-text button.link { margin-left: var(--space-2); }

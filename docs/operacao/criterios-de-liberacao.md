@@ -15,6 +15,7 @@ O Runner é liberado quando todos os critérios abaixo passam por execução rea
 | Segredos nunca vazam | `npm test` (testes de redação) e revisão dos logs e do MCP. |
 | Nenhum caminho especial de cliente no código | Varredura de código por nomes de clientes, sem ocorrências. |
 | Guias da Ajuda iguais aos rótulos da interface | `tests/unit/docs-guides.test.mjs` e leitura das telas. |
+| Telas conferidas | `npm run screens` sem problema apontado, e as fotos do que mudou vistas por uma pessoa. |
 | Suíte verde | `npm run typecheck`, lint, `npm test` e `npm run test:ui`. |
 | Pacote desktop instalado e exercitado | `scripts/smoke-installed.mjs` sobre o pacote de `npm run dist`. |
 | Instalador assinado e notarizado; Windows, Linux e macOS Intel | Execução em cada sistema; sem ela, esse sistema não é liberado. |

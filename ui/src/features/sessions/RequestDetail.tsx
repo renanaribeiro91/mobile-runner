@@ -7,6 +7,7 @@ import { Field } from './LogFlyout';
 import { JsonTree, parseJsonNode } from './ValueTree';
 import { statusLabel, statusTone } from './log-model';
 import { FORMAT_LIMIT, FORMAT_MAX, base64Info, formattedText, queryOf, shapeOf, pairs, type Shape } from './format';
+import { bytesText } from '../bytes';
 
 type Body = { kind: 'empty' | 'unavailable' | 'json' | 'text' | 'binary'; announced?: number; size: number; contentType?: string; text?: string };
 export type Detail = { method: string; url: string; status?: number; durationMs?: number; failed?: boolean; errorText?: string; bodiesNotStored?: string;
@@ -15,7 +16,7 @@ export type Detail = { method: string; url: string; status?: number; durationMs?
 /** The request as plain text for Salvar logs: everything the screen shows, bodies included. */
 export function requestAsText(detail: Detail) {
   const headers = (value: Record<string, string>) => Object.entries(value).map(([name, text]) => `    ${name}: ${text}`).join('\n') || '    (nenhum)';
-  const body = (value: Body) => value.kind === 'empty' ? '    (vazio)' : value.kind === 'unavailable' ? '    (conteúdo não disponível: o aparelho não o entregou)' : value.kind === 'binary' ? `    ${value.contentType ?? 'binário'} · ${sizeText(value.size)} (arquivo não incluído)` : (value.text ?? '').split('\n').map(line => `    ${line}`).join('\n');
+  const body = (value: Body) => value.kind === 'empty' ? '    (vazio)' : value.kind === 'unavailable' ? '    (conteúdo não disponível: o aparelho não o entregou)' : value.kind === 'binary' ? `    ${value.contentType ?? 'binário'} · ${bytesText(value.size)} (arquivo não incluído)` : (value.text ?? '').split('\n').map(line => `    ${line}`).join('\n');
   return [`  ${detail.method} ${detail.url}`, `  ${detail.failed ? `Falhou${detail.errorText ? `: ${detail.errorText}` : ''}` : detail.status ?? 'Sem resposta'}${detail.durationMs === undefined ? '' : ` · ${Math.round(detail.durationMs)} ms`}`,
     '  Cabeçalhos da requisição', headers(detail.requestHeaders), '  Enviado', body(detail.request), '  Cabeçalhos da resposta', headers(detail.responseHeaders), '  Resposta', body(detail.response)].join('\n');
 }
@@ -32,7 +33,6 @@ export const requestCopyText = (detail: Detail) => [`${detail.method} ${detail.u
 const ROW = 18;
 const MAX_ROW_CHARS = 4000;
 const durationText = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2).replace('.', ',')} s` : `${Math.round(ms)} ms`;
-const sizeText = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 
 /** Large text without a large page: only the lines in view exist in the DOM. */
 function BodyText({ text, label }: { text: string; label: string }) {
@@ -75,12 +75,12 @@ export function BodyView({ body, label, save, onFail }: { body: Body; label: str
   const table = useMemo(() => !raw && canFormat && shape === 'form' ? pairs(text) : null, [raw, canFormat, shape, text]);
   const decoded = useMemo(() => !raw && canFormat && shape === 'base64' ? base64Info(text) : null, [raw, canFormat, shape, text]);
   if (body.kind === 'empty') return <p className="hint">Sem conteúdo.</p>;
-  if (body.kind === 'unavailable') return <p className="hint">Conteúdo não disponível: o aparelho informou {sizeText(body.announced ?? 0)}, mas não entregou o conteúdo ao Runner (comum em arquivos que o próprio app serve).</p>;
-  if (body.kind === 'binary') return <p className="hint">{body.contentType ?? 'Conteúdo binário'} · {sizeText(body.size)} <button type="button" className="link" onClick={save}><Download size={14} aria-hidden="true" />Salvar arquivo</button></p>;
+  if (body.kind === 'unavailable') return <p className="hint">Conteúdo não disponível: o aparelho informou {bytesText(body.announced ?? 0)}, mas não entregou o conteúdo ao Runner (comum em arquivos que o próprio app serve).</p>;
+  if (body.kind === 'binary') return <p className="hint">{body.contentType ?? 'Conteúdo binário'} · {bytesText(body.size)} <button type="button" className="link" onClick={save}><Download size={14} aria-hidden="true" />Salvar arquivo</button></p>;
   const copyText = () => raw || !canFormat ? text : (shape === 'json' && !tree ? text : formattedText(text, shape) ?? text);
   return <>
     <div className="request-meta">
-      <span>{body.contentType ?? 'texto'} · {sizeText(body.size)}{canFormat && ` · ${shapeNames[shape]}`}</span>
+      <span>{body.contentType ?? 'texto'} · {bytesText(body.size)}{canFormat && ` · ${shapeNames[shape]}`}</span>
       {canFormat && <fieldset className="segmented"><legend className="sr-only">Formato do conteúdo</legend>
         <button type="button" className="segment" aria-pressed={!raw} onClick={() => setRaw(false)}>Formatado</button>
         <button type="button" className="segment" aria-pressed={raw} onClick={() => setRaw(true)}>Original</button>
@@ -91,7 +91,7 @@ export function BodyView({ body, label, save, onFail }: { body: Body; label: str
     {tree ? <JsonTree node={tree} />
       : table ? <PairsTable rows={table} onFail={onFail} />
       : decoded ? <>
-        <p className="hint">Base64 · {sizeText(decoded.bytes)} decodificado{decoded.decoded === null && ': não é texto. Use Original para ver o valor.'}</p>
+        <p className="hint">Base64 · {bytesText(decoded.bytes)} decodificado{decoded.decoded === null && ': não é texto. Use Original para ver o valor.'}</p>
         {decoded.decoded !== null && <BodyText text={decoded.decoded} label={label} />}
       </>
       : <BodyText text={shown ?? text} label={label} />}
@@ -118,7 +118,7 @@ export function RequestDetail({ sessionId, id, host, onFail, onLoad }: { session
   if (detail === undefined) return <p className="hint">Carregando…</p>;
   if (detail === null) return <p className="hint">Os detalhes desta requisição não estão mais disponíveis.</p>;
   const status = detail.failed ? 'falhou' : String(detail.status ?? 'sem resposta');
-  const size = sizeText(detail.response.kind === 'unavailable' ? detail.response.announced ?? 0 : detail.response.size);
+  const size = bytesText(detail.response.kind === 'unavailable' ? detail.response.announced ?? 0 : detail.response.size);
   const outcome = detail.failed ? `Falhou${detail.errorText ? `: ${detail.errorText}` : ''}` : detail.status === undefined ? 'Sem resposta' : statusLabel(detail.status);
   const params = queryOf(detail.url);
   return <div className="request-detail" data-testid="request-detail">

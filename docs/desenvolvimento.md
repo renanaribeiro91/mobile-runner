@@ -17,7 +17,7 @@ Rode a verificação que a mudança alcança, não a suíte inteira a cada ediç
 
 | Você mudou | Rode |
 | --- | --- |
-| `ui/src/` | `npx biome check .`, `npm run typecheck`, `npm run test:ui`; imagens da tela de sessão e custo dos logs: `npm run build && node tests/ui/capture-sessao.mjs [shots\|perf\|lista\|tamanho]`; aba Agentes e processos iniciados: `node tests/ui/capture-agentes.mjs` |
+| `ui/src/` | `npx biome check .`, `npm run typecheck`, `npm run test:ui`; toda tela em escuro, claro e janela pequena: `npm run screens -- <pasta> [cena]`, que aponta o que saiu cortado, espremido ou fora da janela (a liberação roda isso e página nova sem cena reprova), e olhe as fotos do que mudou; imagens da tela de sessão e custo dos logs: `npm run build && node tests/ui/capture-sessao.mjs [shots\|perf\|lista\|tamanho]`; aba Agentes e processos iniciados: `node tests/ui/capture-agentes.mjs` |
 | `domain/` de um assunto | `npm test` |
 | `application/` ou `infrastructure/` de um assunto, ou `src/shared/` | `npm test`, `npm run test:integration` |
 | `electron/` (canais, preload, schemas) | `npm test`, `npm run test:integration`, `npm run test:ui` |

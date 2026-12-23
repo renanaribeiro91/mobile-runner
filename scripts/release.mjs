@@ -42,7 +42,7 @@ async function main(argv) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const dryRun = argv.includes('--dry-run');
   const kind = argv.includes('--major') ? 'major' : argv.includes('--minor') ? 'minor' : 'patch';
-  const gates = argv.includes('--skip-tests') ? ['typecheck', 'build'] : ['typecheck', 'test', 'build'];
+  const gates = argv.includes('--skip-tests') ? ['typecheck', 'screens'] : ['typecheck', 'test', 'screens'];
   const git = (...args) => execFileSync(gitBin, ['-C', root, ...args], { encoding: 'utf8', shell: false, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const stop = message => { console.error(`\nNada foi publicado: ${message}`); process.exit(1); };
   const say = message => console.log(`==> ${message}`);
@@ -71,6 +71,7 @@ async function main(argv) {
   const checked = releaseNotes('0.0.0', notesText);
   if (checked.problems.length) stop(`${NOTES_FILE}: ${checked.problems.join('; ')}.`);
 
+  // `screens` builds, photographs every screen and refuses the release when one has something cut, squeezed or out of the window.
   for (const script of gates) {
     say(`npm run ${script}`);
     const result = spawnSync(npmBin, ['run', script], { cwd: root, stdio: 'inherit', shell: false });

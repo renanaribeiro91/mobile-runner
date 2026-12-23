@@ -4,7 +4,7 @@ Inventário do que a pessoa vê em cada tela, conferido em `ui/src` e nas captur
 
 ## 1. Casca do app
 
-- Barra lateral, nesta ordem: **Nova sessão**, **Sessões**, **Projetos**, **Agentes**, **Ajustes**, **Ajuda**. O item Ajustes leva um contador de itens bloqueantes.
+- Barra lateral, nesta ordem: **Nova sessão**, **Sessões**, **Espelhamento**, **Projetos**, **Agentes**, **Ajustes**, **Ajuda**. O item Ajustes leva um contador de itens bloqueantes.
 - Rodapé da barra: três botões de ícone para o tema (**Tema escuro**, **Tema claro**, **Tema automático (segue o sistema)**) e "Versão N".
 - Cada página tem um título (h1) e uma frase de descrição. Link "Ir para o conteúdo" no início.
 - **Banner de atualização** no topo da área principal: "Nova versão X disponível." com **Atualizar**; "Pare as sessões em andamento para atualizar." quando há sessão; "Atualizando… o Runner vai reiniciar."; depois "Atualizado para a versão X." Em falha, **Tentar de novo**. **Fechar aviso** dispensa.
@@ -41,6 +41,14 @@ Descrição: "Acompanhe execuções, abra resultados e consulte os logs de cada 
 
 - Android: **Tela do aparelho** com **Ao vivo**, toque, arraste e teclado; **Voltar**, **Início**, **Apps recentes**; **Capturar a tela** e **Gravar a tela** (que vira **Parar gravação**); **Desligar emulador**; **Reconectar** quando a transmissão termina; **Sem vídeo** quando o computador não grava.
 - iPhone e Simulator: **Ver aqui** (Simulator) ou **Ver o iPhone aqui**; "Para interagir, use a janela do simulador."; mesmos botões de captura e gravação.
+
+## Espelhamento
+
+Descrição: "Veja a tela dos seus celulares aqui, lado a lado, para comparar, apresentar ou gravar."
+
+- Só celular de verdade, sem projeto nem sessão; até dois ao mesmo tempo.
+- Sem celular na tela: **Escolha um celular**, com um cartão por aparelho encontrado (nome inteiro, USB ou Wi-Fi, **Espelhar**, ou o que falta fazer nele); "Procurando celulares…" enquanto procura; os passos do Android e do iPhone quando não acha nenhum; **Procurar de novo** e **Como preparar o celular**.
+- Com celular: a tela na altura da janela, nome, estado e **Remover** em cima; **Colocar outro ao lado** no lugar vazio; **Trocar os lados** (com dois), **Capturar**, **Gravar** e **Apresentar** no topo.
 
 ## 4. Projetos
 

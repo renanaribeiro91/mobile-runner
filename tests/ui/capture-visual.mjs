@@ -1,14 +1,15 @@
 // Visual pass: every main screen and state, light and dark, wide and narrow, with the core stubbed.
-// Usage: node tests/ui/capture-visual.mjs <output folder> [scene filter]
-import { createRequire } from 'node:module';
+// Usage: npm run screens -- <output folder> [scene filter]; it prints each layout problem found and leaves with an error when there is one.
 import { mkdir } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import { electron } from './hidden-electron.mjs';
+import { layoutProblems } from './layout-health.mjs';
 import { createServer } from './renderer.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../..');
-const out = path.resolve(process.argv[2] ?? path.join(repo, 'tests/ui/evidence/visual'));
+const out = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), 'mobile-runner-telas'));
 const only = process.argv[3];
-const { _electron: electron } = createRequire(path.join(repo, 'package.json'))('@playwright/test');
 await mkdir(out, { recursive: true });
 
 const iso = minutes => new Date(Date.now() - minutes * 60000).toISOString();
@@ -60,7 +61,21 @@ const installs = [op('00000000-0000-4000-8000-000000000001', 'DONE', { installed
 const logsFor = id => Array.from({ length: 12 }, (_, i) => ({ sessionId: id, id: String(i).padStart(9, '0') + '-0', ts: iso(10 - i * 0.5), channel: ['runner', 'build', 'console', 'http'][i % 4], severity: i === 5 ? 'warn' : 'info', message: ['Copiando a versão do código', 'Build concluído em 34 s', 'Angular is running in development mode.', 'GET 200 http://10.0.2.2:14200/main.js'][i % 4] }));
 const metrics = { at: iso(0), collected: false, heapUsedBytes: 4194304, heapTotalBytes: 8388608, domNodes: 120, documents: 1, eventListeners: 3, layouts: 2, styleRecalcs: 4, layoutSeconds: 0.01, scriptSeconds: 0.02 };
 
+const phones = [
+  { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true },
+  { id: 'iphone', platform: 'ios', name: 'iPhone 15 Pro de Maria Aparecida', connection: 'wifi', ready: true },
+  { id: 'moto', platform: 'android', name: 'Moto G', connection: 'usb', ready: false, missing: 'Aceite a depuração USB na tela do celular.' },
+];
+const access = [
+  { id: 'computer', name: 'Neste Mac · macOS 26.1', items: [
+    { id: 'developer-tools', title: 'Ferramentas de desenvolvedor', purpose: 'Sem isso, o Mac pede sua senha toda vez que o Runner abre o controle do iPhone ou do Simulador.', where: 'No Mac', state: 'missing', action: 'Liberar' },
+    { id: 'screen-recording', title: 'Gravação de Tela', purpose: 'Sem equipe de assinatura, o Runner vê e toca no iPhone pelo Espelhamento do iPhone, que precisa desta permissão.', where: 'No Mac', state: 'ok' }] },
+  { id: 'iphone:U1', name: 'iPhone de Bia · iPhone', items: [{ id: 'iphone-trust', title: 'Confiar neste computador', purpose: 'Deixa o agente instalar o app neste iPhone e abri-lo.', where: 'No iPhone', state: 'ok' }] },
+  { id: 'android:S1', name: 'Pixel 8 · Android', items: [{ id: 'android-debugging', title: 'Depuração USB', purpose: 'Deixa o agente instalar o app neste aparelho, tocar e digitar nele.', where: 'No celular', state: 'ok' }] },
+];
+
 const base = {
+  phones, access, agents: [{ agent: 'claude', state: 'connected' }], copiloto: { available: true, state: 'installed' },
   catalog: [repository], refs, options, devices, usage, contract, prerequisites, sessions: [android, web], installs: [], logs: {},
   inspector: { 'inspector.storage': { origin: 'http://x', kind: 'local', databases: [], items: [{ key: 'chave', value: 'valor' }] }, 'inspector.performance': metrics, 'inspector.store': { fail: 'INSPECTOR_UNAVAILABLE', reason: 'Este app foi instalado sem Live Reload.' } },
   update: { current: '0.1.21', latest: '0.1.21', notes: '', available: false, previous: null },
@@ -68,13 +83,22 @@ const base = {
   check: { platform: 'android', kind: 'apk', appId: 'br.com.exemplo.app', name: 'app.apk', problem: null },
 };
 
-const install = state => state;
 function stubInit(initial) {
   let saved = null; try { saved = sessionStorage.getItem('__s'); } catch {}
   window.__s = saved ? JSON.parse(saved) : initial;
   window.__listeners = new Set();
   window.__calls = [];
   window.__send = (event, payload) => { for (const listener of window.__listeners) listener({ event, payload }); };
+  window.__picture = async deviceId => {
+    const [width, height] = deviceId === 'galaxy' ? [540, 1170] : [590, 1278];
+    const canvas = new OffscreenCanvas(width, height), draw = canvas.getContext('2d');
+    draw.fillStyle = '#f4f6fa'; draw.fillRect(0, 0, width, height); draw.fillStyle = '#17324d'; draw.fillRect(0, 0, width, 150);
+    draw.fillStyle = '#fff'; draw.font = '600 40px sans-serif'; draw.fillText('Minha loja', 36, 104);
+    for (let i = 0; i < 5; i++) { draw.fillStyle = '#fff'; draw.fillRect(30, 190 + i * 180, width - 60, 150); draw.fillStyle = '#5b6b7c'; draw.fillRect(60, 235 + i * 180, width - 240, 22); draw.fillRect(60, 280 + i * 180, 160, 18); }
+    const data = await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer();
+    window.__send('device.screen', { deviceId, kind: 'meta', width, height, interactive: false });
+    window.__send('device.screen', { deviceId, kind: 'image', data: new Uint8Array(data) });
+  };
   window.runner = {
     pathOf: () => '/Users/pessoa/Downloads/app.apk',
     on: listener => { window.__listeners.add(listener); return () => window.__listeners.delete(listener); },
@@ -99,11 +123,16 @@ function stubInit(initial) {
         case 'settings.get': return {};
         case 'update.check': return s.update;
         case 'contract.read': return { repositoryId: 'loja', file: '.mobile-runner.json', version: { mode: 'local', branch: 'feat/login', sha: 'a' }, folderBranch: 'feat/login', editable: true, scripts: ['start', 'build:android'], present: true, contract: s.contract, platforms: ['web', 'android'] };
-        case 'agents.status': return { clients: [], connected: false };
+        case 'agents.status': return { agents: s.agents };
+        case 'agents.activity': return { active: false, sessions: [] };
+        case 'agents.access': return { groups: s.access };
+        case 'copiloto.status': return s.copiloto;
+        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones };
+        case 'secrets.status': return { keys: ['API_URL'] };
         case 'device.capabilities': return { available: true, actions: [] };
         case 'devices.watch': case 'inspector.close': return { closed: true };
         case 'inspector.open': return { url: 'http://127.0.0.1:9/devtools/?t=1', via: 'web' };
-        case 'device.stream': return {};
+        case 'device.stream': if (payload.action === 'start') setTimeout(() => window.__picture(payload.deviceId), 80); return { streaming: payload.action === 'start' };
         default:
           if (channel.startsWith('inspector.')) { const answer = s.inspector[channel]; if (answer?.fail) throw new Error(JSON.stringify({ code: answer.fail, prerequisites: [], reason: answer.reason })); return answer ?? {}; }
           return [];
@@ -116,6 +145,7 @@ const server = await createServer();
 await server.listen();
 const app = await electron.launch({ args: [path.join(repo, 'tests/ui/blank-window-main.cjs')] });
 const page = await app.firstWindow();
+page.setDefaultTimeout(4000);
 page.on('pageerror', error => console.error('PAGEERROR', error.message));
 page.on('console', message => { if (message.type() === 'error') console.error('CONSOLE', message.text().slice(0, 200)); });
 await page.addInitScript(stubInit, base);
@@ -126,33 +156,34 @@ const nav = name => page.getByRole('navigation', { name: 'Navegação principal'
 const set = patch => page.evaluate(patch => { Object.assign(window.__s, patch); sessionStorage.setItem('__s', JSON.stringify(window.__s)); }, patch);
 const seed = async patch => { await set(patch); await page.reload(); await page.waitForTimeout(300); };
 const reset = () => page.evaluate(() => { sessionStorage.removeItem('__s'); });
-const widths = [[1280, 900], [400, 900]];
-const overflow = [];
+// The usual window, the smallest one Electron allows (electron/window-state.mjs) and that one with 200% zoom.
+const widths = [[1280, 800], [800, 560], [400, 560]];
+const problems = [];
 async function shoot(name) {
   for (const [theme, label] of [['dark', 'Tema escuro'], ['light', 'Tema claro']]) {
     await page.getByRole('group', { name: 'Tema' }).getByRole('button', { name: label }).click();
-    for (const [width, height] of widths) {
+    for (const [width, height] of theme === 'dark' ? widths : widths.slice(0, 1)) {
       await page.setViewportSize({ width, height });
       await page.mouse.move(2, 2);
       await page.waitForTimeout(250);
-      const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (extra > 1) overflow.push(`${name} ${theme} ${width}: ${extra}px`);
+      for (const problem of await page.evaluate(layoutProblems)) problems.push(`${name} ${theme} ${width}: ${problem}`);
       await page.screenshot({ path: path.join(out, `${name}-${theme}-${width}.png`), fullPage: true, animations: 'disabled' });
     }
   }
 }
 const scenes = [];
+let failures = 0;
 const scene = (name, run) => scenes.push([name, run]);
 const text = name => page.getByText(name).first();
 
-scene('nova-branch', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Branch' }).check(); await page.waitForTimeout(300); });
-scene('nova-checkout', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Live Reload' }).check(); await s.getByRole('radio', { name: 'Android' }).check(); await page.waitForTimeout(300); });
-scene('nova-aparelho-ver-tela', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Branch' }).check(); await s.getByLabel('Aparelho', { exact: true }).first().selectOption({ index: 1 }); await page.waitForTimeout(300); });
-scene('nova-aparelho-sem-ver-tela', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Branch' }).check(); const select = s.getByLabel('Aparelho', { exact: true }).first(); const labels = await select.locator('option').allTextContents(); await select.selectOption({ label: labels.find(l => l.startsWith('Galaxy')) }); await page.waitForTimeout(300); });
-scene('nova-indisponivel', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByLabel('Ambiente', { exact: true }).selectOption('hml').catch(() => {}); await page.waitForTimeout(300); });
-scene('nova-instalar-arquivo', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: /Arquivo/ }).check().catch(() => {}); await page.waitForTimeout(300); });
-scene('nova-instalar-arquivo-escolhido', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: /Arquivo/ }).check().catch(() => {}); await s.getByRole('button', { name: /Escolher/ }).first().click().catch(() => {}); await page.waitForTimeout(500); });
-scene('nova-instalando', async () => { await seed({ installs }); await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Branch' }).check(); await page.waitForTimeout(400); });
+scene('nova-branch', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Testar uma branch' }).check(); await page.waitForTimeout(300); });
+scene('nova-desenvolver', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Desenvolver' }).check(); await s.getByRole('radio', { name: 'Android' }).check(); await page.waitForTimeout(300); });
+scene('nova-aparelho-ver-tela', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Testar uma branch' }).check(); await s.getByLabel('Aparelho', { exact: true }).first().selectOption({ index: 1 }); await page.waitForTimeout(300); });
+scene('nova-aparelho-sem-ver-tela', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Testar uma branch' }).check(); const select = s.getByLabel('Aparelho', { exact: true }).first(); const labels = await select.locator('option').allTextContents(); await select.selectOption({ label: labels.find(l => l.startsWith('Galaxy')) }); await page.waitForTimeout(300); });
+scene('nova-indisponivel', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByLabel('Ambiente', { exact: true }).selectOption('hml'); await page.waitForTimeout(300); });
+scene('nova-instalar-arquivo', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Instalar o app' }).check(); await s.getByRole('radio', { name: /[Aa]rquivo/ }).check(); await page.waitForTimeout(300); });
+scene('nova-instalar-arquivo-escolhido', async () => { await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Instalar o app' }).check(); await s.getByRole('radio', { name: /[Aa]rquivo/ }).check(); await s.getByRole('button', { name: /Escolher/ }).first().click(); await page.waitForTimeout(500); });
+scene('nova-instalando', async () => { await seed({ installs }); await nav('Nova sessão'); const s = page.getByRole('region', { name: 'Nova sessão' }); await s.getByRole('radio', { name: 'Android' }).check(); await s.getByRole('radio', { name: 'Testar uma branch' }).check(); await page.waitForTimeout(400); });
 
 scene('sessoes-lista', async () => { await set({ sessions: [android, web], logs: { [android.id]: logsFor(android.id), [web.id]: logsFor(web.id) } }); await nav('Sessões'); await page.waitForTimeout(600); });
 scene('sessoes-so-instalacoes', async () => { await seed({ sessions: [], installs }); await nav('Sessões'); await page.waitForTimeout(600); });
@@ -167,8 +198,8 @@ for (const tab of ['Elementos', 'Armazenamento', 'Desempenho', 'Store']) {
         falhou: { 'inspector.storage': { fail: 'INSPECTOR_FAILED', reason: 'A página não respondeu.' }, 'inspector.performance': { fail: 'INSPECTOR_FAILED', reason: 'A página não respondeu.' }, 'inspector.store': { fail: 'INSPECTOR_FAILED', reason: 'A página não respondeu.' } } }[state];
       await set({ sessions: [web], inspector: answers, logs: { [web.id]: logsFor(web.id) } });
       await nav('Sessões');
-      await page.getByTestId('inspect').click().catch(() => {});
-      await page.getByRole('tab', { name: tab }).click().catch(() => {});
+      if (tab !== 'Desempenho') await page.getByRole('tab', { name: 'Inspetor' }).click();
+      await page.getByRole('tab', { name: tab, exact: true }).click();
       await page.waitForTimeout(900);
     });
   }
@@ -178,6 +209,13 @@ scene('liberar-espaco', async () => { await nav('Ajustes'); await page.locator('
 scene('ajustes', async () => { await nav('Ajustes'); await page.waitForTimeout(600); });
 scene('projetos', async () => { await nav('Projetos'); await page.waitForTimeout(600); });
 for (const tab of ['Visão geral', 'Configuração', 'Variáveis']) scene(`projeto-${tab.toLowerCase().replace(/ /g, '-')}`, async () => { await nav('Projetos'); await page.getByRole('button', { name: 'Abrir loja-app' }).click(); await page.getByRole('tab', { name: tab }).click({ timeout: 5000 }); await page.waitForTimeout(600); });
+const mirror = async (...names) => { await nav('Espelhamento'); for (const name of names) await page.getByRole('button', { name: `Espelhar ${name}` }).click(); await page.waitForTimeout(700); };
+scene('espelhamento', () => mirror());
+scene('espelhamento-procurando', async () => { await set({ phones: 'procurando' }); await mirror(); });
+scene('espelhamento-sem-celular', async () => { await set({ phones: [] }); await mirror(); });
+scene('espelhamento-um', () => mirror('Galaxy S23'));
+scene('espelhamento-dois', () => mirror('Galaxy S23', 'iPhone 15 Pro de Maria Aparecida'));
+scene('agentes-primeira-vez', async () => { await set({ agents: [{ agent: 'claude', state: 'not-connected' }], copiloto: { available: true, state: 'not-installed' }, access: [access[0]] }); await nav('Agentes'); await page.waitForTimeout(600); });
 scene('agentes', async () => { await nav('Agentes'); await page.waitForTimeout(600); });
 scene('ajuda', async () => { await nav('Ajuda'); await page.waitForTimeout(800); });
 scene('atualizacao-disponivel', async () => { await set({ update: { current: '0.1.21', latest: '0.1.22', notes: 'Correções na instalação e nos logs.', available: true, previous: null } }); await page.reload(); await page.waitForTimeout(800); await nav('Nova sessão'); });
@@ -185,9 +223,11 @@ scene('atualizacao-erro', async () => { await set({ update: { current: '0.1.21',
 
 for (const [name, run] of scenes) {
   if (only && !name.includes(only)) continue;
-  try { await reset(); await page.reload(); await page.waitForTimeout(300); await run(); await shoot(name); console.log('ok', name); if (process.env.PROBE) console.log(JSON.stringify(await page.evaluate(process.env.PROBE))); }
-  catch (error) { { console.error('FALHOU', name, String(error.message).split('\n')[0]); await page.screenshot({ path: path.join(out, `erro-${name}.png`) }); } }
+  try { await reset(); await page.reload(); await page.waitForTimeout(300); await run(); await shoot(name); console.log('ok', name, `${Math.round(performance.now() / 1000)}s`); if (process.env.PROBE) console.log(JSON.stringify(await page.evaluate(process.env.PROBE))); }
+  catch (error) { failures++; { console.error('FALHOU', name, String(error.message).split('\n')[0]); await page.screenshot({ path: path.join(out, `erro-${name}.png`) }); } }
 }
-console.log('OVERFLOW', JSON.stringify(overflow, null, 1));
+for (const problem of new Set(problems.map(item => item.replace(/ (dark|light) /, ' ')))) console.log('PROBLEMA', problem);
+console.log(`Fotos em ${out}`);
 await app.close();
 await server.close();
+if (problems.length || failures) process.exitCode = 1;

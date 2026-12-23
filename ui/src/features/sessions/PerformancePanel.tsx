@@ -5,12 +5,13 @@ import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { SessionNotice } from './SessionNotice';
 import { useBackoffPoll } from './use-backoff-poll';
 import { useSlow } from './use-slow';
+import { bytesText } from '../bytes';
 
 type Metrics = { at: string; collected: boolean; canCollect?: boolean; loadSeconds?: number; firstPaintSeconds?: number; resources?: number; fps?: number; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
 const HISTORY = 30;
 // What the page's engine does not expose is a dash, the same one in every mode.
 const NONE = '—';
-const mb = (bytes?: number) => bytes === undefined ? NONE : `${(bytes / 1048576).toFixed(1)} MB`;
+const memory = (value?: number) => value === undefined ? NONE : bytesText(value);
 const ms = (seconds?: number) => seconds === undefined ? NONE : `${Math.round(seconds * 1000)} ms`;
 const count = (value?: number) => value === undefined ? NONE : value.toLocaleString('pt-BR');
 
@@ -30,7 +31,7 @@ export function PerformancePanel({ sessionId, live }: { sessionId: string; live:
   const slow = useSlow(!now && !problem);
   const peak = Math.max(1, ...curve);
   // Only what tells whether the page is healthy: memory, DOM size, listeners and the time spent so far in scripts and layout.
-  const rows: [string, string][] = now ? [['Memória em uso', mb(now.heapUsedBytes)], ['Nós do DOM', count(now.domNodes)], ['Listeners', count(now.eventListeners)],
+  const rows: [string, string][] = now ? [['Memória em uso', memory(now.heapUsedBytes)], ['Nós do DOM', count(now.domNodes)], ['Listeners', count(now.eventListeners)],
     ['Tempo em scripts, desde que a página abriu', ms(now.scriptSeconds)], ['Tempo em layout, desde que a página abriu', ms(now.layoutSeconds)],
     ['Carregamento da página', ms(now.loadSeconds)], ['Primeira pintura', ms(now.firstPaintSeconds)], ['Recursos carregados', count(now.resources)], ['Quadros por segundo', count(now.fps)]] : [];
   return <div className="perf-panel" data-testid="performance-panel">

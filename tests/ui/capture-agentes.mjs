@@ -1,6 +1,6 @@
 // The Agents tab "Acessos no Mac e nos aparelhos" against the real adb and devicectl of this computer: screenshots, and the processes the Runner starts while the tab is open vs closed.
 // Usage: node tests/ui/capture-agentes.mjs [outputDir] [seconds]   (needs `npm run build` first)
-import { createRequire } from 'node:module';
+import { electron } from './hidden-electron.mjs';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -9,7 +9,6 @@ import path from 'node:path';
 const repo = path.resolve(import.meta.dirname, '../..');
 const output = path.resolve(process.argv[2] ?? path.join(repo, '.godmode/runs/sessao'));
 const seconds = Number(process.argv[3] ?? 40);
-const { _electron: electron } = createRequire(path.join(repo, 'package.json'))('@playwright/test');
 const fakeCore = 'process.parentPort.on("message", ({ data: { id, channel } }) => process.parentPort.postMessage({ id, ok: true, result: channel === "catalog.list" ? [] : channel === "session.list" ? [] : {} }));';
 const processes = () => new Promise(resolve => execFile('/bin/ps', ['-A', '-o', 'pid=,ppid=,command='], { maxBuffer: 16 * 1024 * 1024 }, (_error, stdout) =>
   resolve(String(stdout).split('\n').map(line => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line)).filter(Boolean).map(([, pid, ppid, command]) => ({ pid: Number(pid), ppid: Number(ppid), command })))));

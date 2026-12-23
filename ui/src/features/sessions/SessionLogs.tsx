@@ -16,7 +16,8 @@ import { hostIsWindows } from '../platform-labels';
 import { watchLogs } from './watch-logs';
 import { SavedNotice, saveFile, useSaved } from '../saved-file';
 import { StackTrace, ValueTree, argsAsJson, detailAsText, textArgs } from './ValueTree';
-import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, bytes, channels, chipCounts, bridgeLine, quietChannels, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
+import { type Facet, type Item, type Line, type LogEvent, type Step, buildItems, channels, chipCounts, bridgeLine, quietChannels, deriveSteps, facetLabels, facetValue, groupLines, httpParts, isTiming, levelOf, levels, occurrences, passesFilter, plain, preview, severities, seconds, statusTone, time } from './log-model';
+import { bytesText } from '../bytes';
 
 /** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
 const QUICK_READ = 100;
@@ -110,7 +111,7 @@ function Cells({ log, needle, net, count = log.count ?? 1 }: { log: LogEvent; ne
       <span className="log-message"><span className="log-text"><Highlight text={http.path} needle={needle} /><span className="log-query"><Highlight text={http.query} needle={needle} /></span></span>{log.detail?.host && <span className="log-host">{log.detail.host}</span>}{log.detail?.viaServiceWorker && <span className="log-host">via service worker</span>}</span>
       <span className="log-num log-status" data-tone={statusTone(http.status)}>{http.status}</span>
       <span className="log-num col-ms">{http.ms}</span>
-      <span className="log-num col-size">{log.detail?.size !== undefined && bytes(log.detail.size)}</span>
+      <span className="log-num col-size">{log.detail?.size !== undefined && bytesText(log.detail.size)}</span>
     </> : <>
       {net && <span className="col-method" />}
       <span className={net ? 'log-message log-wide' : 'log-message'}><span className="log-text"><Highlight text={text.first} needle={needle} /></span>{text.more > 0 && <span className="log-more">+{text.more} {text.more === 1 ? 'linha' : 'linhas'}</span>}{log.detail?.serviceWorker && <span className="log-host">service worker</span>}

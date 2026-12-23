@@ -181,8 +181,4 @@ export const statusLabel = (status: number) => statusTexts[status] ? `${status} 
 export const statusTone = (status: string) => /^\d/.test(status) ? `${status[0]}xx` : status === 'falhou' ? 'fail' : 'none';
 
 export const time = clock;
-export const bytes = (value: number) => {
-  const shown = (amount: number) => (amount < 10 ? amount.toFixed(1) : String(Math.round(amount))).replace('.', ',');
-  return value < 1024 ? `${value} B` : value < 1048576 ? `${shown(value / 1024)} KB` : `${shown(value / 1048576)} MB`;
-};
 export const seconds = (value: number) => `${value < 10 ? value.toFixed(1).replace('.', ',') : Math.round(value)} s`;

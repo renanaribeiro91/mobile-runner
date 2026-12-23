@@ -18,6 +18,7 @@
     "start": "electron .",
     "dist": "npm run build && electron-builder --publish never",
     "test:integration": "node scripts/run-tests.mjs --serial tests/contracts tests/integration",
+    "screens": "npm run build && node tests/ui/capture-visual.mjs",
     "test:ui": "npm run build && playwright test tests/ui",
     "typecheck": "tsc -p ui/tsconfig.json --noEmit && tsc -p tsconfig.core.json",
     "lint": "biome lint --diagnostic-level=error --max-diagnostics=50",

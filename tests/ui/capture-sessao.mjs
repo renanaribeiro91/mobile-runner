@@ -1,6 +1,6 @@
 // Screenshots of the open Session screen (physical iPhone with Live Reload, and browser) in light and dark, plus the log stream cost.
 // Usage: node tests/ui/capture-sessao.mjs [shots|perf] [outputDir]   (needs `npm run build` first)
-import { createRequire } from 'node:module';
+import { electron } from './hidden-electron.mjs';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
 import os from 'node:os';
@@ -9,7 +9,6 @@ import path from 'node:path';
 const repo = path.resolve(import.meta.dirname, '../..');
 const mode = process.argv[2] ?? 'shots';
 const output = path.resolve(process.argv[3] ?? path.join(repo, '.godmode/runs/sessao'));
-const { _electron: electron } = createRequire(path.join(repo, 'package.json'))('@playwright/test');
 const WIDTH = 270, HEIGHT = 585;
 
 function phonePng() {

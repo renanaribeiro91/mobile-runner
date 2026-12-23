@@ -4,7 +4,7 @@
 .mirror-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-h); }
 .mirror-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .mirror-actions .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec-dot); }
-.mirror-stage { --pad: var(--space-6); --gap: var(--space-10); --name-h: 54px; container-type: size; display: flex; flex: 1; min-height: 0; align-items: stretch; justify-content: center; gap: var(--gap); padding: var(--pad); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg);
+.mirror-stage { --pad: var(--space-6); --gap: var(--space-10); --name-h: 64px; container-type: size; display: flex; flex: 1; min-height: 0; align-items: stretch; justify-content: center; gap: var(--gap); padding: var(--pad); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: radial-gradient(ellipse 60% 70% at 50% 45%, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface)); }
 
 /* A place is as wide as its phone, standing or lying down, so two stand close together and as tall as the window lets them. */
@@ -17,7 +17,7 @@
 .mirror-name { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: 0 var(--space-2) var(--space-3); }
 .mirror-name > svg { flex: none; color: var(--muted); }
 .mirror-name > div { display: grid; min-width: 0; line-height: 1.35; }
-.mirror-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mirror-name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2; }
 .mirror-name span { display: flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-sm); white-space: nowrap; }
 .mirror-name span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .mirror-name span[data-tone="ok"] { color: var(--ok); }
@@ -51,5 +51,8 @@
 .mirror[data-presenting] .mirror-name { justify-content: center; }
 .mirror-leave { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 41; opacity: .7; }
 .mirror-leave:is(:hover, :focus-visible) { opacity: 1; }
-@media (max-width: 960px) { .mirror-ghost { display: none; } .mirror-stage { --gap: var(--space-5); --pad: var(--space-4); } }
+@media (max-width: 960px) { .mirror-ghost { display: none; } .mirror-stage { --gap: var(--space-5); --pad: var(--space-4); }
+  .mirror-add[data-beside] { padding: var(--space-4); }
+  .mirror-add[data-beside] button:has(b) { flex-wrap: wrap; }
+  .mirror-add[data-beside] b { flex: 1 0 100%; text-align: center; } }
 @media (max-width: 760px) { .mirror { height: auto; } .mirror-stage { container-type: inline-size; flex-direction: column; align-items: center; } .mirror-slot { width: min(100%, 340px); height: 620px; } .mirror-add[data-beside] { flex: none; margin-top: 0; width: 100%; } }
