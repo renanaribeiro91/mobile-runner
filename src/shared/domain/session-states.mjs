@@ -20,7 +20,7 @@ export const holdsCleaning = (/** @type {{ state?: string, reason?: string, owns
 
 /** One main state per session: label and color tone. */
 export const mainStatus = Object.freeze({
-  CREATED: ['Iniciando', 'warn'], STAGING: ['Iniciando', 'warn'], STARTING: ['Iniciando', 'warn'], CHECKING: ['Verificando', 'warn'],
+  CREATED: ['Iniciando', 'warn'], READY: ['Iniciando', 'warn'], STAGING: ['Iniciando', 'warn'], STARTING: ['Iniciando', 'warn'], CHECKING: ['Verificando', 'warn'],
   RUNNING: ['Em execução', 'ok'], APP_READY: ['Em execução', 'ok'], STOPPING: ['Parando', 'warn'], STOP_FAILED: ['Não parou', 'danger'], STOPPED: ['Parada', undefined],
   SUCCEEDED: ['Concluída', 'ok'], FAILED: ['Falhou', 'danger'], BLOCKED: ['Bloqueada', 'danger'], NOT_RUN: ['Não executada', undefined],
 });

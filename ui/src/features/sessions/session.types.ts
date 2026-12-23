@@ -1,0 +1,42 @@
+export type Session = {
+  id: string;
+  state: string;
+  repositoryId?: string;
+  stage?: string;
+  stageName?: string;
+  platform?: string;
+  variant?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  reason?: string;
+  reasonDetail?: string;
+  commitSha?: string;
+  appVersion?: string;
+  sourceMode?: 'local' | 'ref';
+  ref?: string;
+  commit?: { branch?: string; author?: string; message?: string };
+  readiness?: string;
+  appReady?: string;
+  appInspector?: string;
+  appStatus?: string;
+  appWarnings?: number;
+  port?: number;
+  serverUrl?: string;
+  remoteUrl?: string;
+  device?: string;
+  deviceOs?: string;
+  deviceProfile?: string;
+  liveReload?: { state: 'CONFIGURED' | 'ACTIVE' | 'UNAVAILABLE' | 'FAILED'; code?: string; action?: 'restart' };
+  deviceRequests?: number;
+  deviceLastRequestAt?: number;
+  screen?: 'interactive';
+  emulator?: boolean;
+  simulator?: boolean;
+  artifact?: { name: string; kind: string; sha256: string; bytes: number; appId: string | null; signature: string };
+  links?: { repositoryId: string; sessionId: string; startedHere: boolean; state: string; source?: 'local' | 'published'; fallbackReason?: 'stopped' | 'stopped-by-you' | 'failed'; sourceMode?: string; ref?: string }[];
+  usedBy?: { id: string; repositoryId: string }[];
+  unused?: boolean;
+};
+
+/** Where the app gets a linked project from. */
+export type LinkSource = 'local' | 'published';
