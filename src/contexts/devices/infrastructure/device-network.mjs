@@ -1,5 +1,6 @@
 // @ts-check
 import net from 'node:net';
+import os from 'node:os';
 import { lookup } from 'node:dns/promises';
 import { lanInterface } from '../../device-route/infrastructure/endpoint-resolver.mjs';
 
@@ -8,6 +9,17 @@ const NO_ROUTE = new Set(['EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND', 'EAI_AGAIN
 const ipv4 = (/** @type {string} */ address) => address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
 /** @param {string} address @param {{ address: string, netmask: string }} lan */
 const sameNetwork = (address, lan) => { const mask = ipv4(lan.netmask); return (ipv4(address) & mask) === (ipv4(lan.address) & mask); };
+
+/**
+ * The Mac's address a connection to the phone leaves from: the LAN one for an IPv4 there, the Mac's end of the tunnel for the phone's address in it. With a VPN on, macOS
+ * keeps the routes of both to their own interface, and a connection that does not say where it leaves from finds no route (proved on a real iPhone under GlobalProtect).
+ * @param {string} address @param {{ address: string, netmask: string } | null} lan @param {ReturnType<typeof os.networkInterfaces>} interfaces
+ */
+function sourceFor(address, lan, interfaces) {
+  if (net.isIPv4(address)) return lan && sameNetwork(address, lan) ? lan.address : undefined;
+  const prefix = /^(f[cd][0-9a-f:]*?)::/i.exec(address)?.[1];
+  return prefix ? Object.values(interfaces).flat().find(item => item?.family === 'IPv6' && item.address.startsWith(`${prefix}::`))?.address : undefined;
+}
 
 /**
  * The Bonjour name a Wi-Fi iPhone answers to on the local network (`<name>.local`), read from the `hostname` CoreDevice lists for it
@@ -56,19 +68,18 @@ function tcp(host, port, timeoutMs, localAddress) {
 
 /**
  * A plain TCP stream to a port of an iPhone that is only on the same Wi-Fi as this Mac (no cable, so no usbmuxd), at the address its Bonjour name gives.
- * An IPv4 connection to an address on the Mac's LAN leaves from the Mac's address there: macOS then sends it out of the Wi-Fi/Ethernet interface even when a VPN captures the LAN
- * in its routes (unpinned, it would go into the tunnel and never reach the phone). The error says whether the phone cannot be found on this network
+ * Each connection leaves from the Mac's address on the phone's own network (`sourceFor`), so a VPN does not take it. The error says whether the phone cannot be found on this network
  * at all (`DEVICE_NOT_CONNECTED`) or something answers badly there (`DEVICE_CONNECT_FAILED`: nothing listens yet, or the phone is asleep and drops packets).
  * `extra` lists addresses the phone itself was seen at (the Live Reload route's peers), tried first.
- * @param {{ hostname?: string, port: number, timeoutMs?: number, resolve?: typeof lookup, connect?: typeof tcp, local?: () => { address: string, netmask: string } | null, extra?: () => string[] }} options
+ * @param {{ hostname?: string, port: number, timeoutMs?: number, resolve?: typeof lookup, connect?: typeof tcp, local?: () => { address: string, netmask: string } | null, extra?: () => string[], interfaces?: typeof os.networkInterfaces }} options
  */
-export async function openNetworkPort({ hostname, port, timeoutMs = 2000, resolve = lookup, connect = tcp, local = lanInterface, extra = () => [] }) {
+export async function openNetworkPort({ hostname, port, timeoutMs = 2000, resolve = lookup, connect = tcp, local = lanInterface, extra = () => [], interfaces = os.networkInterfaces }) {
   const seen = extra().map(address => address.replace(/^::ffff:/i, '')).filter(address => !/^(127\.|::1$|fe80)/i.test(address));
   const source = local();
   let reached = false;
   const reach = async (/** @type {string[]} */ found) => {
     for (const address of found) {
-      try { return await connect(address, port, timeoutMs, source && net.isIPv4(address) && sameNetwork(address, source) ? source.address : undefined); } catch (error) { reached ||= !NO_ROUTE.has(/** @type {any} */ (error)?.code); }
+      try { return await connect(address, port, timeoutMs, sourceFor(address, source, interfaces())); } catch (error) { reached ||= !NO_ROUTE.has(/** @type {any} */ (error)?.code); }
     }
   };
   const named = hostname ? await addressesOf(hostname, resolve) : [];

@@ -45,6 +45,15 @@ test('VPN que captura a rede local: o IPv4 do iPhone é tentado primeiro, saindo
   assert.deepEqual(tried, [['192.168.0.101', '192.168.0.103']]);
 });
 
+test('VPN ligada: a conexão ao endereço do túnel do iPhone sai da ponta do túnel no Mac, a única com rota até ele (provado num iPhone real)', async () => {
+  const tried = [];
+  const connect = async (address, port, timeoutMs, localAddress) => { tried.push([address, localAddress]); return { via: address }; };
+  const interfaces = () => ({ en0: [{ family: 'IPv6', address: 'fdaa:1:2::5' }], utun4: undefined, utun5: [{ family: 'IPv6', address: 'fe80::1' }, { family: 'IPv6', address: 'fd12:3456:789a::2' }] });
+  await openNetworkPort({ port: 8100, extra: () => ['fd12:3456:789a::1'], connect, local: () => LAN, interfaces });
+  await openNetworkPort({ port: 8100, extra: () => ['fdbb:9:9::1'], connect, local: () => LAN, interfaces });
+  assert.deepEqual(tried, [['fd12:3456:789a::1', 'fd12:3456:789a::2'], ['fdbb:9:9::1', undefined]]);
+});
+
 test('IPv6 e loopback nunca saem presos ao IPv4 local; sem rede local, nada é preso', async () => {
   const tried = [];
   const connect = async (address, port, timeoutMs, localAddress) => { tried.push([address, localAddress]); throw Object.assign(new Error(), { code: 'ECONNREFUSED' }); };

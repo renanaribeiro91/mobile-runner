@@ -1,9 +1,8 @@
 import { createIosReverse } from '../../contexts/device-route/infrastructure/ios-reverse.mjs';
 import { terminateApp } from '../../contexts/devices/infrastructure/app-launch.mjs';
 import { recordAutomation } from '../../contexts/devices/infrastructure/device-evidence.mjs';
-import { openDeviceStream, openNetworkPort } from '../../contexts/devices/infrastructure/device-network.mjs';
 import { physicalHardware } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
-import { openDevicePort } from '../../contexts/devices/infrastructure/ios/ios-device-socket.mjs';
+import { createIphonePath } from '../../contexts/devices/infrastructure/ios/iphone-path.mjs';
 import { chooseTeam, signingTeams } from '../../contexts/devices/infrastructure/ios/signing-team.mjs';
 import { createPortForward } from '../../contexts/devices/infrastructure/ios/usbmux-forward.mjs';
 import { createWdaManager } from '../../contexts/devices/infrastructure/ios/wda-manager.mjs';
@@ -22,24 +21,12 @@ export function createIphoneAgent(core) {
   const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
   const physicalWda = (sessionId, device) => { core.mirror.phoneMirror.handOver(device); return remember(sessionId, device, physicalAgent(device, { onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) })); };
   /** The Runner's agent on a real iPhone: a session drives it, the mirror only looks through it. */
-  const physicalAgent = (device, { onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice, device: async () => {
+  const physicalAgent = (device, { aside = false, onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, aside, inUse: () => agentInUse(device), onNotice, device: async () => {
       const hardware = await physicalHardware(device);
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
-      // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
-      let tunnel = hardware.tunnel;
-      let renewing = false;
-      const renewTunnel = () => {
-        if (renewing) return;
-        renewing = true;
-        void physicalHardware(device).then(found => { tunnel = found.tunnel; }, () => {}).finally(() => { renewing = false; });
-      };
+      const { open } = createIphonePath({ hardware, read: () => physicalHardware(device), connect: core.window.lanBridge.connect, peers });
       return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
-        forward: (port, announced = () => []) => createPortForward({ open: () => stream(port, announced) }), stream };
-      function stream(port, announced = () => []) {
-        return openDeviceStream({ usb: () => openDevicePort({ udid: hardware.udid, port }),
-          network: () => openNetworkPort({ hostname: hardware.hostname, port, connect: core.window.lanBridge.connect, extra: () => [...(tunnel ? [tunnel] : []), ...announced(), ...peers()] })
-            .catch(error => { if (error?.message === 'DEVICE_NOT_CONNECTED') renewTunnel(); throw error; }) });
-      }
+        forward: (port, announced) => createPortForward({ open: () => open(port, announced) }), stream: open };
     }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => core.window.emit('device.evidence', {})).catch(() => {}); } });
   // The iPhone's agent of each session, whoever created it (the control or the app's route): the route's relay lives in it.
   const sessionWda = new Map();

@@ -61,21 +61,21 @@ export async function waitAgentReady({ run, client, device, launchTimeoutMs, now
     // Open on the phone but not reachable from this Mac: say so in seconds, not after the ceiling.
     if (device && listeningSince && now() - listeningSince >= UNREACHABLE_MS) {
       await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-      throw new RunnerError('WDA_UNAVAILABLE', { reason: await unreachableReason(announced, viaVpn) });
+      throw new RunnerError('WDA_UNAVAILABLE', { reason: await unreachableReason(announced, viaVpn), pending: true });
     }
-    // Not found by any path: a few seconds first, the time the CoreDevice tunnel takes to come back after a network change.
+    // Neither this Mac nor any path sees the phone (iphone-path.mjs), for a few seconds: a network change makes it vanish for a moment.
     const unreachable = failure?.()?.message;
     missingSince = unreachable === 'DEVICE_NOT_CONNECTED' ? missingSince || now() : 0;
     if (missingSince && now() - missingSince >= MISSING_MS) {
       await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-      throw new RunnerError('IOS_DEVICE_USB_REQUIRED');
+      throw new RunnerError('IOS_DEVICE_USB_REQUIRED', { reason: 'este iPhone não aparece no cabo nem no Wi-Fi do Mac; deixe-o desbloqueado, e o Runner continua tentando', pending: true });
     }
     if (run.output() !== heard) { heard = run.output(); quietSince = now(); }
     if (now() - quietSince >= launchTimeoutMs || now() >= ceiling) {
       await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
       const silentMs = now() >= ceiling ? undefined : now() - quietSince;
       // The agent prints its address once it listens: then it did open on the device and only this Mac cannot reach it.
-      throw knownFailure(run.tail(), device) ?? new RunnerError('WDA_UNAVAILABLE', { reason: listeningSince ? await unreachableReason(announced, viaVpn) : notReadyReason(run.tail(), device, silentMs), pending: !listeningSince });
+      throw knownFailure(run.tail(), device) ?? new RunnerError('WDA_UNAVAILABLE', { reason: listeningSince ? await unreachableReason(announced, viaVpn) : notReadyReason(run.tail(), device, silentMs), pending: true });
     }
     await delay(POLL_MS);
   }

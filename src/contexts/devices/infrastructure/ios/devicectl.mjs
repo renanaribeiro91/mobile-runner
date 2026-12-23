@@ -54,14 +54,14 @@ export async function physicalUdid(device) {
   return devices.find(item => item.identifier === coreDeviceId(device))?.hardwareProperties?.udid;
 }
 
-/** The hardware UDID and CPU architecture of a physical iPhone (the build of its agent is cached by both). */
+/** The hardware UDID and CPU architecture of a physical iPhone (the build of its agent is cached by both), and how it can be reached now. */
 export async function physicalHardware(device) {
   const { devices = [] } = await devicectl(['list', 'devices']);
-  const found = devices.find(item => item.identifier === coreDeviceId(device))?.hardwareProperties;
+  const entry = devices.find(item => item.identifier === coreDeviceId(device));
+  const found = entry?.hardwareProperties;
   requireCondition(found, 'DEVICE_UNREACHABLE');
   if (!found.udid) throw new RunnerError('IOS_DEVICE_NOT_TRUSTED');
-  const entry = devices.find(item => item.identifier === coreDeviceId(device));
-  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry) };
+  return { udid: found.udid, arch: String(found.cpuType?.name ?? 'arm64'), hostname: localHostnameOf(entry), tunnel: tunnelAddressOf(entry), reachable: iphoneReachable(entry) };
 }
 
 export async function physicalAppProcess(device, appId, ctl = devicectl) {

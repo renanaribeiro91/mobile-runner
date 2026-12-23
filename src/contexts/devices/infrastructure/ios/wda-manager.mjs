@@ -35,6 +35,8 @@ const MAX_RESTARTS = 3;
 
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
 
+const runnerApp = (/** @type {DeviceTarget} */ device) => `${device.bundleId}.xctrunner`;
+
 const DEVICE_PORT = 8100;
 
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
@@ -63,11 +65,12 @@ async function freePort() {
  * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
- * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
+ * `aside` sends the agent's app to the background once it opens, for whoever only wants to see the phone.
+ * @param {{ udid: string, aside?: boolean, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
  *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
-export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
+export function createWdaManager({ udid, aside = false, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
   onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
@@ -149,6 +152,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       onUiAutomationOff: () => { if (device) onAutomation?.(device.hardwareUdid, 'missing'); } });
     // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
     await client.settings(GESTURE_SETTINGS).catch(() => {});
+    // Only the agent's own app leaves the front: an app the person opened meanwhile stays.
+    if (aside && device && await client.appOnTop().catch(() => '') === runnerApp(device)) await client.pressButton('home').catch(() => {});
     running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken };
     phase = 'ready';
     // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
@@ -158,10 +163,13 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
 
   /** Asks the device to close the runner app the agent left on it. */
   async function closeApp() {
-    if (deviceSpec) { if (device) await terminateOnDevice?.(`${device.bundleId}.xctrunner`); return; }
+    if (deviceSpec) { if (device) await terminateOnDevice?.(runnerApp(device)); return; }
     const program = await tool(xcrun, 'xcrun').catch(() => undefined);
     if (program) await runLogged(program, ['simctl', 'terminate', udid, RUNNER_BUNDLE_ID], { env, timeoutMs: 15000, spawnImpl }).done;
   }
+
+  /** A failure is repeated for a while instead of building and opening again, except one that asking again may solve (`pending`): the phone may be back already. */
+  const holdsFailure = () => phase === 'failed' && !failure?.details?.pending && now() - failedAt < retryAfterMs;
 
   function begin() {
     phase = 'building';
@@ -199,14 +207,14 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     /** Why it is not ready, in words for the person. */
     reason: () => failure?.details?.reason ?? REASONS[/** @type {keyof typeof REASONS} */ (phase)] ?? '',
     /** Starts preparing without waiting. */
-    warm() { if (!stopped && !starting && !(phase === 'failed' && now() - failedAt < retryAfterMs)) begin(); },
+    warm() { if (!stopped && !starting && !holdsFailure()) begin(); },
     /** The client of a running WDA; starts one if needed and waits up to `waitMs`. */
     async ready() {
       if (stopped) throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou' });
       if (running) return running.client;
-      if (phase === 'failed' && now() - failedAt < retryAfterMs) throw failure;
+      if (holdsFailure()) throw failure;
       const pending = starting ?? begin();
-      const outcome = await Promise.race([pending, delay(waitMs, 'late')]);
+      const outcome = await Promise.race([pending, delay(waitMs, 'late', { ref: false })]);
       // `pending`: still building or opening, not failed; whoever waits may simply ask again.
       if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: REASONS[/** @type {keyof typeof REASONS} */ (phase === 'building' ? 'building' : 'launching')], pending: true });
       return outcome;
