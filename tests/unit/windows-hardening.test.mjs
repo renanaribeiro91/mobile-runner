@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fixture } from '../helpers.mjs';
 import { execFile, spawn } from '../../src/shared/process/child.mjs';
-import { createRename, removeTree } from '../../src/shared/files/raw-fs.mjs';
+import { createRemoveTree, createRename, removeTree } from '../../src/shared/files/raw-fs.mjs';
 
 test('execFile e spawn do Runner escondem a janela no Windows e seguem iguais nos outros sistemas', async () => {
   const { stdout } = await promisify(execFile)(process.execPath, ['-p', '6*7']);
@@ -48,4 +48,17 @@ test('Windows: trocar um arquivo que outro programa segura por um instante tenta
     await assert.rejects(createRename({ move: once.move, platform, waits })('a', 'b'), { code });
     assert.equal(once.calls(), 1);
   }
+});
+
+test('apagar uma pasta: o que passa sozinho é tentado de novo por inteiro; fora do Windows uma recusa é final', async () => {
+  const run = async (platform, code, failures) => {
+    let calls = 0;
+    const remove = createRemoveTree({ platform, waits: [1, 1, 1], remove: async (_target, options) => { assert.equal(options.maxRetries, undefined); if (++calls <= failures) throw Object.assign(new Error(code), { code }); } });
+    const failed = await remove('x').then(() => null, error => error.code);
+    return [calls, failed];
+  };
+  assert.deepEqual(await run('win32', 'EPERM', 2), [3, null]);
+  assert.deepEqual(await run('win32', 'EBUSY', 9), [4, 'EBUSY']);
+  assert.deepEqual(await run('darwin', 'ENOTEMPTY', 1), [2, null]);
+  assert.deepEqual(await run('darwin', 'EPERM', 9), [1, 'EPERM']);
 });

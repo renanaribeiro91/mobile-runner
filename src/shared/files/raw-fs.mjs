@@ -26,5 +26,19 @@ export function createRename({ move = fs.rename, platform = process.platform, wa
 }
 export const rename = createRename();
 
-/** The same hold, for a recursive delete. */
-export const removeTree = (/** @type {string} */ target, { force = true } = {}) => fs.rm(target, { recursive: true, force, maxRetries: 5, retryDelay: 200 });
+const REMOVE_WAITS_MS = [100, 200, 400, 800, 1500];
+/** What passes by itself while a folder is deleted: something writing in it, or, on Windows, a file held for a moment. Elsewhere a refusal is final. */
+const passing = (/** @type {string} */ platform, /** @type {string} */ code) => code === 'ENOTEMPTY' || code === 'EBUSY' || (platform === 'win32' && HELD.has(code));
+
+/** A recursive delete that tries again as a whole: the retries of `rm` multiply at each folder level, and one held file deep inside took over 20 s to be told. */
+export function createRemoveTree({ remove = fs.rm, platform = process.platform, waits = REMOVE_WAITS_MS } = {}) {
+  return async (/** @type {string} */ target, { force = true } = {}) => {
+    for (const wait of waits) {
+      try { return await remove(target, { recursive: true, force }); }
+      catch (error) { if (!passing(platform, /** @type {any} */ (error).code)) throw error; }
+      await delay(wait);
+    }
+    return remove(target, { recursive: true, force });
+  };
+}
+export const removeTree = createRemoveTree();
