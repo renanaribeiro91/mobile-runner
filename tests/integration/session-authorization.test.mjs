@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository, setRepositoryStages } from '../../src/contexts/projects/application/register-project.mjs';
+import { setRepositoryStages } from '../../src/contexts/projects/application/project-stages.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { createSessionCoordinator } from '../../src/contexts/sessions/application/start-session.mjs';
 import { computeSessionPlanDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';
 
