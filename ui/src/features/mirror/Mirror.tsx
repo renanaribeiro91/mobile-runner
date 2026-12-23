@@ -8,7 +8,7 @@ import { ChoosePhone } from './ChoosePhone';
 import { iconSize } from '../icons';
 import { useRecorder } from '../live-screen/use-recorder';
 import { SavedNotice, saveFile, useSaved } from '../saved-file';
-import { clock } from '../sessions/DeviceScreen';
+import { clock } from '../sessions/elapsed';
 import { useWindowTask } from '../window-tasks';
 import { phonesImage, phonesStream } from './compose';
 import { PhoneTile } from './PhoneTile';

@@ -4,7 +4,7 @@ import * as Tooltip from '@radix-ui/react-tooltip';
 import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
-import { MediaTools } from './DeviceScreen';
+import { MediaTools } from './MediaTools';
 import { SavedNotice, useSaved, type Saved } from '../saved-file';
 import { stepsWanted } from './record-steps';
 

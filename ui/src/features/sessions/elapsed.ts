@@ -9,3 +9,6 @@ export function formatDuration(milliseconds: number): string {
   const days = Math.floor(hours / 24);
   return `${days} ${days === 1 ? 'dia' : 'dias'}`;
 }
+
+/** A recording's time: 1:05. */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
