@@ -102,20 +102,17 @@ test('sem imagem três vezes seguidas, diz o motivo e continua tentando: o lugar
   subject.stopAll();
 });
 
-test('só o automatizador que nunca abriu para e espera a pessoa; o que já mostrou imagem volta sozinho', async () => {
-  const never = mirror({ phones: [iphone('i')] });
-  await never.subject.start('i', { automator: true });
-  for (let i = 1; i <= 3; i++) { await until(() => never.streams.length === i); never.streams[i - 1].emit({ kind: 'end', reason: 'WDA_NO_SIGNING_TEAM' }); }
-  await until(() => never.kinds('i').includes('end'));
-  assert.equal(never.subject.has('i'), false);
-  const worked = mirror({ phones: [iphone('i')] });
-  await worked.subject.start('i', { automator: true });
-  await until(() => worked.streams.length === 1);
-  worked.streams[0].emit({ kind: 'image', data: new Uint8Array([1]) });
-  for (let i = 1; i <= 5; i++) { await until(() => worked.streams.length === i); worked.streams[i - 1].emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' }); }
-  await until(() => worked.streams.length === 6);
-  assert.ok(!worked.kinds('i').includes('end'));
-  worked.subject.stopAll();
+test('o automatizador que não abre dá a vez ao app da Apple, e nada para de tentar', async () => {
+  const { subject, streams, kinds } = mirror({ phones: [iphone('i')] });
+  await subject.start('i');
+  await until(() => streams.length === 1);
+  streams[0].emit({ kind: 'wait', text: 'abra o app da Apple' });
+  for (let i = 2; i <= 4; i++) { await until(() => streams.length === i); assert.equal(streams[i - 1].id, 'agent'); streams[i - 1].emit({ kind: 'end', reason: 'WDA_NO_SIGNING_TEAM' }); }
+  await until(() => streams.length === 5);
+  assert.equal(streams[4].id, 'mirroring');
+  assert.ok(!kinds('i').includes('end'));
+  assert.equal(subject.has('i'), true);
+  subject.stopAll();
 });
 
 test('Android sem fio que o adb largou é chamado de novo pelo endereço', async () => {
@@ -133,12 +130,14 @@ test('Android sem fio que o adb largou é chamado de novo pelo endereço', async
 test('o iPhone usa o agente da sessão quando há uma, e cede o dele a uma sessão que começa', async () => {
   let session;
   const { subject, agents, streams, kinds } = mirror({ phones: [iphone('i')], sessionAgent: () => session });
-  await subject.start('i', { automator: true });
+  await subject.start('i');
   await until(() => streams.length === 1);
+  streams[0].emit({ kind: 'wait', text: 'abra o app da Apple' });
+  await until(() => streams.length === 2);
   assert.equal(agents.length, 1);
   session = { screen: async () => ({ url: 'http://127.0.0.1:9200', width: 390, height: 844 }), stop: async () => assert.fail('o agente da sessão é da sessão') };
   subject.handOver('i');
-  await until(() => streams.length === 2);
+  await until(() => streams.length === 3);
   assert.equal(agents[0].stopped, true);
   assert.equal(agents.length, 1);
   assert.ok(!kinds('i').includes('lost'));
@@ -202,7 +201,7 @@ test('tirar um celular quando não há nenhum diz isso, e não que falta prepara
   await assert.rejects(mirror({ phones: [] }).subject.control({ action: 'hide' }), code('MIRROR_EMPTY'));
 });
 
-test('ver o iPhone nunca abre o automatizador: pelo cabo vem direto, pelo Wi-Fi vem do app da Apple', async () => {
+test('o iPhone aparece pelo cabo ou, no Wi-Fi, pelo app da Apple, sem abrir o automatizador à toa', async () => {
   const { subject, streams, agents } = mirror({ phones: [iphone('c', { connection: 'usb' }), iphone('w')] });
   await subject.start('c'); await subject.start('w');
   await until(() => streams.length === 2);
@@ -211,37 +210,16 @@ test('ver o iPhone nunca abre o automatizador: pelo cabo vem direto, pelo Wi-Fi 
   subject.stopAll();
 });
 
-test('dois iPhones no Wi-Fi: o segundo oferece as saídas; o cabo o mostra sozinho, e ninguém derruba o primeiro', async () => {
-  const { subject, state, streams, agents, posted } = mirror({ phones: [iphone('i'), iphone('j')] });
+test('dois iPhones no Wi-Fi: o segundo aparece sozinho pelo automatizador, e o cabo assume quando é ligado; ninguém derruba o primeiro', async () => {
+  const { subject, state, streams, agents } = mirror({ phones: [iphone('i'), iphone('j')] });
   await subject.start('i'); await until(() => streams.length === 1);
   await subject.start('j');
-  await until(() => posted.some(frame => frame.id === 'j' && frame.kind === 'off' && /cabo/.test(frame.text) && /automatizador/.test(frame.text)));
+  await until(() => streams.some(item => item.id === 'agent'));
+  assert.equal(agents[0].id, 'j');
   state.phones = [iphone('i'), iphone('j', { connection: 'usb' })];
   await subject.phones();
   await until(() => streams.some(item => item.id === 'cabo:iPhone j'));
-  assert.equal(agents.length, 0);
   assert.equal(streams[0].stopped, false);
-  subject.stopAll();
-});
-
-test('dois iPhones no Wi-Fi: o automatizador só abre no que a pessoa escolheu', async () => {
-  const { subject, streams, agents, kinds } = mirror({ phones: [iphone('i'), iphone('j')] });
-  await subject.start('i'); await until(() => streams.length === 1);
-  await subject.start('j'); await until(() => kinds('j').includes('off'));
-  await subject.start('j', { automator: true });
-  await until(() => agents.length === 1 && streams.some(item => item.id === 'agent'));
-  assert.equal(agents[0].id, 'j');
-  assert.equal(streams[0].stopped, false);
-  subject.stopAll();
-});
-
-test('tirar o iPhone que usa o app da Apple passa o app para o que esperava', async () => {
-  const { subject, streams, kinds } = mirror({ phones: [iphone('i'), iphone('j')] });
-  await subject.start('i'); await until(() => streams.length === 1);
-  await subject.start('j'); await until(() => kinds('j').includes('off'));
-  subject.stop('i');
-  await until(() => streams.length === 2);
-  assert.equal(streams[1].id, 'mirroring');
   subject.stopAll();
 });
 

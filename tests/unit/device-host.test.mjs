@@ -111,12 +111,14 @@ test('sem endereço avisa uma vez e, quando o endereço volta, ajusta de novo me
   assert.deepEqual(events, [['lost'], ['change', 'a.sslip.io', true]]);
 });
 
-test('ajuste que falha não é repetido enquanto a rede não mudar de novo', async () => {
-  let calls = 0;
+test('ajuste que falha é tentado de novo até dar certo, esperando mais a cada falha seguida', async () => {
   const other = { kind: 'ipv4', host: '192.168.1.9', bind: '192.168.1.9' };
-  const { stop } = watch([other], { onChange: async () => { calls++; throw new Error('falhou'); } });
-  await settleFor(100); stop();
-  assert.equal(calls, 1);
+  const at = [];
+  const { stop } = watch([other], { recheckMs: 1, onChange: async () => { at.push(Date.now()); if (at.length < 5) throw new Error('falhou'); } });
+  for (let tries = 0; tries < 200 && at.length < 5; tries++) await settleFor(10);
+  await settleFor(60); stop();
+  assert.equal(at.length, 5);
+  assert.ok(at[4] - at[3] > at[1] - at[0]);
 });
 
 test('sonda que não respondeu não vira escolha: IPv4 desviado para o túnel continua IPv6 mesmo quando a leitura falha', async () => {
@@ -179,11 +181,4 @@ test('com as interfaces iguais só reexamina a rede na checagem lenta; mudou a i
   await settleFor(30);
   stop();
   assert.equal(asked, 3);
-});
-
-test('ajuste que falha é tentado de novo no mesmo endereço, no máximo mais duas vezes', async () => {
-  const other = { kind: 'ipv6', host: 'b.sslip.io', bind: '2804:2::1' };
-  const run = async outcomes => { const seen = []; const { stop } = watch([other], { onChange: (_next, { wasLost }) => { seen.push(wasLost); return outcomes.shift() ?? false; } }); await settleFor(160); stop(); return seen; };
-  assert.deepEqual(await run([false, true]), [false, true]);
-  assert.deepEqual(await run([]), [false, true, true]);
 });

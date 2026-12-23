@@ -1,12 +1,12 @@
 import { seconds } from '../../domain/elapsed.mjs';
 
 /** The device of a session: turned on early, taken once and turned off when nobody uses it. */
-export function createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions }) {
+export function createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected }) {
   /** Virtual devices the Runner turned on, by id: the person's own (already on, or on by their hand) and physical ones never enter. */
   const poweredByRunner = new Set();
 
   const ensureDevice = async (entry, intent, signal) => {
-    const target = await devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) });
+    const target = await whileConnected(entry, intent.platform, intent.device, async () => devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }));
     (entry.deviceIds ??= new Map()).set(target.id, intent.platform);
     if (target.booted) poweredByRunner.add(target.id);
     if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão do Mac (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');

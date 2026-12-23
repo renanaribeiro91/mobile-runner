@@ -508,8 +508,6 @@ code.wrap { overflow-wrap: anywhere; }
 .row-main .agent-num[data-tone="warn"] { color: var(--warn); }
 .agent-session { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--font-sm); }
 .agent-session .hint-trigger { margin-left: 0; }
-.agent-session-automator { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-3); }
-.agent-session-automator button { height: 28px; padding: 2px var(--space-2); font-size: var(--font-sm); }
 .agent-session-now { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; color: var(--muted); }
 .agent-session > p { flex-basis: 100%; margin: 0; }
 .agent-summary .row { flex-wrap: nowrap; padding: 0; }

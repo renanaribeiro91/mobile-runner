@@ -23,10 +23,10 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
-| No Wi-Fi | Pelo app Espelhamento do iPhone, da Apple. O iPhone fica bloqueado e usa a mesma conta Apple do Mac. | Um por vez |
+| No Wi-Fi | Pelo app Espelhamento do iPhone, da Apple, com o iPhone bloqueado e a mesma conta Apple do Mac. Se ele não estiver disponível, o Runner abre um app dele no iPhone e a tela aparece do mesmo jeito. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
-- Dois iPhones no Wi-Fi: o segundo mostra duas saídas no próprio lugar. Conecte o cabo dele e a tela aparece sozinha, ou clique em **Abrir automatizador**, que abre um app do Runner só naquele iPhone.
+- Dois iPhones no Wi-Fi: o segundo também aparece sozinho, por um app que o Runner abre nele. Se você ligar o cabo, a imagem passa para o cabo.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.
 

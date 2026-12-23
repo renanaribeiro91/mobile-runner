@@ -15,11 +15,11 @@ import { createNativeAppBuild } from './native-app-build.mjs';
 import { createNativeRecovery } from './native-recovery.mjs';
 
 /** Android and iPhone: build, install, open and follow the app. */
-export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostProfile, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
+export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostFor, hostProfile, present, whileConnected, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
   const { trackInputs, buildApp } = createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root });
-  const { installToKeep, openForSession, awaitFirstScreen } = createAppOnDevice({ devices, endPhase, firstScreenMs, installOptions, noteInstall, persistExtra, phase, root, watchLateFirstScreen });
+  const { installToKeep, openForSession, awaitFirstScreen } = createAppOnDevice({ devices, endPhase, firstScreenMs, installOptions, noteInstall, persistExtra, phase, root, watchLateFirstScreen, whileConnected });
   const { followConsole } = createAppConsole({ devices, notePage, observeApp, phase, recordObserved, routeKnown });
-  const { enableRecovery } = createNativeRecovery({ closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root });
+  const { enableRecovery } = createNativeRecovery({ closeControl, closeRoutes, deviceBack, devices, emulatorDns, hostFor, networkPollMs, networkRecheckMs, phase, restartDevServer, root });
 
   const sessionOf = entry => ({ ...entry.state, stop: () => stop(entry.id) });
   const requireDevServer = entry => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');
@@ -103,7 +103,7 @@ export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, c
     await followApp(job, live, target, receipt, onLocked);
     const screen = await ownedPath(root, `artifacts/${entry.id}/screen.png`);
     await awaitFirstScreen(job);
-    if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false) throw new RunnerError('APP_CRASHED', { cause: await devices.crashCause?.(intent.platform, target.id, receipt.appId) });
+    if ((await devices.stillRunning(intent.platform, target.id, receipt.appId)) === false && (await present(intent.platform, target.id)) !== false) throw new RunnerError('APP_CRASHED', { cause: await devices.crashCause?.(intent.platform, target.id, receipt.appId) });
     await settle(entry, await openedFacts(job, server, target, launched));
     // The app is open now; whether its screen rendered is checked afterwards and reported when it did not. A capture that fails never fails the session.
     entry.screenCheck = checkScreen(entry, intent, target, screen, signal).catch(() => {});

@@ -664,9 +664,6 @@
     },
     "allowed": {
      "type": "boolean"
-    },
-    "automator": {
-     "type": "boolean"
     }
    },
    "additionalProperties": false
@@ -1209,9 +1206,6 @@
      ]
     },
     "retry": {
-     "type": "boolean"
-    },
-    "automator": {
      "type": "boolean"
     }
    },

@@ -7,8 +7,19 @@ import { parseAdbDevices } from './android.mjs';
 /** Makes the device's own localhost:port reach this machine's port over USB; the returned function removes it. */
 export async function reversePort(serial, port) {
   const adb = await androidTool('adb');
-  await run(adb, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`], 10000);
+  const open = () => run(adb, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`], 10000);
+  await open().catch(async () => {
+    await reconnectWireless(adb, serial);
+    await run(adb, ['-s', serial, 'wait-for-device'], 30000).catch(() => {});
+    await open();
+  });
   return () => run(adb, ['-s', serial, 'reverse', '--remove', `tcp:${port}`], 10000).catch(() => {});
+}
+
+/** The ports of this machine the device reaches now; undefined when it could not be asked. */
+export async function reversedPorts(serial, exec = run) {
+  const listed = await exec(await androidTool('adb'), ['-s', serial, 'reverse', '--list'], 10000).catch(() => undefined);
+  return listed === undefined ? undefined : [...listed.matchAll(/\btcp:(\d+)\s+tcp:\d+/g)].map(match => Number(match[1]));
 }
 
 // One `pm list users` per connected device is enough for the picker; the entry goes away with the device.

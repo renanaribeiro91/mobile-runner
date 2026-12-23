@@ -11,6 +11,7 @@ import { androidLauncher, androidLocked, androidProfile, appPid } from './androi
 import { androidCrashCause, parseAdbDevices } from './android/android.mjs';
 import { installApp } from './app-install.mjs';
 import { checkedApp, run } from './device-command.mjs';
+import { adbLost } from './device-failures.mjs';
 import { retryWhileLocked, waitWhileLocked } from './device-lock.mjs';
 import { coreDeviceId, devicectl, isPhysicalIos, physicalAppProcess, xcrun } from './ios/devicectl.mjs';
 import { physicalAppStatus } from './ios/iphone-app.mjs';
@@ -41,7 +42,7 @@ const crashed = async (platform, device, appId) => new RunnerError('APP_CRASHED'
 /** An app that opens and closes at once looks open for a moment: it only counts as open after this. */
 const SETTLE_MS = 3000;
 const ANDROID_START_TRIES = 15;
-const openFailure = error => { throw toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); };
+const openFailure = error => { throw adbLost(error) ? new RunnerError('DEVICE_UNREACHABLE') : toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); };
 const firstPid = text => text.split(/\s+/)[0];
 
 async function startAndroid(adb, device, appId, profile) {

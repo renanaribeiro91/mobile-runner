@@ -6,14 +6,14 @@ import type { MirrorIn, MirrorOut } from './screen-worker';
 /** Whose picture it is: the device of a session, or a phone mirrored with no session. */
 export type ScreenTarget = { sessionId: string } | { deviceId: string };
 /** `lost`: the phone went away and the core is bringing the picture back; the last one stays on the canvas. */
-export type ScreenStatus = 'connecting' | 'live' | 'lost' | 'off' | 'ended' | 'unsupported';
-type ScreenEvent = { sessionId?: string; deviceId?: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'off' | 'lost' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
+export type ScreenStatus = 'connecting' | 'live' | 'lost' | 'ended' | 'unsupported';
+type ScreenEvent = { sessionId?: string; deviceId?: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'lost' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
 type Size = { width: number; height: number };
 const MAX_PIXELS = 8192;
 const validSize = (event: ScreenEvent): event is ScreenEvent & Size => [event.width, event.height].every(value => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_PIXELS);
 
-/** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. `automator`: the person asked to see this iPhone through it. */
-export function useLiveScreen(target: ScreenTarget, { keep = false, automator = false }: { keep?: boolean; automator?: boolean } = {}) {
+/** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */
+export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: boolean } = {}) {
   const field = 'sessionId' in target ? 'sessionId' : 'deviceId';
   const id = 'sessionId' in target ? target.sessionId : target.deviceId;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,7 +22,6 @@ export function useLiveScreen(target: ScreenTarget, { keep = false, automator = 
   const [status, setStatus] = useState<ScreenStatus>('connecting');
   const [problem, setProblem] = useState('');
   const [waiting, setWaiting] = useState('');
-  const [offText, setOffText] = useState('');
   const [interactive, setInteractive] = useState(false);
   const [dimensions, setDimensions] = useState<Size | null>(null);
   const [painted, setPainted] = useState<Size | null>(null);
@@ -86,10 +85,8 @@ export function useLiveScreen(target: ScreenTarget, { keep = false, automator = 
       } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
         const data = event.data;
         painter.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
-      } else if (event.kind === 'off' && event.text) {
-        setOffText(event.text); setStatus('off');
       } else if (event.kind === 'wait' && event.text) {
-        setWaiting(event.text); setStatus(current => current === 'off' ? 'connecting' : current);
+        setWaiting(event.text); setStatus(current => current === 'lost' ? 'connecting' : current);
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);
         setStatus('lost'); setWaiting(event.text ?? '');
@@ -98,7 +95,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false, automator = 
       }
     });
     setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
-    invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}), ...(automator ? { automator: true } : {}) }).catch(error => {
+    invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
@@ -106,7 +103,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false, automator = 
       unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
       void invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
     };
-  }, [field, id, streaming, attempt, automator]);
+  }, [field, id, streaming, attempt]);
 
-  return { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, painted, setAttempt, shot };
+  return { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, interactive, dimensions, painted, setAttempt, shot };
 }

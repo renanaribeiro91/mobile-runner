@@ -39,6 +39,7 @@ import { createHostRouting } from './run/host-routing.mjs';
 import { createSessionDevices } from './run/session-devices.mjs';
 import { createSessionApp } from './run/session-app.mjs';
 import { createAppWatch } from './run/app-watch.mjs';
+import { createDeviceAway } from './run/device-away.mjs';
 import { createDeviceReach } from './run/device-reach.mjs';
 import { createRecorder } from './run/recorder.mjs';
 import { createDeviceRoutes } from './run/device-routes.mjs';
@@ -66,7 +67,7 @@ export function createSessionCoordinator({
   materializer = materializeConfig, runProfileResolver = resolveRunProfile,
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startWebServer,
-  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
+  nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, awayPollMs = 2000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500, firstScreenLimitMs = 4 * 60 * 1000,
   devices = nativeDevices,
   startLinked, packageReader = readInstallable, onLocation = () => {}, onStep = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
@@ -95,10 +96,11 @@ export function createSessionCoordinator({
   const buildCache = createBuildCache(root);
   const { persist, setState, persistExtra, runnerNote, phase, endPhase, stepToolCause } = createJournal({ onChange, root });
   const { routeKnown, routeUnresolved, emulatorDns, closeEmulatorDns } = createHostRouting({ devices, root, runnerNote, startDns, startRoute });
-  const { bootDeviceEarly, takeDevice, settleDeviceBoot, releaseDevices } = createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions });
+  const { present, whileConnected } = createDeviceAway({ devices, phase, awayPollMs });
+  const { bootDeviceEarly, takeDevice, settleDeviceBoot, releaseDevices } = createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected });
   const { installOptions, noteInstall, removeInstalledApp } = createSessionApp({ confirmReplace, devices, phase, root, sessions });
-  const { checkScreen, reportAppStatus, reverse, deviceBack, notePage, watchLateFirstScreen } = createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck });
-  const { watchDeviceReach } = createDeviceReach({ deviceHost, deviceReachMs, hostResolves });
+  const { checkScreen, reportAppStatus, reverse, deviceBack, notePage, watchLateFirstScreen } = createAppWatch({ devices, firstScreenLimitMs, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck });
+  const { watchDeviceReach } = createDeviceReach({ canTunnel: Boolean(openIosReverse), deviceHost, deviceReachMs, hostResolves });
   const { routed, recordObserved } = createRecorder({ launchLinked, onLocation, onStep, root, routeHttpOptions, routeUnresolved, runnerNote, sessions, stop });
   const { routeExpired, hostFor, deviceRoute, openRoutes, moveBridges, closeRoutes } = createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosReverse, persistExtra, phase, reverse, routed, runnerNote, shareProxy });
   const { closeControl, release, finalizeStop, failRunning } = createTeardown({ closeRoutes, releaseDevices, removeInstalledApp, root, setState });
@@ -107,7 +109,7 @@ export function createSessionCoordinator({
   const { linkProviders, relink } = createLinkedProjects({ failRunning, launchLinked, persist, persistExtra, phase, restartDevServer, root, sessions });
   const { startBranchObserver } = createBranchObserver({ buildCache, deviceRoute, hostFor, moveBridges, openRoutes, routed, runnerNote });
   const { startNativeLiveReload } = createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostProfile, moveBridges, openRoutes, routeExpired, shareProxy, startHostServer, watchDeviceReach });
-  const { runNative } = createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostProfile, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen });
+  const { runNative } = createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostFor, hostProfile, present, whileConnected, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen });
   const { run } = createSessionRun({ bootDeviceEarly, catalog, closeRoutes, configurationResolver, contractLoader, endPhase, env, failOnExit, finalizeStop, fingerprintDependencies, inspectSource, installDependencies, launchDevServer, linkProviders, materializer, nodeInstaller, npmrcReader, persistExtra, phase, registryResolver, release, removeInstalledApp, root, runNative, runProfileResolver, runtimeResolver, secretBridge, sessions, setState, settleDeviceBoot, stageSource, startSourceSync, stepToolCause, stop });
   const { openDeviceOutside, closeDeviceOutside, startOver, restartDeviceOfSession, deviceWindow } = createDeviceWindow({ devices, sessions });
 

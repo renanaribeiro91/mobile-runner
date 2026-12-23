@@ -65,12 +65,12 @@ async function freePort() {
  * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
- * `aside` sends the agent's app to the background once it opens, for whoever only wants to see the phone.
- * @param {{ udid: string, aside?: boolean, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
+ * `aside` sends the agent's app to the background once it opens, for whoever only wants to see the phone; `appInFront` is the app already open that comes back to the front instead.
+ * @param {{ udid: string, aside?: boolean, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
  *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
-export function createWdaManager({ udid, aside = false, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
+export function createWdaManager({ udid, aside = false, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
   onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
@@ -152,8 +152,9 @@ export function createWdaManager({ udid, aside = false, device: deviceSpec, root
       onUiAutomationOff: () => { if (device) onAutomation?.(device.hardwareUdid, 'missing'); } });
     // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
     await client.settings(GESTURE_SETTINGS).catch(() => {});
-    // Only the agent's own app leaves the front: an app the person opened meanwhile stays.
-    if (aside && device && await client.appOnTop().catch(() => '') === runnerApp(device)) await client.pressButton('home').catch(() => {});
+    // Only the agent's own app leaves the front, and the session's app comes back to it: an app the person opened meanwhile stays.
+    const app = appInFront();
+    if ((app || aside) && await client.appOnTop().catch(() => '') === (device ? runnerApp(device) : RUNNER_BUNDLE_ID)) await (app ? client.activate(app) : client.pressButton('home')).catch(() => {});
     running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken };
     phase = 'ready';
     // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
@@ -194,7 +195,7 @@ export function createWdaManager({ udid, aside = false, device: deviceSpec, root
       const repeated = failure?.code === error?.code && failure?.details?.reason === error?.details?.reason;
       phase = 'failed'; failure = error; failedAt = now(); starting = undefined;
       void forwarded?.close().catch(() => {}); forwarded = undefined; void forwardedScreen?.close().catch(() => {}); forwardedScreen = undefined;
-      if (!stopped && !(repeated && error?.details?.pending)) onNotice('warn', 'DEVICE_CONTROL_FAILED', `A tela do aparelho não abriu${error?.details?.reason ? `: ${error.details.reason}` : ''}.${error?.details?.pending ? '' : ' O Runner tenta de novo quando a tela for aberta.'}`);
+      if (!stopped && !repeated) onNotice('warn', 'DEVICE_CONTROL_FAILED', `A tela do aparelho não abriu${error?.details?.reason ? `: ${error.details.reason}` : ''}.${error?.details?.pending ? '' : ' O Runner tenta de novo sozinho.'}`);
       throw error;
     });
     void starting.catch(() => {});

@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { IOS_REVERSE } from '../../../device-route/infrastructure/device-host.mjs';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { endpointFor } from '../../../../shared/domain/network-endpoint.mjs';
 import { routeObserveScript } from '../../../observation/infrastructure/capture/page-bootstrap.mjs';
@@ -9,6 +10,8 @@ import { isRunning } from '../../../../shared/domain/session-states.mjs';
 
 export const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
 const TUNNEL_CLOSE_MS = 3000;
+const TUNNEL_RETRY_MS = 60000;
+const TUNNEL_MAX_RETRY_MS = 600000;
 const LIVE_RELOAD_PORT_OFFSET = 10000;
 export const remoteRequests = entry => entry.remoteProxies.reduce((total, proxy) => total + proxy.requests(), 0);
 
@@ -32,22 +35,30 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
     void entry.noteReach?.('warn', 'DEVICE_ROUTE_EXPIRED', errorMessages.DEVICE_ROUTE_EXPIRED);
   }
 
-  /** Where the device reaches this Mac: null for a Simulator (it shares the Mac's network), adb reverse for every Android, the iPhone's tunnel before its LAN. */
+  /**
+   * Where the device reaches this Mac: null for a Simulator (it shares the Mac's network), adb reverse for every Android. A physical iPhone goes over the LAN while it works;
+   * its tunnel takes over when no address of the network reaches it or when the app never arrived through the one chosen (`lanSilent`), and stays: it depends on no network.
+   */
   async function hostFor(entry, intent, target) {
     if (intent.platform === 'android') return deviceHost({ usb: true });
     if (!target.physical) return null;
+    if (entry.hostChoice?.kind === 'ios-reverse') return entry.hostChoice;
+    if (entry.lanSilent && await iosReverseOf(entry, target)) return IOS_REVERSE;
     return deviceHost({ reverse: () => iosReverseOf(entry, target) });
   }
 
-  /** The session's tunnel to the iPhone, opened once: the agent starts for it (built the first time), and when it cannot run the log says why and the LAN is the way. */
+  /** The session's tunnel to the iPhone, opened once: the agent starts for it (built the first time). When it cannot run the log says why, once, and it is tried again later, waiting longer each time. */
   async function iosReverseOf(entry, target) {
-    if (!openIosReverse) return false;
+    if (!openIosReverse || entry.stopRequested || Date.now() < (entry.tunnelRetryAt ?? 0)) return false;
     entry.iosReverse ??= (async () => {
-      await phase(entry, 'DEVICE_TUNNEL', 'Abrindo o túnel do iPhone até este computador pelo agente do aparelho (na primeira vez o agente é compilado, o que leva alguns minutos).');
+      if (!entry.tunnelFailures) await phase(entry, 'DEVICE_TUNNEL', 'Abrindo o túnel do iPhone até este computador pelo agente do aparelho (na primeira vez o agente é compilado, o que leva alguns minutos).');
       return openIosReverse(entry.id, target.id, { onState: state => void runnerNote(entry, state === 'down' ? 'warn' : 'info', state === 'down' ? 'IOS_REVERSE_DOWN' : 'IOS_REVERSE_BACK', errorMessages[state === 'down' ? 'IOS_REVERSE_DOWN' : 'IOS_REVERSE_BACK']) });
     })().catch(async error => {
-      const reason = error?.details?.reason ?? error?.code ?? '';
-      await runnerNote(entry, 'warn', 'IOS_REVERSE_UNAVAILABLE', `${errorMessages.IOS_REVERSE_UNAVAILABLE}${reason ? ` Motivo: ${reason}.` : ''}`);
+      const reason = error?.details?.reason ?? error?.code ?? '', failures = entry.tunnelFailures ?? 0;
+      entry.iosReverse = null;
+      entry.tunnelFailures = failures + 1;
+      entry.tunnelRetryAt = Date.now() + Math.min(TUNNEL_RETRY_MS * 2 ** failures, TUNNEL_MAX_RETRY_MS);
+      if (!failures) await runnerNote(entry, 'warn', 'IOS_REVERSE_UNAVAILABLE', `${errorMessages.IOS_REVERSE_UNAVAILABLE}${reason ? ` Motivo: ${reason}.` : ''}`);
       return null;
     });
     return Boolean(await entry.iosReverse);
@@ -92,13 +103,13 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
 
   /** How the device reaches this Mac, and the bridges through which it reaches the linked projects that run here: the same for a Live Reload app and for the packaged app the Runner falls back to. */
   async function openRoutes(entry, intent, target, context, choice) {
-    const { audience, physical } = deviceAudience(intent, target, choice);
+    const at = host => deviceAudience(intent, target, host);
     const routes = { choice, peers: new Set(), hosts: new Set(), remoteUrls: [],
       // Loopback is a channel only this Mac and the device's channel reach (adb reverse, the iPhone's tunnel, the Simulator): the device's address tells nothing there.
       // What goes over the air to an iPhone travels compressed; adb reverse and the Simulator are already this Mac's speed.
-      bindOf: host => physical ? { address: host.bind, compress: true, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true, compress: host?.kind === 'ios-reverse' },
+      bindOf: host => at(host).physical ? { address: host.bind, compress: true, ...(host.host ? { advertise: host.host } : {}) } : { address: '127.0.0.1', trustedChannel: true, compress: host?.kind === 'ios-reverse' },
       boundPort: proxy => Number(new URL(proxy.url).port),
-      endpoint: (port, urlPath) => endpointFor({ audience, port, path: urlPath, lanAddress: routes.choice?.host }) };
+      endpoint: (port, urlPath) => endpointFor({ audience: at(routes.choice).audience, port, path: urlPath, lanAddress: routes.choice?.host }) };
     // Dev servers may only listen on IPv6 localhost, which no device alias reaches: session routes bridge them.
     entry.livePeers = routes.peers;
     routes.agent = entry.agent ??= createAgentRegistry({ source: async () => agentPage(await inspectorAgentSource()) });
@@ -131,7 +142,6 @@ export function createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosRe
       routes.remoteUrls.push(bridged);
       context.env[link.input.variable] = bridged;
     }
-    routes.audience = audience;
     return routes;
   }
 

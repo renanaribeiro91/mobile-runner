@@ -464,10 +464,10 @@ test('iPhone fora do usbmux (só pela rede): o agente abre mas o Runner não o a
   assert.ok(await until(() => !alive(pid)), 'o agente foi derrubado');
 });
 
-test('quem só espelha tira da frente o app do agente, e nunca um app que a pessoa abriu; numa sessão ele não aperta nada', async t => {
-  for (const [aside, top, pressed] of [[true, 'dev.mobilerunner.wda.team123456.xctrunner', ['home']], [true, 'br.com.loja', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', []]]) {
+test('quem só espelha tira da frente o app do agente, e nunca um app que a pessoa abriu; numa sessão ele devolve a frente ao app dela', async t => {
+  for (const [aside, top, pressed, app] of [[true, 'dev.mobilerunner.wda.team123456.xctrunner', ['home']], [true, 'br.com.loja', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', ['br.com.exemplo'], 'br.com.exemplo'], [false, 'br.com.loja', [], 'br.com.exemplo']]) {
     const tc = await toolchain(t), buttons = [];
-    const manager = tc.make({ aside, device: phone(), clientOf: () => ({ status: async () => ({ ready: true }), settings: async () => {}, appOnTop: async () => top, pressButton: async name => { buttons.push(name); }, close: async () => {} }) });
+    const manager = tc.make({ aside, appInFront: () => app, device: phone(), clientOf: () => ({ status: async () => ({ ready: true }), settings: async () => {}, appOnTop: async () => top, activate: async id => { buttons.push(id); }, pressButton: async name => { buttons.push(name); }, close: async () => {} }) });
     await manager.ready();
     assert.deepEqual(buttons, pressed);
     await manager.stop({ keep: false });

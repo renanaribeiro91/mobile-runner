@@ -2,6 +2,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { latestImageFirst, startControlScreen } from '../../contexts/devices/application/control-screen.mjs';
 import { createDeviceReconnect } from '../../contexts/devices/application/device-reconnect.mjs';
 import { watchIphone } from '../../contexts/devices/application/iphone-watch.mjs';
+import { controlMayOpen, controlReady } from '../../contexts/devices/domain/device-states.mjs';
+import { iphoneView } from '../../contexts/devices/domain/iphone-view.mjs';
+import { lostFrame, pictureCause, retryIn } from '../../contexts/devices/domain/picture-retries.mjs';
 import { isPhysicalIos } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
 import { startCableScreen } from '../../contexts/devices/infrastructure/ios/cable-screen.mjs';
 import { signingTeams } from '../../contexts/devices/infrastructure/ios/signing-team.mjs';
@@ -9,69 +12,104 @@ import { startMjpegStream } from '../../contexts/devices/infrastructure/mjpeg-st
 import { captureScreen } from '../../contexts/devices/infrastructure/screen-capture.mjs';
 import { startScreenStream } from '../../contexts/devices/infrastructure/screen-stream.mjs';
 import { startStillScreen } from '../../contexts/devices/infrastructure/still-screen.mjs';
-import { errorMessages } from '../../shared/domain/error-messages.mjs';
+import { isRunning } from '../../shared/domain/session-states.mjs';
+
+const UPGRADE_MS = 1000;
+const CONTROL_RETRY_MS = 30 * 1000;
+const CONTROL_RETRY_MAX_MS = 5 * 60 * 1000;
 
 /** The live screens the window shows, one per session. */
 export function createDeviceScreens(core) {
   // One live screen per session; frames go to the window as events, never through a request/response.
   const screens = new Map();
-  const stopScreen = sessionId => { screens.get(sessionId)?.stop(); screens.delete(sessionId); };
+  /** The opening each session's screen belongs to: what an older one still delivers is dropped. */
+  const turns = new Map();
+  const failures = new Map();
+  const stopScreen = sessionId => { turns.delete(sessionId); screens.get(sessionId)?.stop(); screens.delete(sessionId); };
   /** The sessions whose window asked for the screen and did not close it: they are the ones that start again by themselves when the device comes back. */
   const wantedScreens = new Set();
+
+  /** Shows the device of a session the way it can be seen now, and again by itself whenever the picture ends. */
   async function beginScreen(sessionId, live) {
-    wantedScreens.add(sessionId);
-    const emit = latestImageFirst(frame => {
-      if (frame.kind === 'end') screens.delete(sessionId);
-      core.window.emit('device.screen', { sessionId, ...frame });
-    });
-    const on = core.control.engaged.has(sessionId);
-    // The Android touch server is invisible on the phone, so the open screen keeps it ready whatever the switch says; on iOS the control runs only with the switch on.
-    if (live.platform === 'android') { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
-    const physical = live.platform === 'ios' && isPhysicalIos(live.device.id);
-    const ready = live.platform === 'ios' && on && core.control.controls.peek(sessionId)?.capabilities().state === 'ready';
-    // A physical iPhone whose control is on and can be signed is shown by it, and by the cable while it opens: Apple's app would lock the phone. Without a team Apple's app is the way.
-    const viaControl = ready || (physical && on && (await signingTeams().catch(() => [])).length > 0);
-    /** @type {{ stop: () => void, wake?: () => void }} */
-    let stream = { stop() {} };
-    const seen = physical && (!on || (viaControl && !ready && (await core.mirror.iphoneNow(live.device.id).catch(() => undefined))?.connection === 'usb'));
-    if (seen) stream = watchPhone(sessionId, live.device.id, emit);
-    else if (live.platform !== 'ios') stream = await startScreenStream(live.platform, live.device.id, emit);
-    else if (viaControl && !ready) { emit({ kind: 'wait', text: 'o controle do iPhone (na primeira vez neste Mac pode levar alguns minutos)' }); stream = startIosScreen(sessionId, emit); }
-    else stream = viaControl ? startIosScreen(sessionId, emit) : startStillScreen({ capture: () => stillOf(sessionId, live.device.id), emit, interactive: on });
-    const shown = { still: live.platform === 'ios' && (seen || !viaControl), wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); } };
-    screens.set(sessionId, shown);
-    if (shown.still && on) void upgradeWhenReady(sessionId, live, shown);
-  }
-  /** The session's iPhone with nothing of the Runner open on it. */
-  const watchPhone = (sessionId, device, emit) => watchIphone({ look: () => core.mirror.iphoneNow(device), cable: (name, send) => startCableScreen({ name, emit: send }),
-    mirroring: send => startStillScreen({ capture: () => stillOf(sessionId, device), emit: send, interactive: false }), emit,
-    explain: (reason, detail) => `${errorMessages[reason] ?? errorMessages.SCREEN_STREAM_FAILED}${detail ? ` Motivo: ${detail}.` : ''}`, wait: delay });
-  /** The switch changed on an iPhone or Simulator whose screen is open: the screen starts again the way the new state shows it. */
-  async function restartIosScreen(sessionId) {
-    const live = core.sessions.coordinator.get(sessionId);
-    if (live?.platform !== 'ios' || !wantedScreens.has(sessionId)) return;
     stopScreen(sessionId);
-    await beginScreen(sessionId, live).catch(() => {});
+    wantedScreens.add(sessionId);
+    const turn = {};
+    turns.set(sessionId, turn);
+    const current = () => turns.get(sessionId) === turn;
+    let size;
+    const emit = latestImageFirst(frame => {
+      if (!current()) return;
+      if (frame.kind === 'end') { comeBack(sessionId, frame); return; }
+      if (frame.kind === 'image' || frame.kind === 'h264') failures.delete(sessionId);
+      if (frame.kind === 'meta') size = { width: frame.width, height: frame.height };
+      core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: true } : {}) });
+    });
+    let opened;
+    try { opened = await openScreen(sessionId, live, emit, current); }
+    catch (error) { if (current()) comeBack(sessionId, { reason: error?.code, detail: error?.details?.reason }); }
+    if (!opened || !current()) { opened?.stream.stop(); emit.stop(); return; }
+    const { stream, byControl } = opened;
+    const shown = { wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); }, ...(byControl ? {} : { pictureSize: () => size }) };
+    screens.set(sessionId, shown);
+    if (live.platform === 'ios' && !byControl) void upgradeWhenReady(sessionId, live, current);
   }
-  /** The picture an iPhone shows while its control prepares is replaced by the control's own stream as soon as it is ready, with no one asking. */
-  async function upgradeWhenReady(sessionId, live, shown) {
-    for (let waited = 0; waited < 15 * 60 * 1000 && screens.get(sessionId) === shown && wantedScreens.has(sessionId); waited += 1000) {
-      const state = core.control.controls.peek(sessionId)?.capabilities().state;
-      if (state === 'ready') { stopScreen(sessionId); await beginScreen(sessionId, live).catch(() => {}); return; }
-      if (state && state !== 'idle' && state !== 'preparing') return;
-      await delay(1000);
+  /** The picture ended: the last one stays, the window is told it is coming back, and it is opened again until the person closes it. */
+  function comeBack(sessionId, ending) {
+    const failed = (failures.get(sessionId) ?? 0) + 1;
+    stopScreen(sessionId);
+    failures.set(sessionId, failed);
+    core.window.emit('device.screen', { sessionId, ...lostFrame(failed, ending) });
+    const timer = setTimeout(() => {
+      const live = core.sessions.coordinator.get(sessionId);
+      if (wantedScreens.has(sessionId) && live?.device?.id && isRunning(live)) void beginScreen(sessionId, live);
+    }, retryIn(failed));
+    timer.unref();
+    screens.set(sessionId, { stop: () => clearTimeout(timer) });
+  }
+  /**
+   * The Android touch server is invisible on the phone, so the open screen keeps it ready. A Simulator is captured by this
+   * computer until its control is ready, and an iPhone is seen as `iphoneView` says: its control cannot open when nothing signs it or when it has just failed.
+   */
+  async function openScreen(sessionId, live, emit, current) {
+    const { platform, device } = live;
+    if (platform !== 'ios') {
+      if (platform === 'android') { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
+      return { stream: await startScreenStream(platform, device.id, emit) };
+    }
+    core.control.prepareControl(sessionId, platform, device.id);
+    const control = core.control.controlNow(sessionId);
+    const automator = controlReady(control);
+    if (automator) return { stream: startIosScreen(sessionId, emit), byControl: true };
+    if (!isPhysicalIos(device.id)) return { stream: startStillScreen({ capture: () => captureScreen('ios', device.id, 'jpeg'), emit }) };
+    const [phone, teams] = await Promise.all([core.mirror.iphoneNow(device.id).catch(() => undefined), signingTeams().catch(() => [])]);
+    if (iphoneView({ connection: phone?.connection, touch: true, automatorFailed: !controlMayOpen(control) || !teams.length }) !== 'automator') return { stream: watchPhone(sessionId, device.id, emit) };
+    if (!current()) return undefined;
+    core.control.engage(sessionId);
+    emit({ kind: 'wait', text: 'na primeira vez neste Mac pode levar alguns minutos' });
+    return { stream: startIosScreen(sessionId, emit), byControl: true };
+  }
+  /** The session's iPhone without its control: by the cable, else by Apple's app. */
+  const watchPhone = (sessionId, device, emit) => watchIphone({ look: () => core.mirror.iphoneNow(device), cable: (name, send) => startCableScreen({ name, emit: send }),
+    mirroring: send => startStillScreen({ capture: async () => Buffer.from(await mirrorShot(sessionId), 'base64'), emit: send }), emit, explain: pictureCause, wait: delay });
+  /** A picture that does not come from the control gives way to it as soon as it is ready, with no one asking; one that failed is tried again meanwhile, less and less often. */
+  async function upgradeWhenReady(sessionId, live, current) {
+    let retryAt = 0, wait = CONTROL_RETRY_MS;
+    while (current()) {
+      const control = core.control.controlNow(sessionId);
+      if (controlReady(control)) { await beginScreen(sessionId, live); return; }
+      if (control && (controlMayOpen(control) || Date.now() >= retryAt)) {
+        core.control.controls.warm(sessionId);
+        if (!controlMayOpen(control)) { retryAt = Date.now() + wait; wait = Math.min(wait * 2, CONTROL_RETRY_MAX_MS); }
+      }
+      await delay(UPGRADE_MS, undefined, { ref: false });
     }
   }
   /** The device answers again after being lost: its control starts from nothing (the build it needs is kept), the window's screen restarts without a click and the window is told with `device.reconnected`. */
   const reconnectDevice = createDeviceReconnect({ live: sessionId => core.sessions.coordinator.get(sessionId), stopScreen, releasePrepared: core.control.releasePrepared, drop: sessionId => core.control.controls.drop(sessionId, { keepRefs: true }), prepare: core.control.prepareControl,
     wantsScreen: sessionId => wantedScreens.has(sessionId), beginScreen, notify: sessionId => { if (core.control.engaged.has(sessionId)) void core.notes.agentNote(sessionId, 'Reconectou ao aparelho', 'reconnect'); core.window.emit('device.reconnected', { sessionId }); } });
-  async function stillOf(sessionId, device) {
-    if (!isPhysicalIos(device)) return captureScreen('ios', device, 'jpeg');
-    return Buffer.from(await mirrorShot(sessionId), 'base64');
-  }
   const mirrorShot = sessionId => core.mirror.mirroringShot(core.adapters.mirrorOf(sessionId), 'Para ver o iPhone aqui pelo Wi-Fi', 'Ou conecte o cabo: a tela aparece sozinha. O app continua funcionando no iPhone.');
   /** iPhone and Simulator screen: waits while WebDriverAgent is still being built or opened (saying so), then streams; a real failure or the deadline ends it with its cause. */
   const startIosScreen = (sessionId, emit) => startControlScreen({ source: () => core.control.controls.screenOf(sessionId)(), stream: startMjpegStream, emit, wait: delay });
 
-  return { restartIosScreen, wantedScreens, screens, stopScreen, beginScreen, reconnectDevice };
+  return { wantedScreens, screens, stopScreen, beginScreen, reconnectDevice };
 }

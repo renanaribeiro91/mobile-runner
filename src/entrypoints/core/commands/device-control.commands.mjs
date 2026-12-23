@@ -6,7 +6,7 @@ import { powerOffEmulator } from '../../../contexts/devices/infrastructure/andro
 export const deviceControlCommands = core => ({
   'device.stream': async payload => {
     if (payload.deviceId) {
-      if (payload.action === 'start') await core.mirror.phoneMirror.start(payload.deviceId, { automator: payload.automator === true }); else core.mirror.phoneMirror.stop(payload.deviceId);
+      if (payload.action === 'start') await core.mirror.phoneMirror.start(payload.deviceId); else core.mirror.phoneMirror.stop(payload.deviceId);
       return { streaming: payload.action === 'start' };
     }
     const live = core.control.liveDevice(payload.sessionId);
@@ -34,15 +34,7 @@ export const deviceControlCommands = core => ({
     if (charge) result = { ...result, battery: charge };
     return result;
   },
-  'device.agentControl': async payload => {
-    const { sessionId, allowed, automator } = payload;
-    core.control.assertControllable(sessionId);
-    if (allowed !== undefined) core.control.agentChoice.set(sessionId, allowed);
-    // The person opens the automator to touch through the Runner; taking the agent's permission away also takes it off the phone.
-    if (automator === true && core.sessions.coordinator.get(sessionId).platform === 'ios') { if (core.control.engage(sessionId)) await core.screens.restartIosScreen(sessionId); }
-    else if ((automator === false || allowed === false) && core.control.engaged.has(sessionId)) { void core.control.disengage(sessionId); await core.screens.restartIosScreen(sessionId); }
-    return core.control.agentControl(sessionId);
-  },
+  'device.agentControl': ({ sessionId, allowed }) => core.control.agentControl(sessionId, allowed),
   'device.observe': async (payload, { by }) => {
     const { sessionId, screenshot, ...options } = payload;
     const control = core.control.controlOf(sessionId, by, { looks: true });
@@ -50,8 +42,8 @@ export const deviceControlCommands = core => ({
   },
   'device.act': async (payload, { by }) => {
     const { sessionId, action, ...args } = payload;
-    core.control.assertPersonMayTouch(sessionId, by, action, args);
-    const result = await core.control.actingOf(sessionId, by).send(action, args, { by });
+    const placed = await core.control.personTouch(sessionId, by, action, args);
+    const result = await core.control.actingOf(sessionId, by).send(action, placed, { by });
     core.screens.screens.get(sessionId)?.wake?.();
     return result;
   },
@@ -64,7 +56,7 @@ export const deviceControlCommands = core => ({
   },
   'device.touch': async (payload, { by }) => {
     const { sessionId, phase, x, y } = payload;
-    core.control.assertPersonMayTouch(sessionId, by);
+    await core.control.personTouch(sessionId, by);
     await core.control.controlOf(sessionId).touch({ phase, x, y });
     core.screens.screens.get(sessionId)?.wake?.();
     return {};

@@ -21,7 +21,6 @@ const note = body => appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify(bo
 const event = (name, payload) => process.parentPort.postMessage({ event: name, payload });
 const send = (deviceId, body) => event('device.screen', { deviceId, ...body });
 const picture = (id, turned) => { const [width, height] = turned ? data.sizes[id].toReversed() : data.sizes[id]; send(id, { kind: 'meta', width, height, interactive: false }); send(id, { kind: 'image', data: Buffer.from(turned ? data.turned[id] : data.png[id], 'base64') }); };
-const choose = { kind: 'off', text: 'O app da Apple mostra um iPhone por vez, e já está com outro. Conecte o cabo deste iPhone e a tela aparece sozinha. Sem cabo, use o automatizador, um app que o Runner abre nele.' };
 setInterval(() => {
   if (!existsSync(process.env.MR_TEST_ORDER)) return;
   const order = JSON.parse(readFileSync(process.env.MR_TEST_ORDER, 'utf8')); unlinkSync(process.env.MR_TEST_ORDER);
@@ -34,7 +33,7 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
   else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones };
-  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => payload.deviceId === 'segundo' && !payload.automator ? send('segundo', choose) : picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
+  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
   else if (channel === 'task.done') note({ channel, ...payload });
@@ -104,7 +103,7 @@ test('espelha dois lado a lado, na mesma altura e cada um na própria proporçã
   } finally { await runner.close(); }
 });
 
-test('o iPhone aparece sem chave nem pergunta; o segundo no Wi-Fi diz as saídas e abre com um clique, sem mexer no primeiro', async () => {
+test('o iPhone aparece sem chave nem pergunta; o segundo no Wi-Fi também aparece sozinho, sem mexer no primeiro', async () => {
   test.setTimeout(90000);
   const runner = await start([IPHONE, SECOND]);
   const { page } = runner;
@@ -116,11 +115,9 @@ test('o iPhone aparece sem chave nem pergunta; o segundo no Wi-Fi diz as saídas
     await expect(page.locator('.mirror')).not.toContainText('automatizador');
     await page.getByRole('button', { name: 'Espelhar iPhone de Caio' }).click();
     const second = runner.tile('iPhone de Caio');
-    await expect(second).toContainText('Conecte o cabo deste iPhone e a tela aparece sozinha');
-    if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
-    await second.getByRole('button', { name: 'Abrir automatizador' }).click();
     await expect(second).toContainText('Ao vivo');
-    expect((await runner.calls('device.stream')).at(-1)).toMatchObject({ deviceId: 'segundo', action: 'start', automator: true });
+    await expect(page.locator('.mirror')).not.toContainText('automatizador');
+    if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
     await expect(runner.tile('iPhone de Bia')).toContainText('Ao vivo');
   } finally { await runner.close(); }
 });

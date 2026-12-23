@@ -27,7 +27,7 @@ type Props = {
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: Props) {
   const [keep, setKeep] = useState(false);
-  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
+  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
   const [notice, setNotice] = useState('');
@@ -39,7 +39,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const device = useDeviceWindow({ sessionId, canOpenOutside, live: status === 'live', setNotice, onRestarted: reconnect,
     onBack: () => { setStatus(current => current === 'ended' ? 'connecting' : current); setProblem(''); } });
 
-  const { send, trailLine, handlers } = useScreenTouch({ sessionId, canvas, meta, status, interactive, ios, picking, onPickEnd, setNotice });
+  const { send, trailLine, handlers } = useScreenTouch({ sessionId, canvas, meta, interactive, ios, picking, onPickEnd, setNotice });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a tela é remontada por sessão (key); o painel só precisa ser reenviado quando estes valores mudam.
   useEffect(() => {
@@ -60,7 +60,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
       {dimensions && <svg className="drag-trail" viewBox={`0 0 ${dimensions.width} ${dimensions.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polyline ref={trailLine} /></svg>}
       <canvas ref={canvas} tabIndex={0} role="img" aria-label={interactive ? `${label}. Clique para tocar, arraste para rolar e digite para escrever.` : label}
         data-testid="device-screen" data-picking={picking || undefined} {...handlers} />
-      <ScreenOverlay status={status} waiting={waiting} offText={offText} problem={problem} onReconnect={reconnect} />
+      <ScreenOverlay status={status} waiting={waiting} problem={problem} onReconnect={reconnect} />
     </div>
     {(interactive || status === 'live' || recording) && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Ações do aparelho">
       {interactive && <DeviceButtons ios={ios} emulator={emulator} canOpenOutside={canOpenOutside} canStartOver={canStartOver} device={device} send={send} />}

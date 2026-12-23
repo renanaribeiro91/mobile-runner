@@ -1,8 +1,8 @@
 // @ts-check
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { MAX_MIRRORED } from '../domain/mirrored-phones.constants.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
 import { iphoneView } from '../domain/iphone-view.mjs';
+import { TRIES, lostFrame, retryIn } from '../domain/picture-retries.mjs';
 import { phonesMeant } from '../domain/mirrored-phones.mjs';
 import { latestImageFirst, startControlScreen } from './control-screen.mjs';
 
@@ -10,20 +10,14 @@ import { latestImageFirst, startControlScreen } from './control-screen.mjs';
 /** @typedef {{ stop: () => void }} Stream */
 /** @typedef {{ screen: () => Promise<any>, stop: (options?: { keep?: boolean }) => Promise<unknown> | void }} PhoneAgent */
 /** @typedef {{ reason?: string, detail?: string, painted?: boolean, moved?: boolean }} Ending */
-/** @typedef {{ phone: Phone, stopped: boolean, automator: boolean, view?: import('../domain/iphone-view.mjs').IphoneView, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
+/** @typedef {{ phone: Phone, stopped: boolean, appleEmpty?: boolean, automatorFailed?: boolean, view?: import('../domain/iphone-view.mjs').IphoneView, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
 
-const RETRY_MS = [500, 1000, 2000, 4000, 5000];
-/** A phone that is there and still gives no picture this many times in a row has a cause the person must see; the page keeps trying all the same. */
-const TRIES = 3;
-/** What only the person can solve: said at the first time. */
-const CAUSES = new Set(['IPHONE_CABLE_PERMISSION', 'IPHONE_CABLE_SAME_NAME']);
-const causeOf = (/** @type {Ending} */ { reason, detail }) => `${/** @type {Record<string, string>} */ (errorMessages)[reason ?? ''] ?? errorMessages.SCREEN_STREAM_FAILED}${detail ? ` Motivo: ${detail}.` : ''}`;
 
 /**
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
  * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
  * the mirror's own agent to a session that starts, so two never compete for the phone.
- * Seeing a phone never opens the automator (iphone-view.mjs): the person may ask for it on one phone (`start` with `automator`), when Apple's app is already showing another.
+ * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the automator opens by itself when Apple's app is with another phone or shows nothing, and Apple's app is tried again when the automator does not open.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
  * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent, cableStream: (name: string, emit: (frame: any) => void) => Stream,
  *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
@@ -35,8 +29,8 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
   let seen = [];
   /** Every phone that was ready once: one that is away when its page comes back is waited for. @type {Map<string, Phone>} */
   const known = new Map();
-  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automator: entry.automator || Boolean(sessionAgent(entry.phone.id)),
-    mirroringBusy: [...shown.values()].some(other => other !== entry && other.view === 'mirroring') });
+  const appleTaken = (/** @type {Shown} */ entry) => [...shown.values()].some(other => other !== entry && other.view === 'mirroring');
+  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automator: Boolean(sessionAgent(entry.phone.id)), appleBusy: Boolean(entry.appleEmpty) || appleTaken(entry), automatorFailed: entry.automatorFailed });
   const look = async () => { seen = await list(); for (const phone of seen) if (phone.ready) known.set(phone.id, phone); return seen; };
 
   /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
@@ -45,7 +39,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     if (platform === 'android') return androidStream(id, emit);
     if (entry.view === 'cable') return cableStream(name, emit);
     if (entry.view === 'mirroring') return mirroringStream(emit);
-    emit({ kind: 'wait', text: 'o automatizador está abrindo no iPhone; pelo Wi-Fi pode levar cerca de um minuto' });
+    emit({ kind: 'wait', text: 'pelo Wi-Fi pode levar cerca de um minuto' });
     return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit });
   }
 
@@ -66,6 +60,8 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       open(entry, frame => {
         if (over) return;
         if (frame.kind === 'end') { finish({ reason: frame.reason, detail: frame.detail }); return; }
+        // Apple's app asks something of the person before it shows this phone: the automator shows it with nothing asked.
+        if (frame.kind === 'wait' && entry.view === 'mirroring' && !painted && !entry.automatorFailed) { entry.appleEmpty = true; finish({ moved: true }); return; }
         if (frame.kind === 'image' || frame.kind === 'h264') painted = true;
         emit(frame.kind === 'meta' ? { ...frame, interactive: false } : frame);
       }).then(opened => { stream = opened; if (over) opened.stop(); }, error => finish({ reason: error?.code ?? 'SCREEN_STREAM_FAILED', detail: error?.details?.reason }));
@@ -81,35 +77,24 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       if (found?.ready) { entry.phone = found; return; }
       post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
       if (!found && entry.phone.platform === 'android' && await reach(entry.phone.id).catch(() => false)) continue;
-      await pause(entry, RETRY_MS[Math.min(looks, RETRY_MS.length - 1)]);
+      await pause(entry, retryIn(looks));
     }
   }
 
   /** @param {Shown} entry @param {boolean} away */
   async function keep(entry, away) {
-    let failures = 0, worked = false;
+    let failures = 0;
     if (away) await comeBack(entry);
     while (!entry.stopped) {
       if (entry.phone.platform === 'ios') entry.view = viewOf(entry);
-      if (entry.view === 'choose') {
-        post(entry.phone.id, { kind: 'off', text: 'O app da Apple mostra um iPhone por vez, e já está com outro. Conecte o cabo deste iPhone e a tela aparece sozinha. Sem cabo, use o automatizador, um app que o Runner abre nele.' });
-        await new Promise(resolve => { entry.wake = () => resolve(undefined); });
-        entry.phone = seen.find(phone => phone.id === entry.phone.id && phone.ready) ?? entry.phone;
-        continue;
-      }
       const ending = await show(entry);
       if (entry.stopped) return;
       if (ending.moved) continue;
       failures = ending.painted ? 0 : failures + 1;
-      worked ||= Boolean(ending.painted);
-      // An automator that never opened is built and signed at each try: a cause that repeats waits for the person. A picture that was there once is asked for until it is back.
-      if (failures >= TRIES && entry.view === 'automator' && !worked) {
-        release(entry);
-        post(entry.phone.id, { kind: 'end', reason: ending.reason, detail: ending.detail });
-        return;
-      }
-      post(entry.phone.id, { kind: 'lost', ...(failures >= TRIES || CAUSES.has(ending.reason ?? '') ? { text: causeOf(ending) } : {}) });
-      await pause(entry, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
+      // An automator that does not open gives its place to Apple's app, unless that one is with another phone: it would show the wrong one.
+      if (failures >= TRIES && entry.view === 'automator') entry.automatorFailed = !appleTaken(entry);
+      post(entry.phone.id, lostFrame(failures, ending));
+      await pause(entry, retryIn(failures));
       await comeBack(entry);
     }
   }
@@ -167,8 +152,8 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       followConnections();
       return { limit: MAX_MIRRORED, phones };
     },
-    /** @param {string} id @param {{ automator?: boolean }} [options] */
-    async start(id, { automator = false } = {}) {
+    /** @param {string} id */
+    async start(id) {
       const there = seen.find(item => item.id === id && item.ready) ?? (await look()).find(item => item.id === id);
       const phone = there?.ready ? there : known.get(id) ?? there;
       if (!phone) throw new RunnerError('DEVICE_UNREACHABLE');
@@ -177,7 +162,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       if (before) release(before);
       if (shown.size >= MAX_MIRRORED) throw new RunnerError('MIRROR_LIMIT', { limit: MAX_MIRRORED });
       /** @type {Shown} */
-      const entry = { phone, stopped: false, automator };
+      const entry = { phone, stopped: false };
       shown.set(id, entry);
       void keep(entry, !there?.ready);
     },

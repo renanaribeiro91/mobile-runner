@@ -27,7 +27,7 @@ Cada ação de `device_act`, `device_app` e `device_environment` grava uma linha
 
 ## Controle do iPhone de verdade (só no macOS)
 
-Ver a tela não instala nada no iPhone: pelo cabo o Runner usa a captura do próprio macOS, que pede a permissão de Câmera do Mac, e pelo Wi-Fi o app Espelhamento do iPhone, da Apple. A imagem fica no computador. Para tocar e digitar num iPhone de verdade, o Runner compila o WebDriverAgent assinado com a equipe de desenvolvimento da sua conta Apple, escolhida entre os certificados do chaveiro (**Ajustes** mostra a equipe quando há mais de uma). Isso tem efeitos fora do Runner, na sua conta e no aparelho:
+Pelo cabo, o Runner vê a tela do iPhone pela captura do próprio macOS, que pede a permissão de Câmera do Mac. A imagem fica no computador. Para tocar e digitar num iPhone de verdade, e para ver a tela dele pelo Wi-Fi, o Runner compila o WebDriverAgent assinado com a equipe de desenvolvimento da sua conta Apple, escolhida entre os certificados do chaveiro (**Ajustes** mostra a equipe quando há mais de uma). Isso tem efeitos fora do Runner, na sua conta e no aparelho:
 
 - **Na conta da equipe:** o Xcode registra, com a assinatura automática, um identificador de app (App ID) `dev.mobilerunner.wda.<equipe>` e o iPhone na sua equipe de desenvolvimento Apple, e cria o perfil de provisionamento. Eles aparecem no portal de desenvolvedor da Apple e contam nos limites da conta.
 - **No iPhone:** o Runner instala um app auxiliar (o agente), que o iPhone só abre depois de **Confiar** no desenvolvedor. Ele fica no aparelho depois da sessão; remova-o como qualquer app.

@@ -103,7 +103,7 @@ validators['session.rerun'] = ajv.compile({ type: 'object', required: ['sessionI
 validators['device.view'] = ajv.compile({ type: 'object', required: ['platform', 'device', 'action'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' }, action: { const: 'screenshot' } }, additionalProperties: false });
 const phoneId = { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' };
 // The live picture belongs to a session or, in Espelhamento, to a phone with none.
-validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' }, automator: { type: 'boolean' } }, additionalProperties: false });
+validators['device.stream'] = ajv.compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
 validators['task.done'] = payload => !!payload && typeof payload === 'object' && typeof payload.id === 'string' && /^[0-9a-f-]{36}$/.test(payload.id) && typeof payload.ok === 'boolean' && (payload.code === undefined || /^[A-Z][A-Z0-9_]{2,79}$/.test(payload.code));
 validators['mirror.phones'] = ajv.compile({ type: 'object', properties: {}, additionalProperties: false });
 const pixel = { type: 'integer', minimum: 0, maximum: 20000 };
@@ -241,4 +241,4 @@ export const controlValidators = {
 };
 Object.assign(validators, controlValidators);
 // The person's choice for the agent: only the window has it, so it is not part of the set the agent shares.
-validators['device.agentControl'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, allowed: { type: 'boolean' }, automator: { type: 'boolean' } }, additionalProperties: false });
+validators['device.agentControl'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, allowed: { type: 'boolean' } }, additionalProperties: false });

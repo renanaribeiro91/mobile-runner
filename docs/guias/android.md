@@ -140,7 +140,7 @@ Confira o cabo e a autorização de depuração na tela do aparelho. Enquanto vo
 
 ### O app não abre no aparelho de verdade
 
-Se aparecer “Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance”, veja [Rede e VPN](rede-e-vpn.md). Se o aparelho recusar a instalação por política da empresa, ou o Android recusar o app na verificação de segurança, peça liberação à TI.
+Se aparecer “O aparelho não está respondendo”, veja [Rede e VPN](rede-e-vpn.md). Se o aparelho recusar a instalação por política da empresa, ou o Android recusar o app na verificação de segurança, peça liberação à TI.
 
 ### “O app fechou logo depois de abrir no aparelho.”
 

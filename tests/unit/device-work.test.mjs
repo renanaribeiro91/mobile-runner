@@ -19,8 +19,8 @@ test('no aparelho roda um trabalho por vez: o mesmo tipo entra no que já roda, 
   assert.equal(entry.deviceWork, null);
 });
 
-const recovery = overrides => createNativeRecovery({ deviceHost: async () => ({ kind: 'ipv6', host: 'b', bind: 'b' }), networkPollMs: 3, networkRecheckMs: 1, phase: async () => {}, closeRoutes: async () => {}, ...overrides });
-const entryOf = extra => ({ state: { state: 'RUNNING' }, hostChoice: { kind: 'ipv6', host: 'a', bind: 'a' }, notes: [], noteReach(_severity, code) { this.notes.push(code); }, ...extra });
+const recovery = overrides => createNativeRecovery({ hostFor: async () => ({ kind: 'ipv6', host: 'b', bind: 'b' }), networkPollMs: 3, networkRecheckMs: 1, phase: async () => {}, closeRoutes: async () => {}, ...overrides });
+const entryOf = extra => ({ state: { state: 'RUNNING', device: { id: 'iphone:a' } }, hostChoice: { kind: 'ipv6', host: 'a', bind: 'a' }, notes: [], noteReach(_severity, code) { this.notes.push(code); }, ...extra });
 
 test('rede que muda com falha na primeira tentativa: avisa, tenta de novo e o app volta', async () => {
   let attempts = 0; const launched = [];

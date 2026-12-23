@@ -62,10 +62,8 @@ No Live Reload, o app dentro do aparelho busca as telas num servidor que roda no
 | Android (emulador, cabo USB ou depuração sem fio) | O canal do `adb` leva a porta do aparelho até o computador (`adb reverse`) | Não |
 <!--mac-->
 | Simulador do iPhone | O simulador roda dentro do computador e usa o endereço local `127.0.0.1` | Não |
-<!--/mac-->
-<!--mac-->
 | iPhone de verdade | O endereço do computador na rede local: IPv4 ou, quando a VPN toma essa rota, IPv6 da mesma conexão. O Runner confere qual chega e usa esse | Sim, da rede local |
-| iPhone de verdade, quando a rede local não chega ao computador | O túnel do automatizador: o app chama o `127.0.0.1` do próprio iPhone e o Runner entrega o pedido por uma conexão que o computador abriu, por cabo ou Wi-Fi | Não |
+| iPhone de verdade, quando a rede local não chega ao computador ou o app não apareceu por ela | O túnel do automatizador: o app chama o `127.0.0.1` do próprio iPhone e o Runner entrega o pedido por uma conexão que o computador abriu, por cabo ou Wi-Fi. A troca é sozinha, mesmo no meio da sessão, e o app continua nele até o fim | Não |
 <!--/mac-->
 
 No Android, o aparelho chama o endereço `127.0.0.1` dele mesmo, e o `adb` entrega o pedido ao computador. O `127.0.0.1` é um endereço seguro para o app, o que libera recursos que só funcionam assim, como a criptografia do navegador (WebCrypto). VPN, Wi-Fi e firewall não entram no caminho, com ou sem VPN corporativa.
@@ -82,7 +80,7 @@ Quando o caminho é a rede local, o Runner escolhe uma destas opções, nesta or
 
 O Runner julga a rede local pela rota do sistema, também no macOS. Ele pergunta a rota de um vizinho da rede, como `192.168.0.1`, porque a rota do próprio endereço do computador é sempre a interna. Com a GlobalProtect ligada, `route -n get 192.168.0.20` responde `utun4`: a VPN colocou a rede local no túnel. Nesse caso, nada do que o celular manda pela rede chega ao computador, mesmo que a conexão pareça aberta. Isso foi provado num celular com um servidor neutro, sem o Runner.
 
-- Se nem a rede local nem o túnel do automatizador servem, o log diz por quê (por exemplo, sem time de assinatura).
+- Se nem a rede local nem o túnel do automatizador servem, o log diz por quê (por exemplo, sem time de assinatura), e o Runner continua tentando os dois.
 - Em Windows, o Runner não lê a rota e não mostra aviso de VPN.
 - O Runner é validado só no macOS; o que vale para Linux e Windows é o que o código faz, sem validação nesses sistemas.
 
@@ -136,8 +134,10 @@ Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live
 
 | Sintoma | O que fazer |
 | --- | --- |
-| Aparece “Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance” | O computador não tem endereço de rede local, e o túnel do automatizador não abriu. Leia no log por que o túnel não abriu, ou conecte o computador e o aparelho na mesma rede. |
-| Aparece no log “O aparelho não fez nenhuma requisição ao computador em 60 s. Confira se ele está na mesma rede e se o app abriu; se não, use outra rede ou o cabo e inicie de novo.” | O aparelho não alcança o computador. Confira a rede, o firewall do computador e o app aberto, ou use o cabo. |
-| O app no aparelho abre em branco, e o Endereço do aparelho é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O log da sessão avisa quando o computador já não consegue resolver o nome (“Esta rede não traduz o nome público”). Use outra rede ou o cabo. |
+<!--mac-->
+| Aparece “Este computador não está em uma rede que o iPhone alcance” | O computador não tem endereço de rede local, e o túnel do automatizador ainda não abriu. O Runner continua tentando. Leia no log por que o túnel não abriu, ou conecte os dois na mesma rede. |
+| Aparece no log “O app não chegou a este computador pela rede” | O iPhone está em outra rede, ou o Wi-Fi não deixa os aparelhos conversarem. Não precisa fazer nada: o Runner muda para o túnel e abre o app de novo. |
+| O app no aparelho abre em branco, e o Endereço do aparelho é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O Runner muda o iPhone para o túnel sozinho. Se o túnel não abrir, use outra rede. |
+<!--/mac-->
 | O app no aparelho não consegue chamar as APIs internas | O aparelho usa a rede dele, não a do computador. Ligue-o a uma rede que alcance o ambiente. |
 | O item **Download das dependências (npm)** diz que o registro não respondeu e que as dependências deste commit ainda não foram baixadas | Confira a internet (e o proxy, se houver) e, se o registro fica numa rede privada, conecte-se a ela (VPN); depois verifique de novo. Se o registro recusar o acesso, informe o token em **Ajustes**, em **Download das dependências (npm)**. |

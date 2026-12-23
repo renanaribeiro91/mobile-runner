@@ -17,11 +17,15 @@ function helper() {
   return { child, frames, stream };
 }
 
-test('o cabo vem primeiro; o app da Apple atende um por vez; o automatizador só quando pedido', () => {
-  assert.equal(iphoneView({ connection: 'usb', automator: true, mirroringBusy: true }), 'cable');
+test('o cabo vem primeiro; o app da Apple atende um por vez; sem ele, o automatizador abre sozinho; ninguém escolhe', () => {
+  assert.equal(iphoneView({ connection: 'usb', automator: true, appleBusy: true }), 'cable');
   assert.equal(iphoneView({ connection: 'wifi' }), 'mirroring');
-  assert.equal(iphoneView({ connection: 'wifi', mirroringBusy: true }), 'choose');
-  assert.equal(iphoneView({ connection: 'wifi', automator: true, mirroringBusy: true }), 'automator');
+  assert.equal(iphoneView({ connection: 'wifi', appleBusy: true }), 'automator');
+  assert.equal(iphoneView({ connection: 'wifi', appleBusy: true, automatorFailed: true }), 'mirroring');
+  assert.equal(iphoneView({ connection: 'wifi', touch: true }), 'automator', 'a sessão no Wi-Fi abre a tela sozinha');
+  assert.equal(iphoneView({ connection: 'usb', touch: true }), 'cable', 'o cabo mostra enquanto o controle abre');
+  assert.equal(iphoneView({ connection: 'usb', touch: true, automator: true }), 'automator');
+  assert.equal(iphoneView({ connection: 'wifi', touch: true, automatorFailed: true }), 'mirroring');
 });
 
 test('a tela do cabo diz o tamanho uma vez, e de novo quando o aparelho gira', async () => {

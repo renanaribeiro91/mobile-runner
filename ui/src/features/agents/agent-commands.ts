@@ -1,7 +1,6 @@
 export type AgentName = 'claude';
 export type AgentState = { agent: AgentName; state: 'not-installed' | 'not-connected' | 'connected' | 'outdated' | 'unknown'; installUrl?: string };
 export type AgentActivity = { active: boolean; sessions: string[] };
-export type AgentControlState = { allowed: boolean; automator: boolean; state: string; reason?: string };
 export type Shown = { text: string; tone?: 'ok' | 'warn' };
 export type Platform = 'web' | 'android' | 'ios';
 
@@ -21,7 +20,7 @@ export const AGENT_MAY_ACT = 'Agente pode tocar e digitar';
 /** What the permission means, the same on every platform. */
 export const permissionStates = {
   allowed: { name: 'Permitido', text: 'O agente pode tocar, digitar, rolar e navegar no app quando você pedir algo a ele.' },
-  denied: { name: 'Só leitura', text: 'O agente ainda inicia a sessão, lê logs e rede, usa o inspetor e tira prints. Ele não toca nem digita.' },
+  denied: { name: 'Só leitura', text: 'O agente ainda inicia a sessão, lê logs e rede, usa o inspetor e tira prints. Ele não toca nem digita. Você continua usando tudo normalmente.' },
 };
 
 export function permissionLabel(allowed?: boolean): Shown {
@@ -33,22 +32,10 @@ export function permissionLabel(allowed?: boolean): Shown {
 export const platformControl: Record<Platform, { name: string; text: string }> = {
   web: { name: 'Navegador', text: 'O agente usa a própria janela da sessão. Nada é instalado e não há automatizador.' },
   android: { name: 'Android', text: 'O Runner toca pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela e não há automatizador.' },
-  ios: { name: 'iPhone e Simulador', text: 'Só aqui existe o automatizador: um app que o Runner abre no aparelho, porque o iOS não aceita toques de fora sem ele. Ele abre sozinho na primeira ação do agente, ou quando você clica em Abrir automatizador para tocar por aqui, e fecha quando a sessão termina. Rodar o app, ver a tela, logs, rede e Espelhamento não precisam dele.' },
+  ios: { name: 'iPhone e Simulador', text: 'O iOS só aceita toques de fora por um app no aparelho, o automatizador. O Runner cuida dele sozinho: abre quando é preciso e fecha quando a sessão termina.' },
 };
 
-/** The automator the person or the agent opened on an iPhone or Simulator. */
-export function automatorLabel(control: AgentControlState | null): Shown {
-  if (control?.state === 'ready') return { text: 'Aberto', tone: 'ok' };
-  return !control || ['idle', 'preparing'].includes(control.state) ? { text: 'Abrindo…' } : { text: 'Indisponível', tone: 'warn' };
-}
-
-/** Why the automator the person or the agent opened is not working now; empty while it works, opens or is closed. */
-export function controlProblem(control: AgentControlState | null): string {
-  if (!control?.automator || ['ready', 'idle', 'preparing'].includes(control.state)) return '';
-  return `O automatizador não está disponível agora${control.reason ? `: ${control.reason.split('. ')[0].replace(/\.$/, '')}` : ''}.`;
-}
-
 /** What the permission of a session explains: what it means now and its platform's line. */
-export function controlAbout(control: AgentControlState | null, platform: Platform): string {
-  return [control && (control.allowed ? permissionStates.allowed.text : permissionStates.denied.text), platformControl[platform].text].filter(Boolean).join(' ');
+export function controlAbout(allowed: boolean | undefined, platform: Platform): string {
+  return [allowed !== undefined && permissionStates[allowed ? 'allowed' : 'denied'].text, platformControl[platform].text].filter(Boolean).join(' ');
 }

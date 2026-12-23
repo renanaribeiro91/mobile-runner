@@ -176,7 +176,7 @@ test('Liberar que falha fica no item e o estado anterior continua visível; a ch
     await expect(all).not.toBeChecked();
     await expect(control.locator('.agent-head .badge', { hasText: /^Só leitura$/ })).toBeVisible();
     await expect(control.locator('.agent-platforms li')).toHaveText([/^Navegador/, /^Android/, /^iPhone e Simulador/]);
-    await expect(control.locator('.agent-platforms')).toContainText('Só aqui existe o automatizador');
+    await expect(control.locator('.agent-platforms')).toContainText('O Runner cuida dele sozinho');
   } finally { await app.close(); await server.close(); }
 });
 

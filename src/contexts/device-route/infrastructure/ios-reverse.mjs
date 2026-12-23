@@ -6,6 +6,8 @@ import { RunnerError } from '../../../shared/domain/errors.mjs';
 const IDLE = 4;
 const RETRY_MS = 250;
 const MAX_RETRY_MS = 5000;
+/** A port that does not open at once (the phone still closing an earlier session's, a connection that fell) is tried for this long before it counts as failed. */
+const OPEN_MS = 20000;
 
 /**
  * The iPhone's `adb reverse`: the app on a physical iPhone opens 127.0.0.1:<port> of the phone and reaches 127.0.0.1:<port> of this Mac.
@@ -13,13 +15,13 @@ const MAX_RETRY_MS = 5000;
  * so nothing has to reach the Mac from the network: a VPN that captures the local network, or one that comes and goes during the session, does not matter.
  * Protocol in wda-relay.m. `add(port)` answers once the phone listens on that port (its first `R`), so the app opens only when its address works.
  * A pool connection lost after that (cable out, network change, the agent restarting) is opened again on its own, waiting a little longer after each failure in a row (up to 5 s), never polling while it works.
- * @param {{ open: () => Promise<import('node:net').Socket>, token: () => string, connect?: (port: number) => import('node:net').Socket, idle?: number, retryMs?: number, maxRetryMs?: number, onState?: (state: 'up' | 'down') => void }} deps
+ * @param {{ open: () => Promise<import('node:net').Socket>, token: () => string, connect?: (port: number) => import('node:net').Socket, idle?: number, retryMs?: number, maxRetryMs?: number, openMs?: number, onState?: (state: 'up' | 'down') => void }} deps
  */
-export function createIosReverse({ open, token, connect = port => net.connect(port, '127.0.0.1'), idle = IDLE, retryMs = RETRY_MS, maxRetryMs = MAX_RETRY_MS, onState = () => {} }) {
+export function createIosReverse({ open, token, connect = port => net.connect(port, '127.0.0.1'), idle = IDLE, retryMs = RETRY_MS, maxRetryMs = MAX_RETRY_MS, openMs = OPEN_MS, onState = () => {} }) {
   // `down` once when a route that worked loses its tunnel, `up` once when it is back: the session says both.
   let down = false;
   const report = (/** @type {'up' | 'down'} */ state) => { if ((state === 'down') === down) return; down = state === 'down'; onState(state); };
-  /** @type {Map<number, { waiting: number, live: Set<import('node:net').Socket>, delay: number, timer?: NodeJS.Timeout, closed: boolean, ready: boolean, settle: (error?: any) => void }>} */
+  /** @type {Map<number, { waiting: number, live: Set<import('node:net').Socket>, delay: number, timer?: NodeJS.Timeout, deadline: number, closed: boolean, ready: boolean, settle: (error?: any) => void }>} */
   const ports = new Map();
 
   function fill(/** @type {number} */ port) {
@@ -32,8 +34,8 @@ export function createIosReverse({ open, token, connect = port => net.connect(po
     pool.waiting--;
     if (pool.closed) return;
     // Before the first `R` there is no route yet: the caller hears why (and takes another way).
-    if (!pool.ready) { pool.settle(error); return; }
-    report('down');
+    if (!pool.ready && Date.now() >= pool.deadline) { pool.settle(error); return; }
+    if (pool.ready) report('down');
     if (pool.timer) return;
     pool.timer = setTimeout(() => { pool.timer = undefined; fill(port); }, pool.delay);
     pool.timer.unref?.();
@@ -88,7 +90,7 @@ export function createIosReverse({ open, token, connect = port => net.connect(po
     add(port) {
       if (ports.has(port)) return Promise.resolve(() => remove(port));
       return new Promise((resolve, reject) => {
-        const pool = { waiting: 0, live: new Set(), delay: retryMs, closed: false, ready: false,
+        const pool = { waiting: 0, live: new Set(), delay: retryMs, deadline: Date.now() + openMs, closed: false, ready: false,
           settle: (/** @type {any} */ error) => {
             pool.settle = () => {};
             if (!error) { resolve(() => remove(port)); return; }

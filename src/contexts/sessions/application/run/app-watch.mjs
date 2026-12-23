@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { isBlankPng } from '../../../devices/infrastructure/screen-capture.mjs';
+import { LIVE_RELOAD_CODES } from '../../../source/domain/live-reload.mjs';
 import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { APP_STATUS_NOTICES } from '../../domain/app-status.mjs';
 import { isRunning } from '../../../../shared/domain/session-states.mjs';
@@ -21,7 +22,7 @@ export async function captureRendered(take, signal, { intervalMs = 3000, limitMs
 }
 
 /** What happens to the app while the session runs: closed, page gone, late first screen, device back. */
-export function createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck }) {
+export function createAppWatch({ devices, firstScreenLimitMs, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck, reverseKeepMs = 5000 }) {
   async function reportAppStatus(entry, status) {
     const [severity, code] = APP_STATUS_NOTICES[status];
     const back = status === 'OPEN' && entry.state.appStatus === 'DEVICE_LOST';
@@ -34,7 +35,21 @@ export function createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, page
   async function reverse(entry, deviceId, port) {
     const undo = await devices.reversePort(deviceId, port);
     (entry.reversed ??= new Map()).set(port, deviceId);
-    return async () => { entry.reversed?.delete(port); await undo(); };
+    entry.reverseKeeper ??= setInterval(() => void keepReversed(entry).catch(() => {}), reverseKeepMs).unref();
+    return async () => {
+      entry.reversed?.delete(port);
+      if (!entry.reversed?.size) { clearInterval(entry.reverseKeeper); entry.reverseKeeper = null; }
+      await undo();
+    };
+  }
+
+  /** A connection that blinked for less than the app's monitor sees drops the routes and tells nobody: the ones missing are put back. */
+  async function keepReversed(entry) {
+    for (const deviceId of new Set(entry.reversed.values())) {
+      const open = await devices.reversedPorts?.(deviceId);
+      if (!open) continue;
+      for (const [port, id] of entry.reversed) if (id === deviceId && !open.includes(port)) await devices.reversePort(deviceId, port);
+    }
   }
 
   async function deviceBack(entry) {
@@ -54,15 +69,22 @@ export function createAppWatch({ devices, firstScreenWatchMs, onDeviceBack, page
     entry.pageLostTimer.unref?.();
   }
 
-  // The app may still ask for its first screen after the deadline: the notice that it did not is then false, so the session says so at once.
+  // Never silent: an app that takes long to ask for its first screen is waited for, and one that never does is said with the last thing it logged, the likeliest reason. It may still ask later, and the session says so at once.
   function watchLateFirstScreen(entry, deadlineAt) {
+    let said = false;
     entry.firstScreenTimer = setInterval(async () => {
       if (entry.stopRequested || !entry.liveProxy) { clearInterval(entry.firstScreenTimer); return; }
       const requests = entry.liveProxy.requests();
-      if (!requests) return;
+      if (!requests) {
+        if (said || Date.now() - deadlineAt < firstScreenLimitMs) return;
+        said = true;
+        await persistExtra(entry, { liveIssue: LIVE_RELOAD_CODES.noFirstScreen });
+        await phase(entry, 'APP_FIRST_SCREEN_TIMEOUT', `${errorMessages.APP_FIRST_SCREEN_TIMEOUT}${entry.lastConsoleError ? ` Último erro do console: ${entry.lastConsoleError}` : ''}`, 'warn').catch(() => {});
+        return;
+      }
       clearInterval(entry.firstScreenTimer);
       await persistExtra(entry, { deviceRequests: requests, deviceLastRequestAt: entry.liveProxy.lastRequestAt() });
-      await phase(entry, 'APP_FIRST_SCREEN_LATE', `O app pediu a primeira tela ${Math.max(1, Math.round((Date.now() - deadlineAt) / 1000))} s depois do prazo. O Live Reload está funcionando.`, 'info').catch(() => {});
+      await phase(entry, 'APP_FIRST_SCREEN_LATE', `O app pediu a primeira tela ${Math.max(1, Math.round((Date.now() - deadlineAt) / 1000))} s depois do esperado. O Live Reload está funcionando.`, 'info').catch(() => {});
     }, firstScreenWatchMs);
     entry.firstScreenTimer.unref?.();
   }

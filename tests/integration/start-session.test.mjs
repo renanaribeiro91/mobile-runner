@@ -892,20 +892,23 @@ test('primeira tela pedida depois do prazo: o aviso de falha vira ativo na hora,
   delete live.ref;
   const digest = computeSessionPlanDigest(live, context.plan().evidence);
   const changes = [];
-  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, firstScreenWatchMs: 10, planner: async () => ({ ...context.plan(), planDigest: digest }),
+  const coordinator = createSessionCoordinator({ ...context.dependencies, firstScreenMs: 50, firstScreenWatchMs: 10, firstScreenLimitMs: 300, planner: async () => ({ ...context.plan(), planDigest: digest }),
     shareProxy: async options => ({ ...(await startShareProxy(options)), requests: () => requests, lastRequestAt: () => Date.now() }),
     onChange: id => changes.push([id, coordinator.get(id)?.deviceRequests, coordinator.get(id)?.liveIssue]) });
   t.after(() => coordinator.stopAll());
   const started = await coordinator.start(live, { planDigest: digest, id: 'late-first' });
+  assert.notEqual(liveReloadOf(coordinator.get('late-first')).state, 'FAILED', 'um app que demora a abrir ainda não falhou');
+  const told = () => changes.some(([, , issue]) => issue === 'APP_FIRST_SCREEN_TIMEOUT');
+  for (let i = 0; i < 200 && !told(); i++) await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(liveReloadOf(coordinator.get('late-first')).state, 'FAILED');
-  assert.ok(changes.some(([, , issue]) => issue === 'APP_FIRST_SCREEN_TIMEOUT'), 'a falha também sai como evento');
+  assert.ok(told(), 'a falha também sai como evento');
   const before = changes.length;
   requests = 3;
   for (let i = 0; i < 200 && changes.length === before; i++) await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(changes.at(-1)[1], 3, 'o evento já leva o contador novo');
   assert.equal(liveReloadOf(coordinator.get('late-first')).state, 'ACTIVE');
   const events = await sessionLogStore({ sessionRoot: path.join(context.root, 'sessions', 'late-first'), sessionId: 'late-first', reader: true }).query({ channel: 'runner' });
-  assert.match(events.find(event => event.code === 'APP_FIRST_SCREEN_LATE').message, /^O app pediu a primeira tela \d+ s depois do prazo\./);
+  assert.match(events.find(event => event.code === 'APP_FIRST_SCREEN_LATE').message, /^O app pediu a primeira tela \d+ s depois do esperado\./);
   await started.stop();
 });
 
@@ -1333,6 +1336,35 @@ for (const audience of ['android-adb-reverse', 'ios-device-reverse']) {
       assert.equal(built.length, 1, `VPN ${phase}: nada a refazer no app`);
       assert.notEqual(await routeStatus(built[0].server.url), 403, `VPN ${phase}: o app reaberto (WebView restaurada, sem o link) não é recusado`);
     }
+    await started.stop();
+    await coordinator.stopAll();
+  });
+}
+
+for (const [what, breakIt, extra] of [
+  ['a VPN liga no meio da sessão e tira toda a rede local', state => { state.lan = false; }, {}],
+  ['o iPhone está em outra rede, ou o Wi-Fi isola os aparelhos', () => {}, { deviceReachMs: 30, firstScreenMs: 10 }],
+]) {
+  test(`${what}: o app muda sozinho para o túnel do iPhone e fica nele, sem erro`, async t => {
+    const state = { lan: true };
+    let opened = 0;
+    const iphone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone de teste', physical: true };
+    const { coordinator, begin, built } = await testingOnPhone(t, 'ios', {
+      deviceExtra: { ensureTarget: async () => iphone, listTargets: async () => [iphone] },
+      extra: { networkPollMs: 10, networkRecheckMs: 20, hostResolves: async () => true, ...extra,
+        deviceHost: async ({ reverse } = {}) => state.lan ? lanWith('off') : await reverse?.() ? IOS_REVERSE : { kind: 'none', host: null, bind: '::' },
+        openIosReverse: async () => { opened += 1; return { add: async () => async () => {}, close: async () => {} }; } },
+    });
+    const started = await begin('main', 'para-o-tunel');
+    assert.match(built[0].server.url, /^http:\/\/192\.168\.0\.10:/);
+    breakIt(state);
+    await until(() => built.length === 2, 'o app foi preparado para o túnel');
+    assert.match(built[1].server.url, /^http:\/\/127\.0\.0\.1:/);
+    state.lan = true;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    assert.equal(built.length, 2, 'a rede que volta não refaz o app: o túnel não depende dela');
+    assert.equal(opened, 1);
+    assert.equal(coordinator.get('para-o-tunel').state, 'RUNNING');
     await started.stop();
     await coordinator.stopAll();
   });

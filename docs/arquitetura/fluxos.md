@@ -50,7 +50,7 @@ Enquanto alguma sessão está iniciando, rodando ou parando, a janela segura um 
 
 ## Duração dos passos
 
-Cada passo do início (`PHASE_*`) termina quando o trabalho dele termina: instalar e abrir termina ao abrir o app; a espera pela primeira tela é o passo seguinte, `PHASE_FIRST_REQUEST`, com limite de 1 minuto. `PHASE_APP_OBSERVE` fala enquanto o app roda e não é passo, então nunca entra numa duração.
+Cada passo do início (`PHASE_*`) termina quando o trabalho dele termina: instalar e abrir termina ao abrir o app; a espera pela primeira tela é o passo seguinte, `PHASE_FIRST_REQUEST`, com limite de 1 minuto. Passado ele, a sessão segue e continua esperando (`APP_FIRST_SCREEN_SLOW`); só depois de mais 4 minutos o Live Reload é dado como não iniciado, com o último erro do console. `PHASE_APP_OBSERVE` fala enquanto o app roda e não é passo, então nunca entra numa duração.
 
 O que anda ao lado de outro passo não é passo, para o tempo de um não ser contado como o do outro: o aparelho ligando (`DEVICE_BOOT`) e o servidor do app compilando junto com o build nativo do Live Reload (`SERVER_STARTING` e `SERVER_READY`). A espera que sobra depois tem passo próprio: `PHASE_LINKED_WAIT` (projeto ligado ainda iniciando) e `PHASE_SERVER` (servidor ainda não pronto quando o build termina). Instalar espera o servidor; um servidor que não sobe interrompe o build e a sessão falha com a causa dele.
 

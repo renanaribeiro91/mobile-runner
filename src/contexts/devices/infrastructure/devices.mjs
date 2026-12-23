@@ -1,17 +1,17 @@
-import { emulatorAttached, reversePort } from './android/adb-devices.mjs';
+import { emulatorAttached, reversePort, reversedPorts } from './android/adb-devices.mjs';
 import { installStamp } from './android/android-app.mjs';
 import { emulatorHasWindow } from './android/emulator.mjs';
 import { appInstalled, installApp, uninstallApp } from './app-install.mjs';
 import { appStatus, crashCause, installAndLaunch, launchApp, stillRunning, terminateApp } from './app-launch.mjs';
 import { deviceFacts, deviceIdentity, osVersion } from './device-identity.mjs';
 import { ensureTarget, reopenEmulatorWithWindow, restartEmulator, shutdownTarget } from './device-power.mjs';
-import { chooseTarget, listTargets } from './device-targets.mjs';
+import { devicePresent, chooseTarget, listTargets } from './device-targets.mjs';
 import { closeSimulatorWindow, openSimulatorWindow, simulatorBooted, simulatorWindowOpen } from './ios/simulator.mjs';
 import { screenshot } from './screen-capture.mjs';
 
 /** Everything a session or an install asks of a device, in one place: tests hand in their own version of this same object. */
 export const nativeDevices = Object.freeze({
   appInstalled, appStatus, chooseTarget, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, emulatorAttached, emulatorHasWindow,
-  ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow,
-  restartEmulator, reversePort, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp,
+  devicePresent, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow,
+  restartEmulator, reversePort, reversedPorts, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp,
 });

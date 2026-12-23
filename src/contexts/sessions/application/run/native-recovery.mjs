@@ -12,7 +12,7 @@ const DEVICE_RESTARTS = {
 };
 
 /** What brings a running app back: the device restarted, the app started over, or the Mac on another network. Each one ends in `launch`, the same build and open of a start. */
-export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, deviceHost, devices, emulatorDns, networkPollMs, networkRecheckMs, phase, restartDevServer, root }) {
+export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, devices, emulatorDns, hostFor, networkPollMs, networkRecheckMs, phase, restartDevServer, root }) {
   async function recovering(entry, work) {
     entry.recovering = true;
     try { return await work(); }
@@ -72,18 +72,20 @@ export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, de
 
   /** The ways back of a session whose app is open. */
   function enableRecovery(job, launch) {
-    const { entry } = job;
+    const { entry, intent } = job;
     entry.restartEmulator = mode => recovering(entry, () => restartDevice(job, mode, launch));
     entry.startOver = () => recovering(entry, () => startOver(job, launch));
     if (!(job.live || job.observed) || !entry.rebindRoutes) return;
-    entry.stopHostWatch = watchDeviceHost({ choose: deviceHost, current: entry.hostChoice, pollMs: networkPollMs, recheckMs: networkRecheckMs,
+    entry.stopHostWatch = watchDeviceHost({ choose: () => hostFor(entry, intent, { id: entry.state.device.id, physical: true }), current: entry.hostChoice, pollMs: networkPollMs, recheckMs: networkRecheckMs,
       isBusy: () => entry.recovering || !isRunning(entry.state),
       onLost: () => entry.noteReach('info', 'DEVICE_HOST_LOST', errorMessages.DEVICE_HOST_LOST),
       onChange: async (next, { wasLost }) => {
         if (entry.stopRequested) return true;
-        try { await exclusive(entry, 'network', () => recovering(entry, () => moveToHost(job, next, wasLost, launch))); return true; }
+        try { await exclusive(entry, 'network', () => recovering(entry, () => moveToHost(job, next, wasLost, launch))); entry.moveFailed = false; return true; }
         catch (error) {
-          if (!entry.stopRequested) await entry.noteReach('warn', 'DEVICE_HOST_RECOVERY_FAILED', `O Runner não conseguiu ajustar o app ao novo endereço do computador: ${failureMessage(error)}`);
+          // Said once: it is tried again until it works.
+          if (!entry.stopRequested && !entry.moveFailed) await entry.noteReach('info', 'DEVICE_HOST_RECOVERY_FAILED', `O app ainda não chegou ao novo endereço do computador. O Runner tenta de novo sozinho. Causa: ${failureMessage(error)}`);
+          entry.moveFailed = true;
           return false;
         }
         // Stopped while the routes were being opened again: the ones that opened after the stop close here.

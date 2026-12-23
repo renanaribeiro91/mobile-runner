@@ -57,9 +57,14 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O servidor do repositório só aceita conexões da rede da empresa: conecte-se à VPN." | O Git remoto recusou a conexão por ela vir de fora da rede da empresa, ou o servidor não respondeu. | Conecte-se à VPN e clique em **Verificar**. Se a branch já foi baixada antes, o Runner avisa "Não foi possível atualizar a branch do servidor… Vai rodar a última versão baixada: commit, de data e hora" e roda essa; se nunca foi baixada, bloqueia. |
 | "O servidor do repositório recusou o login ou a permissão deste computador" | O servidor respondeu, mas recusou o login do Git deste computador. | Entre de novo no Git (ou peça acesso ao repositório) e clique em **Verificar**. |
 | "Este computador não está em uma rede local (Wi-Fi ou cabo de rede) que o aparelho alcance" | O computador não tem endereço que o aparelho alcance. | Conecte o computador e o aparelho na mesma rede. |
-| "O aparelho não fez nenhuma requisição ao computador em 60 s" | O aparelho não chega ao computador ou o app não abriu. | Confira a rede, o firewall do computador e se o app abriu. |
+<!--mac-->
+| "O app não chegou a este computador pela rede" | O iPhone está em outra rede, ou o Wi-Fi não deixa os aparelhos conversarem. | Nada: o Runner muda para o túnel do iPhone e abre o app de novo sozinho. |
+<!--/mac-->
+| "O aparelho não está respondendo" | O cabo soltou ou o Wi-Fi caiu enquanto o Runner instalava ou abria o app. | Reconecte e deixe a tela desbloqueada: a sessão continua sozinha de onde parou. |
 | "A VPN deste computador desvia a rede local, e não há outro caminho do aparelho até ele" | A VPN desvia a rede local. | Use outra rede e inicie de novo. |
-| "Esta rede não traduz o nome público (sslip.io) usado como endereço do aparelho" | A rede do aparelho não resolve nomes públicos. | Use outra rede e inicie de novo. |
+<!--mac-->
+| "Esta rede não traduz o endereço que o aparelho usa para chegar a este computador" | A rede do aparelho não resolve nomes públicos. | No iPhone o Runner muda para o túnel sozinho. Se o aviso continuar, use outra rede. |
+<!--/mac-->
 
 ### Disco e espaço
 

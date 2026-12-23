@@ -3,7 +3,7 @@ import path from 'node:path';
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
 import { isCreatedAvd, isCreatedSimulator } from '../domain/virtual-devices.mjs';
-import { androidAdbTargets, cachedProfiles, profileCache } from './android/adb-devices.mjs';
+import { androidAdbTargets, cachedProfiles, profileCache, reconnectWireless } from './android/adb-devices.mjs';
 import { parseAdbDevices } from './android/android.mjs';
 import { avdImageSdk, compatibleAvd } from './android/avd.mjs';
 import { run } from './device-command.mjs';
@@ -27,6 +27,12 @@ export async function connectedPhones(platform) {
   if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
   const adb = await androidTool('adb').catch(() => null);
   return adb ? androidAdbTargets(parseAdbDevices(await run(adb, ['devices', '-l']))).filter(device => device.physical) : [];
+}
+
+/** Whether a phone answers this computer now, by cable or Wi-Fi; an Android reached by address is asked for again, because adb never does it. */
+export async function devicePresent(platform, id) {
+  if (findTarget(await connectedPhones(platform), id)?.state === 'ATTACHED') return true;
+  return platform === 'android' && reconnectWireless(await androidTool('adb'), id);
 }
 
 /** Running devices plus bootable virtual ones, so the user can pick before building. */

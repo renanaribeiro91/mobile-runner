@@ -131,7 +131,10 @@ A WebView do app fica depurável só na cópia que a sessão compila, em qualque
 | "O app foi fechado no aparelho. A sessão continua ativa: abra o app de novo no aparelho para voltar a ver o console e a rede dele." | O Runner percebeu que o app não está aberto. Ele não fecha nem abre o app. | Abra o app no aparelho. A mensagem "O app voltou a abrir no aparelho." confirma. |
 | "O aparelho não está mais conectado a este computador. A sessão continua ativa: reconecte o aparelho, ou ligue o emulador, e abra o app." | O aparelho foi desconectado ou o emulador desligou. A sessão não fecha por isso. | Reconecte o aparelho ou ligue o emulador e abra o app. |
 | O app de Desenvolver ou de Testar uma branch não abre depois que o Runner fechou | Ele busca as telas no computador, que agora está fechado. | Para um app que funciona sozinho, use **Instalar o app**. |
-| O selo continua em **aguardando** | O aparelho não alcança o computador. O log traz "O aparelho não fez nenhuma requisição ao computador em 60 s" com o que conferir. | Confira se os dois estão na mesma rede, ou use o cabo no Android. |
+<!--mac-->
+| No iPhone, o selo continua em **aguardando** | O app ainda não chegou ao computador pela rede. | Espere: o Runner muda para o túnel do iPhone e abre o app de novo sozinho. |
+<!--/mac-->
+| O selo continua em **aguardando** | O app ainda não chegou ao computador. | Confira se o app está aberto no aparelho. |
 | O app abre em branco depois de trocar de rede | Pela rede local, o log traz "O endereço do computador na rede mudou depois que o app foi preparado, e o app ainda usa o antigo." | O Runner ajusta o app sozinho quando a mudança se confirma; o log diz quando terminou. Veja [Rede e VPN](rede-e-vpn.md). |
 | Salvei um arquivo e nada mudou | `package.json`, `package-lock.json`, `angular.json` e `capacitor.config` não são aplicados na sessão em andamento. | Inicie uma nova sessão depois de mexer nesses arquivos. |
 | Trocou de branch na pasta e o app não acompanhou | O app continua na branch em que a sessão começou, e o log avisa. | Inicie de novo para usar a nova branch. |

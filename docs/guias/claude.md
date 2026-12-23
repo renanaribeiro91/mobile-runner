@@ -84,9 +84,9 @@ O jeito de tocar muda conforme o aparelho, e o Runner cuida disso sozinho:
 | **Navegador** | Não | Pela própria janela da sessão. |
 | **Android** | Não | Pela depuração do aparelho, por cabo ou Wi-Fi. Nenhum app aparece na tela. |
 <!--mac-->
-| **iPhone e Simulador** | Sim, só para tocar e digitar | Por um app que o Runner abre no aparelho, o automatizador, porque o iOS não aceita toques de fora sem ele. |
+| **iPhone e Simulador** | Sim, e o Runner cuida dele | Por um app que o Runner abre no aparelho, o automatizador, porque o iOS não aceita toques de fora sem ele. |
 
-O automatizador só existe no iPhone e no Simulador. Ele abre em dois casos: na primeira ação do agente, ou quando você clica em **Abrir automatizador** na sessão para tocar pela tela do Runner. Fecha quando a sessão termina ou quando você clica em **Fechar automatizador**. Rodar o app, ver a tela, ler logs e rede e usar o Espelhamento não precisam dele.
+O automatizador só existe no iPhone e no Simulador, e você não liga nem desliga nada: o Runner o abre quando é preciso e o fecha quando a sessão termina. Na primeira vez neste Mac ele leva alguns minutos. A chave fala só do agente: desligada, o agente não toca, e você continua vendo a tela, clicando e digitando pelo Runner. O Espelhamento não depende dela.
 <!--/mac-->
 
 ### O que pedir
@@ -102,7 +102,7 @@ Toda sessão tem a chave **Agente pode tocar e digitar**. O ⓘ ao lado explica 
 Com a chave desligada, aparece **Só leitura**. Se o agente tentar agir, ele recebe o aviso de que não tem permissão, continua com o que é leitura e pede para você ligar a chave. O seu toque nunca depende dela.
 <!--mac-->
 
-No iPhone e no Simulador, a mesma linha tem **Abrir automatizador**. Sem ele, você vê a tela e toca no próprio aparelho ou na janela do Simulador. Com ele, você também toca pela tela do Runner. O selo ao lado diz **Abrindo…**, **Aberto** ou **Indisponível**, com o motivo.
+No iPhone e no Simulador é igual: a tela e o seu toque funcionam com a chave ligada ou desligada.
 <!--/mac-->
 
 <!--mac-->

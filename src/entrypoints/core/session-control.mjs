@@ -2,6 +2,7 @@ import { createAgentControl } from '../../contexts/devices/application/agent-con
 import { createDeviceControl } from '../../contexts/devices/application/device-control.mjs';
 import { createControlRegistry } from '../../contexts/devices/application/device-controls.mjs';
 import { controlAllowed } from '../../contexts/devices/domain/control-switch.mjs';
+import { onDevice } from '../../contexts/devices/domain/picture-point.mjs';
 import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { createTouchInjector } from '../../contexts/devices/infrastructure/android/touch-injector.mjs';
 import { isPhysicalIos } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
@@ -16,8 +17,9 @@ import { isRunning } from '../../shared/domain/session-states.mjs';
 export function createSessionControl(core) {
   /** Whether the agent may touch and type in this session: the person's choice there, else the general one. It opens nothing by itself. */
   const mayAct = sessionId => controlAllowed(agentChoice.get(sessionId), agentMayAct);
-  /** What can be ready before it is asked for: the control already in use and Android's, which shows nothing on the phone. The automator of an iPhone or Simulator waits for the first action. */
+  /** What is ready before it is asked for: the control in use and the one the agent may use. On an iPhone or Simulator that is the automator, which the agent's permission brings along. */
   function prepareControl(sessionId, platform, device) {
+    if (platform === 'ios' && mayAct(sessionId)) engaged.add(sessionId);
     if (engaged.has(sessionId) || (platform === 'android' && mayAct(sessionId))) warmControl(sessionId, platform, device);
   }
   function warmControl(sessionId, platform, device) {
@@ -39,11 +41,11 @@ export function createSessionControl(core) {
   onSettingsChanged(value => {
     if (value.agentMayAct === agentMayAct) return;
     agentMayAct = value.agentMayAct;
-    if (agentMayAct) return;
-    const open = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session)).map(session => session.id);
-    for (const sessionId of letGoOf(open)) void core.screens.restartIosScreen(sessionId).catch(() => {});
+    const running = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session));
+    if (agentMayAct) { for (const session of running) prepareControl(session.id, session.platform, session.device.id); return; }
+    letGoOf(running.map(session => session.id).filter(sessionId => !core.screens.wantedScreens.has(sessionId)));
   });
-  // `engaged` is the device's control in use, apart from the agent's permission (`mayAct`). On the iPhone and the Simulator it is the automator, and nothing of it runs before the first action; the Android touch server is invisible on the phone, so the person's open screen keeps it ready.
+  // `engaged` is the device's control in use, apart from the agent's permission (`mayAct`). On the iPhone and the Simulator it is the automator: the agent's permission opens it, and so does the person's own need of it, whatever the permission says; the Android touch server is invisible on the phone, so the person's open screen keeps it ready.
   const androidWantsTouch = sessionId => engaged.has(sessionId) || core.screens.wantedScreens.has(sessionId);
   const preparedWda = new Map();
   const preparedInjectors = new Map();
@@ -74,14 +76,21 @@ export function createSessionControl(core) {
       throw error;
     }
   }
-  /** On an iPhone or Simulator the person's touch and typing go through the device automator: with the control off they are refused instead of starting it, and a key the iPhone does not have is refused as missing. */
-  function assertPersonMayTouch(sessionId, by, action, args = {}) {
+  /**
+   * What the person does on the screen always reaches the device, whatever the agent's permission: on an iPhone or Simulator the automator opens for it and the touch waits.
+   * Returns the action's arguments, measured on the device: the cable's picture may have another size. Only a key the iPhone does not have is refused.
+   */
+  async function personTouch(sessionId, by, action, args = {}) {
     assertControllable(sessionId);
     const live = core.sessions.coordinator.get(sessionId);
-    if (by !== 'person' || live?.platform !== 'ios') return;
+    if (by !== 'person' || live?.platform !== 'ios') return args;
     const refusal = action === 'press' ? iosKeyRefusal(args.key, isPhysicalIos(live.device?.id)) : null;
     if (refusal) throw refusal;
-    if (!engaged.has(sessionId)) throw new RunnerError('IOS_CONTROL_OFF');
+    engage(sessionId);
+    const seen = core.screens.screens.get(sessionId)?.pictureSize?.();
+    if (!seen || !args.at) return args;
+    try { return onDevice(args, seen, (await controls.screenOf(sessionId)()).size); }
+    catch (error) { if (error?.details?.pending) throw error; return args; }
   }
   /** The control of the session's device. `looks` is the agent only reading the screen, which needs no permission where reading opens nothing (browser, Android). */
   function controlOf(sessionId, by = 'person', { start = true, looks = false } = {}) {
@@ -89,27 +98,33 @@ export function createSessionControl(core) {
     if (by === 'agent') {
       const { platform } = core.sessions.coordinator.get(sessionId);
       if (!mayAct(sessionId) && !(looks && platform !== 'ios')) throw new RunnerError('AGENT_CONTROL_OFF');
-      if (start && platform !== 'web' && mayAct(sessionId) && engage(sessionId)) { void core.notes.agentNote(sessionId, platform === 'ios' ? 'Abriu o automatizador no aparelho' : 'Começou a controlar o aparelho', 'engage'); void core.screens.restartIosScreen(sessionId); }
+      if (start && platform !== 'web' && mayAct(sessionId) && engage(sessionId)) void core.notes.agentNote(sessionId, 'Começou a controlar o aparelho', 'engage');
     }
     return controls.of(sessionId);
   }
   const { engage, disengage, letGoOf } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => core.sessions.coordinator.get(sessionId)?.platform === 'android' && core.screens.wantedScreens.has(sessionId),
-    warm: sessionId => { const live = core.sessions.coordinator.get(sessionId); if (live) warmControl(sessionId, live.platform, live.device?.id); } });
-  async function agentControl(sessionId) {
+    warm: sessionId => { const live = core.sessions.coordinator.get(sessionId); if (live?.device?.id) warmControl(sessionId, live.platform, live.device.id); } });
+  /** The agent's permission on a session, read or changed. Nothing the person does depends on it. */
+  async function agentControl(sessionId, allowed) {
     assertControllable(sessionId);
-    const live = core.sessions.coordinator.get(sessionId);
-    const inUse = engaged.has(sessionId);
-    const caps = inUse ? controls.of(sessionId).capabilities() : undefined;
-    if (caps?.state === 'ready' && core.screens.screens.get(sessionId)?.still && core.screens.wantedScreens.has(sessionId)) { core.screens.stopScreen(sessionId); await core.screens.beginScreen(sessionId, live).catch(() => {}); }
-    return { allowed: mayAct(sessionId), automator: live.platform === 'ios' && inUse, state: caps?.state ?? 'idle', ...(caps?.code ? { code: caps.code } : {}), ...(caps?.reason ? { reason: caps.reason } : {}), ...(caps?.action ? { action: caps.action } : {}) };
+    const { platform, device } = core.sessions.coordinator.get(sessionId);
+    if (allowed !== undefined) agentChoice.set(sessionId, allowed);
+    if (allowed && device?.id) prepareControl(sessionId, platform, device.id);
+    // The person's open screen keeps the control: only the agent stops acting.
+    else if (allowed === false && engaged.has(sessionId) && !core.screens.wantedScreens.has(sessionId)) void disengage(sessionId);
+    return { allowed: mayAct(sessionId) };
   }
-  /** The picture of the screen: an iPhone with the automator closed is seen by the cable; without it the automator takes the picture, which only a call that may open it (`start`) does. */
+  /** How the control in use is now; undefined while nothing uses it. */
+  const controlNow = sessionId => engaged.has(sessionId) ? controls.of(sessionId).capabilities() : undefined;
+  /** The picture of the screen, which is only looking: the cable shows an iPhone by itself, else its control takes the picture, which only a call that may open it (`start`) starts. */
   async function printOf(sessionId, { start = true } = {}) {
     const live = core.sessions.coordinator.get(sessionId);
-    if (live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !engaged.has(sessionId)) {
-      const picture = await core.mirror.cablePicture(live.device.id);
+    if (live?.platform === 'ios' && isPhysicalIos(live.device?.id)) {
+      const picture = engaged.has(sessionId) ? undefined : await core.mirror.cablePicture(live.device.id);
       if (picture) return picture.toString('base64');
-      if (!start || !mayAct(sessionId)) throw new RunnerError('IPHONE_CONTROL_OFF');
+      if (!start && !engaged.has(sessionId)) throw new RunnerError('IPHONE_SCREEN_CLOSED');
+      engage(sessionId);
+      return controls.of(sessionId).screenshot();
     }
     return controlOf(sessionId, 'agent', { start, looks: true }).screenshot();
   }
@@ -126,5 +141,5 @@ export function createSessionControl(core) {
     void controls.drop(sessionId);
   }
 
-  return { mayAct, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, agentChoice, engage, disengage, agentControl, assertPersonMayTouch, actingOf, liveDevice, startAgain };
+  return { mayAct, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
 }

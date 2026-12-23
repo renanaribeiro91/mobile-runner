@@ -8,7 +8,7 @@ const CABLE_LOOK_MS = 5000;
 /** @typedef {{ stop: () => void }} Stream */
 
 /**
- * The screen of a session's iPhone while the automator is closed: by the cable when there is one, else by Apple's app. It follows the cable as it is plugged and pulled, and
+ * The screen of a session's iPhone without its control: by the cable when there is one, else by Apple's app. It follows the cable as it is plugged and pulled, and
  * a picture that drops is asked for again until `stop`.
  * @param {{ look: () => Promise<{ name: string, connection?: 'usb' | 'wifi' } | undefined>, cable: (name: string, emit: (frame: any) => void) => Stream,
  *   mirroring: (emit: (frame: any) => void) => Stream, emit: (frame: any) => void, explain: (reason: string, detail?: string) => string, wait: (ms: number) => Promise<unknown> }} deps
@@ -30,7 +30,7 @@ export function watchIphone({ look, cable, mirroring, emit, explain, wait }) {
       const phone = await look().catch(() => undefined);
       if (stopped) return;
       const ended = !phone ? { reason: 'DEVICE_UNREACHABLE' }
-        : iphoneView(phone) === 'cable' ? await show(send => cable(phone.name, send))
+        : iphoneView({ connection: phone.connection, automatorFailed: true }) === 'cable' ? await show(send => cable(phone.name, send))
           : await show(mirroring, async () => (await look().catch(() => undefined))?.connection === 'usb');
       if (stopped) return;
       if (ended) { emit({ kind: 'lost', text: explain(ended.reason, ended.detail) }); await wait(AGAIN_MS); }

@@ -127,7 +127,10 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
       upstream.write(`${req.method} ${req.url} HTTP/1.1\r\n${headers.join('\r\n')}\r\n\r\n`);
       upstream.write(head); socket.pipe(upstream).pipe(socket);
     });
-    upstream.on('error', () => socket.destroy());
+    upstream.on('error', () => {
+      observe?.onEvents([{ kind: 'http', method: req.method, url: `http://${req.headers.host}${req.url}`, durationMs: 0, failed: true, errorText: 'O servidor do app não respondeu ao canal de recarga.', requestHeaders: headerValues(req.headers) }]);
+      socket.destroy();
+    });
     track(socket); track(upstream);
   });
   server.on('connection', track);

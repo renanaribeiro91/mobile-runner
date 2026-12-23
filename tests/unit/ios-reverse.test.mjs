@@ -100,14 +100,23 @@ test('a rede embaixo do túnel muda no meio da sessão (VPN liga ou desliga): o 
   await reverse.close(); await phone.close(); await mac.close();
 });
 
+test('a porta que o iPhone ainda não libera, ou uma queda bem na abertura, é tentada de novo e abre', async () => {
+  const phone = await fakePhone();
+  let opened = 0;
+  const reverse = createIosReverse({ open: async () => { if (++opened < 4) throw new Error('DEVICE_NOT_CONNECTED'); return phone.open(); }, token: () => TOKEN, idle: 1, retryMs: 1 });
+  await reverse.add(14200);
+  assert.deepEqual(reverse.ports(), [14200]);
+  await reverse.close(); await phone.close();
+});
+
 test('o túnel que não abre diz por quê, e a sessão pode escolher outro caminho', async () => {
   const phone = await fakePhone({ refusePort: 9 });
-  const refused = createIosReverse({ open: phone.open, token: () => TOKEN, idle: 1 });
+  const refused = createIosReverse({ open: phone.open, token: () => TOKEN, idle: 1, openMs: 0 });
   await assert.rejects(refused.add(9), error => error.code === 'IOS_REVERSE_FAILED' && /recusou a porta 9/.test(error.details.reason));
   assert.deepEqual(refused.ports(), []);
-  const wrongToken = createIosReverse({ open: phone.open, token: () => 'b'.repeat(64), idle: 1 });
+  const wrongToken = createIosReverse({ open: phone.open, token: () => 'b'.repeat(64), idle: 1, openMs: 0 });
   await assert.rejects(wrongToken.add(14200), error => error.code === 'IOS_REVERSE_FAILED');
-  const unreachable = createIosReverse({ open: async () => { throw new Error('DEVICE_NOT_CONNECTED'); }, token: () => TOKEN, idle: 1 });
+  const unreachable = createIosReverse({ open: async () => { throw new Error('DEVICE_NOT_CONNECTED'); }, token: () => TOKEN, idle: 1, openMs: 0 });
   await assert.rejects(unreachable.add(14200), error => error.code === 'IOS_REVERSE_FAILED' && /DEVICE_NOT_CONNECTED/.test(error.details.reason));
   await phone.close();
 });

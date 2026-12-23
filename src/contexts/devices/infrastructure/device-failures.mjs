@@ -4,6 +4,10 @@ import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 
 const textOf = error => `${error?.stderr ?? ''}\n${error?.stdout ?? ''}\n${error?.message ?? ''}`;
 
+/** adb's own words for a device that left or is only now coming back. */
+const ADB_LOST = /device '[^'\n]*' not found|device (?:offline|still (?:connecting|authorizing))|no devices\/emulators found|error: closed|protocol fault|connection reset/i;
+export const adbLost = error => ADB_LOST.test(textOf(error));
+
 /**
  * Turns `adb install` output into a code the user can act on. Company-managed devices refuse in a few
  * distinct ways; anything else stays the generic APP_INSTALL_FAILED.
@@ -11,6 +15,7 @@ const textOf = error => `${error?.stderr ?? ''}\n${error?.stdout ?? ''}\n${error
 export function androidInstallFailure(error, profile) {
   const text = textOf(error);
   const details = profile ? { profile: profile.kind } : {};
+  if (adbLost(error)) return new RunnerError('DEVICE_UNREACHABLE');
   if (/\bUser \d+ (?:is )?(?:not (?:started|running|unlocked)|locked|stopped)|Requested user \d+ is not (?:started|running)|user is not (?:started|running|unlocked)/i.test(text)) return new RunnerError('ANDROID_PROFILE_NOT_RUNNING', details);
   if (/INSTALL_FAILED_VERIFICATION_FAILURE|INSTALL_FAILED_VERIFICATION_TIMEOUT|blocked by (?:Play Protect|the verifier)/i.test(text)) return new RunnerError('ANDROID_INSTALL_VERIFICATION', details);
   if (/INSTALL_FAILED_USER_RESTRICTED|INSTALL_FAILED_DEVICE_POLICY|INSTALL_PARSE_FAILED_NOT_ALLOWED|DISALLOW_(?:INSTALL_APPS|INSTALL_UNKNOWN_SOURCES|DEBUGGING_FEATURES)|no_(?:install_apps|install_unknown_sources|debugging_features)|Shell does not have permission to access user|not allowed to install/i.test(text)) return new RunnerError('ANDROID_INSTALL_RESTRICTED', details);

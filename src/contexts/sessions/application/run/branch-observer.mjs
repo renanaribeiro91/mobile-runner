@@ -21,16 +21,17 @@ export function createBranchObserver({ buildCache, deviceRoute, hostFor, moveBri
     const observe = events => routed(entry, events);
     const reached = await startObserverEndpoint({ address: routes.bindOf(choice).address, port: wanted, onEvents: observe, ...(known?.liveToken ? { token: known.liveToken } : {}) }).catch(() => null);
     if (!reached) return null;
-    if (choice?.kind === 'adb-reverse' || choice?.kind === 'ios-reverse') {
-      const undo = await deviceRoute(entry, target, choice, reached.port).catch(() => null);
-      if (!undo) { await reached.stop(); return null; }
-      const stopEndpoint = reached.stop;
-      reached.stop = async () => { await undo(); await stopEndpoint(); };
-    }
+    const throughChannel = async (endpointAt, at) => {
+      if (at?.kind !== 'adb-reverse' && at?.kind !== 'ios-reverse') return endpointAt;
+      const undo = await deviceRoute(entry, target, at, endpointAt.port).catch(async error => { await endpointAt.stop(); throw error; });
+      const stopEndpoint = endpointAt.stop;
+      return Object.assign(endpointAt, { stop: async () => { await undo(); await stopEndpoint(); } });
+    };
+    if (!await throughChannel(reached, choice).catch(() => null)) return null;
     entry.observerEndpoint = reached;
     // Kept apart from the open endpoint: an attempt to move it that failed midway is tried again with the same ones, compiled into the app.
     const { port, token, path } = reached;
-    const described = at => ({ address: observedAddress(audience, at, port, remoteUrls), token, url: endpoint(port).url.replace(/\/$/, path) });
+    const described = at => ({ address: observedAddress(deviceAudience(intent, target, at).audience, at, port, remoteUrls), token, url: endpoint(port).url.replace(/\/$/, path) });
     // Over the LAN the Mac's network can change under the packaged app: the observer and the bridges listen at the new address (same port and token) for the build that follows.
     if (audience === 'physical-device') {
       entry.hostChoice = choice;
@@ -40,7 +41,7 @@ export function createBranchObserver({ buildCache, deviceRoute, hostFor, moveBri
         entry.observerEndpoint = null;
         await old?.stop().catch(() => {});
         await moveBridges(entry, routes, context, next);
-        entry.observerEndpoint = await startObserverEndpoint({ address: routes.bindOf(next).address, port, onEvents: observe, token });
+        entry.observerEndpoint = await throughChannel(await startObserverEndpoint({ address: routes.bindOf(next).address, port, onEvents: observe, token }), next);
         entry.hostChoice = next;
         return described(next);
       };

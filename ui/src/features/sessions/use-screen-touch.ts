@@ -1,4 +1,4 @@
-import type { PointerEvent, RefObject } from 'react';
+import { useRef, type PointerEvent, type RefObject } from 'react';
 import { explain } from '../../runner-error';
 import type { useLiveScreen } from '../live-screen/use-live-screen';
 import { pointOn, sendInput, type Input } from './device-input';
@@ -8,17 +8,19 @@ import { useElementPick } from './use-element-pick';
 
 const PREPARING_MS = 600;
 const PREPARING_TOUCH = 'Preparando o toque…';
-const NO_TOUCH = 'Esta tela está só para ver. Toque no próprio aparelho ou na janela do Simulador; para tocar por aqui, clique em Abrir automatizador.';
 
-type Screen = Pick<ReturnType<typeof useLiveScreen>, 'meta' | 'status' | 'interactive'>;
+type Screen = Pick<ReturnType<typeof useLiveScreen>, 'meta' | 'interactive'>;
 type Options = Screen & { sessionId: string; canvas: RefObject<HTMLCanvasElement | null>; ios: boolean; picking: boolean; onPickEnd?: () => void; setNotice: (text: string | ((current: string) => string)) => void };
 
 /** What the person does over the picture becomes touch, scroll and keys on the device; while picking, the pointer chooses an element of the page instead. */
-export function useScreenTouch({ sessionId, canvas, meta, status, interactive, ios, picking, onPickEnd, setNotice }: Options) {
+export function useScreenTouch({ sessionId, canvas, meta, interactive, ios, picking, onPickEnd, setNotice }: Options) {
+  const waiting = useRef(false);
   const send = (input: Input) => {
-    // A touch that waits for the device's control to be ready says so, and is delivered when it is.
-    const preparing = window.setTimeout(() => setNotice(PREPARING_TOUCH), PREPARING_MS);
-    void sendInput(sessionId, input).then(() => { clearTimeout(preparing); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { clearTimeout(preparing); setNotice(explain(error)); });
+    // A touch that waits for the device's control to be ready says so, and is delivered when it is; the clicks repeated meanwhile are not, or they would all land at once.
+    if (waiting.current && (input.action === 'tap' || input.action === 'swipe')) return;
+    const preparing = window.setTimeout(() => { waiting.current = ios; setNotice(PREPARING_TOUCH); }, PREPARING_MS);
+    const settled = () => { clearTimeout(preparing); waiting.current = false; };
+    void sendInput(sessionId, input).then(() => { settled(); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { settled(); setNotice(explain(error)); });
   };
   const toDevice = (event: { clientX: number; clientY: number }) => pointOn(canvas.current, meta.current, event);
   const press = useDevicePress({ sessionId, interactive, ios, toDevice, send });
@@ -31,7 +33,6 @@ export function useScreenTouch({ sessionId, canvas, meta, status, interactive, i
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (picking) { const point = toDevice(event); if (point) { event.preventDefault(); pick.select(point); } }
     else if (interactive) press.begin(event);
-    else if (ios && status === 'live') setNotice(NO_TOUCH);
   }
   return { send, trailLine: press.trailLine, handlers: { onPointerMove: pointerMove, onPointerDown: pointerDown, onPointerUp: press.end, onPointerCancel: press.cancel, onLostPointerCapture: press.cancel, onWheel: keys.wheel, onKeyDown: keys.keyDown } };
 }
