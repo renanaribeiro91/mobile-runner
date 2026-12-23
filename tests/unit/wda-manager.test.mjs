@@ -18,7 +18,7 @@ const until = async (check, ms = 60000) => { const end = Date.now() + ms; while 
  * A real executable standing in for xcodebuild: it logs its arguments, answers -version, writes an xctestrun where `-derivedDataPath` says,
  * and for test-without-building runs a real HTTP server on the port the manager chose (TEST_RUNNER_USE_PORT), on the address it asked for (TEST_RUNNER_USE_IP).
  */
-async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '' } = {}) {
+async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0, ready = true, versionFails = false, launchFails = '', launchFailsOnce = '', announces = '' } = {}) {
   const root = await fixture(t), bin = path.join(root, 'bin');
   await mkdir(bin);
   const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
@@ -36,7 +36,7 @@ if [ "$1" = "build-for-testing" ]; then
 fi
 ${launchFails ? `if [ "$1" = "test-without-building" ]; then echo "${launchFails}" >&2; exit 70; fi` : ''}
 ${launchFailsOnce ? `if [ "$1" = "test-without-building" ] && [ ! -f ${JSON.stringify(path.join(root, 'tried'))} ]; then touch ${JSON.stringify(path.join(root, 'tried'))}; echo "${launchFailsOnce}" >&2; exit 70; fi` : ''}
-if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}; exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$TEST_RUNNER_USE_PORT" "$TEST_RUNNER_USE_IP"; fi
+if [ "$1" = "test-without-building" ]; then echo $$ > ${JSON.stringify(pidFile)}; ${announces ? `echo "ServerURLHere->${announces}<-ServerURLHere";` : ''} exec ${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(root, 'server.mjs'))} "$TEST_RUNNER_USE_PORT" "$TEST_RUNNER_USE_IP"; fi
 `;
   await writeFile(path.join(bin, 'xcodebuild'), script); await chmod(path.join(bin, 'xcodebuild'), 0o755);
   const xcrunLog = path.join(root, 'xcrun.log');
@@ -446,6 +446,14 @@ test('iPhone fora do usbmux (só pela rede): o agente abre mas o Runner não o a
   assert.ok(Date.now() - started < 10000);
   const pid = Number(await read(tc.pidFile));
   assert.ok(await until(() => !alive(pid)), 'o agente foi derrubado');
+});
+
+test('VPN que leva o endereço do iPhone para fora da rede local: a falha diz isso e o que fazer; sem VPN, fala da rede Wi-Fi', async t => {
+  for (const [vpn, said] of [[true, /VPN deste Mac.*Ligue o cabo USB/], [false, /mesma rede Wi-Fi/], [null, /mesma rede Wi-Fi/]]) {
+    const tc = await toolchain(t, { announces: 'http://192.168.0.20:8100' });
+    const manager = tc.make({ launchTimeoutMs: 1500, viaVpn: async () => vpn, device: { ...phone(), forward: async () => ({ port: 1, failure: () => undefined, close: async () => {} }) } });
+    await assert.rejects(manager.ready(), error => { assert.match(error.details?.reason ?? error.reason, said); return true; });
+  }
 });
 
 test('o controle que abre num iPhone de verdade deixa a evidência de Automação de Interface daquele aparelho; no Simulador não', async t => {

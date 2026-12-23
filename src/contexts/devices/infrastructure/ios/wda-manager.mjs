@@ -12,6 +12,7 @@ import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { installWebDriverAgent, WDA_VERSION } from '../../../toolchain/infrastructure/toolchain-install.mjs';
 import { managedWdaDir } from '../../../toolchain/infrastructure/toolchains.mjs';
 import { createWdaClient } from './wda-client.mjs';
+import { lanRouteViaTunnel } from '../../../device-route/infrastructure/lan-route.mjs';
 import { RELAY_DEVICE_PORT, RELAY_VERSION, relaySource } from '../../../device-route/infrastructure/wda-relay.mjs';
 import { childRegistry } from '../../../../shared/process/child-registry.mjs';
 import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../device-failures.mjs';
@@ -161,11 +162,11 @@ export const releaseParkedAgents = () => Promise.all([...new Set([...parked.keys
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
  * @param {{ udid: string, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
- *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number }} deps
+ *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
 export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, now = Date.now, onAutomation, terminateOnDevice,
-  onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs }) {
+  onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   /** @type {'idle' | 'building' | 'launching' | 'ready' | 'failed'} */
   let phase = 'idle';
   let restarts = 0;
@@ -201,6 +202,11 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     if (code !== 0 || !build) throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'xcode' });
     return { program, build };
   }
+
+  /** Why a phone whose agent is open does not answer this Mac: a VPN that takes the local network away, or two different networks. @param {string} address */
+  const unreachableReason = async address => await viaVpn(address) === true
+    ? `o controle abriu no aparelho (${address}), mas a VPN deste Mac está levando esse endereço para fora da rede local. Ligue o cabo USB, ou peça a quem cuida da VPN para liberar a rede local`
+    : `o controle abriu no aparelho (${address}), mas este Mac não consegue falar com ele pela rede. Confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou ligue o cabo USB`;
 
   /** The xctestrun of a finished build: the marker is written last, so a build cut short is never reused. */
   async function built(/** @type {string} */ derived) {
@@ -317,7 +323,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
       // Open on the phone but not reachable from this Mac: say so in seconds, not after the ceiling.
       if (device && listeningSince && now() - listeningSince >= UNREACHABLE_MS) {
         await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-        throw new RunnerError('WDA_UNAVAILABLE', { reason: `o agente abriu no aparelho (${announced[0]}), mas este Mac não consegue falar com ele pela rede: confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou use o cabo` });
+        throw new RunnerError('WDA_UNAVAILABLE', { reason: await unreachableReason(announced[0]) });
       }
       // Not found by any path: a few seconds first, the time the CoreDevice tunnel takes to come back after a network change.
       const unreachable = forwarded?.failure?.()?.message;
@@ -336,7 +342,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
         // Past the ceiling the tool was still writing: it never got ready, which is not the same as falling silent.
         const last = reasonOf(run.tail());
         throw new RunnerError('WDA_UNAVAILABLE', { reason: listening
-          ? 'o agente abriu no aparelho, mas este Mac não consegue falar com ele pela rede (confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou use o cabo)'
+          ? await unreachableReason(announced[0])
           : now() >= ceiling
             ? `o agente do iOS não ficou pronto em ${Math.round(LAUNCH_CEILING_MS / 60000)} min${device ? ' (pelo cabo USB ele abre bem mais rápido que pelo Wi-Fi)' : ''}${last ? `; última mensagem do Xcode: ${last}` : ''}`
             : `o agente do iOS parou de responder enquanto abria (${Math.round((now() - quietSince) / 1000)} s sem resposta)`, pending: !listening });
