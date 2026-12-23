@@ -1,0 +1,31 @@
+import { hostIsMac, iosToolIds } from '../platform-labels';
+import type { Prerequisite } from './machine.types';
+
+const toolNames: Record<string, string> = { git: 'Git', node: 'Node.js', npm: 'npm', android: 'Android SDK', sdk: 'Android SDK', adb: 'Conexão com o aparelho Android', emulator: 'Emulador Android', xcode: 'Xcode', cocoapods: 'CocoaPods', simctl: 'Simulador do iPhone', registry: 'Download das dependências (npm)', disk: 'Espaço em disco', java: 'Java', jdk: 'Java', acceleration: 'Aceleração do emulador', unzip: 'unzip' };
+// Web is required to run anything; Android and iPhone only matter for the platforms the person uses.
+const toolGroups = [
+  { id: 'web', title: 'Para rodar no navegador', ids: ['git', 'node', 'npm', 'registry', 'disk'] },
+  { id: 'android', title: 'Para rodar no Android', ids: ['java', 'jdk', 'android', 'sdk', 'adb', 'emulator', 'acceleration', 'unzip'] },
+  { id: 'ios', title: 'Para rodar no iPhone', ids: [...iosToolIds] },
+];
+const idOf = (item: Prerequisite) => item.id.toLowerCase();
+export const titleOf = (item: Prerequisite) => toolNames[idOf(item)] ?? item.prerequisite?.title ?? item.id;
+export const isPending = (item: Prerequisite) => item.status !== 'ok' && item.status !== 'warn';
+/** Something outside the app (VPN, proxy, Wi-Fi) that may clear itself. */
+export const isNetworkPending = (item: Prerequisite) => ['project-network', 'proxy', 'corporate-ca'].includes(idOf(item)) && item.status !== 'ok';
+/** A lasting warning (a firewall on) does not keep the machine busy; with no report yet, the reading is still owed. */
+export const owesReading = (items: Prerequisite[]) => items.length === 0 || items.some(item => isPending(item) && idOf(item) !== 'browser');
+
+/** What Ajustes shows: by what each tool is for, what needs attention first. The CLI-only browser probe is not something the person can act on; two ids for the same tool show once, the one that needs attention. */
+export function machineReport(items: Prerequisite[]) {
+  const shown = [...new Map(items.filter(item => idOf(item) !== 'browser' && (hostIsMac || !iosToolIds.has(idOf(item))))
+    .sort((a, b) => Number(b.status === 'ok') - Number(a.status === 'ok')).map(item => [titleOf(item), item])).values()];
+  const known = new Set(toolGroups.flatMap(group => group.ids));
+  const groups = [...toolGroups, { id: 'other', title: 'Rede e segurança', ids: [] as string[] }].map(({ id, title, ids }) => ({
+    id, title, items: shown.filter(item => id === 'other' ? !known.has(idOf(item)) : ids.includes(idOf(item)))
+      .sort((a, b) => Number(a.status === 'ok') - Number(b.status === 'ok') || ids.indexOf(idOf(a)) - ids.indexOf(idOf(b))) })).filter(group => group.items.length > 0);
+  return { groups, total: shown.length, ready: shown.filter(item => item.status === 'ok').length };
+}
+/** What stops a session: the web tools and the platforms some project runs on. */
+export const blockingCount = ({ groups }: ReturnType<typeof machineReport>, usedPlatforms: string[]) =>
+  groups.filter(group => group.id === 'web' || group.id === 'other' || usedPlatforms.includes(group.id)).flatMap(group => group.items).filter(isPending).length;
