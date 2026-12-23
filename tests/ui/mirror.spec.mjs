@@ -36,7 +36,6 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
   else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones };
   else if (channel === 'devices.nearby') result = { step: nearby };
-  else if (channel === 'devices.pair') { note({ channel, ...payload }); if (payload.code === '000000') { process.parentPort.postMessage({ id, ok: false, error: { code: 'ANDROID_PAIR_REFUSED' } }); return; } result = { connected: true }; }
   else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
@@ -142,15 +141,7 @@ test('sem celular por perto, o que fazer fala de cabo e de Wi-Fi', async () => {
     await expect(android).toContainText('Sempre permitir');
     await expect(android).not.toContainText('Número da versão');
     if (process.env.MR_TEST_PICTURE) await page.screenshot({ path: process.env.MR_TEST_PICTURE });
-    await runner.order({ nearby: 'code' });
-    await expect(android).toContainText('Digite os seis números');
-    const code = android.getByLabel('Código que aparece no celular'), connect = android.getByRole('button', { name: 'Conectar' });
-    await code.fill('12a3'); await expect(code).toHaveValue('123'); await expect(connect).toBeDisabled();
-    await code.fill('000000'); await connect.click();
-    await expect(android.locator('.notice')).toContainText('não aceitou o código');
-    await code.fill('123456'); await code.press('Enter');
-    await expect(android.locator('.notice')).toContainText('Pronto');
-    expect(await runner.calls('devices.pair')).toEqual([{ channel: 'devices.pair', code: '000000' }, { channel: 'devices.pair', code: '123456' }]);
+    await expect(android.getByRole('textbox')).toHaveCount(0);
   } finally { await runner.close(); }
 });
 

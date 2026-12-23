@@ -104,7 +104,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `devices.watch`, `agents.watch` | `on` (verdadeiro ou falso). |
 | `device.view` | `platform`, `device`, `action` (screenshot). |
 | `device.stream` | `sessionId` (a imagem da sessão) ou `deviceId` (um celular do Espelhamento, sem sessão), só um dos dois, e `action` (start ou stop). |
-| `devices.pair` | `code`: os seis números que o Android mostra em Depuração por Wi-Fi. O celular é achado sozinho na rede, pareado e conectado. Só a janela chama. |
+| `devices.pair` | `code`: os seis números que o Android mostra em Depuração por Wi-Fi. O celular é achado sozinho na rede, pareado e conectado. Nenhuma tela oferece: a janela ensina a liberar pelo cabo. |
 | `devices.nearby` | Sem campos. Devolve `step`, até onde chegou um Android no Wi-Fi que ainda não liberou este computador: `code` (mostra o código agora), `allow` (Depuração por Wi-Fi ligada, falta liberar) ou `none` (nenhum sinal). Responde na hora e segue procurando. |
 | `mirror.phones` | Sem campos. Devolve `limit` e `phones`: `id`, `platform`, `name`, `connection` (usb ou wifi), `ready` e, se não estiver pronto, `missing` com o que falta. |
 | `task.done` | A janela responde um pedido do evento “window.task”: `id`, `ok` e `result`, ou `code` e `reason` na falha. |

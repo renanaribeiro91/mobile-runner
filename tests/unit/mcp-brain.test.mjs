@@ -545,6 +545,6 @@ test('celular que não aparece: a pessoa fala do jeito dela e a resposta traz o 
   const answer = async (step, phones = []) => JSON.stringify(await mirror.run({}, async channel => channel === 'mirror.phones' ? { limit: 2, phones } : { step }));
   assert.match(await answer('none'), /mesmo Wi-Fi não basta/);
   assert.match(await answer('allow'), /ainda não liberou/);
-  assert.match(await answer('code'), /mostrando o código agora/);
+  assert.match(await answer('code'), /Sempre permitir/);
   assert.doesNotMatch(await answer('none', [{ platform: 'android' }]), /androidMissing/);
 });

@@ -1,3 +1,3 @@
 ### Correções
 
-- Preparar um Android: marcar Sempre permitir no cabo, uma vez, já libera o celular também no Wi-Fi, sem código. A tela, a ajuda e o agente explicam.
+- Preparar um Android: um caminho só. Conecte o cabo uma vez, marque Sempre permitir, e o celular passa a funcionar também pelo Wi-Fi.
