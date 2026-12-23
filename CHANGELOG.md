@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.95 — 2026-12-23
+
+### Correções
+- Preparar um Android: um caminho só. Conecte o cabo uma vez, marque Sempre permitir, e o celular passa a funcionar também pelo Wi-Fi.
+
 ## v0.1.94 — 2026-12-23
 
 ### Correções
