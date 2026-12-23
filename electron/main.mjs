@@ -40,11 +40,12 @@ const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.insta
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Electron's own answer to an unexpected error is a box with the program's internals. With the window open the Runner writes it down and goes on; before that there is nothing to go on with.
-let opened = false;
+let opened = false, shuttingDown = false;
 const recordStray = createStrayErrorLog({ root: dataDir, origin: 'janela' });
 onStrayError(error => {
   recordStray(error);
-  if (opened) return;
+  // Closing while the page still opens interrupts it: that is the person leaving, not a failure to open.
+  if (opened || shuttingDown) return;
   dialog.showErrorBox('O Mobile Runner não abriu', /** @type {any} */ (error)?.message === 'DATA_DIR_INVALID'
     ? `A pasta de dados do Runner não pode ser usada: ${dataDir}. Ela e as pastas dentro dela precisam ser pastas comuns, não atalhos para outro lugar.`
     : `Feche o Runner e abra de novo. Se continuar, reinstale: seus projetos e sessões ficam guardados. O motivo está em ${path.join(dataDir, STRAY_ERRORS_FILE)}.`);
@@ -79,7 +80,7 @@ for (const directory of [dataDir, electronData, sessionData]) {
 app.setPath('userData', electronData);
 app.setPath('sessionData', sessionData);
 protocol.registerSchemesAsPrivileged([{ scheme: 'runner', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
-let window; let core; let nextId = 0; let shuttingDown = false; let quitConfirmed = false;
+let window; let core; let nextId = 0; let quitConfirmed = false;
 const appBase = runtime.devServerUrl ? `${new URL(runtime.devServerUrl).origin}/` : 'runner://app/';
 const activeShares = new Map();
 const shareVersions = new Map();

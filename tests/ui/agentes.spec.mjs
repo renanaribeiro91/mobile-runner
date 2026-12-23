@@ -176,7 +176,7 @@ test('Liberar que falha fica no item e o estado anterior continua visível; a ch
     await expect(all).toBeChecked();
     await expect(control.locator('.agent-head .badge', { hasText: /^Ligado$/ })).toBeVisible();
     await expect(control.locator('.agent-platforms li')).toHaveText([/^Navegador/, /^Android/, /^iPhone e Simulador/]);
-    await expect(control.locator('.agent-platforms')).toContainText('o seu toque pela sessão funciona sempre');
+    await expect(control.locator('.agent-platforms')).toContainText('O seu toque pela sessão funciona sempre');
   } finally { await app.close(); await server.close(); }
 });
 

@@ -21,6 +21,7 @@ test('nenhuma tela rola na horizontal nem deixa controle fora da janela, de 1280
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: path.resolve('tests/ui/matrix-core.mjs') } });
   try {
     const page = await app.firstWindow();
+    await page.waitForURL(/^runner:/);
     await page.reload();
     const go = name => page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
     for (const theme of ['Tema escuro', 'Tema claro']) {

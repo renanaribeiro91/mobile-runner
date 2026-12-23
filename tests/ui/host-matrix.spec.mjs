@@ -11,6 +11,7 @@ async function openAs(system) {
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: path.resolve('tests/ui/matrix-core.mjs') } });
   await app.context().addInitScript(userAgent => Object.defineProperty(navigator, 'userAgent', { get: () => userAgent }), agents[system]);
   const page = await app.firstWindow();
+  await page.waitForURL(/^runner:/);
   await page.reload();
   const screen = page.locator('.page:not([hidden])');
   const go = name => page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();

@@ -19,6 +19,7 @@ async function launch(core, { size, userAgent } = {}) {
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: file } });
   if (userAgent) await app.context().addInitScript(agent => Object.defineProperty(navigator, 'userAgent', { get: () => agent }), userAgent);
   const page = await app.firstWindow();
+  await page.waitForURL(/^runner:/);
   if (userAgent) await page.reload();
   if (size) await page.setViewportSize(size);
   await page.getByRole('button', { name: /^Ajustes/ }).click();
