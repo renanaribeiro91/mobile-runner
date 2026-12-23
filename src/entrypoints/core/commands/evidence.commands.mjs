@@ -35,5 +35,8 @@ export const evidenceCommands = core => ({
     return core.recordings.evidence.capture(payload.sessionId);
   },
   'session.record': async payload => payload.action === 'start' ? await core.recordings.evidence.recordStart(payload.sessionId, { withSteps: payload.steps === true }) : await core.recordings.evidence.recordStop(payload.sessionId),
-  'session.evidence': payload => core.recordings.evidence.evidence(payload.sessionId, payload),
+  'session.evidence': async payload => {
+    await core.recordings.makeRoom({ video: false });
+    return core.recordings.evidence.evidence(payload.sessionId, payload);
+  },
 });

@@ -22,7 +22,7 @@ export const evidenceTools = [
   { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação de vídeo da sessão e devolve o caminho do vídeo (file) e do passo a passo (steps), para anexar os dois ao ticket. Use depois de session_record_start.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.record', { sessionId: args.session, action: 'stop' })); } },
-  { name: 'session_evidence', sessionPools: LIVE_THEN_ENDED, annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão (resumo.md, logs.md, capturas, vídeos e requisicoes/). Para o ticket: resumo.md, capturas e vídeos; logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais.',
+  { name: 'session_evidence', sessionPools: LIVE_THEN_ENDED, annotations: hints('Montar evidências', false, false, false), description: 'Monta a pasta de evidências da sessão e devolve ticket (texto pronto para colar), attach (o que anexar) e internal (o que não sai do time: logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais).',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), title: string('Título do resumo.'), notes: string('Notas livres, por exemplo os passos para reproduzir.') }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(await call('session.evidence', { sessionId: args.session, ...(args.title ? { title: args.title } : {}), ...(args.notes ? { notes: args.notes } : {}) })); } },
 ];

@@ -89,6 +89,12 @@ const requestDetail = (detail, anchor) => [`### ${anchor}`, '', `${detail.method
   '**Cabeçalhos da requisição**', '', headersBlock(detail.requestHeaders), '', '**Enviado**', '', bodyBlock(detail.request), '',
   '**Cabeçalhos da resposta**', '', headersBlock(detail.responseHeaders), '', '**Resposta**', '', bodyBlock(detail.response), ''];
 
+/** What went wrong in the lines of a session: errors the app or the Runner told, and requests that failed. @param {any[]} events */
+export const failuresOf = events => ({
+  errors: events.filter(log => FAILED.includes(log.severity) && log.channel !== 'http' && log.channel !== 'activity'),
+  requests: events.filter(log => { if (log.channel !== 'http') return false; const http = parseHttp(log.message); return !http || !/^[123]/.test(http.status); }),
+});
+
 /**
  * @param {{ title: string, facts: [string, string][], events: any[], requests?: Record<string, any>, requestLink?: (id: string) => string | undefined,
  *   notes?: string, files?: string[], brief?: boolean, generatedAt: string }} input
@@ -96,9 +102,8 @@ const requestDetail = (detail, anchor) => [`### ${anchor}`, '', `${detail.method
 export function sessionReport({ title, facts, events, requests = {}, requestLink, notes, files = [], brief = false, generatedAt }) {
   const net = events.filter(log => log.channel === 'http');
   const agent = events.filter(log => log.channel === 'activity');
-  const errors = events.filter(log => FAILED.includes(log.severity) && log.channel !== 'http' && log.channel !== 'activity');
+  const { errors, requests: failedRequests } = failuresOf(events);
   const rest = events.filter(log => !['http', 'activity'].includes(log.channel) && !FAILED.includes(log.severity));
-  const failedRequests = net.filter(log => { const http = parseHttp(log.message); return !http || !/^[123]/.test(http.status); });
   const rows = net.map((log, at) => {
     const http = parseHttp(log.message);
     const link = log.id && requests[log.id] ? `[detalhe](#requisicao-${at + 1})` : log.id && requestLink?.(log.id) ? `[detalhe](${requestLink(log.id)})` : '';

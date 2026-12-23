@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agentValidators, controlValidators, validators } from '../../electron/ipc-schemas.mjs';
-import { evidencePayloads } from '../../src/contexts/observation/application/evidence.mjs';
 import { agentChannels } from '../../src/contexts/agents/infrastructure/agent-socket.mjs';
 
-const validatorOf = channel => agentValidators[channel] ?? validators[channel] ?? evidencePayloads[channel] ?? controlValidators[channel];
+const validatorOf = channel => agentValidators[channel] ?? validators[channel] ?? controlValidators[channel];
 
 test('todo canal aberto ao agente tem validador: sem ele o core recusa qualquer chamada', () => {
   assert.deepEqual([...agentChannels].filter(channel => !validatorOf(channel)), []);

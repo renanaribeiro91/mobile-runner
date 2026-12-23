@@ -1,5 +1,6 @@
 // @ts-check
-import { reportFacts, parseHttp, plain } from './session-report.mjs';
+import { safe, safeBody } from './private-text.mjs';
+import { reportFacts, parseHttp } from './session-report.mjs';
 
 /**
  * One thing the person did or the phone showed while a video was recorded, `at` the moment (ms).
@@ -21,10 +22,6 @@ const ANALYTICS = /(?:^|\.)(?:google-analytics\.com|analytics\.google\.com|app-m
 /** Where the phone does not tell the moment the app closed, the Runner notices it up to this long after. */
 const CLOSED_MS = 25_000;
 
-/** A person's document or phone inside a screen text never reaches the file. */
-const safe = (/** @type {string | undefined} */ text) => plain(String(text ?? '')).replace(/\d[\d.\-/ ]{5,}\d/g, '•••').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '•••').trim();
-/** The answer of a request that failed, without what identifies or authenticates someone. */
-const safeBody = (/** @type {string} */ text) => safe(text.replace(/("[^"]*(?:token|senha|password|secret|jwt|cpf|cnpj|e-?mail|telefone|phone|celular|nome|carteir)[^"]*"\s*:\s*)(?:"(?:\\.|[^"\\])*"|-?\d[\d.]*)/gi, '$1"•••"'));
 const quoted = (/** @type {string | undefined} */ text, fallback = '') => safe(text) ? `“${safe(text)}”` : fallback;
 /** Minute and second of the video. @param {number} ms */
 export const moment = ms => { const seconds = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`; };

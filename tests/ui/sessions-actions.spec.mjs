@@ -21,6 +21,8 @@ async function open(sessions) {
       if (channel === 'catalog.list') return repositories;
       if (channel === 'git.branches') return refs;
       if (channel === 'session.list') return sessions;
+      if (channel === 'session.evidence') { if (payload.sessionId.startsWith('4444')) throw new Error(JSON.stringify({ code: 'DISK_FULL', prerequisites: [] })); return { dir: '/dados/evidence/2026-12-16-22222222', files: [], ticket: 'Texto do ticket', attach: ['capturas/a.png', 'capturas/b.png', 'resumo.md'], internal: ['logs.md', 'requisicoes/ (2 arquivos)'] }; }
+      if (channel === 'files.reveal') { window.__revealed = payload.path; return { revealed: true }; }
       if (channel === 'inspector.open') return { url: 'http://127.0.0.1:1/', via: 'agent' };
       if (channel === 'inspector.close') return {};
       if (channel === 'inspector.storage') {
@@ -83,6 +85,31 @@ test('Sessões: Mais ações, Copiar endereço copia o endereço do app e avisa'
     await page.getByRole('menuitem', { name: 'Copiar endereço' }).click();
     await expect(page.getByText('Endereço copiado.')).toBeVisible();
     expect(await page.evaluate(() => window.__copied)).toEqual(['http://127.0.0.1:4200/']);
+  } finally { await app.close(); await server.close(); }
+});
+
+test('Sessões: Juntar evidências para o ticket copia o texto, diz o que anexar e abre a pasta, também com a sessão encerrada', async () => {
+  const { app, page, server } = await open([session('22222222-2222-4222-8222-222222222222', 'alfa', 'STOPPED')]);
+  try {
+    await page.getByRole('toolbar', { name: 'Ações da sessão' }).getByLabel('Mais ações').click();
+    await page.getByRole('menuitem', { name: 'Juntar evidências para o ticket' }).click();
+    const notice = page.getByTestId('ticket-notice');
+    await expect(notice).toContainText('Texto do ticket copiado');
+    await expect(notice).toContainText('Anexe capturas/ e resumo.md. Não anexe logs.md e requisicoes/');
+    expect(await page.evaluate(() => window.__copied)).toEqual(['Texto do ticket']);
+    await notice.getByRole('button', { name: 'Mostrar na pasta' }).click();
+    expect(await page.evaluate(() => window.__revealed)).toBe('/dados/evidence/2026-12-16-22222222/ticket.md');
+    await notice.getByRole('button', { name: 'Fechar aviso' }).click();
+    await expect(notice).toHaveCount(0);
+  } finally { await app.close(); await server.close(); }
+});
+
+test('Sessões: evidências que não puderam ser juntadas dizem o motivo', async () => {
+  const { app, page, server } = await open([session('44444444-4444-4444-8444-444444444444', 'alfa', 'STOPPED')]);
+  try {
+    await page.getByRole('toolbar', { name: 'Ações da sessão' }).getByLabel('Mais ações').click();
+    await page.getByRole('menuitem', { name: 'Juntar evidências para o ticket' }).click();
+    await expect(page.getByText('As evidências não foram juntadas')).toBeVisible();
   } finally { await app.close(); await server.close(); }
 });
 

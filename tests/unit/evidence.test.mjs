@@ -6,7 +6,8 @@ import path from 'node:path';
 
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-evidence-')));
 process.env.MR_DATA_DIR = root;
-const { createEvidence, evidencePayloads } = await import('../../src/contexts/observation/application/evidence.mjs');
+const { validators } = await import('../../electron/ipc-schemas.mjs');
+const { createEvidence } = await import('../../src/contexts/observation/application/evidence.mjs');
 
 const sessionId = '12345678-1234-1234-1234-123456789abc';
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(40, 1)]);
@@ -104,7 +105,7 @@ test('pasta de evidências: resumo sem segredo, logs, capturas e vídeos', async
   assert.equal(dir, path.join(root, 'evidence', `2026-11-20-${other.slice(0, 8)}`));
   assert.ok(files.includes('resumo.md') && files.includes('logs.md'));
   assert.equal(files.filter(name => name.startsWith('capturas/')).length, 1);
-  assert.equal((await readdir(dir)).sort().join(), ['capturas', 'logs.md', 'resumo.md', ...(files.some(name => name.startsWith('videos/')) ? ['videos'] : [])].sort().join());
+  assert.equal((await readdir(dir)).sort().join(), ['capturas', 'logs.md', 'resumo.md', 'ticket.md', ...(files.some(name => name.startsWith('videos/')) ? ['videos'] : [])].sort().join());
   const resumo = await readFile(path.join(dir, 'resumo.md'), 'utf8');
   assert.match(resumo, /^# Bug do login/);
   for (const expected of ['Projeto: fed', 'Branch: feature/x', `Commit: ${'a'.repeat(40)}`, 'Ambiente: dsv', 'Plataforma: Android', 'Aparelho: emulator-5554', 'Estado: Em execução']) assert.ok(resumo.includes(expected), expected);
@@ -112,17 +113,41 @@ test('pasta de evidências: resumo sem segredo, logs, capturas e vídeos', async
   const logs = await readFile(path.join(dir, 'logs.md'), 'utf8');
   assert.doesNotMatch(logs, /hunter2/);
   assert.match(logs, /password=\[redigido\]/);
-  assert.match(logs, /^# Bug do login\n[\s\S]*## Resumo[\s\S]*## Console[\s\S]*## Arquivos[\s\S]*- logs\.md\n- resumo\.md/);
+  assert.match(logs, /^# Bug do login\n[\s\S]*## Resumo[\s\S]*## Console[\s\S]*## Arquivos[\s\S]*- logs\.md\n- resumo\.md\n- ticket\.md/);
   assert.doesNotMatch(resumo, /## Console/);
   assert.equal((await stat(dir)).mode & 0o777, 0o700);
 });
 
-test('payloads dos canais de agente', () => {
-  assert.ok(evidencePayloads['session.capture']({ sessionId }));
-  assert.ok(!evidencePayloads['session.capture']({ sessionId: '../x' }));
-  assert.ok(evidencePayloads['session.record']({ sessionId, action: 'stop' }));
-  assert.ok(!evidencePayloads['session.record']({ sessionId, action: 'pause' }));
-  assert.ok(!evidencePayloads['session.evidence']({ sessionId, title: 'x'.repeat(121) }));
+test('evidências: o texto do ticket vem pronto, sem dado pessoal, e separa o que anexar do que é de uso interno', async () => {
+  const at = second => `2026-11-20T10:00:0${second}.000Z`;
+  const failed = { ts: at(2), severity: 'error', channel: 'http', message: 'POST 500 /pedidos/12345678900?token=segredo · 40 ms', detail: { host: 'api.loja.com' } };
+  const { evidence } = make({ logs: async () => [
+    { ts: at(1), severity: 'error', channel: 'console', message: 'Falha ao pagar para ana@loja.com\n    em pagar.ts' }, { ts: at(2), severity: 'error', channel: 'console', message: 'Falha ao pagar para ana@loja.com\n    em pagar.ts' },
+    failed, { ts: at(3), severity: 'info', channel: 'http', message: 'GET 200 /itens · 5 ms' }] });
+  await evidence.capture(sessionId);
+  const result = await evidence.evidence(sessionId, { title: 'Pagamento não confirma', notes: 'Tocar em Pagar.' });
+  assert.equal(await readFile(path.join(result.dir, 'ticket.md'), 'utf8'), result.ticket);
+  assert.match(result.ticket, /^Pagamento não confirma\n\nOnde foi testado\n- Projeto: fed\n- Branch: feature\/x\n/);
+  assert.match(result.ticket, /O que foi feito\nTocar em Pagar\./);
+  assert.match(result.ticket, /Falha ao pagar para ••• \(2 vezes\)/);
+  assert.match(result.ticket, /POST api\.loja\.com\/pedidos\/•••: resposta 500/);
+  assert.doesNotMatch(result.ticket, /segredo|ana@|12345678900|\/itens|logs\.md|requisicoes/);
+  assert.ok(result.attach.includes('resumo.md') && result.attach.some(name => name.startsWith('capturas/')) && !result.attach.includes('ticket.md'));
+  assert.deepEqual(result.internal, ['logs.md']);
+});
+
+test('evidências: sem erro nem falha, o texto do ticket diz isso', async () => {
+  const { ticket } = await make().evidence.evidence(sessionId);
+  assert.match(ticket, /Nenhum erro e nenhuma chamada com falha durante a sessão\./);
+  assert.doesNotMatch(ticket, /O que foi feito/);
+});
+
+test('pedidos de captura, gravação e evidências são conferidos', () => {
+  assert.ok(validators['session.capture']({ sessionId }));
+  assert.ok(!validators['session.capture']({ sessionId: '../x' }));
+  assert.ok(validators['session.record']({ sessionId, action: 'stop' }));
+  assert.ok(!validators['session.record']({ sessionId, action: 'pause' }));
+  assert.ok(!validators['session.evidence']({ sessionId, title: 'x'.repeat(121) }));
 });
 
 test('resumo das evidências: nome do projeto, branch da pasta, ambiente pelo nome e fim só quando a sessão acabou', async () => {

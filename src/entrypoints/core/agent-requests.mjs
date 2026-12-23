@@ -1,5 +1,4 @@
 import { agentValidators, controlValidators, validators } from '../../../electron/ipc-schemas.mjs';
-import { evidencePayloads } from '../../contexts/observation/application/evidence.mjs';
 
 const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
 
@@ -7,7 +6,7 @@ const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'
 export function createAgentRequests(core) {
   // Agents reach the core over the local socket: same handlers, same payload schemas as the window.
   async function handleAgentRequest(channel, payload) {
-    if (!(agentValidators[channel] ?? validators[channel] ?? evidencePayloads[channel] ?? controlValidators[channel])?.(payload)) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' });
+    if (!(agentValidators[channel] ?? validators[channel] ?? controlValidators[channel])?.(payload)) throw Object.assign(new Error(), { code: 'ARGUMENT_INVALID' });
     const [verb, text] = channel === 'session.record' ? (payload.action === 'start' ? ['record_start', 'Começou a gravar o vídeo da tela'] : ['record_stop', 'Parou a gravação do vídeo']) : AGENT_ACTIVITY[channel] ?? [];
     const started = Date.now();
     const note = ok => verb && core.notes.activityLog(payload.sessionId, { channel: 'activity', severity: ok ? 'info' : 'warn', message: text, ts: new Date().toISOString(),

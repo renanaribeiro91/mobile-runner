@@ -5,22 +5,14 @@ import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { reportFacts, sessionReport } from '../domain/session-report.mjs';
+import { splitFiles, ticketText } from '../domain/ticket-text.mjs';
 import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
 import { isRunning } from '../../../shared/domain/session-states.mjs';
 
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
-const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g, '-');
-
-/** Payload checks for the agent-only channels; the window never sends these. */
-export const evidencePayloads = {
-  'session.capture': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && Object.keys(payload).length === 1,
-  'session.record': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && ['start', 'stop'].includes(payload.action) && (payload.steps === undefined || typeof payload.steps === 'boolean') && Object.keys(payload).every(key => ['sessionId', 'action', 'steps'].includes(key)),
-  'session.evidence': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && Object.keys(payload).every(key => ['sessionId', 'title', 'notes'].includes(key)) &&
-    (payload.title === undefined || (typeof payload.title === 'string' && payload.title.length <= 120)) && (payload.notes === undefined || (typeof payload.notes === 'string' && payload.notes.length <= 4000)),
-};
 
 /**
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
@@ -148,6 +140,7 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     }
   }
 
+  /** The folder of a session for a ticket, the text to paste, and which files go with it (`attach`) or stay in the team (`internal`). */
   async function evidence(/** @type {string} */ sessionId, { title = '', notes = '' } = {}) {
     const { state } = await read(sessionId);
     const clean = (/** @type {string} */ value) => sanitizeLogEvent({ message: value }).message;
@@ -185,10 +178,12 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
       facts: reportFacts({ ...state, stage: state.stageName && state.stageName !== state.stage ? `${state.stageName} (${state.stage})` : state.stage, device: state.device?.name,
         sourceMode: state.intent?.sourceMode, ref: state.intent?.ref, branch: state.commit?.branch }, { project: state.repositoryId ? await projectName(state.repositoryId) : '' }),
     };
-    const listed = [...files, 'logs.md', 'resumo.md'];
+    const listed = [...files, 'logs.md', 'resumo.md', 'ticket.md'], split = splitFiles(listed);
     await put('logs.md', sessionReport({ ...report, requestLink: id => requestNames.includes(`${id}.json`) ? `requisicoes/${id}.json` : undefined, files: listed }));
     await put('resumo.md', sessionReport({ ...report, brief: true, files: listed }));
-    return { dir: directory, files };
+    const ticket = ticketText({ ...report, attach: split.attach });
+    await put('ticket.md', ticket);
+    return { dir: directory, files, ticket, ...split };
   }
 
   return { capture, view, recordStart, recordStop, recordingNow, windowEnded, keep, stopAll, evidence };

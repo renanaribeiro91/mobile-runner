@@ -120,10 +120,39 @@ Enquanto houver critério sem prova, o Copiloto não deixa o agente dar o trabal
 Pedido: "Monta as evidências para o ticket."
 
 > - **Pasta:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e`, com o resumo, 1 captura e 1 vídeo.
-> - **Texto para o ticket:**
->
->   Testado em loja-web, branch feature/carrinho, Homologação, navegador. O total do carrinho não muda ao aumentar a quantidade: o servidor responde erro 500. Para reproduzir: abrir o carrinho com 1 item e tocar em Aumentar quantidade. Não verificado: no celular.
+> - **Texto para o ticket:** pronto para colar (o exemplo inteiro está logo abaixo).
 > - **Antes de anexar:** use `resumo.md`, `capturas/` e `videos/`. Os outros arquivos trazem o tráfego completo do app.
+
+O texto do ticket sai assim, e também fica salvo em `ticket.md`:
+
+```text
+LOJA-123: total do carrinho não atualiza
+
+Onde foi testado
+- Projeto: loja-web
+- Branch: feature/carrinho
+- Commit: 9b1c4de07a52f3b86e1d4c90aa7f2b3c5d6e8f01
+- Ambiente: Homologação (hml)
+- Plataforma: Navegador
+- Início: 16 de dezembro de 2026 às 13:58:02
+- Fim: em andamento
+
+O que foi feito
+Passos: abrir o carrinho com 1 item e tocar em Aumentar quantidade.
+Esperado: total de R$ 80,00. Obtido: continua R$ 40,00.
+Não verificado: Android.
+
+O que o Runner registrou
+Erros:
+- 14:02:11.334 · Não foi possível recalcular o total
+Chamadas que falharam:
+- 14:02:11.310 · POST api.loja.exemplo/carrinho/total: resposta 500
+
+Anexos
+- capturas/2026-12-16T17-02-14-417Z.png
+- videos/2026-12-16T17-01-30-002Z.mp4
+- resumo.md
+```
 
 O `resumo.md` dessa pasta fica assim:
 
@@ -161,12 +190,14 @@ Não verificado: Android.
 - requisicoes/ (2 arquivos)
 - logs.md
 - resumo.md
+- ticket.md
 ```
 
 ### O que há na pasta de evidências
 
 | Arquivo | O que traz | Pode ir no ticket? |
 | --- | --- | --- |
+| `ticket.md` | O texto pronto para colar: onde foi testado, o que foi feito, erros, chamadas que falharam e a lista de anexos. CPF, telefone e e-mail saem cobertos | Cole o texto na descrição |
 | `resumo.md` | Onde rodou, suas notas, a contagem e os erros | Sim, depois de ler |
 | `capturas/` | As imagens da tela, salvas por você ou pelo agente | Sim, se não mostrarem dados pessoais |
 | `videos/` | As gravações da sessão, feitas por você ou pelo agente, com o passo a passo de cada uma | Sim, se não mostrarem dados pessoais |

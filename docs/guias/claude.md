@@ -174,7 +174,7 @@ Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna
 | `session_capture` | "Tira um print da tela agora." | Salva uma captura do aparelho na pasta de dados do Runner e mostra a imagem e o caminho. |
 | `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O agente devolve o caminho do vídeo e o do passo a passo: um arquivo com cada toque, o minuto, as chamadas e os erros, pronto para colar no ticket. |
 | `session_artifact` | "Onde está o app que você compilou?" | Devolve caminho, tipo, id do app, tamanho e sha256 do app da sessão. O caminho serve para instalar a mesma versão em outro aparelho. |
-| `session_evidence` | "Junta tudo para o ticket com o título Pagamento não confirma." | Monta a pasta de evidências e devolve o caminho. Aceita título e notas livres, como os passos para reproduzir. |
+| `session_evidence` | "Junta tudo para o ticket com o título Pagamento não confirma." | Monta a pasta de evidências e devolve o caminho, o texto do ticket pronto para colar, o que anexar e o que não deve sair do time. Aceita título e notas livres, como os passos para reproduzir. |
 
 #### Instalar sem abrir sessão
 
@@ -222,7 +222,7 @@ Sem equipe de assinatura
 - Nesse modo cada operação sai como limitada com o motivo, acento e símbolo não têm garantia, a página da WebView não entra na árvore, e voltar, volume, endereço e girar a tela não existem. `device_capabilities` mostra o modo e por que o agente não foi usado.
 <!--/mac-->
 
-A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários, as notas que você pedir e os erros) e `logs.md` (resumo, erros, rede em tabela com link para o detalhe, console, ações do agente e arquivos; o mesmo formato do **Salvar logs**), as capturas, os vídeos com o passo a passo de cada um e as requisições da sessão.
+A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `ticket.md` (o texto pronto para colar), `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários, as notas que você pedir e os erros) e `logs.md` (resumo, erros, rede em tabela com link para o detalhe, console, ações do agente e arquivos; o mesmo formato do **Salvar logs**), as capturas, os vídeos com o passo a passo de cada um e as requisições da sessão.
 
 No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
 
@@ -289,7 +289,7 @@ Cada receita é um pedido para copiar e colar numa conversa com o agente. Troque
 Roda a Loja em homologação no emulador Android. Grava a tela, abre o carrinho, toca em Pagar e espera aparecer "Pedido confirmado". Se não aparecer, tira um print, abre a chamada que falhou por inteiro e junta as evidências com o título "Pagamento não confirma" e estas notas: carrinho com 2 itens, cartão de teste, toque em Pagar.
 ```
 
-2. Anexe a pasta ao ticket. Resultado esperado: quem recebe o ticket vê o vídeo, o print e os logs sem refazer nada. Revise antes: console e rede vêm completos, sem máscara.
+2. Cole no ticket o texto que o agente devolveu e anexe `resumo.md`, `capturas` e `videos`. Resultado esperado: quem recebe o ticket vê o vídeo, o print e o erro sem refazer nada. Não anexe `logs.md` nem `requisicoes`: neles o console e a rede vêm completos, sem máscara.
 
 #### Comparar antes e depois de uma mudança
 

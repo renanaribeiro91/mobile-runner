@@ -8,4 +8,5 @@ export function jsonValue(text: string): object | undefined;
 export const argsAsJson: (args: any[]) => string;
 export const detailAsText: (detail?: any) => string;
 export function reportFacts(session: { state?: string; reason?: string; platform?: string; stage?: string; device?: string; sourceMode?: string; ref?: string; branch?: string; commitSha?: string; createdAt?: string; updatedAt?: string }, names?: { project?: string }): [string, string][];
+export function failuresOf(events: any[]): { errors: any[]; requests: any[] };
 export function sessionReport(input: { title: string; facts: [string, string][]; events: any[]; requests?: Record<string, any>; requestLink?: (id: string) => string | undefined; notes?: string; files?: string[]; brief?: boolean; generatedAt: string }): string;

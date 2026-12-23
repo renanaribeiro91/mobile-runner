@@ -55,6 +55,17 @@ Para só mostrar um celular, sem rodar projeto, não abra sessão: use **Espelha
 6. Para repetir uma sessão encerrada, clique em **Iniciar novamente**. Resultado esperado: aparece “Verificando as mesmas escolhas…”, o Runner confere tudo de novo e inicia. Se algo impedir, a tela mostra o motivo, e você resolve em **Nova sessão**.
 7. Quando existir um app gerado, clique em **Mais ações** e em **Mostrar o app na pasta**. Resultado esperado: a pasta do arquivo abre.
 
+### Levar a sessão para um ticket
+
+Serve para qualquer sessão, rodando ou encerrada.
+
+1. Capture a tela ou grave o que quer mostrar (passo 3 acima). Resultado esperado: a imagem e o vídeo ficam guardados com a sessão.
+2. Clique em **Mais ações** e em **Juntar evidências para o ticket**. Resultado esperado: aparece **Texto do ticket copiado**, com a lista do que anexar.
+3. Cole o texto na descrição do ticket e complete com o que você esperava que acontecesse. Resultado esperado: a descrição já traz projeto, branch, commit, ambiente, aparelho, os erros e as chamadas que falharam, com CPF, telefone e e-mail cobertos.
+4. Clique em **Mostrar na pasta** e anexe `resumo.md`, `capturas` e `videos`. Resultado esperado: a pasta abre. Não anexe `logs.md` nem `requisicoes`: eles trazem as chamadas completas do app, com tokens e dados pessoais.
+
+Veja um exemplo do texto em [Runner Copiloto](copiloto.md).
+
 ### Usar as outras abas: Inspetor, Aparelho e rede e Desempenho
 
 Estas três abas só funcionam enquanto o app roda. Com a sessão parada, o Inspetor mostra “O inspetor só lê uma sessão em execução.” e só os logs ficam.

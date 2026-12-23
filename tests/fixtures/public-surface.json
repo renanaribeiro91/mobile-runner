@@ -73,6 +73,7 @@
   "secrets.set",
   "secrets.status",
   "session.capture",
+  "session.evidence",
   "session.linkable",
   "session.list",
   "session.match",
@@ -2739,6 +2740,27 @@
    },
    "additionalProperties": false
   },
+  "session.evidence": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "title": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "notes": {
+     "type": "string",
+     "maxLength": 4000
+    }
+   },
+   "additionalProperties": false
+  },
   "session.linkable": {
    "type": "object",
    "required": [
@@ -5036,6 +5058,7 @@
   "secrets.set": 300000,
   "secrets.status": 300000,
   "session.capture": 300000,
+  "session.evidence": 300000,
   "session.linkable": 300000,
   "session.list": 300000,
   "session.match": 300000,
@@ -7915,7 +7938,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Monta a pasta de evidências da sessão (resumo.md, logs.md, capturas, vídeos e requisicoes/). Para o ticket: resumo.md, capturas e vídeos; logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais.",
+   "description": "Monta a pasta de evidências da sessão e devolve ticket (texto pronto para colar), attach (o que anexar) e internal (o que não sai do time: logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais).",
    "inputSchema": {
     "type": "object",
     "properties": {

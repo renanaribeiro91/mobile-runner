@@ -17,6 +17,8 @@ import type { Observe } from './session-observe.constants';
 import { appDependence, sessionDetails, sessionStatus, when } from './session-text';
 import { ShareDetails } from './ShareSession';
 import { SpaceBar } from './SpaceBar';
+import { TicketNotice } from './TicketNotice';
+import { useTicket } from './use-ticket';
 import { terminalStates } from './status';
 import { isRunning } from '../../../../src/shared/domain/session-states.mjs';
 
@@ -29,6 +31,7 @@ let lastObserve: Observe = 'logs';
 export function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, active, errorsRequest, onErrorsShown, stopping, rerunning, revealing, relations, onAskStop, onRetryStop, onRerun, onReveal, showErrors }: WorkspaceProps) {
   const [controls, setControls] = useState<DeviceControls | null>(null);
   const askStop = () => onAskStop({ recording: Boolean(controls?.recording) });
+  const ticket = useTicket(session.id);
   const [screenLive, setScreenLive] = useState(false);
   const [observe, setObserve] = useState<Observe>(lastObserve);
   const [picking, setPicking] = useState(false);
@@ -57,12 +60,13 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
   return <div className="session-space" data-testid="session-space">
     <SpaceBar choices={choices} id={session.id} pick={pick} showAll={showAll} actionsLabel="Ações da sessão" identity={<SessionFacts row={row} />}
       facts={[status && <li key="state"><span data-testid="session-state">{status}</span></li>, needs && <li key="note"><span className="session-note" data-testid="session-source-note">{needs}</span></li>, liveBadge && <li key="live">{liveBadge}</li>].filter(Boolean)}
-      actions={<SessionActionsBar session={session} identity={identity} running={running} stopping={stopping} rerunning={rerunning} revealing={revealing} powerOff={controls?.powerOff}
+      actions={<SessionActionsBar session={session} identity={identity} running={running} stopping={stopping} rerunning={rerunning} revealing={revealing} powerOff={controls?.powerOff} gathering={ticket.busy} onTicket={() => { void ticket.gather(); }}
         onStop={askStop} onRetryStop={onRetryStop} onRerun={onRerun} onReveal={onReveal} onCopy={copy} />} />
     <SessionProgress session={session} />
     <div className="session-messages">
       {session.platform === 'web' && session.serverUrl && running && <ShareDetails sessionId={session.id} />}
       {copied !== 'idle' && <SessionNotice tone="info">{copied === 'ok' ? 'Endereço copiado.' : messageFor('CORE_FAILURE')}</SessionNotice>}
+      <TicketNotice {...ticket} />
       <SessionRelations {...relations} session={session} running={running} stopping={stopping} onStop={askStop} />
       <AppNotices session={session} running={running} active={active} screenLive={screenLive} stopping={stopping} onStop={askStop} showErrors={showErrors} />
     </div>

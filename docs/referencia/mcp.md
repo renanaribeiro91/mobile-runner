@@ -96,7 +96,7 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `session_record_start` | Começa a gravação da tela (uma por sessão), com o passo a passo; `steps: false` grava só o vídeo. No iPhone físico, a janela do Runner abre a sessão e grava a imagem dela. |
 | `session_record_stop` | Para a gravação e devolve o caminho do vídeo (`file`) e do passo a passo (`steps`). |
 | `session_artifact` | Devolve o app que a sessão compilou, com caminho e sha256. |
-| `session_evidence` | Monta a pasta de evidências para o ticket. |
+| `session_evidence` | Monta a pasta de evidências e devolve `dir`, `files`, `ticket` (texto pronto para colar), `attach` (o que anexar) e `internal` (o que não sai do time). |
 | `code_find` | Acha no código, de uma vez, os textos da tela, rotas, chamadas e erros: até 3 lugares por termo, com arquivo, linha, trecho e motivo. Texto que vem de tradução leva a quem usa a chave. |
 | `runner_status` | Diz se o Runner está aberto, quantos projetos e sessões ativas há. |
 | `projects_list` | Lista os projetos, com ambientes, variantes e plataformas. |
