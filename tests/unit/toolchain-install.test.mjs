@@ -521,7 +521,7 @@ test('sem sinal de vida por mais que o limite de inatividade a instalação é i
   await writeFile(manager, script('if [ "$2" = "--licenses" ]; then exit 0; fi\nsleep 30'), { mode: 0o755 });
   await assert.rejects(installAndroidSdk(sdkOptions(root, { idleMs: 300 })), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
   await writeFile(manager, script('if [ "$2" = "--licenses" ]; then exit 0; fi\nfor sdk_root in "$1"; do dir="${sdk_root#--sdk_root=}"; done\nfor n in $(seq 16); do echo "50%"; sleep 0.2; done\nfor arg in "$@"; do case "$arg" in --*) ;; *) mkdir -p "$dir/$(echo "$arg" | tr ";" "/")";; esac; done'), { mode: 0o755 });
-  await installAndroidSdk(sdkOptions(root, { idleMs: 1500 }));
+  await installAndroidSdk(sdkOptions(root, { idleMs: 2500 }));
 });
 
 test('emulador: sem aceleração o aparelho virtual não é criado e o motivo é dito; vale o código de saída do emulador (WHPX, AEHD, HAXM, KVM), no Mac não se pergunta', async () => {

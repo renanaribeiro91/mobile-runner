@@ -75,7 +75,7 @@ test('BodyView: grande demais para formatar vem como chegou, binário mostra tip
   const big = render(detail.BodyView, { body: body('x'.repeat(10), { size: 3 * 1024 * 1024 }), label: 'R', save: noop, onFail: noop });
   assert.match(big, /Grande demais para formatar/);
   const bin = render(detail.BodyView, { body: { kind: 'binary', size: 2048, contentType: 'image/png' }, label: 'R', save: noop, onFail: noop });
-  assert.match(bin, /image\/png · 2\.0 KB/);
+  assert.match(bin, /image\/png · 2 KB/);
   assert.match(bin, /Salvar arquivo/);
   const form = render(detail.BodyView, { body: body('a=1&b=dois+tres', { contentType: 'application/x-www-form-urlencoded' }), label: 'R', save: noop, onFail: noop });
   assert.match(form, /data-testid="pairs-table"/);

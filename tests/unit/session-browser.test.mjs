@@ -43,7 +43,8 @@ test('janela da sessão isolada grava console, exceções e requisições até f
   assert.equal(f.BrowserWindow.last.url, 'http://127.0.0.1:4200/');
   browser.close();
   assert.equal(f.sent.length, 1);
-  const events = f.sent[0].events;
+  assert.ok(f.sent[0].events.every(event => event.t === undefined || event.age >= 0), 'cada evento diz há quanto tempo aconteceu');
+  const events = f.sent[0].events.map(({ t: _t, age: _age, ...event }) => event);
   assert.deepEqual(events[0], { kind: 'console', level: 'warning', text: 'olá Objeto' });
   assert.deepEqual(events[1], { kind: 'console', level: 'log', text: 'trackEvent { evento: "login", tentativas: 2, itens: ["a", 1], … } Error: falhou' });
   assert.deepEqual(events[2], { kind: 'exception', text: 'TypeError: x' });
