@@ -6,7 +6,7 @@ import path from 'node:path';
 import { appSigningSettings, developmentTeamFor } from '../../src/contexts/build/infrastructure/xcode-project.mjs';
 import { gradleTask } from '../../src/contexts/build/infrastructure/gradle-project.mjs';
 import { nativeEnv } from '../../src/contexts/build/infrastructure/native-env.mjs';
-import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { nativeSteps } from '../../src/contexts/build/infrastructure/native-steps.mjs';
 import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
 import { findArtifact, safeArtifactName } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { avdImageSdk, compatibleAvd } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
@@ -217,7 +217,7 @@ test('pod sem binário: detecta pelo log real, recusa nome fora do padrão e ref
 });
 
 test('scheme do iPhone: o do ambiente, senão App; nenhum atalho por variável de ambiente', async () => {
-  const { nativeSteps } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { nativeSteps } = await import('../../src/contexts/build/infrastructure/native-steps.mjs');
   const scheme = async profile => (await nativeSteps({ work: '/nao-usado', platform: 'ios', profile: { steps: [['npm', 'run', 'build']], ...profile } })).find(step => step.xcode).argv[2];
   assert.equal(await scheme({ scheme: 'App DSV' }), 'App DSV');
   assert.equal(await scheme({}), 'App');

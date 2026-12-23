@@ -12,7 +12,7 @@ import { linuxFirewall, linuxFirewallItem, windowsFirewall, windowsFirewallItem 
 import { probeEnv } from '../../src/contexts/prerequisites/application/check-program.mjs';
 import { linkEntries } from '../../src/contexts/source/infrastructure/link-dependencies.mjs';
 import { lanInterface } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
-import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { nativeSteps } from '../../src/contexts/build/infrastructure/native-steps.mjs';
 import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
