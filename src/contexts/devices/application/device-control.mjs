@@ -6,7 +6,7 @@ import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
 import { namedNodes, whereabouts } from '../domain/named-nodes.mjs';
-import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TIMEOUT_NODES, TOUCHES } from './device-control.constants.mjs';
+import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, OPENING_LOOKS, OPENING_MS, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TIMEOUT_NODES, TOUCHES } from './device-control.constants.mjs';
 
 /** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
 export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
@@ -182,6 +182,18 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     return { ask: 'AMBIGUOUS', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}" (${whereabouts(node, nodes)})` })) };
   }
 
+  let lastActed = -Infinity;
+  /** The named element; right after an action the next screen may still be opening, so one that is not there yet is looked for a little longer before being told missing. */
+  async function namedSoon(/** @type {{ seen?: any }} */ view, /** @type {string} */ text, /** @type {string} */ by) {
+    let found = byName(view.seen, text);
+    for (let looks = 0; by !== 'person' && 'ask' in found && found.ask === 'NOT_FOUND' && looks < OPENING_LOOKS && now() - lastActed < OPENING_MS; looks++) {
+      await sleep(FIRST_LOOK_MS);
+      view.seen = await glance();
+      found = byName(view.seen, text);
+    }
+    return found;
+  }
+
   async function record(/** @type {string} */ op, /** @type {any} */ args, /** @type {any} */ entry, /** @type {boolean} */ ok, /** @type {number} */ started, /** @type {string} */ by, /** @type {any} */ failure) {
     if (!log || !CHANGING.has(op) || by === 'person') return;
     const target = entry ? { ref: entry.ref, ...(entry.role ? { role: entry.role } : {}), ...(entry.name ? { label: entry.name } : {}), rect: entry.rect } : undefined;
@@ -246,7 +258,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       // An element named by its text is found on the reading the action makes anyway: no separate observation first.
       const named = args.target !== undefined && args.ref === undefined && args.at === undefined;
       const view = { seen: named ? await glance() : undefined };
-      let entry = named ? byName(view.seen, args.target) : args.ref !== undefined ? await locate(args.ref, view, true) : undefined;
+      let entry = named ? await namedSoon(view, args.target, by) : args.ref !== undefined ? await locate(args.ref, view, true) : undefined;
       if (entry && 'ask' in entry) return { ok: false, ...entry, obs: table.obs };
       if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
       const toEntry = typeof args.to === 'string' ? await locate(args.to, view, true) : undefined;
@@ -268,6 +280,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
         else unconfirmed = (await adapter[op](target, { ...args, toEntry }))?.confirmado === false;
         const after = watch && before && await glance().catch(() => undefined);
+        lastActed = now();
         await record(op, args, entry, true, started, by);
         const verified = readingsAgree(before, after);
         return { ok: true, resumo: activityText(op, entry, words), ...(verified ? { mudou: after.signature !== before.signature } : watch || unconfirmed ? { confirmado: false } : {}), obs: table.obs, ...extra };

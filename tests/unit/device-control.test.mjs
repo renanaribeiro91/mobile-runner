@@ -565,3 +565,16 @@ test('esperar: uma leitura perdida não encerra a espera; o controle que segue f
   broken = 1000;
   await assert.rejects(control.wait({ for: { text: 'Entrar' } }), { code: 'WDA_UNAVAILABLE' });
 });
+
+test('depois de uma ação, o elemento da tela que ainda abre é esperado; sem ação antes, a falta é dita na hora', async () => {
+  let looks = 0, opened = false;
+  const web = fakeAdapter(() => { looks += 1; return opened && looks > 6 ? [node('9', 'button', 'Pedido 03', rect(10, 100))] : login(); });
+  web.tap = async (entry, args) => { opened = true; looks = 0; web.calls.push(['tap', entry?.key, args]); };
+  const control = createDeviceControl({ web, sleep: noSleep });
+  assert.equal((await control.send('tap', { target: 'Pedido 03' })).ask, 'NOT_FOUND');
+  assert.equal(looks, 1);
+  assert.equal((await control.send('tap', { target: 'Entrar' })).ok, true);
+  assert.equal((await control.send('tap', { target: 'Pedido 03' })).ok, true);
+  assert.deepEqual(web.calls.map(([, key]) => key), ['1', '9']);
+  assert.equal((await control.send('tap', { target: 'Não existe' })).ask, 'NOT_FOUND', 'a espera tem fim');
+});

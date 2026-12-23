@@ -10,6 +10,9 @@ export const TOUCHES = new Set(['tap', 'long_press', 'type', 'clear']);
 export const KEYBOARD_SETTLE_MS = 500;
 export const FIRST_LOOK_MS = 100;
 /** Readings in a row a wait may lose before the control is told as failing. */
+/** For this long after an action the next screen may still be opening: a name that is not there yet is looked for again, at most this many times. */
+export const OPENING_MS = 3000;
+export const OPENING_LOOKS = 20;
 export const LOST_READINGS = 3;
 export const INERT_ROLES = new Set(['img', 'heading', 'text']);
 /** How much of the screen a wait that ran out of time shows. */
