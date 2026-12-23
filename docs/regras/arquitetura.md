@@ -1,0 +1,13 @@
+# Regra: arquitetura
+
+Inviolável. Vale para qualquer código do Runner. As decisões por trás dela estão na [espinha](../arquitetura/espinha.md).
+
+1. **DDD.** O código mora no contexto dono do assunto, em `src/contexts/<assunto>/`: `domain` decide e não faz IO; `application` orquestra; `infrastructure` faz IO. `src/entrypoints`, a interface e a CLI só ligam as partes: regra de negócio ali está no lugar errado.
+2. **Nada duplicado.** Antes de qualquer correção ou função nova, procure no projeto inteiro quem já trata o assunto: pelo nome, pelo efeito e pelo código de erro. Se existe, estenda; se quase serve, ajuste na origem. Duas cópias da mesma lógica, controle, chave, texto ou canal já são duplicação: leve para o contexto dono e use nos dois lugares.
+3. **Sem gambiarra.** Reproduza, ache a causa e corrija na origem, para todos os que passam por ali. Não vale aumentar um tempo de espera, esconder o erro, tratar um caso só nem deixar para depois.
+4. **Feito para crescer.** Uma responsabilidade por arquivo, nomes do domínio, tipos em `*.types.ts` ou `.d.mts` e limites em `*.constants.*`. Caso novo entra pelo contrato ou por um adapter, sem mexer em quem já funciona. Não crie abstração sem uso agora.
+5. **Correção com teste.** Toda correção leva o teste que falhava antes dela.
+
+**Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A chave do automatizador aparece em Agentes, na sessão e no Espelhamento, e a regra é uma só: `src/contexts/devices/domain/control-switch.mjs`.
+
+**Como conferir.** `tests/unit/context-boundaries.test.mjs` recusa importação fora da ordem dos contextos e das camadas.

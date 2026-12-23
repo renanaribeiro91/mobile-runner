@@ -75,7 +75,7 @@ Enquanto a tela carrega, ela diz “Verificando o agente…”. Depois ela apare
 | **Navegador** | Não, e não há chave. | O agente usa a própria janela da sessão. |
 | **Android** | Não. Nenhum app é instalado para isso. | O Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente. |
 <!--mac-->
-| **iPhone e Simulador** | Sim. | O automatizador é um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Desligado, nada do Runner roda no aparelho e a tela da sessão fica só para ver. |
+| **iPhone e Simulador** | Sim. | O automatizador é um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Desligado, a sessão não abre nada do Runner no aparelho e a tela dela fica só para ver. A página [Espelhamento](espelhamento.md) também usa o automatizador para mostrar um iPhone e tem a chave dela; sem escolha ali, vale a chave geral. O automatizador sai da frente assim que a imagem abre. |
 <!--/mac-->
 
 A chave **Ligar em todas** (padrão desligada) decide quando o controle liga:

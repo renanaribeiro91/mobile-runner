@@ -16,9 +16,11 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 ## Antes de começar
 
 - No Android, ligue a **Depuração USB** nas opções do desenvolvedor do celular. Na primeira vez, o celular pergunta se confia neste computador: aceite.
-- Pelo Wi-Fi, o celular precisa já ter sido autorizado e estar na mesma rede do computador.
+- Funciona pelo cabo ou pelo Wi-Fi. Pelo Wi-Fi, o celular precisa já ter sido autorizado e estar na mesma rede do computador.
 <!--mac-->
 - No iPhone, desbloqueie, toque em **Confiar** e ligue o **Modo de Desenvolvedor**. O Runner usa a sua conta Apple do Xcode para mostrar a tela; a primeira vez demora mais, porque ele prepara o iPhone.
+- Para mostrar um iPhone, deixe ligada a chave **Automatizador do iPhone**, no alto da página. Ela vale só para o Espelhamento; o que é o automatizador e a chave geral estão em [Usar com o Claude](claude.md).
+- Pelo Wi-Fi, um iPhone que estava parado pode levar cerca de um minuto para mostrar a primeira imagem. Funciona com a VPN ligada.
 - Sem conta Apple no Xcode, o Runner mostra um iPhone por vez, pelo app iPhone Mirroring do macOS.
 <!--/mac-->
 - Ligue o **Não Perturbe** no celular. O que aparece nele aparece no Runner, e isso inclui as suas notificações.
@@ -64,6 +66,12 @@ Ana vai mostrar o novo carrinho da Loja num Galaxy e num Pixel:
 ### O celular não aparece na lista
 
 Confira o cabo (alguns só carregam), desbloqueie o celular e clique em **Procurar de novo**. Pelo Wi-Fi, confira se os dois estão na mesma rede e se ela deixa um aparelho falar com o outro; redes de visitantes costumam bloquear.
+
+<!--mac-->
+### “O Runner não encontrou este iPhone”
+
+O Mac deixou de enxergar o iPhone, pelo cabo e pelo Wi-Fi. Desbloqueie o iPhone, confira se ele está na mesma rede do Mac, ou conecte o cabo, e clique em **Tentar de novo**.
+<!--/mac-->
 
 ### “Conexão perdida. A imagem volta sozinha.”
 

@@ -33,13 +33,22 @@ Leia só o arquivo da tarefa. Uma fonte por assunto; o resto é link.
 2. Leia o código real. Em conflito com documentação, o código e a evidência vencem; corrija o documento.
 3. Não reabra o que está em [espinha.md](docs/arquitetura/espinha.md) sem evidência nova.
 
-## Regras
+## Regras invioláveis
+
+Valem para toda mudança, inclusive correção urgente, sem exceção. Mudança que quebra uma delas não está pronta. Leia o arquivo do contexto **antes** de editar e **procure no projeto quem já trata o assunto antes de escrever qualquer correção**.
+
+| Contexto | Leia quando a mudança tocar em | Em uma frase |
+|---|---|---|
+| [Arquitetura](docs/regras/arquitetura.md) | qualquer código | cada coisa no contexto dono, nada duplicado, sem gambiarra |
+| [Desempenho](docs/regras/desempenho.md) | espera, processo, rede, tela, imagem, lista ou log | rápido e fluido é requisito: demora sem motivo é defeito, corrigido na hora |
+| [Conexão com aparelhos](docs/regras/conexao-com-aparelhos.md) | Android, iPhone, navegador, Espelhamento, VPN ou Wi-Fi | funciona com ou sem VPN, por cabo ou Wi-Fi, e se recupera sozinho |
+
+## Outras regras
 
 - Checkouts dos apps cadastrados são somente leitura: use `git show <ref>:<path>`; nunca checkout, pull, install ou escrita neles.
 - Sem commit, push, PR, deploy, reset ou clean sem pedido explícito do owner.
 - Sem segredo em código, log, fixture, documentação ou UI; só nomes de chave. Exceção decidida pelo owner: o tráfego capturado do app em teste (Rede e console, na Web, no Android e no iPhone) é gravado completo, sem máscara, em `dataDir/sessions/<id>/requests/` (ver [dados-e-seguranca.md](docs/referencia/dados-e-seguranca.md)); os segredos do próprio Runner continuam redigidos. Outra exceção do owner: o valor de uma variável aparece na aba **Variáveis** quando a pessoa clica no olho dela (canal `secrets.reveal`, fora dos canais do agente) e em **Exportar .env**, que a pessoa pede; nunca em log, MCP ou agente.
 - Sem `if` por id de projeto em domain, application ou UI: diferenças vão para o contrato do projeto (`.mobile-runner.json`) ou adapter.
-- Camadas: domain sem IO; application orquestra; infrastructure faz IO; UI e CLI são finas. Uma fonte de verdade por conceito.
 - `spawn` sempre com `shell:false` e binário de `resolveBinary`; código de repositório roda com o Node resolvido, nunca `process.execPath`.
 - Dados de execução só em `dataDir` (`MR_DATA_DIR` ou `~/.mobile-runner`).
 - Ambientes são do projeto (`^[a-z][a-z0-9-]{0,30}$`, sem `web|android|ios|default`). Produção não existe como conceito: é um ambiente como qualquer outro, sem confirmação nem ordem especial. Capacitor: `cap copy`, nunca `cap sync`.
