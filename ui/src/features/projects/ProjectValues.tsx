@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { BusyText, useBusy } from '../busy';
@@ -6,7 +7,7 @@ import { explain } from '../../runner-error';
 import type { Variable } from './contract-model';
 import type { Selection } from './use-project-version';
 
-const call = <T,>(channel: string, payload: object = {}) => window.runner.invoke(channel, payload) as Promise<T>;
+const call = <T,>(channel: string, payload: object = {}) => invoke(channel, payload) as Promise<T>;
 const fileName = (file: string) => file.split(/[\\/]/).pop() ?? file;
 
 /** `filled` is null when the vault could not be read: the row then says so instead of claiming it is empty. */

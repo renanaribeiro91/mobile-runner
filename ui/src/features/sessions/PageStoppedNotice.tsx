@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { SessionNotice } from './SessionNotice';
@@ -12,7 +13,7 @@ export function PageStoppedNotice({ sessionId }: { sessionId: string }) {
   const [failure, setFailure] = useState('');
   async function run(op: Op) {
     setBusy(op); setFailure('');
-    try { await window.runner.invoke('device.operate', { sessionId, kind: 'app', op }); }
+    try { await invoke('device.operate', { sessionId, kind: 'app', op }); }
     catch (error) { setFailure(explain(error)); }
     finally { setBusy(''); }
   }

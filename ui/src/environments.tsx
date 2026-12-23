@@ -1,3 +1,4 @@
+import { invoke, onRunner } from './runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowLeft, FileCog, FolderGit2, KeyRound, LayoutDashboard, Play, Trash2 } from 'lucide-react';
@@ -54,9 +55,9 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
   const contract = useProjectContract(id, version.selection);
   const environments = Object.entries(contract.view?.contract?.environments ?? {}).map(([key, item]) => ({ id: key, label: item.name ?? key }));
   const stage = environments.some(item => item.id === chosenStage) ? chosenStage : environments[0]?.id ?? '';
-  const findCommit = async (sha: string) => ((await window.runner.invoke('git.branches', { repositoryId: id, find: sha })) as { commit: CommitInfo | null }).commit;
+  const findCommit = async (sha: string) => ((await invoke('git.branches', { repositoryId: id, find: sha })) as { commit: CommitInfo | null }).commit;
   async function refresh() {
-    const all = await window.runner.invoke('catalog.list', {}) as (Repository | (BrokenRepository & { manifest?: undefined }))[];
+    const all = await invoke('catalog.list', {}) as (Repository | (BrokenRepository & { manifest?: undefined }))[];
     const items = all.filter((item): item is Repository => !('problem' in item));
     setRepositories(items);
     setBroken(all.filter((item): item is BrokenRepository => 'problem' in item));
@@ -64,7 +65,7 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
   }
   const alive = useRef(true);
   const loadRunning = useCallback(() => {
-    window.runner.invoke('session.list', {}).then(result => {
+    invoke('session.list', {}).then(result => {
       if (alive.current && Array.isArray(result)) setRunning(new Set((result as RunningSession[]).filter(item => ['RUNNING', 'APP_READY'].includes(item.state) && item.repositoryId).map(item => item.repositoryId as string)));
     }, () => {});
   }, []);
@@ -74,7 +75,7 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
     const reload = () => { void refresh().catch(() => {}); loadRunning(); };
     void refresh().catch(error => setErrorMessage(error));
     window.addEventListener('focus', reload);
-    const unsubscribe = window.runner.on(message => { if (message.event === 'project.changed' || message.event === 'catalog.changed') void refresh().catch(() => {}); else if (message.event === 'session.changed') loadRunning(); });
+    const unsubscribe = onRunner(['project.changed', 'catalog.changed', 'session.changed'], (_payload, event) => { if (event === 'session.changed') loadRunning(); else void refresh().catch(() => {}); });
     return () => { alive.current = false; window.removeEventListener('focus', reload); unsubscribe(); };
   }, []);
 // biome-ignore lint/correctness/useExhaustiveDependencies: reconsulta as sessões quando um projeto abre ou fecha.
@@ -96,7 +97,7 @@ export function Environments({ focus, installer, onNewSession, onOpenSettings, o
     setConfirmRemove(false);
     const target = removeTarget || id;
     setRemoveTarget('');
-    try { await window.runner.invoke('catalog.remove', { id: target }); selectRepository(''); await refresh(); setMessage('Projeto removido.'); }
+    try { await invoke('catalog.remove', { id: target }); selectRepository(''); await refresh(); setMessage('Projeto removido.'); }
     catch (error) { setErrorMessage(error); }
   }
   function configure(target: ConfigureTarget) {

@@ -1,3 +1,4 @@
+import { invoke } from '../runner';
 import { useState } from 'react';
 import { ConfirmDialog } from './confirm';
 import { explain, type PlanItemAction } from '../runner-error';
@@ -10,8 +11,8 @@ export function PlanAction({ action, onDone, onStartProject }: { action: PlanIte
   async function run() {
     setBusy(true); setFailure('');
     try {
-      if (action.kind === 'stop-session') await window.runner.invoke('session.stop', { sessionId: action.sessionId });
-      else if (action.kind === 'stop-port-owner') await window.runner.invoke('process.stopPortOwner', { port: action.port, pid: action.pid });
+      if (action.kind === 'stop-session') await invoke('session.stop', { sessionId: action.sessionId });
+      else if (action.kind === 'stop-port-owner') await invoke('process.stopPortOwner', { port: action.port, pid: action.pid });
       setAsking(false); onDone();
     } catch (error) { setAsking(false); setFailure(explain(error)); onDone(); }
     finally { setBusy(false); }

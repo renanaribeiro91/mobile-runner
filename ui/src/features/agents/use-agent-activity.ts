@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useEffect, useState } from 'react';
 import type { AgentActivity } from './agent-commands';
 
@@ -9,8 +10,8 @@ export function useAgentActivity(): AgentActivity {
   useEffect(() => {
     let pushed = false;
     let live = true;
-    const unsubscribe = window.runner.on(message => { if (message.event === 'agents.activity') { pushed = true; setActivity(read(message.payload)); } });
-    void window.runner.invoke('agents.activity', {}).then(value => { if (live && !pushed) setActivity(read(value)); }, () => {});
+    const unsubscribe = onRunner('agents.activity', payload => { pushed = true; setActivity(read(payload)); });
+    void invoke('agents.activity', {}).then(value => { if (live && !pushed) setActivity(read(value)); }, () => {});
     return () => { live = false; unsubscribe(); };
   }, []);
   return activity;

@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -21,7 +22,7 @@ export function PerformancePanel({ sessionId, live }: { sessionId: string; live:
   const [curve, setCurve] = useState<number[]>([]);
   const [problem, setProblem] = useState<TabProblem | null>(null);
   const [collecting, setCollecting] = useState(false);
-  const read = useCallback((gc = false) => window.runner.invoke('inspector.performance', { sessionId, ...(gc ? { gc: true } : {}) }).then(value => {
+  const read = useCallback((gc = false) => invoke('inspector.performance', { sessionId, ...(gc ? { gc: true } : {}) }).then(value => {
     const metrics = value as Metrics;
     setNow(metrics); setProblem(null);
     if (metrics.heapUsedBytes !== undefined) setCurve(previous => [...previous, metrics.heapUsedBytes as number].slice(-HISTORY));

@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BusyText, useBusy } from '../busy';
 import { Skeleton } from '../skeleton';
@@ -48,7 +49,7 @@ export function ProjectConfig({ view, failure, loading, selection, onSaved, onHo
       return;
     }
     try {
-      const saved = await window.runner.invoke('contract.save', { repositoryId: view!.repositoryId, ...selection, contract }) as { branch: string; missingScripts: string[] };
+      const saved = await invoke('contract.save', { repositoryId: view!.repositoryId, ...selection, contract }) as { branch: string; missingScripts: string[] };
       setFailed(false); base.current = text;
       setMessage(`Salvo em .mobile-runner.json da branch ${saved.branch}. Faça o commit quando quiser.${saved.missingScripts.length ? ` Scripts que não existem nesta versão: ${saved.missingScripts.join(', ')}.` : ''}`);
       await onSaved();

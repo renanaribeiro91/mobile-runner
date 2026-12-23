@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, Cookie, Database, HardDrive, Pencil, Play, Plus, RotateCw, Table2, Timer, Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -34,7 +35,7 @@ export function StoragePanel({ sessionId, platform }: { sessionId: string; platf
   /** The key-value pair being written: a new one (no `original`) or an existing key, with its whole value read again (the table shows it cut). */
   const [editing, setEditing] = useState<{ key: string; value: string; original?: string } | null>(null);
   const [writeProblem, setWriteProblem] = useState('');
-  const call = useCallback((payload: Record<string, unknown>) => window.runner.invoke('inspector.storage', { sessionId, ...payload }) as Promise<any>, [sessionId]);
+  const call = useCallback((payload: Record<string, unknown>) => invoke('inspector.storage', { sessionId, ...payload }) as Promise<any>, [sessionId]);
   const reasonOf = (failure: unknown) => explain(failure);
 
   useEffect(() => {

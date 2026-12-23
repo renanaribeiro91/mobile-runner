@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useState } from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { explain } from '../../runner-error';
@@ -23,7 +24,7 @@ export function Copiloto({ copiloto, usable, marker, onChange }: { copiloto: Cop
 
   const change = (channel: 'copiloto.install' | 'copiloto.remove') => run(async () => {
     setFailure('');
-    try { onChange(await window.runner.invoke(channel, {}) as CopilotoState); }
+    try { onChange(await invoke(channel, {}) as CopilotoState); }
     catch (error) { setFailure(explain(error)); }
   });
 

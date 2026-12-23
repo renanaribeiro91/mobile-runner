@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useState } from 'react';
 import { Hint } from '../hint';
 import { explain } from '../../runner-error';
@@ -12,7 +13,7 @@ export function ProjectFacts({ project, platforms, environments = [], onHowTo }:
   const [failure, setFailure] = useState('');
   async function reveal() {
     setFailure('');
-    try { await window.runner.invoke('files.reveal', { path: project.checkoutPath }); }
+    try { await invoke('files.reveal', { path: project.checkoutPath }); }
     catch (error) { setFailure(explain(error)); }
   }
   return <dl className="facts">

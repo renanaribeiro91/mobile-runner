@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Disclosure } from '../disclosure';
@@ -18,7 +19,7 @@ export function SigningTeam() {
 
   useEffect(() => {
     let active = true;
-    void window.runner.invoke('settings.get', { signingTeams: true }).then(value => {
+    void invoke('settings.get', { signingTeams: true }).then(value => {
       const found = value as { signingTeams?: unknown; iosSigningTeam?: string | null };
       if (!active || !Array.isArray(found.signingTeams)) return;
       const list = found.signingTeams.filter(isTeam);
@@ -34,7 +35,7 @@ export function SigningTeam() {
     if (saving) return;
     setSaving(true);
     try {
-      await window.runner.invoke('settings.set', { iosSigningTeam: team || null });
+      await invoke('settings.set', { iosSigningTeam: team || null });
       setChosen(team); setVanished(''); setNote({ text: 'Equipe salva. Vale para as próximas sessões em iPhone.', failed: false });
     } catch (error) { setNote({ text: explain(error), failed: true }); }
     finally { setSaving(false); }

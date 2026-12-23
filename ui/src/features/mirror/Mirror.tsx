@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, Camera, Circle, MonitorPlay, Smartphone } from 'lucide-react';
 import { explain, failure } from '../../runner-error';
@@ -39,7 +40,7 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
   }, []);
   const read = useCallback(async () => {
     setLooking(true);
-    try { const next = await window.runner.invoke('mirror.phones', {}) as Found; setFound(next); setNotice(''); return next; }
+    try { const next = await invoke('mirror.phones', {}) as Found; setFound(next); setNotice(''); return next; }
     catch (error) { setNotice(explain(error)); return null; }
     finally { setLooking(false); }
   }, []);

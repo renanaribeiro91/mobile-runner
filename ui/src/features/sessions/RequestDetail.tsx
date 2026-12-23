@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Download } from 'lucide-react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -108,12 +109,12 @@ export function RequestDetail({ sessionId, id, host, onFail, onLoad }: { session
   const [failure, setFailure] = useState('');
   useEffect(() => {
     let live = true;
-    window.runner.invoke('session.request', { sessionId, id }).then(
+    invoke('session.request', { sessionId, id }).then(
       result => { if (live) { setDetail(result as Detail | null); onLoad?.(result as Detail | null); } },
       error => { if (live) setFailure(explain(error)); });
     return () => { live = false; };
   }, [sessionId, id, onLoad]);
-  const save = (part: 'request' | 'response') => () => { void window.runner.invoke('session.requestSave', { sessionId, id, part }).catch(error => setFailure(explain(error))); };
+  const save = (part: 'request' | 'response') => () => { void invoke('session.requestSave', { sessionId, id, part }).catch(error => setFailure(explain(error))); };
   if (failure) return <p role="alert">{failure}</p>;
   if (detail === undefined) return <p className="hint">Carregando…</p>;
   if (detail === null) return <p className="hint">Os detalhes desta requisição não estão mais disponíveis.</p>;

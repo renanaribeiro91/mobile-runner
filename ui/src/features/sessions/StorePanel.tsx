@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -28,7 +29,7 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
   const [rawDiff, setRawDiff] = useState(false);
 
   const last = useRef(0);
-  const read = useCallback(() => window.runner.invoke('inspector.store', { sessionId, since: last.current }).then(value => {
+  const read = useCallback(() => invoke('inspector.store', { sessionId, since: last.current }).then(value => {
     const snapshot = value as Snapshot;
     setInfo(snapshot); setProblem(null);
     // The app reloaded and its counter restarted: what was kept belongs to the old run, and the next read starts from zero.
@@ -40,7 +41,7 @@ export function StorePanel({ sessionId, live }: { sessionId: string; live: boole
   useEffect(() => {
     if (chosen === null) return;
     let current = true;
-    window.runner.invoke('inspector.store', { sessionId, state: chosen, ...(chosen > 1 ? { previous: chosen - 1 } : {}), since: cursor }).then(
+    invoke('inspector.store', { sessionId, state: chosen, ...(chosen > 1 ? { previous: chosen - 1 } : {}), since: cursor }).then(
       value => { if (current) { setDetail(value as Snapshot); setDetailProblem(null); } },
       failure => { if (current) setDetailProblem(problemOf(failure)); });
     return () => { current = false; };

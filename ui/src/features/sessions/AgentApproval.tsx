@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { invoke, useRunner } from '../../runner';
+import { useState } from 'react';
 import { ConfirmDialog } from '../confirm';
 import { explain } from '../../runner-error';
 import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../src/shared/domain/disk-groups.mjs';
@@ -38,17 +39,17 @@ export function AgentApproval() {
   const [queue, setQueue] = useState<Request[]>([]);
   const [problem, setProblem] = useState('');
   const [answering, setAnswering] = useState(false);
-  useEffect(() => window.runner.on(message => {
-    if (message.event !== 'device.confirmation' || !isRequest(message.payload)) return;
-    const request = message.payload;
+  useRunner('device.confirmation', payload => {
+    if (!isRequest(payload)) return;
+    const request = payload;
     setQueue(current => current.some(item => item.id === request.id) ? current : [...current, request]);
-  }), []);
+  });
   const request = queue[0];
 
   async function answer(allow: boolean) {
     if (!request || answering) return;
     setAnswering(true);
-    try { await window.runner.invoke('device.approve', { ...(request.sessionId ? { sessionId: request.sessionId } : {}), id: request.id, allow }); setProblem(''); setQueue(current => current.slice(1)); }
+    try { await invoke('device.approve', { ...(request.sessionId ? { sessionId: request.sessionId } : {}), id: request.id, allow }); setProblem(''); setQueue(current => current.slice(1)); }
     catch (error) {
       if (allow) setProblem(explain(error));
       else setQueue(current => current.slice(1));

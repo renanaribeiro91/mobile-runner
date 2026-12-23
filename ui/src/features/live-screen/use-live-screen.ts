@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useEffect, useRef, useState } from 'react';
 import { errorOf, messageFor } from '../../runner-error';
 import type { MirrorIn, MirrorOut } from './screen-worker';
@@ -75,9 +76,8 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
     const painter = worker.current; if (!painter) return;
     // Coming back asks for a new key frame: starting the stream again makes the device send one, and the picture is repainted once.
     painter.postMessage({ type: 'start' } satisfies MirrorIn);
-    const unsubscribe = window.runner.on(message => {
-      if (message.event !== 'device.screen') return;
-      const event = message.payload as unknown as ScreenEvent;
+    const unsubscribe = onRunner('device.screen', payload => {
+      const event = payload as unknown as ScreenEvent;
       if (event?.[field] !== id) return;
       if (event.kind === 'meta' && validSize(event)) {
         meta.current = { width: event.width, height: event.height, interactive: event.interactive === true };
@@ -98,13 +98,13 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       }
     });
     setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
-    window.runner.invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
+    invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); setProblem(reason ?? messageFor(code));
     });
     return () => {
       unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
-      void window.runner.invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
+      void invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
     };
   }, [field, id, streaming, attempt]);
 

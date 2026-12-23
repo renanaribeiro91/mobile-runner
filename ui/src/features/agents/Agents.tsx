@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, Plug, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 import { explain } from '../../runner-error';
@@ -34,9 +35,9 @@ export function Agents() {
   const refresh = useCallback(async () => {
     if (document.visibilityState !== 'visible' || checking.current) return;
     checking.current = true;
-    const status = window.runner.invoke('agents.status', {}).then(result => { setAgents((result as { agents: AgentState[] }).agents); setFailure(''); })
+    const status = invoke('agents.status', {}).then(result => { setAgents((result as { agents: AgentState[] }).agents); setFailure(''); })
       .catch(error => setFailure(explain(error)));
-    const plugin = window.runner.invoke('copiloto.status', {}).then(result => setCopiloto(result as CopilotoState)).catch(() => setCopiloto(previous => previous ?? { available: false, state: 'unknown' }));
+    const plugin = invoke('copiloto.status', {}).then(result => setCopiloto(result as CopilotoState)).catch(() => setCopiloto(previous => previous ?? { available: false, state: 'unknown' }));
     await Promise.all([status, plugin]);
     checking.current = false;
   }, []);
@@ -51,17 +52,17 @@ export function Agents() {
   const change = (agent: AgentState['agent'], channel: 'agents.connect' | 'agents.disconnect') => connection.run(async () => {
     setStepFailure('');
     try {
-      const updated = await window.runner.invoke(channel, { agent }) as AgentState;
+      const updated = await invoke(channel, { agent }) as AgentState;
       setAgents(previous => previous?.map(item => item.agent === agent ? updated : item) ?? null);
     } catch (error) { setStepFailure(explain(error)); }
   });
 
   const [controlAll, setControlAll] = useState<boolean | null>(null);
   const [controlFailure, setControlFailure] = useState('');
-  useEffect(() => { window.runner.invoke('settings.get', {}).then(value => setControlAll((value as { agentControlAll?: boolean }).agentControlAll === true)).catch(() => setControlAll(false)); }, []);
+  useEffect(() => { invoke('settings.get', {}).then(value => setControlAll((value as { agentControlAll?: boolean }).agentControlAll === true)).catch(() => setControlAll(false)); }, []);
   async function changeControlAll(on: boolean) {
     setControlAll(on); setControlFailure('');
-    try { await window.runner.invoke('settings.set', { agentControlAll: on }); } catch (error) { setControlAll(!on); setControlFailure(explain(error)); }
+    try { await invoke('settings.set', { agentControlAll: on }); } catch (error) { setControlAll(!on); setControlFailure(explain(error)); }
   }
 
   const [access, setAccess] = useState<AccessGroup[] | null>(null);
@@ -73,7 +74,7 @@ export function Agents() {
   const loadAccess = useCallback(() => {
     if (reading.current) return;
     reading.current = true;
-    window.runner.invoke('agents.access', {}).then(result => { setAccess((result as { groups: AccessGroup[] }).groups); setAccessUnread(false); }).catch(() => { setAccess(previous => previous ?? []); setAccessUnread(true); }).finally(() => { reading.current = false; });
+    invoke('agents.access', {}).then(result => { setAccess((result as { groups: AccessGroup[] }).groups); setAccessUnread(false); }).catch(() => { setAccess(previous => previous ?? []); setAccessUnread(true); }).finally(() => { reading.current = false; });
   }, []);
   // The Runner watches the phones only while this screen is visible; it pushes each change here instead of being asked.
   useEffect(() => {
@@ -82,10 +83,10 @@ export function Agents() {
       const visible = document.visibilityState === 'visible';
       if (visible === watching) return;
       watching = visible;
-      void window.runner.invoke('agents.watch', { on: visible }).catch(() => {});
+      void invoke('agents.watch', { on: visible }).catch(() => {});
       if (visible) loadAccess();
     };
-    const unsubscribe = window.runner.on(message => { if (message.event === 'agents.access') { setAccess((message.payload as { groups: AccessGroup[] }).groups); setAccessUnread(false); } });
+    const unsubscribe = onRunner('agents.access', payload => { setAccess((payload as { groups: AccessGroup[] }).groups); setAccessUnread(false); });
     sync();
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('focus', loadAccess);
@@ -93,7 +94,7 @@ export function Agents() {
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('focus', loadAccess);
       unsubscribe();
-      if (watching) void window.runner.invoke('agents.watch', { on: false }).catch(() => {});
+      if (watching) void invoke('agents.watch', { on: false }).catch(() => {});
     };
   }, [loadAccess]);
   // A read that failed says so and is tried again by itself; it is never shown as "all ready" or "no phone".
@@ -104,7 +105,7 @@ export function Agents() {
   }, [accessUnread, loadAccess]);
   async function grant(id: string) {
     setGranting(id); setGrantFailure(null);
-    try { await window.runner.invoke('agents.grant', { id }); } catch (error) { setGrantFailure({ id, message: explain(error) }); }
+    try { await invoke('agents.grant', { id }); } catch (error) { setGrantFailure({ id, message: explain(error) }); }
     finally { setGranting(''); loadAccess(); }
   }
 

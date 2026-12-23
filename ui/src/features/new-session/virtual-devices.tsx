@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../confirm';
@@ -11,7 +12,7 @@ type Model = { id: string; name: string; family: string; size?: string; systems?
 type Choices = { models: Model[]; systems: { id: string; name: string }[]; need?: string };
 export type CreatedDevice = { id: string; name: string };
 
-const call = <T,>(channel: string, payload: object) => window.runner.invoke(channel, payload) as Promise<T>;
+const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
 const sayNeed = (platform: Platform) => platform === 'android' ? 'Nenhum sistema Android está instalado. Instale o emulador para criar aparelhos.' : 'Nenhum sistema do iPhone está instalado. Instale o simulador para criar aparelhos.';
 
 /** "Criar aparelho": the model and the system the tools offer, the Runner creates the virtual device and the list shows it like any other. */

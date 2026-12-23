@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { Package } from 'lucide-react';
 import { useState } from 'react';
 import { Disclosure } from '../disclosure';
@@ -20,7 +21,7 @@ export function AccessSettings({ prerequisites, onChanged }: { prerequisites: { 
     if (savingToken) return;
     setSavingToken(true);
     try {
-      await window.runner.invoke('secrets.set', { scope: 'registry/default', key: 'TOKEN', value: token });
+      await invoke('secrets.set', { scope: 'registry/default', key: 'TOKEN', value: token });
       setTokenNote(none); onChanged();
     } catch (error) { setTokenNote({ text: explain(error), failed: true }); }
     finally { setToken(''); setSavingToken(false); }

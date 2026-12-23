@@ -1,3 +1,4 @@
+import { invoke } from '../runner';
 import { useEffect, useState } from 'react';
 export type PrerequisiteLink = { code: string; title: string; url: string | null; instructions: string[]; installId?: string | null };
 type Action = { code: string; title: string; installUrl?: string; configureUrl?: string; instructions: string[]; installId?: string | null };
@@ -14,7 +15,7 @@ export const checkTitles: Record<string, string> = {
 };
 let catalog: Promise<Map<string, PrerequisiteLink>> | null = null;
 // Links come from the core catalog (prerequisite-catalog.mjs); the UI never hard-codes them.
-const load = () => catalog ??= (window.runner.invoke('prerequisites.catalog', {}) as Promise<{ prerequisites: Action[] }>)
+const load = () => catalog ??= (invoke('prerequisites.catalog', {}) as Promise<{ prerequisites: Action[] }>)
   .then(result => new Map(result.prerequisites.map(item => [item.code, { code: item.code, title: item.title, url: item.installUrl ?? item.configureUrl ?? null, instructions: item.instructions, installId: item.installId }])))
   .catch(error => { catalog = null; throw error; });
 export function PrerequisiteItem({ item }: { item: PrerequisiteLink }) {

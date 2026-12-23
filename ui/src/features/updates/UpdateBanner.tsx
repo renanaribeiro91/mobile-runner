@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw, X } from 'lucide-react';
 import { messageFor } from '../../runner-error';
@@ -40,12 +41,12 @@ function useSessionRunning(enabled: boolean) {
     if (!enabled) return;
     let active = true;
     const refresh = () => {
-      window.runner.invoke('session.list', {}).then(result => {
+      invoke('session.list', {}).then(result => {
         if (active && Array.isArray(result)) setRunning(result.some(item => LIVE_STATES.has((item as { state?: string })?.state ?? '')));
       }, () => {});
     };
     refresh();
-    const unsubscribe = window.runner.on(message => { if (message.event?.startsWith('session.')) refresh(); });
+    const unsubscribe = onRunner('session.*', refresh);
     return () => { active = false; unsubscribe(); };
   }, [enabled]);
   return enabled ? running : null;

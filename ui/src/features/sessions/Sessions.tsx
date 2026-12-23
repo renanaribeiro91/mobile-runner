@@ -1,3 +1,4 @@
+import { invoke, onRunner, useRunner } from '../../runner';
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { SessionLogs } from './SessionLogs';
@@ -104,7 +105,7 @@ const stateLabels: Record<string, string> = {
 
 let prefetched: Promise<unknown> | null = null;
 /** Reads the session list once the app is idle, so opening Sessões does not wait on the core. */
-export function prefetchSessions() { prefetched ??= window.runner.invoke('session.list', {}).catch(() => null); }
+export function prefetchSessions() { prefetched ??= invoke('session.list', {}).catch(() => null); }
 
 function isSession(value: unknown): value is Session {
   if (!value || typeof value !== 'object') return false;
@@ -161,7 +162,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     const current = ++catalogRequest.current;
     setCatalogState('loading');
     try {
-      const items = await window.runner.invoke('catalog.list', {});
+      const items = await invoke('catalog.list', {});
       if (!Array.isArray(items) || !items.every(item => item && typeof item === 'object' && typeof item.id === 'string')) throw new Error('Invalid catalog');
       if (!mounted.current || current !== catalogRequest.current) return;
       setNames(Object.fromEntries(items.flatMap(item => {
@@ -181,7 +182,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
   const refresh = useCallback(async (source?: Promise<unknown>) => {
     const current = ++request.current;
     try {
-      const result = await (source ?? window.runner.invoke('session.list', {}));
+      const result = await (source ?? invoke('session.list', {}));
       if (!Array.isArray(result)) throw new Error('Invalid session list');
       if (!mounted.current || current !== request.current) return;
       const items = result.filter(isSession).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
@@ -217,9 +218,9 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     const timer = setInterval(() => { if (!document.hidden) { void refresh(); void reloadInstalls(); } }, 30000);
     // A burst of session events (a build logging) reads the list once, not once per event.
     let pending: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = window.runner.on(message => {
-      if (message.event === 'session.changed' && pending === undefined) pending = setTimeout(() => { pending = undefined; void refresh(); }, 1000);
-      else if (message.event === 'catalog.changed') void refreshCatalog();
+    const unsubscribe = onRunner(['session.changed', 'catalog.changed'], (_payload, event) => {
+      if (event === 'catalog.changed') void refreshCatalog();
+      else pending ??= setTimeout(() => { pending = undefined; void refresh(); }, 1000);
     });
     return () => { ++request.current; ++catalogRequest.current; clearInterval(timer); clearTimeout(pending); unsubscribe(); };
   }, [active, visible, refresh, refreshCatalog]);
@@ -244,7 +245,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     const installIdsChosen = ids.filter(id => installIds.current.has(id)), sessionIds = ids.filter(id => !installIds.current.has(id));
     try {
       if (installIdsChosen.length) await removeInstalls(installIdsChosen);
-      const result = sessionIds.length ? await window.runner.invoke('session.remove', { sessionIds }) as { kept: { id: string; reason: 'LIVE' | 'UNCERTAIN' }[] } : { kept: [] };
+      const result = sessionIds.length ? await invoke('session.remove', { sessionIds }) as { kept: { id: string; reason: 'LIVE' | 'UNCERTAIN' }[] } : { kept: [] };
       if (mounted.current) { setKept(result.kept); setChecked(new Set()); }
       await refresh();
     } catch (error) {
@@ -255,7 +256,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
   }
   async function verify(ids: string[]) {
     setVerifying(true);
-    try { await Promise.all(ids.map(sessionId => window.runner.invoke('session.verify', { sessionId }))); }
+    try { await Promise.all(ids.map(sessionId => invoke('session.verify', { sessionId }))); }
     catch (error) { if (mounted.current) setRemoveFailure(explain(error)); }
     finally { if (mounted.current) { setKept([]); setVerifying(false); } }
     await refresh();
@@ -265,7 +266,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     const key = `${sessionId}|${repositoryId}`;
     if (relinking.has(key)) return false;
     setStopFailure(null); setRelinking(current => new Set(current).add(key));
-    try { await window.runner.invoke('session.relink', { sessionId, repositoryId, source, ...(reason ? { reason } : {}) }); await refresh(); return true; }
+    try { await invoke('session.relink', { sessionId, repositoryId, source, ...(reason ? { reason } : {}) }); await refresh(); return true; }
     catch (error) { if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: explain(error) }); return false; }
     finally { if (mounted.current) setRelinking(current => { const next = new Set(current); next.delete(key); return next; }); }
   }
@@ -293,7 +294,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     setStopFailure(null);
     setStoppingIds(current => new Set(current).add(sessionId));
     try {
-      await window.runner.invoke('session.stop', { sessionId, ...(also.length ? { alsoStop: also } : {}) });
+      await invoke('session.stop', { sessionId, ...(also.length ? { alsoStop: also } : {}) });
       await refresh();
     } catch (error) {
       if (mounted.current) setStopFailure({ id: sessionId, state: sessions.find(item => item.id === sessionId)?.state ?? '', text: explain(error) });
@@ -306,7 +307,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     if (rerunningId) return;
     setRerunningId(sessionId); setRerunNote({ id: sessionId, text: 'Verificando as mesmas escolhas…' });
     try {
-      const result = await window.runner.invoke('session.rerun', { sessionId }) as { started: { id: string; existing?: boolean } | null; blockers?: string[] };
+      const result = await invoke('session.rerun', { sessionId }) as { started: { id: string; existing?: boolean } | null; blockers?: string[] };
       // An identical session was already running: the answer is that one, and the screen says it opened it.
       if (result.started?.existing) { setSelectedId(result.started.id); setShowAll(false); setRerunNote({ id: result.started.id, existing: true, text: 'Já havia uma sessão igual em andamento: abri ela em vez de começar outra.' }); await refresh(); }
       else if (result.started) { setRerunNote(null); await refresh(); }
@@ -321,7 +322,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     if (revealingId) return;
     setArtifactFailure(null);
     setRevealingId(sessionId);
-    try { await window.runner.invoke('artifact.reveal', { sessionId }); }
+    try { await invoke('artifact.reveal', { sessionId }); }
     catch (error) { if (mounted.current) setArtifactFailure({ id: sessionId, text: explain(error) }); }
     finally { if (mounted.current) setRevealingId(''); }
   }
@@ -511,7 +512,7 @@ function SessionProgress({ session }: { session: Session }) {
       let answered = false;
       try {
         const since = seen.at(-1)?.id;
-        const result = await window.runner.invoke('logs.query', { sessionId: session.id, channel: 'runner', limit: 200, ...(since ? { since } : {}) });
+        const result = await invoke('logs.query', { sessionId: session.id, channel: 'runner', limit: 200, ...(since ? { since } : {}) });
         if (!live) return true;
         if (!Array.isArray(result)) throw new Error('Invalid logs');
         if (!since || result.length) {
@@ -595,10 +596,10 @@ function SessionWorkspace({ row, choices, pick, showAll, session, label, stage, 
   useEffect(() => { if (observe !== 'inspector') setPicking(false); }, [observe]);
   useEffect(() => { if (observe === 'inspector') setInspectorOpened(session.id); }, [observe, session.id]);
   // The Elements panel's own arrow picks on the mirrored screen, as in Chrome: the pointer is over the mirror, not the page.
-  useEffect(() => window.runner.on(message => {
-    const { sessionId: id, on } = (message.payload ?? {}) as { sessionId?: string; on?: boolean };
-    if (message.event === 'inspector.inspectMode' && id === session.id) setPicking(Boolean(on));
-  }), [session.id]);
+  useRunner('inspector.inspectMode', payload => {
+    const { sessionId: id, on } = (payload ?? {}) as { sessionId?: string; on?: boolean };
+    if (id === session.id) setPicking(Boolean(on));
+  });
   const [copied, setCopied] = useState<'idle' | 'ok' | 'failed'>('idle');
   useEffect(() => { if (copied === 'idle') return; const timer = setTimeout(() => setCopied('idle'), 2500); return () => clearTimeout(timer); }, [copied]);
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');

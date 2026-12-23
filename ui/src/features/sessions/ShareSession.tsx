@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useReducer, useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -31,7 +32,7 @@ export function ShareButton({ sessionId }: { sessionId: string }) {
 
   async function toggle() {
     setBusy(true);
-    try { setShare(sessionId, await window.runner.invoke('session.share', { sessionId, enabled: !share.enabled }) as Share); }
+    try { setShare(sessionId, await invoke('session.share', { sessionId, enabled: !share.enabled }) as Share); }
     catch (failure) {
       const { code, reason } = errorOf(failure);
       setShare(sessionId, { ...share, error: reason ?? messageFor(code) });

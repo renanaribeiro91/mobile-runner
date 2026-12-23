@@ -1,3 +1,4 @@
+import { invoke, pathOf } from '../../runner';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { Upload } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -41,7 +42,7 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
 
   const readDevices = useCallback(async () => {
     try {
-      const list = (await window.runner.invoke('devices.list', { platform }) as Device[]).filter(item => item.state !== 'IMAGE_MISSING');
+      const list = (await invoke('devices.list', { platform }) as Device[]).filter(item => item.state !== 'IMAGE_MISSING');
       setDevices(list); setListFailed(false);
       return list;
     } catch { setDevices([]); setListFailed(true); return []; }
@@ -65,13 +66,13 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
     if (usable.length === 1) await selectDevice(usable[0].id, path);
   }
   async function pick() {
-    const picked = await window.runner.invoke('files.pick', { kind: 'file', extensions: [...extensions.android, ...extensions.ios] }) as { paths?: string[] };
+    const picked = await invoke('files.pick', { kind: 'file', extensions: [...extensions.android, ...extensions.ios] }) as { paths?: string[] };
     if (picked.paths?.[0]) await choose(picked.paths[0]);
   }
   function drop(event: DragEvent) {
     event.preventDefault(); setOver(false);
     const dropped = event.dataTransfer.files[0];
-    const path = dropped && window.runner.pathOf?.(dropped);
+    const path = dropped && pathOf(dropped);
     if (path) void choose(path);
   }
   async function selectDevice(id: string, path = file) {
@@ -79,7 +80,7 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
     setDevice(id); setProblem(''); setChecking(Boolean(id));
     if (!id) return;
     try {
-      const checked = await window.runner.invoke('install.check', { path, device: id }) as Checked;
+      const checked = await invoke('install.check', { path, device: id }) as Checked;
       if (mine !== checkId.current) return;
       setAppName(checked.name);
       if (checked.problem) setProblem(messageFor(checked.problem));

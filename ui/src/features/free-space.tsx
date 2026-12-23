@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../runner';
 import { HardDrive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from './confirm';
@@ -46,11 +47,11 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
     if (!opened || !active) return;
     let live = true;
     for (const id of GROUP_IDS) {
-      window.runner.invoke('cache.estimate', { groups: [id] }).then(
+      invoke('cache.estimate', { groups: [id] }).then(
         result => { if (live) { setUsage(current => ({ ...current, [id]: (result as Result).groups[id] ?? { bytes: 0, freed: 0 } })); setHolders((result as Result).blockedBy ?? []); setInstalling(Boolean((result as Result).installing)); if (id === 'workingCopies') setKept((result as Result).kept ?? []); } },
         error => { if (live) setUsage(current => ({ ...current, [id]: { failure: explain(error) } })); });
     }
-    window.runner.invoke('catalog.list', {}).then(items => {
+    invoke('catalog.list', {}).then(items => {
       if (live && Array.isArray(items)) setNames(Object.fromEntries(items.flatMap((item: { id?: string; manifest?: { displayName?: string } }) => item?.id && item.manifest?.displayName ? [[item.id, item.manifest.displayName]] : [])));
     }, () => {});
     return () => { live = false; };
@@ -59,9 +60,7 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
   useEffect(() => {
     if (!opened || !active) return;
     let pending: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = window.runner.on(message => {
-      if (message.event?.startsWith('session.') && pending === undefined) pending = setTimeout(() => { pending = undefined; setReload(count => count + 1); }, 1500);
-    });
+    const unsubscribe = onRunner('session.*', () => { pending ??= setTimeout(() => { pending = undefined; setReload(count => count + 1); }, 1500); });
     return () => { clearTimeout(pending); unsubscribe(); };
   }, [opened, active]);
   const picked = ITEMS.filter(item => chosen.has(item.id) && sum(item, usage, 'freed') > 0);
@@ -72,7 +71,7 @@ export function FreeSpace({ needsAttention = false, active = true, onOpenSession
   async function prune() {
     setConfirming(false); setBusy(true); setMessage(''); setFailures([]);
     try {
-      const result = await window.runner.invoke('cache.prune', { groups: picked.flatMap(item => item.groups) }) as Result;
+      const result = await invoke('cache.prune', { groups: picked.flatMap(item => item.groups) }) as Result;
       setMessage(`${bytesText(result.bytesFreed)} liberados.`);
       setFailures(result.failed.map(item => `${nameOf(item.group)}: ${item.name} continua ocupando espaço porque ${reasonOf(item.code)} (${item.code}).`));
       setReload(count => count + 1);

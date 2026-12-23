@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useRef, useState } from 'react';
 import { explain, failure as failed } from '../../runner-error';
 import type { Saved } from '../saved-file';
@@ -29,7 +30,7 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
     try {
       const mimeType = recorderType();
       if (!mimeType) throw failed('CORE_FAILURE');
-      await window.runner.invoke('recording.check', { ...owner, ...(sessionId ? { steps } : {}) });
+      await invoke('recording.check', { ...owner, ...(sessionId ? { steps } : {}) });
       checked = true;
       stream = gone.current ? null : source();
       if (!stream) throw failed('CORE_FAILURE');
@@ -38,7 +39,7 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
       for (const track of stream?.getTracks() ?? []) track.stop();
       busy.current = false;
       // Saving nothing tells the core this recording is over.
-      if (checked) void window.runner.invoke('recording.save', { ...owner, id: crypto.randomUUID(), extension: 'mp4', name }).catch(() => {});
+      if (checked) void invoke('recording.save', { ...owner, id: crypto.randomUUID(), extension: 'mp4', name }).catch(() => {});
       throw error;
     }
   }
@@ -62,7 +63,7 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
     const fail = (error: unknown) => { failure ??= error; if (recorder.state === 'recording') recorder.stop(); };
     recorder.ondataavailable = event => {
       if (!event.data.size) return;
-      written = written.then(() => event.data.arrayBuffer()).then(buffer => window.runner.invoke('recording.append', { ...owner, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
+      written = written.then(() => event.data.arrayBuffer()).then(buffer => invoke('recording.append', { ...owner, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
     };
     // The screen draws only when the picture changes: a still screen would give an empty video, so a frame is asked for every second while recording.
     const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
@@ -73,7 +74,7 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
         for (const item of stream.getTracks()) item.stop();
         setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
         // What was written before a failure is still a video: it is saved, and the failure is told.
-        void written.then(() => window.runner.invoke('recording.save', { ...owner, id, extension, name }))
+        void written.then(() => invoke('recording.save', { ...owner, id, extension, name }))
           .then(result => { setNotice(failure ? explain(failure) : ''); setSaved(result as Saved); if (failure) reject(failure); else resolve(result as Saved); }, error => { setNotice(explain(failure ?? error)); reject(failure ?? error); })
           .finally(() => { running.current = null; busy.current = false; });
       };

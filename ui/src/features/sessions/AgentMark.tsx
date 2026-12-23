@@ -1,3 +1,4 @@
+import { onRunner } from '../../runner';
 import { useEffect, useState } from 'react';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -22,9 +23,8 @@ export function useAgentMark(sessionId: string): Mark | null {
   useEffect(() => {
     let count = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = window.runner.on(message => {
-      if (message.event !== 'device.activity') return;
-      const event = message.payload as unknown as { sessionId?: string; target?: { rect?: unknown }; at?: unknown; screen?: { w?: unknown; h?: unknown } } | undefined;
+    const unsubscribe = onRunner('device.activity', payload => {
+      const event = payload as unknown as { sessionId?: string; target?: { rect?: unknown }; at?: unknown; screen?: { w?: unknown; h?: unknown } } | undefined;
       if (event?.sessionId !== sessionId) return;
       const rect = rectOf(event.target?.rect);
       const at = rect ? undefined : pointOf(event.at);

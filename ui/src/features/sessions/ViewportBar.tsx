@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Monitor, Plus, RotateCwSquare, Trash2 } from 'lucide-react';
 import { iconSize } from '../icons';
@@ -25,7 +26,7 @@ export function ViewportBar({ sessionId, project }: { sessionId: string; project
   const name = useRef<HTMLInputElement>(null);
   useEffect(() => { if (naming) name.current?.focus(); }, [naming]);
   // The window says what it shows: closed (or resized by the agent) while this screen was away, the bar does not claim otherwise.
-  const read = useCallback(() => window.runner.invoke('session.page', { sessionId }).then(page => setShown((page as { size?: { width: number; height: number } | null }).size ?? null), () => {}), [sessionId]);
+  const read = useCallback(() => invoke('session.page', { sessionId }).then(page => setShown((page as { size?: { width: number; height: number } | null }).size ?? null), () => {}), [sessionId]);
   useEffect(() => {
     void read();
     window.addEventListener('focus', read);
@@ -42,11 +43,11 @@ export function ViewportBar({ sessionId, project }: { sessionId: string; project
     rememberViewport(project, next);
     const picked = catalog.find(item => item.id === next.device) ?? next.custom.find(item => item.id === next.device);
     try {
-      if (next.device === FREE) await window.runner.invoke('device.viewport', { sessionId, reset: true, window: 'maximize' });
+      if (next.device === FREE) await invoke('device.viewport', { sessionId, reset: true, window: 'maximize' });
       else {
         const { width, height } = sizeOf(next, picked);
         const preset = catalog.some(item => item.id === next.device) ? { preset: next.device } : { deviceScaleFactor: picked?.dpr ?? 1, mobile: Boolean(picked), touch: Boolean(picked) };
-        await window.runner.invoke('device.viewport', { sessionId, window: 'restore', params: { ...preset, width, height, ...(next.zoom === 'fit' ? { fit: true } : { scale: Number(next.zoom) }) } });
+        await invoke('device.viewport', { sessionId, window: 'restore', params: { ...preset, width, height, ...(next.zoom === 'fit' ? { fit: true } : { scale: Number(next.zoom) }) } });
       }
       setShown(next.device === FREE ? null : sizeOf(next, picked)); setError('');
     } catch (failure) { setShown(null); setError(explain(failure)); }

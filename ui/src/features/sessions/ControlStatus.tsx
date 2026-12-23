@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useEffect, useState } from 'react';
 import { messageFor } from '../../runner-error';
 import { SessionNotice, type NoticeTone } from './SessionNotice';
@@ -36,7 +37,7 @@ export function ControlStatus({ sessionId, device, active, appConnected = false,
     if (!active) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = () => window.runner.invoke('device.capabilities', { sessionId }).then(
+    const read = () => invoke('device.capabilities', { sessionId }).then(
       value => {
         if (!live) return;
         const found = value as Capabilities;
@@ -49,7 +50,7 @@ export function ControlStatus({ sessionId, device, active, appConnected = false,
   }, [sessionId, active]);
   async function again() {
     setRetrying(true);
-    try { setCaps(await window.runner.invoke('device.capabilities', { sessionId, retry: true }) as Capabilities); } catch { /* the next read says what is wrong */ } finally { setRetrying(false); }
+    try { setCaps(await invoke('device.capabilities', { sessionId, retry: true }) as Capabilities); } catch { /* the next read says what is wrong */ } finally { setRetrying(false); }
   }
   const notices = caps ? controlNotices(live && caps.state === 'preparing' ? { ...caps, state: 'ready' } : caps, device, appConnected) : [];
   return <>{notices.map(item => <SessionNotice key={item.title} tone={item.tone} title={item.title} testId="control-status"

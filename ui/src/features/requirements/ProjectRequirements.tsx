@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { Settings } from 'lucide-react';
 import { hostIsMac, hostPlatforms, platformLabels } from '../platform-labels';
 import type React from 'react';
@@ -17,7 +18,7 @@ type PlanItem = { id: string; status: string; message?: string; code?: string; v
 // Machine-wide checks (tools, package server, disk) live once, in Ajustes; this page only points there.
 const machineChecks = new Set(['registry', 'disk', 'toolchain']);
 const internalCode = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/;
-const call = <T,>(channel: string, payload: object = {}) => window.runner.invoke(channel, payload) as Promise<T>;
+const call = <T,>(channel: string, payload: object = {}) => invoke(channel, payload) as Promise<T>;
 const statusOf = (value: string): Row['status'] => value === 'ok' ? 'ok' : value === 'warn' || value === 'pending' ? 'warn' : 'missing';
 const stateLabels = { ok: 'Pronto', warn: 'Atenção', missing: 'Falta' } as const;
 

@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
@@ -21,13 +22,13 @@ export function NavigationBar({ sessionId, web = false }: { sessionId: string; w
   const asked = useRef(0);
   const read = useCallback(() => {
     const mine = ++asked.current;
-    return window.runner.invoke('session.page', { sessionId }).then(value => { if (mine === asked.current) setPage(value as Page); }, () => {});
+    return invoke('session.page', { sessionId }).then(value => { if (mine === asked.current) setPage(value as Page); }, () => {});
   }, [sessionId]);
   useEffect(() => {
     void read();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = window.runner.on(message => {
-      if (message.event !== 'session.page' || (message.payload as { sessionId?: string } | undefined)?.sessionId !== sessionId) return;
+    const stop = onRunner('session.page', payload => {
+      if ((payload as { sessionId?: string } | undefined)?.sessionId !== sessionId) return;
       clearTimeout(timer); timer = setTimeout(() => void read(), SETTLE_MS);
     });
     return () => { stop(); clearTimeout(timer); };
@@ -36,7 +37,7 @@ export function NavigationBar({ sessionId, web = false }: { sessionId: string; w
 
   async function go(action: 'back' | 'forward' | 'reload' | 'go', url?: string) {
     setBusy(true); setProblem('');
-    try { await window.runner.invoke('session.navigate', { sessionId, action, ...(url ? { url } : {}) }); setEditing(false); }
+    try { await invoke('session.navigate', { sessionId, action, ...(url ? { url } : {}) }); setEditing(false); }
     catch (failure) { setProblem(explain(failure)); }
     finally { setBusy(false); void read(); }
   }
@@ -69,13 +70,13 @@ function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (tex
     return () => clearInterval(timer);
   }, [since]);
   // Leaving the session ends its recording, keeping what was captured.
-  useEffect(() => () => { if (recordingRef.current) void window.runner.invoke('session.record', { sessionId, action: 'stop' }).catch(() => {}); }, [sessionId]);
+  useEffect(() => () => { if (recordingRef.current) void invoke('session.record', { sessionId, action: 'stop' }).catch(() => {}); }, [sessionId]);
   const run = (work: () => Promise<void>) => { setBusy(true); onProblem(''); void work().catch(error => onProblem(explain(error))).finally(() => setBusy(false)); };
-  const capture = () => run(async () => { const result = await window.runner.invoke('session.capture', { sessionId }) as { file: string }; setSaved(savedAt(result.file)); });
+  const capture = () => run(async () => { const result = await invoke('session.capture', { sessionId }) as { file: string }; setSaved(savedAt(result.file)); });
   const toggle = () => run(async () => {
-    if (since === null) { await window.runner.invoke('session.record', { sessionId, action: 'start', steps: stepsWanted() }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }
+    if (since === null) { await invoke('session.record', { sessionId, action: 'start', steps: stepsWanted() }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }
     recordingRef.current = false; setSince(null);
-    const result = await window.runner.invoke('session.record', { sessionId, action: 'stop' }) as { file: string; steps?: string };
+    const result = await invoke('session.record', { sessionId, action: 'stop' }) as { file: string; steps?: string };
     setSaved({ ...savedAt(result.file), ...(result.steps ? { steps: savedAt(result.steps).name } : {}) });
   });
   return <>

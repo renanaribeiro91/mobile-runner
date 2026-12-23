@@ -1,3 +1,4 @@
+import { invoke, useRunner } from './runner';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ScreenBoundary } from './features/screen-boundary';
@@ -26,13 +27,11 @@ import { InstallTool, targetFor, type InstallTarget, type Installer, type ToolIn
 import { Sessions, prefetchSessions } from './features/sessions/Sessions';
 import { read as readTheme, save as saveTheme, type Theme } from './theme';
 
-type RunnerEvent = { event?: string; payload?: { id?: string; sessionId?: string; version?: string; status?: string; state?: string; reason?: string; step?: string; receivedBytes?: number; totalBytes?: number; code?: string; installedVersion?: string } };
 type UpdateCheck = { current: string; latest: string; notes: string; available: boolean };
 const DAY = 24 * 60 * 60 * 1000;
 const PREREQUISITES_KEY = 'runner.prerequisites';
 const NETWORK_RECHECK_MIN_MS = 20000;
 const NETWORK_RECHECK_MAX_MS = 120000;
-declare global { interface Window { runner: { pathOf?(file: File): string; invoke(channel: string, payload: object): Promise<unknown>; on(callback: (event: RunnerEvent) => void): () => void } } }
 // Loaded on first use: the guides (with their Markdown renderer) and custom flows are not needed to start a session.
 const HelpCenter = lazy(() => import('./features/help/HelpCenter').then(module => ({ default: module.HelpCenter })));
 const Environments = lazy(() => import('./environments').then(module => ({ default: module.Environments })));
@@ -63,7 +62,7 @@ function App() {
   // A screen is loaded the first time it is opened, then stays mounted so its state survives navigation.
   useEffect(() => { if (page === 'help' || page === 'repos' || page === 'sessions' || page === 'mirror') setOpened(current => current[page] ? current : { ...current, [page]: true }); }, [page]);
   const [projectsVersion, setProjectsVersion] = useState(0);
-  useEffect(() => window.runner.on(message => { if (message.event === 'project.changed' || message.event === 'catalog.changed') setProjectsVersion(version => version + 1); }), []);
+  useRunner(['project.changed', 'catalog.changed'], () => setProjectsVersion(version => version + 1));
   const editingProjects = page === 'repos';
   // Platforms some registered project runs on, as the contract of the version in its folder declares them: the others do not count as pending in the menu.
   // Read again when a project changes and when the projects screen is left (where projects are added, removed and edited), never on plain navigation.
@@ -71,10 +70,10 @@ function App() {
   useEffect(() => {
     if (editingProjects) return;
     let live = true;
-    window.runner.invoke('catalog.list', {}).then(async list => {
+    invoke('catalog.list', {}).then(async list => {
       const projects = list as { id?: string; manifest?: { platforms?: Record<string, unknown> } }[];
       const detected = projects.flatMap(item => Object.entries(item.manifest?.platforms ?? {}).filter(([, value]) => value).map(([name]) => name));
-      const declared = await Promise.all(projects.flatMap(item => typeof item.id === 'string' ? [item.id] : []).map(repositoryId => window.runner.invoke('contract.read', { repositoryId, sourceMode: 'local', platformsOnly: true })
+      const declared = await Promise.all(projects.flatMap(item => typeof item.id === 'string' ? [item.id] : []).map(repositoryId => invoke('contract.read', { repositoryId, sourceMode: 'local', platformsOnly: true })
         .then(view => (view as { platforms?: string[] }).platforms ?? [], () => [] as string[])));
       if (live) setUsedPlatforms([...new Set([...detected, ...declared.flat()])]);
     }, () => {});
@@ -82,7 +81,7 @@ function App() {
   }, [editingProjects, projectsVersion]);
   // The core fell over too often to be restarted: every screen would fail on its own, so the app says it once and offers the way back.
   const [coreStopped, setCoreStopped] = useState(false);
-  useEffect(() => window.runner.on(message => { if (message.event === 'core.stopped') setCoreStopped(true); }), []);
+  useRunner('core.stopped', () => setCoreStopped(true));
   const [focus, setFocus] = useState<RequirementsFocus | null>(null);
   const [choose, setChoose] = useState<{ id: string; request: number }>();
   const [openItem, setOpenItem] = useState<{ id: string; request: number }>();
@@ -102,7 +101,7 @@ function App() {
   async function checkUpdate() {
     setVersionCheck({ text: 'verificando…' });
     try {
-      const found = await window.runner.invoke('update.check', {}) as UpdateCheck;
+      const found = await invoke('update.check', {}) as UpdateCheck;
       setUpdate(current => current.phase !== 'idle' && current.phase !== 'available' ? current : {
         phase: found.available ? 'available' : 'idle', current: found.current, latest: found.latest, notes: found.notes });
       setVersionCheck({ text: found.available ? `nova versão ${found.latest}` : 'mais recente' });
@@ -115,22 +114,22 @@ function App() {
   // Checked on open and once a day while the app stays open.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once when the app opens.
   useEffect(() => { void checkUpdate(); const timer = setInterval(() => { void checkUpdate(); }, DAY); return () => clearInterval(timer); }, []);
-  useEffect(() => window.runner.on(message => {
-    if (message.event !== 'update.progress' || !message.payload?.step) return;
-    const { step, code, installedVersion } = message.payload;
+  useRunner('update.progress', payload => {
+    if (!payload?.step) return;
+    const { step, code, installedVersion } = payload;
     setUpdate(current => step === 'failed' ? { ...current, phase: 'error', error: messageFor(code ?? 'UPDATE_PREPARE_FAILED') }
       : step === 'applied' ? { ...current, phase: 'applied', current: typeof installedVersion === 'string' ? installedVersion : current.latest }
       : step === 'ready' ? { ...current, phase: 'ready', step: 'ready' } : { ...current, phase: 'preparing', step: step as UpdateStep });
-  }), []);
+  });
   async function prepareUpdate() {
     if (!update.latest) return;
     setUpdate(current => ({ ...current, phase: 'preparing', step: 'download', error: undefined, wantsApply: true }));
-    try { await window.runner.invoke('update.prepare', { version: update.latest }); } catch (error) { updateFailed(error); }
+    try { await invoke('update.prepare', { version: update.latest }); } catch (error) { updateFailed(error); }
   }
   async function applyUpdate() {
     setUpdate(current => ({ ...current, phase: 'applying' }));
     // Answered at once; the swap's outcome arrives as update.progress and the app restarts into the new version.
-    try { await window.runner.invoke('update.apply', {}); }
+    try { await invoke('update.apply', {}); }
     catch (error) { updateFailed(error); }
   }
   // The machine is checked once the first screen is painted and idle, never before it: a missing tool shows up in the menu before the first session fails.
@@ -149,7 +148,7 @@ function App() {
     setChecking(true);
     setNotice('');
     try {
-      const report = await window.runner.invoke('doctor.run', {}) as { prerequisites?: Prerequisite[] };
+      const report = await invoke('doctor.run', {}) as { prerequisites?: Prerequisite[] };
       setPrerequisites(report.prerequisites ?? []);
       try { localStorage.setItem(PREREQUISITES_KEY, JSON.stringify(report.prerequisites ?? [])); } catch { /* storage unavailable: the next open checks from nothing */ }
     } catch (error) { setNotice(errorOf(error).code); }
@@ -158,16 +157,15 @@ function App() {
   const chainRef = useRef<InstallTarget | null>(null);
   const [chained, setChained] = useState<InstallTarget | null>(null);
 // biome-ignore lint/correctness/useExhaustiveDependencies: assina os eventos uma vez; check e installTool só usam refs e atualizações funcionais.
-  useEffect(() => window.runner.on(message => {
-    const payload = message.payload;
-    if (message.event !== 'doctor.install' || !payload?.id || !payload.status || !['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'].includes(payload.id)) return;
+  useRunner('doctor.install', payload => {
+    if (!payload?.id || !payload.status || !['node', 'jdk', 'android-sdk', 'android-cmdline-tools', 'android-emulator', 'cocoapods', 'ios-simulator-runtime', 'git'].includes(payload.id)) return;
     const { id, status, step, code } = payload as { id: string; status: string; step?: string; code?: string; percent?: number };
     const percent = (payload as { percent?: number }).percent ?? (step === 'download' && payload.totalBytes && payload.receivedBytes !== undefined ? Math.min(100, Math.floor(payload.receivedBytes / payload.totalBytes * 100)) : undefined);
     setToolInstalls(current => current[id]?.status === 'cancelling' && status === 'started' ? current : { ...current, [id]: { status, step, percent, receivedBytes: step === 'download' ? undefined : payload.receivedBytes, totalBytes: step === 'download' ? undefined : payload.totalBytes, message: status === 'failed' ? messageFor(code ?? 'TOOLCHAIN_INSTALL_FAILED') : undefined } });
     const next = chainRef.current;
     if (next && next.before?.id === id && status !== 'started') { chainRef.current = null; setChained(null); if (status === 'installed') { void installTool(next); return; } }
     if (status === 'installed') void check();
-  }), []);
+  });
   const recheck = () => { setToolInstalls(current => Object.fromEntries(Object.entries(current).filter(([, state]) => state.status !== 'waiting'))); void check(); };
   // The person comes back from Apple's installer: look again without being asked.
 // biome-ignore lint/correctness/useExhaustiveDependencies: reassina quando toolInstalls muda; recheck não lê estado.
@@ -209,13 +207,13 @@ function App() {
   }, [page, anyPending]);
   async function installTool(target: InstallTarget) {
     setToolInstalls(current => ({ ...current, [target.id]: { status: 'started' } }));
-    try { await window.runner.invoke('doctor.install', target.payload); }
+    try { await invoke('doctor.install', target.payload); }
     catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); }
   }
   async function cancelTool(target: InstallTarget) {
     const terminal = ['cancelled', 'failed', 'installed', 'waiting'];
     setToolInstalls(current => terminal.includes(current[target.id]?.status ?? '') ? current : { ...current, [target.id]: { ...current[target.id], status: 'cancelling' } });
-    try { await window.runner.invoke('doctor.install', { ...target.payload, action: 'cancel' }); }
+    try { await invoke('doctor.install', { ...target.payload, action: 'cancel' }); }
     catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); }
   }
   const installer: Installer = {
@@ -301,7 +299,7 @@ function App() {
         {versionCheck.text !== 'verificando…' && <button type="button" className="link" onClick={() => { void checkUpdate(); }}>Verificar</button>}</p>
     </div></aside>
     <main id="main-content" tabIndex={-1}>
-      {coreStopped && <div className="notice" role="alert" data-tone="warn" data-testid="core-stopped"><span>O Runner parou de responder e as sessões foram encerradas.</span><button type="button" onClick={() => { void window.runner.invoke('app.relaunch', {}); }}>Reabrir o Runner</button></div>}
+      {coreStopped && <div className="notice" role="alert" data-tone="warn" data-testid="core-stopped"><span>O Runner parou de responder e as sessões foram encerradas.</span><button type="button" onClick={() => { void invoke('app.relaunch', {}); }}>Reabrir o Runner</button></div>}
       <UpdateBanner status={update} onPrepare={() => { void prepareUpdate(); }} onApply={() => { void applyUpdate(); }} onDismiss={() => setUpdate({ phase: 'idle' })} />
       <div className="page" hidden={page !== 'doctor'}>
         <PageTitle icon={iconOf.doctor}>Ajustes</PageTitle>

@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, ENVIRONMENT_PERMISSIONS, type Control, type Row } from '../../../../src/contexts/devices/domain/environment-panel.mjs';
@@ -46,7 +47,7 @@ export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId:
   useEffect(() => {
     if (lastPlace.has(sessionId)) return;
     let live = true;
-    window.runner.invoke('device.location', { sessionId }).then(value => {
+    invoke('device.location', { sessionId }).then(value => {
       if (!live) return;
       const found = value as { latitude?: number; longitude?: number; reason?: string };
       if (typeof found.latitude === 'number' && typeof found.longitude === 'number') setPlace(current => current.latitude || current.longitude ? current : { latitude: String(found.latitude), longitude: String(found.longitude) });
@@ -61,7 +62,7 @@ export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId:
     if (!lastRead.has(sessionId)) setChanges(null);
     let late: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_resolve, reject) => { late = setTimeout(() => reject(new Error('DEADLINE')), READ_DEADLINE_MS); });
-    return Promise.race([window.runner.invoke('device.capabilities', { sessionId, open: true }), deadline]).then(
+    return Promise.race([invoke('device.capabilities', { sessionId, open: true }), deadline]).then(
       value => { if (mine !== reads.current) return; const read = (value as { operations?: Changes }).operations ?? {}; lastRead.set(sessionId, read); setChanges(read); },
       failure => { if (mine !== reads.current) return; if (failure instanceof Error && failure.message === 'DEADLINE') setProblem('O aparelho demorou a responder. Tente de novo; se continuar, confira se ele está ligado e desbloqueado.'); else setProblem(explain(failure)); },
     ).finally(() => clearTimeout(late));
@@ -76,7 +77,7 @@ export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId:
   async function run(control: Control, extra?: Record<string, string>, said = `${control.label}: feito`, numbers?: Record<string, number>) {
     setBusy(control.id); setDone(''); setProblem('');
     try {
-      for (const item of control.ops) await window.runner.invoke('device.operate', { sessionId, kind: item.kind, op: item.op, ...(item.params || extra || numbers ? { params: { ...item.params, ...extra, ...numbers } } : {}) });
+      for (const item of control.ops) await invoke('device.operate', { sessionId, kind: item.kind, op: item.op, ...(item.params || extra || numbers ? { params: { ...item.params, ...extra, ...numbers } } : {}) });
       setDone(said);
       return true;
     } catch (failure) { setProblem(explain(failure)); return false; }

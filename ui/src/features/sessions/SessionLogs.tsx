@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../skeleton';
 import { Hint } from '../hint';
@@ -41,7 +42,7 @@ function isLog(value: unknown, sessionId: string): value is LogEvent {
 }
 
 async function readLogs(query: object): Promise<LogEvent[]> {
-  const result = await window.runner.invoke('logs.query', query);
+  const result = await invoke('logs.query', query);
   if (!Array.isArray(result) || !result.every((item: unknown) => isLog(item, (query as { sessionId: string }).sessionId))) throw new Error('Invalid logs');
   return result as LogEvent[];
 }
@@ -310,7 +311,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
   async function wholeSession(): Promise<LogEvent[]> {
     const all: LogEvent[] = [];
     for (let since = '1970-01-01T00:00:00.000Z'; ;) {
-      const page = await window.runner.invoke('logs.query', { sessionId, limit, since });
+      const page = await invoke('logs.query', { sessionId, limit, since });
       if (!Array.isArray(page) || !page.every((item: unknown) => isLog(item, sessionId))) throw new Error('Invalid logs');
       all.push(...page as LogEvent[]);
       const last = (page as LogEvent[]).at(-1)?.id;
@@ -331,7 +332,7 @@ export function SessionLogs({ sessionId, label, active: sessionActive, visible =
       const wanted = all.filter(log => log.channel === 'http' && log.id);
       for (let at = 0; at < wanted.length; at += 20) {
         await Promise.all(wanted.slice(at, at + 20).map(async log => {
-          const detail = await window.runner.invoke('session.request', { sessionId, id: log.id }).catch(() => null) as Detail | null;
+          const detail = await invoke('session.request', { sessionId, id: log.id }).catch(() => null) as Detail | null;
           if (detail) requests[log.id!] = detail;
         }));
       }

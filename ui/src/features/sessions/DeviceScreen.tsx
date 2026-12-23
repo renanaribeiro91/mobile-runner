@@ -1,3 +1,4 @@
+import { invoke, useRunner } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
@@ -85,7 +86,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const [outside, setOutside] = useState<DeviceWindow | null>(null);
   const readWindow = useCallback(() => {
     if (!canOpenOutside) return;
-    window.runner.invoke('device.capabilities', { sessionId, window: true }).then(result => { const found = (result as { window?: DeviceWindow }).window; if (found) setOutside(found); }, () => {});
+    invoke('device.capabilities', { sessionId, window: true }).then(result => { const found = (result as { window?: DeviceWindow }).window; if (found) setOutside(found); }, () => {});
   }, [sessionId, canOpenOutside]);
   // The person opens or closes the window outside the Runner too: look again when they come back to this one and when the picture starts.
   useEffect(() => {
@@ -98,17 +99,17 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     return () => window.removeEventListener('focus', back);
   }, [status, readWindow]);
   // The device answers again after being lost: the core already restarted the picture, so the window only says it came back.
-  useEffect(() => window.runner.on(message => {
-    if (message.event !== 'device.reconnected' || message.payload?.sessionId !== sessionId) return;
+  useRunner('device.reconnected', payload => {
+    if (payload?.sessionId !== sessionId) return;
     setStatus(current => current === 'ended' ? 'connecting' : current); setProblem('');
     setNotice('O aparelho voltou.'); readWindow();
-  }), [sessionId, readWindow]);
+  });
   async function moveWindow(kind: 'open' | 'close', restart: boolean) {
     if (reopenBusy.current) return;
     reopenBusy.current = true; setAsking(null); setReopening(true);
     if (restart) setNotice(kind === 'open' ? 'Reiniciando o emulador com janela…' : 'Reiniciando o emulador sem janela…');
     try {
-      const done = await window.runner.invoke(kind === 'open' ? 'device.openOutside' : 'device.closeOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; alreadyClosed?: boolean; restarted?: boolean };
+      const done = await invoke(kind === 'open' ? 'device.openOutside' : 'device.closeOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; alreadyClosed?: boolean; restarted?: boolean };
       if (done.restarted) { setNotice(''); setAttempt(value => value + 1); }
       else if (done.alreadyOpen) setNotice('O emulador já tem uma janela própria.');
       else if (done.alreadyClosed) setNotice('O emulador já está dentro do Runner.');
@@ -123,7 +124,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     reopenBusy.current = true; setAsking(null); setReopening(true);
     setNotice('Começando do zero…');
     try {
-      const done = await window.runner.invoke('device.startOver', { sessionId }) as { kept?: string };
+      const done = await invoke('device.startOver', { sessionId }) as { kept?: string };
       setNotice(done.kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
     }
     catch (error) { setNotice(explain(error)); }
@@ -131,7 +132,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   }
 
   const send = (input: Input) => {
-    const request = input.action === 'power-off' ? window.runner.invoke('device.powerOff', { sessionId }) : window.runner.invoke('device.act', { sessionId, check: false, ...actOf(input) });
+    const request = input.action === 'power-off' ? invoke('device.powerOff', { sessionId }) : invoke('device.act', { sessionId, check: false, ...actOf(input) });
     // A touch that waits for the device's control to be ready says so, and is delivered when it is.
     const preparing = window.setTimeout(() => setNotice(PREPARING_TOUCH), 600);
     void request.then(() => { clearTimeout(preparing); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { clearTimeout(preparing); setNotice(explain(error)); });
@@ -164,12 +165,12 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     liveTouch.current = false;
     if (!interactive || ios) return;
     let current = true;
-    window.runner.invoke('device.capabilities', { sessionId, open: true }).then(result => { if (current) liveTouch.current = (result as { liveTouch?: boolean }).liveTouch === true; }, () => {});
+    invoke('device.capabilities', { sessionId, open: true }).then(result => { if (current) liveTouch.current = (result as { liveTouch?: boolean }).liveTouch === true; }, () => {});
     return () => { current = false; };
   }, [interactive, ios, sessionId]);
   useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
   const touch = (phase: 'down' | 'move' | 'up' | 'cancel', point: Point) => {
-    const request = touchChain.current.then(() => window.runner.invoke('device.touch', { sessionId, phase, ...point }));
+    const request = touchChain.current.then(() => invoke('device.touch', { sessionId, phase, ...point }));
     touchChain.current = request.catch(() => {});
     return request;
   };
@@ -188,7 +189,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
     const point = hovered.current;
     if (!point || hoverBusy.current) return;
     hovered.current = null; hoverBusy.current = true;
-    window.runner.invoke('inspector.pick', { sessionId, action: 'hover', ...point }).catch(failedPick).finally(() => {
+    invoke('inspector.pick', { sessionId, action: 'hover', ...point }).catch(failedPick).finally(() => {
       hoverBusy.current = false;
       if (hovered.current && !hoverFrame.current) hoverFrame.current = requestAnimationFrame(sendHover);
     });
@@ -228,13 +229,13 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   // biome-ignore lint/correctness/useExhaustiveDependencies: only turning picking off matters.
   useEffect(() => {
     if (!picking) return;
-    return () => { cancelAnimationFrame(hoverFrame.current); hoverFrame.current = 0; hovered.current = null; void window.runner.invoke('inspector.pick', { sessionId, action: 'stop' }).catch(() => {}); };
+    return () => { cancelAnimationFrame(hoverFrame.current); hoverFrame.current = 0; hovered.current = null; void invoke('inspector.pick', { sessionId, action: 'stop' }).catch(() => {}); };
   }, [picking]);
   function pointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     if (picking) {
       const spot = toDevice(event); if (!spot) return;
       event.preventDefault();
-      window.runner.invoke('inspector.pick', { sessionId, action: 'select', ...spot }).catch(failedPick);
+      invoke('inspector.pick', { sessionId, action: 'select', ...spot }).catch(failedPick);
       onPickEnd?.();
       return;
     }

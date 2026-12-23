@@ -1,3 +1,4 @@
+import { invoke } from '../../runner';
 import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
 import { BusyText, useBusy } from '../busy';
@@ -25,16 +26,16 @@ export function AddProject({ label = 'Adicionar projeto', replaces, compact = fa
   async function register(path: string, chosen?: string) {
     setFailure('');
     try {
-      const found = await window.runner.invoke('projects.inspect', { path, ref: 'HEAD' }) as Found;
+      const found = await invoke('projects.inspect', { path, ref: 'HEAD' }) as Found;
       if (found.apps.length > 1 && !chosen) { setPending({ folder: path, found }); setApp(''); return; }
-      const added = await window.runner.invoke('catalog.add', { path, ...(chosen ? { app: chosen } : {}) }) as { id: string };
-      if (replaces) await window.runner.invoke('catalog.remove', { id: replaces });
+      const added = await invoke('catalog.add', { path, ...(chosen ? { app: chosen } : {}) }) as { id: string };
+      if (replaces) await invoke('catalog.remove', { id: replaces });
       setPending(null); onAdded(added.id);
     } catch (error) { setPending(null); setFailure(failureOf(error)); }
   }
   async function choose() {
     try {
-      const picked = await window.runner.invoke('files.pick', { kind: 'directory' }) as { paths: string[] };
+      const picked = await invoke('files.pick', { kind: 'directory' }) as { paths: string[] };
       if (picked.paths[0]) await register(picked.paths[0]);
     } catch (error) { setFailure(failureOf(error)); }
   }

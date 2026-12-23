@@ -1,3 +1,4 @@
+import { invoke, onRunner } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { explain } from '../../runner-error';
 import type { RefInfo } from '../new-session/ref-picker';
@@ -6,7 +7,7 @@ import type { ContractView } from './contract-model';
 type GitRefs = { current: (RefInfo & { dirty: boolean }) | null; branches: RefInfo[]; tags: RefInfo[] };
 export type Selection = { sourceMode: 'local' | 'ref'; ref?: string };
 
-const call = <T,>(channel: string, payload: object) => window.runner.invoke(channel, payload) as Promise<T>;
+const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
 
 /** The version the project page follows: the branch the folder is on until the person picks another one. */
 export function useProjectVersion(repositoryId: string) {
@@ -57,8 +58,8 @@ export function useProjectContract(repositoryId: string, selection: Selection | 
   useEffect(() => {
     const again = () => { void load(true); };
     window.addEventListener('focus', again);
-    const unsubscribe = window.runner.on(message => {
-      if (message.event === 'project.changed' && (message.payload as { repositoryId?: string } | undefined)?.repositoryId === repositoryId) again();
+    const unsubscribe = onRunner('project.changed', payload => {
+      if ((payload as { repositoryId?: string } | undefined)?.repositoryId === repositoryId) again();
     });
     return () => { window.removeEventListener('focus', again); unsubscribe(); };
   }, [load, repositoryId]);
