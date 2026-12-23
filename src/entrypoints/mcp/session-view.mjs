@@ -4,8 +4,8 @@ import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../contexts/sessions/doma
 import { errorMessages } from '../../shared/domain/error-messages.mjs';
 import { LIVE_STATES } from '../../shared/domain/session-states.mjs';
 import { logLine, unmappedNote } from './log-text.mjs';
-import { notOpenedText } from './run-session.mjs';
-import { isEnded, isLive } from './tolerance.mjs';
+import { notOpenedText } from './run/wait-for-session.mjs';
+import { isEnded, isLive } from './request/sessions.mjs';
 import { compact } from './tool-kit.mjs';
 
 /** Whether the app is open, from what the Runner follows on each platform: the browser check, or the app on the device. @param {any} session @param {string | undefined} url */

@@ -2,7 +2,8 @@
 import { errorMessages } from '../../shared/domain/error-messages.mjs';
 import { optionList } from '../../shared/domain/resolution.mjs';
 import { agentMessages } from './agent-messages.constants.mjs';
-import { FORM_CODES, formQuestion, prepare } from './tolerance.mjs';
+import { FORM_CODES, formQuestion } from './request/form-question.mjs';
+import { prepare } from './request/prepare.mjs';
 import { text } from './tool-kit.mjs';
 
 /** @param {unknown} error */

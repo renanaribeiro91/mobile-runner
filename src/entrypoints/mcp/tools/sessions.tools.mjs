@@ -3,9 +3,10 @@ import { bestMatch, optionList, resolveTerm } from '../../../shared/domain/resol
 import { hasEnded, isUncertain } from '../../../shared/domain/session-states.mjs';
 import { filterPayload, logFilters } from '../log-text.mjs';
 import { buildIntent, intent } from '../run-intent.mjs';
-import { linkSource, runSession } from '../run-session.mjs';
+import { linkSource } from '../run/link-source.mjs';
+import { runSession } from '../run/run-session.mjs';
 import { LIVE_THEN_ENDED, codeLines, sessionView, summaryText } from '../session-view.mjs';
-import { isEnded, isLive } from '../tolerance.mjs';
+import { isEnded, isLive } from '../request/sessions.mjs';
 import { ToolError } from '../tool-error.mjs';
 import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
 
