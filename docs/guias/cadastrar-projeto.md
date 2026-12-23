@@ -47,13 +47,12 @@ loja-app/
 1. Abra **Projetos**. Se outro projeto estiver aberto, clique em **Todos os projetos**. Resultado esperado: sem projetos, a tela mostra **Nenhum projeto ainda**, com o texto "Escolha a pasta de um projeto Git deste computador." e o botão **Adicionar projeto**. Com projetos, a lista aparece abaixo do botão, e **Em execução** marca os que têm sessão rodando.
 2. Clique em **Adicionar projeto** e escolha a pasta. Resultado esperado: o botão mostra **Analisando…** enquanto o Runner lê a pasta.
 3. Se a pasta tiver mais de um app, escolha em **Qual app?** (cada opção diz em que plataformas o app roda, por exemplo "Roda em Navegador, Android") e clique em **Adicionar**. Resultado esperado: aparece **Projeto adicionado.** e a página do projeto abre.
-4. Conheça a página do projeto. Resultado esperado: no topo ficam **Todos os projetos**, o nome, **Nova sessão** e o menu **Mais ações**. Abaixo ficam o campo **Versão**, que começa na branch em que a pasta está, e as abas **Visão geral**, **Configuração**, **Variáveis** e **Telas conhecidas**.
+4. Conheça a página do projeto. Resultado esperado: no topo ficam **Todos os projetos**, o nome, **Nova sessão** e o menu **Mais ações**. Abaixo ficam o campo **Versão**, que começa na branch em que a pasta está, e as abas **Visão geral**, **Configuração** e **Variáveis**.
    - **Visão geral**: onde o app roda (**Roda em**), os **Ambientes**, a **Pasta** (**Mostrar na pasta**) e a verificação do projeto.
    - **Configuração**: o editor do `.mobile-runner.json` ([Configurar o projeto](arquivo-do-projeto.md)).
    - **Variáveis**: os valores de cada ambiente ([Escolher ambiente](ambientes.md)).
-   - **Telas conhecidas**: os caminhos e avisos que o agente aprendeu deste app ([Telas conhecidas](telas-conhecidas.md)).
 
-O campo **Versão** escolhe de qual branch ou tag **Visão geral**, **Configuração** e **Variáveis** leem; **Telas conhecidas** vale para todas. O que você editar só é salvo quando a **Versão** é a branch em que a pasta está.
+O campo **Versão** escolhe de qual branch ou tag **Visão geral**, **Configuração** e **Variáveis** leem. O que você editar só é salvo quando a **Versão** é a branch em que a pasta está.
 
 ### Escolher o código que vai rodar
 

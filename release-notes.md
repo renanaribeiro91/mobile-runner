@@ -1,6 +1,7 @@
 ### Melhorias
 - Ajustes e o início das sessões não esperam mais o terminal a cada abertura do Runner: a leitura fica guardada e se renova sozinha.
 - Com o computador ocupado, o Runner usa a última leitura boa do terminal em vez de seguir sem ela.
+- A página do projeto ficou mais simples: a aba Telas conhecidas saiu. O agente continua lembrando os caminhos e avisos do app; é só pedir a ele.
 ### Correções
 - As mensagens dizem só o que o Runner viu: download que não terminou, recusa de acesso e certificado não reconhecido agora são avisos diferentes.
 - Repositório que não respondeu, que recusou o acesso ou que só aceita redes autorizadas aparece cada um com o seu motivo.

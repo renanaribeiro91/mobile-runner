@@ -10,8 +10,7 @@ import { dataDir } from '../../shared/files/paths.mjs';
 /** What is remembered of each project's screens: saved paths and the notices the agent may close. */
 export function createKnownScreens(core) {
   const store = createKnownScreensStore(dataDir);
-  const told = { read: store.read, update: async (project, change) => { const known = await store.update(project, change); core.window.emit('screens.changed', { repositoryId: project }); return known; } };
-  const paths = createKnownPaths({ store: told });
+  const paths = createKnownPaths({ store });
   const projectOf = sessionId => core.sessions.coordinator.get(sessionId)?.repositoryId;
   const CHANGES = {
     notice_add: ({ see, tap }) => known => withNotice(known, { id: randomUUID(), see, tap }),
@@ -24,7 +23,7 @@ export function createKnownScreens(core) {
   return {
     forget: store.forget,
     read: async project => { await findRepository(dataDir, project); return store.read(project); },
-    change: async ({ repositoryId, op, ...args }) => { await findRepository(dataDir, repositoryId); return told.update(repositoryId, CHANGES[op](args)); },
+    change: async ({ repositoryId, op, ...args }) => { await findRepository(dataDir, repositoryId); return store.update(repositoryId, CHANGES[op](args)); },
     /** The notices that are on for the project of a session. */
     noticesOf: async sessionId => { const project = projectOf(sessionId); return project ? (await store.read(project).catch(() => ({ notices: [] }))).notices.filter(notice => notice.on) : []; },
     /** A set of steps, a set of steps to keep, or a place whose path is kept. */

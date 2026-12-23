@@ -1,4 +1,4 @@
-# Telas conhecidas
+# O que o agente lembra do app
 
 ## Para que serve
 
@@ -24,18 +24,18 @@ Fica na pasta do Runner neste computador, separado por projeto. O código do app
 ### Salvar um caminho
 
 1. Peça ao Claude para ir até a tela e guardar: "Toca em Menu, depois em Favoritos, e salva este caminho como Meus favoritos". Resultado esperado: ele responde que o caminho foi salvo.
-2. Abra **Projetos**, o projeto e a aba **Telas conhecidas**. Resultado esperado: em **Caminhos salvos** aparece **Meus favoritos**, com quantos passos tem e de que tela sai.
+2. Para conferir, pergunte: "Quais caminhos salvos a Loja tem?". Resultado esperado: ele lista **Meus favoritos**, com quantos passos tem e de que tela sai.
 
 ### Usar um caminho
 
 1. Peça: "Vai para Meus favoritos". Resultado esperado: o Runner faz os passos de uma vez e diz em que tela parou. Se você já estava no meio do caminho, ele continua dali; se já estava lá, não toca em nada.
 
-O Runner confere cada passo. Se o app mudou e um botão não existe mais, ele para, conta onde parou e marca o caminho com **O app mudou**. Peça para ir até lá de novo e salvar com o mesmo nome.
+O Runner confere cada passo. Se o app mudou e um botão não existe mais, ele para, conta onde parou e marca o caminho como desatualizado. Peça para ir até lá de novo e salvar com o mesmo nome.
 
 ### Fechar um aviso sozinho
 
-1. Na aba **Telas conhecidas**, preencha **Texto do aviso** e **Botão que fecha** e clique em **Adicionar aviso**. Resultado esperado: o aviso entra na lista, desligado.
-2. Ligue **Fechar sozinho**. Resultado esperado: quando o agente estiver usando o app e o aviso aparecer, o Runner toca no botão e segue. A sessão registra "Fechou o aviso conhecido".
+1. Peça: "Quando aparecer Novidades da versão, fecha em Agora não". Resultado esperado: o agente guarda o aviso, ainda desligado, e pergunta se você quer ligá-lo.
+2. Responda que sim. Resultado esperado: quando o agente estiver usando o app e o aviso aparecer, o Runner toca no botão e segue. A sessão registra "Fechou o aviso conhecido".
 
 Quando é você que está tocando no app, o Runner não fecha nada.
 
@@ -47,7 +47,7 @@ Botões que gravam, apagam, compram ou aceitam algo, como **Salvar**, **Excluir*
 
 Bruno testa os favoritos da Loja todos os dias, e o app abre sempre com "Novidades da versão":
 
-- Adiciona o aviso com o texto `Novidades da versão` e o botão `Agora não`, e liga **Fechar sozinho**. Resultado esperado: o aviso fica ligado na lista.
+- Pede "Fecha sozinho o aviso Novidades da versão, no botão Agora não". Resultado esperado: o agente responde que o aviso está ligado.
 - Pede "Roda a Loja no Android e vai para Meus favoritos". Resultado esperado: o Runner fecha o aviso, toca em **Menu** e em **Favoritos** e responde:
 
 ```text
@@ -58,7 +58,7 @@ Os 2 passos deram certo.
 
 ### Apagar
 
-1. Clique na lixeira ao lado do caminho ou do aviso. Resultado esperado: ele sai da lista. Remover o projeto do Runner também tira tudo o que foi aprendido dele.
+1. Peça: "Apaga o caminho Meus favoritos" ou "Esquece o aviso Novidades da versão". Resultado esperado: o agente responde com a lista, já sem ele. Remover o projeto do Runner também tira tudo o que foi aprendido dele.
 
 ## Se der errado
 
@@ -68,11 +68,11 @@ A resposta diz o motivo. Os mais comuns: um passo digita um texto (salve só a p
 
 ### “A tela de agora não faz parte do caminho”
 
-O app está numa tela por onde o caminho não passa. Volte para a tela de onde ele sai, que aparece na lista, e peça de novo.
+O app está numa tela por onde o caminho não passa. Volte para a tela onde ele começa e peça de novo.
 
 ### O aviso não fecha
 
-Confira se **Fechar sozinho** está ligado e se o nome do botão é igual ao da tela. O aviso também fica aberto quando tem um botão que grava, apaga, compra ou aceita algo.
+Pergunte "Quais avisos a Loja tem?" e confira se ele está ligado e se o nome do botão é igual ao da tela. O aviso também fica aberto quando tem um botão que grava, apaga, compra ou aceita algo.
 
 ### Relacionados
 

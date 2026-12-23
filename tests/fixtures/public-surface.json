@@ -69,8 +69,6 @@
   "recording.append",
   "recording.check",
   "recording.save",
-  "screens.change",
-  "screens.known",
   "secrets.exportEnv",
   "secrets.importEnv",
   "secrets.reveal",
@@ -5355,8 +5353,6 @@
   "recording.append": 300000,
   "recording.check": 300000,
   "recording.save": 300000,
-  "screens.change": 300000,
-  "screens.known": 300000,
   "secrets.exportEnv": 300000,
   "secrets.importEnv": 300000,
   "secrets.reveal": 300000,
@@ -8057,7 +8053,7 @@
   },
   "project_screens": {
    "annotations": {
-    "title": "Telas conhecidas do projeto",
+    "title": "O que o agente lembra do app",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": true,

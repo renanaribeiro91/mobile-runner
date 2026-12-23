@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createProjectRepo } from './project-fixture.mjs';
 
-const sections = ['Visão geral', 'Configuração', 'Variáveis', 'Telas conhecidas'];
+const sections = ['Visão geral', 'Configuração', 'Variáveis'];
 
 test('cada projeto tem a sua página; o ambiente se escolhe dentro das seções; Ajustes não cita projeto', async () => {
   test.setTimeout(120_000);

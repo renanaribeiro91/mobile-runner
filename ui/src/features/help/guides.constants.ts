@@ -34,7 +34,7 @@ const allGroups: Group[] = [
     { file: 'claude.md', title: 'Usar com o Claude', page: 'agents' },
     { file: 'claude-ferramentas.md', title: 'O que pedir ao Claude', page: 'agents' },
     { file: 'claude-receitas.md', title: 'Receitas com o Claude', page: 'agents' },
-    { file: 'telas-conhecidas.md', title: 'Telas conhecidas', page: 'repos' },
+    { file: 'telas-conhecidas.md', title: 'O que o agente lembra do app', page: 'agents' },
     { file: 'copiloto.md', title: 'Habilidades do Copiloto', page: 'agents' },
   ] },
   { title: 'Problemas comuns', guides: [{ file: 'problemas.md', title: 'Resolver problemas', page: 'doctor' }] },

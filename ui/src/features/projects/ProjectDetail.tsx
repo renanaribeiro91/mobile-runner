@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { ArrowLeft, FileCog, KeyRound, LayoutDashboard, Play, Route, Trash2 } from 'lucide-react';
+import { ArrowLeft, FileCog, KeyRound, LayoutDashboard, Play, Trash2 } from 'lucide-react';
 import type { Installer } from '../install-tool';
 import { findCommit } from '../new-session/git-refs';
 import { RefPicker } from '../new-session/ref-picker';
@@ -8,7 +8,6 @@ import type { RequirementsFocus } from '../prerequisites';
 import { ProjectRequirements, type ConfigureTarget } from '../requirements/ProjectRequirements';
 import { Skeleton } from '../skeleton';
 import { declaredPlatforms, fromContract, variablesIn } from './contract-model';
-import { KnownScreens } from './KnownScreens';
 import { MoreMenu } from './more-menu';
 import { ProjectConfig } from './ProjectConfig';
 import { EnvironmentPicker, ProjectFacts } from './ProjectSections';
@@ -16,8 +15,8 @@ import { ProjectValues } from './ProjectValues';
 import type { Repository } from './repository.types';
 import { useProjectContract, useProjectVersion } from './use-project-version';
 
-type Section = 'overview' | 'config' | 'variables' | 'screens';
-const sections = [['overview', 'Visão geral', LayoutDashboard], ['config', 'Configuração', FileCog], ['variables', 'Variáveis', KeyRound], ['screens', 'Telas conhecidas', Route]] as const;
+type Section = 'overview' | 'config' | 'variables';
+const sections = [['overview', 'Visão geral', LayoutDashboard], ['config', 'Configuração', FileCog], ['variables', 'Variáveis', KeyRound]] as const;
 
 type Props = {
   selected: Repository; focus: RequirementsFocus | null; installer: Installer;
@@ -82,9 +81,6 @@ export function ProjectDetail({ selected, focus, installer, onBack, onRemove, on
       </Tabs.Content>
       <Tabs.Content value="variables" id="panel-variables" aria-labelledby="tab-variables">
         {variables()}
-      </Tabs.Content>
-      <Tabs.Content value="screens" id="panel-screens" aria-labelledby="tab-screens">
-        <KnownScreens key={id} repositoryId={id} onHowTo={() => onOpenGuide('telas-conhecidas.md')} />
       </Tabs.Content>
     </Tabs.Root>
   </>;

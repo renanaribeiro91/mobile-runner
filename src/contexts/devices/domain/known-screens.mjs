@@ -14,7 +14,7 @@ const personal = (/** @type {string} */ text) => PERSONAL.test(plainText(text));
 const sentence = (/** @type {string} */ reason) => ({ reason: `${reason[0].toUpperCase()}${reason.slice(1)}.` });
 const notSaved = (/** @type {string} */ reason) => new RunnerError('PATH_NOT_SAVED', sentence(reason));
 const notClosed = (/** @type {string} */ reason) => new RunnerError('NOTICE_REFUSED', sentence(reason));
-const full = (/** @type {string} */ reason) => new RunnerError('KNOWN_SCREENS_FULL', sentence(`${reason}. Apague um em Projetos, na aba Telas conhecidas, e tente de novo`));
+const full = (/** @type {string} */ reason) => new RunnerError('KNOWN_SCREENS_FULL', sentence(`${reason}. Peça ao agente para apagar um e tente de novo`));
 const same = (/** @type {string} */ one, /** @type {string} */ other) => plainText(one) === plainText(other);
 
 /** Every text a step would keep. @param {KnownStep} step @returns {string[]} */

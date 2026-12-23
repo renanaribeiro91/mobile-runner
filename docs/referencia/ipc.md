@@ -5,7 +5,7 @@ O renderer da janela se comunica com o processo Electron por `window.runner.invo
 | Área | Canais disponíveis |
 | --- | --- |
 | Ferramentas do computador | `doctor.run`, `doctor.install`, `prerequisites.catalog` |
-| Projetos e inspeção | `catalog.list`, `catalog.add`, `catalog.remove`, `contract.read`, `contract.save`, `projects.inspect`, `projects.draft`, `git.branches`, `screens.known`, `screens.change` |
+| Projetos e inspeção | `catalog.list`, `catalog.add`, `catalog.remove`, `contract.read`, `contract.save`, `projects.inspect`, `projects.draft`, `git.branches` |
 | Sessões | `session.plan`, `session.match`, `session.start`, `session.stop`, `session.remove`, `session.verify`, `session.rerun`, `session.relink`, `session.share`, `session.list`, `session.linkable`, `session.options` |
 | Logs | `logs.query`, `session.request`, `session.requestSave` |
 | Dados e opções | `secrets.set`, `secrets.status`, `secrets.importEnv`, `secrets.exportEnv`, `secrets.reveal`, `settings.get`, `settings.set`, `cache.prune`, `cache.estimate`, `files.pick`, `files.reveal`, `process.stopPortOwner` |
@@ -67,8 +67,6 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `catalog.remove` | `id`. |
 | `contract.read` | `repositoryId`; e `sourceMode` (local ou ref), `ref` e `platformsOnly`. |
 | `contract.save` | `repositoryId`, `sourceMode`, `contract` (objeto); e `ref`. Com `sourceMode` ref, `ref` é obrigatório. |
-| `screens.known` | `repositoryId`. |
-| `screens.change` | `repositoryId`, `op`; e `id`, `name`, `see`, `tap`, conforme `op`. |
 | `session.plan` | `repositoryId`, `stage`, `platform` (web, android ou ios), `variant`; e `sourceMode`, `ref`, `branchSide` (local ou remote), `device`, `androidUser` (work, personal ou número) e `links` (de 1 a 16 itens, cada um com `repositoryId`, `sourceMode` e `ref` quando ref). |
 | `session.match` | O mesmo objeto de `session.plan`. |
 | `session.start` | `intent` (o mesmo objeto de `session.plan`) e `planDigest`. |
@@ -143,8 +141,6 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | --- | --- | --- |
 | `contract.read` | `{ repositoryId, sourceMode?: "local" \| "ref", ref? }`: a versão, como em `session.options`. | `{ repositoryId, file, version: { mode, ref?, branch, sha }, folderBranch, editable, present, contract, invalid?, scripts, availability?, draft? }`. `contract` é o arquivo lido (ou `null`). `invalid` traz `{ field, line, problem, fix, message }` quando o arquivo não passa no parser. `scripts` são os nomes dos scripts do package.json da versão. `availability[variante][ambiente][plataforma]` é `{ available, reason? }`. `editable` é verdadeiro só quando a versão é a branch em que a pasta está. `draft` (`{ contract, notes, file }`) vem quando não há arquivo e a versão é editável. |
 | `contract.save` | `{ repositoryId, sourceMode: "local" \| "ref", ref?, contract }`: o objeto do contrato. | `{ saved: true, file, branch, missingScripts }`. Grava `.mobile-runner.json` na pasta do projeto, formatado e de uma vez, validado pelo mesmo parser do plano; só quando a versão é a branch da pasta (`PROJECT_CONTRACT_NOT_EDITABLE` nos outros casos). Nada mais é tocado. |
-| `screens.known` | `{ repositoryId }` | `{ paths: [{ name, steps, from?, savedAt, changed? }], notices: [{ id, see, tap, on }] }`: o que o Runner conhece das telas do projeto. |
-| `screens.change` | `{ repositoryId, op, id?, name?, see?, tap? }`: `notice_add` (`see`, `tap`; nasce desligado), `notice_on`, `notice_off` e `notice_remove` (`id`), `path_remove` (`name`). | O mesmo de `screens.known`, já com a mudança. O que grava, apaga, compra ou aceita algo é recusado com `NOTICE_REFUSED`. O evento “screens.changed” `{ repositoryId }` avisa as telas abertas. |
 
 `session.options` também devolve `contract` (`names`, `availability`, `provides`, `requires`) quando a versão tem o arquivo, e `session.linkable` lista só as sessões que o `requires` do app aceita, com `label` (o nome) e `input` (a variável), a branch e as alterações da pasta de cada projeto (`current`) e as sessões vivas dele com a versão de cada uma (`running`). `links` leva `{ repositoryId, sourceMode: 'local' | 'ref', ref? }`: a pasta do projeto ou uma branch ou tag dele.
 

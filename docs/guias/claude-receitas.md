@@ -138,5 +138,5 @@ Peça "lê a tela e me diz onde está". Depois diga o nome do botão ou da tela 
 ### Relacionados
 
 - [O que pedir ao Claude](claude-ferramentas.md)
-- [Telas conhecidas](telas-conhecidas.md)
+- [O que o agente lembra do app](telas-conhecidas.md)
 - [Habilidades do Copiloto](copiloto.md)
