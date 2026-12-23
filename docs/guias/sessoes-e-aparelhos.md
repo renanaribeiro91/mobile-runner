@@ -44,6 +44,8 @@ A lista se atualiza sozinha. **Tentar de novo** aparece se a leitura falhar.
 
 ### Usar o cabeçalho e as abas
 
+Para só mostrar um celular, sem rodar projeto, não abra sessão: use **Espelhamento** ([Espelhar celulares](espelhamento.md)).
+
 1. Clique em **Abrir** para abrir o app web numa janela do Runner. Resultado esperado: o app carrega, e o console e as requisições dele entram nos logs ([Executar no navegador](navegador.md)).
 2. Abra **Mais ações** e clique em **Copiar endereço**. Resultado esperado: aparece “Endereço copiado.” e o endereço do app vai para a área de transferência.
 3. Use **Capturar** e **Gravar**: nos ícones da barra abaixo da tela do aparelho, quando a sessão tiver aparelho, ou na barra de endereço, na sessão de navegador. Resultado esperado: o aviso **Salvo em** com a pasta e **Mostrar na pasta**. Com **Salvar passo a passo com o vídeo** ligado, sai também um arquivo com cada toque, o minuto, as chamadas e os erros. No navegador, o vídeo é da janela da sessão, mesmo atrás de outras janelas. Veja também [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md).

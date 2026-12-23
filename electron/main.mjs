@@ -191,6 +191,7 @@ app.whenReady().then(async () => {
       toRenderer(message);
       // The new app is in place: restart into it once the window has shown the new version.
       if (message.event === 'update.progress' && message.payload?.step === 'applied') setTimeout(() => { quitConfirmed = true; app.relaunch(); app.quit(); }, 1500);
+      if (message.event === 'device.screen' && message.payload?.kind === 'end' && message.payload.deviceId) displayLock.note({ id: message.payload.deviceId, state: 'STOPPED' });
       const live = message.event === 'session.changed' ? message.payload : null;
       if (live) wakeLock.note(live);
       if (live && !['RUNNING', 'APP_READY'].includes(live.state)) { revokeShare(live.id); closeSessionBrowser(live.id); }
@@ -266,7 +267,7 @@ app.whenReady().then(async () => {
       const timer = setTimeout(() => { pending.delete(id); recordIpcFailure(channel, startedAt, 'CORE_TIMEOUT'); reject(ipcError('CORE_TIMEOUT')); }, timeouts[channel] ?? 30000);
       pending.set(id, { resolve, reject, timer, channel, startedAt });
       try { core.postMessage({ id, channel, payload }); } catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
-    }).then(async result => {
+    }).finally(() => { if (channel === 'recording.save' && ['mp4', 'webm'].includes(payload.extension) && window && !window.isDestroyed()) window.webContents.setBackgroundThrottling(true); }).then(async result => {
       if (channel === 'session.share') {
         const expiresAt = Date.parse(result.expiresAt);
         if (shareVersions.get(payload.sessionId) === shareVersion && result.enabled && typeof result.url === 'string' && Number.isFinite(expiresAt) && expiresAt > Date.now()) activeShares.set(payload.sessionId, { url: result.url, expiresAt });
@@ -274,7 +275,6 @@ app.whenReady().then(async () => {
       // The core resolves the artifact path inside dataDir; only the main process may open Finder.
       // While it records, the window keeps painting even covered or minimized: a video never freezes on the last picture.
       if (channel === 'recording.check' || (channel === 'recording.append' && ['mp4', 'webm'].includes(payload.extension))) window?.webContents.setBackgroundThrottling(false);
-      if (channel === 'recording.save' && ['mp4', 'webm'].includes(payload.extension)) window?.webContents.setBackgroundThrottling(true);
       if (channel === 'device.stream' && payload.deviceId) displayLock.note({ id: payload.deviceId, state: result.streaming ? 'RUNNING' : 'STOPPED' });
       if (channel === 'files.reveal') { shell.showItemInFolder(result.path); return { revealed: true }; }
       if (channel === 'artifact.reveal') { shell.showItemInFolder(result.file); return { revealed: true }; }

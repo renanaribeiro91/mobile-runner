@@ -73,9 +73,10 @@ export const INTENTS = [
   { tool: 'devices_list', when: [/\b(aparelhos|dispositivos|devices|celulares|emuladores|simuladores)\b/, /\b(lista|quais|mostra|tem|conectados|disponiveis|list|show|which|connected)\b/], weight: 3 },
   { tool: 'device_view', when: [/\b(ve|ver|veja|mostra|mostrar|show|see)\b/, /\b(tela|screen)\b/, /\b(aparelho|emulador|simulador|celular|device)\b/], weight: 5 },
   { tool: 'phone_mirror', when: [/\b(espelha|espelhe|espelhar|espelhamento|espelhados?|mirror|mirroring)\b/], weight: 8,
-    hears: said => ({ action: /\b(quais|lista|listar|list|which)\b/.test(said) ? 'list' : /\b(tira|tirar|remove|remover|fecha|fechar|encerra|encerrar|hide)\b/.test(said) ? 'hide'
-      : /\b(grava|gravar|gravacao|record|recording)\b/.test(said) ? /\b(para|parar|pare|termina|stop)\b/.test(said) ? 'record_stop' : 'record_start'
-      : /\b(captura|capturar|print|foto|capture)\b/.test(said) ? 'capture' : 'show', ...(/\biphone\b/.test(said) ? { device: 'iphone' } : /\bandroid\b/.test(said) ? { device: 'android' } : {}) }) },
+    hears: said => ({ action: /\b(quais|lista|listar|list|which)\b/.test(said) ? 'list'
+      : /\b(grava|grave|gravar|gravacao|record|recording)\b/.test(said) ? /\b(parar|pare|termina|terminar|termine|encerra|encerrar|encerre|finaliza|finalizar|stop)\b|\bpara (a |de |o )?(grava|record)|^para\b/.test(said) ? 'record_stop' : 'record_start'
+      : /\b(captura|capturar|capture|print|foto)\b/.test(said) ? 'capture'
+      : /\b(tira|tirar|tire|remove|remover|remova|fecha|fechar|feche|encerra|encerrar|encerre|parar|pare|stop|hide)\b|^para\b|\bpara de espelh/.test(said) ? 'hide' : 'show', ...(/\biphone\b/.test(said) ? { device: 'iphone' } : /\bandroid\b/.test(said) ? { device: 'android' } : {}) }) },
   { tool: 'devices_boot', when: [/\b(liga|ligar|boot|sobe|inicia|start)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_create', when: [/\b(cria|criar|create|novo|nova)\b/, VIRTUAL], weight: 4 },
   { tool: 'devices_delete', when: [MAKE, VIRTUAL], weight: 4 },

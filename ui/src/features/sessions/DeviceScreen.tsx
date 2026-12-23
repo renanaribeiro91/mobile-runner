@@ -46,23 +46,27 @@ const PREPARING_TOUCH = 'Preparando o toque…';
 const NO_TOUCH = 'No iPhone, o toque por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão — ou use a janela do Simulador.';
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: { fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void; /** While true the pointer picks an element of the app's page instead of touching the device. */ picking?: boolean; onPickEnd?: () => void }) {
   // Held on while it records, and while the agent waits for the picture to record it.
-  const [keep, setKeep] = useState(false);
-  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
+  const [recorded, setRecorded] = useState(false);
+  const [held, setHeld] = useState(0);
+  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, offText, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep: recorded || held > 0 });
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
   const [notice, setNotice] = useState('');
   const [saved, setSaved] = useSaved();
   useEffect(() => { if (!notice || notice.endsWith('…')) return; const timer = setTimeout(() => setNotice(''), 8000); return () => clearTimeout(timer); }, [notice]);
   const { recording, elapsed, toggle: toggleRecording, begin, finish } = useRecorder({ sessionId, name: `${fileName}-gravacao`, source: () => canvas.current?.captureStream(30) ?? null, setNotice, setSaved });
-  useEffect(() => setKeep(Boolean(recording)), [recording]);
+  useEffect(() => setRecorded(Boolean(recording)), [recording]);
   const live = useRef(false);
   live.current = status === 'live';
   useWindowTask(`session.record:${sessionId}`, async payload => {
     if (payload.action === 'stop') return finish();
-    setKeep(true);
-    for (const end = Date.now() + LIVE_WAIT_MS; !live.current; await new Promise(resolve => setTimeout(resolve, 200))) if (Date.now() > end) { setKeep(false); throw failure('SCREEN_STREAM_FAILED'); }
-    await begin(payload.steps === true).catch(error => { setKeep(false); throw error; });
-    return { recording: true };
+    setHeld(count => count + 1);
+    try {
+      for (const end = Date.now() + LIVE_WAIT_MS; !live.current; await new Promise(resolve => setTimeout(resolve, 200))) if (Date.now() > end) throw failure('SCREEN_STREAM_FAILED');
+      await begin(payload.steps === true);
+      setRecorded(true);
+      return { recording: true };
+    } finally { setHeld(count => count - 1); }
   });
   const capture = () => {
     setNotice('');

@@ -156,6 +156,37 @@ test('iPhone físico: a janela que não começou a gravar não deixa a gravaçã
   await evidence.stopAll();
 });
 
+test('dois pedidos juntos abrem uma gravação só, no aparelho e pela janela', async () => {
+  let release;
+  const slow = new Promise(resolve => { release = resolve; });
+  const android = make({ startRecording: async () => { await slow; return { stop: async () => ['x'] }; } }).evidence;
+  const first = android.recordStart(sessionId);
+  assert.equal(android.recordingNow(sessionId), true);
+  await assert.rejects(android.recordStart(sessionId), { code: 'RECORDING_ALREADY_RUNNING' });
+  release();
+  assert.deepEqual(await first, { recording: true });
+  let asked = 0;
+  const phone = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), windowRecord: async () => { asked += 1; } }).evidence;
+  const results = await Promise.allSettled([phone.recordStart(sessionId), phone.recordStart(sessionId)]);
+  assert.deepEqual([results.map(item => item.status), asked], [['fulfilled', 'rejected'], 1]);
+  assert.equal(phone.recordingNow(sessionId), false, 'quem grava é a janela');
+});
+
+test('o vídeo que o agente pediu e a pessoa parou é entregue ao agente, e a próxima gravação começa', async () => {
+  const id = '42345678-1234-1234-1234-123456789abc', file = path.join(root, 'parado.mp4'), asked = [];
+  await writeFile(file, 'mp4');
+  const { evidence } = make({ live: () => ({ state: 'RUNNING', platform: 'ios', device: { id: 'iphone:ABC' } }), windowRecord: async (_id, action) => { asked.push(action); } });
+  await evidence.recordStart(id);
+  await evidence.keep(id, [file]);
+  assert.deepEqual(await evidence.recordStop(id), { file, files: [file] });
+  await evidence.recordStart(id);
+  await evidence.keep(id, [file]).catch(() => {});
+  assert.deepEqual(await evidence.recordStart(id), { recording: true });
+  evidence.windowEnded(id);
+  await assert.rejects(evidence.recordStop(id), { code: 'RECORDING_NOT_RUNNING' });
+  assert.deepEqual(asked, ['start', 'start', 'start'], 'a janela não é chamada para parar o que já parou');
+});
+
 test('o que a janela salvou (Capturar e Gravar) entra na pasta de evidências da sessão', async () => {
   const id = '32345678-1234-1234-1234-123456789abc', saved = path.join(root, 'recordings');
   await mkdir(saved, { recursive: true });

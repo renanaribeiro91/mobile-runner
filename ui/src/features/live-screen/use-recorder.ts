@@ -10,34 +10,48 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
   const owner = sessionId ? { sessionId } : {};
   const [recording, setRecording] = useState<{ recorder: MediaRecorder; started: number } | null>(null);
   const [elapsed, setElapsed] = useState(0);
-  const checking = useRef(false);
+  /** From the first request until the file is saved: as of now, not as of the last render, so two requests never open two recorders. */
+  const busy = useRef(false);
+  const running = useRef<MediaRecorder | null>(null);
+  const gone = useRef(false);
   useEffect(() => {
     if (!recording) return;
     const timer = setInterval(() => { if (!document.hidden) setElapsed(Math.floor((Date.now() - recording.started) / 1000)); }, 500);
     return () => clearInterval(timer);
   }, [recording]);
-  useEffect(() => () => { if (recording?.recorder.state === 'recording') recording.recorder.stop(); }, [recording]);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; if (running.current?.state === 'recording') running.current.stop(); }; }, []);
   const saving = useRef<Promise<Saved> | null>(null);
   /** Starts and answers once it is recording; the agent asks for it the same way the button does. */
   async function begin(steps = stepsWanted()) {
-    if (recording) throw failed('RECORDING_ALREADY_RUNNING');
-    const stream = source(); const mimeType = recorderType();
-    if (!stream || !mimeType) throw failed('CORE_FAILURE');
-    await window.runner.invoke('recording.check', { ...owner, ...(sessionId ? { steps } : {}) });
-    start(stream, mimeType);
+    if (busy.current) throw failed('RECORDING_ALREADY_RUNNING');
+    busy.current = true;
+    let stream: MediaStream | null = null, checked = false;
+    try {
+      const mimeType = recorderType();
+      if (!mimeType) throw failed('CORE_FAILURE');
+      await window.runner.invoke('recording.check', { ...owner, ...(sessionId ? { steps } : {}) });
+      checked = true;
+      stream = gone.current ? null : source();
+      if (!stream) throw failed('CORE_FAILURE');
+      start(stream, mimeType);
+    } catch (error) {
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      busy.current = false;
+      // Saving nothing tells the core this recording is over.
+      if (checked) void window.runner.invoke('recording.save', { ...owner, id: crypto.randomUUID(), extension: 'mp4', name }).catch(() => {});
+      throw error;
+    }
   }
   /** Stops and answers with the file. */
   async function finish() {
-    const done = saving.current;
-    if (!recording || !done) throw failed('RECORDING_NOT_RUNNING');
-    if (recording.recorder.state === 'recording') recording.recorder.stop();
+    const done = saving.current, recorder = running.current;
+    if (!recorder || !done) throw failed('RECORDING_NOT_RUNNING');
+    if (recorder.state === 'recording') recorder.stop();
     return done;
   }
   function toggle() {
-    if (recording) { void finish().catch(() => {}); return; }
-    if (checking.current) return;
-    checking.current = true;
-    void begin().catch(error => setNotice(explain(error))).finally(() => { checking.current = false; });
+    if (running.current) { void finish().catch(() => {}); return; }
+    if (!busy.current) void begin().catch(error => setNotice(explain(error)));
   }
   function start(stream: MediaStream, mimeType: string) {
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
@@ -58,13 +72,16 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
         clearInterval(keep);
         for (const item of stream.getTracks()) item.stop();
         setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
-        void written.then(() => { if (failure) throw failure; return window.runner.invoke('recording.save', { ...owner, id, extension, name }); })
-          .then(result => { setNotice(''); setSaved(result as Saved); resolve(result as Saved); }, error => { setNotice(explain(error)); reject(error); });
+        // What was written before a failure is still a video: it is saved, and the failure is told.
+        void written.then(() => window.runner.invoke('recording.save', { ...owner, id, extension, name }))
+          .then(result => { setNotice(failure ? explain(failure) : ''); setSaved(result as Saved); if (failure) reject(failure); else resolve(result as Saved); }, error => { setNotice(explain(failure ?? error)); reject(failure ?? error); })
+          .finally(() => { running.current = null; busy.current = false; });
       };
     });
     // The button shows the failure in the notice; only the agent waits for the answer.
     saving.current.catch(() => {});
     recorder.start(1000);
+    running.current = recorder;
     setNotice(''); setRecording({ recorder, started: Date.now() });
   }
   return { recording, elapsed, toggle, begin, finish };

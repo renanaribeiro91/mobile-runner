@@ -27,7 +27,9 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
   const shown = new Map();
   /** What the last look found: showing a phone the person has just seen in the list does not look again. @type {Phone[]} */
   let seen = [];
-  const look = async () => { seen = await list(); return seen; };
+  /** Every phone that was ready once: one that is away when its page comes back is waited for. @type {Map<string, Phone>} */
+  const known = new Map();
+  const look = async () => { seen = await list(); for (const phone of seen) if (phone.ready) known.set(phone.id, phone); return seen; };
 
   /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
   async function open(entry, emit) {
@@ -62,9 +64,20 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
 
   const pause = (/** @type {Shown} */ entry, /** @type {number} */ ms) => Promise.race([wait(ms), new Promise(resolve => { entry.wake = () => resolve(undefined); })]);
 
-  /** @param {Shown} entry */
-  async function keep(entry) {
+  /** Waits for a phone that dropped to be there again, saying what it lacks meanwhile. @param {Shown} entry */
+  async function comeBack(entry) {
+    for (let looks = 0; !entry.stopped; looks++) {
+      const found = (await look().catch(() => /** @type {Phone[]} */ ([]))).find(phone => phone.id === entry.phone.id);
+      if (found?.ready) { entry.phone = found; return; }
+      post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
+      await pause(entry, RETRY_MS[Math.min(looks, RETRY_MS.length - 1)]);
+    }
+  }
+
+  /** @param {Shown} entry @param {boolean} away */
+  async function keep(entry, away) {
     let failures = 0;
+    if (away) await comeBack(entry);
     while (!entry.stopped) {
       const ending = await show(entry);
       if (entry.stopped) return;
@@ -77,12 +90,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       }
       post(entry.phone.id, { kind: 'lost' });
       await pause(entry, RETRY_MS[failures]);
-      for (let looks = 0; !entry.stopped; looks++) {
-        const found = (await look().catch(() => /** @type {Phone[]} */ ([]))).find(phone => phone.id === entry.phone.id);
-        if (found?.ready) { entry.phone = found; break; }
-        post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
-        await pause(entry, RETRY_MS[Math.min(looks, RETRY_MS.length - 1)]);
-      }
+      await comeBack(entry);
     }
   }
 
@@ -107,6 +115,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       const known = action === 'hide' ? [...new Map([...phones, ...[...shown.values()].map(entry => entry.phone)].map(phone => [phone.id, phone])).values()] : phones;
       const meant = phonesMeant(known, device);
       const usable = action === 'hide' ? meant : meant.filter(phone => phone.ready);
+      if (!usable.length && action === 'hide') throw new RunnerError('MIRROR_EMPTY');
       if (!usable.length) throw new RunnerError('MIRROR_PHONE_NOT_READY', { reason: phones.length ? `Celulares encontrados: ${naming(phones)}.` : 'Nenhum celular encontrado: ligue pelo cabo ou use um já autorizado na mesma rede Wi-Fi.' });
       if (action === 'show' && usable.length > MAX_MIRRORED) throw new RunnerError('MIRROR_CHOICE_NEEDED', { reason: `Diga qual espelhar (até ${MAX_MIRRORED}): ${naming(usable)}.` });
       let answer;
@@ -121,7 +130,8 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     },
     /** @param {string} id */
     async start(id) {
-      const phone = seen.find(item => item.id === id && item.ready) ?? (await look()).find(item => item.id === id);
+      const there = seen.find(item => item.id === id && item.ready) ?? (await look()).find(item => item.id === id);
+      const phone = there?.ready ? there : known.get(id) ?? there;
       if (!phone) throw new RunnerError('DEVICE_UNREACHABLE');
       if (!phone.ready) throw new RunnerError('VIEW_UNAVAILABLE', { reason: phone.missing });
       const before = shown.get(id);
@@ -130,7 +140,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       /** @type {Shown} */
       const entry = { phone, stopped: false };
       shown.set(id, entry);
-      void keep(entry);
+      void keep(entry, !there?.ready);
     },
     /** @param {string} id */
     stop(id) { const entry = shown.get(id); if (entry) release(entry); },

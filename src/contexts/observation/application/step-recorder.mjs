@@ -47,7 +47,8 @@ export function createStepRecorder({ read, logs, readBody, projectName, watchPho
     if (!entry) return undefined;
     end(sessionId);
     await new Promise(resolve => setTimeout(resolve, settleMs));
-    drop(sessionId);
+    // A new recording may have started meanwhile: only this one ends here.
+    if (active.get(sessionId) === entry) drop(sessionId);
     const { from, to = now(), steps } = entry;
     const { root, state } = await read(sessionId);
     const events = await logs({ sessionId, since: new Date(from).toISOString(), until: new Date(to).toISOString() }).catch(() => []);
@@ -64,5 +65,5 @@ export function createStepRecorder({ read, logs, readBody, projectName, watchPho
     return file;
   }
 
-  return { start, note, end, save, drop };
+  return { start, note, end, save, drop, active: (/** @type {string} */ sessionId) => active.has(sessionId) };
 }

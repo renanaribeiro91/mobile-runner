@@ -98,6 +98,8 @@ const webBridge = createWebCommandBridge(process.parentPort);
 const lanBridge = createLanBridge(process.parentPort);
 const installations = new Map();
 const recordingFiles = new Map();
+/** The sessions whose video the window is recording with the step by step. */
+const windowSteps = new Set();
 /** "projeto-branch-captura-2026-12-12_14-30-05.png": what it is, then when; a second one in the same second gets a number. */
 async function newRecordingFile({ sessionId, name, extension }) {
   const now = new Date(), two = value => String(value).padStart(2, '0');
@@ -340,7 +342,7 @@ const tunnels = new Set();
 const agentInUse = device => phoneMirror.has(device) || coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
   && (engaged.has(session.id) || tunnels.has(session.id) || session.state === 'READY' || session.state === 'STARTING'));
 const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
-const physicalWda = (sessionId, device) => { phoneMirror.handOver(device); return remember(sessionId, physicalAgent(device, { onNotice: controlNotices(sessionId), peers: () => coordinator.peersOf(sessionId) })); };
+const physicalWda = (sessionId, device) => { phoneMirror.handOver(device); return remember(sessionId, device, physicalAgent(device, { onNotice: controlNotices(sessionId), peers: () => coordinator.peersOf(sessionId) })); };
 /** The Runner's agent on a real iPhone: a session drives it, the mirror only looks through it. */
 const physicalAgent = (device, { onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, inUse: () => agentInUse(device), onNotice, device: async () => {
     const hardware = await physicalHardware(device);
@@ -359,18 +361,18 @@ const physicalAgent = (device, { onNotice = () => {}, peers = () => [] } = {}) =
   }, terminateOnDevice: bundleId => terminateApp('ios', device, bundleId), onAutomation: (hardwareUdid, outcome) => { void recordAutomation(dataDir, hardwareUdid, outcome, Date.now(), () => process.parentPort.postMessage({ event: 'device.evidence', payload: {} })).catch(() => {}); } });
 // The iPhone's agent of each session, whoever created it (the control or the app's route): the route's relay lives in it.
 const sessionWda = new Map();
-const remember = (sessionId, wda) => { sessionWda.set(sessionId, wda); return wda; };
+const remember = (sessionId, device, wda) => { sessionWda.set(sessionId, { device, wda }); return wda; };
 /**
  * The route of a physical iPhone's app to this Mac through the relay in the session's agent (ios-reverse.mjs). The agent starts for the route even with the
  * control switch off: touch and typing stay refused by the core (IOS_CONTROL_OFF), only the tunnel uses it. Fails with why the agent could not run.
  */
 async function openIosReverse(sessionId, device, { onState = () => {} } = {}) {
   if (!sessionWda.has(sessionId)) warmControl(sessionId, 'ios', device);
-  const { open } = await sessionWda.get(sessionId).relay();
+  const { open } = await sessionWda.get(sessionId).wda.relay();
   tunnels.add(sessionId);
   // The control may replace the agent later (switch on, retry): the secret is always that of the session's agent now. A tunnel that falls asks for the agent
   // again (a no-op while it runs), so an agent that ended is opened anew and the tunnel comes back by itself.
-  return createIosReverse({ open, token: () => sessionWda.get(sessionId)?.relayToken() ?? '',
+  return createIosReverse({ open, token: () => sessionWda.get(sessionId)?.wda.relayToken() ?? '',
     onState: state => { if (state === 'down' && isLive(sessionId)) warmControl(sessionId, 'ios', device); onState(state); } });
 }
 function physicalIosAdapters(sessionId, device, appId) {
@@ -465,11 +467,16 @@ async function mirroringShot(app, purpose, otherWay) {
 let mirroringApp;
 const phoneMirror = createPhoneMirror({
   list: async () => {
-    const [android, ios] = await Promise.all([connectedPhones('android'), connectedPhones('ios')]);
+    // One platform whose tool fails never hides the phones of the other.
+    const looks = await Promise.allSettled([connectedPhones('android'), connectedPhones('ios')]);
+    const failed = looks.filter(look => look.status === 'rejected');
+    if (failed.length === looks.length) throw failed[0].reason;
+    const [android, ios] = looks.map(look => look.status === 'fulfilled' ? look.value : []);
     return mirroredPhones({ android, ios, signed: !ios.length || (await signingTeams().catch(() => [])).length > 0 });
   },
   androidStream: (id, emit) => startScreenStream('android', id, emit),
-  sessionAgent: id => { const live = coordinator.states().find(session => session.platform === 'ios' && session.device?.id === id && sessionWda.has(session.id)); const agent = live && sessionWda.get(live.id); return agent?.ended() ? undefined : agent; },
+  // Found by the phone the agent was made for: a session still opening has the agent long before its state says which device it uses.
+  sessionAgent: id => [...sessionWda.values()].find(({ device, wda }) => device === id && !wda.ended())?.wda,
   createAgent: id => physicalAgent(id),
   agentStream: startMjpegStream,
   mirroringStream: emit => startStillScreen({ emit, interactive: false,
@@ -900,17 +907,19 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'recording.check' || channel === 'recording.append' || channel === 'recording.save') {
       const directory = await ownedPath(dataDir, 'recordings');
       await mkdir(directory, { recursive: true, mode: 0o700 });
-      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' });
-        const written = payload.sessionId && ['mp4', 'webm'].includes(payload.extension) ? await stepRecorder.save(payload.sessionId, result.file).catch(() => undefined) : undefined;
+      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); const video = ['mp4', 'webm'].includes(payload.extension), withSteps = video && windowSteps.delete(payload.sessionId);
+        if (!result.file) { if (withSteps) stepRecorder.drop(payload.sessionId); if (video && payload.sessionId) evidence.windowEnded(payload.sessionId); throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' }); }
+        if (withSteps) stepRecorder.end(payload.sessionId);
+        const written = withSteps ? await stepRecorder.save(payload.sessionId, result.file).catch(() => undefined) : undefined;
         if (written) result = { ...result, steps: written };
         // The file is already saved: failing to join the evidence never costs it.
-        if (payload.sessionId && ['mp4', 'webm', 'png'].includes(payload.extension)) await evidence.keep(payload.sessionId, [result.file, ...(written ? [written] : [])]).catch(() => {}); }
+        if (payload.sessionId && ['mp4', 'webm', 'png'].includes(payload.extension)) await evidence.keep(payload.sessionId, [result.file, ...(written ? [written] : [])]).catch(() => void noticeInSession(payload.sessionId, 'EVIDENCE_COPY_FAILED', `O arquivo ${path.basename(result.file)} está salvo na pasta de gravações, mas não entrou na evidência desta sessão. Anexe-o à parte.`)); }
       else {
         // A video never takes the disk below what builds and the system need; a screenshot or a log file only has to fit.
         const video = channel === 'recording.check' || ['mp4', 'webm'].includes(payload.extension);
         const noRoom = saveRoomError({ free: await freeBytesOf(directory), bytes: payload.bytes?.byteLength ?? 0, video });
         if (noRoom) throw Object.assign(new Error(), { code: noRoom });
-        if (channel === 'recording.check') { if (payload.sessionId) { if (payload.steps) await stepRecorder.start(payload.sessionId).catch(() => {}); else stepRecorder.drop(payload.sessionId); } result = { ok: true }; }
+        if (channel === 'recording.check') { if (payload.sessionId) { if (evidence.recordingNow(payload.sessionId)) throw Object.assign(new Error(), { code: 'RECORDING_ALREADY_RUNNING' }); windowSteps.delete(payload.sessionId); if (payload.steps) { windowSteps.add(payload.sessionId); await stepRecorder.start(payload.sessionId).catch(() => {}); } else stepRecorder.drop(payload.sessionId); } result = { ok: true }; }
         else {
           if (!recordingFiles.has(payload.id)) recordingFiles.set(payload.id, await newRecordingFile(payload));
           await appendFile(recordingFiles.get(payload.id), payload.bytes, { mode: 0o600 });

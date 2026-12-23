@@ -522,3 +522,9 @@ test('pedidos informais de estado, tempo, id e apk vão para a ferramenta certa,
   assert.deepEqual(hear('session_logs', 'quanto tempo levou').fields, { search: 'levou', channel: ['runner'] });
   assert.deepEqual(hear('session_logs', 'mostra os erros').fields, {});
 });
+
+test('no espelhamento, capturar e gravar nunca viram tirar o celular da tela', () => {
+  for (const [said, action] of [['espelha o iphone', 'show'], ['tira um print do espelhamento', 'capture'], ['encerra a gravação do espelhamento', 'record_stop'], ['para de gravar o espelhamento', 'record_stop'],
+    ['para a gravação do espelhamento', 'record_stop'], ['grava o espelhamento para o ticket', 'record_start'], ['começa a gravar o espelhamento', 'record_start'], ['tira o android do espelhamento', 'hide'],
+    ['para o espelhamento', 'hide'], ['fecha o espelhamento', 'hide'], ['espelha o android para a reunião', 'show'], ['quais celulares dá para espelhar', 'list']]) assert.equal(hear('phone_mirror', said).fields.action, action, said);
+});

@@ -71,3 +71,23 @@ test('o registro do Android diz para onde a pessoa foi e a resposta à permissã
   assert.equal(appEvent(line('am_crash', '4321,0,com.outro,0,x'), 'br.loja'), null);
   assert.deepEqual([...answersOf('      android.permission.CAMERA: granted=true, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED]\n')], [['CAMERA', 'true true']]);
 });
+
+test('o teclado mostrado na tela vira um passo só, sem os números, e a resposta de erro sai sem dados da pessoa', () => {
+  const { entries } = build([step(1000, 'keys'), step(1300, 'keys'), step(1600, 'keys'), step(3000, 'tap', { name: 'Confirmar' })], [http(3400, 'POST 422 /login · 80 ms')],
+    { bodies: { id3400: '{"erro":"CPF inválido","cpf":"123","accessToken":"abc.def","contato":{"email":"a@b.com"},"code":"E42"}' } });
+  assert.deepEqual(entries.map(entry => entry.title), ['Digitou em um teclado mostrado na tela', 'Tocou em “Confirmar”']);
+  assert.equal(entries[1].notes[1], 'Resposta: {"erro":"CPF inválido","cpf":"•••","accessToken":"•••","contato":{"email":"•••"},"code":"E42"}');
+});
+
+test('uma gravação nova que começa enquanto a anterior é salva não é apagada', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'mr-steps-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const recorder = createStepRecorder({ read: async () => ({ root, state: { platform: 'web' } }), projectName: async () => '', settleMs: 30, logs: async () => [], readBody: async () => null });
+  await recorder.start('s');
+  const first = recorder.save('s', path.join(root, 'um.mp4'));
+  await recorder.start('s');
+  assert.equal(await first, path.join(root, 'um.md'));
+  assert.equal(recorder.active('s'), true);
+  recorder.drop('s');
+  assert.equal(recorder.active('s'), false);
+});

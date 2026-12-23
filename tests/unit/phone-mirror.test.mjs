@@ -160,3 +160,22 @@ test('a janela responde o pedido certo, a falha chega com o código e o silênci
   await assert.rejects(tasks.ask('mirror'), code('WINDOW_NOT_ANSWERING'));
   tasks.done({ id: 'desconhecido', ok: true });
 });
+
+test('voltar à página com o celular fora espera por ele, em vez de parar', async () => {
+  const { subject, state, streams, kinds } = mirror();
+  await subject.start('a');
+  await until(() => streams.length === 1);
+  subject.stop('a');
+  state.phones = [];
+  await subject.phones();
+  await subject.start('a');
+  await until(() => kinds('a').includes('lost'));
+  state.phones = [android('a')];
+  await until(() => streams.length === 2);
+  assert.ok(!kinds('a').includes('end'));
+  subject.stopAll();
+});
+
+test('tirar um celular quando não há nenhum diz isso, e não que falta preparar', async () => {
+  await assert.rejects(mirror({ phones: [] }).subject.control({ action: 'hide' }), code('MIRROR_EMPTY'));
+});

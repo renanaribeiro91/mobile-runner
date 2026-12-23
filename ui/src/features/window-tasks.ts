@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { errorOf } from '../runner-error';
+import { errorOf, failure } from '../runner-error';
 
 type Payload = Record<string, unknown>;
 type Task = { id: string; task: string; payload: Payload };
 type Handler = (payload: Payload) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
 let waiting: Task[] = [];
+/** The core gives up at 45 s: a task no screen took by then is never run later, when nobody expects it. */
+const WAIT_MS = 40000;
 
 const keyOf = ({ task, payload }: Task) => typeof payload.sessionId === 'string' ? `${task}:${payload.sessionId}` : task;
 async function run(item: Task, handler: Handler) {
@@ -18,9 +20,13 @@ export function listenToTasks(open: (task: string, payload: Payload) => void) {
   return window.runner.on(message => {
     if (message.event !== 'window.task') return;
     const item = message.payload as unknown as Task;
-    open(item.task, item.payload);
     const handler = handlers.get(keyOf(item));
-    if (handler) void run(item, handler); else waiting.push(item);
+    // Stopping never takes the person to another screen: with no screen recording there is nothing to stop.
+    if (item.payload.action === 'stop' || item.payload.action === 'record_stop') { void run(item, handler ?? (async () => { throw failure('RECORDING_NOT_RUNNING'); })); return; }
+    open(item.task, item.payload);
+    if (handler) { void run(item, handler); return; }
+    waiting.push(item);
+    setTimeout(() => { waiting = waiting.filter(other => other !== item); }, WAIT_MS);
   });
 }
 

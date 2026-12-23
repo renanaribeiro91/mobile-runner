@@ -167,7 +167,7 @@ test('sair da pÃ¡gina pausa a imagem e voltar mostra de novo; o agente abre a pÃ
   const runner = await start([GALAXY, PIXEL]);
   const { page } = runner;
   const ask = async (id, payload) => { await runner.order({ task: { id, task: 'mirror', payload } }); await expect.poll(async () => (await runner.calls('task.done')).some(call => call.id === id), { timeout: 20000 }).toBe(true); return (await runner.calls('task.done')).find(call => call.id === id); };
-  const ids = [1, 2, 3, 4, 5, 6].map(n => `00000000-0000-4000-8000-00000000000${n}`);
+  const ids = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
   try {
     await page.getByRole('button', { name: 'Projetos', exact: true }).click();
     expect(await ask(ids[0], { action: 'show', device: 'galaxy' })).toMatchObject({ ok: true, result: { showing: ['Galaxy S23'] } });
@@ -177,9 +177,14 @@ test('sair da pÃ¡gina pausa a imagem e voltar mostra de novo; o agente abre a pÃ
     await expect.poll(async () => (await runner.calls('device.stream')).at(-1).action).toBe('stop');
     expect(await ask(ids[2], { action: 'capture' })).toMatchObject({ ok: true, result: { name: 'espelhamento-captura.png' } });
     await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
-    expect(await ask(ids[3], { action: 'record_start' })).toMatchObject({ ok: true });
+    await runner.order({ task: { id: ids[3], task: 'mirror', payload: { action: 'record_start' } } }); await page.waitForTimeout(120);
+    expect(await ask(ids[6], { action: 'record_start' })).toMatchObject({ ok: false, code: 'RECORDING_ALREADY_RUNNING' });
+    await expect.poll(async () => (await runner.calls('task.done')).find(call => call.id === ids[3])?.ok).toBe(true);
     await page.waitForTimeout(1200);
     expect(await ask(ids[4], { action: 'record_stop' })).toMatchObject({ ok: true });
+    await page.getByRole('button', { name: 'Projetos', exact: true }).click();
+    expect(await ask(ids[7], { action: 'record_stop' })).toMatchObject({ ok: false, code: 'RECORDING_NOT_RUNNING' });
+    await expect(runner.tile('Galaxy S23')).toBeHidden();
     expect(await ask(ids[5], { action: 'hide', device: 'galaxy' })).toMatchObject({ ok: true, result: { showing: [] } });
     await expect(page.getByRole('heading', { name: 'Escolha um celular' })).toBeVisible();
   } finally { await runner.close(); }
