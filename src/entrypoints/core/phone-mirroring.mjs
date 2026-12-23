@@ -41,6 +41,7 @@ export function createPhoneMirroring(core) {
     androidStream: (id, emit) => startScreenStream('android', id, emit),
     // Found by the phone the agent was made for: a session still opening has the agent long before its state says which device it uses.
     sessionAgent: id => [...core.iphoneAgent.sessionWda.values()].find(({ device, wda }) => device === id && !wda.ended())?.wda,
+    automatorAllowed: () => core.control.generalMayAct(),
     cableStream: (name, emit) => startCableScreen({ name, emit }),
     createAgent: id => core.iphoneAgent.physicalAgent(id, { aside: true }),
     agentStream: startMjpegStream,

@@ -93,7 +93,7 @@ Ligar ou desligar a VPN, ou a rede mudar, não derruba nem trava a sessão.
 | Navegador, emulador, Simulador e Android por cabo | Nada a refazer: o caminho é o `127.0.0.1` ou o `adb reverse`. O DNS local do emulador pergunta aos servidores de DNS do computador de agora (os da VPN quando ela liga, os da rede quando ela desliga), e a janela do navegador resolve cada nome na hora. |
 <!--mac-->
 | iPhone pelo túnel do automatizador | Nada a refazer no app: o endereço é o `127.0.0.1` do iPhone. Se a conexão do túnel cai (cabo solto, Wi-Fi que muda), o Runner a reabre sozinho, esperando um pouco mais a cada falha seguida, até 5 segundos. |
-| Android por depuração sem fio | O `adb` conecta ao celular pela rota do sistema. Se a conexão cai, o Runner chama o celular de novo sozinho. Uma VPN que coloca a rede local no túnel dela impede a volta até ser desligada; com essa VPN, use o cabo. |
+| Android por depuração sem fio | Nada a refazer: o Runner leva a conexão do `adb` até o celular pela própria rede Wi-Fi, por fora da VPN, como faz com o iPhone. Se ela cai, ele chama o celular de novo sozinho. |
 | iPhone pela rede local | O Runner confere a rede a cada 5 segundos. Quando o endereço muda e se confirma, ele refaz a rota do app e as pontes dos projetos ligados no endereço novo, prepara o app de novo e o abre. O log diz o que mudou e o que foi feito. |
 <!--/mac-->
 

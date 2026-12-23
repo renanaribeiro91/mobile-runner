@@ -30,7 +30,7 @@ export function watchIphone({ look, cable, mirroring, emit, explain, wait }) {
       const phone = await look().catch(() => undefined);
       if (stopped) return;
       const ended = !phone ? { reason: 'DEVICE_UNREACHABLE' }
-        : iphoneView({ connection: phone.connection, automatorFailed: true }) === 'cable' ? await show(send => cable(phone.name, send))
+        : iphoneView({ connection: phone.connection, automatorOff: true }) === 'cable' ? await show(send => cable(phone.name, send))
           : await show(mirroring, async () => (await look().catch(() => undefined))?.connection === 'usb');
       if (stopped) return;
       if (ended) { emit({ kind: 'lost', text: explain(ended.reason, ended.detail) }); await wait(AGAIN_MS); }

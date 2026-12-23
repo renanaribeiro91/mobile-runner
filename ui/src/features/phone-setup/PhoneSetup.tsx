@@ -21,15 +21,25 @@ function AndroidSteps() {
     <p>No celular, em <b>{devicePaths.androidDeveloperOptions}</b>, {PAIR}</p><PairAndroid /></>;
   return <>
     <p role="status">Nenhum sinal do celular ainda. Estar no mesmo Wi-Fi não basta: na primeira vez, ele precisa liberar este computador.</p>
-    <h4>1. Libere as opções do desenvolvedor</h4>
-    <p>No celular, abra <b>{devicePaths.androidAbout}</b> e toque sete vezes em <b>Número da versão</b>. Em alguns celulares, como os Samsung, ele fica em <b>Informações do software</b>.</p>
-    <h4>2. Ligue de um destes jeitos</h4>
-    <p>Os dois ficam em <b>{devicePaths.androidDeveloperOptions}</b>.</p>
+    <h4>1. Faça aparecer o menu do desenvolvedor</h4>
+    <p>No celular, abra <b>{devicePaths.androidAbout}</b> e toque sete vezes em <b>Número da versão</b>. No Samsung, ele fica em <b>Informações do software</b>. Isso só mostra o menu: ainda falta ligar a opção dentro dele.</p>
+    <h4>2. Abra o menu e ligue uma opção</h4>
+    <p>Volte para <b>Configurações</b> e abra <b>Opções do desenvolvedor</b>: fica no fim da lista ou dentro de <b>Sistema</b>. Desça até <b>Depuração</b>. No Samsung, se a opção estiver cinza, desligue antes <b>Bloqueador automático</b>, em <b>Configurações › Segurança e privacidade</b>.</p>
     <dl>
+      <dt>Sem cabo (Android 11 ou mais novo)</dt>
+      <dd><ol>
+        <li>Deixe o celular no mesmo Wi-Fi do computador.</li>
+        <li>Ligue <b>Depuração por Wi-Fi</b>, que em alguns celulares se chama <b>Depuração sem fio</b>. É outra opção, diferente da Depuração USB.</li>
+        <li>Toque no nome dela, não na chave, para abrir a tela dela.</li>
+        <li>Toque em <b>Parear dispositivo com código</b> e deixe os seis números na tela.</li>
+        <li>Digite os seis números aqui:<PairAndroid /></li>
+      </ol></dd>
       <dt>Com cabo</dt>
-      <dd>Ligue <b>Depuração USB</b>, conecte o cabo e toque em <b>Permitir</b> no celular.</dd>
-      <dt>Sem cabo, só pelo Wi-Fi (Android 11 ou mais novo)</dt>
-      <dd>No mesmo Wi-Fi do computador, ligue <b>Depuração por Wi-Fi</b>. Depois, {PAIR}<PairAndroid /></dd>
+      <dd><ol>
+        <li>Ligue <b>Depuração USB</b>.</li>
+        <li>Desbloqueie o celular e conecte-o direto no computador, sem adaptador, com um cabo que passe dados, não só carga.</li>
+        <li>No celular, marque <b>Sempre permitir</b> e toque em <b>Permitir</b>.</li>
+      </ol></dd>
     </dl>
   </>;
 }
@@ -45,7 +55,7 @@ function IphoneSteps() {
       <dt>Com cabo</dt>
       <dd>A tela aparece direto.</dd>
       <dt>Sem cabo</dt>
-      <dd>Deixe o iPhone desbloqueado e no mesmo Wi-Fi do Mac. Se ele pedir o código de desbloqueio, digite no próprio iPhone.</dd>
+      <dd>Com a chave de <b>Agentes</b> ligada, deixe o iPhone desbloqueado e no mesmo Wi-Fi do Mac; se ele pedir o código de desbloqueio, digite no próprio iPhone. Com ela desligada, abra no Mac o app <b>Espelhamento do iPhone</b> e deixe o iPhone bloqueado e por perto.</dd>
     </dl>
   </>;
 }

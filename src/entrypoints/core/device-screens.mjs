@@ -82,7 +82,7 @@ export function createDeviceScreens(core) {
     if (automator) return { stream: startIosScreen(sessionId, emit), byControl: true };
     if (!isPhysicalIos(device.id)) return { stream: startStillScreen({ capture: () => captureScreen('ios', device.id, 'jpeg'), emit }) };
     const [phone, teams] = await Promise.all([core.mirror.iphoneNow(device.id).catch(() => undefined), signingTeams().catch(() => [])]);
-    if (iphoneView({ connection: phone?.connection, touch: true, automatorFailed: !controlMayOpen(control) || !teams.length }) !== 'automator') return { stream: watchPhone(sessionId, device.id, emit) };
+    if (iphoneView({ connection: phone?.connection, touch: true, automatorOff: !controlMayOpen(control) || !teams.length }) !== 'automator') return { stream: watchPhone(sessionId, device.id, emit) };
     if (!current()) return undefined;
     core.control.engage(sessionId);
     return { stream: startIosScreen(sessionId, emit, appleScreen(sessionId)), byControl: true };

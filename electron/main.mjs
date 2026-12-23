@@ -90,7 +90,7 @@ const webSessions = createWebSessions({ open: (/** @type {string} */ id, /** @ty
     forward: payload => core.tell(child, { channel: 'web.event', payload }) });
 } });
 const agents = createAgentServices({ root, dataDir, appPath: app.isPackaged ? process.env.APPIMAGE ?? process.execPath : undefined,
-  openSettings: url => shell.openExternal(url), screenStatus: () => systemPreferences.getMediaAccessStatus('screen') });
+  openSettings: url => shell.openExternal(url), screenStatus: () => systemPreferences.getMediaAccessStatus('screen'), lookWireless: () => core.request('devices.nearby', {}) });
 const guard = createPageGuard({ appBase, mainContents: () => window?.webContents, probeSession: () => session.fromPartition(PROBE_PARTITION),
   isSessionPage: webSessions.owns, showSession: url => Boolean(core.current()) && webSessions.show(url),
   mayOpen: url => curatedLinks.has(url) || shares.allows(url), openExternal: url => shell.openExternal(url) });

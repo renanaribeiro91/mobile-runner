@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { decodeXml, encodeXml } from '../../src/shared/text/plist.mjs';
 import { openDevicePort } from '../../src/contexts/devices/infrastructure/ios/ios-device-socket.mjs';
-import { createPortForward } from '../../src/contexts/devices/infrastructure/ios/usbmux-forward.mjs';
+import { createPortForward } from '../../src/contexts/devices/infrastructure/port-forward.mjs';
 
 const UDID = '00008101-001650DC0E00801E';
 const ntohs = value => ((value & 255) << 8) | (value >> 8);

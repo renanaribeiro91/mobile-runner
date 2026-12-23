@@ -4,7 +4,7 @@ import { recordAutomation } from '../../contexts/devices/infrastructure/device-e
 import { coreDeviceId, physicalHardware } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
 import { createIphonePath } from '../../contexts/devices/infrastructure/ios/iphone-path.mjs';
 import { chooseTeam, signingTeams } from '../../contexts/devices/infrastructure/ios/signing-team.mjs';
-import { createPortForward } from '../../contexts/devices/infrastructure/ios/usbmux-forward.mjs';
+import { createPortForward } from '../../contexts/devices/infrastructure/port-forward.mjs';
 import { createWdaManager } from '../../contexts/devices/infrastructure/ios/wda-manager.mjs';
 import { getSettings } from '../../contexts/settings/infrastructure/settings.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';

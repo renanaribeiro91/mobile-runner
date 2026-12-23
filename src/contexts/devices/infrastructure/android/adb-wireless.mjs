@@ -1,8 +1,11 @@
 // @ts-check
+import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { freePort } from '../../../../shared/network/free-port.mjs';
-import { exec as execFile } from '../../../../shared/process/child.mjs';
+import { childRegistry } from '../../../../shared/process/child-registry.mjs';
+import { exec as execFile, spawn } from '../../../../shared/process/child.mjs';
 import { run } from '../device-command.mjs';
+import { wifiWay } from './wifi-way.mjs';
 
 const LISTENER_ENV = { ADB_MDNS_AUTO_CONNECT: '0', ADB_LOCAL_TRANSPORT_MAX_PORT: '5553' };
 const ASK_MS = 500;
@@ -24,12 +27,25 @@ export const announcedPhones = (text, service) => text.split('\n').flatMap(line 
  * @template T @param {string} adb @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @returns {Promise<T>}
  */
 export async function listenWireless(adb, use) {
-  const port = String(await freePort());
-  const tell = (/** @type {string[]} */ ...args) => execFile(adb, ['-P', port, ...args], { timeout: 5000, env: { ...process.env, ...LISTENER_ENV } });
-  await tell('--one-device', 'none', 'start-server').catch(() => {});
-  try { return await use(async service => announcedPhones((await tell('mdns', 'services').catch(() => ({ stdout: '' }))).stdout, service)); }
-  finally { await tell('kill-server').catch(() => {}); }
+  const port = await freePort();
+  const env = { ...process.env, ...LISTENER_ENV };
+  // A child of the Runner, never a daemon: a Runner that closes or dies meanwhile leaves nothing open (`childRegistry`).
+  const listener = spawn(adb, ['-P', String(port), '--one-device', 'none', 'server', 'nodaemon'], { env, stdio: 'ignore' });
+  let ended = false;
+  listener.once('error', () => { ended = true; }); listener.once('exit', () => { ended = true; });
+  await childRegistry.remember(listener.pid);
+  // Asking before it answers would make adb start a daemon of its own there.
+  const heard = async (/** @type {'pairing' | 'connect'} */ service) => ended || !(await answers(port)) ? []
+    : announcedPhones((await execFile(adb, ['-P', String(port), 'mdns', 'services'], { timeout: 5000, env }).catch(() => ({ stdout: '' }))).stdout, service);
+  try { return await use(heard); }
+  finally { listener.kill('SIGKILL'); await childRegistry.forget(listener.pid); }
 }
+
+const answers = (/** @type {number} */ port) => new Promise(resolve => {
+  const socket = connect({ host: '127.0.0.1', port });
+  socket.once('connect', () => { socket.destroy(); resolve(true); });
+  socket.once('error', () => resolve(false));
+});
 
 /** @type {Promise<void> | undefined} */
 let looking;
@@ -46,8 +62,8 @@ export function wirelessStep(adb, deps) {
   return nearby.asking ? 'code' : nearby.refused ? 'allow' : 'none';
 }
 
-/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number }} [deps] */
-export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now } = {}) {
+/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number, way?: typeof wifiWay }} [deps] */
+export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = wifiWay } = {}) {
   if (looking) return looking;
   if (now() - lookedAt < AGAIN_MS) return Promise.resolve();
   looking = listen(adb, async heard => {
@@ -60,7 +76,12 @@ export function findWireless(adb, { exec = run, listen = listenWireless, wait = 
       const fresh = open.filter(({ address }) => !asked.has(address));
       if (!fresh.length) continue;
       const known = await exec(adb, ['devices'], 5000).catch(() => '');
-      await Promise.all(fresh.map(async ({ name, address }) => { asked.add(address); if (known.includes(address) || known.includes(`${name}.`) || await connectPhone(adb, address, exec)) return; seen.refused = true; nearby = { ...nearby, refused: true }; }));
+      await Promise.all(fresh.map(async ({ name, address }) => {
+        asked.add(address);
+        const here = await way(address);
+        if (known.includes(`${here}\tdevice`) || new RegExp(`^${name}\\..*\\tdevice$`, 'm').test(known) || await connectPhone(adb, here, exec)) return;
+        seen.refused = true; nearby = { ...nearby, refused: true };
+      }));
     }
     nearby = seen;
   }).catch(() => {}).finally(() => { looking = undefined; lookedAt = now(); });

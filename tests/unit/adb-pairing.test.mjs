@@ -4,6 +4,7 @@ import { pairAndroid } from '../../src/contexts/devices/infrastructure/android/a
 import { announcedPhones, findWireless, wirelessStep } from '../../src/contexts/devices/infrastructure/android/adb-wireless.mjs';
 
 const wait = async () => {};
+const way = async address => address;
 const at = (address, name = 'adb-R58A-x1') => ({ name, address });
 
 /** The network and the phone answer as told; `paired` changes as the phone accepts the code. */
@@ -17,7 +18,7 @@ function phone({ hears = () => [], accepts = () => true, connects = true, listed
   };
   let asked = 0;
   const listen = async (_adb, use) => use(async service => hears(service, { ...state, asked: ++asked }));
-  return { calls, pair: code => pairAndroid(code, { adb: async () => 'adb', exec, listen, wait }), find: now => findWireless('adb', { exec, listen, wait, now: () => now }), step: now => wirelessStep('adb', { exec, listen, wait, now: () => now }) };
+  return { calls, pair: code => pairAndroid(code, { adb: async () => 'adb', exec, listen, wait, way }), find: now => findWireless('adb', { exec, listen, wait, way, now: () => now }), step: now => wirelessStep('adb', { exec, listen, wait, way, now: () => now }) };
 }
 
 test('o celular que mostra o código é achado sozinho, pareado e conectado, sem endereço nem cabo', async () => {

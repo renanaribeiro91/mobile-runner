@@ -41,6 +41,7 @@ export function createSessionControl(core) {
   onSettingsChanged(value => {
     if (value.agentMayAct === agentMayAct) return;
     agentMayAct = value.agentMayAct;
+    core.mirror.phoneMirror.followSwitch();
     const running = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session));
     if (agentMayAct) { for (const session of running) prepareControl(session.id, session.platform, session.device.id); return; }
     letGoOf(running.map(session => session.id).filter(sessionId => !core.screens.wantedScreens.has(sessionId)));
@@ -141,5 +142,5 @@ export function createSessionControl(core) {
     void controls.drop(sessionId);
   }
 
-  return { mayAct, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
+  return { mayAct, generalMayAct: () => agentMayAct, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
 }

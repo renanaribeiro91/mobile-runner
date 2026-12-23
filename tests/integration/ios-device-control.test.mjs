@@ -6,7 +6,7 @@ import { createWdaManager } from '../../src/contexts/devices/infrastructure/ios/
 import { createIosNative } from '../../src/contexts/devices/infrastructure/ios/ios-native.mjs';
 import { createDevicectlOps } from '../../src/contexts/devices/infrastructure/ios/ops-devicectl.mjs';
 import { chooseTeam, signingTeams } from '../../src/contexts/devices/infrastructure/ios/signing-team.mjs';
-import { createPortForward } from '../../src/contexts/devices/infrastructure/ios/usbmux-forward.mjs';
+import { createPortForward } from '../../src/contexts/devices/infrastructure/port-forward.mjs';
 import { openDevicePort } from '../../src/contexts/devices/infrastructure/ios/ios-device-socket.mjs';
 import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
 import { coreDeviceId, devicectl, physicalHardware } from '../../src/contexts/devices/infrastructure/ios/devicectl.mjs';

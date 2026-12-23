@@ -2,7 +2,7 @@
 import { createServer } from 'node:net';
 
 /**
- * Makes a port of a physical iPhone reachable as a port on this Mac's loopback: every connection to it is piped to a fresh usbmux stream (`open()`).
+ * Makes a port of a phone reachable as a port on this computer's loopback: every connection to it is piped to a fresh stream to the phone (`open()`).
  * The WebDriverAgent client then talks plain HTTP to 127.0.0.1 as it does for a Simulator. Only this side listens on loopback; the agent on the phone itself listens on all of the phone's interfaces.
  * @param {{ open: () => Promise<import('node:net').Socket> }} deps
  * @returns {Promise<{ port: number, failure: () => any, close: () => Promise<void> }>}
@@ -26,6 +26,7 @@ export function createPortForward({ open }) {
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
+    server.unref();
     server.listen(0, '127.0.0.1', () => resolve({
       port: /** @type {import('node:net').AddressInfo} */ (server.address()).port,
       /** Why the phone could not be reached the last time, when it could not (the cable is out, nothing listens). */

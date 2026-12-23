@@ -10,7 +10,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await turn(); } assert.fail('não aconteceu a tempo'); };
 
 /** The mirror with every stream in hand: `streams` holds what each phone opened, in order. */
-function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, reach, windowAnswer = async () => ({}) } = {}) {
+function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, reach, automatorAllowed, windowAnswer = async () => ({}) } = {}) {
   const state = { phones, looks: 0 }, streams = [], posted = [], agents = [], asked = [];
   const stream = (id, emit) => { const item = { id, emit, stopped: false, stop() { item.stopped = true; } }; streams.push(item); return item; };
   const subject = createPhoneMirror({
@@ -18,7 +18,7 @@ function mirror({ phones = [android('a'), android('b')], sessionAgent = () => un
     androidStream: async (id, emit) => stream(id, emit),
     mirroringStream: emit => stream('mirroring', emit),
     agentStream: ({ emit }) => stream('agent', emit),
-    cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach, sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async options => { agent.stopped = true; agent.stopOptions = options; } }; agents.push(agent); return agent; },
+    cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach, automatorAllowed, sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async options => { agent.stopped = true; agent.stopOptions = options; } }; agents.push(agent); return agent; },
     post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait: () => turn(),
   });
   return { subject, state, streams, posted, agents, asked, kinds: id => posted.filter(frame => frame.id === id).map(frame => frame.kind) };
@@ -237,5 +237,23 @@ test('iPhone que já tem o automatizador de uma sessão aparece por ele: nada no
   await subject.start('i');
   await until(() => streams.some(item => item.id === 'agent'));
   assert.equal(agents.length, 0);
+  subject.stopAll();
+});
+
+test('com a chave de Agentes desligada, o Espelhamento não abre o automatizador; ligar ou desligar vale na hora', async () => {
+  let allowed = false;
+  const { subject, streams, agents, posted } = mirror({ phones: [iphone('a'), iphone('b')], automatorAllowed: () => allowed });
+  await subject.start('a');
+  await until(() => streams.length === 1);
+  assert.equal(streams[0].id, 'mirroring'); assert.equal(agents.length, 0);
+  await subject.start('b');
+  await until(() => posted.some(frame => frame.id === 'b' && /Conecte o cabo/.test(frame.text ?? '')));
+  assert.equal(streams.length, 1, 'o app da Apple mostra um só, e nunca com o nome do outro');
+  subject.stop('b');
+  allowed = true; subject.followSwitch();
+  await until(() => streams.at(-1).id === 'agent');
+  allowed = false; subject.followSwitch();
+  await until(() => streams.at(-1).id === 'mirroring');
+  assert.ok(agents.every(agent => agent.stopped));
   subject.stopAll();
 });

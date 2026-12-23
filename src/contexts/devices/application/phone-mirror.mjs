@@ -17,12 +17,12 @@ import { latestImageFirst, startControlScreen } from './control-screen.mjs';
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
  * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
  * the mirror's own agent to a session that starts, so two never compete for the phone.
- * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the cable, else the automator, which opens by itself, and Apple's app when the automator does not open.
+ * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the cable, else the automator while the switch of Agents allows it (`automatorAllowed`) or a session has it open, and Apple's app otherwise.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
  * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent, cableStream: (name: string, emit: (frame: any) => void) => Stream,
- *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
+ *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, automatorAllowed?: () => boolean, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
  */
-export function createPhoneMirror({ list, androidStream, sessionAgent, createAgent, cableStream, agentStream, mirroringStream, post, askWindow, reach = async () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) }) {
+export function createPhoneMirror({ list, androidStream, sessionAgent, createAgent, cableStream, agentStream, mirroringStream, post, askWindow, reach = async () => false, automatorAllowed = () => true, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) }) {
   /** @type {Map<string, Shown>} */
   const shown = new Map();
   /** What the last look found: showing a phone the person has just seen in the list does not look again. @type {Phone[]} */
@@ -30,7 +30,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
   /** Every phone that was ready once: one that is away when its page comes back is waited for. @type {Map<string, Phone>} */
   const known = new Map();
   const appleTaken = (/** @type {Shown} */ entry) => [...shown.values()].some(other => other !== entry && other.view === 'mirroring');
-  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automatorFailed: entry.automatorFailed });
+  const viewOf = (/** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automatorOff: entry.automatorFailed || !(automatorAllowed() || sessionAgent(entry.phone.id)) });
   const look = async () => { seen = await list(); for (const phone of seen) if (phone.ready) known.set(phone.id, phone); return seen; };
 
   /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
@@ -84,6 +84,13 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     if (away) await comeBack(entry);
     while (!entry.stopped) {
       if (entry.phone.platform === 'ios') entry.view = viewOf(entry);
+      // Apple's app shows one iPhone: the other would appear under the wrong name.
+      if (entry.view === 'mirroring' && appleTaken(entry)) {
+        entry.view = undefined;
+        post(entry.phone.id, { kind: 'lost', text: 'Conecte o cabo para ver este iPhone: sem cabo, só um aparece por vez.' });
+        await pause(entry, retryIn(failures++));
+        continue;
+      }
       const ending = await show(entry);
       if (entry.stopped) return;
       if (ending.moved) continue;
@@ -117,6 +124,15 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     }
   }
 
+  /** The switch of Agents changed: an iPhone seen the way it no longer allows is shown the other way. */
+  function followSwitch() {
+    for (const entry of shown.values()) {
+      if (entry.phone.platform !== 'ios') continue;
+      if (automatorAllowed()) entry.automatorFailed = false;
+      if (entry.finish && entry.view !== viewOf(entry)) letGo(entry, { keep: false }); else entry.wake?.();
+    }
+  }
+
   /** Ends the page's own agent on this phone and opens its picture again the way it can be shown now. @param {Shown} entry @param {{ keep?: boolean }} [options] */
   function letGo(entry, options) {
     const agent = entry.agent;
@@ -128,6 +144,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
   const naming = (/** @type {Phone[]} */ phones) => phones.map(phone => `${phone.name}${phone.missing ? ` (${phone.missing})` : ''}`).join('; ');
 
   return {
+    followSwitch,
     /** What the agent asks for: `show`, `hide`, `capture`, `record_start` or `record_stop`. @param {{ action: string, device?: string }} request */
     async control({ action, device }) {
       if (action !== 'show' && action !== 'hide') return askWindow({ action });
