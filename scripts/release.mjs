@@ -37,71 +37,68 @@ export function bump(version, kind) {
   return kind === 'major' ? `${major + 1}.0.0` : kind === 'minor' ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`;
 }
 
-async function main(argv) {
-  const [gitBin, npmBin] = [await resolveBinary('git'), await resolveBinary('npm')];
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const dryRun = argv.includes('--dry-run');
-  const kind = argv.includes('--major') ? 'major' : argv.includes('--minor') ? 'minor' : 'patch';
-  const gates = argv.includes('--skip-tests') ? ['typecheck', 'screens'] : ['typecheck', 'test', 'screens'];
-  const git = (...args) => execFileSync(gitBin, ['-C', root, ...args], { encoding: 'utf8', shell: false, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  const stop = message => { console.error(`\nNada foi publicado: ${message}`); process.exit(1); };
-  const say = message => console.log(`==> ${message}`);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const say = message => console.log(`==> ${message}`);
+const stop = message => { console.error(`\nNada foi publicado: ${message}`); process.exit(1); };
 
-  say('Conferindo a branch');
+/** The branches this release moves. It lands on this branch and on main together: main always carries the latest version. */
+function checkBranch(git) {
   if (git('status', '--porcelain')) stop('há alterações não commitadas. Faça commit ou descarte antes de publicar.');
   const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
   if (branch === 'HEAD') stop('o checkout não está em uma branch.');
   try { git('fetch', '--quiet', '--tags', 'origin'); } catch { stop('não foi possível falar com o remoto "origin" (VPN/credenciais Git).'); }
-  // The release lands on this branch and on main together: main always carries the latest version.
   const targets = [...new Set([branch, 'main'])];
   for (const target of targets) {
     let behind = 0;
     try { behind = Number(git('rev-list', '--count', `HEAD..origin/${target}`)); } catch { if (target === 'main') stop('o remoto não tem a branch main.'); }
     if (behind) stop(`a branch está ${behind} commit(s) atrás de origin/${target}: traga essas alterações antes (git pull origin ${target}).`);
   }
-  const refs = targets.map(target => `HEAD:refs/heads/${target}`);
+  return targets;
+}
 
+/** The last version published and how many commits came after it. */
+function commitsSinceTag(git) {
   const tags = git('tag', '--list', 'v*', '--merged', 'HEAD').split('\n').map(tag => tag.slice(1)).filter(tag => /^\d+\.\d+\.\d+$/.test(tag)).sort(compareVersions);
   const lastTag = tags.at(-1);
   const subjects = git('log', '--format=%s', ...(lastTag ? [`v${lastTag}..HEAD`] : ['HEAD'])).split('\n').filter(Boolean);
   if (!subjects.filter(subject => !/^release:/.test(subject)).length) stop(`não há commits novos desde v${lastTag}.`);
-  const notesFile = path.join(root, NOTES_FILE);
-  let notesText;
-  try { notesText = readFileSync(notesFile, 'utf8'); } catch { stop(`escreva ${NOTES_FILE} com o que muda para quem usa (### Novidades / ### Correções e itens "- " curtos) e faça commit dele.`); }
-  const checked = releaseNotes('0.0.0', notesText);
-  if (checked.problems.length) stop(`${NOTES_FILE}: ${checked.problems.join('; ')}.`);
+  return { lastTag, commits: subjects.length };
+}
 
-  // `screens` builds, photographs every screen and refuses the release when one has something cut, squeezed or out of the window.
+function readNotes() {
+  let text;
+  try { text = readFileSync(path.join(root, NOTES_FILE), 'utf8'); } catch { stop(`escreva ${NOTES_FILE} com o que muda para quem usa (### Novidades / ### Correções e itens "- " curtos) e faça commit dele.`); }
+  const { problems } = releaseNotes('0.0.0', text);
+  if (problems.length) stop(`${NOTES_FILE}: ${problems.join('; ')}.`);
+  return text;
+}
+
+/** `screens` builds, photographs every screen and refuses the release when one has something cut, squeezed or out of the window. */
+function runGates(npmBin, gates) {
   for (const script of gates) {
     say(`npm run ${script}`);
-    const result = spawnSync(npmBin, ['run', script], { cwd: root, stdio: 'inherit', shell: false });
-    if (result.status !== 0) stop(`"npm run ${script}" falhou. Corrija e rode de novo.`);
+    if (spawnSync(npmBin, ['run', script], { cwd: root, stdio: 'inherit', shell: false }).status !== 0) stop(`"npm run ${script}" falhou. Corrija e rode de novo.`);
   }
+}
 
-  const pkgFile = path.join(root, 'package.json'), lockFile = path.join(root, 'package-lock.json');
-  const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
-  const base = lastTag && compareVersions(lastTag, pkg.version) > 0 ? lastTag : pkg.version;
-  const version = bump(base, kind);
-  const { notes } = releaseNotes(version, notesText);
+const readJson = name => JSON.parse(readFileSync(path.join(root, name), 'utf8'));
+const writeJson = (name, value) => writeFileSync(path.join(root, name), `${JSON.stringify(value, null, 2)}\n`);
+
+/** Every file that says the version. */
+function writeVersion(version, notes) {
+  writeJson('package.json', { ...readJson('package.json'), version });
+  const lock = readJson('package-lock.json');
+  lock.version = version;
+  if (lock.packages?.['']) lock.packages[''].version = version;
+  writeJson('package-lock.json', lock);
+  syncCopiloto({ write: true, base: root });
   const changelogFile = path.join(root, 'CHANGELOG.md');
   let changelog = '';
   try { changelog = readFileSync(changelogFile, 'utf8').replace(/^# Novidades do Mobile Runner\n+/, ''); } catch { /* First release creates it. */ }
-
-  say(`Versão ${base} -> ${version} (${kind}), ${subjects.length} commit(s) desde ${lastTag ? `v${lastTag}` : 'o início'}`);
-  console.log(`\n${notes}`);
-  if (dryRun) {
-    console.log(`[dry-run] Faria: package.json/package-lock.json -> ${version}; CHANGELOG.md; remove ${NOTES_FILE}; commit "release: v${version}"; tag anotada v${version}; git push --atomic origin ${targets.join(' ')} v${version}.`);
-    return;
-  }
-
-  pkg.version = version;
-  writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
-  const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
-  lock.version = version;
-  if (lock.packages?.['']) lock.packages[''].version = version;
-  writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
-  syncCopiloto({ write: true, base: root });
   writeFileSync(changelogFile, `# Novidades do Mobile Runner\n\n${notes}\n${changelog}`);
+}
+
+function publish(git, version, notes, targets) {
   // The notes now live in the CHANGELOG and the tag: the file goes with the release commit, ready for the next version's.
   git('rm', '--quiet', NOTES_FILE);
   git('add', 'package.json', 'package-lock.json', 'CHANGELOG.md', 'copiloto/.claude-plugin');
@@ -109,8 +106,35 @@ async function main(argv) {
   // verbatim: the default cleanup would drop the "###" headings as comments.
   git('tag', '--annotate', '--cleanup=verbatim', '-m', notes, `v${version}`);
   say('Enviando commit e tag');
+  const refs = targets.map(target => `HEAD:refs/heads/${target}`);
   try { git('push', '--atomic', 'origin', ...refs, `refs/tags/v${version}`); }
   catch (error) { stop(`o push falhou (${String(error.stderr ?? '').trim().split('\n').at(-1)}). O commit e a tag v${version} ficaram só nesta máquina: corrija e rode git push --atomic origin ${refs.join(' ')} refs/tags/v${version}.`); }
+}
+
+async function main(argv) {
+  const [gitBin, npmBin] = [await resolveBinary('git'), await resolveBinary('npm')];
+  const kind = argv.includes('--major') ? 'major' : argv.includes('--minor') ? 'minor' : 'patch';
+  const git = (...args) => execFileSync(gitBin, ['-C', root, ...args], { encoding: 'utf8', shell: false, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+  say('Conferindo a branch');
+  const targets = checkBranch(git);
+  const { lastTag, commits } = commitsSinceTag(git);
+  const notesText = readNotes();
+  runGates(npmBin, argv.includes('--skip-tests') ? ['typecheck', 'screens'] : ['typecheck', 'test', 'screens']);
+
+  const current = readJson('package.json').version;
+  const base = lastTag && compareVersions(lastTag, current) > 0 ? lastTag : current;
+  const version = bump(base, kind);
+  const { notes } = releaseNotes(version, notesText);
+  say(`Versão ${base} -> ${version} (${kind}), ${commits} commit(s) desde ${lastTag ? `v${lastTag}` : 'o início'}`);
+  console.log(`\n${notes}`);
+  if (argv.includes('--dry-run')) {
+    console.log(`[dry-run] Faria: package.json/package-lock.json -> ${version}; CHANGELOG.md; remove ${NOTES_FILE}; commit "release: v${version}"; tag anotada v${version}; git push --atomic origin ${targets.join(' ')} v${version}.`);
+    return;
+  }
+
+  writeVersion(version, notes);
+  publish(git, version, notes, targets);
   say(`Publicado v${version}. Quem tiver o app instalado verá a atualização ao abrir ou em até 1 dia.`);
 }
 
