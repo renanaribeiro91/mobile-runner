@@ -1,0 +1,71 @@
+import path from 'node:path';
+import { nativeBuildKey } from '../../../build/infrastructure/artifacts/build-cache.mjs';
+import { nativeInputsDigest, xcodeToolchain } from '../../../build/infrastructure/artifacts/native-inputs.mjs';
+import { androidToolchain } from '../../../build/infrastructure/gradle-project.mjs';
+import { embedObserver } from '../../../build/infrastructure/native/branch-observer.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
+import { buildSigningTeam } from '../../../devices/infrastructure/ios/signing-team.mjs';
+import { getSettings } from '../../../settings/infrastructure/settings.mjs';
+import { pointAppAtDevServer } from '../../../source/infrastructure/live-reload.mjs';
+import { expandedSteps } from './dev-server.mjs';
+
+/** The Android or iPhone app of a session: compiled once per native project and address, reused after that. */
+export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuilder, persist, phase, root }) {
+  // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
+  function trackInputs({ entry, intent, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
+    const inputs = {};
+    entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
+      steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
+      extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
+      toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv) });
+  }
+
+  /** Compiles the project's copy and keeps the file it produced, with where it came from. */
+  async function compile(job, live, since) {
+    const { entry, intent, context, context: { workspace, node, env: profileEnv }, runProfile, observed, buildSignal } = job;
+    const built = await nativeBuilder({ sessionRoot: entry.root, sessionId: entry.id, work: workspace, platform: intent.platform, stage: intent.stage,
+      flavorByStage: context.repository?.manifest?.platforms?.android?.flavorByStage ?? {},
+      profile: runProfile && { ...runProfile, steps: expandedSteps(runProfile, profileEnv) }, nodePath: node.nodePath, npmCliPath: node.npmCliPath, env: profileEnv, signal: buildSignal,
+      physicalDevice: isPhysicalIos(job.liveTarget?.id ?? intent.device), signingTeam: async () => buildSigningTeam((await getSettings(root)).iosSigningTeam ?? undefined), localSource: context.repository?.checkoutPath,
+      ...(live || observed ? { beforeCompile: async () => {
+        await (live ? pointAppAtDevServer({ work: workspace, platform: intent.platform, url: live.url }) : embedObserver({ work: workspace, platform: intent.platform, url: observed.url }));
+        await phase(entry, 'PHASE_APP_OBSERVE', 'Console, rede e inspetor ligados só nesta sessão (o seu projeto não muda).').catch(() => {});
+      } } : {}) });
+    buildSignal.throwIfAborted();
+    // Automatic toolchain repairs are part of the session proof (code, step and action only).
+    if (built?.repairs?.length) { entry.state = { ...entry.state, nativeRepairs: built.repairs }; await persist(entry); }
+    await phase(entry, 'PHASE_ARTIFACT', 'Guardando o app gerado.');
+    return artifactCollector({ root, sessionId: entry.id, work: workspace, platform: intent.platform, since,
+      prefer: intent.platform === 'android' ? '.apk' : '.app', variant: built?.variant,
+      provenance: { repositoryId: intent.repositoryId, commitSha: entry.state.commitSha, planDigest: entry.state.planDigest, stage: intent.stage, variant: intent.variant } });
+  }
+
+  /** The app for the address the device reaches the Mac at, as the record of its file. */
+  async function buildApp(job, live) {
+    const { entry, intent, observed, signal, buildAbort, buildSignal } = job;
+    const since = Date.now();
+    const inputs = await entry.nativeInputsFor(Boolean(live));
+    const buildKey = nativeBuildKey({ inputs: inputs.digest, liveAddress: live?.address ?? observed?.address });
+    const scope = [intent.repositoryId, intent.platform, intent.stage, intent.variant ?? ''].join('|');
+    const liveToken = live?.token ?? observed?.token;
+    // Two sessions that want the same binary compile it once: the second waits, then finds it recorded.
+    const building = buildCache.exclusive(buildKey, buildSignal, async () => {
+      // The server.url compiled into the app carries the session token: a recorded build with another token would open a dead address.
+      const reused = await buildCache.find(buildKey, { liveToken });
+      if (reused) {
+        await phase(entry, 'PHASE_BUILD_REUSED', inputs.byNative ? `App nativo igual ao da sessão anterior: reaproveitado (${path.basename(reused.receipt.file)}).`
+          : `Reaproveitando ${path.basename(reused.receipt.file)} (mesma versão do código, variáveis e passos da última vez).`);
+        return reused.receipt;
+      }
+      const changed = inputs.byNative && await buildCache.hasScope(scope);
+      await phase(entry, 'PHASE_BUILD', `${changed ? 'O código nativo mudou: gerando' : 'Gerando'} o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}. A primeira vez demora mais, porque baixa as dependências.`);
+      const collected = await compile(job, live, since);
+      await buildCache.save(buildKey, collected, liveToken, scope);
+      return collected;
+    });
+    // A build stopped because the server could not start says why the server could not, not that it was stopped.
+    return building.catch(async error => { if (buildAbort.signal.aborted && !signal.aborted) await live.serving; throw error; });
+  }
+
+  return { trackInputs, buildApp };
+}
