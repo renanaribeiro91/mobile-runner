@@ -146,14 +146,19 @@ export async function planImport({ root = dataDir, document }) {
   return { projects, conflicts };
 }
 
-async function applyLocked({ root, document, choices, lock }) {
-  validate(document);
-  requireCondition(choices && typeof choices === 'object' && !Array.isArray(choices) && Object.keys(choices).every(k => ['paths', 'conflicts'].includes(k)), 'CONFIG_INVALID');
+/** What the person answered must be about this import only. */
+function checkChoices(choices, plan) {
+  const plain = value => value && typeof value === 'object' && !Array.isArray(value);
+  requireCondition(plain(choices) && Object.keys(choices).every(k => ['paths', 'conflicts'].includes(k)), 'CONFIG_INVALID');
   const paths = choices.paths ?? {}, selected = choices.conflicts ?? {};
-  requireCondition(paths && typeof paths === 'object' && !Array.isArray(paths) && selected && typeof selected === 'object' && !Array.isArray(selected), 'CONFIG_INVALID');
-  const plan = await planImport({ root, document });
+  requireCondition(plain(paths) && plain(selected), 'CONFIG_INVALID');
   requireCondition(Object.keys(paths).every(id => plan.projects.some(p => p.id === id && p.needsPath)) &&
     Object.entries(selected).every(([id, value]) => plan.conflicts.some(c => c.id === id) && ['local', 'file'].includes(value)), 'CONFIG_INVALID');
+  return { paths, takes: conflict => selected[conflict.id] === 'file' };
+}
+
+/** Everything the import will change, checked before the first change. */
+async function importOperations({ root, document, plan, paths, takes }) {
   const repositories = await listRepositories(root);
   const operations = [];
   for (const project of document.projects) {
@@ -165,7 +170,7 @@ async function applyLocked({ root, document, choices, lock }) {
       operations.push({ kind: 'add', project, checkout: paths[project.id] });
     }
     if (!repo) continue;
-    for (const conflict of plan.conflicts.filter(c => c.projectId === project.id && selected[c.id] === 'file')) {
+    for (const conflict of plan.conflicts.filter(c => c.projectId === project.id && takes(c))) {
       if (conflict.field.startsWith('stage.')) {
         const key = conflict.field.slice(6), value = project.manifest.stages[key];
         requireCondition(repo.manifest.kind === 'app' && !Object.hasOwn(value, 'configSection'), 'CONFIG_INVALID');
@@ -174,10 +179,12 @@ async function applyLocked({ root, document, choices, lock }) {
     }
   }
   const patch = {};
-  for (const conflict of plan.conflicts.filter(c => c.kind === 'settings' && selected[c.id] === 'file')) patch[conflict.field] = document.settings[conflict.field];
+  for (const conflict of plan.conflicts.filter(c => c.kind === 'settings' && takes(c))) patch[conflict.field] = document.settings[conflict.field];
   if (Object.keys(patch).length) operations.push({ kind: 'settings', patch });
-  if (!operations.length) return { applied: false, projects: plan.projects };
-  await backupConfiguration(root, 1, { lock });
+  return operations;
+}
+
+async function runOperations(root, operations) {
   const changedStages = new Map();
   for (const operation of operations) {
     if (operation.kind === 'add') {
@@ -192,6 +199,15 @@ async function applyLocked({ root, document, choices, lock }) {
     } else await setSettings(operation.patch, root);
   }
   for (const [id, stages] of changedStages) await setRepositoryStages(id, stages, root);
+}
+
+async function applyLocked({ root, document, choices, lock }) {
+  validate(document);
+  const plan = await planImport({ root, document });
+  const operations = await importOperations({ root, document, plan, ...checkChoices(choices, plan) });
+  if (!operations.length) return { applied: false, projects: plan.projects };
+  await backupConfiguration(root, 1, { lock });
+  await runOperations(root, operations);
   return { applied: true, projects: (await planImport({ root, document })).projects };
 }
 
