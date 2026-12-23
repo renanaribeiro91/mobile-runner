@@ -584,7 +584,7 @@ const pendingStarts = new Map();
 
 /** A session identical to one in progress is not started again: the one in progress is the answer, and `existing` says so. */
 async function startSession(intent, planDigest, by = 'person') {
-  const { findIdenticalSession, intentKey } = await import('./contexts/sessions/application/plan-session.mjs');
+  const { findIdenticalSession, intentKey } = await import('./contexts/sessions/application/identical-session.mjs');
   const key = intentKey(intent);
   const pending = pendingStarts.get(key);
   if (pending) return pending.then(started => ({ ...started, existing: true }));
@@ -775,8 +775,8 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'catalog.list') result = await listRepositories(undefined, { withBroken: true });
     else if (channel === 'projects.inspect') result = await inspectRepositoryPath(payload.path, payload.ref ?? 'HEAD');
     else if (channel === 'projects.draft') result = await draftProjectContract(payload.path, { app: payload.app });
-    else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./contexts/sessions/application/plan-session.mjs')).sessionOptions(dataDir, payload); }
-    else if (channel === 'session.linkable') result = await (await import('./contexts/sessions/application/plan-session.mjs')).linkableProjects(dataDir, payload);
+    else if (channel === 'session.options') { await watchProject(payload.repositoryId); result = await (await import('./contexts/sessions/application/session-options.mjs')).sessionOptions(dataDir, payload); }
+    else if (channel === 'session.linkable') result = await (await import('./contexts/sessions/application/project-links.mjs')).linkableProjects(dataDir, payload);
     else if (channel === 'catalog.add') { result = await addRepository(payload.path, dataDir, payload.app); process.parentPort.postMessage({ event: 'catalog.changed', payload: { repositoryId: result.id } }); }
     else if (channel === 'catalog.remove') {
       if (by === 'agent') actionApprovals.require(`remove_project:${payload.id}`, payload.confirm, { op: 'remove_project', project: await projectName(payload.id) });
@@ -806,7 +806,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (!view.available) throw new RunnerError('VIEW_UNAVAILABLE', { reason: view.reason });
       result = { dataUrl: `data:image/png;base64,${(await captureScreen(payload.platform, payload.device)).toString('base64')}` };
     }
-    else if (channel === 'session.match') result = { running: await (await import('./contexts/sessions/application/plan-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
+    else if (channel === 'session.match') result = { running: await (await import('./contexts/sessions/application/identical-session.mjs')).findIdenticalSession(dataDir, payload, identityContext()).catch(() => null) };
     else if (channel === 'install.check') result = await installer.check(payload);
     else if (channel === 'install.match') result = await installer.match(payload.intent ? { intent: payload.intent } : { path: payload.path, device: payload.device, androidUser: payload.androidUser });
     else if (channel === 'install.list') result = { operations: (await installer.list()).filter(item => !payload?.operationId || item.id === payload.operationId) };

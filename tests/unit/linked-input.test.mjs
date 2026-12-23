@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
-import { linkableProjects, resolveLinks, runningProvider } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { linkableProjects, resolveLinks, runningProvider } from '../../src/contexts/sessions/application/project-links.mjs';
 import { createSession, listSessions, checkedAlsoStop, withLinkUsers } from '../../src/contexts/sessions/application/session.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 

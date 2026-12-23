@@ -9,7 +9,7 @@ import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { installCommand } from '../../src/contexts/toolchain/domain/install-command.mjs';
 import { angularCliPath } from '../../src/contexts/toolchain/infrastructure/angular-cli.mjs';
 import { nativeEnv } from '../../src/contexts/build/infrastructure/native-build.mjs';
-import { installFor } from '../../src/contexts/sessions/application/plan-session.mjs';
+import { installFor } from '../../src/contexts/sessions/application/plan/revision-facts.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/contexts/projects/application/inspect-projects.mjs';
 import { parseProjectContract, projectInstallCommand } from '../../src/contexts/projects/application/project-contract.mjs';

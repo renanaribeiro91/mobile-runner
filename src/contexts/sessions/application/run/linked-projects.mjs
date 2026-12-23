@@ -2,7 +2,7 @@ import { requireCondition } from '../../../../shared/domain/errors.mjs';
 import { seconds } from '../../domain/elapsed.mjs';
 import { failureMessage, providerFailure } from '../../domain/failure-message.mjs';
 import { STOPPED_BY_YOU } from '../../domain/stop-reason.constants.mjs';
-import { runningProvider } from '../plan-session.mjs';
+import { runningProvider } from '../project-links.mjs';
 
 const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
 export const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local', fallbackReason }) => ({ repositoryId, sessionId, startedHere, source, ...(fallbackReason ? { fallbackReason } : {}), ...version }));

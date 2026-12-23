@@ -28,7 +28,7 @@ import { statusOf, terminalStates } from './status';
 import { isUncertain } from '../../../../src/shared/domain/session-states.mjs';
 import { reportFacts } from '../../../../src/contexts/observation/domain/session-report.mjs';
 import { InstallWorkspace } from './InstallWorkspace';
-import { ALL, KindTag, SpaceBar } from './SpaceBar';
+import { KindTag, SpaceBar } from './SpaceBar';
 import { StopAlso, stopLabel } from './StopAlso';
 import { SessionFacts, platformName, spoken, type RowView } from './SessionFacts';
 import { installStatus, isActive, reloadInstalls, removeInstalls, useInstalls, type InstallOperation } from '../installs';

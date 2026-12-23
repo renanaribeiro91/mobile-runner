@@ -18,7 +18,8 @@ import { failureHints, failureMessage } from '../../domain/failure-message.mjs';
 import { computeSessionPlanDigest } from '../../domain/plan-digest.mjs';
 import { runnerVariables } from '../../domain/runner-variables.mjs';
 import { STOPPED_BY_YOU } from '../../domain/stop-reason.constants.mjs';
-import { installFor, resolveLinks } from '../plan-session.mjs';
+import { installFor } from '../plan/revision-facts.mjs';
+import { resolveLinks } from '../project-links.mjs';
 import { stateLinks } from './linked-projects.mjs';
 import { digest } from './session-proof.mjs';
 
