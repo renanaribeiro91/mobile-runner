@@ -7,7 +7,7 @@ import { access, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { readSession, stopSession, verifySession } from '../../src/contexts/sessions/application/session.mjs';
-import { removeSessions } from '../../src/contexts/housekeeping/application/cache-prune.mjs';
+import { removeSessions } from '../../src/contexts/housekeeping/application/remove-sessions.mjs';
 import { probeProcesses, processesGone } from '../../src/contexts/sessions/infrastructure/session-processes.mjs';
 import { processIdentity } from '../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../src/shared/process/kill-tree.mjs';

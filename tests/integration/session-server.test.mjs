@@ -25,7 +25,7 @@ test('core informa falha de início assíncrona', async t => {
   await writeFile(path.join(checkout, 'angular.json'), JSON.stringify({ projects: { demo: { projectType: 'application', architect: { serve: {}, build: {} } } } }));
   await writeFile(path.join(checkout, '.mobile-runner.json'), JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'] } }, prod: { web: { scripts: ['start'] } } } }));
   git('add', '.'); git('commit', '-m', 'fixture');
-  const { addRepository } = await import('../../src/contexts/projects/application/catalog.mjs');
+  const { addRepository } = await import('../../src/contexts/projects/application/register-project.mjs');
   const repository = await addRepository(checkout, root);
   const port = new EventEmitter();
   port.postMessage = message => port.emit('response', message);

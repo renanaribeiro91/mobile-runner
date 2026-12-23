@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { fixture } from '../helpers.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { FALLBACK_REGISTRY_URL, tokenKeyFor } from '../../src/contexts/source/infrastructure/registry.mjs';
-import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { findIdenticalSession } from '../../src/contexts/sessions/application/identical-session.mjs';
 import { linkableProjects } from '../../src/contexts/sessions/application/project-links.mjs';
 import { planSession } from '../../src/contexts/sessions/application/plan-session.mjs';

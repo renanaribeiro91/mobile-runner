@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, symlink, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { readProjectContract, saveProjectContract } from '../../src/contexts/projects/application/contract-file.mjs';
 import { planSession } from '../../src/contexts/sessions/application/plan-session.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';

@@ -1,112 +1,54 @@
 // @ts-check
-import { spawn } from '../../../../shared/process/child.mjs';
-import { createServer } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { killTree } from '../../../../shared/process/kill-tree.mjs';
-import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../../../../shared/process/idle-deadline.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { installWebDriverAgent, WDA_VERSION } from '../../../toolchain/infrastructure/install/install-webdriveragent.mjs';
-import { managedWdaDir } from '../../../toolchain/infrastructure/toolchains.mjs';
-import { createWdaClient } from './wda-client.mjs';
-import { lanRouteViaTunnel } from '../../../device-route/infrastructure/lan-route.mjs';
-import { RELAY_DEVICE_PORT, RELAY_VERSION, relaySource } from '../../../device-route/infrastructure/wda-relay.mjs';
 import { childRegistry } from '../../../../shared/process/child-registry.mjs';
-import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../device-failures.mjs';
+import { spawn } from '../../../../shared/process/child.mjs';
+import { lanRouteViaTunnel } from '../../../device-route/infrastructure/lan-route.mjs';
+import { RELAY_DEVICE_PORT } from '../../../device-route/infrastructure/wda-relay.mjs';
+import { installWebDriverAgent } from '../../../toolchain/infrastructure/install/install-webdriveragent.mjs';
+import { managedWdaDir } from '../../../toolchain/infrastructure/toolchains.mjs';
+import { agentEnv, createWdaBuild, tool } from './wda-build.mjs';
+import { createWdaClient } from './wda-client.mjs';
+import { waitAgentReady } from './wda-launch.mjs';
+import { runLogged } from './wda-output.mjs';
+import { SESSION_CLOSE_MS, closing, discard, park, parked } from './wda-parking.mjs';
 
-/** @typedef {{ hardwareUdid: string, arch: string, team: string, bundleId: string, forward: (port: number, announced?: () => string[]) => Promise<{ port: number, failure?: () => any, close: () => Promise<void> }>, stream?: (port: number) => Promise<import('node:net').Socket> }} DeviceTarget */
-/** How long an agent that announced its address may stay unreachable before the Mac's network is named as the cause. */
-const UNREACHABLE_MS = 20000;
-const MISSING_MS = 5000;
-
-/** The address the agent printed when it started listening (`ServerURLHere->http://<address>:<port><-ServerURLHere`). @param {string[]} lines */
-export function announcedAddress(lines) {
-  for (const line of lines) {
-    const found = /ServerURLHere->https?:\/\/(\[[^\]]+\]|[^:/\s]+):\d+/.exec(line)?.[1];
-    if (found) return found.replace(/^\[|\]$/g, '');
-  }
-  return '';
-}
+/** @typedef {import('./wda-agent.d.mts').DeviceTarget} DeviceTarget */
+/** @typedef {import('./wda-agent.d.mts').Forward} Forward */
+/** @typedef {import('./wda-agent.d.mts').Agent} Agent */
 
 /** The build waits while xcodebuild keeps writing; this much silence (never less than the old 20-minute total) means it is stuck, and 60 minutes in all is the ceiling. */
 export const BUILD_IDLE_MS = 20 * 60 * 1000;
+
 export const LAUNCH_TIMEOUT_MS = 120 * 1000;
-const LAUNCH_CEILING_MS = 10 * 60 * 1000;
+
 const WAIT_MS = 60 * 1000;
+
 const RETRY_AFTER_FAILURE_MS = 30 * 1000;
+
 const RELAUNCH_DELAY_MS = 2000;
+
 /** How many times an agent that closed by itself is reopened at once in one session; past that it waits to be asked, so a broken device never loops. */
 const MAX_RESTARTS = 3;
-const POLL_MS = 500;
+
 const RUNNER_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner.xctrunner';
-const TAIL_LINES = 40;
-const SESSION_CLOSE_MS = 3000;
-/** How long an agent nobody uses stays on the device: enough for running the session again to take it over, short enough for the phone to be free of it. */
-const PARKED_MS = 20 * 1000;
+
 const DEVICE_PORT = 8100;
+
 // WDA's live screen (multipart JPEG); default 25% quality at 10 fps is too blurry and choppy for the session panel.
 const DEVICE_MJPEG_PORT = 9100;
+
 const GESTURE_SETTINGS = { animationCoolOffTimeout: 0.1, waitForIdleTimeout: 0 };
+
 // Half size and quality 50: the panel shows the screen at a fraction of its pixels, and taps stay measured on the full size `screen()` reports.
 export const SCREEN_SETTINGS = { mjpegServerScreenshotQuality: 50, mjpegServerFramerate: 30, mjpegScalingFactor: 50 };
-const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
+
 const REASONS = { building: 'o agente do iOS está sendo compilado pela primeira vez (leva alguns minutos); tente de novo logo', launching: 'o agente do iOS está abrindo no aparelho' };
+
 /** A Simulator's WDA is bound to loopback: left alone it listens on every interface and takes commands from anyone. */
 const LOOPBACK = '127.0.0.1';
-
-/** One `xcodebuild` or `xcrun` run: the process (own group, no shell) and the last lines it printed. */
-export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof spawn, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> } }} */ options) {
-  const child = options.spawnImpl(file, args, { shell: false, detached: true, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'] });
-  // The group outlives this process only if it is killed: the next start finds it recorded and ends it.
-  if (options.registry) { void options.registry.remember(child.pid); child.once('close', () => { void options.registry.forget(child.pid); }); }
-  /** @type {string[]} */
-  const tail = [];
-  let partial = '', chunks = 0;
-  /** @type {{ touch(): void, clear(): void } | undefined} */
-  let idle;
-  const feed = (/** @type {Buffer} */ chunk) => {
-    idle?.touch(); chunks++;
-    const lines = (partial + chunk.toString('utf8')).split(/\r?\n/);
-    partial = lines.pop() ?? '';
-    for (const line of lines) { tail.push(line); if (tail.length > TAIL_LINES) tail.shift(); }
-  };
-  child.stdout?.on('data', feed); child.stderr?.on('data', feed);
-  const done = new Promise(resolve => {
-    const kill = () => { void killTree(/** @type {number} */ (child.pid)).catch(() => {}); };
-    // A short command has a total limit; a long one (the build) only a limit of silence.
-    const timer = options.idleMs ? undefined : setTimeout(kill, options.timeoutMs);
-    idle = options.idleMs ? createIdleDeadline(options.idleMs, kill, { ceilingMs: options.ceilingMs ?? LONG_OPERATION_CEILING_MS, onCeiling: kill }) : undefined;
-    const stop = () => { clearTimeout(timer); idle?.clear(); };
-    child.once('error', () => { stop(); resolve(-1); });
-    child.once('close', code => { stop(); resolve(code ?? -1); });
-  });
-  return { child, tail: () => [...tail, ...(partial ? [partial] : [])], output: () => chunks, done: /** @type {Promise<number>} */ (done) };
-}
-
-/** The first line that says what went wrong, without the path of the machine it happened on. @param {string[]} lines */
-export function reasonOf(lines) {
-  // xcodebuild closes with a banner (`** TEST EXECUTE FAILED **`) that names the step, never the cause: the cause is the line before it.
-  // `[MT]` lines are Xcode's own diagnostics (DeviceSupport lookups, run destinations) printed on every run, never the cause.
-  const explained = lines.filter(item => item.trim() && !/^\s*\*\*.*\*\*\s*$/.test(item) && !/\[MT\]/.test(item));
-  const line = [...explained].reverse().find(item => /error:|fatal|failed|unable|no such|not found|certificate/i.test(item)) ?? explained.at(-1) ?? '';
-  return line.replace(/\/[^\s:]+\//g, '').trim().slice(0, 200);
-}
-
-/**
- * What a physical iPhone's `xcodebuild` output says went wrong, as a code that tells the person what to do on the phone or in Xcode: Developer Mode off,
- * the developer not trusted yet, the phone locked, or signing that Xcode could not do. Anything else is `fallback` with the line that explains it.
- * @param {string[]} lines @param {'WDA_UNAVAILABLE' | 'WDA_BUILD_FAILED'} fallback
- */
-export function deviceFailure(lines, fallback) {
-  const text = lines.join('\n');
-  const known = iosDeviceFailure({ message: text }, 'NONE');
-  if (known.code !== 'NONE') return known;
-  const reason = reasonOf(lines);
-  return new RunnerError(SIGNING_LINE.test(text) ? 'WDA_SIGNING_FAILED' : fallback, { reason: reason || 'o xcodebuild não disse o motivo' });
-}
 
 async function freePort() {
   return new Promise((resolve, reject) => {
@@ -115,45 +57,6 @@ async function freePort() {
     server.listen(0, LOOPBACK, () => { const { port } = /** @type {import('node:net').AddressInfo} */ (server.address()); server.close(() => resolve(port)); });
   });
 }
-
-const builds = new Map();
-
-/** @typedef {{ port: number, failure?: () => any, close: () => Promise<void> }} Forward */
-/** @typedef {{ child: import('node:child_process').ChildProcess, done: Promise<number>, client: any, xctestrun: string, forwarded?: Forward, forwardedScreen?: Forward, screenPort: number, relayToken?: string, closeApp?: () => Promise<unknown>, inUse?: () => boolean, parkedMs?: number, timer?: NodeJS.Timeout }} Agent */
-
-/** The agent a session let go of, one per device: the next session on the same device and build takes it over instead of opening another (about two minutes over Wi-Fi). It closes by itself once nobody uses that device's agent. Still recorded in the child registry, so quitting the Runner ends it. */
-const parked = /** @type {Map<string, Agent>} */ (new Map());
-/** The agents closing now, by device: a new one waits, or the old one's goodbye would close it. */
-const closing = /** @type {Map<string, Promise<void>>} */ (new Map());
-
-/** The runner app closes before the xcodebuild that hosts it is killed: killed first, the agent can take SpringBoard down with it. */
-async function discard(/** @type {Partial<Agent>} */ agent) {
-  await Promise.race([agent.closeApp?.().catch(() => {}), delay(SESSION_CLOSE_MS, undefined, { ref: false })]);
-  // The end of the process closes its forwards (`watch`).
-  if (agent.child?.pid) { await killTree(agent.child.pid).catch(() => {}); return; }
-  await agent.forwarded?.close().catch(() => {}); await agent.forwardedScreen?.close().catch(() => {});
-}
-
-function endParked(/** @type {string} */ id) {
-  const agent = parked.get(id);
-  if (!agent) return closing.get(id);
-  parked.delete(id); clearTimeout(agent.timer);
-  const ended = discard(agent).finally(() => { if (closing.get(id) === ended) closing.delete(id); });
-  closing.set(id, ended);
-  return ended;
-}
-
-function park(/** @type {string} */ id, /** @type {Agent} */ agent) {
-  parked.set(id, agent);
-  const look = () => { agent.timer = setTimeout(() => { if (parked.get(id) !== agent) return; if (agent.inUse?.()) look(); else void endParked(id); }, agent.parkedMs ?? PARKED_MS).unref(); };
-  look();
-}
-
-/** Ends now every agent nobody uses, without waiting its time: the person turned the control off. */
-export const releaseIdleAgents = () => Promise.all([...parked].filter(([, agent]) => !agent.inUse?.()).map(([id]) => endParked(id)));
-
-/** Ends every agent left running for the next session. */
-export const releaseParkedAgents = () => Promise.all([...new Set([...parked.keys(), ...closing.keys()])].map(id => endParked(id)));
 
 /**
  * Builds, starts and stops the WebDriverAgent that drives one iOS Simulator, or with `device` one physical iPhone (built signed with the person's team and
@@ -186,72 +89,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
   let screenPort = 0;
   // The secret the relay inside a physical iPhone's agent asks of every tunnel connection (wda-relay.m); an adopted agent keeps its own.
   let relayToken = randomBytes(32).toString('hex');
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', LANG: 'en_US.UTF-8' };
-
-  async function tool(/** @type {string | undefined} */ given, /** @type {string} */ name) {
-    if (given) return given;
-    try { return await resolveBinary(name, { extraDirs: ['/usr/bin'] }); } catch { throw new RunnerError('TOOLCHAIN_MISSING', { tool: name }); }
-  }
-
-  /** `Build version 17F42` of the selected Xcode: the build is cached per Xcode, so an update rebuilds. */
-  async function xcodeBuild() {
-    const program = await tool(xcodebuild, 'xcodebuild');
-    const run = runLogged(program, ['-version'], { env, timeoutMs: 60000, spawnImpl });
-    const code = await run.done, lines = run.tail();
-    const build = /Build version (\S+)/.exec(lines.join('\n'))?.[1];
-    if (code !== 0 || !build) throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'xcode' });
-    return { program, build };
-  }
-
-  /** Why a phone whose agent is open does not answer this Mac: a VPN that takes the local network away, or two different networks. @param {string} address */
-  const unreachableReason = async address => await viaVpn(address) === true
-    ? `o controle abriu no aparelho (${address}), mas a VPN deste Mac está levando esse endereço para fora da rede local. Ligue o cabo USB, ou peça a quem cuida da VPN para liberar a rede local`
-    : `o controle abriu no aparelho (${address}), mas este Mac não consegue falar com ele pela rede. Confira se o Mac e o aparelho estão na mesma rede Wi-Fi, ou ligue o cabo USB`;
-
-  /** The xctestrun of a finished build: the marker is written last, so a build cut short is never reused. */
-  async function built(/** @type {string} */ derived) {
-    return await access(path.join(derived, 'built')).then(() => true, () => false) ? locate(derived) : undefined;
-  }
-
-  async function ensureBuilt() {
-    const { program, build } = await xcodeBuild();
-    const derived = path.join(root, WDA_VERSION, device ? `build-device-${build}-${device.team}-${device.arch}-${device.hardwareUdid}-relay${RELAY_VERSION}` : `build-${build}`);
-    const existing = await built(derived);
-    if (existing) return { program, xctestrun: existing };
-    // Two sessions on two Simulators share one build: the second waits for the first.
-    if (!builds.has(derived)) {
-      phase = 'building';
-      builds.set(derived, (async () => {
-        const { source: pinned } = await install({ root });
-        // A physical iPhone's agent carries the relay of the app's route to this Mac (the iPhone's `adb reverse`); a Simulator shares the Mac's network and needs none.
-        const source = device ? await relaySource(pinned) : pinned;
-        await rm(derived, { recursive: true, force: true });
-        await mkdir(derived, { recursive: true, mode: 0o700 });
-        const common = ['-derivedDataPath', derived];
-        const tail = ['GCC_TREAT_WARNINGS_AS_ERRORS=0', 'COMPILER_INDEX_STORE_ENABLE=NO'];
-        const args = ['build-for-testing', '-project', path.join(source, 'WebDriverAgent.xcodeproj'), '-scheme', 'WebDriverAgentRunner',
-          ...(device
-            ? ['-destination', `id=${device.hardwareUdid}`, ...common, '-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration', 'CODE_SIGN_STYLE=Automatic',
-              `DEVELOPMENT_TEAM=${device.team}`, `PRODUCT_BUNDLE_IDENTIFIER=${device.bundleId}`, ...tail]
-            : ['-destination', 'generic/platform=iOS Simulator', ...common, 'CODE_SIGNING_ALLOWED=NO', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGN_IDENTITY=', ...tail])];
-        const run = runLogged(program, args, { env, idleMs: buildIdleMs, spawnImpl, registry });
-        const code = await run.done, lines = run.tail();
-        const text = lines.join('\n');
-        if (/license|first launch|agree/i.test(text) && code !== 0) throw new RunnerError('NATIVE_XCODE_FIRST_LAUNCH');
-        const xctestrun = code === 0 ? await locate(derived) : undefined;
-        if (!xctestrun) throw device ? deviceFailure(lines, 'WDA_BUILD_FAILED') : new RunnerError('WDA_BUILD_FAILED', { reason: reasonOf(lines) || `o xcodebuild terminou com código ${code}` });
-        await writeFile(path.join(derived, 'built'), `${WDA_VERSION}\n`);
-        return xctestrun;
-      })().finally(() => builds.delete(derived)));
-    }
-    return { program, xctestrun: await builds.get(derived) };
-  }
-
-  async function locate(/** @type {string} */ derived) {
-    const products = path.join(derived, 'Build', 'Products');
-    const found = (await readdir(products).catch(() => /** @type {string[]} */ ([]))).find(name => name.endsWith('.xctestrun'));
-    return found ? path.join(products, found) : undefined;
-  }
+  const env = agentEnv();
+  const { ensureBuilt } = createWdaBuild({ root, install, xcodebuild, buildIdleMs, spawnImpl, registry, onBuilding: () => { phase = 'building'; } });
 
   /** The agent is gone: its forwards are not reused by the next start, which opens its own. */
   function watch(/** @type {Agent} */ agent, /** @type {() => void} */ onExit = () => {}) {
@@ -296,7 +135,6 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     if (adopted) return adopted;
     // The address the agent announces is where it listens: a name lookup can hold an address it does not (IPv6, or the phone's previous one).
     let announced = /** @type {string[]} */ ([]);
-    let listeningSince = 0;
     forwarded = device ? await device.forward(DEVICE_PORT, () => announced) : undefined;
     forwardedScreen = device ? await device.forward(DEVICE_MJPEG_PORT, () => announced) : undefined;
     const port = device ? DEVICE_PORT : /** @type {number} */ (await freePort());
@@ -307,48 +145,8 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     const client = clientOf({ port: forwarded?.port ?? port });
     let exited = false;
     watch({ child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken }, () => { exited = true; });
-    // Over Wi-Fi xcodebuild takes minutes to open the agent while it keeps reporting: only silence for `launchTimeoutMs` (or the ceiling) ends the wait.
-    const ceiling = now() + LAUNCH_CEILING_MS;
-    let heard = run.output(), quietSince = now();
-    let missingSince = 0;
-    for (;;) {
-      if (stopped) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
-      if (exited && device && /UI Automation/i.test(run.tail().join('\n'))) onAutomation?.(device.hardwareUdid, 'missing');
-      if (exited && iosServiceInterrupted(run.tail().join('\n'))) throw new RunnerError('WDA_SERVICE_INTERRUPTED', { reason: reasonOf(run.tail()) });
-      if (exited) throw device ? deviceFailure(run.tail(), 'WDA_UNAVAILABLE') : deviceAvailability({ message: run.tail().join('\n') }) ?? new RunnerError('WDA_UNAVAILABLE', { reason: reasonOf(run.tail()) || 'o agente do iOS fechou ao abrir' });
-      const status = await client.status().catch(() => undefined);
-      if (status?.ready === true) break;
-      const address = announcedAddress(run.tail());
-      if (address && !listeningSince) { announced = [address]; listeningSince = now(); }
-      // Open on the phone but not reachable from this Mac: say so in seconds, not after the ceiling.
-      if (device && listeningSince && now() - listeningSince >= UNREACHABLE_MS) {
-        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-        throw new RunnerError('WDA_UNAVAILABLE', { reason: await unreachableReason(announced[0]) });
-      }
-      // Not found by any path: a few seconds first, the time the CoreDevice tunnel takes to come back after a network change.
-      const unreachable = forwarded?.failure?.()?.message;
-      missingSince = unreachable === 'DEVICE_NOT_CONNECTED' ? missingSince || now() : 0;
-      if (missingSince && now() - missingSince >= MISSING_MS) {
-        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-        throw new RunnerError('IOS_DEVICE_USB_REQUIRED');
-      }
-      if (run.output() !== heard) { heard = run.output(); quietSince = now(); }
-      if (now() - quietSince >= launchTimeoutMs || now() >= ceiling) {
-        await killTree(/** @type {number} */ (run.child.pid)).catch(() => {});
-        const known = device ? iosDeviceFailure({ message: run.tail().join('\n') }, 'NONE') : undefined;
-        if (known && known.code !== 'NONE') throw known;
-        // The agent prints its address once it listens: then it did open on the device and only this Mac cannot reach it.
-        const listening = Boolean(listeningSince);
-        // Past the ceiling the tool was still writing: it never got ready, which is not the same as falling silent.
-        const last = reasonOf(run.tail());
-        throw new RunnerError('WDA_UNAVAILABLE', { reason: listening
-          ? await unreachableReason(announced[0])
-          : now() >= ceiling
-            ? `o agente do iOS não ficou pronto em ${Math.round(LAUNCH_CEILING_MS / 60000)} min${device ? ' (pelo cabo USB ele abre bem mais rápido que pelo Wi-Fi)' : ''}${last ? `; última mensagem do Xcode: ${last}` : ''}`
-            : `o agente do iOS parou de responder enquanto abria (${Math.round((now() - quietSince) / 1000)} s sem resposta)`, pending: !listening });
-      }
-      await delay(POLL_MS);
-    }
+    await waitAgentReady({ run, client, device, launchTimeoutMs, now, stopped: () => stopped, exited: () => exited, failure: () => forwarded?.failure?.(), viaVpn, onAddress: address => { announced = [address]; },
+      onUiAutomationOff: () => { if (device) onAutomation?.(device.hardwareUdid, 'missing'); } });
     // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
     await client.settings(GESTURE_SETTINGS).catch(() => {});
     running = { child: run.child, done: run.done, client, xctestrun, forwarded, forwardedScreen, screenPort, relayToken };
@@ -370,7 +168,7 @@ export function createWdaManager({ udid, device: deviceSpec, root = managedWdaDi
     const since = now();
     starting = (async () => {
       if (typeof deviceSpec === 'function' && !device) device = await deviceSpec();
-      const { program, xctestrun } = await ensureBuilt();
+      const { program, xctestrun } = await ensureBuilt(device);
       // The test service of the system dies now and then and is back a moment later: one new try, in the same phases, before failing.
       return await launch(program, /** @type {string} */ (xctestrun)).catch(async error => {
         if (error?.code !== 'WDA_SERVICE_INTERRUPTED' || stopped) throw error;

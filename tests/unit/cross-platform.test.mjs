@@ -8,7 +8,8 @@ import { portOwner, portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/share
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/install/install-android-sdk.mjs';
 import { windowsChildEnv } from '../../src/shared/process/windows-env.mjs';
-import { linuxFirewall, linuxFirewallItem, probeEnv, windowsFirewall, windowsFirewallItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { linuxFirewall, linuxFirewallItem, windowsFirewall, windowsFirewallItem } from '../../src/contexts/prerequisites/application/check-firewall.mjs';
+import { probeEnv } from '../../src/contexts/prerequisites/application/check-program.mjs';
 import { linkEntries } from '../../src/contexts/source/infrastructure/link-dependencies.mjs';
 import { lanInterface } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
 import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';

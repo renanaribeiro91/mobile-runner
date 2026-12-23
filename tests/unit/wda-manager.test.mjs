@@ -4,7 +4,9 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { SCREEN_SETTINGS, announcedAddress, createWdaManager, deviceFailure, reasonOf, releaseIdleAgents, releaseParkedAgents } from '../../src/contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { SCREEN_SETTINGS, createWdaManager } from '../../src/contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { announcedAddress, deviceFailure, reasonOf } from '../../src/contexts/devices/infrastructure/ios/wda-output.mjs';
+import { releaseIdleAgents, releaseParkedAgents } from '../../src/contexts/devices/infrastructure/ios/wda-parking.mjs';
 import { createWdaClient } from '../../src/contexts/devices/infrastructure/ios/wda-client.mjs';
 import { createControlRegistry } from '../../src/contexts/devices/application/device-controls.mjs';
 
@@ -468,7 +470,7 @@ test('o controle que abre num iPhone de verdade deixa a evidência de Automaçã
 });
 
 test('o build do WDA passa do prazo de silêncio enquanto escreve, morre no silêncio e morre no teto total', async () => {
-  const { runLogged } = await import('../../src/contexts/devices/infrastructure/ios/wda-manager.mjs');
+  const { runLogged } = await import('../../src/contexts/devices/infrastructure/ios/wda-output.mjs');
   const { spawn } = await import('node:child_process');
   const run = (script, options) => runLogged(process.execPath, ['-e', script], { spawnImpl: spawn, ...options }).done;
   assert.equal(await run("let n = 0; const t = setInterval(() => { console.log('Compiling ' + n); if (++n === 8) clearInterval(t); }, 100);", { idleMs: 400 }), 0);

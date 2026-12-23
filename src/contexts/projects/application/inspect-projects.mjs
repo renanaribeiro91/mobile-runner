@@ -154,7 +154,7 @@ export async function inspectProjects({ checkout, sha }) {
         contract = { platforms: declaredPlatforms(document), ...(document.install ? { install: document.install } : {}), ...(document.variants ? { variants: Object.keys(document.variants) } : {}),
           environments: Object.fromEntries(Object.entries(document.environments).map(([id, environment]) => [id, { name: environment.name ?? id }])) };
       } catch (error) {
-        const { contractProblemText } = await import('./project-contract.mjs');
+        const { contractProblemText } = await import('../domain/contract-problems.mjs');
         contract = { invalid: error.details ? contractProblemText(error.details) : 'PROJECT_CONTRACT_INVALID' };
       }
     }

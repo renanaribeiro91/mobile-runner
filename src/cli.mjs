@@ -21,13 +21,15 @@ import { installNodeRuntime } from './contexts/toolchain/infrastructure/node-run
 import { doctorHost } from './contexts/prerequisites/application/doctor.mjs';
 import { ANDROID_USER_CHOICE } from './contexts/devices/infrastructure/android/android-profiles.mjs';
 import { createShares } from './contexts/device-route/application/share.mjs';
-import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy } from './contexts/projects/application/catalog.mjs';
+import { listRepositories, findRepository, removeRepository } from './contexts/projects/application/catalog.mjs';
+import { addRepository } from './contexts/projects/application/register-project.mjs';
+import { registerWorkingCopy } from './contexts/projects/application/working-copies.mjs';
 import { planner } from './planner.mjs';
 import { createSessionCoordinator } from './contexts/sessions/application/start-session.mjs';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
 import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
 import { inspectRepositoryPath } from './contexts/projects/application/inspect-projects.mjs';
-import { draftProjectContract } from './contexts/projects/application/project-contract.mjs';
+import { draftProjectContract } from './contexts/projects/application/draft-project-contract.mjs';
 import { pruneCache } from './contexts/housekeeping/application/cache-prune.mjs';
 import { REMOVABLE_GROUPS } from './shared/domain/disk-groups.mjs';
 import { CLI_HELP } from './cli-help.mjs';

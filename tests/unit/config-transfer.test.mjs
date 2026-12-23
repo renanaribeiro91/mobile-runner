@@ -4,7 +4,7 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { exportConfiguration, planImport, applyImport } from '../../src/contexts/projects/application/config-transfer.mjs';
 

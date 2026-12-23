@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { resolveRunProfile } from '../../src/contexts/projects/application/catalog.mjs';
+import { resolveRunProfile } from '../../src/contexts/projects/application/run-profile.mjs';
 import { projectRegistryConfig, resolveRegistryUrl, FALLBACK_REGISTRY_URL } from '../../src/contexts/source/infrastructure/registry.mjs';
 import { resolveCommand } from '../../src/contexts/toolchain/infrastructure/project-command.mjs';
 import { computeConfigDigest } from '../../src/contexts/sessions/domain/plan-digest.mjs';

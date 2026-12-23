@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { listRepositories, findRepository, addRepository, removeRepository, registerWorkingCopy, forSourceMode } from '../../src/contexts/projects/application/catalog.mjs';
+import { listRepositories, findRepository, removeRepository, forSourceMode } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
+import { registerWorkingCopy } from '../../src/contexts/projects/application/working-copies.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { fixture } from '../helpers.mjs';
 

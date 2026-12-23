@@ -9,7 +9,8 @@ import { repairNativeCause } from '../../src/contexts/build/infrastructure/nativ
 import { runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../src/contexts/build/domain/native-repair.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
-import { presentItem, sdkItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { presentItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { sdkItem } from '../../src/contexts/prerequisites/application/check-native-tools.mjs';
 import { collectArtifact } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { handleMessage } from '../../src/mcp.mjs';
 import { agentValidators, validators } from '../../electron/ipc-schemas.mjs';

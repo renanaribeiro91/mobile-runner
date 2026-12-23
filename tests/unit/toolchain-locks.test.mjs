@@ -40,7 +40,7 @@ test('a limpeza tira travas abandonadas e sobras de download e extração antiga
 });
 
 test('a limpeza automática varre as sobras das instalações de ferramentas', async t => {
-  const { autoClean } = await import('../../src/contexts/housekeeping/application/cache-prune.mjs');
+  const { autoClean } = await import('../../src/contexts/housekeeping/application/auto-clean.mjs');
   const root = await fixture(t);
   await mkdir(path.join(root, 'toolchains'));
   await writeFile(path.join(root, 'toolchains', 'jdk-21.lock'), '999999');

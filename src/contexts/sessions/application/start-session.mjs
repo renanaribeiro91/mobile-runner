@@ -20,7 +20,8 @@ import { startHostRoute } from '../../device-route/infrastructure/host-route.mjs
 import { startShareProxy } from '../../device-route/infrastructure/share-proxy.mjs';
 import { startAppObserver } from '../../observation/infrastructure/capture/app-observer.mjs';
 import { startControl } from '../../observation/infrastructure/logs/control.mjs';
-import { listRepositories, resolveRunProfile } from '../../projects/application/catalog.mjs';
+import { listRepositories } from '../../projects/application/catalog.mjs';
+import { resolveRunProfile } from '../../projects/application/run-profile.mjs';
 import { resolveConfiguration } from '../../projects/application/configuration.mjs';
 import { loadConfigurationContract } from '../../projects/infrastructure/config-contracts.mjs';
 import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';

@@ -1,7 +1,8 @@
 import { execute } from './cli.mjs';
 import { recordClaudeProfile } from './contexts/agents/infrastructure/claude-profiles.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { findRepository, listRepositories, addRepository, removeRepository } from './contexts/projects/application/catalog.mjs';
+import { findRepository, listRepositories, removeRepository } from './contexts/projects/application/catalog.mjs';
+import { addRepository } from './contexts/projects/application/register-project.mjs';
 import { createInstaller } from './contexts/installs/application/install-app.mjs';
 import { isActive as isActiveInstall } from './contexts/installs/domain/install-operation.mjs';
 import { readInstallable } from './contexts/build/infrastructure/native/package-info.mjs';
@@ -60,7 +61,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
 import { inspectRepositoryPath } from './contexts/projects/application/inspect-projects.mjs';
-import { PROJECT_CONTRACT_FILE, contractProblemText, draftProjectContract, withProjectFields } from './contexts/projects/application/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE, withProjectFields } from './contexts/projects/application/project-contract.mjs';
+import { contractProblemText } from './contexts/projects/domain/contract-problems.mjs';
+import { draftProjectContract } from './contexts/projects/application/draft-project-contract.mjs';
 import { createProjectWatch } from './contexts/source/infrastructure/project-watch.mjs';
 import { RunnerError, requireCondition } from './shared/domain/errors.mjs';
 import { viewOf } from './contexts/devices/domain/device-view.mjs';
@@ -86,7 +89,8 @@ import { createTouchInjector } from './contexts/devices/infrastructure/android/t
 import { createCdpPage } from './contexts/devices/infrastructure/web/cdp-page.mjs';
 import { createIosNative, iosKeyRefusal, withNativeGestures } from './contexts/devices/infrastructure/ios/ios-native.mjs';
 import { createSimctlOps } from './contexts/devices/infrastructure/ios/ops-simctl.mjs';
-import { createWdaManager, releaseIdleAgents, releaseParkedAgents } from './contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { createWdaManager } from './contexts/devices/infrastructure/ios/wda-manager.mjs';
+import { releaseIdleAgents, releaseParkedAgents } from './contexts/devices/infrastructure/ios/wda-parking.mjs';
 import { recordAutomation } from './contexts/devices/infrastructure/device-evidence.mjs';
 import { chooseTeam, signingTeams } from './contexts/devices/infrastructure/ios/signing-team.mjs';
 import { createPortForward } from './contexts/devices/infrastructure/ios/usbmux-forward.mjs';
@@ -558,7 +562,7 @@ const installWorking = async () => installations.size > 0 || (await installer.li
 async function removeSessionRecords(sessionIds) {
   for (const id of sessionIds) if (isUncertain(coordinator.get(id) ?? {})) await coordinator.verify(id).catch(() => {});
   estimates.clear();
-  const result = await (await import('./contexts/housekeeping/application/cache-prune.mjs')).removeSessions({ sessionIds });
+  const result = await (await import('./contexts/housekeeping/application/remove-sessions.mjs')).removeSessions({ sessionIds });
   const listed = new Set([...result.removed, ...result.kept.map(item => item.id)]);
   for (const id of sessionIds) if (!starts.has(id) && starting.delete(id) && !listed.has(id)) result.removed.push(id);
   return result;

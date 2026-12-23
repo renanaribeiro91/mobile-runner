@@ -1,5 +1,6 @@
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
-import { PROJECT_CONTRACT_FILE, contractProblemText } from '../../../projects/application/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../projects/application/project-contract.mjs';
+import { contractProblemText } from '../../../projects/domain/contract-problems.mjs';
 import { DEPENDENCY_DOWNLOAD } from '../../../toolchain/domain/check-copy.mjs';
 
 const KNOWN_CODES = new Set([

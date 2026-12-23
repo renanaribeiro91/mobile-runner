@@ -5,7 +5,6 @@ import { commandText, defaultNativeSteps } from '../../../shared/domain/pipeline
 import { DISK_FULL_OUTPUT, freeBytesOf as freeBytesProbe } from '../../../shared/files/disk-free.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { childRegistry } from '../../../shared/process/child-registry.mjs';
-import { exec } from '../../../shared/process/child.mjs';
 import { redactableValues } from '../../../shared/text/build-diagnostics.mjs';
 import { propertyCredentialValues, redactValues } from '../../../shared/text/sanitize.mjs';
 import { sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';

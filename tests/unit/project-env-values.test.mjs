@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { resolveConfiguration, exportEnvText, importEnvFile } from '../../src/contexts/projects/application/configuration.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 

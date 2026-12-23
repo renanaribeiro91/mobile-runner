@@ -20,7 +20,7 @@ import { RunnerError } from '../../src/shared/domain/errors.mjs';
 import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../src/contexts/sessions/application/session.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
-import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
+import { addRepository } from '../../src/contexts/projects/application/register-project.mjs';
 import { loadRepositoryManifest } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 import { setSettings } from '../../src/contexts/settings/infrastructure/settings.mjs';
@@ -544,7 +544,7 @@ test('adapter que falha sem lançar nada: a sessão não tem processos próprios
   await assert.rejects(coordinator.start(intent, { planDigest, id: id }), { code: 'PROCESS_STOP_FAILED' });
   assert.equal(coordinator.get(id).ownsProcesses, false);
   assert.equal((await coordinator.verify(id)).state, 'STOPPED');
-  const { removeSessions } = await import('../../src/contexts/housekeeping/application/cache-prune.mjs');
+  const { removeSessions } = await import('../../src/contexts/housekeeping/application/remove-sessions.mjs');
   assert.deepEqual((await removeSessions({ root, sessionIds: [id] })).removed, [id]);
 });
 

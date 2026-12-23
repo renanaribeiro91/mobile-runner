@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { firewallItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { firewallItem } from '../../src/contexts/prerequisites/application/check-firewall.mjs';
 
 const app = '/Applications/Mobile Runner.app/Contents/MacOS/Mobile Runner';
 const listed = state => `Total number of apps = 2 \n1 : /Applications/Mobile Runner.app/Contents/Frameworks/Mobile Runner Helper.app \n             (${state} incoming connections)\n2 : /Applications/Outro.app \n             (Block incoming connections)\n`;

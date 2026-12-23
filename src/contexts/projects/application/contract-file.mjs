@@ -8,7 +8,9 @@ import { readHead, readRef } from '../../source/infrastructure/git-sources.mjs';
 import { readProjectFile, writeProjectFile } from '../infrastructure/project-file.mjs';
 import { findRepository, forSourceMode } from './catalog.mjs';
 import { readContractText, readRevisionFile } from './revision-files.mjs';
-import { PROJECT_CONTRACT_FILE, contractProblemText, draftProjectContract, formatProjectContract, parseProjectContract } from './project-contract.mjs';
+import { PROJECT_CONTRACT_FILE, formatProjectContract, parseProjectContract } from './project-contract.mjs';
+import { contractProblemText } from '../domain/contract-problems.mjs';
+import { draftProjectContract } from './draft-project-contract.mjs';
 
 const scriptNames = packageText => { try { return Object.keys(JSON.parse(packageText ?? '{}')?.scripts ?? {}); } catch { return []; } };
 

@@ -8,7 +8,7 @@ import { portFree } from '../../../shared/process/ports.mjs';
 import { chooseDeviceHost } from '../../device-route/infrastructure/device-host.mjs';
 import { ANDROID_USER_CHOICE } from '../../devices/infrastructure/android/android-profiles.mjs';
 import { listTargets } from '../../devices/infrastructure/device-targets.mjs';
-import { resolveRunProfile } from '../../projects/application/catalog.mjs';
+import { resolveRunProfile } from '../../projects/application/run-profile.mjs';
 import { resolveProjectRun } from '../../projects/domain/project-run.mjs';
 import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';
 import { stageGitSource } from '../../source/infrastructure/git-sources.mjs';

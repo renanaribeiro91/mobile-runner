@@ -1,90 +1,22 @@
 // @ts-check
-import { lstat, readFile, readdir, readlink, rename, rm, removeTree, stat } from '../../../shared/files/raw-fs.mjs';
-import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { releaseLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
-import { ownedPath, inside } from '../../../shared/files/owned-paths.mjs';
-import { listSessions, sessionIsGone, verifySession } from '../../sessions/application/session.mjs';
 import { TERMINAL_STATES, hasEnded, holdsCleaning, isUncertain } from '../../../shared/domain/session-states.mjs';
-import { sweepPrevious } from '../../updates/application/updates.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
-import { releaseToolchainLock, sweepToolchainLeftovers, takeToolchainLock } from '../../../shared/files/toolchain-locks.mjs';
-import { JDK_MAJORS } from '../../toolchain/infrastructure/toolchains.mjs';
-import { hasUnsavedWork } from '../../source/infrastructure/git-sources.mjs';
-import { listRegisteredIds, listWorkingCopies, removeWorkingCopy } from '../../projects/application/catalog.mjs';
+import { ownedPath } from '../../../shared/files/owned-paths.mjs';
+import { dataDir } from '../../../shared/files/paths.mjs';
+import { removeTree } from '../../../shared/files/raw-fs.mjs';
 import { runnerAvds } from '../../devices/infrastructure/android/avd.mjs';
-import { shareIdenticalFiles } from '../../source/infrastructure/share-identical-files.mjs';
+import { listWorkingCopies, removeWorkingCopy } from '../../projects/application/working-copies.mjs';
+import { listSessions, sessionIsGone, verifySession } from '../../sessions/application/session.mjs';
+import { hasUnsavedWork } from '../../source/infrastructure/git-sources.mjs';
+import { JDK_MAJORS } from '../../toolchain/infrastructure/toolchains.mjs';
+import { sweepPrevious } from '../../updates/application/updates.mjs';
+import { pruneArtifacts } from './prune-artifacts.mjs';
+import { pruneDependencies } from './prune-dependencies.mjs';
+import { removeSessions } from './remove-sessions.mjs';
 
 // Rebuildable per-session outputs; state, receipts, events, artifacts and reports are evidence and stay.
 const SESSION_OUTPUTS = ['workspace', 'workspaces', 'tool-home', 'tmp'];
-
-/** Dependency cache keys a live session links into (workspace node_modules symlinks into dataDir/deps). */
-async function referencedDependencyKeys(root, sessionRoot) {
-  const keys = new Set(), deps = path.join(root, 'deps');
-  for (const output of ['workspace', 'workspaces']) {
-    const pending = [path.join(sessionRoot, output)];
-    for (let depth = 0; pending.length && depth < 4; depth++) {
-      for (const directory of pending.splice(0)) {
-        for (const name of await readdir(directory).catch(() => [])) {
-          const entry = path.join(directory, name), stat = await lstat(entry).catch(() => null);
-          if (stat?.isSymbolicLink()) {
-            const target = path.resolve(directory, await readlink(entry));
-            if (inside(deps, target)) keys.add(path.relative(deps, target).split(path.sep)[0]);
-          } else if (stat?.isDirectory() && name !== 'node_modules') pending.push(entry);
-        }
-      }
-    }
-  }
-  return keys;
-}
-
-/**
- * Complete caches go only under the same `deps/.lock` an install or a reuse holds while it links, so a cache is
- * never removed from under a session that is taking it. A busy lock skips the whole pass; sessions are read
- * after the lock is held, so one that linked a moment ago is seen. The lock is held only to pick and rename a victim
- * to `<key>.tmp-*`; the slow delete runs after it is released, so a starting session never waits on disk removal.
- */
-async function pruneDependencies(root, result, { includeDependencies, cutoff, dryRun }) {
-  const depsRoot = await ownedPath(root, 'deps', { existing: true }).catch(() => null);
-  if (!depsRoot) return;
-  let handle;
-  const doomed = [];
-  if (!dryRun) {
-    try { handle = await takeToolchainLock(await ownedPath(root, 'deps/.lock')); }
-    catch (error) { if (error.code === 'RUNNER_BUSY') return; throw error; }
-  }
-  try {
-    const sessions = await listSessions(root), referenced = new Set();
-    for (const session of sessions) {
-      if (TERMINAL_STATES.has(session.state)) continue;
-      for (const key of await referencedDependencyKeys(root, await ownedPath(root, `sessions/${session.id}`, { existing: true }))) referenced.add(key);
-    }
-    // A session still starting may be about to link a cache it has not linked yet: complete caches wait for it.
-    const starting = sessions.some(session => ['READY', 'STARTING'].includes(session.state));
-    if (starting) includeDependencies = false;
-    const chosen = [];
-    for (const name of await readdir(depsRoot)) {
-      // Interrupted installs (`<key>.tmp-*`) and the failure logs older versions left beside them are always garbage; complete caches only on request or by age, and when unreferenced.
-      const interrupted = /\.tmp-|\.log$/.test(name), key = name.split('.')[0];
-      if (name.startsWith('.') || referenced.has(key)) continue;
-      if (!(interrupted || includeDependencies || !starting && await unusedSince(path.join(depsRoot, name, '.complete'), cutoff))) continue;
-      chosen.push({ interrupted, key, target: await ownedPath(depsRoot, name, { existing: true }) });
-    }
-    // Each cache is measured at once: one by one, a dozen of them took most of a minute.
-    const sizes = await Promise.all(chosen.map(({ target }) => sizeOf(target)));
-    for (const [index, { interrupted, key, target }] of chosen.entries()) {
-      const bytes = sizes[index];
-      result.bytesFreed += bytes; result.dependencyBytes += bytes;
-      result.dependencyCachesPruned++;
-      if (dryRun) continue;
-      const removed = interrupted ? target : await ownedPath(depsRoot, `${key}.tmp-${randomUUID()}`);
-      if (!interrupted) await rename(target, removed);
-      doomed.push(removed);
-    }
-  } finally { if (handle) await releaseToolchainLock(handle, await ownedPath(root, 'deps/.lock')); }
-  for (const target of doomed) await removeTree(target);
-}
 
 // Folders the Runner creates and can rebuild or download again; each group is cleared as a whole, and only with no session running.
 const FOLDER_GROUPS = {
@@ -96,9 +28,9 @@ const FOLDER_GROUPS = {
   iosTools: ['toolchains/cocoapods', 'toolchains/wda'],
   evidence: ['evidence', 'recordings'],
 };
-// Something written in the last hour may still be in use; a stray folder is one nobody touched for a while.
-const STRAY_AGE_MS = 60 * 60 * 1000;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+
 const sum = values => values.reduce((total, value) => total + value, 0);
 
 async function folderBytes(root, folders) { return sum(await Promise.all(folders.map(folder => sizeOf(path.join(root, folder))))); }
@@ -230,150 +162,4 @@ export async function pruneCache({ root = dataDir, groups, maxAgeDays = null, dr
   })());
   await Promise.all(tasks);
   return result;
-}
-
-/** The dependency caches of the same project differ by a few packages: what they hold in common is stored once, oldest cache first. @param {string} root */
-export async function shareDependencyFiles(root) {
-  const depsRoot = path.join(root, 'deps');
-  const complete = [];
-  for (const name of await readdir(depsRoot).catch(() => [])) {
-    if (name.startsWith('.') || /\.(tmp-|log)/.test(name)) continue;
-    const marker = await stat(path.join(depsRoot, name, '.complete')).catch(() => null);
-    if (marker) complete.push({ directory: path.join(depsRoot, name), at: marker.mtimeMs });
-  }
-  return shareIdenticalFiles(complete.sort((a, b) => a.at - b.at).map(item => item.directory));
-}
-
-let cleaning = null;
-/**
- * What the Runner looks after on its own: copies of stopped sessions, older apps, update leftovers and folders nobody owns any more. Never touches a running session
- * (app binaries of a running session stay) and never fails the caller: what could not be cleaned is reported to `onFailure` and retried next time.
- * @param {{ root?: string, onFailure?: (error: any) => void }} [options]
- */
-export function autoClean({ root = dataDir, onFailure = error => process.stderr.write(`Limpeza automática: ${error?.code ?? error?.message ?? error}\n`) } = {}) {
-  cleaning ??= (async () => {
-    await sweepToolchainLeftovers(path.join(root, 'toolchains')).catch(() => []);
-    const holding = (await listSessions(root)).filter(holdsCleaning);
-    const idle = holding.length === 0;
-    if (idle) await sweepStray(root).catch(onFailure);
-    await sweepOrphanMirrors(root, new Set(holding.map(session => session.repositoryId))).catch(onFailure);
-    const result = await pruneCache({ root, groups: ['sessions', 'artifacts', 'oldVersions'] });
-    for (const item of result.failed) onFailure(Object.assign(new Error(item.name), { code: item.code }));
-    if (idle) {
-      // Only garbage (interrupted installs and old failure logs): every complete dependency cache stays, since it speeds the next run.
-      await pruneDependencies(root, { bytesFreed: 0, dependencyBytes: 0, dependencyCachesPruned: 0 }, { includeDependencies: false, cutoff: null, dryRun: false }).catch(onFailure);
-      await shareDependencyFiles(root).catch(onFailure);
-    }
-  })().catch(onFailure).finally(() => { cleaning = null; });
-  return cleaning;
-}
-
-/**
- * What nobody owns any more, swept only with no session running: Live Reload copies of projects no longer registered and temporary folders an interrupted run left in `tmp`.
- * Without a readable catalog no copy is judged stray, and a copy with the person's changes (or one git cannot read, like a clone still being made) always stays.
- */
-async function sweepStray(root) {
-  const catalogFound = await stat(path.join(root, 'catalog.json')).then(() => true, () => false);
-  const owned = catalogFound ? new Set((await listWorkingCopies(root)).map(entry => entry.id)) : null;
-  const candidates = [
-    ...(owned ? await readdir(path.join(root, 'working-copies')).catch(() => []) : []).filter(name => !name.startsWith('.') && !owned?.has(name)).map(name => `working-copies/${name}`),
-    ...(await readdir(path.join(root, 'tmp')).catch(() => [])).map(name => `tmp/${name}`)];
-  for (const entry of candidates) {
-    const found = await lstat(path.join(root, entry)).catch(() => null);
-    if (!found || Date.now() - found.mtimeMs < STRAY_AGE_MS) continue;
-    if (entry.startsWith('working-copies/') && await hasUnsavedWork(path.join(root, entry)).catch(() => true)) continue;
-    await removeTree(await ownedPath(root, entry, { existing: true }));
-  }
-}
-
-/**
- * The Git mirror (`git-cache/<project>`) of a project that is no longer registered, removed on its own: it is the Runner's copy, holds nothing of the person's, and the next use would clone it again.
- * A mirror stays while it is recent (the age rule of the other strays), while any session that holds cleaning belongs to the project, and whenever the catalog cannot be read.
- * Returns what went and the bytes freed.
- * @param {string} root
- * @param {Set<string>} [inUse] project ids with a session that still holds cleaning
- */
-export async function sweepOrphanMirrors(root, inUse = new Set()) {
-  const catalogFound = await stat(path.join(root, 'catalog.json')).then(() => true, () => false);
-  if (!catalogFound) return { removed: [], bytesFreed: 0 };
-  const registered = new Set(await listRegisteredIds(root));
-  const removed = [];
-  let bytesFreed = 0;
-  for (const name of await readdir(path.join(root, 'git-cache')).catch(() => [])) {
-    if (name.startsWith('.') || registered.has(name) || inUse.has(name)) continue;
-    const entry = `git-cache/${name}`;
-    const found = await lstat(path.join(root, entry)).catch(() => null);
-    if (!found || Date.now() - found.mtimeMs < STRAY_AGE_MS) continue;
-    const bytes = await sizeOf(path.join(root, entry)).catch(() => 0);
-    await removeTree(await ownedPath(root, entry, { existing: true }));
-    removed.push(entry); bytesFreed += bytes;
-  }
-  return { removed, bytesFreed };
-}
-
-/**
- * Deletes ended sessions the person chose, folder and logs. A session the Runner could not confirm stopped is read again first; one that still may
- * own a process, or is running, stays, each with its `reason` (`UNCERTAIN` or `LIVE`). Saved captures and app binaries are not session data and stay.
- */
-export async function removeSessions({ root = dataDir, sessionIds, verify = verifySession }) {
-  const chosen = new Set(sessionIds);
-  const result = { removed: [], kept: [] };
-  for (let session of await listSessions(root)) {
-    if (!chosen.has(session.id)) continue;
-    if (isUncertain(session)) {
-      await verify(root, session.id).catch(() => {});
-      session = (await listSessions(root)).find(item => item.id === session.id) ?? session;
-    }
-    if (!hasEnded(session)) { result.kept.push({ id: session.id, reason: isUncertain(session) ? 'UNCERTAIN' : 'LIVE' }); continue; }
-    const sessionRoot = await ownedPath(root, `sessions/${session.id}`, { existing: true });
-    await releaseLogStore(sessionRoot, session.id);
-    await removeTree(sessionRoot);
-    result.removed.push(session.id);
-  }
-  return result;
-}
-
-/** LRU by age: a complete cache is "used" when installed or reused (deps-cache touches its marker). */
-async function unusedSince(marker, cutoff) {
-  if (cutoff === null) return false;
-  const marked = await stat(marker).catch(() => null);
-  return Boolean(marked) && marked.mtimeMs < cutoff;
-}
-
-// Receipts and screenshots are evidence and stay; only binaries no longer wanted go.
-const ARTIFACT_EVIDENCE = new Set(['receipt.json', 'screen.png']);
-const readJson = async file => JSON.parse(await readFile(file, 'utf8').catch(() => 'null'));
-
-/** Keeps the newest binary per project and platform, every binary a build reuse still points at and the one of every session still running; with a cutoff, younger binaries stay too. */
-async function pruneArtifacts(root, result, cutoff = null, dryRun = false, running = new Set()) {
-  const artifacts = path.join(root, 'artifacts'), cache = path.join(root, 'build-cache');
-  const receipts = [];
-  for (const session of await readdir(artifacts).catch(() => [])) {
-    const receipt = await readJson(path.join(artifacts, session, 'receipt.json'));
-    if (receipt?.file) receipts.push({ session, receipt });
-  }
-  const newest = new Map();
-  for (const item of receipts) {
-    const key = `${item.receipt.repositoryId}:${item.receipt.platform}`;
-    if (!newest.has(key) || newest.get(key).receipt.builtAt < item.receipt.builtAt) newest.set(key, item);
-  }
-  const keep = new Set([...newest.values()]);
-  // Reuse records of older binaries go first; otherwise every binary would stay pinned by its own record.
-  const newestFiles = new Set([...keep].map(item => item.receipt.file)), reused = new Set();
-  for (const name of await readdir(cache).catch(() => [])) {
-    const file = (await readJson(path.join(cache, name)))?.receipt?.file;
-    if (newestFiles.has(file)) reused.add(file);
-    else if (!dryRun) await rm(await ownedPath(cache, name, { existing: true }), { force: true });
-  }
-  for (const item of receipts) {
-    if (keep.has(item) || running.has(item.session) || reused.has(item.receipt.file) || (cutoff !== null && Date.parse(item.receipt.builtAt) >= cutoff)) continue;
-    const directory = await ownedPath(root, `artifacts/${item.session}`, { existing: true });
-    let freed = 0;
-    for (const name of await readdir(directory)) {
-      if (ARTIFACT_EVIDENCE.has(name)) continue;
-      freed += await sizeOf(path.join(directory, name));
-      if (!dryRun) await removeTree(await ownedPath(directory, name, { existing: true }));
-    }
-    if (freed) { result.bytesFreed += freed; result.artifactBytes += freed; result.artifactsPruned++; }
-  }
 }

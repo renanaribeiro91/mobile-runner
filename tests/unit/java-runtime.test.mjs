@@ -4,7 +4,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
 import { javaHomeOf, javaMajorOf, resolveJava } from '../../src/contexts/toolchain/infrastructure/java-runtime.mjs';
-import { javaItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { javaItem } from '../../src/contexts/prerequisites/application/check-java.mjs';
 import { javaBinary, windowsToolDirs } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
 const home = async (t, name) => { const dir = path.join(await fixture(t), name); await mkdir(path.join(dir, 'bin'), { recursive: true }); await writeFile(javaBinary(dir), ''); return dir; };

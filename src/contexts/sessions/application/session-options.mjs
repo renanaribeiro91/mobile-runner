@@ -1,5 +1,6 @@
 import { findRepository, forSourceMode } from '../../projects/application/catalog.mjs';
-import { contractProblemText, withContractEnvironments, withContractPlatforms } from '../../projects/application/project-contract.mjs';
+import { contractProblemText } from '../../projects/domain/contract-problems.mjs';
+import { withContractEnvironments, withContractPlatforms } from '../../projects/application/project-contract.mjs';
 import { availability } from '../../projects/domain/project-run.mjs';
 import { contractOfSelection } from './project-links.mjs';
 

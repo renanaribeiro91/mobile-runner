@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detectSystemProxy, javaProxyOptions, parseScutilProxy, proxyEnvFrom } from '../../src/shared/network/system-proxy.mjs';
-import { corporateProxyItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
+import { corporateProxyItem } from '../../src/contexts/prerequisites/application/check-project-network.mjs';
 
 const sample = `<dictionary> {
   ExceptionsList : <array> {
