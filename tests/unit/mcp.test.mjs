@@ -838,3 +838,12 @@ test('session_summary diz de onde vem cada parte do código e quantos arquivos f
   assert.match(text, /Ligado entregas: publicado/);
   assert.match(text, /1 de 2 projetos que o app usa vêm do endereço publicado/);
 });
+
+test('code_find com follow conta o caminho até o servidor, e diz quando o código dele não está na máquina', async () => {
+  const step = (kind, file, line, name) => ({ kind, project: 'loja', file, line, name });
+  const path = { steps: [], calls: [{ verb: 'DELETE', address: '/pedidos/:x', server: false, steps: [step('tela', 'a.html', 3), step('código', 'a.ts', 7, 'cancelar')] }] };
+  const found = { projects: [{ project: 'loja', root: '/work/loja' }], results: [{ term: 'Cancelar', more: 0, path, places: [{ project: 'loja', file: 'a.html', line: 3, text: 'Cancelar', why: 'texto da tela' }] }] };
+  const { seen, text } = await call('code_find', { session: SESSION, terms: ['Cancelar'], follow: true }, { 'code.find': found });
+  assert.equal(seen.find(item => item.channel === 'code.find').payload.follow, true);
+  assert.match(text, /Caminho de DELETE \/pedidos\/:x:\n {4}tela loja a\.html:3\n {4}código loja a\.ts:7 cancelar\n {4}servidor: o código que responde não está nesta máquina/);
+});

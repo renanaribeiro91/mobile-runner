@@ -5,12 +5,20 @@ import { runnablePlatforms } from '../request/projects.mjs';
 import { ToolError } from '../tool-error.mjs';
 import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
 
+/** The way from the place found to the server, a line per file, and what is not on this machine said as such. @param {{ calls: any[], steps: any[] }} way */
+const wayText = ({ calls, steps }) => {
+  const step = (/** @type {any} */ at) => `    ${at.kind} ${at.project} ${at.file}:${at.line}${at.name ? ` ${at.name}` : ''}`;
+  if (!calls.length) return steps.length ? ['  Não achei chamada ao servidor a partir daqui. Fui até:', ...steps.map(step)] : ['  Daqui não consigo seguir pelo código: abra o arquivo.'];
+  return calls.flatMap(call => [`  Caminho de ${[call.verb, call.address ?? `(endereço montado em outro lugar: ${call.written})`].filter(Boolean).join(' ')}:`, ...call.steps.map(step),
+    ...(call.server ? [] : ['    servidor: o código que responde não está nesta máquina, ou não o reconheci. Prove pela requisição; se precisar do código, pergunte à pessoa em que pasta ele está e repita com server.'])]);
+};
+
 /** Where each term is, with each project's folder said once. @param {{ results: any[], projects: any[], unread?: string[] }} found */
 const codeText = ({ results, projects, unread }) => [
   ...projects.map(place => `${place.project} = ${place.root}${place.sha ? ` (commit ${place.sha.slice(0, 7)}, pode ser diferente da pasta)` : ''}`),
-  ...results.flatMap(({ term, places, more }) => ['', `"${term}"${places.length ? '' : ': não achei. Tente um trecho menor, a rota ou o endereço da chamada.'}`,
+  ...results.flatMap(({ term, places, more, path }) => ['', `"${term}"${places.length ? '' : ': não achei. Tente um trecho menor, a rota ou o endereço da chamada.'}`,
     ...places.map((/** @type {any} */ place) => `- ${place.project} ${place.file}:${place.line} · ${place.partial ? 'parecido, ' : ''}${place.why}${place.code ? ` · código em ${place.code}` : ''}\n  ${place.text}`),
-    ...(more ? [`  e mais ${more} ${more === 1 ? 'arquivo' : 'arquivos'}`] : [])]),
+    ...(more ? [`  e mais ${more} ${more === 1 ? 'arquivo' : 'arquivos'}`] : []), ...(path ? wayText(path) : [])]),
   ...(unread?.length ? ['', `Não consegui ler: ${unread.join(', ')}.`] : []),
 ].join('\n').trim();
 
@@ -82,11 +90,12 @@ export const projectsTools = [
       const lines = fields.map((/** @type {any} */ field) => `- ${field.key}: ${field.present ? 'preenchida' : field.optional ? 'vazia (opcional)' : 'falta'}`);
       return text(fields.length ? lines.join('\n') : 'Este projeto não pede variáveis aqui.');
     } },
-  { name: 'code_find', sessionOptional: true, annotations: hints('Achar no código', true), description: 'Acha onde um fluxo está no código, sem ler o repositório: mande de uma vez, em terms, os textos da tela, as rotas, os endereços das chamadas e os erros. Devolve até 3 lugares por termo, com projeto, arquivo, linha, trecho e motivo (define a rota, faz a chamada, texto da tela, usa a tradução). Com session, procura no código que a sessão roda (a pasta ou o commit da branch) e nos projetos ligados a ela; depois nos outros cadastrados. Só lê. Use antes de abrir arquivos e abra só o trecho apontado.',
+  { name: 'code_find', sessionOptional: true, annotations: hints('Achar no código', true), description: 'Acha onde um fluxo está no código, sem ler o repositório: mande de uma vez, em terms, os textos da tela, as rotas, os endereços das chamadas e os erros. Devolve até 3 lugares por termo, com projeto, arquivo, linha, trecho e motivo (define a rota, faz a chamada, texto da tela, usa a tradução). Com session, procura no código que a sessão roda (a pasta ou o commit da branch) e nos projetos ligados a ela; depois nos outros cadastrados. Com follow, mostra também o caminho a partir do lugar achado: tela, componente, serviço, chamada e, se o código do servidor estiver na máquina, a linha que responde. Só lê. Use antes de abrir arquivos e abra só o trecho apontado.',
     inputSchema: { type: 'object', properties: { terms: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 10, description: 'O que procurar, um item por termo: "Meus pedidos", "/pedidos/12", "GET https://api.exemplo.com/pedidos", "Cannot read properties".' },
-      session: string('Id da sessão do app, quando há uma.'), project: string('Id ou nome do projeto, quando não há sessão. Sem os dois, procura em todos os cadastrados.') }, required: ['terms'], additionalProperties: false },
+      session: string('Id da sessão do app, quando há uma.'), project: string('Id ou nome do projeto, quando não há sessão. Sem os dois, procura em todos os cadastrados.'),
+      follow: { type: 'boolean', description: 'true: segue do lugar achado até a chamada e o servidor, arquivo por arquivo. Use para explicar um defeito.' }, server: string('Pasta do código do servidor, só quando a pessoa disser onde está.') }, required: ['terms'], additionalProperties: false },
     async run(args, call) {
-      const done = await call('code.find', compact({ sessionId: args.session, repositoryId: args.session ? undefined : args.project, terms: args.terms }));
+      const done = await call('code.find', compact({ sessionId: args.session, repositoryId: args.session ? undefined : args.project, terms: args.terms, follow: args.follow, server: args.server }));
       return text(codeText(done));
     } },
 ];

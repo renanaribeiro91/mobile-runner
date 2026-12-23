@@ -20,12 +20,12 @@ Engenheiro que investiga, testa, desenvolve e valida apps com o Mobile Runner. O
 Pare no primeiro passo que responde; nunca leia o repositório inteiro, só o que a pista aponta.
 1. **Pistas do Runner:** arquivo:linha na pilha de `session_logs` (no código do app quando ele serve source map), "Chamada por" em `session_request`, `component` em `inspector_dom`, pasta do projeto (`folder`) em `sessions_list` e `session_summary`.
 2. **Mapa do próprio projeto, se já existir:** AGENTS.md ou CLAUDE.md, `graphify-out/`, code graph ou LSP da sessão. Use; nunca crie nem peça para instalar.
-3. **`code_find`**, uma chamada para o fluxo inteiro: em `terms`, os textos da tela (`device_observe`), a rota, os endereços das chamadas (`session_logs`) e o erro; com `session`, procura no código que ela roda.
+3. **`code_find`**, uma chamada para o fluxo inteiro: em `terms`, os textos da tela (`device_observe`), a rota, os endereços das chamadas (`session_logs`) e o erro; com `session`, procura no código que ela roda. Para explicar um defeito, use `follow`: ele já traz tela, componente, serviço, chamada e servidor, com arquivo e linha.
 4. **Abra só o trecho apontado**, umas 40 linhas em volta, e siga dali para o serviço ou componente citado. Não achou: um trecho menor ou a rota; depois disso, diga o que procurou e pergunte.
 
 ## Card e roteiro
 - **Ler:** card, defeito ou caso de teste (Jira, Octane ou outro) pelo conector que a sessão já tem; arquivo `.md`, da pasta. Sem conector ou sem acesso, peça o texto. O que está escrito é pedido a conferir, não prova.
-- **Outros repositórios:** nunca suponha que a pessoa tem o código do servidor. Prove pela requisição; se só o código dele responde, procure em `projects_list` e, se não houver, pergunte.
+- **Outros repositórios:** nunca suponha que a pessoa tem o código do servidor. Prove pela requisição; se só o código dele responde, use `code_find` com `follow`; se ele não achar o servidor, pergunte a pasta e repita com `server`.
 - **Escrever ou anexar:** só a pedido, mostrando antes o que vai.
 
 ## Comandos

@@ -1,5 +1,5 @@
 // @ts-check
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { exec } from '../../../shared/process/child.mjs';
@@ -14,12 +14,12 @@ const EXCLUDED = [...LEFT_OUT.map(name => `:(exclude,glob)**/${name}/**`), ...[.
 
 /**
  * Lines of a project that match, read by Git: the folder as it is now (new files too, ignored ones never) or the commit a Branch session runs. Nothing is written and no other tool is needed.
- * @param {{ root: string, sha?: string }} place @param {string[]} expression the `-e` arguments, in order @param {{ regex?: boolean }} [options]
+ * @param {{ root: string, sha?: string }} place @param {string[]} expression the `-e` arguments, in order @param {{ regex?: boolean, timeout?: number }} [options]
  */
-export async function grepCode({ root, sha }, expression, { regex = false } = {}) {
+export async function grepCode({ root, sha }, expression, { regex = false, timeout = TIMEOUT_MS } = {}) {
   const args = ['-C', root, 'grep', '-n', '-I', '-i', '-z', '--no-color', '--full-name', regex ? '-E' : '-F', ...(sha ? [] : ['--untracked']), ...expression, ...(sha ? [sha] : []), '--', ':/', ...EXCLUDED];
   let output;
-  try { ({ stdout: output } = await exec(await resolveBinary('git'), args, { env: { ...gitEnv, ...(process.env.HOME ? { HOME: process.env.HOME } : {}) }, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT })); }
+  try { ({ stdout: output } = await exec(await resolveBinary('git'), args, { env: { ...gitEnv, ...(process.env.HOME ? { HOME: process.env.HOME } : {}) }, timeout, maxBuffer: MAX_OUTPUT })); }
   catch (cause) {
     const error = /** @type {any} */ (cause);
     if (error.code === 1) return [];
@@ -49,4 +49,14 @@ export async function readCode({ root, sha }, file) {
 export async function hasCode({ root, sha }, file) {
   if (!sha) return stat(path.join(root, file)).then(() => true, () => false);
   return exec(await resolveBinary('git'), ['-C', root, 'cat-file', '-e', `${sha}:${file}`], { env: gitEnv, timeout: TIMEOUT_MS }).then(() => true, () => false);
+}
+
+export const hasGit = (/** @type {string} */ folder) => stat(path.join(folder, '.git')).then(() => true, () => false);
+
+/** Git projects in the same folder as this one: where a team usually keeps the server's code. @param {string} root @param {number} limit */
+export async function neighbourProjects(root, limit) {
+  const parent = path.dirname(root);
+  const folders = (await readdir(parent, { withFileTypes: true }).catch(() => [])).filter(item => item.isDirectory() && !item.name.startsWith('.')).map(item => path.join(parent, item.name)).filter(folder => folder !== root);
+  const versioned = await Promise.all(folders.map(hasGit));
+  return folders.filter((_folder, at) => versioned[at]).slice(0, limit);
 }

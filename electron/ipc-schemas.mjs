@@ -217,7 +217,7 @@ const alternative = { text: { type: 'string', maxLength: 200 }, role: { type: 's
 const waitFor = { type: 'object', additionalProperties: false, minProperties: 1, properties: { ...alternative, ref: elementRef, gone: { type: 'boolean' }, idle: { type: 'boolean' }, url: { type: 'string', maxLength: 2048 },
   any: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'object', additionalProperties: false, minProperties: 1, properties: alternative } } } };
 export const controlValidators = {
-  'code.find': ajv.compile({ type: 'object', required: ['terms'], additionalProperties: false, properties: { sessionId, repositoryId: sessionIntent.properties.repositoryId, terms: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', minLength: 1, maxLength: 200 } } } }),
+  'code.find': ajv.compile({ type: 'object', required: ['terms'], additionalProperties: false, properties: { sessionId, repositoryId: sessionIntent.properties.repositoryId, follow: { type: 'boolean' }, server: { type: 'string', minLength: 1, maxLength: 1024 }, terms: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', minLength: 1, maxLength: 200 } } } }),
   'logs.summary': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, ...logFilters }, additionalProperties: false }),
   'devices.boot': ajv.compile({ type: 'object', required: ['platform', 'device'], properties: { platform: { enum: ['android', 'ios'] }, device: { type: 'string', pattern: '^[A-Za-z0-9._:-]{1,128}$' } }, additionalProperties: false }),
   'device.capabilities': ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, open: { type: 'boolean' }, retry: { type: 'boolean' }, window: { type: 'boolean' } }, additionalProperties: false }),

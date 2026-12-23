@@ -1,6 +1,11 @@
 // @ts-check
 import { findRepository, forSourceMode, listRepositories } from '../../projects/application/catalog.mjs';
 import { findCode } from '../../source/application/find-code.mjs';
+import { followCode } from '../../source/application/follow-code.mjs';
+import { MAX_NEIGHBOURS } from '../../source/domain/code-path.constants.mjs';
+import { hasGit, neighbourProjects } from '../../source/infrastructure/code-grep.mjs';
+import { requireCondition } from '../../../shared/domain/errors.mjs';
+import path from 'node:path';
 import { readSession } from './session.mjs';
 
 /**
@@ -25,12 +30,31 @@ async function runningIn(root, sessionId) {
 
 /**
  * Searches what a session runs and then the other registered projects; without a session, the project named; without either, all of them.
- * @param {{ sessionId?: string, repositoryId?: string, terms: string[] }} request @param {{ root: string }} options
+ * With `follow`, each term also comes with the way from its best place to the server that answers it; `server` is the folder of the server's code, when the person says where it is.
+ * @param {{ sessionId?: string, repositoryId?: string, terms: string[], follow?: boolean, server?: string }} request @param {{ root: string }} options
  */
-export async function findCodeFor({ sessionId, repositoryId, terms }, { root }) {
+export async function findCodeFor({ sessionId, repositoryId, terms, follow, server }, { root }) {
+  if (server !== undefined) requireCondition(path.isAbsolute(server) && await hasGit(server), 'CODE_SERVER_FOLDER');
   if (repositoryId) await findRepository(root, repositoryId);
   const running = sessionId ? await runningIn(root, sessionId) : repositoryId ? [{ repositoryId }] : [];
   const registered = (await listRepositories(root, { withBroken: true })).filter(item => !item.problem);
   const { places, others } = searchPlaces(registered, running);
-  return places.length ? findCode({ terms, places, others }) : findCode({ terms, places: others });
+  const found = places.length ? await findCode({ terms, places, others }) : await findCode({ terms, places: others });
+  return follow || server ? { ...found, ...await followEach(found, [...places, ...others], server) } : found;
+}
+
+/** @param {Awaited<ReturnType<typeof findCode>>} found @param {import('../../source/application/find-code.mjs').Place[]} known @param {string | undefined} server */
+async function followEach(found, known, server) {
+  const named = (/** @type {string} */ folder) => ({ project: path.basename(folder), root: folder });
+  const roots = new Set(known.map(place => place.root)), first = known.find(place => place.project === found.projects[0]?.project);
+  const servers = server ? [named(server)] : [...known, ...(first ? await neighbourProjects(first.root, MAX_NEIGHBOURS) : []).filter(folder => !roots.has(folder)).map(named)];
+  const results = [];
+  // One term at a time: each one reads several projects at once by itself.
+  for (const result of found.results) {
+    const start = result.places.find(place => !place.partial);
+    results.push(start ? { ...result, path: await followCode({ start, places: known, servers }) } : result);
+  }
+  const used = new Set(results.flatMap(result => 'path' in result ? result.path.calls.flatMap(call => call.steps.map(step => step.project)) : []));
+  const all = [...found.projects, ...known.filter(place => !found.projects.includes(place)), ...servers.filter(place => !known.includes(place))];
+  return { results, projects: all.filter(place => found.projects.includes(place) || used.has(place.project)) };
 }

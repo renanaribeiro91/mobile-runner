@@ -322,6 +322,14 @@
      "maxLength": 128,
      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
     },
+    "follow": {
+     "type": "boolean"
+    },
+    "server": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
     "terms": {
      "type": "array",
      "minItems": 1,
@@ -4183,6 +4191,14 @@
      "maxLength": 128,
      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
     },
+    "follow": {
+     "type": "boolean"
+    },
+    "server": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
     "terms": {
      "type": "array",
      "minItems": 1,
@@ -5406,7 +5422,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Acha onde um fluxo está no código, sem ler o repositório: mande de uma vez, em terms, os textos da tela, as rotas, os endereços das chamadas e os erros. Devolve até 3 lugares por termo, com projeto, arquivo, linha, trecho e motivo (define a rota, faz a chamada, texto da tela, usa a tradução). Com session, procura no código que a sessão roda (a pasta ou o commit da branch) e nos projetos ligados a ela; depois nos outros cadastrados. Só lê. Use antes de abrir arquivos e abra só o trecho apontado.",
+   "description": "Acha onde um fluxo está no código, sem ler o repositório: mande de uma vez, em terms, os textos da tela, as rotas, os endereços das chamadas e os erros. Devolve até 3 lugares por termo, com projeto, arquivo, linha, trecho e motivo (define a rota, faz a chamada, texto da tela, usa a tradução). Com session, procura no código que a sessão roda (a pasta ou o commit da branch) e nos projetos ligados a ela; depois nos outros cadastrados. Com follow, mostra também o caminho a partir do lugar achado: tela, componente, serviço, chamada e, se o código do servidor estiver na máquina, a linha que responde. Só lê. Use antes de abrir arquivos e abra só o trecho apontado.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -5426,6 +5442,14 @@
      "project": {
       "type": "string",
       "description": "Id ou nome do projeto, quando não há sessão. Sem os dois, procura em todos os cadastrados."
+     },
+     "follow": {
+      "type": "boolean",
+      "description": "true: segue do lugar achado até a chamada e o servidor, arquivo por arquivo. Use para explicar um defeito."
+     },
+     "server": {
+      "type": "string",
+      "description": "Pasta do código do servidor, só quando a pessoa disser onde está."
      },
      "say": {
       "type": "string",
