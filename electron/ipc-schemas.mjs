@@ -241,4 +241,4 @@ export const controlValidators = {
 };
 Object.assign(validators, controlValidators);
 // The person's switch: only the window has it, so it is not part of the set the agent shares.
-validators['device.agentControl'] = ajv.compile({ type: 'object', required: ['sessionId'], properties: { sessionId, enabled: { type: 'boolean' } }, additionalProperties: false });
+validators['device.agentControl'] = ajv.compile({ type: 'object', properties: { sessionId, mirror: { const: true }, enabled: { type: 'boolean' } }, oneOf: [{ required: ['sessionId'] }, { required: ['mirror'] }], additionalProperties: false });

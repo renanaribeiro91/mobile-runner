@@ -8,8 +8,8 @@ export const connectionOf = (phone: Phone) => phone.connection === 'usb' ? 'USB'
 const LABELS: Record<ScreenStatus, string> = { connecting: 'Abrindo', live: 'Ao vivo', lost: 'Reconectando', off: 'Sem imagem', ended: 'Parou', unsupported: 'Sem vídeo' };
 
 /** One mirrored phone: its name, how it is connected and its live picture. It opens, drops and comes back without touching the one beside it. */
-export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; keep: boolean; onTile: (id: string, tile: Tile | null) => void; onRemove: () => void }) {
-  const { canvas, holder, status, problem, waiting, painted, setAttempt } = useLiveScreen({ deviceId: phone.id }, { keep });
+export function PhoneTile({ phone, keep, onTile, onRemove, onAllow }: { phone: Phone; keep: boolean; onTile: (id: string, tile: Tile | null) => void; onRemove: () => void; onAllow: () => void }) {
+  const { canvas, holder, status, problem, waiting, offText, painted, setAttempt } = useLiveScreen({ deviceId: phone.id }, { keep });
   useEffect(() => { if (canvas.current) onTile(phone.id, { canvas: canvas.current, name: phone.name, live: status === 'live', width: painted?.width ?? 0, height: painted?.height ?? 0 }); }, [canvas, onTile, painted, phone.id, phone.name, status]);
   useEffect(() => () => onTile(phone.id, null), [onTile, phone.id]);
   const connection = connectionOf(phone);
@@ -25,6 +25,7 @@ export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; kee
         {(status === 'connecting' || status === 'lost') && <LoaderCircle className="spin" size={24} aria-hidden="true" />}
         {status === 'connecting' && <p>{waiting ? `Preparando a tela: ${waiting}.` : 'Abrindo a tela do celular…'}</p>}
         {status === 'lost' && <><p>Conexão perdida. A imagem volta sozinha.</p>{waiting && <p>{waiting}</p>}</>}
+        {status === 'off' && <><p>{offText}</p><button type="button" onClick={onAllow}>Ligar e mostrar</button></>}
         {status === 'unsupported' && <p>Este computador não conseguiu mostrar o vídeo do celular.</p>}
         {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar de novo</button></>}
       </div>}

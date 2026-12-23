@@ -5,8 +5,8 @@ import { connectionOf } from './PhoneTile';
 import type { Phone } from './phone.types';
 
 const SETUP = [
-  { platform: 'android', name: 'Android', step: 'Ligue a Depuração USB, conecte o cabo e aceite o aviso que aparece no celular.' },
-  ...(hostIsMac ? [{ platform: 'ios', name: 'iPhone', step: 'Conecte o cabo, desbloqueie e toque em Confiar.' }] : []),
+  { platform: 'android', name: 'Android', step: 'Pelo cabo: ligue a Depuração USB e aceite o aviso no celular. Pelo Wi-Fi: use a Depuração por Wi-Fi, na mesma rede.' },
+  ...(hostIsMac ? [{ platform: 'ios', name: 'iPhone', step: 'Na primeira vez, conecte o cabo, desbloqueie e toque em Confiar. Depois funciona pelo cabo ou pelo Wi-Fi, na mesma rede.' }] : []),
 ];
 
 /** The free place on the stage: the phones that can go there, and what to do when none shows up. */

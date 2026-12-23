@@ -1,12 +1,13 @@
 // @ts-check
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { MAX_MIRRORED } from '../domain/mirrored-phones.constants.mjs';
-import { phonesMeant } from '../domain/mirrored-phones.mjs';
+import { controlAllowed } from '../domain/control-switch.mjs';
+import { needsAutomator, phonesMeant } from '../domain/mirrored-phones.mjs';
 import { latestImageFirst, startControlScreen } from './control-screen.mjs';
 
 /** @typedef {import('../domain/mirrored-phones.mjs').Phone} Phone */
 /** @typedef {{ stop: () => void }} Stream */
-/** @typedef {{ screen: () => Promise<any>, stop: () => Promise<unknown> | void }} PhoneAgent */
+/** @typedef {{ screen: () => Promise<any>, stop: (options?: { keep?: boolean }) => Promise<unknown> | void }} PhoneAgent */
 /** @typedef {{ reason?: string, detail?: string, painted?: boolean, moved?: boolean }} Ending */
 /** @typedef {{ phone: Phone, stopped: boolean, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
 
@@ -18,17 +19,23 @@ const TRIES = 3;
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
  * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
  * the mirror's own agent to a session that starts, so two never compete for the phone.
+ * The automator opens on an iPhone only while the switch of this page allows it (`controlForAll` is the general one); without it the phone keeps its place and says so.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
- * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent,
+ * @param {{ list: () => Promise<Phone[]>, androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>, sessionAgent: (id: string) => PhoneAgent | undefined, createAgent: (id: string) => PhoneAgent, controlForAll: () => boolean,
  *   agentStream: (options: any) => Stream, mirroringStream: (emit: (frame: any) => void) => Stream, post: (id: string, frame: any) => void, askWindow: (request: { action: string, device?: string }) => Promise<any>, wait?: (ms: number) => Promise<unknown> }} deps
  */
-export function createPhoneMirror({ list, androidStream, sessionAgent, createAgent, agentStream, mirroringStream, post, askWindow, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) }) {
+export function createPhoneMirror({ list, androidStream, sessionAgent, createAgent, controlForAll, agentStream, mirroringStream, post, askWindow, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()) }) {
   /** @type {Map<string, Shown>} */
   const shown = new Map();
   /** What the last look found: showing a phone the person has just seen in the list does not look again. @type {Phone[]} */
   let seen = [];
   /** Every phone that was ready once: one that is away when its page comes back is waited for. @type {Map<string, Phone>} */
   const known = new Map();
+  /** What the person chose on this page's own switch. @type {boolean | undefined} */
+  let chosen;
+  const allowed = () => controlAllowed(chosen, controlForAll());
+  const waitsForSwitch = (/** @type {Shown} */ entry) => needsAutomator(entry.phone) && !allowed() && !sessionAgent(entry.phone.id);
+  const switchState = () => ({ enabled: allowed(), declined: chosen === false });
   const look = async () => { seen = await list(); for (const phone of seen) if (phone.ready) known.set(phone.id, phone); return seen; };
 
   /** @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
@@ -36,6 +43,7 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     const { id, platform, via } = entry.phone;
     if (platform === 'android') return androidStream(id, emit);
     if (via === 'mirroring') return mirroringStream(emit);
+    emit({ kind: 'wait', text: 'o automatizador está abrindo no iPhone; pelo Wi-Fi pode levar cerca de um minuto' });
     return startControlScreen({ source: () => (sessionAgent(id) ?? (entry.agent ??= createAgent(id))).screen(), stream: agentStream, emit });
   }
 
@@ -79,6 +87,11 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     let failures = 0;
     if (away) await comeBack(entry);
     while (!entry.stopped) {
+      if (waitsForSwitch(entry)) {
+        post(entry.phone.id, { kind: 'off', text: 'Para mostrar a tela do iPhone, o Runner abre nele o automatizador, que está desligado.' });
+        await new Promise(resolve => { entry.wake = () => resolve(undefined); });
+        continue;
+      }
       const ending = await show(entry);
       if (entry.stopped) return;
       if (ending.moved) continue;
@@ -104,6 +117,22 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     void Promise.resolve(agent?.stop()).catch(() => {});
   }
 
+  /** The switch changed, here or the general one: every iPhone on the page starts or lets go of the automator. */
+  function applyControl() {
+    for (const entry of shown.values()) {
+      if (entry.agent && waitsForSwitch(entry)) letGo(entry, { keep: false });
+      else entry.wake?.();
+    }
+  }
+
+  /** Ends the page's own agent on this phone and opens its picture again the way it can be shown now. @param {Shown} entry @param {{ keep?: boolean }} [options] */
+  function letGo(entry, options) {
+    const agent = entry.agent;
+    entry.agent = undefined;
+    void Promise.resolve(agent?.stop(options)).catch(() => {});
+    entry.finish?.({ moved: true });
+  }
+
   const naming = (/** @type {Phone[]} */ phones) => phones.map(phone => `${phone.name}${phone.missing ? ` (${phone.missing})` : ''}`).join('; ');
 
   return {
@@ -118,6 +147,10 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       if (!usable.length && action === 'hide') throw new RunnerError('MIRROR_EMPTY');
       if (!usable.length) throw new RunnerError('MIRROR_PHONE_NOT_READY', { reason: phones.length ? `Celulares encontrados: ${naming(phones)}.` : 'Nenhum celular encontrado: ligue pelo cabo ou use um já autorizado na mesma rede Wi-Fi.' });
       if (action === 'show' && usable.length > MAX_MIRRORED) throw new RunnerError('MIRROR_CHOICE_NEEDED', { reason: `Diga qual espelhar (até ${MAX_MIRRORED}): ${naming(usable)}.` });
+      if (action === 'show' && usable.some(phone => needsAutomator(phone) && !sessionAgent(phone.id))) {
+        if (chosen === false) throw new RunnerError('MIRROR_CONTROL_OFF');
+        chosen = true;
+      }
       let answer;
       for (const phone of usable) answer = await askWindow({ action, device: phone.id });
       return answer;
@@ -126,7 +159,13 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
       const phones = await look();
       // Whoever asks again was told a phone came or went: one that is waiting to come back looks now.
       for (const entry of shown.values()) entry.wake?.();
-      return { limit: MAX_MIRRORED, phones };
+      return { limit: MAX_MIRRORED, phones, control: switchState() };
+    },
+    applyControl,
+    /** This page's own switch: sets it when `enabled` is given, and says how it is. @param {boolean} [enabled] */
+    agentControl(enabled) {
+      if (enabled !== undefined) { chosen = enabled; applyControl(); }
+      return switchState();
     },
     /** @param {string} id */
     async start(id) {
@@ -149,11 +188,8 @@ export function createPhoneMirror({ list, androidStream, sessionAgent, createAge
     has: id => shown.has(id),
     /** A session is about to open its own agent on this phone. @param {string} id */
     handOver(id) {
-      const entry = shown.get(id), agent = entry?.agent;
-      if (!entry || !agent) return;
-      entry.agent = undefined;
-      void Promise.resolve(agent.stop()).catch(() => {});
-      entry.finish?.({ moved: true });
+      const entry = shown.get(id);
+      if (entry?.agent) letGo(entry); else entry?.wake?.();
     },
   };
 }

@@ -5,7 +5,8 @@ import { watchDevices } from '../device-watch';
 import { hostIsMac } from '../platform-labels';
 import type { Phone } from './phone.types';
 
-type Found = { limit: number; phones: Phone[] };
+type Control = { enabled: boolean };
+type Found = { limit: number; phones: Phone[]; control: Control };
 
 /** The phones on cable or Wi-Fi, read again when one comes or goes while the screen is in front. */
 export function usePhones(active: boolean, setNotice: (text: string) => void) {
@@ -17,6 +18,10 @@ export function usePhones(active: boolean, setNotice: (text: string) => void) {
     catch (error) { setNotice(explain(error)); return null; }
     finally { setLooking(false); }
   }, [setNotice]);
+  const changeControl = async (enabled: boolean) => {
+    try { const control = await invoke('device.agentControl', { mirror: true, enabled }) as Control; setFound(now => now && { ...now, control }); setNotice(''); }
+    catch (error) { setNotice(explain(error)); }
+  };
   useEffect(() => {
     if (!active) return;
     void read();
@@ -25,5 +30,5 @@ export function usePhones(active: boolean, setNotice: (text: string) => void) {
     const stops = [watchDevices(changed, 'android'), ...(hostIsMac ? [watchDevices(() => changed(), 'ios')] : [])];
     return () => { for (const stop of stops) stop(); };
   }, [active, read]);
-  return { found, looking, read };
+  return { found, looking, read, changeControl };
 }

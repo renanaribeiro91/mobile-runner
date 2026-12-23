@@ -34,7 +34,7 @@ export const controlStates = {
 export const platformControl: Record<'web' | Platform, { name: string; text: string }> = {
   web: { name: 'Navegador', text: 'Não precisa de automatizador nem de chave: o agente usa a própria janela da sessão.' },
   android: { name: 'Android', text: 'Não instala nenhum app no aparelho: o Runner controla pela depuração USB, sem aparecer na tela. O seu toque pela sessão funciona sempre; a chave só permite ou bloqueia o agente.' },
-  ios: { name: 'iPhone e Simulador', text: 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina.' },
+  ios: { name: 'iPhone e Simulador', text: 'Precisa do automatizador, um app que o Runner abre no aparelho e que aparece na tela enquanto está ligado. Sem ele, a tela da sessão fica só para ver: toque no próprio aparelho ou na janela do Simulador. Ele sai do aparelho sozinho pouco depois que a última sessão termina. O Espelhamento também o usa para mostrar um iPhone e tem a chave dele.' },
 };
 
 /** Why the control the person or the agent switched on is not working now; empty while it works, prepares or is off. */

@@ -31,7 +31,8 @@ export function createPhoneMirroring(core) {
     androidStream: (id, emit) => startScreenStream('android', id, emit),
     // Found by the phone the agent was made for: a session still opening has the agent long before its state says which device it uses.
     sessionAgent: id => [...core.iphoneAgent.sessionWda.values()].find(({ device, wda }) => device === id && !wda.ended())?.wda,
-    createAgent: id => core.iphoneAgent.physicalAgent(id),
+    controlForAll: () => core.control.general(),
+    createAgent: id => core.iphoneAgent.physicalAgent(id, { aside: true }),
     agentStream: startMjpegStream,
     mirroringStream: emit => startStillScreen({ emit, interactive: false,
       capture: async () => Buffer.from(await mirroringShot(mirroringApp ??= createMirroring(), 'Para espelhar este iPhone sem uma conta Apple no Xcode', 'Ou entre com a sua conta Apple nos Ajustes do Xcode, na aba Contas.'), 'base64') }),

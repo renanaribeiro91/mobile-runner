@@ -357,6 +357,7 @@ export const errorMessages = {
   WEBVIEW_NOT_DEBUGGABLE: "O Runner não consegue ler a página dentro da WebView deste app (a depuração está desligada nesta versão). Use a árvore nativa ou instale uma versão de teste.",
   CONTROL_NOT_READY: "O controle do aparelho não ficou pronto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
   DEVICE_BUSY: "O aparelho está em uso por outro programa e não aceitou o controle. Feche o que usa o aparelho e selecione Verificar de novo.",
+  MIRROR_CONTROL_OFF: 'O automatizador do iPhone está desligado no Espelhamento, e sem ele a tela do iPhone não aparece. Ligue Automatizador do iPhone na página Espelhamento.',
   AGENT_CONTROL_OFF: 'O controle pelo agente está desligado nesta sessão. Ligue Controle pelo agente na sessão para o agente voltar a agir.',
   IOS_CONTROL_OFF: 'No iPhone, tocar e digitar por aqui usa o controle do aparelho: ligue Controle pelo agente nesta sessão.',
   IPHONE_CONTROL_OFF: 'Ligue Controle pelo agente para capturar a tela do iPhone por aqui.',

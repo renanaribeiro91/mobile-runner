@@ -33,6 +33,7 @@ export const deviceControlCommands = core => ({
     return result;
   },
   'device.agentControl': async payload => {
+    if (payload.mirror) return core.mirror.phoneMirror.agentControl(payload.enabled);
     core.control.assertControllable(payload.sessionId);
     if (payload.enabled === true) { core.control.agentChoice.set(payload.sessionId, true); if (core.control.engage(payload.sessionId)) await core.screens.restartIosScreen(payload.sessionId); }
     else if (payload.enabled === false) { core.control.agentChoice.set(payload.sessionId, false); void core.control.disengage(payload.sessionId); await core.screens.restartIosScreen(payload.sessionId); }

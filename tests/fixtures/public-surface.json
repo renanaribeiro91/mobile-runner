@@ -654,18 +654,30 @@
   },
   "device.agentControl": {
    "type": "object",
-   "required": [
-    "sessionId"
-   ],
    "properties": {
     "sessionId": {
      "type": "string",
      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
     },
+    "mirror": {
+     "const": true
+    },
     "enabled": {
      "type": "boolean"
     }
    },
+   "oneOf": [
+    {
+     "required": [
+      "sessionId"
+     ]
+    },
+    {
+     "required": [
+      "mirror"
+     ]
+    }
+   ],
    "additionalProperties": false
   },
   "device.approve": {

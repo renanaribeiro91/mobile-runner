@@ -6,6 +6,9 @@ import { notReadyReason } from './device-view.mjs';
 
 const NO_TEAM = 'Para espelhar mais de um iPhone, entre com a sua conta Apple no Xcode, na aba Contas dos Ajustes, e deixe o Xcode criar o certificado.';
 
+/** Whether seeing this phone opens the Runner's own app (the automator) on it. @param {Phone} phone */
+export const needsAutomator = phone => phone.platform === 'ios' && phone.via !== 'mirroring';
+
 /** The phones a person means by an id, a name ("S23") or a kind ("iphone", "android"); every one of them when nothing was said. @template {Phone} T @param {T[]} phones @param {string} [said] @returns {T[]} */
 export function phonesMeant(phones, said) {
   const text = said?.trim().toLowerCase();

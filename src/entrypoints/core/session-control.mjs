@@ -1,6 +1,7 @@
 import { createAgentControl } from '../../contexts/devices/application/agent-control.mjs';
 import { createDeviceControl } from '../../contexts/devices/application/device-control.mjs';
 import { createControlRegistry } from '../../contexts/devices/application/device-controls.mjs';
+import { controlAllowed } from '../../contexts/devices/domain/control-switch.mjs';
 import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { createTouchInjector } from '../../contexts/devices/infrastructure/android/touch-injector.mjs';
 import { isPhysicalIos } from '../../contexts/devices/infrastructure/ios/devicectl.mjs';
@@ -14,7 +15,7 @@ import { isRunning } from '../../shared/domain/session-states.mjs';
 /** The control of a live session's device: the switch, what is prepared ahead and who may act. */
 export function createSessionControl(core) {
   function prepareControl(sessionId, platform, device) {
-    if (agentChoice.get(sessionId) === false || !(engaged.has(sessionId) || controlForAll)) return;
+    if (!controlAllowed(agentChoice.get(sessionId), engaged.has(sessionId) || controlForAll)) return;
     engaged.add(sessionId);
     warmControl(sessionId, platform, device);
   }
@@ -38,6 +39,7 @@ export function createSessionControl(core) {
     const on = value.agentControlAll === true;
     if (on === controlForAll) return;
     controlForAll = on;
+    core.mirror.phoneMirror.applyControl();
     const open = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session)).map(session => session.id);
     for (const sessionId of applyToOpen(on, open)) void core.screens.restartIosScreen(sessionId).catch(() => {});
   });
@@ -118,5 +120,5 @@ export function createSessionControl(core) {
     void controls.drop(sessionId);
   }
 
-  return { engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, agentChoice, engage, disengage, agentControl, assertPersonMayTouch, actingOf, liveDevice, startAgain };
+  return { general: () => controlForAll, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, agentChoice, engage, disengage, agentControl, assertPersonMayTouch, actingOf, liveDevice, startAgain };
 }

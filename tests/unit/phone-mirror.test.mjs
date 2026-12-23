@@ -10,7 +10,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await turn(); } assert.fail('não aconteceu a tempo'); };
 
 /** The mirror with every stream in hand: `streams` holds what each phone opened, in order. */
-function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, windowAnswer = async () => ({}) } = {}) {
+function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, general = () => true, windowAnswer = async () => ({}) } = {}) {
   const state = { phones, looks: 0 }, streams = [], posted = [], agents = [], asked = [];
   const stream = (id, emit) => { const item = { id, emit, stopped: false, stop() { item.stopped = true; } }; streams.push(item); return item; };
   const subject = createPhoneMirror({
@@ -18,7 +18,7 @@ function mirror({ phones = [android('a'), android('b')], sessionAgent = () => un
     androidStream: async (id, emit) => stream(id, emit),
     mirroringStream: emit => stream('mirroring', emit),
     agentStream: ({ emit }) => stream('agent', emit),
-    sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async () => { agent.stopped = true; } }; agents.push(agent); return agent; },
+    controlForAll: general, sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async options => { agent.stopped = true; agent.stopOptions = options; } }; agents.push(agent); return agent; },
     post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait: () => turn(),
   });
   return { subject, state, streams, posted, agents, asked, kinds: id => posted.filter(frame => frame.id === id).map(frame => frame.kind) };
@@ -178,4 +178,48 @@ test('voltar à página com o celular fora espera por ele, em vez de parar', asy
 
 test('tirar um celular quando não há nenhum diz isso, e não que falta preparar', async () => {
   await assert.rejects(mirror({ phones: [] }).subject.control({ action: 'hide' }), code('MIRROR_EMPTY'));
+});
+
+test('com a chave desligada nada abre no iPhone: ele guarda o lugar, abre ao ligar só ali e solta na hora ao desligar; o Android não depende dela', async () => {
+  const { subject, agents, streams, kinds } = mirror({ phones: [iphone('i'), android('a')], general: () => false });
+  await subject.start('i'); await subject.start('a');
+  await until(() => kinds('i').includes('off') && streams.some(item => item.id === 'a'));
+  assert.equal(agents.length, 0);
+  assert.deepEqual(subject.agentControl(), { enabled: false, declined: false });
+  assert.deepEqual(subject.agentControl(true), { enabled: true, declined: false });
+  await until(() => agents.length === 1 && streams.some(item => item.id === 'agent'));
+  assert.deepEqual(subject.agentControl(false), { enabled: false, declined: true });
+  await until(() => kinds('i').at(-1) === 'off');
+  assert.deepEqual([agents[0].stopped, agents[0].stopOptions], [true, { keep: false }]);
+  assert.equal(streams.find(item => item.id === 'a').stopped, false);
+  subject.stopAll();
+});
+
+test('a chave geral vale no Espelhamento até a pessoa escolher ali', async () => {
+  let general = false;
+  const { subject, agents } = mirror({ phones: [iphone('i')], general: () => general });
+  await subject.start('i');
+  general = true; subject.applyControl();
+  await until(() => agents.length === 1);
+  subject.agentControl(false);
+  assert.equal(subject.agentControl().enabled, false);
+  subject.stopAll();
+});
+
+test('o pedido do agente liga a chave no Espelhamento, menos quando a pessoa desligou ali', async () => {
+  const { subject, asked } = mirror({ phones: [iphone('i')], general: () => false });
+  await subject.control({ action: 'show' });
+  assert.equal(subject.agentControl().enabled, true);
+  subject.agentControl(false);
+  await assert.rejects(subject.control({ action: 'show' }), code('MIRROR_CONTROL_OFF'));
+  assert.equal(asked.length, 1);
+});
+
+test('iPhone que já tem o agente de uma sessão aparece mesmo com a chave desligada: nada novo abre nele', async () => {
+  const session = { screen: async () => ({ url: 'http://127.0.0.1:9200', width: 390, height: 844 }), stop: async () => assert.fail('o agente da sessão é da sessão') };
+  const { subject, streams, agents } = mirror({ phones: [iphone('i')], general: () => false, sessionAgent: () => session });
+  await subject.start('i');
+  await until(() => streams.some(item => item.id === 'agent'));
+  assert.equal(agents.length, 0);
+  subject.stopAll();
 });

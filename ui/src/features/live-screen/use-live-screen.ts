@@ -89,7 +89,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       } else if (event.kind === 'off' && event.text) {
         setOffText(event.text); setStatus('off');
       } else if (event.kind === 'wait' && event.text) {
-        setWaiting(event.text);
+        setWaiting(event.text); setStatus(current => current === 'off' ? 'connecting' : current);
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);
         setStatus('lost'); setWaiting(event.text ?? '');

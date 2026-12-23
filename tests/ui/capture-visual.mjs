@@ -128,7 +128,7 @@ function stubInit(initial) {
         case 'agents.activity': return { active: false, sessions: [] };
         case 'agents.access': return { groups: s.access };
         case 'copiloto.status': return s.copiloto;
-        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones };
+        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, control: { enabled: true, declined: false } };
         case 'secrets.status': return { keys: ['API_URL'] };
         case 'device.capabilities': return { available: true, actions: [] };
         case 'devices.watch': case 'inspector.close': return { closed: true };
