@@ -79,7 +79,7 @@ test('toda frase do catálogo tem quem a lance; códigos indiretos existem no c�
   const source = await productionSource();
   const orphans = Object.keys(errorMessages).filter((code) => !thrown.has(code) && !INDIRECT_CODES.includes(code) && !WINDOW_CODES.includes(code)).sort();
   assert.deepEqual(orphans, [...BASELINE_ORPHANS].sort(), 'Frase órfã nova ou já corrigida na linha de base.');
-  const mirror = await readFile(path.join(root, 'ui/src/features/mirror/Mirror.tsx'), 'utf8');
+  const mirror = await readFile(path.join(root, 'ui/src/features/mirror/use-mirror-capture.ts'), 'utf8');
   for (const code of WINDOW_CODES) assert.ok(mirror.includes(`'${code}'`), `${code} não aparece mais na janela`);
   for (const code of INDIRECT_CODES) {
     assert.ok(Object.hasOwn(errorMessages, code), `${code} está na lista de indiretos mas não tem frase`);
