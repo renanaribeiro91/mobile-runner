@@ -19,7 +19,7 @@ import { isPackagedPhone } from '../../src/contexts/installs/infrastructure/pack
 import { RunnerError } from '../../src/shared/domain/errors.mjs';
 import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../src/contexts/sessions/application/session.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
-import { dependencyKey } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
 import { addRepository } from '../../src/contexts/projects/application/catalog.mjs';
 import { loadRepositoryManifest } from '../../src/contexts/projects/infrastructure/config-contracts.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';

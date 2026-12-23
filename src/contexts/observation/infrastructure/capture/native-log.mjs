@@ -1,11 +1,9 @@
 // @ts-check
-import { execFile, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
 import { appPid } from '../../../devices/infrastructure/android/android-app.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 
-const exec = promisify(execFile);
 const FLUSH_MS = 300;
 /** The store takes batches of this many events at most, so a burst goes in several calls and loses nothing. */
 const BATCH = 500;
@@ -62,7 +60,7 @@ export function startNativeLog({ platform, device, appId, simulator = false, rec
   let stopped = false;
   /** @type {import('node:child_process').ChildProcess | undefined} */
   let child;
-  let pending = /** @type {object[]} */ ([]);
+  const pending = /** @type {object[]} */ ([]);
   // Nothing is dropped: the source is already filtered to what the app writes, and a burst goes to the store in batches.
   // The timer exists only while lines wait: a silent app wakes nothing.
   let timer;

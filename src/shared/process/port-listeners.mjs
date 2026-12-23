@@ -1,11 +1,9 @@
 // @ts-check
-import { execFile } from './child.mjs';
+import { exec } from './child.mjs';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { resolveBinary } from './resolve-binary.mjs';
 
-const exec = promisify(execFile);
 // A cold PowerShell on a slow corporate machine takes well over 3 s to start.
 const COMMAND_TIMEOUT_MS = process.platform === 'win32' ? 20000 : 10000;
 const run = async (name, args) => (await exec(await resolveBinary(name), args, { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 1024 * 1024, shell: false })).stdout;

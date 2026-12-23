@@ -1,7 +1,6 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
 import { processIdentity } from '../../../shared/files/runner-lock.mjs';
 import { killTree } from '../../../shared/process/kill-tree.mjs';
 
@@ -49,17 +48,16 @@ export async function processesGone(/** @type {any} */ state, deps) {
   return await probeProcesses(state.processOwner, deps) === 'GONE';
 }
 
-const run = promisify(execFile);
 const insideFolder = (text, folder) => text.includes(folder + '/') || text.includes(folder + '\\') || text.endsWith(folder);
 
 /** Command lines and working folders of every process, as `ps` and `lsof` (macOS, Linux) or the process table (Windows) report them. */
 async function listProcessPlaces(platform) {
   const options = { maxBuffer: 64 * 1024 * 1024, timeout: 20000 };
   if (platform === 'win32') {
-    const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }'], options);
+    const { stdout } = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }'], options);
     return stdout.split(/\r?\n/);
   }
-  const [commands, folders] = await Promise.all([run('/bin/ps', ['-axww', '-o', 'command='], options), run('/usr/sbin/lsof', ['-d', 'cwd', '-Fn'], options).catch(error => error.code === 1 ? { stdout: error.stdout ?? '' } : Promise.reject(error))]);
+  const [commands, folders] = await Promise.all([exec('/bin/ps', ['-axww', '-o', 'command='], options), exec('/usr/sbin/lsof', ['-d', 'cwd', '-Fn'], options).catch(error => error.code === 1 ? { stdout: error.stdout ?? '' } : Promise.reject(error))]);
   return [...commands.stdout.split('\n'), ...folders.stdout.split('\n').filter(line => line.startsWith('n')).map(line => line.slice(1))];
 }
 

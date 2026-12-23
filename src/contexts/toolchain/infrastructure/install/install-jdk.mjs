@@ -1,0 +1,50 @@
+import { exec } from '../../../../shared/process/child.mjs';
+import path from 'node:path';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
+import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
+import { hostAvdArchitecture } from '../android-sdk.mjs';
+import { forgetJdkChoices } from '../jdk.mjs';
+import { forgetToolProbes } from '../tool-probes.mjs';
+import { JDK_MAJORS, javaBinary, managedJdkDir, managedJdkHome, toolchainRoot } from '../toolchains.mjs';
+import { done, fetchText, installArchive, requestContext, swapInFolder } from './install-archive.mjs';
+
+const ADOPTIUM_API = 'https://api.adoptium.net/v3/assets/latest';
+
+function adoptiumTarget(platform, arch) {
+  const os = { darwin: 'mac', linux: 'linux', win32: 'windows' }[platform], architecture = { x64: 'x64', arm64: 'aarch64' }[arch];
+  requireCondition(os && architecture && !(platform === 'win32' && arch !== 'x64'), 'PLATFORM_UNSUPPORTED');
+  return { os, architecture };
+}
+
+async function javaMajorOf(home, signal) {
+  try {
+    const { stderr, stdout } = await exec(javaBinary(home), ['-version'], { timeout: 30000, signal, env: { ...windowsChildEnv(), PATH: process.env.PATH ?? '' } });
+    return Number(/version "(\d+)/.exec(`${stderr}${stdout}`)?.[1]);
+  } catch { return NaN; }
+}
+
+/** Installs the newest Temurin JDK of `major` for this computer into dataDir; no-op when that JDK already answers. */
+export async function installJdk(major, options = {}) {
+  requireCondition(JDK_MAJORS.includes(major), 'TOOLCHAIN_UNSUPPORTED');
+  const platform = options.platform ?? process.platform;
+  const root = options.root ?? toolchainRoot, destination = managedJdkDir(major, root), home = managedJdkHome(major, platform, root);
+  if (await javaMajorOf(home, options.signal) === major) { done(options); return { id: 'jdk', version: String(major), home }; }
+  const { os, architecture } = adoptiumTarget(platform, options.arch ?? await hostAvdArchitecture());
+  const requestOptions = await requestContext(options);
+  const api = new URL(`${options.apiUrl ?? ADOPTIUM_API}/${major}/hotspot`);
+  for (const [key, value] of Object.entries({ architecture, image_type: 'jdk', os, vendor: 'eclipse' })) api.searchParams.set(key, value);
+  let asset;
+  try { [asset] = JSON.parse(await fetchText(api.href, requestOptions)); } catch (error) { throw error instanceof RunnerError ? error : new RunnerError('TOOLCHAIN_INSTALL_FAILED'); }
+  const { link, checksum, name } = asset?.binary?.package ?? {}, release = asset?.release_name;
+  const official = typeof link === 'string' && (link.startsWith('https://github.com/adoptium/') || (options.allowLoopbackHttp && link.startsWith('http://127.0.0.1/')));
+  requireCondition(official && /^[a-f0-9]{64}$/.test(checksum) && /\.(?:tar\.gz|zip)$/.test(name) && /^jdk-[\w.+-]+$/.test(release), 'TOOLCHAIN_INSTALL_FAILED');
+  await installArchive({ url: link, expectedHex: checksum, root, entry: release, lock: `jdk-${major}`, options,
+    async place(extracted) {
+      requireCondition(await javaMajorOf(platform === 'darwin' ? path.join(extracted, 'Contents/Home') : extracted, options.signal) === major, 'TOOLCHAIN_INSTALL_FAILED');
+      await swapInFolder(extracted, destination);
+    } });
+  forgetJdkChoices();
+  forgetToolProbes();
+  done(options);
+  return { id: 'jdk', version: String(major), home };
+}

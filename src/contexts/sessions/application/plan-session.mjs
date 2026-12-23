@@ -10,7 +10,7 @@ import { ANDROID_USER_CHOICE } from '../../devices/infrastructure/android/androi
 import { listTargets } from '../../devices/infrastructure/device-targets.mjs';
 import { resolveRunProfile } from '../../projects/application/catalog.mjs';
 import { resolveProjectRun } from '../../projects/domain/project-run.mjs';
-import { dependencyKey } from '../../source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';
 import { stageGitSource } from '../../source/infrastructure/git-sources.mjs';
 import { pingRegistry } from '../../source/infrastructure/registry.mjs';
 import { whatOf } from '../../toolchain/domain/check-copy.mjs';

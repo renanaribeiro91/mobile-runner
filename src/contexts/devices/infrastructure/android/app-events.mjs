@@ -1,9 +1,7 @@
 // @ts-check
-import { execFile, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec, spawn as nodeSpawn } from '../../../../shared/process/child.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 
-const exec = promisify(execFile);
 const TAGS = ['wm_set_resumed_activity', 'am_set_resumed_activity', 'am_crash', 'am_anr'];
 /** @type {[RegExp, string][]} */
 const PLACES = [[/permissioncontroller|packageinstaller/i, 'permission'], [/camera/i, 'camera'], [/photopicker|providers\.media|gallery|photos/i, 'gallery'], [/documentsui/i, 'files'],

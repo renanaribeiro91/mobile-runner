@@ -1,8 +1,7 @@
 // @ts-check
 import { isStageName, suggestStages } from '../../../shared/domain/stage.mjs';
 import { access, readFile, readdir, realpath, mkdir, open, unlink, writeFile } from 'node:fs/promises';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
@@ -17,7 +16,6 @@ import { declaredPlatforms } from '../domain/project-run.mjs';
 import { removeTree, rename } from '../../../shared/files/raw-fs.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
 
-const exec = promisify(execFile);
 const validSourceGraph = graph => graph === undefined || (
   graph?.connection?.kind === 'local-git' &&
   /^[a-f0-9]{40,64}$/.test(graph.repository?.sha ?? '') &&

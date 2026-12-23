@@ -1,15 +1,13 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec as run } from '../../../shared/process/child.mjs';
 import { X509Certificate, createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { promisify } from 'node:util';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { caFile } from './corporate-ca.mjs';
 
-const run = promisify(execFile);
 // The JDK's own default password for cacerts: a public constant, not a secret.
 const PASSWORD = 'changeit';
 const BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm, mkdir, rename, symlink, link } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { dependencyKey } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
 
 test('chave de dependências é estável e reflete os insumos e a ausência de lock', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'runner-key-'));

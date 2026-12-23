@@ -1,12 +1,10 @@
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 import { PROJECT_CONTRACT_FILE } from './project-contract.mjs';
 import { readProjectFile } from '../infrastructure/project-file.mjs';
 
-const exec = promisify(execFile);
 const revisionFiles = new Map();
 
 export async function readRevisionFile(checkout, sha, name, optional = false) {

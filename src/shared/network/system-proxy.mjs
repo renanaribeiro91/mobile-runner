@@ -1,8 +1,6 @@
 // @ts-check
-import { execFile } from '../process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../process/child.mjs';
 
-const exec = promisify(execFile);
 const PROXY_VARS = ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy'];
 const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
 

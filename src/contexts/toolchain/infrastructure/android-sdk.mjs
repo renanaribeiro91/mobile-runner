@@ -2,13 +2,10 @@ import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { managedAndroidSdk } from './toolchains.mjs';
-
-const exec = promisify(execFile);
 
 export function androidSdkPath(env = process.env, platform = process.platform) {
   const standard = platform === 'darwin' ? path.join(homedir(), 'Library/Android/sdk')

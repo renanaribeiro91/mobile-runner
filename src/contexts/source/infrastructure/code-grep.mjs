@@ -1,14 +1,12 @@
 // @ts-check
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { LEFT_OUT, LEFT_OUT_FILES, TEST_FILES } from '../domain/code-search.constants.mjs';
 import { gitEnv, isSecretPath } from './git-sources.mjs';
 
-const exec = promisify(execFile);
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_LINE = 4000;
 const TIMEOUT_MS = 15000;

@@ -2,8 +2,7 @@ import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { watch, constants } from 'node:fs';
 import { copyFile, lstat, mkdir, realpath, readdir, rm, readFile } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import path from 'node:path';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
@@ -11,7 +10,6 @@ import { requireCondition, RunnerError } from '../../../shared/domain/errors.mjs
 import { isSecretPath } from './git-sources.mjs';
 import { createBranchGuard } from './branch-guard.mjs';
 
-const exec = promisify(execFile);
 const forbidden = new Set(['.env', '.env.local', '.npmrc', '.git', '.runner']);
 /** Git worked in the folder while a file was being read: never leaves this module, the file is simply read again. */
 const SOURCE_MOVED = new Error('source moved');

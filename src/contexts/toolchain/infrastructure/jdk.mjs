@@ -1,10 +1,7 @@
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { javaBinary, managedJdkHome } from './toolchains.mjs';
-
-const execFileAsync = promisify(execFile);
 
 export async function javaHomeMajor(home) {
   const version = (await readFile(path.join(home, 'release'), 'utf8').catch(() => '')).match(/^JAVA_VERSION="(?:1\.)?(\d+)/m);
@@ -12,7 +9,7 @@ export async function javaHomeMajor(home) {
 }
 
 // macOS ships java_home to pick an installed JDK by major version; the JDK the Runner installed comes after the user's own.
-export async function installedJdk(major, { platform = process.platform, ask = args => execFileAsync('/usr/libexec/java_home', args, { timeout: 5000 }) } = {}) {
+export async function installedJdk(major, { platform = process.platform, ask = args => exec('/usr/libexec/java_home', args, { timeout: 5000 }) } = {}) {
   if (!Number.isInteger(major)) return null;
   if (platform === 'darwin') {
     // Without --failfast, java_home answers the default JDK when this major is absent: the home's own release file has the last word.

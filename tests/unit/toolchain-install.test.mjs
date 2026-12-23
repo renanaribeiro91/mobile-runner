@@ -10,7 +10,14 @@ import { constants, writeFileSync } from 'node:fs';
 import { access, chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { androidAbi, installAndroidEmulator, installAndroidSdk, updateCommandLineTools, installCocoaPods, installGit, installIosSimulatorRuntime, installJdk, installStatus, installWebDriverAgent, wdaSourceDir, WDA_VERSION } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
+import { androidAbi, installAndroidEmulator } from '../../src/contexts/toolchain/infrastructure/install/install-android-emulator.mjs';
+import { installAndroidSdk, updateCommandLineTools } from '../../src/contexts/toolchain/infrastructure/install/install-android-sdk.mjs';
+import { installCocoaPods } from '../../src/contexts/toolchain/infrastructure/install/install-cocoapods.mjs';
+import { installGit } from '../../src/contexts/toolchain/infrastructure/install/install-git.mjs';
+import { installIosSimulatorRuntime } from '../../src/contexts/toolchain/infrastructure/install/install-ios-simulator.mjs';
+import { installJdk } from '../../src/contexts/toolchain/infrastructure/install/install-jdk.mjs';
+import { installStatus } from '../../src/contexts/toolchain/infrastructure/install/install-archive.mjs';
+import { installWebDriverAgent, wdaSourceDir, WDA_VERSION } from '../../src/contexts/toolchain/infrastructure/install/install-webdriveragent.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 const sha = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');
@@ -426,7 +433,7 @@ test('WebDriverAgent: pacote que não confere com o SHA-512 fixado é descartado
 });
 
 test('o instalador usa o SDK que a detecção usa quando ele existe e é gravável; variável apontando para pasta inexistente é ignorada', async t => {
-  const { installTargetSdk } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { installTargetSdk } = await import('../../src/contexts/toolchain/infrastructure/install/install-android-sdk.mjs');
   const { androidSdkPath } = await import('../../src/contexts/toolchain/infrastructure/android-sdk.mjs');
   const own = await fixture(t);
   assert.equal(await installTargetSdk({ ANDROID_HOME: own }), own);
@@ -466,7 +473,7 @@ test('SDK que a pessoa já usa (fora da pasta do Runner) recebe o cmdline-tools;
 });
 
 test('o ambiente que lista os aparelhos virtuais leva as variáveis do Windows e a pasta dos AVDs', async () => {
-  const { emulatorEnv } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { emulatorEnv } = await import('../../src/contexts/toolchain/infrastructure/install/install-android-emulator.mjs');
   const env = emulatorEnv('/sdk', 'win32', { PATH: 'p', SystemRoot: 'C:\\Windows', ANDROID_AVD_HOME: 'D:\\avd' });
   assert.equal(env.SystemRoot, 'C:\\Windows');
   assert.equal(env.ANDROID_AVD_HOME, 'D:\\avd');
@@ -475,7 +482,7 @@ test('o ambiente que lista os aparelhos virtuais leva as variáveis do Windows e
 });
 
 test('cancelar a instalação no Windows derruba a árvore de processos, mas nunca o pid de um processo que já terminou', async () => {
-  const { killTreeOnAbort } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { killTreeOnAbort } = await import('../../src/contexts/toolchain/infrastructure/install/watched-installer.mjs');
   const { EventEmitter } = await import('node:events');
   const killed = [];
   const kill = async pid => { killed.push(pid); };
@@ -525,7 +532,7 @@ test('sem sinal de vida por mais que o limite de inatividade a instalação é i
 });
 
 test('emulador: sem aceleração o aparelho virtual não é criado e o motivo é dito; vale o código de saída do emulador (WHPX, AEHD, HAXM, KVM), no Mac não se pergunta', async () => {
-  const { assertEmulatorAcceleration } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { assertEmulatorAcceleration } = await import('../../src/contexts/toolchain/infrastructure/install/install-android-emulator.mjs');
   const { checkAcceleration } = await import('../../src/contexts/toolchain/infrastructure/acceleration.mjs');
   await assert.rejects(assertEmulatorAcceleration({ platform: 'linux', probe: async () => 'MISSING' }), { code: 'EMULATOR_ACCELERATION_MISSING' });
   await assert.rejects(assertEmulatorAcceleration({ platform: 'linux', probe: async () => 'UNKNOWN', kvm: async () => { throw new Error('sem /dev/kvm'); } }), { code: 'EMULATOR_ACCELERATION_MISSING' });
@@ -556,7 +563,7 @@ test('o download do runtime do iOS pelo xcodebuild, quieto e sem pasta que cresc
 });
 
 test('SDK em uso sem permissão de escrita não é trocado por outro: a instalação para com a explicação', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
-  const { installTargetSdk } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { installTargetSdk } = await import('../../src/contexts/toolchain/infrastructure/install/install-android-sdk.mjs');
   const locked = await fixture(t);
   await chmod(locked, 0o555);
   try { await assert.rejects(installTargetSdk({ ANDROID_HOME: locked }), { code: 'ANDROID_SDK_NOT_WRITABLE' }); } finally { await chmod(locked, 0o755); }
@@ -595,7 +602,7 @@ test('emulador: a aceleração é conferida logo depois do pacote pequeno do emu
 });
 
 test('cmdline-tools em outro disco: copia ao lado do destino e troca, sem apagar o que já existe antes de o novo estar no lugar', async t => {
-  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/install/install-archive.mjs');
   const { cp } = await import('node:fs/promises');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/cmdline-tools/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });
@@ -617,7 +624,7 @@ test('cmdline-tools em outro disco: copia ao lado do destino e troca, sem apagar
 });
 
 test('troca interrompida antes (Runner fechado no meio) não deixa sobras: a próxima troca limpa .new-* e .old-* ao lado', async t => {
-  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/install/install-archive.mjs');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/cmdline-tools/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });
   await writeFile(path.join(source, 'bin/sdkmanager'), 'novo');
@@ -660,7 +667,7 @@ test('emulador: o pacote do emulador e a imagem do sistema são duas etapas com 
 });
 
 test('cópia entre discos mantém os links relativos como estão (um JDK ou SDK tem links entre os próprios arquivos)', { skip: process.platform === 'win32' }, async t => {
-  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { swapInFolder } = await import('../../src/contexts/toolchain/infrastructure/install/install-archive.mjs');
   const { readlink, rename, symlink } = await import('node:fs/promises');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });
@@ -699,7 +706,7 @@ test('sdkmanager antigo baixa em .temp: os .zip de lá contam no progresso, a c�
 const xcbeautifyOptions = (root, extra = {}) => ({ root: path.join(root, 'toolchains'), dir: path.join(root, 'toolchains/xcbeautify'), platform: 'darwin', allowLoopbackHttp: true, env: {}, retryDelayMs: 1, url: 'http://127.0.0.1/xcbeautify.zip', ...extra });
 
 test('xcbeautify: baixa a versão fixada, confere o SHA-256, instala em toolchains e não baixa de novo', async t => {
-  const { installXcbeautify } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { installXcbeautify } = await import('../../src/contexts/toolchain/infrastructure/install/install-xcbeautify.mjs');
   const root = await fixture(t);
   await pack(root, 'xcb', { 'release/xcbeautify': script('cat') });
   // The release zip lists only the file, no folder entry.
@@ -714,7 +721,7 @@ test('xcbeautify: baixa a versão fixada, confere o SHA-256, instala em toolchai
 });
 
 test('xcbeautify: sem rede, pacote adulterado ou fora do Mac resolve nulo, sem erro e sem nada instalado', async t => {
-  const { installXcbeautify } = await import('../../src/contexts/toolchain/infrastructure/toolchain-install.mjs');
+  const { installXcbeautify } = await import('../../src/contexts/toolchain/infrastructure/install/install-xcbeautify.mjs');
   const root = await fixture(t);
   const archive = await pack(root, 'xcb', { 'release/xcbeautify': script('cat') });
   serve(t, { '/xcbeautify.zip': archive });

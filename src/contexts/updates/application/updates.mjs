@@ -1,10 +1,9 @@
 // @ts-check
 // Updates come from version tags (vX.Y.Z) of the product's repository; the app is rebuilt locally.
 import { readFileSync } from 'node:fs';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { signApp } from '../infrastructure/code-signing.mjs';
@@ -12,7 +11,6 @@ import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { runIdle } from '../../../shared/process/run-idle.mjs';
 
-const exec = promisify(execFile);
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const NETWORK = /could not resolve|unable to access|connection (refused|reset|timed out)|timed out|network is unreachable|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|E407|UNABLE_TO_GET_ISSUER|SELF_SIGNED|certificate/i;
 const AUTH = /authentication failed|could not read username|permission denied|E401|E403|403 forbidden|401 unauthorized/i;

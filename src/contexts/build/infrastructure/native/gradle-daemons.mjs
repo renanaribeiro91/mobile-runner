@@ -1,8 +1,6 @@
 // @ts-check
-import { execFile } from '../../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../../shared/process/child.mjs';
 
-const run = promisify(execFile);
 const DAEMON = 'org.gradle.launcher.daemon.bootstrap.GradleDaemon';
 /** Only the java process itself: a shell or search whose command line merely mentions the daemon is not one. */
 const JAVA_COMMAND = /^\s*\d+\s+("[^"]*java(\.exe)?"|\S*java(\.exe)?)\s/i;
@@ -21,7 +19,7 @@ export async function gradleDaemonPids({ platform = process.platform, list = lis
 async function listProcesses(platform) {
   const options = { maxBuffer: 64 * 1024 * 1024, timeout: 20000 };
   if (platform === 'win32') {
-    return (await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], options)).stdout;
+    return (await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], options)).stdout;
   }
-  return (await run('ps', ['-axo', 'pid=,command='], options)).stdout;
+  return (await exec('ps', ['-axo', 'pid=,command='], options)).stdout;
 }

@@ -182,7 +182,7 @@ test('update.apply answers at once and its outcome is an event: no deadline can 
   const { timeouts } = await import('../src/shared/domain/ipc-timeouts.mjs');
   assert.equal(timeouts['update.apply'], undefined);
   const [core, main] = await Promise.all(['../src/server.mjs', './main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
-  assert.match(core.match(/channel === 'update\.apply'[\s\S]*?\n    \}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
+  assert.match(core.match(/channel === 'update\.apply'[\s\S]*?\n {4}\}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
   assert.match(main, /message\.event === 'update\.progress' && message\.payload\?\.step === 'applied'\) setTimeout\(\(\) => \{ quitConfirmed = true; app\.relaunch\(\); app\.quit\(\); \}/);
   assert.doesNotMatch(main, /channel === 'update\.apply'/);
 });

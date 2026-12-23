@@ -11,3 +11,6 @@ export const spawn = (/** @type {string} */ file, /** @type {readonly string[]} 
 export const execFile = /** @type {any} */ ((/** @type {string} */ file, /** @type {readonly string[]} */ args, /** @type {object | undefined} */ options, /** @type {any} */ callback) =>
   nodeExecFile(file, args, hidden(options), callback));
 /** @type {any} */ (execFile)[promisify.custom] = (/** @type {string} */ file, /** @type {readonly string[]} */ args, /** @type {object | undefined} */ options) => promisify(nodeExecFile)(file, args, hidden(options));
+
+/** Runs a program and resolves with what it printed: the one way the Runner waits for a short command. */
+export const exec = promisify(execFile);

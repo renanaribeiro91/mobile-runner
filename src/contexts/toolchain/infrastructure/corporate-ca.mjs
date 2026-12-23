@@ -1,12 +1,11 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec as run } from '../../../shared/process/child.mjs';
 import { X509Certificate, createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { connect, rootCertificates } from 'node:tls';
-import { promisify } from 'node:util';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 
@@ -15,7 +14,6 @@ const MAC_KEYCHAINS = ['/Library/Keychains/System.keychain', path.join(os.homedi
 const LINUX_BUNDLES = ['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt'];
 const WINDOWS_STORES = 'Cert:\\LocalMachine\\Root,Cert:\\LocalMachine\\CA,Cert:\\CurrentUser\\Root,Cert:\\CurrentUser\\CA';
 const DAY_MS = 24 * 60 * 60 * 1000;
-const run = promisify(execFile);
 const defaultExec = (file, args) => run(file, args, { timeout: 30000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
 
 /** @param {string} text */

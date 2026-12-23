@@ -1,8 +1,7 @@
 import { androidFacts, androidTasks, capacitorConfigFacts, capacitorPackageFacts, iosFacts } from '../infrastructure/inspection/native.mjs';
 import path from 'node:path';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { realpath } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { gitBlobFact } from '../../source/infrastructure/source-evidence.mjs';
 import { gitText, gitTree } from '../infrastructure/inspection/git.mjs';
@@ -18,7 +17,6 @@ const posix = path.posix;
 const at = (root, name) => root === '.' ? name : posix.join(root, name);
 const rootOf = name => posix.dirname(name);
 const projectName = /^[A-Za-z0-9_.@/-]{1,120}$/;
-const exec = promisify(execFile);
 const LAYOUT_PROBLEMS = [
   ['WORKSPACE_ROOT_APP_REVIEW_REQUIRED', 'o app é a raiz de um workspace; cadastre um app que seja membro dele, como apps/<nome>'],
   ['WORKSPACE_PATTERN_UNSUPPORTED', 'o workspace usa um padrão de pastas que o Runner não entende; use caminhos literais ou um "*" no fim, como "apps/*"'],

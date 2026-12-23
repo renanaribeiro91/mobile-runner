@@ -9,7 +9,7 @@ import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { killTree } from '../../../../shared/process/kill-tree.mjs';
 import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from '../../../../shared/process/idle-deadline.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { installWebDriverAgent, WDA_VERSION } from '../../../toolchain/infrastructure/toolchain-install.mjs';
+import { installWebDriverAgent, WDA_VERSION } from '../../../toolchain/infrastructure/install/install-webdriveragent.mjs';
 import { managedWdaDir } from '../../../toolchain/infrastructure/toolchains.mjs';
 import { createWdaClient } from './wda-client.mjs';
 import { lanRouteViaTunnel } from '../../../device-route/infrastructure/lan-route.mjs';

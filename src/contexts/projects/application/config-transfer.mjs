@@ -1,5 +1,4 @@
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import path from 'node:path';
 import { readFile, realpath } from 'node:fs/promises';
 import Ajv from 'ajv';
@@ -13,7 +12,6 @@ import { backupConfiguration } from '../../settings/infrastructure/config-backup
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 
-const exec = promisify(execFile);
 const name = { type: 'string', minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9_][A-Za-z0-9_.-]*$' };
 const id = { type: 'string', maxLength: 120, pattern: '^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$' };
 const stage = { type: 'string', pattern: '^(?!(?:web|android|ios|default)$)[a-z][a-z0-9-]{0,30}$' };

@@ -1,12 +1,10 @@
 // @ts-check
-import { execFile } from '../../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../../shared/process/child.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
 
-const exec = promisify(execFile);
 const shaPattern = /^[a-f0-9]{40,64}$/;
 const forbiddenSegment = /^(?:\.git|node_modules|dist|\.angular|\.next|vendor)$/;
 

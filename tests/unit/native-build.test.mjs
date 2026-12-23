@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { access, chmod, mkdtemp, mkdir, writeFile, utimes, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { appSigningSettings, developmentTeamFor, gradleTask, nativeEnv, nativeSteps, repairNativeCause } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { appSigningSettings, developmentTeamFor } from '../../src/contexts/build/infrastructure/xcode-project.mjs';
+import { gradleTask } from '../../src/contexts/build/infrastructure/gradle-project.mjs';
+import { nativeEnv } from '../../src/contexts/build/infrastructure/native-env.mjs';
+import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
 import { findArtifact, safeArtifactName } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { avdImageSdk, compatibleAvd } from '../../src/contexts/devices/infrastructure/android/avd.mjs';
 import { captureRendered } from '../../src/contexts/sessions/application/run/app-watch.mjs';
@@ -106,7 +110,8 @@ test('o APK coletado é o da variante compilada, mesmo que outro mais novo estej
 });
 
 test('native failures are classified from tool output and repaired at most once per cause', async t => {
-  const { detectNativeCause, runNativeBuild } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { detectNativeCause } = await import('../../src/contexts/build/domain/native-cause.mjs');
+  const { runNativeBuild } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
   assert.equal(detectNativeCause("error: The sandbox is not in sync with the Podfile.lock. Run 'pod install'", { xcode: true }).cause, 'pods-out-of-sync');
   assert.equal(detectNativeCause('[!] Unable to find a specification for `Foo`', { podInstall: true }).cause, 'pods-specs-outdated');
   assert.equal(detectNativeCause('run xcodebuild -runFirstLaunch', { xcode: true }).cause, 'xcode-first-launch');
@@ -142,7 +147,7 @@ echo "Could not read workspace metadata from cache" >&2; exit 1
 const exists = file => access(file).then(() => true, () => false);
 
 test('curl dos pods desiste de conexão que quase não anda', async t => {
-  const { curlStallGuard } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { curlStallGuard } = await import('../../src/contexts/build/infrastructure/pod-download.mjs');
   const directory = path.join(await mkdtemp(path.join(tmpdir(), 'curl-guard-')), 'curl-home');
   t.after(() => rm(path.dirname(directory), { recursive: true, force: true }));
   const env = await curlStallGuard(directory);
@@ -151,7 +156,9 @@ test('curl dos pods desiste de conexão que quase não anda', async t => {
 });
 
 test('download de pod que falha: detecta a URL, retoma por Range até completar e guarda no cache do CocoaPods', async t => {
-  const { detectNativeCause, repairNativeCause, downloadResumable, recoverPodDownload } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { detectNativeCause } = await import('../../src/contexts/build/domain/native-cause.mjs');
+  const { repairNativeCause } = await import('../../src/contexts/build/infrastructure/native-repair.mjs');
+  const { downloadResumable, recoverPodDownload } = await import('../../src/contexts/build/infrastructure/pod-download.mjs');
   const { Readable } = await import('node:stream');
   const output = "[!] Failed to download 'FullStory': [!] /usr/bin/curl -f -L -o /tmp/file.tgz https://cdn.example.test/x.tar.gz --create-dirs --retry 2";
   const detected = detectNativeCause(output, {});
@@ -180,7 +187,8 @@ test('download de pod que falha: detecta a URL, retoma por Range até completar 
 });
 
 test('pod sem binário: detecta pelo log real, recusa nome fora do padrão e refaz só a pasta daquele pod', async t => {
-  const { detectNativeCause, repairNativeCause } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { detectNativeCause } = await import('../../src/contexts/build/domain/native-cause.mjs');
+  const { repairNativeCause } = await import('../../src/contexts/build/infrastructure/native-repair.mjs');
   const real = '/s/workspace/ios/App/Pods/VonageWebRTC/VonageWebRTC.xcframework/ios-arm64/VonageWebRTC.framework/VonageWebRTC: No such file or directory';
   assert.deepEqual(detectNativeCause(`error: ${real}`, { xcode: true }), { cause: 'pods-incomplete', pod: 'VonageWebRTC' });
   assert.deepEqual(detectNativeCause("ld: framework 'Foo-Bar.x' not found", { xcode: true }), { cause: 'pods-incomplete', pod: 'Foo-Bar.x' });
@@ -235,7 +243,7 @@ test('variáveis do Runner compatíveis com Appflow', async () => {
 test('iOS usa o workspace do CocoaPods ou, sem ele, o projeto (Capacitor 8 com SPM)', async t => {
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises');
   const os = await import('node:os'); const path = await import('node:path');
-  const { xcodeContainer } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { xcodeContainer } = await import('../../src/contexts/build/infrastructure/xcode-project.mjs');
   const work = await mkdtemp(path.join(os.tmpdir(), 'xcode-'));
   t.after(() => rm(work, { recursive: true, force: true }));
   await mkdir(path.join(work, 'ios/App/App.xcodeproj'), { recursive: true });
@@ -247,7 +255,7 @@ test('iOS usa o workspace do CocoaPods ou, sem ele, o projeto (Capacitor 8 com S
 test('Simulator compila x86_64 quando um pod exclui arm64 do Simulator; senão usa o do Mac', async t => {
   const { mkdtemp, mkdir, rm, writeFile } = await import('node:fs/promises');
   const os = await import('node:os'); const path = await import('node:path');
-  const { simulatorArch } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { simulatorArch } = await import('../../src/contexts/build/infrastructure/xcode-project.mjs');
   const pods = await mkdtemp(path.join(os.tmpdir(), 'pods-'));
   t.after(() => rm(pods, { recursive: true, force: true }));
   await mkdir(path.join(pods, 'Target Support Files/Pod'), { recursive: true });
@@ -363,7 +371,7 @@ test('o sdkmanager do reparo para quando a sessão é parada, sem esperar o fim'
 
 test('assinatura recusada vira causa sem reparo no iPhone e no Android, e só no passo da ferramenta certa', async () => {
   const { createRepairPolicy, nativeFailureCode } = await import('../../src/contexts/build/domain/native-repair.mjs');
-  const { detectNativeCause } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { detectNativeCause } = await import('../../src/contexts/build/domain/native-cause.mjs');
   assert.deepEqual(detectNativeCause('error: No signing certificate "iOS Development" found\n** BUILD FAILED **', { xcode: true }), { cause: 'signing' });
   assert.deepEqual(detectNativeCause('Keystore was tampered with, or password was incorrect', { gradle: true }), { cause: 'keystore' });
   assert.equal(detectNativeCause('Keystore was tampered with, or password was incorrect', { xcode: true }), null);

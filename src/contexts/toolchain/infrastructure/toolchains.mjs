@@ -1,8 +1,7 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 export const JDK_MAJORS = [21, 17, 11];
@@ -45,7 +44,7 @@ export function registryPathDirs(output, env = process.env) {
 
 let registryDirs = /** @type {string[]} */ ([]);
 /** On Windows, reads the registry PATH again so "Verificar de novo" finds what was installed while the app stayed open. No-op elsewhere. */
-export async function refreshToolSearchDirs({ platform = process.platform, env = process.env, read = async (/** @type {string[]} */ args) => (await promisify(execFile)('reg', args, { timeout: 5000, windowsHide: true })).stdout } = {}) {
+export async function refreshToolSearchDirs({ platform = process.platform, env = process.env, read = async (/** @type {string[]} */ args) => (await exec('reg', args, { timeout: 5000, windowsHide: true })).stdout } = {}) {
   if (platform !== 'win32') return;
   const keys = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment'];
   const found = await Promise.all(keys.map(key => read(['query', key, '/v', 'Path']).then(output => registryPathDirs(output, env), () => [])));

@@ -2,12 +2,11 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { requireCondition } from '../../../../shared/domain/errors.mjs';
-import { execFile } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 
-const run = async (file, args, timeout = 30000) => (await promisify(execFile)(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
+const run = async (file, args, timeout = 30000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
 const LOCK = 'hardware-qemu.ini.lock';
 const defaultAvdHome = () => process.env.ANDROID_AVD_HOME ?? path.join(process.env.ANDROID_USER_HOME ?? path.join(homedir(), '.android'), 'avd');
 

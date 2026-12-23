@@ -1,10 +1,9 @@
 // @ts-check
 import { createHash } from 'node:crypto';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { createReadStream } from 'node:fs';
 import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { promisify } from 'node:util';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
@@ -13,7 +12,6 @@ import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { typescript } from '../../../shared/text/typescript.mjs';
 import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
 
-const exec = promisify(execFile);
 const hash = value => createHash('sha256').update(value).digest('hex');
 const RUNNER_SOURCE_PATHS = ['electron', 'src', 'ui', 'package.json', 'package-lock.json'];
 

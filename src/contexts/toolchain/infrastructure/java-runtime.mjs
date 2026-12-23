@@ -1,12 +1,9 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec as execute } from '../../../shared/process/child.mjs';
 import { access } from 'node:fs/promises';
-import { promisify } from 'node:util';
 import { installedJdk } from './jdk.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { JDK_MAJORS, javaBinary, toolSearchDirs } from './toolchains.mjs';
-
-const execute = promisify(execFile);
 
 /** The Java major in the text `java -version` prints ("17.0.9", "1.8.0_392"), or null. @param {string} text */
 export const javaMajorOf = text => { const match = /version "(?:1\.)?(\d+)/.exec(text); return match ? Number(match[1]) : null; };

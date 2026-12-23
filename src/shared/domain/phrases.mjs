@@ -105,7 +105,7 @@ export function interpretSources(text) {
   const line = Number(said.match(/linha\s+(\d+)|line\s+(\d+)|:(\d+)\b/)?.slice(1).find(Boolean));
   if (has(said, /(tira|remove|apaga|limpa|delete|clear)\b.*breakpoint/)) return file ? { request: { action: 'breakpoint_remove', url: file, ...(line ? { line } : {}) } } : { options: SOURCES_EXAMPLES };
   if (has(said, /breakpoint|ponto de parada|para na linha|pausa na linha|break at/)) return file && line ? { request: { action: 'breakpoint_set', url: file, line } } : { options: SOURCES_EXAMPLES };
-  const run = text.match(/(?:roda|rode|executa|execute|avalia|run|eval(?:uate)?)\s+(?:isso|this|that)?\s*(?:no console|no app|na pagina|na página|in the console|in the app)?\s*[:\-]\s*([\s\S]+)$/i)?.[1];
+  const run = text.match(/(?:roda|rode|executa|execute|avalia|run|eval(?:uate)?)\s+(?:isso|this|that)?\s*(?:no console|no app|na pagina|na página|in the console|in the app)?\s*[:-]\s*([\s\S]+)$/i)?.[1];
   if (run) return { request: { action: 'evaluate', expression: run.trim() } };
   if (has(said, /continua|segue|retoma|resume|continue|play/)) return { request: { action: 'resume' } };
   if (has(said, /entra na funcao|step into|passo para dentro/)) return { request: { action: 'step_into' } };

@@ -1,9 +1,8 @@
 // @ts-check
-import { execFile } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/child.mjs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
 import { adbRunner } from '../../../devices/infrastructure/android/adb-devices.mjs';
 import { coreDeviceId, devicectl, isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
@@ -11,7 +10,6 @@ import { simctlRunner } from '../../../devices/infrastructure/ios/simulator.mjs'
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
 
-const exec = promisify(execFile);
 const MAX_BYTES = 200 * 1024 * 1024;
 
 const tooBig = (/** @type {{ main: Buffer, wal?: Buffer }} */ copy) => {

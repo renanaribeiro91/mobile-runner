@@ -23,7 +23,8 @@ import { startControl } from '../../observation/infrastructure/logs/control.mjs'
 import { listRepositories, resolveRunProfile } from '../../projects/application/catalog.mjs';
 import { resolveConfiguration } from '../../projects/application/configuration.mjs';
 import { loadConfigurationContract } from '../../projects/infrastructure/config-contracts.mjs';
-import { dependencyKey, ensureDependencies } from '../../source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../source/infrastructure/dependency-key.mjs';
+import { ensureDependencies } from '../../source/infrastructure/deps-cache.mjs';
 import { inspectGitSource, stageGitSource } from '../../source/infrastructure/git-sources.mjs';
 import { readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/registry.mjs';
 import { installNodeRuntime, resolveNode } from '../../toolchain/infrastructure/node-runtime.mjs';

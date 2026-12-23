@@ -1,8 +1,7 @@
 // @ts-check
 import os from 'node:os';
 import { Resolver } from 'node:dns/promises';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import { lanInterface } from './endpoint-resolver.mjs';
 import { interfaceIpv6, lanRouteViaTunnel } from './lan-route.mjs';
 
@@ -11,8 +10,6 @@ import { interfaceIpv6, lanRouteViaTunnel } from './lan-route.mjs';
  * of a cross-origin request, and a name also keeps the iPhone off mDNS, which would ask for the Local Network permission.
  */
 export const ipv6Name = address => `${address.toLowerCase().replace(/:/g, '-')}.sslip.io`;
-
-const exec = promisify(execFile);
 
 /** The DNS servers macOS uses on one interface (`scutil --dns` output): the ones the device on that network is given too, unlike the VPN's. */
 export function dnsServersOf(text, iface) {

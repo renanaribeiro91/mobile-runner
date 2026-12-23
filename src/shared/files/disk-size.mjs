@@ -1,7 +1,6 @@
 // @ts-check
 import { lstat, readdir } from './raw-fs.mjs';
-import { execFile } from '../process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../process/child.mjs';
 import path from 'node:path';
 import { resolveBinary } from '../process/resolve-binary.mjs';
 
@@ -12,7 +11,7 @@ export async function sizeOf(/** @type {string} */ target) {
   if (!stat.isDirectory()) return stat.size;
   // `du` reads gigabytes of node_modules in seconds where walking them file by file takes most of a minute.
   if (process.platform !== 'win32') {
-    try { return Number((await promisify(execFile)(await resolveBinary('du'), ['-sk', target], { shell: false, timeout: 120000 })).stdout.split(/\s/)[0]) * 1024; }
+    try { return Number((await exec(await resolveBinary('du'), ['-sk', target], { shell: false, timeout: 120000 })).stdout.split(/\s/)[0]) * 1024; }
     catch { /* walked below */ }
   }
   let total = 0;

@@ -4,7 +4,7 @@ import { buildDiagnostics } from '../../src/shared/text/build-diagnostics.mjs';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createBuildPresenter } from '../../src/contexts/observation/domain/build-log.mjs';
-import { runStep } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { runStep } from '../../src/contexts/build/infrastructure/run-step.mjs';
 import { fixture } from '../helpers.mjs';
 
 const present = (lines, now) => { const p = createBuildPresenter({ now }); return [...lines.flatMap(line => p.push(line)), ...p.finish()]; };

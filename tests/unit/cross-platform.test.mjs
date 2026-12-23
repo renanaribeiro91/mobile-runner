@@ -6,12 +6,13 @@ import { fixture } from '../helpers.mjs';
 import { resolveBinary, spawnTarget } from '../../src/shared/process/resolve-binary.mjs';
 import { portOwner, portOwnership, WINDOWS_PROCESS_TABLE } from '../../src/shared/process/port-listeners.mjs';
 import { getPlanDigestKey } from '../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
-import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/toolchain-install.mjs';
+import { sdkToolEnv } from '../../src/contexts/toolchain/infrastructure/install/install-android-sdk.mjs';
 import { windowsChildEnv } from '../../src/shared/process/windows-env.mjs';
 import { linuxFirewall, linuxFirewallItem, probeEnv, windowsFirewall, windowsFirewallItem } from '../../src/contexts/prerequisites/application/doctor.mjs';
-import { linkEntries } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { linkEntries } from '../../src/contexts/source/infrastructure/link-dependencies.mjs';
 import { lanInterface } from '../../src/contexts/device-route/infrastructure/endpoint-resolver.mjs';
-import { nativeSteps, repairNativeCause } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { nativeSteps } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 
 const COMSPEC = 'C:\\Windows\\System32\\cmd.exe';

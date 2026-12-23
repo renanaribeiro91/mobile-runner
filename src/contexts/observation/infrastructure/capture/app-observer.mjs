@@ -1,5 +1,4 @@
-import { execFile } from '../../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../../shared/process/child.mjs';
 import { isPhysicalIos, physicalUdid } from '../../../devices/infrastructure/ios/devicectl.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { startAndroidObserver } from './android-webview.mjs';
@@ -7,7 +6,6 @@ import { startIosObserver, openSimulatorSocket } from './ios-inspector.mjs';
 import { openDeviceSocket } from '../../../devices/infrastructure/ios/ios-device-socket.mjs';
 import { startNativeLog } from './native-log.mjs';
 
-const exec = promisify(execFile);
 const run = async (file, args, timeout = 10000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
 
 /**

@@ -1,6 +1,5 @@
 // @ts-check
-import { execFile } from '../process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../process/child.mjs';
 import { resolveBinary } from '../process/resolve-binary.mjs';
 
 /** @type {Array<[RegExp, string]>} */
@@ -13,12 +12,12 @@ const clients = [
   [/\bWireGuard\b/i, 'WireGuard'],
 ];
 
-export async function detectVpnClient({ platform = process.platform, exec = promisify(execFile) } = {}) {
+export async function detectVpnClient({ platform = process.platform, exec: run = exec } = {}) {
   if (platform !== 'darwin') return { client: null, running: null, tunnelDefaultRoute: null };
   const probe = async (binary, args, extraDirs) => {
     try {
       const command = await resolveBinary(binary, { extraDirs });
-      return (await exec(command, args, { timeout: 3000, maxBuffer: 256 * 1024, shell: false })).stdout;
+      return (await run(command, args, { timeout: 3000, maxBuffer: 256 * 1024, shell: false })).stdout;
     } catch { return null; }
   };
   const [processes, route] = await Promise.all([

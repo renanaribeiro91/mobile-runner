@@ -5,7 +5,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fixture } from '../helpers.mjs';
-import { dependencyKey, ensureDependencies, installerFailure } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
+import { ensureDependencies } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { installerFailure } from '../../src/contexts/source/infrastructure/dependency-installer.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 
 test('cache instala sem scripts, remove npmrc, reutiliza e isola cópia nativa', async t => {

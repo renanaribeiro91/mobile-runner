@@ -1,8 +1,5 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
-
-const run = promisify(execFile);
+import { exec as run } from '../../../shared/process/child.mjs';
 
 /**
  * Whether the emulator can use hardware acceleration, by asking it: `emulator -accel-check` exits 0 when one works (KVM, WHPX, AEHD, HAXM, HVF) and

@@ -1,10 +1,7 @@
-import { execFile } from './child.mjs';
-import { promisify } from 'node:util';
+import { exec } from './child.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../domain/errors.mjs';
 import { resolveBinary } from './resolve-binary.mjs';
-
-const exec = promisify(execFile);
 
 /**
  * Lists a tar/zip archive and extracts it into `destination` only if every entry stays under `allowedName`:

@@ -1,14 +1,12 @@
-import { execFile } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/child.mjs';
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { platformOfFile } from '../../../installs/domain/install-compat.mjs';
 import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 
-const exec = promisify(execFile);
 const tool = async (name, args, input) => {
   const running = exec(await resolveBinary(name), args, { timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
   if (input !== undefined) running.child.stdin.end(input);

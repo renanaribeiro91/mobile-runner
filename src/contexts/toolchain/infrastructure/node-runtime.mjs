@@ -3,8 +3,7 @@ import { readFile, lstat, access, mkdir, mkdtemp, open, unlink, realpath, rm, re
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { toolFailure } from '../../../shared/process/tool-failure.mjs';
 import { constants } from 'node:fs';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +17,6 @@ import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 import { GUI_PATH_DIRS } from './toolchains.mjs';
 import { caFile } from './corporate-ca.mjs';
 
-const exec = promisify(execFile);
 const numeric = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/;
 export function selectNodeVersion(requested, index) {
   const match = numeric.exec(requested.trim());

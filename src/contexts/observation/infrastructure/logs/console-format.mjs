@@ -6,7 +6,7 @@
 export function formatConsole(items, show) {
   var first = items[0], at = 1, head;
   if (typeof first === 'string' && first.indexOf('%') !== -1) {
-    head = first.replace(/%([sdifoOc%])/g, function (whole, kind) {
+    head = first.replace(/%([sdifoOc%])/g, (whole, kind) => {
       if (kind === '%') return '%';
       if (at >= items.length) return whole;
       var value = items[at++];

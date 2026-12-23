@@ -4,7 +4,9 @@ import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findSdkManager } from '../../src/contexts/toolchain/infrastructure/sdkmanager.mjs';
-import { detectNativeCause, repairNativeCause, runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { detectNativeCause } from '../../src/contexts/build/domain/native-cause.mjs';
+import { repairNativeCause } from '../../src/contexts/build/infrastructure/native-repair.mjs';
+import { runNativeBuild } from '../../src/contexts/build/infrastructure/native-build.mjs';
 import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../src/contexts/build/domain/native-repair.mjs';
 import { errorMessages } from '../../src/shared/domain/error-messages.mjs';
 import { presentItem, sdkItem } from '../../src/contexts/prerequisites/application/doctor.mjs';

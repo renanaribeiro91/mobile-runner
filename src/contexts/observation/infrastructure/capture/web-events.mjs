@@ -4,7 +4,7 @@ const text = value => typeof value === 'string' ? value : '';
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 
 /** Where the line came from and the structured values, as the page reported them. */
-const SERVICE_WORKER = /(?:^|[\/.-])(?:ngsw(?:-worker)?|service-?worker|sw|workbox[\w.-]*)\.js$|^\s*\[?(?:service ?worker|ngsw|sw)\b/i;
+const SERVICE_WORKER = /(?:^|[/.-])(?:ngsw(?:-worker)?|service-?worker|sw|workbox[\w.-]*)\.js$|^\s*\[?(?:service ?worker|ngsw|sw)\b/i;
 const detailOf = event => {
   const detail = { ...(event.kind !== 'http' && (SERVICE_WORKER.test(String(event.url ?? '').split(/[?#]/)[0]) || SERVICE_WORKER.test(text(event.text))) ? { serviceWorker: true } : {}), ...(Array.isArray(event.args) && event.args.length ? { args: event.args } : {}), ...(Array.isArray(event.stack) && event.stack.length ? { stack: event.stack } : {}),
     ...(typeof event.url === 'string' && event.url ? { url: event.url } : {}), ...(Number.isInteger(event.line) ? { line: event.line } : {}) };

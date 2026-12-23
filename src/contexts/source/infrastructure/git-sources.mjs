@@ -1,5 +1,4 @@
-import { execFile, spawn } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec, spawn } from '../../../shared/process/child.mjs';
 import { mkdir, lstat, readdir } from 'node:fs/promises';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
@@ -14,7 +13,6 @@ import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 /** Local files that are not in the version and never go into a session workspace: credentials and keys seeded from the folder or live-synced. */
 export const isSecretPath = relative => /(^|\/)(\.env(\..*)?|secrets\..*|\.npmrc|[^/]*\.(pem|p12|keystore|jks))$/.test(relative);
 
-const exec = promisify(execFile);
 export const gitEnv = { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', ...(process.env.SSH_AUTH_SOCK ? { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } : {}) };
 // The server cannot be reached from this network (company allow list, VPN off, no DNS, timeout): connecting fixes it, a login does not.
 const NETWORK_DOWN = /IP allow list|Could not resolve host|Temporary failure in name resolution|Failed to connect|Connection (?:refused|timed out|reset)|Network is unreachable|Operation timed out|Proxy CONNECT|SSL_ERROR_SYSCALL|Connection closed by/i;

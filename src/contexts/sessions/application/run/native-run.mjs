@@ -6,7 +6,7 @@ import { once } from '../../../../shared/domain/once.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { nativeBuildKey } from '../../../build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../../../build/infrastructure/artifacts/native-inputs.mjs';
-import { androidToolchain } from '../../../build/infrastructure/native-build.mjs';
+import { androidToolchain } from '../../../build/infrastructure/gradle-project.mjs';
 import { embedObserver } from '../../../build/infrastructure/native/branch-observer.mjs';
 import { hostKey, watchDeviceHost } from '../../../device-route/infrastructure/device-host.mjs';
 import { monitorApp } from '../../../devices/infrastructure/app-monitor.mjs';

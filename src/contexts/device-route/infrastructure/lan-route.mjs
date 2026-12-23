@@ -1,8 +1,6 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 
-const exec = promisify(execFile);
 const TUNNEL = /^(?:utun|ppp|ipsec|tun|tap|wg)\d*/;
 
 /** Interface name from `route -n get` (macOS) or `ip route get` (Linux) output. */

@@ -1,6 +1,5 @@
 // @ts-check
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import { access, readdir, realpath } from 'node:fs/promises';
 import os from 'node:os';
@@ -29,7 +28,6 @@ import { findSdkManager } from '../../toolchain/infrastructure/sdkmanager.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 import { diskVerdict, isPublicRegistryHost, registryFailure, registryWhat, whatOf } from '../../toolchain/domain/check-copy.mjs';
 
-const exec = promisify(execFile);
 const fix = { darwin: 'Abra Ajustes no Mobile Runner.', win32: 'Abra Ajustes no Mobile Runner.', linux: 'Abra Ajustes no Mobile Runner.' };
 const fixes = {
   git: { darwin: 'Use o botão desta linha: o Mac abre o instalador da Apple.', win32: 'Instale Git para Windows.', linux: 'Instale Git pelo gerenciador de pacotes.' },

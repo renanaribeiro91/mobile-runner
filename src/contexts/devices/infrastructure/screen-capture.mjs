@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { spawn } from '../../../shared/process/child.mjs';
+import { exec, spawn } from '../../../shared/process/child.mjs';
 import { androidTool } from '../../toolchain/infrastructure/android-sdk.mjs';
-import { deviceId, exec } from './device-command.mjs';
+import { deviceId } from './device-command.mjs';
 import { isPhysicalIos, xcrun } from './ios/devicectl.mjs';
 
 /** Current device screen as PNG bytes (the Simulator can also give JPEG, cheaper to encode); physical iPhones have no capture command. */

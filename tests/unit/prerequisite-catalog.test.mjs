@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { prerequisiteCatalog, prerequisiteFor, prerequisiteLink } from '../../src/contexts/prerequisites/application/prerequisite-catalog.mjs';
-import { npmFailureCode } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { npmFailureCode } from '../../src/contexts/source/infrastructure/dependency-installer.mjs';
 
 test('prerequisite catalog is schema-valid, unique and maps toolchains without guessing', async () => {
   const ajv = new Ajv({ strict: true, allowUnionTypes: true }); addFormats(ajv);

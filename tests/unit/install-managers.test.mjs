@@ -8,12 +8,14 @@ import { fixture } from '../helpers.mjs';
 import { resolveBinary } from '../../src/shared/process/resolve-binary.mjs';
 import { installCommand } from '../../src/contexts/toolchain/domain/install-command.mjs';
 import { angularCliPath } from '../../src/contexts/toolchain/infrastructure/angular-cli.mjs';
-import { nativeEnv } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { nativeEnv } from '../../src/contexts/build/infrastructure/native-env.mjs';
 import { installFor } from '../../src/contexts/sessions/application/plan/revision-facts.mjs';
 import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sources.mjs';
 import { inspectProjects, installSpec, packageLayoutProblem } from '../../src/contexts/projects/application/inspect-projects.mjs';
 import { parseProjectContract, projectInstallCommand } from '../../src/contexts/projects/application/project-contract.mjs';
-import { dependencyKey, ensureDependencies, npmFailureCode, runInstaller } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { dependencyKey } from '../../src/contexts/source/infrastructure/dependency-key.mjs';
+import { ensureDependencies } from '../../src/contexts/source/infrastructure/deps-cache.mjs';
+import { npmFailureCode, runInstaller } from '../../src/contexts/source/infrastructure/dependency-installer.mjs';
 
 test('o comando padrão de instalação vem do gerenciador, do Berry e do lockfile', () => {
   assert.deepEqual(installCommand({ manager: 'npm' }), ['npm', 'ci', '--ignore-scripts']);

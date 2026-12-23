@@ -1,8 +1,7 @@
 // @ts-check
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { lstat, mkdir, open, readdir, rename, rm, writeFile } from '../../../shared/files/raw-fs.mjs';
-import { execFile } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/child.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
 
 const MARK = '.files-shared';
@@ -17,7 +16,7 @@ const BATCH = 200;
 /** Copy-on-write copies of `sources` into `directory`: the copies share their blocks with the originals until one is written, so no write ever reaches the other. Node's own copy does not clone on macOS. */
 async function cloneInto(/** @type {string[]} */ sources, /** @type {string} */ directory) {
   const copy = await resolveBinary('cp');
-  for (let at = 0; at < sources.length; at += BATCH) await promisify(execFile)(copy, [.../** @type {string[]} */ (CLONE_FLAGS), ...sources.slice(at, at + BATCH), `${directory}${path.sep}`], { shell: false, timeout: 120000 });
+  for (let at = 0; at < sources.length; at += BATCH) await exec(copy, [.../** @type {string[]} */ (CLONE_FLAGS), ...sources.slice(at, at + BATCH), `${directory}${path.sep}`], { shell: false, timeout: 120000 });
 }
 
 /**
@@ -29,7 +28,7 @@ export async function canClone(directory) {
   const from = path.join(directory, `.mr-clone-probe-${process.pid}`), to = `${from}.copy`;
   try {
     await writeFile(from, 'probe', { mode: 0o600 });
-    await promisify(execFile)(await resolveBinary('cp'), [...CLONE_FLAGS, from, to], { shell: false, timeout: 15000 });
+    await exec(await resolveBinary('cp'), [...CLONE_FLAGS, from, to], { shell: false, timeout: 15000 });
     return true;
   } catch { return false; } finally { await Promise.all([rm(from, { force: true }), rm(to, { force: true })]).catch(() => {}); }
 }

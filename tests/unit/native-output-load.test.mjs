@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
-import { runStep } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { runStep } from '../../src/contexts/build/infrastructure/run-step.mjs';
 
 // A compiler prints tens of megabytes; with the team's variables hidden from every line, the core must still answer while it reads them.
 const LOOP_BUDGET_MS = 100;

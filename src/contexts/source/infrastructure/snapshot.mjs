@@ -4,10 +4,8 @@ import { createReadStream, constants } from 'node:fs';
 import { readdir, lstat, readlink, realpath, copyFile, mkdir, chmod, symlink, rm, unlink } from 'node:fs/promises';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
-import { execFile } from '../../../shared/process/child.mjs';
-import { promisify } from 'node:util';
+import { exec } from '../../../shared/process/child.mjs';
 
-const execFileAsync = promisify(execFile);
 import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 
@@ -130,7 +128,7 @@ export async function copySnapshot({ source, sessionRoot, name, excludes = [], q
         if (cloneTree) {
           // One clonefile-backed copy per safe subtree, not a subprocess per dependency file.
           // No symlinks or excluded descendants may enter this fast path.
-          try { await execFileAsync(await resolveBinary('cp'), ['-cR', '-P', origin, target], {
+          try { await exec(await resolveBinary('cp'), ['-cR', '-P', origin, target], {
             shell: false, cwd: sessionRoot, timeout: 240000,
             env: { PATH: process.env.PATH ?? '', HOME: sessionRoot }, signal }); }
           catch { requireCondition(false, 'SHADOW_WORKSPACE_INCOMPATIBLE', { path: entry.path }); }
@@ -161,7 +159,7 @@ export async function copySnapshot({ source, sessionRoot, name, excludes = [], q
         } else if (cow && process.platform === 'darwin') {
           // macOS Node fs.copyFile(COPYFILE_FICLONE_FORCE) returns ENOSYS even on APFS;
           // cp -c invokes clonefile(2) and fails rather than doing a physical fallback.
-          await execFileAsync(await resolveBinary('cp'), ['-c', origin, target], {
+          await exec(await resolveBinary('cp'), ['-c', origin, target], {
             shell: false, cwd: sessionRoot, timeout: 120000,
             env: { PATH: process.env.PATH ?? '', HOME: sessionRoot },
           });

@@ -1,10 +1,8 @@
 // @ts-check
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
-import { execFile } from '../../../../shared/process/child.mjs';
+import { exec as run } from '../../../../shared/process/child.mjs';
 
-const run = promisify(execFile);
 const MB = 1024 ** 2;
 const INTERPRETERS = new Set(['ruby', 'node', 'python', 'python3', 'sh', 'bash', 'zsh', 'java']);
 
@@ -21,7 +19,7 @@ async function groupCommands(groupId) {
 /** The program and its subcommand ("pod install", "xcodebuild"): never its other arguments, which may carry values. */
 export function programOf(command) {
   const words = command.trim().split(/\s+/);
-  let index = INTERPRETERS.has(path.basename(words[0] ?? '')) && words[1] && !words[1].startsWith('-') ? 1 : 0;
+  const index = INTERPRETERS.has(path.basename(words[0] ?? '')) && words[1] && !words[1].startsWith('-') ? 1 : 0;
   const program = path.basename(words[index] ?? '');
   const sub = words.slice(index + 1).find(word => !word.startsWith('-'));
   return sub && /^[a-z][\w:-]{0,30}$/i.test(sub) ? `${program} ${sub}` : program;

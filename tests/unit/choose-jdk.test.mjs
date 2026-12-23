@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { chooseJdk } from '../../src/contexts/build/infrastructure/native-build.mjs';
+import { chooseJdk } from '../../src/contexts/build/infrastructure/gradle-project.mjs';
 import { forgetJdkChoices } from '../../src/contexts/toolchain/infrastructure/jdk.mjs';
 import { javaBinary } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 
@@ -40,7 +40,8 @@ test('o JDK escolhido depende do Java que o projeto pede; um JDK de reserva é p
 });
 
 test('o digest e o build usam o mesmo SDK: ANDROID_HOME velho que não existe não separa os dois', async t => {
-  const { androidToolchain, nativeEnv } = await import('../../src/contexts/build/infrastructure/native-build.mjs');
+  const { androidToolchain } = await import('../../src/contexts/build/infrastructure/gradle-project.mjs');
+  const { nativeEnv } = await import('../../src/contexts/build/infrastructure/native-env.mjs');
   const root = await fixture(t), real = path.join(root, 'sdk');
   await mkdir(path.join(real, 'platforms/android-36'), { recursive: true });
   const jdk = path.join(root, 'jdk');
