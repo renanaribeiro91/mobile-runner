@@ -6,7 +6,7 @@ import { TabNotice, problemOf, type TabProblem } from './TabNotice';
 import { SessionNotice } from './SessionNotice';
 import { useBackoffPoll } from './use-backoff-poll';
 import { useSlow } from './use-slow';
-import { bytesText } from '../bytes';
+import { bytesText } from '../../../../src/shared/domain/bytes.mjs';
 
 type Metrics = { at: string; collected: boolean; canCollect?: boolean; loadSeconds?: number; firstPaintSeconds?: number; resources?: number; fps?: number; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
 const HISTORY = 30;

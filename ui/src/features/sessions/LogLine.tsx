@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { CircleX, Loader } from 'lucide-react';
-import { bytesText } from '../bytes';
+import { bytesText } from '../../../../src/shared/domain/bytes.mjs';
 import { LevelMark, OriginIcon } from '../icons';
 import { levelLabels, shortChannelLabels, stepLabels } from './log-labels.constants';
 import { httpParts, levels, occurrences, preview, seconds, statusTone, time, type Item, type Line, type LogEvent, type Step } from './log-model';

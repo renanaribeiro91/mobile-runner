@@ -279,7 +279,7 @@ test('session_request devolve a requisição completa e o binário só por tipo,
   assert.deepEqual(seen[0], { channel: 'session.request', payload: { sessionId: SESSION, id: '0a1b2c3d6-0' } });
   assert.match(text, /^POST https:\/\/api\.exemplo\.com\/login\?x=1\nStatus: 200\nDuração: 33 ms/);
   assert.match(text, /Authorization: Bearer ABC/);
-  assert.match(text, /image\/png · 2\.0 KB · arquivo: \/dados\/x\.response\.body/);
+  assert.match(text, /image\/png · 2 KB · arquivo: \/dados\/x\.response\.body/);
   const missing = await call('session_request', { session: SESSION, id: '0a1b2c3d9-0' }, { 'session.request': null });
   assert.equal(missing.error, true); assert.match(missing.text, /^REQUEST_NOT_FOUND/);
 });
@@ -360,7 +360,7 @@ test('session_logs leva os filtros de requisição e de período, mostra servido
   const filters = { method: 'POST', host: 'api', statusMin: 400, statusMax: 499, failed: false, since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', search: 'login', channel: ['http'], severity: 'warn' };
   const { seen, text } = await call('session_logs', { session: SESSION, ...filters, detail: true }, { 'logs.query': [request, logged] });
   assert.deepEqual(seen[0].payload, { sessionId: SESSION, channels: ['http'], minSeverity: 'warn', search: 'login', since: '0a1b2c3d4-0', until: '0a1b2c3d9-0', method: 'POST', host: 'api', statusMin: 400, statusMax: 499, failed: false, limit: 50 });
-  assert.equal(text.split('\n')[0], '0a1b2c3d8-0 10:00:08 http warn POST 401 /v1/login · 31 ms · api.exemplo.com · 2.0 KB');
+  assert.equal(text.split('\n')[0], '0a1b2c3d8-0 10:00:08 http warn POST 401 /v1/login · 31 ms · api.exemplo.com · 2 KB');
   assert.match(text, /\n {4}objeto 1: \{"a":1,"self":"\[Circular\]","list":\["undefined"\]\}\n/);
   const plain = await call('session_logs', { session: SESSION }, { 'logs.query': [logged] });
   assert.doesNotMatch(plain.text, /objeto 1:/);

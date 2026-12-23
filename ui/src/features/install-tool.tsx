@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { ConfirmDialog } from './confirm';
-import { bytesText } from './bytes';
+import { bytesText } from '../../../src/shared/domain/bytes.mjs';
 
 export type ToolInstall = { status: string; step?: string; percent?: number; receivedBytes?: number; totalBytes?: number; message?: string; stage?: string };
 export type InstallTarget = { id: 'node' | 'jdk' | 'android-sdk' | 'android-cmdline-tools' | 'android-emulator' | 'cocoapods' | 'ios-simulator-runtime' | 'git'; label: string; payload: object; needsLicense?: boolean; before?: InstallTarget };

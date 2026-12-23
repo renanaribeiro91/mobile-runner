@@ -1,6 +1,7 @@
 // @ts-check
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { bytesText } from '../../../../shared/domain/bytes.mjs';
 import { exec as run } from '../../../../shared/process/child.mjs';
 
 const MB = 1024 ** 2;
@@ -54,8 +55,6 @@ function totalOf(url, ask = headSize) {
   return totals.get(url);
 }
 
-const sizeText = bytes => `${(bytes / MB).toLocaleString('pt-BR', { maximumFractionDigits: bytes < 10 * MB ? 1 : 0 })} MB`;
-
 /**
  * What a step that has been quiet is doing, in the person's words: a download with how much of it arrived (and the
  * percentage when the server tells the size), else the program running. '' when nothing can be read.
@@ -66,7 +65,7 @@ export async function stepActivity(groupId, { list = groupCommands, ask = headSi
     const download = downloadOf(command);
     if (!download) continue;
     const [arrived, total] = await Promise.all([download.output ? size(download.output).catch(() => null) : null, totalOf(download.url, ask)]);
-    const amount = arrived === null ? '' : total ? ` (${sizeText(arrived)} de ${sizeText(total)}, ${Math.min(99, Math.floor((arrived / total) * 100))}%)` : ` (${sizeText(arrived)} até agora)`;
+    const amount = arrived === null ? '' : total ? ` (${bytesText(arrived)} de ${bytesText(total)}, ${Math.min(99, Math.floor((arrived / total) * 100))}%)` : ` (${bytesText(arrived)} até agora)`;
     return `baixando ${download.file} de ${download.host}${amount}`;
   }
   const last = commands.at(-1);

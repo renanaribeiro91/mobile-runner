@@ -6,7 +6,7 @@ import { Disclosure } from './disclosure';
 import { explain } from '../runner-error';
 import { hostIsMac } from './platform-labels';
 import { CLEANUP_ITEMS, type CleanupItem } from '../../../src/shared/domain/disk-groups.mjs';
-import { bytesText } from './bytes';
+import { bytesText } from '../../../src/shared/domain/bytes.mjs';
 
 type Entry = { bytes: number; freed: number; blocked?: string };
 type Measure = Entry | { failure: string };

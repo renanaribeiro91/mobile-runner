@@ -58,7 +58,7 @@ test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de
   assert.match(failed.text, /^\S+ \d\d:\d\d:\d\d http warn POST 401 \/v1\/login\?x=1 · 12 ms · api\.exemplo\.com\n/);
   assert.equal(failed.text.split('\n').length, 2);
   const sized = await tool('session_logs', { session: id, channel: ['http'], method: 'GET', limit: 5 });
-  assert.match(sized.text, /GET 200 \/v1\/itens · 30 ms · api\.exemplo\.com · 4\.0 KB/);
+  assert.match(sized.text, /GET 200 \/v1\/itens · 30 ms · api\.exemplo\.com · 4 KB/);
   assert.match(sized.text, /GET 200 \/logo\.png · 5 ms · cdn\.exemplo\.com/);
   const marked = await tool('session_logs', { session: id, search: 'abriu', limit: 1 });
   assert.match(marked.text, /runner info O app abriu localhost:4200\/home/);

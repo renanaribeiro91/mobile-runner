@@ -1,7 +1,8 @@
 // @ts-check
+import { bytesText } from '../../../shared/domain/bytes.mjs';
 import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/disk-groups.mjs';
 import { ToolError } from '../tool-error.mjs';
-import { CONFIRM, compact, hints, sizeText, string, text } from '../tool-kit.mjs';
+import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
 
 const cleanupItems = process.platform === 'darwin' ? [...CLEANUP_ITEMS, OLD_ITEM] : [...CLEANUP_ITEMS.filter(item => item.id !== 'iphone'), OLD_ITEM];
 const itemsField = { type: 'array', items: { enum: cleanupItems.map(item => item.id) }, description: `O que limpar: ${cleanupItems.map(item => `${item.id} (${item.name})`).join('; ')}. Sem itens, vale tudo no estimate e é preciso escolher no cache_prune.` };
@@ -11,7 +12,7 @@ const groupsOf = (/** @type {typeof cleanupItems} */ items) => [...new Set(items
 /** @param {typeof cleanupItems} items @param {any} result */
 function estimateText(items, result) {
   const sum = (/** @type {typeof cleanupItems[number]} */ item, /** @type {string} */ field) => item.groups.reduce((total, group) => total + (result.groups?.[group]?.[field] ?? 0), 0);
-  const lines = items.filter(item => sum(item, 'bytes') > 0).map(item => `- ${item.name}: ${sizeText(sum(item, 'bytes'))}${sum(item, 'freed') ? `, libera ${sizeText(sum(item, 'freed'))}` : ', em uso agora'}. ${item.effect}`);
+  const lines = items.filter(item => sum(item, 'bytes') > 0).map(item => `- ${item.name}: ${bytesText(sum(item, 'bytes'))}${sum(item, 'freed') ? `, libera ${bytesText(sum(item, 'freed'))}` : ', em uso agora'}. ${item.effect}`);
   return [lines.length ? 'O que o Runner ocupa:' : 'O Runner não ocupa nada que dê para liberar.', ...lines, result.blockedBy?.length ? `Sessões em andamento seguram parte disso: ${result.blockedBy.length}.` : '', result.installing ? 'Há uma instalação em andamento.' : ''].filter(Boolean).join('\n');
 }
 
@@ -41,7 +42,7 @@ export const machineTools = [
     choices: { items: cleanupItems }, inputSchema: { type: 'object', properties: { items: { ...itemsField, minItems: 1, description: itemsField.description.replace(' Sem itens, vale tudo no estimate e é preciso escolher no cache_prune.', ' É preciso escolher: sem itens, a resposta pergunta quais.') }, confirm: string(CONFIRM) }, required: ['items'], additionalProperties: false },
     async run(args, call) {
       const result = await call('cache.prune', { groups: groupsOf(itemsToClear(args.items)), ...(args.confirm ? { confirm: args.confirm } : {}) });
-      return text([`${sizeText(result.bytesFreed)} liberados.`, ...(result.failed ?? []).map((/** @type {any} */ item) => `${item.name} continua ocupando espaço (${item.code}).`), ...(result.kept?.length ? [`Ficaram ${result.kept.length} cópia(s) com alterações ou em uso por uma sessão.`] : [])].join('\n'));
+      return text([`${bytesText(result.bytesFreed)} liberados.`, ...(result.failed ?? []).map((/** @type {any} */ item) => `${item.name} continua ocupando espaço (${item.code}).`), ...(result.kept?.length ? [`Ficaram ${result.kept.length} cópia(s) com alterações ou em uso por uma sessão.`] : [])].join('\n'));
     } },
   { name: 'port_free', annotations: hints('Liberar porta', false, true, true), description: 'Libera uma porta ocupada encerrando o programa que a usa (o nome dele aparece para a pessoa). Se a porta é de uma sessão do Runner, devolve o id dela: pare com session_stop. Porta já livre responde isso. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.',
     inputSchema: { type: 'object', properties: { port: { type: 'integer', minimum: 1, maximum: 65535, description: 'Número da porta, ex.: 4200.' }, confirm: string(CONFIRM) }, required: ['port'], additionalProperties: false },

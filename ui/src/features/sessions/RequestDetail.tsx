@@ -8,7 +8,7 @@ import { Field } from './LogFlyout';
 import { JsonTree, parseJsonNode } from './ValueTree';
 import { statusLabel, statusTone } from './log-model';
 import { FORMAT_LIMIT, FORMAT_MAX, base64Info, formattedText, queryOf, shapeOf, pairs, type Shape } from './format';
-import { bytesText } from '../bytes';
+import { bytesText } from '../../../../src/shared/domain/bytes.mjs';
 
 type Body = { kind: 'empty' | 'unavailable' | 'json' | 'text' | 'binary'; announced?: number; size: number; contentType?: string; text?: string };
 export type Detail = { method: string; url: string; status?: number; durationMs?: number; failed?: boolean; errorText?: string; bodiesNotStored?: string;

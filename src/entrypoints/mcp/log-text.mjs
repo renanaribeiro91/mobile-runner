@@ -1,5 +1,6 @@
 // @ts-check
-import { compact, sizeText, string } from './tool-kit.mjs';
+import { bytesText } from '../../shared/domain/bytes.mjs';
+import { compact, string } from './tool-kit.mjs';
 
 /** The place in the code the person wrote when the app serves a source map for the file; otherwise the position in the served file. @param {any} frame */
 const frameAt = frame => frame.source ? `${frame.source.file}:${frame.source.line}:${frame.source.column}` : `${frame.url}:${frame.line}:${frame.column}`;
@@ -14,7 +15,7 @@ const originLines = (detail, whole = true) => (detail?.stack?.length ? (whole ? 
 /** A value the page logged, as plain JSON: the collector's tagged nodes become objects, arrays and text for what has no JSON form. @param {any} node @returns {any} */
 const plainValue = node => node === null || typeof node !== 'object' ? node : '$' in node ? node.$ : '$a' in node ? node.p.map(plainValue) : Object.fromEntries(node.p.map((/** @type {[string, any]} */ [key, value]) => [key, plainValue(value)]));
 /** @param {any} detail */
-const requestMark = detail => detail?.host ? ` · ${detail.host}${detail.size ? ` · ${sizeText(detail.size)}` : ''}` : '';
+const requestMark = detail => detail?.host ? ` · ${detail.host}${detail.size ? ` · ${bytesText(detail.size)}` : ''}` : '';
 /** With `full`, the objects the page logged come whole under the line. @param {any} event @param {boolean} [full] */
 /** A string that holds JSON is the JSON itself. @param {any} value */
 const withJsonParsed = value => typeof value === 'string' ? (/^\s*[{[]/.test(value) ? (() => { try { return JSON.parse(value); } catch { return value; } })() : value)
@@ -33,7 +34,7 @@ export const logLine = (event, full = false) => `${event.id} ${new Date(event.ts
 /** @param {Record<string, string>} headers */
 const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';
 /** @param {any} body */
-const bodyText = body => body.kind === 'empty' ? '(vazio)' : body.kind === 'unavailable' ? `(conteúdo não disponível: o aparelho informou ${sizeText(body.announced ?? 0)} e não entregou o conteúdo)` : body.kind === 'binary' ? `${body.contentType ?? 'binário'} · ${sizeText(body.size)} · arquivo: ${body.path}` : body.text;
+const bodyText = body => body.kind === 'empty' ? '(vazio)' : body.kind === 'unavailable' ? `(conteúdo não disponível: o aparelho informou ${bytesText(body.announced ?? 0)} e não entregou o conteúdo)` : body.kind === 'binary' ? `${body.contentType ?? 'binário'} · ${bytesText(body.size)} · arquivo: ${body.path}` : body.text;
 /** @param {any} detail */
 export const requestText = detail => [`${detail.method} ${detail.url}`, detail.failed ? `Falhou${detail.errorText ? `: ${detail.errorText}` : ''}` : `Status: ${detail.status ?? 'sem resposta'}`,
   detail.durationMs === undefined ? '' : `Duração: ${Math.round(detail.durationMs)} ms`,

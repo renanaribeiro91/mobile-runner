@@ -235,7 +235,7 @@ test('say em cada ferramenta: a frase preenche o que falta e a resposta diz o qu
   const fake = runner({ sessions: [live(LOJA, 'loja-app')] });
   const estimate = await use('cache_estimate', { say: 'quanto ocupam as dependências e o node' }, fake);
   assert.deepEqual(fake.channelCalls('cache.estimate')[0].groups.sort(), ['dependencies', 'gitCache', 'installerCaches', 'nodeRuntimes']);
-  assert.match(estimate.text, /Entendi da frase: items \["dependencies","node"\]\.[\s\S]*Dependências dos projetos: 3\.0 GB, libera 2\.0 GB/);
+  assert.match(estimate.text, /Entendi da frase: items \["dependencies","node"\]\.[\s\S]*Dependências dos projetos: 3 GB, libera 2 GB/);
   const port = await use('port_free', { say: 'libera a porta 4200' }, fake);
   assert.deepEqual(fake.channelCalls('process.stopPortOwner')[0], { port: 4200 });
   assert.match(port.text, /CONFIRMATION_REQUIRED/);
