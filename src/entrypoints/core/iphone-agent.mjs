@@ -27,8 +27,12 @@ export function createIphoneAgent(core) {
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
       // The CoreDevice tunnel comes first: it reaches the phone with or without a VPN and without Local Network permission; it is read again when a connection fails (a network change renews it).
       let tunnel = hardware.tunnel;
-      let renewing;
-      const renewTunnel = () => { renewing ??= physicalHardware(device).then(found => { tunnel = found.tunnel; }, () => {}).finally(() => { renewing = undefined; }); };
+      let renewing = false;
+      const renewTunnel = () => {
+        if (renewing) return;
+        renewing = true;
+        void physicalHardware(device).then(found => { tunnel = found.tunnel; }, () => {}).finally(() => { renewing = false; });
+      };
       return { hardwareUdid: hardware.udid, arch: hardware.arch, team, bundleId: `dev.mobilerunner.wda.${team.toLowerCase()}`,
         forward: (port, announced = () => []) => createPortForward({ open: () => stream(port, announced) }), stream };
       function stream(port, announced = () => []) {

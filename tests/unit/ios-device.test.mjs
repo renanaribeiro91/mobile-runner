@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OPS, createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
+import { OPS } from '../../src/contexts/devices/application/device-control.constants.mjs';
+import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
 import { createIosDevice } from '../../src/contexts/devices/infrastructure/ios/ios-device.mjs';
 
 const WDA_OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'screenshot'];

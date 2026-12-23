@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { OPS } from '../../contexts/devices/application/device-control.mjs';
+import { OPS } from '../../contexts/devices/application/device-control.constants.mjs';
 import { adbRunner } from '../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { sendInput } from '../../contexts/devices/infrastructure/android/adb-input.mjs';
 import { createAndroidInput } from '../../contexts/devices/infrastructure/android/android-input.mjs';

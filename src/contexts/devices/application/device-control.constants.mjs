@@ -1,4 +1,7 @@
 // @ts-check
+/** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
+export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
+export const CHANGING = new Set(OPS.filter(op => !['observe', 'screenshot'].includes(op)));
 // Typed text often lives where the tree cannot read it (closed shadow roots, secure fields): an unchanged tree does not prove nothing happened.
 export const TEXT_OPS = new Set(['type', 'clear']);
 export const SESSION_SOURCES = { web: 'web', native: 'native', ocr: 'native' };
