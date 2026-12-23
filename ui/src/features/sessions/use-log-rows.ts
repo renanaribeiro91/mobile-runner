@@ -11,6 +11,7 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
   const [rows, setRows] = useState<LogEvent[]>([]);
   const [newCount, setNewCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [complete, setComplete] = useState(Boolean(entries));
   const { stalled, failed, succeeded, showNotice } = usePollHealth();
   const latest = useRef<LogEvent[] | null>(null);
   const loadedFor = useRef('');
@@ -47,6 +48,8 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
           setRows(logs);
           if (added && reading.current()) setNewCount(count => count + added);
         }
+        // One task later than the rows, so the list goes to the newest of them before the pointer can hold it.
+        setTimeout(() => { if (active) setComplete(true); });
         succeeded();
         answered = true;
       } catch {
@@ -59,7 +62,7 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
       return answered;
     }
     // Coming back to the tab keeps what was read: only another session starts over.
-    if (loadedFor.current !== sessionId) { latest.current = null; loadedFor.current = sessionId; }
+    if (loadedFor.current !== sessionId) { latest.current = null; loadedFor.current = sessionId; setComplete(false); }
     succeeded();
     if (ended) void load();
     const stopWatching = ended ? undefined : watchLogs(sessionId, load);
@@ -71,5 +74,5 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
     setNewCount(0);
     if (latest.current) { latest.current = trimmed(latest.current); setRows(latest.current); }
   }, []);
-  return { rows, newCount, loading, stalled, showNotice, clearNew, showLatest };
+  return { rows, newCount, loading, complete, stalled, showNotice, clearNew, showLatest };
 }

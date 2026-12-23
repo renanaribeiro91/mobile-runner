@@ -31,7 +31,7 @@ export function SessionLogs({ sessionId, label, active, visible = true, state, e
   const scrollHintId = useId();
   const reading = useRef(() => false);
   // A session that ended gets one last read (what it wrote while stopping) and no more polling.
-  const { rows, newCount, loading, stalled, showNotice, clearNew, showLatest } = useLogRows({ sessionId, active, visible, ended: terminalStates.has(state ?? ''), entries, reading });
+  const { rows, newCount, loading, complete, stalled, showNotice, clearNew, showLatest } = useLogRows({ sessionId, active, visible, ended: terminalStates.has(state ?? ''), entries, reading });
   const events = useMemo(() => rows.filter(log => !isTiming(log)), [rows]);
   const filters = useLogFilters({ events, sessionId, errorsRequest, onErrorsShown });
   const { needle, passes, openAll } = filters;
@@ -45,7 +45,7 @@ export function SessionLogs({ sessionId, label, active, visible = true, state, e
   const net = sort.key === 'duration' || (filters.counts.origins.http > 0 && (!filters.originSel.size || filters.originSel.has('http')));
   const sorted = !byArrival(sort);
   const items = useMemo(() => sorted ? sortedItems(lines.filter(line => passes(line.members[0])), sort) : buildItems(lines, steps, passes, openAll, opened), [sorted, sort, lines, steps, passes, openAll, opened]);
-  const scroll = useLogScroll({ items, visible, sorted, sort, reading, clearNew, showLatest });
+  const scroll = useLogScroll({ items, visible, complete, sorted, sort, reading, clearNew, showLatest });
   const { notice, setNotice, saved, saving, exportLogs } = useLogExport({ sessionId, fileName, title: label || fileName, about, rows, events, entries, filter: filters.filter });
 
   const open = useCallback((key: string, value: boolean) => setOpened(current => new Map(current).set(key, value)), []);

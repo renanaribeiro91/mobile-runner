@@ -9,3 +9,4 @@
 - Celular bloqueado vira aviso: desbloqueie e o Runner continua sozinho, sem erro e sem começar de novo
 - Live Reload no iPhone usa a rede local e não abre mais o automatizador sem necessidade
 - Aviso de atualização não quebra mais ao abrir as novidades
+- Os logs abrem sempre na última linha, mesmo com o mouse parado sobre a lista

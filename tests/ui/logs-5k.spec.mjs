@@ -110,3 +110,21 @@ test(`logs com ${TOTAL} eventos: 1ª linha em menos de 300 ms, rolagem sem taref
     expect(since, 'os polls seguintes pedem só o que veio depois da última linha').toBeGreaterThan(2);
   } finally { await app.close(); await server.close(); }
 });
+
+test('sessão aberta com o mouse parado onde a lista aparece: os logs abrem na última linha, e a lista só espera a mão depois disso', async () => {
+  const { app, page, server } = await open();
+  try {
+    const sessions = page.getByRole('button', { name: 'Sessões', exact: true });
+    await sessions.waitFor();
+    await page.mouse.move(700, 600);
+    await sessions.evaluate(node => node.click());
+    const view = page.getByTestId('log-view');
+    await expect(view.getByText('linha 4999 ')).toBeVisible();
+    expect(await view.evaluate(node => node.matches(':hover'))).toBe(true);
+    await page.mouse.move(705, 610);
+    const top = await view.evaluate(node => node.scrollTop);
+    await page.evaluate(() => { window.__append(30); window.__notice(); });
+    await page.waitForTimeout(800);
+    expect(await view.evaluate(node => node.scrollTop)).toBe(top);
+  } finally { await app.close(); await server.close(); }
+});

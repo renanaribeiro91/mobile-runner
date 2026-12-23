@@ -12,10 +12,10 @@ const END_SLACK = 40;
 /** A scroll this soon after a wheel, a key or a press was made by hand. */
 const HAND_MS = 400;
 
-type Options = { items: Item[]; visible: boolean; sorted: boolean; sort: Sort; reading: RefObject<() => boolean>; clearNew: () => void; showLatest: () => void };
+type Options = { items: Item[]; visible: boolean; /** Whether the first read brought the whole window. */ complete: boolean; sorted: boolean; sort: Sort; reading: RefObject<() => boolean>; clearNew: () => void; showLatest: () => void };
 
 /** Like a terminal: the list stays on the newest line until the person scrolls up to read, and never moves under their hand. */
-export function useLogScroll({ items, visible, sorted, sort, reading, clearNew, showLatest }: Options) {
+export function useLogScroll({ items, visible, complete, sorted, sort, reading, clearNew, showLatest }: Options) {
   const [follow, setFollow] = useState(true);
   const parent = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLDivElement>(null);
@@ -23,10 +23,13 @@ export function useLogScroll({ items, visible, sorted, sort, reading, clearNew, 
   const followRef = useRef(true);
   // What the person is doing to the list decides whether it may change under their hand: lines that arrive meanwhile wait (and are counted) instead of moving the list.
   const touching = useRef({ pointer: false });
+  const whole = useRef(complete);
+  whole.current = complete;
   const virtualizer = useVirtualizer({ count: items.length, getScrollElement: () => parent.current, estimateSize: () => ROW_HEIGHT, overscan: 12, getItemKey: index => items[index].key });
   const totalSize = virtualizer.getTotalSize();
   // Reading: the pointer on the list, a text selection in it, or the list scrolled up. Then nothing scrolls by itself and nothing leaves the top.
-  const holding = () => touching.current.pointer || selectionInside(parent.current);
+  // Only a pointer that moves over the list is a hand (the click that opened the session leaves it there, still), and it holds nothing until the first lines are all in.
+  const holding = () => (whole.current && touching.current.pointer) || selectionInside(parent.current);
   reading.current = () => holding() || !followRef.current;
   // Re-run when measured heights change the total: the first jump uses estimated row sizes.
   useEffect(() => { followRef.current = follow; if (follow) clearNew(); }, [follow, clearNew]);
@@ -71,7 +74,7 @@ export function useLogScroll({ items, visible, sorted, sort, reading, clearNew, 
       onScroll: scrolled, onPointerDown: byHand,
       onWheel: (event: WheelEvent) => { if (event.deltaY < 0) byHand(); },
       onKeyDown: (event: KeyboardEvent) => { if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) byHand(); },
-      onPointerEnter: () => { touching.current.pointer = true; },
+      onPointerMove: () => { touching.current.pointer = true; },
       onPointerLeave: () => { touching.current.pointer = false; release(); },
     },
   };
