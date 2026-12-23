@@ -20,11 +20,11 @@ import { SideMenu } from './SideMenu';
 
 // Loaded on first use: the guides (with their Markdown renderer) and custom flows are not needed to start a session.
 const HelpCenter = lazy(() => import('./features/help/HelpCenter').then(module => ({ default: module.HelpCenter })));
-const Environments = lazy(() => import('./environments').then(module => ({ default: module.Environments })));
+const Projects = lazy(() => import('./features/projects/Projects').then(module => ({ default: module.Projects })));
 const Mirror = lazy(() => import('./features/mirror/Mirror').then(module => ({ default: module.Mirror })));
 const Agents = lazy(() => import('./features/agents/Agents').then(module => ({ default: module.Agents })));
 // Warm the chunks once the first screen is idle, so opening them later does not wait on disk.
-const warm = () => { void import('./environments'); prefetchSessions(); void import('./features/mirror/Mirror'); void import('./features/agents/Agents'); void import('./features/help/HelpCenter'); };
+const warm = () => { void import('./features/projects/Projects'); prefetchSessions(); void import('./features/mirror/Mirror'); void import('./features/agents/Agents'); void import('./features/help/HelpCenter'); };
 if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
 const loading = <Skeleton label="Carregando…" />;
 /** Another screen asked for one item: the number tells a new request for the same one from the old. */
@@ -74,7 +74,7 @@ export function App() {
       </div>
       <div className="page" hidden={page !== 'repos'}>
         <PageTitle page="repos" /><p className="page-description">Adicione projetos e edite o arquivo de configuração de cada um.</p>
-        {opened.has('repos') && <ScreenBoundary><Suspense fallback={loading}><Environments focus={focus} installer={installer} onNewSession={id => { setChoose(asked(id)); setPage('new'); }} onOpenSettings={() => setPage('doctor')} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}
+        {opened.has('repos') && <ScreenBoundary><Suspense fallback={loading}><Projects focus={focus} installer={installer} onNewSession={id => { setChoose(asked(id)); setPage('new'); }} onOpenSettings={() => setPage('doctor')} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}
       </div>
       <div className="page" hidden={page !== 'new'}>
         <PageTitle page="new" /><p className="page-description">Escolha o projeto e onde rodar.</p>
