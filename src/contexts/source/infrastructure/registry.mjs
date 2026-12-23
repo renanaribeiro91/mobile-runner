@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, open, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { spawn } from '../../../shared/process/child.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -148,6 +148,56 @@ async function runNpmPing(node, directory, childEnv, timeoutMs, signal) {
   });
 }
 
+/** Refuses what could write outside the disposable folder or put a value in the wrong place. */
+function checkPing({ registryUrl, node, timeoutMs, root, signal }) {
+  // No credentials in argv or the public result; reject npmrc line injection.
+  requireCondition(typeof registryUrl === 'string' && registryUrl.length > 0 &&
+    registryUrl.trim() === registryUrl && !/[\r\n\0]/.test(registryUrl), 'CONFIG_INVALID');
+  requireCondition(typeof node?.nodePath === 'string' && path.isAbsolute(node.nodePath) &&
+    typeof node.npmCliPath === 'string' && path.isAbsolute(node.npmCliPath), 'NODE_RUNTIME_MISSING');
+  requireCondition(Number.isSafeInteger(timeoutMs) && timeoutMs >= 100 && timeoutMs <= 60000, 'CONFIG_INVALID');
+  requireCondition(path.isAbsolute(root) && (path.resolve(root) === path.resolve(dataDir) ||
+    inside(path.resolve(dataDir), path.resolve(root))), 'RUNNER_OWNERSHIP_REQUIRED');
+  if (signal?.aborted) throw new RunnerError('PREFLIGHT_CANCELLED');
+
+}
+
+/** The .npmrc of one ping: the server, the person's own network choices and the token, each on its own checked line. */
+function pingConfig(registry, npmrc, token) {
+  const registryToken = token ?? npmrc[tokenKeyFor(registry)];
+  const lines = [`registry=${registry}`];
+  for (const key of PING_CONFIG_KEYS) {
+    if (Object.hasOwn(npmrc, key)) lines.push(configLine(key, npmrc[key]));
+  }
+  if (registryToken !== undefined) {
+    requireCondition(typeof registryToken === 'string' && registryToken.length > 0, 'CONFIG_INVALID');
+    lines.push(configLine(tokenKeyFor(registry), registryToken));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/** Everything npm writes stays in `directory`. */
+function pingEnv({ directory, configPath, globalConfigPath, node, env, tlsEnv, timeoutMs }) {
+  const childEnv = {
+    HOME: directory, USERPROFILE: directory, TMPDIR: directory, TEMP: directory, TMP: directory,
+    npm_config_userconfig: configPath,
+    npm_config_globalconfig: globalConfigPath,
+    npm_config_cache: path.join(directory, 'cache'),
+    npm_config_logs_max: '0', npm_config_loglevel: 'error',
+    npm_config_update_notifier: 'false', npm_config_fetch_retries: '0',
+    npm_config_fetch_timeout: String(timeoutMs),
+  };
+  for (const key of PING_ENV_KEYS) {
+    if (typeof env[key] === 'string') childEnv[key] = env[key];
+  }
+  childEnv.PATH = [path.dirname(node.nodePath), childEnv.PATH ?? ''].join(path.delimiter);
+  if (env.npm_config_strict_ssl !== undefined) {
+    childEnv.npm_config_strict_ssl = configLine('strict-ssl', env.npm_config_strict_ssl).split('=')[1];
+  }
+  Object.assign(childEnv, tlsEnv);
+  return childEnv;
+}
+
 /**
  * Checks registry reachability with the resolved Node/npm runtime. A successful
  * npm ping does not prove that the registry required authentication.
@@ -160,26 +210,9 @@ export async function pingRegistry({ registryUrl, node, token, npmrc = {}, env =
   root = dataDir, timeoutMs = 5000, signal, chainError = null,
   allowRegistryTlsRelaxation = false,
 } = {}) {
-  // No credentials in argv or the public result; reject npmrc line injection.
-  requireCondition(typeof registryUrl === 'string' && registryUrl.length > 0 &&
-    registryUrl.trim() === registryUrl && !/[\r\n\0]/.test(registryUrl), 'CONFIG_INVALID');
+  checkPing({ registryUrl, node, timeoutMs, root, signal });
   const registry = resolveRegistryUrl({ npmrc: { registry: registryUrl }, env: {} });
-  requireCondition(typeof node?.nodePath === 'string' && path.isAbsolute(node.nodePath) &&
-    typeof node.npmCliPath === 'string' && path.isAbsolute(node.npmCliPath), 'NODE_RUNTIME_MISSING');
-  requireCondition(Number.isSafeInteger(timeoutMs) && timeoutMs >= 100 && timeoutMs <= 60000, 'CONFIG_INVALID');
-  requireCondition(path.isAbsolute(root) && (path.resolve(root) === path.resolve(dataDir) ||
-    inside(path.resolve(dataDir), path.resolve(root))), 'RUNNER_OWNERSHIP_REQUIRED');
-  if (signal?.aborted) throw new RunnerError('PREFLIGHT_CANCELLED');
-
-  const registryToken = token ?? npmrc[tokenKeyFor(registry)];
-  const lines = [`registry=${registry}`];
-  for (const key of PING_CONFIG_KEYS) {
-    if (Object.hasOwn(npmrc, key)) lines.push(configLine(key, npmrc[key]));
-  }
-  if (registryToken !== undefined) {
-    requireCondition(typeof registryToken === 'string' && registryToken.length > 0, 'CONFIG_INVALID');
-    lines.push(configLine(tokenKeyFor(registry), registryToken));
-  }
+  const config = pingConfig(registry, npmrc, token);
   const tls = registryTlsEnv({ registryUrl: registry, npmrc, env, chainError,
     allowRelaxation: allowRegistryTlsRelaxation });
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -187,29 +220,10 @@ export async function pingRegistry({ registryUrl, node, token, npmrc = {}, env =
   await mkdir(parent, { recursive: true, mode: 0o700 });
   const directory = await mkdtemp(path.join(parent, 'ping-'));
   try {
-    const configPath = path.join(directory, '.npmrc');
-    const config = await open(configPath, 'wx', 0o600);
-    try { await config.writeFile(`${lines.join('\n')}\n`); }
-    finally { await config.close(); }
-    const globalConfig = await open(path.join(directory, 'global.npmrc'), 'wx', 0o600);
-    await globalConfig.close();
-    const childEnv = {
-      HOME: directory, USERPROFILE: directory, TMPDIR: directory, TEMP: directory, TMP: directory,
-      npm_config_userconfig: configPath,
-      npm_config_globalconfig: path.join(directory, 'global.npmrc'),
-      npm_config_cache: path.join(directory, 'cache'),
-      npm_config_logs_max: '0', npm_config_loglevel: 'error',
-      npm_config_update_notifier: 'false', npm_config_fetch_retries: '0',
-      npm_config_fetch_timeout: String(timeoutMs),
-    };
-    for (const key of PING_ENV_KEYS) {
-      if (typeof env[key] === 'string') childEnv[key] = env[key];
-    }
-    childEnv.PATH = [path.dirname(node.nodePath), childEnv.PATH ?? ''].join(path.delimiter);
-    if (env.npm_config_strict_ssl !== undefined) {
-      childEnv.npm_config_strict_ssl = configLine('strict-ssl', env.npm_config_strict_ssl).split('=')[1];
-    }
-    Object.assign(childEnv, tls.env);
+    const configPath = path.join(directory, '.npmrc'), globalConfigPath = path.join(directory, 'global.npmrc');
+    await writeFile(configPath, config, { flag: 'wx', mode: 0o600 });
+    await writeFile(globalConfigPath, '', { flag: 'wx', mode: 0o600 });
+    const childEnv = pingEnv({ directory, configPath, globalConfigPath, node, env, tlsEnv: tls.env, timeoutMs });
     const result = await runNpmPing(node, directory, childEnv, timeoutMs, signal);
     return { ...result, ...(tls.warning ? { tlsWarning: tls.warning } : {}) };
   } finally {
