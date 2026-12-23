@@ -5,7 +5,7 @@ import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { reportFacts, sessionReport } from '../domain/session-report.mjs';
-import { isPhysicalIos } from '../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
 

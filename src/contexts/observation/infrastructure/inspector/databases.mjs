@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { adbRunner, coreDeviceId, devicectl, isPhysicalIos, simctlRunner } from '../../../devices/infrastructure/devices.mjs';
+import { adbRunner } from '../../../devices/infrastructure/android/adb-devices.mjs';
+import { coreDeviceId, devicectl, isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
+import { simctlRunner } from '../../../devices/infrastructure/ios/simulator.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
 

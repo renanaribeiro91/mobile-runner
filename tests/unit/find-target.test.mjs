@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findTarget } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { findTarget } from '../../src/contexts/devices/infrastructure/device-targets.mjs';
 
 const targets = [
   { id: 'emulator-5554', name: 'emulator-5554', state: 'ATTACHED' },

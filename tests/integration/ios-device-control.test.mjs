@@ -9,7 +9,8 @@ import { chooseTeam, signingTeams } from '../../src/contexts/devices/infrastruct
 import { createPortForward } from '../../src/contexts/devices/infrastructure/ios/usbmux-forward.mjs';
 import { openDevicePort } from '../../src/contexts/devices/infrastructure/ios/ios-device-socket.mjs';
 import { createDeviceControl } from '../../src/contexts/devices/application/device-control.mjs';
-import { coreDeviceId, devicectl, physicalHardware, stillRunning, terminateApp } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { coreDeviceId, devicectl, physicalHardware } from '../../src/contexts/devices/infrastructure/ios/devicectl.mjs';
+import { stillRunning, terminateApp } from '../../src/contexts/devices/infrastructure/app-launch.mjs';
 
 const SAFARI = 'com.apple.mobilesafari';
 const until = async (check, ms = 20000) => { const end = Date.now() + ms; for (;;) { const value = await check(); if (value) return value; if (Date.now() > end) return value; await new Promise(resolve => setTimeout(resolve, 500)); } };

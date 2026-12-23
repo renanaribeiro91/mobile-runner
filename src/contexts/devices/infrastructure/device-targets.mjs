@@ -1,0 +1,69 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { androidSdks, androidTool, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
+import { isCreatedAvd, isCreatedSimulator } from '../domain/virtual-devices.mjs';
+import { androidAdbTargets, cachedProfiles, profileCache } from './android/adb-devices.mjs';
+import { parseAdbDevices } from './android/android.mjs';
+import { avdImageSdk, compatibleAvd } from './android/avd.mjs';
+import { run } from './device-command.mjs';
+import { physicalIosTargets, xcrun } from './ios/devicectl.mjs';
+
+/** The target a person or an agent means: the exact id, or else the device by its name ("mobile-runner-36", "iPhone 16"), ignoring case. A name several devices share picks the running one, and stays undefined when that does not settle it. */
+export function findTarget(targets, requested) {
+  if (!requested) return undefined;
+  const exact = targets.find(item => item.id === requested);
+  if (exact) return exact;
+  const wanted = requested.toLowerCase();
+  const named = targets.filter(item => item.name.toLowerCase() === wanted);
+  const candidates = named.length ? named : targets.filter(item => item.name.toLowerCase().startsWith(`${wanted} (`));
+  if (candidates.length <= 1) return candidates[0];
+  const running = candidates.filter(item => item.state === 'ATTACHED');
+  return running.length === 1 ? running[0] : undefined;
+}
+
+/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. */
+export async function connectedPhones(platform) {
+  if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
+  const adb = await androidTool('adb').catch(() => null);
+  return adb ? androidAdbTargets(parseAdbDevices(await run(adb, ['devices', '-l']))).filter(device => device.physical) : [];
+}
+
+/** Running devices plus bootable virtual ones, so the user can pick before building. */
+export async function listTargets(platform, { strict = false } = {}) {
+  if (platform === 'android') {
+    const adb = await androidTool('adb');
+    const found = androidAdbTargets(parseAdbDevices(await run(adb, ['devices', '-l'])));
+    for (const serial of profileCache.keys()) if (!found.some(device => device.id === serial)) profileCache.delete(serial);
+    const attached = await Promise.all(found.map(async device => {
+      if (device.state !== 'ATTACHED') return device;
+      const profiles = await cachedProfiles(adb, device.id);
+      return { ...device, ...(profiles.length ? { profiles } : {}) };
+    }));
+    const architecture = await hostAvdArchitecture();
+    const sdks = androidSdks();
+    const emulatorSdk = sdks.find(sdk => existsSync(path.join(sdk, 'emulator')));
+    const names = (await run(await androidTool('emulator', process.env, emulatorSdk), ['-list-avds']).catch(() => '')).split('\n').map(line => line.trim())
+      .filter(name => /^[A-Za-z0-9._-]+$/.test(name));
+    const avds = (await Promise.all(names.map(async name => {
+      if (!(await compatibleAvd(name, architecture))) return null;
+      const sdk = await avdImageSdk(name, sdks);
+      return { id: `avd:${name}`, name, state: sdk ? 'BOOTABLE' : 'IMAGE_MISSING', ...(sdk ? { sdk } : {}), ...(isCreatedAvd(name) ? { created: true } : {}) };
+    }))).filter(Boolean);
+    return [...attached, ...avds];
+  }
+  requireCondition(platform === 'ios', 'UNSUPPORTED_PROFILE');
+  const parsed = JSON.parse(await run(await xcrun(), ['simctl', 'list', 'devices', 'available', '--json']));
+  const physical = await physicalIosTargets({ strict });
+  return [...physical, ...Object.entries(parsed.devices ?? {}).filter(([runtime]) => /iOS/.test(runtime)).flatMap(([runtime, devices]) => devices
+    .filter(device => device.isAvailable !== false && /^[A-F0-9-]{36}$/i.test(device.udid))
+    .map(device => ({ id: device.udid, name: `${device.name} (${runtime.split('.').pop().replace('-', ' ').replace(/-/g, '.')})`, state: device.state === 'Booted' ? 'ATTACHED' : 'BOOTABLE', ...(isCreatedSimulator(device.name) ? { created: true } : {}) })))
+    .sort((a, b) => (a.state === 'ATTACHED' ? -1 : 0) - (b.state === 'ATTACHED' ? -1 : 0))];
+}
+
+/** The device an install goes to: the one asked for or, with no choice, the first running virtual device, else the first bootable one. A phone is only used when picked. */
+export function chooseTarget(targets, requested) {
+  if (requested) return findTarget(targets, requested);
+  const virtual = targets.filter(item => !item.physical);
+  return virtual.find(item => item.state === 'ATTACHED') ?? virtual.find(item => item.state !== 'IMAGE_MISSING');
+}

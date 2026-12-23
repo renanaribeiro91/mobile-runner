@@ -10,7 +10,7 @@ import { androidToolchain } from '../../../build/infrastructure/native-build.mjs
 import { embedObserver } from '../../../build/infrastructure/native/branch-observer.mjs';
 import { hostKey, watchDeviceHost } from '../../../device-route/infrastructure/device-host.mjs';
 import { monitorApp } from '../../../devices/infrastructure/app-monitor.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
 import { buildSigningTeam } from '../../../devices/infrastructure/ios/signing-team.mjs';
 import { assertInstallable } from '../../../installs/domain/install-compat.mjs';
 import { openWarning } from '../../../installs/domain/install-operation.mjs';

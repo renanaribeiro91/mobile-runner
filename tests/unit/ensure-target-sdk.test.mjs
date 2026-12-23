@@ -4,7 +4,10 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { fixture } from '../helpers.mjs';
-import { androidAdbTargets, bootPatience, connectedPhones, ensureTarget, listTargets } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidAdbTargets } from '../../src/contexts/devices/infrastructure/android/adb-devices.mjs';
+import { bootPatience } from '../../src/contexts/devices/infrastructure/android/emulator.mjs';
+import { connectedPhones, listTargets } from '../../src/contexts/devices/infrastructure/device-targets.mjs';
+import { ensureTarget } from '../../src/contexts/devices/infrastructure/device-power.mjs';
 import { parseAdbDevices } from '../../src/contexts/devices/infrastructure/android/android.mjs';
 import { managedAndroidSdk } from '../../src/contexts/toolchain/infrastructure/toolchains.mjs';
 

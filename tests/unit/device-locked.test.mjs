@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { androidLocked, waitWhileLocked } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidLocked } from '../../src/contexts/devices/infrastructure/android/android-app.mjs';
+import { waitWhileLocked } from '../../src/contexts/devices/infrastructure/device-lock.mjs';
 
 test('Android bloqueado só quando o sistema diz; sem a linha, ou com adb falhando, conta como desbloqueado', async () => {
   const answer = text => async () => text;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { physicalIosTargets, stillRunning } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { physicalIosTargets } from '../../src/contexts/devices/infrastructure/ios/devicectl.mjs';
+import { stillRunning } from '../../src/contexts/devices/infrastructure/app-launch.mjs';
 
 const ID = '64A96948-C9D6-5972-8162-3C38F2C44B98';
 const phone = { identifier: ID, hardwareProperties: { platform: 'iOS', reality: 'physical' }, connectionProperties: { pairingState: 'paired', transportType: 'wired', tunnelState: 'connected' }, deviceProperties: { name: 'iPhone de teste' } };

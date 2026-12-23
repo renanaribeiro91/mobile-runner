@@ -1,3 +1,4 @@
+import { nativeDevices } from '../../devices/infrastructure/devices.mjs';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,7 +18,6 @@ import { chooseDeviceHost, ipv6NameResolves } from '../../device-route/infrastru
 import { startDnsFallback } from '../../device-route/infrastructure/dns-fallback.mjs';
 import { startHostRoute } from '../../device-route/infrastructure/host-route.mjs';
 import { startShareProxy } from '../../device-route/infrastructure/share-proxy.mjs';
-import { appInstalled, appStatus, closeSimulatorWindow, crashCause, deviceFacts, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, reversePort, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp } from '../../devices/infrastructure/devices.mjs';
 import { startAppObserver } from '../../observation/infrastructure/capture/app-observer.mjs';
 import { startControl } from '../../observation/infrastructure/logs/control.mjs';
 import { listRepositories, resolveRunProfile } from '../../projects/application/catalog.mjs';
@@ -69,7 +69,7 @@ export function createSessionCoordinator({
   npmrcReader = readUserNpmrc, registryResolver = resolveRegistryUrl,
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
-  devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort },
+  devices = nativeDevices,
   startLinked, packageReader = readInstallable, onLocation = () => {}, onStep = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},

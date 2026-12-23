@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isPhysicalIos } from '../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
 import { liveReloadOf } from '../../source/domain/live-reload.mjs';
 
 /** What the window and the agent receive of a session: no path of this machine beyond the project's folder, no owner of processes. `updatedAt` tells the window that what it shows changed. */

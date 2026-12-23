@@ -48,7 +48,7 @@ test('adb install leva -d: reinstalar uma vers√£o mais antiga do app de teste n√
   const { chmod, mkdir, mkdtemp, readFile, writeFile } = await import('node:fs/promises');
   const { default: os } = await import('node:os');
   const { default: path } = await import('node:path');
-  const { installApp } = await import('../../src/contexts/devices/infrastructure/devices.mjs');
+  const { installApp } = await import('../../src/contexts/devices/infrastructure/app-install.mjs');
   const sdk = await mkdtemp(path.join(os.tmpdir(), 'fake-sdk-'));
   const log = path.join(sdk, 'calls.log');
   await mkdir(path.join(sdk, 'platform-tools'));

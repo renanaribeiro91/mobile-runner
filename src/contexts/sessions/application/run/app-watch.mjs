@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
-import { isBlankPng } from '../../../devices/infrastructure/devices.mjs';
+import { isBlankPng } from '../../../devices/infrastructure/screen-capture.mjs';
 import { sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
 import { APP_STATUS_NOTICES } from '../../domain/app-status.mjs';
 

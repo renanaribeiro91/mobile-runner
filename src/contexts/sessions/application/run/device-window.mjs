@@ -1,5 +1,5 @@
 import { requireCondition } from '../../../../shared/domain/errors.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
 
 /** The session's virtual device outside and inside the Runner. */
 export function createDeviceWindow({ devices, sessions }) {

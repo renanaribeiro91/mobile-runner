@@ -5,7 +5,7 @@ import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../.
 import { processIdentity } from '../../../../shared/files/runner-lock.mjs';
 import { portReleased } from '../../../../shared/process/port-wait.mjs';
 import { argumentVariables, serverVariables } from '../../../build/infrastructure/angular-mfe-web.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/devices.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/devicectl.mjs';
 import { providedOutput } from '../../../projects/application/project-contract.mjs';
 import { runProjectSteps } from '../../../projects/application/project-steps.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { androidInputPlan, adbRunner, powerOffEmulator, sendInput } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidInputPlan, sendInput } from '../../src/contexts/devices/infrastructure/android/adb-input.mjs';
+import { adbRunner } from '../../src/contexts/devices/infrastructure/android/adb-devices.mjs';
+import { powerOffEmulator } from '../../src/contexts/devices/infrastructure/android/emulator.mjs';
 
 const ADB = '/sdk/platform-tools/adb';
 const recorder = (answer = () => '') => { const calls = []; return { calls, exec: async (file, args, timeout) => { calls.push([file, ...args]); return answer(args, timeout); }, sleep: async () => {} }; };

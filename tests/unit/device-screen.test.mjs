@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { androidInputText, isBlankPng, parseWmSize } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidInputText } from '../../src/contexts/devices/infrastructure/android/adb-input.mjs';
+import { isBlankPng } from '../../src/contexts/devices/infrastructure/screen-capture.mjs';
+import { parseWmSize } from '../../src/contexts/devices/infrastructure/screen-stream.mjs';
 import { codecFromSps, createAnnexBParser } from '../../ui/src/features/live-screen/annexb.ts';
 
 const nal = (type, ...body) => [0, 0, 0, 1, type, ...body];

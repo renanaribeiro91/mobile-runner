@@ -17,7 +17,7 @@ import { copySnapshot } from '../../src/contexts/source/infrastructure/snapshot.
 import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';
 import { reserveLoopbackPort } from '../../src/shared/process/ports.mjs';
 import { pointAppAtDevServer } from '../../src/contexts/source/infrastructure/live-reload.mjs';
-import { androidProfile } from '../../src/contexts/devices/infrastructure/devices.mjs';
+import { androidProfile } from '../../src/contexts/devices/infrastructure/android/android-app.mjs';
 import { parseProjectContract } from '../../src/contexts/projects/application/project-contract.mjs';
 import { readSession } from '../../src/contexts/sessions/application/session.mjs';
 import { readReceipt } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
