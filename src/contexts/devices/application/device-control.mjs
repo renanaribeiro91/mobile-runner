@@ -6,7 +6,9 @@ import { PROBLEM_STATES, controlAction } from '../domain/device-states.mjs';
 import { DEVICE_OPS, allOpKeys, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, activityText, assignRefs, compactText, contentSignature, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree, resolveRef, safeUrl } from '../domain/device-tree.mjs';
 import { namedNodes, whereabouts } from '../domain/named-nodes.mjs';
-import { FIRST_LOOK_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, LOST_READINGS, MAX_SCROLLS, OFFERED, OPENING_LOOKS, OPENING_MS, SESSION_SOURCES, SIGNATURE_SCOPE, TEXT_OPS, TIMEOUT_NODES, TOUCHES } from './device-control.constants.mjs';
+import { atPoint, nameFromInside, screenDiff, screenHead } from '../domain/screen-facts.mjs';
+import { createScreenWait, waitable } from './screen-wait.mjs';
+import { EARLY_LOOK_MS, EXPECT_MS, FIRST_LOOK_MS, FRESH_MS, INERT_ROLES, KEYBOARD_SETTLE_MS, MAX_SCROLLS, OFFERED, OPENING_LOOKS, OPENING_MS, SESSION_SOURCES, SETTLED_MS, SIGNATURE_SCOPE, SLOW_READING_MS, TEXT_OPS, TOUCHES } from './device-control.constants.mjs';
 
 /** What an agent can ask of a device, by meaning. An adapter implements an op by having a method of the same name: that is all `capabilities` reads. */
 export const OPS = ['observe', 'tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate', 'screenshot'];
@@ -124,20 +126,32 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     if (!seen.length) throw unsupported(results.map(result => result.missing?.reason).filter(Boolean).join('; ') || 'Esta sessão não tem fonte de árvore.');
     const screen = seen.find(result => result.screen)?.screen;
     if (screen) lastScreen = screen;
-    const nodes = seen.flatMap(result => result.nodes ?? []);
+    const nodes = nameFromInside(seen.flatMap(result => result.nodes ?? []));
     for (const node of flatten(nodes)) if (node.source) readParts.add(`${node.source}.tree`);
     return { nodes, screen, loading: seen.some(result => result.loading),
       missing: [...results.flatMap(result => result.missing ? [result.missing] : []), ...seen.flatMap(result => result.partial ?? [])] };
   }
 
+  /** The last whole reading of what is in view, and when something last acted on the screen: a slow reading just made is not made again. @type {any} */
+  let recent;
+  let lastChange = -Infinity;
+  async function read(/** @type {any} */ options) {
+    const began = now(), seen = await gather(options), whole = !options.source && options.scope === 'viewport';
+    if (whole) recent = { ...seen, signature: contentSignature(seen.nodes, seen.screen), began, at: now() };
+    return whole ? recent : seen;
+  }
+  const slowAndFresh = () => recent && recent.at - recent.began >= SLOW_READING_MS && now() - recent.at <= FRESH_MS && !recent.loading && !recent.missing.length ? recent : undefined;
+  /** The screen as it was before an action: the reading the agent has just seen, when nothing acted since and the screen was already in place. */
+  const already = () => { const seen = slowAndFresh(); return seen && seen.began - lastChange >= SETTLED_MS ? seen : undefined; };
+
   /** Reads the screen as the agent will act on it: refs assigned, tree pruned, text compact. */
   async function observe(/** @type {any} */ options = {}) {
-    const { nodes, screen, missing } = await gather({ scope: 'viewport', ...options });
+    const { nodes, screen, missing } = await read({ scope: 'viewport', ...options });
     const withRefs = assignRefs(table, nodes);
     const inside = options.root ? [findSubtree(withRefs, options.root)].filter(Boolean) : [];
     const scoped = inside.length ? inside : withRefs;
     const shown = options.query ? filterNodes(scoped, options.query) : scoped;
-    const { nodes: pruned, omitted } = pruneTree(shown, { maxNodes: options.maxNodes ?? LIMITS.maxNodes });
+    const { nodes: pruned, omitted } = pruneTree(shown, { maxNodes: options.maxNodes ?? LIMITS.maxNodes, similar: options.maxNodes === undefined });
     const header = observationHeader({ obs: table.obs, platform, screen, count: flatten(pruned).filter(node => !node.note).length, omitted, missing, rootGone: Boolean(options.root) && !inside.length });
     const result = { obs: table.obs, screen, omitted, missing };
     return options.format === 'json' ? { ...result, header, nodes: pruned } : { ...result, text: compactText(pruned, header) };
@@ -147,7 +161,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   const partsLost = (/** @type {any} */ seen) => JSON.stringify(seen.missing.map((/** @type {any} */ gap) => gap.part).filter((/** @type {string} */ part) => part !== 'app'));
   const readingsAgree = (/** @type {any} */ before, /** @type {any} */ after) => Boolean(before && after && !before.loading && !after.loading && partsLost(before) === partsLost(after));
 
-  const glance = async () => { const seen = await gather({ ...SIGNATURE_SCOPE }); return { ...seen, signature: contentSignature(seen.nodes, seen.screen) }; };
+  const glance = () => read({ ...SIGNATURE_SCOPE });
 
   /**
    * The element a ref points to. A ref that is gone is found again on the current screen by what it was (key, else role and name, narrowed by test id, then by the nearest place):
@@ -174,9 +188,9 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   }
 
   /** The one element the text names (`namedNodes`), with refs given as an observation would; otherwise what to ask, with the options. */
-  function byName(/** @type {any} */ seen, /** @type {string} */ text) {
+  function byName(/** @type {any} */ seen, /** @type {string} */ text, /** @type {{ near?: string, inside?: string }} */ where) {
     const nodes = assignRefs(table, seen.nodes, { count: false });
-    const chosen = namedNodes(nodes, text);
+    const chosen = namedNodes(nodes, text, where);
     if (chosen.length === 1) return resolveRef(table, chosen[0].ref);
     if (!chosen.length) return { ask: 'NOT_FOUND', options: actionable(flatten(nodes).filter(node => node.ref)) };
     return { ask: 'AMBIGUOUS', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}" (${whereabouts(node, nodes)})` })) };
@@ -184,12 +198,12 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
 
   let lastActed = -Infinity;
   /** The named element; right after an action the next screen may still be opening, so one that is not there yet is looked for a little longer before being told missing. */
-  async function namedSoon(/** @type {{ seen?: any }} */ view, /** @type {string} */ text, /** @type {string} */ by) {
-    let found = byName(view.seen, text);
+  async function namedSoon(/** @type {{ seen?: any }} */ view, /** @type {string} */ text, /** @type {{ near?: string, inside?: string }} */ where, /** @type {string} */ by) {
+    let found = byName(view.seen, text, where);
     for (let looks = 0; by !== 'person' && 'ask' in found && found.ask === 'NOT_FOUND' && looks < OPENING_LOOKS && now() - lastActed < OPENING_MS; looks++) {
       await sleep(FIRST_LOOK_MS);
       view.seen = await glance();
-      found = byName(view.seen, text);
+      found = byName(view.seen, text, where);
     }
     return found;
   }
@@ -253,12 +267,12 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   }
 
   /** `by` is who asks: what the agent does is told in the session's activity, what the person does on the screen is not. */
-  function send(/** @type {string} */ op, /** @type {any} */ args = {}, { by = 'agent' } = {}) {
+  function send(/** @type {string} */ op, /** @type {any} */ { expect, timeoutMs, ...args } = {}, { by = 'agent' } = {}) {
     return (by === 'person' ? enqueuePerson : enqueue)(async () => {
       // An element named by its text is found on the reading the action makes anyway: no separate observation first.
       const named = args.target !== undefined && args.ref === undefined && args.at === undefined;
       const view = { seen: named ? await glance() : undefined };
-      let entry = named ? await namedSoon(view, args.target, by) : args.ref !== undefined ? await locate(args.ref, view, true) : undefined;
+      let entry = named ? await namedSoon(view, args.target, args, by) : args.ref !== undefined ? await locate(args.ref, view, true) : undefined;
       if (entry && 'ask' in entry) return { ok: false, ...entry, obs: table.obs };
       if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
       const toEntry = typeof args.to === 'string' ? await locate(args.to, view, true) : undefined;
@@ -272,18 +286,29 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
         const reach = entry && TOUCHES.has(op) && !entry.state?.focused && adapter !== web;
         // Typing always changes the field, so text ops skip the before/after readings that only say whether the screen changed.
         const watch = args.check !== false && !TEXT_OPS.has(op);
-        const before = view.seen ?? (watch || reach ? await glance().catch(() => undefined) : undefined);
+        const before = view.seen ?? (watch || reach ? already() ?? await glance().catch(() => undefined) : undefined);
         let extra = {}, unconfirmed = false;
         const target = reach ? await reachable(adapter, entry, before ?? await glance().catch(() => undefined)) : entry;
         // A touch made inside the page does not go through the screen, so nothing over the app gets in its way.
         if (by !== 'person' && TOUCHES.has(op) && adapter !== web) await native?.clearOfBanner?.(target, args);
+        const under = !entry && args.at && TOUCHES.has(op) && before ? atPoint(before.nodes, args.at) : undefined;
+        lastChange = now();
         if (op === 'scroll' && args.until) extra = await scrollUntil(adapter, entry, args);
         else unconfirmed = (await adapter[op](target, { ...args, toEntry }))?.confirmado === false;
-        const after = watch && before && await glance().catch(() => undefined);
+        const acted = now();
+        lastChange = acted;
+        let after = watch && before && await glance().catch(() => undefined);
+        // A screen that has not moved yet may still be about to: "nothing changed" is only told after a second look.
+        if (after && !expect && now() - acted < EARLY_LOOK_MS && readingsAgree(before, after) && after.signature === before.signature) {
+          await sleep(EARLY_LOOK_MS);
+          after = await glance().catch(() => undefined);
+        }
         lastActed = now();
         await record(op, args, entry, true, started, by);
-        const verified = readingsAgree(before, after);
-        return { ok: true, resumo: activityText(op, entry, words), ...(verified ? { mudou: after.signature !== before.signature } : watch || unconfirmed ? { confirmado: false } : {}), obs: table.obs, ...extra };
+        const met = expect ? await look({ text: expect }, { timeoutMs: timeoutMs ?? EXPECT_MS, seen: after || undefined }) : undefined;
+        const verified = readingsAgree(before, after), changed = verified && after.signature !== before.signature;
+        return { ok: true, resumo: activityText(op, entry, words), ...(under ? { noPonto: `${under.role} "${under.name}"` } : {}), ...(verified ? { mudou: changed, ...(changed ? { ...screenDiff(before.nodes, after.nodes), ...screenHead(after.nodes) } : {}) } : watch || unconfirmed ? { confirmado: false } : {}),
+          ...(met ? { esperado: met.ok, ...(met.ok ? {} : { ...(met.titulo ? { titulo: met.titulo } : {}), ...(met.dialogo ? { dialogo: met.dialogo } : {}), ...(met.parecido ? { parecido: met.parecido } : {}), tela: met.resumo }) } : {}), obs: table.obs, ...extra };
       } catch (error) {
         if (error?.code === 'STALE_REF' && entry && !retried) {
           table.past.set(entry.ref, entry);
@@ -315,6 +340,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const note = async (/** @type {boolean} */ ok) => by === 'person' ? undefined : log?.({ channel: 'activity', severity: ok ? 'info' : 'warn', message: spec.label, ts: new Date(now()).toISOString(),
         detail: { verb: 'operate', op: key, ok, ms: Math.max(0, Math.round(now() - started)) } }).catch(() => {});
       try {
+        lastChange = now();
         const result = await entry.run({ ...params, ...(app ? { app } : {}) });
         await note(true);
         return { ok: true, resumo: spec.label, ...(result === undefined ? {} : { resultado: result }), ...(entry.degraded ? { limite: entry.degraded } : {}) };
@@ -322,49 +348,15 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     });
   }
 
-  function wait(/** @type {any} */ args) {
-    const { for: want = {}, timeoutMs = 10000, intervalMs = 500 } = args;
-    const selective = Boolean(want.text || want.ref || want.role || want.name);
-    if (!selective && want.url === undefined && !want.idle) throw new RunnerError('ARGUMENT_INVALID');
+  const look = createScreenWait({ glance, unread, table, now, sleep, ...(typeof web?.url === 'function' ? { url: () => web.url() } : {}) });
+
+  function wait(/** @type {any} */ { for: want = {}, timeoutMs, intervalMs }) {
+    if (!waitable(want)) throw new RunnerError('ARGUMENT_INVALID');
     return enqueue(async () => {
       const entry = want.ref ? await locate(want.ref, {}) : undefined;
       if (entry && 'ask' in entry) return { ok: false, ...entry, obs: table.obs };
-      const limit = now() + Math.min(timeoutMs, 60000);
-      const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => haystack.toLowerCase().includes(needle.toLowerCase());
-      const find = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => (!want.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, want.text)) && (!want.role || node.role === want.role) &&
-        (!want.name || has(node.name ?? '', want.name)) && (!entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
-      let previous, previousLook, last, pause = 0, unseen, failures = 0;
-      const late = Symbol('late');
-      // What is on the screen instead, as an observation tells it: the caller sees a dialog or another page at once, with refs to act on, and does not read the screen again.
-      const timedOut = () => ({ ok: false, motivo: 'TIMEOUT', resumo: last ? compactText(pruneTree(assignRefs(table, last.nodes, { count: false }), { maxNodes: TIMEOUT_NODES }).nodes, '').trim() : '', ...(unseen ? { naoLido: unseen } : {}) });
-      for (;;) {
-        // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
-        let timer;
-        const seen = await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
-        if (seen === late) return timedOut();
-        // One lost reading is not the answer: it is read again, and only a control that keeps failing is told.
-        if (seen.error) {
-          if (++failures >= LOST_READINGS || now() >= limit) throw seen.error;
-          await sleep(Math.min(intervalMs, Math.max(0, limit - now())));
-          continue;
-        }
-        failures = 0;
-        unseen = want.gone ? unread(seen) : undefined;
-        const found = selective ? find(seen.nodes) : undefined;
-        const matched = !selective || (want.gone ? !found && !unseen : Boolean(found));
-        const there = want.url === undefined || (typeof web?.url === 'function' && has(String(await web.url()), want.url));
-        if (matched && there && (!want.idle || (seen.signature === previous && !seen.loading))) {
-          return { ok: true, ...(found && !want.gone ? { achado: `${found.role}${found.name ? ` "${found.name}"` : ''}` } : {}) };
-        }
-        previous = seen.signature;
-        last = seen;
-        if (now() >= limit) return timedOut();
-        // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
-        const changed = seen.signature !== previousLook;
-        previousLook = seen.signature;
-        pause = want.idle ? intervalMs : changed ? Math.min(FIRST_LOOK_MS, intervalMs) : Math.min(pause * 2, intervalMs);
-        await sleep(Math.min(pause, Math.max(0, limit - now())));
-      }
+      // Something that appeared is there on the reading the last action ended with; leaving and standing still need a new one.
+      return look(want, { timeoutMs, intervalMs, entry, seen: want.gone || want.idle ? undefined : slowAndFresh() });
     });
   }
 
@@ -372,6 +364,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   function touch(/** @type {{ phase: 'down' | 'move' | 'up' | 'cancel', x: number, y: number }} */ { phase, x, y }) {
     const adapter = present().map(([, candidate]) => candidate).find(candidate => typeof candidate.touch === 'function' && candidate.liveTouch?.() !== false);
     if (!adapter) throw unsupported('Este aparelho não segue o dedo ao vivo; o gesto acontece ao soltar.');
+    lastChange = now();
     return adapter.touch(phase, x, y);
   }
 

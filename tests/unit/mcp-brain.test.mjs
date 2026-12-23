@@ -60,7 +60,7 @@ const PHRASES = {
   session_rerun: 'roda de novo', session_artifact: 'qual o app compilado', session_logs: 'mostra os erros', session_request: 'detalhes da requisição', inspector_dom: 'qual o css do elemento #alvo',
   inspector_storage: 'mostra o localstorage', inspector_sources: 'põe um breakpoint na linha 40 do app.js', inspector_performance: 'como está a memória', inspector_store: 'mostra o store do redux',
   session_summary: 'um resumo da sessão', session_screenshot: 'a última captura', device_capabilities: 'o que o claude pode fazer no aparelho', device_observe: 'lê a tela',
-  device_act: 'toca em "Entrar"', device_app: 'quais apps estão instalados', device_environment: 'deixa sem internet', device_wait: 'espera "Bem-vindo" aparecer',
+  device_act: 'toca em "Entrar"', device_flow: 'digita "ana" no campo Usuário, toca em Entrar e espera "Início" aparecer', device_app: 'quais apps estão instalados', device_environment: 'deixa sem internet', device_wait: 'espera "Bem-vindo" aparecer',
   session_capture: 'tira um print', session_record_start: 'começa a gravar', session_record_stop: 'para a gravação', session_evidence: 'monta as evidências',
   cache_estimate: 'quanto espaço o runner ocupa', cache_prune: 'limpa o espaço dos apps antigos', session_remove: 'apaga a sessão parada', port_free: 'a porta 4200 está ocupada, libera',
   project_add: 'cadastra o projeto da pasta ~/x', project_remove: 'remove o projeto pagamentos', contract_read: 'mostra o contrato do projeto', contract_save: 'salva o contrato do projeto',
@@ -83,6 +83,8 @@ test('o que a frase dá a cada ferramenta: campos e palavras viram os argumentos
   assert.deepEqual(fields('device_act', 'rola pra baixo'), { action: 'scroll', direction: 'down' });
   assert.deepEqual(fields('device_act', 'volta'), { action: 'press', key: 'back' });
   assert.deepEqual(fields('device_wait', 'espera "Bem-vindo" sumir'), { for: { text: 'Bem-vindo', gone: true } });
+  assert.deepEqual(fields('device_flow', 'digita "ana, a 2ª" no campo Usuário, toca em Entrar e depois espera "Início" aparecer'),
+    { steps: [{ action: 'type', text: 'ana, a 2ª', target: 'Usuário' }, { action: 'tap', target: 'Entrar' }, { wait: { text: 'Início' } }] });
   assert.deepEqual(fields('cache_prune', 'limpa as dependências e os registros'), { items: ['dependencies', 'records'] });
   assert.deepEqual(fields('cache_prune', 'limpa'), { items: [] });
   assert.deepEqual(fields('session_remove', 'apaga todas as sessões paradas'), { stopped: true });

@@ -20,12 +20,13 @@ import { agentSocketPath } from './contexts/agents/infrastructure/agent-socket.m
 import { resolveBinary } from './shared/process/resolve-binary.mjs';
 import { askRunner } from './mcp-ask.mjs';
 import { linkSource, notOpenedText, runnablePlatforms, runSession } from './mcp-run.mjs';
+import { actText, actionFields, elementRef, flowText, waitFields, waitText } from './mcp-screen.mjs';
 import { FORM_CODES, formQuestion, isEnded, isLive, prepare } from './mcp-tolerance.mjs';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const INSTRUCTIONS = `Mobile Runner roda, controla e observa os apps cadastrados da pessoa em navegador, Android e iPhone, com logs, rede e evidências. Qualquer pedido pode ir em say, nas palavras da pessoa: runner_ask aceita tudo ("roda a loja no android", "mostra os erros de rede", "toca em Entrar", "libera espaço") e cada ferramenta também lê say. Se faltar algo ou houver dúvida, a resposta é uma pergunta com as opções numeradas e o valor a reenviar: pergunte à pessoa com a sua ferramenta de pergunta e chame de novo com a resposta.
 
-Para usar o app: session_run, depois device_observe, device_act e device_wait (digite as credenciais que a pessoa passou e não as guarde), session_capture para provar, session_logs e session_request para erros e rede. Não edite arquivos dos projetos nem troque endereços. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner.`;
+Para usar o app: session_run, device_observe, device_flow (vários passos), device_act e device_wait (use e não guarde as credenciais que a pessoa passou), session_capture para provar, session_logs e session_request para erros e rede. Não edite arquivos dos projetos nem troque endereços. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner.`;
 const CALL_TIMEOUT_MS = 5 * 60 * 1000;
 /** A call waits at least 5 min and as long as the window waits for the same channel. */
 export const callTimeout = channel => Math.max(CALL_TIMEOUT_MS, timeouts[channel] ?? 0);
@@ -289,11 +290,7 @@ const capabilitiesText = report => [`Plataforma ${report.platform} · estado ${r
   ...(report.operations ? ['Mudanças no aparelho (device_app, device_environment):', ...Object.entries(report.operations).map(([op, info]) => opLine(op, info))] : [])].join('\n');
 /** @param {any} done */
 const operationText = done => `${done.resumo}.${done.resultado === undefined ? '' : ` ${JSON.stringify(done.resultado)}`}${done.limite ? ` Limite: ${done.limite}` : ''}`;
-/** @param {any} done */
-const actText = done => `${done.resumo}. ${done.confirmado === false ? 'Não consegui confirmar que a tela respondeu: a leitura da tela falhou ou veio incompleta. Leia a tela com device_observe antes de seguir. ' : done.mudou === undefined ? '' : done.mudou ? 'A tela mudou. ' : 'A tela não mudou. '}${done.motivo ? `Motivo: ${done.motivo}. ` : ''}obs ${done.obs}`;
 const png = (/** @type {string} */ data) => ({ type: 'image', data, mimeType: 'image/png' });
-const elementRef = string('Referência do elemento (ex.: e12), de device_observe.');
-const screenPoint = { type: 'object', required: ['x', 'y'], properties: { x: { type: 'integer', minimum: 0 }, y: { type: 'integer', minimum: 0 } }, additionalProperties: false, description: 'Ponto da tela em pixels da captura.' };
 
 const logFilters = {
   channel: { type: 'array', items: { enum: ['runner', 'build', 'console', 'http', 'android', 'ios', 'activity'] }, description: 'Origens a mostrar (padrão: todas). console é o console do app; http são as requisições; activity é o que o agente e a pessoa fizeram na tela.' },
@@ -575,7 +572,7 @@ const definitions = [
   { name: 'device_capabilities', annotations: hints('O que o aparelho permite', false, false, true), description: 'O que o agente pode fazer na sessão (observar, tocar, digitar, rolar...), por operação, e o que é limitado ou indisponível, com o motivo. Web, Android, Simulador e iPhone têm controle; no iPhone o modo diz se é o agente (wda) ou o iPhone Mirroring (mirroring). O estado do controle é preparing, ready, failed (não ficou pronto em 60 s), blocked (permissão, confiança, cabo ou rede), notfound ou busy; com retry o controle recomeça e o aparelho é verificado de novo.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), retry: { type: 'boolean', description: 'true: recomeça o controle do aparelho (tentar de novo / verificar de novo).' } }, required: ['session'], additionalProperties: false },
     async run(args, call) { return text(capabilitiesText(await call('device.capabilities', { sessionId: args.session, window: true, ...(args.retry ? { retry: true } : {}) }))); } },
-  { name: 'device_observe', annotations: hints('Ler a tela', true), description: 'Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button "Entrar" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem podada (300 elementos); o cabeçalho diz o que ficou de fora.',
+  { name: 'device_observe', annotations: hints('Ler a tela', true), description: 'Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button "Entrar" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem enxuta (até 300 elementos, listas longas resumidas, posição só do que se toca); o cabeçalho diz o que ficou de fora, e com maxNodes os itens de lista vêm todos.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), scope: { enum: ['viewport', 'all'], description: 'viewport (padrão) só o que está visível; all inclui o que está fora da tela.' },
       root: elementRef, query: { type: 'object', properties: { text: string('Texto contido no nome ou valor.'), role: string('Papel exato, ex.: button, textbox, link.') }, additionalProperties: false, description: 'Devolve só os elementos que combinam, sem hierarquia.' },
       source: { type: 'array', items: { enum: ['native', 'web', 'ocr'] }, description: 'Origens a incluir (padrão: todas).' }, format: { enum: ['text', 'json'] },
@@ -585,13 +582,8 @@ const definitions = [
       const seen = await call('device.observe', { sessionId: session, ...options });
       return { content: [{ type: 'text', text: args.format === 'json' ? JSON.stringify({ obs: seen.obs, screen: seen.screen, header: seen.header, omitted: seen.omitted, missing: seen.missing, nodes: seen.nodes }) : seen.text }, ...(seen.screenshot ? [png(seen.screenshot)] : [])] };
     } },
-  { name: 'device_act', annotations: hints('Agir na tela', false, false, false), description: 'Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls.',
-    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), action: { enum: ['tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate'] }, ref: elementRef, at: screenPoint,
-      obs: { type: 'integer', minimum: 0, description: 'Número da observação em que o ref foi lido (opcional: um ref antigo é reencontrado na tela atual).' }, text: string('Texto a digitar.'),
-      direction: { enum: ['up', 'down', 'left', 'right'] }, amount: { type: 'number', minimum: 0, maximum: 1, description: 'Fração da tela (padrão 0.5).' },
-      to: { anyOf: [{ type: 'string', description: 'ref de destino.' }, screenPoint] }, key: { enum: ['home', 'back', 'apps', 'enter', 'delete', 'tab', 'escape', 'forward', 'reload'] }, url: string('Endereço http ou https.'),
-      durationMs: { type: 'integer', minimum: 50, maximum: 5000 }, until: { type: 'object', required: ['text'], properties: { text: string('Texto a achar.'), gone: { type: 'boolean', description: 'Rola até o texto sumir.' } }, additionalProperties: false },
-      maxScrolls: { type: 'integer', minimum: 1, maximum: 30 }, confirm: string('Código de aprovação de uma ação que apaga dados.'), target: string('Texto do elemento, no lugar de ref: o Runner lê a tela e acha o elemento pelo nome. Se mais de um combinar, pergunta qual.') }, required: ['session', 'action'], additionalProperties: false },
+  { name: 'device_act', annotations: hints('Agir na tela', false, false, false), description: 'Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls. A resposta diz o que entrou e saiu da tela, o título e o diálogo aberto; com expect, também se o esperado apareceu: não releia a tela sem precisar. Para vários passos seguidos, use device_flow.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), ...actionFields, confirm: string('Código de aprovação de uma ação que apaga dados.') }, required: ['session', 'action'], additionalProperties: false },
     async run(args, call) {
       const { session, ...rest } = args;
       const done = await call('device.act', { sessionId: session, ...compact(rest) });
@@ -599,6 +591,13 @@ const definitions = [
       if (done.ask === 'NOT_FOUND' && rest.target) return text(`Não achei "${rest.target}" na tela. Leia a tela com device_observe e veja o nome do elemento.`);
       if (done.ask === 'NOT_FOUND') return { ...text(`Esse elemento não está mais na tela. ${done.options.length ? 'Escolha um dos que estão na tela e chame' : 'Não há nada acionável agora. Leia a tela com device_observe e chame'} de novo com ref e obs ${done.obs}.`), ...(done.options.length ? { ask: { field: 'ref', options: done.options } } : {}) };
       return text(actText(done));
+    } },
+  { name: 'device_flow', annotations: hints('Fazer vários passos', false, false, false), description: 'Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), steps: { type: 'array', minItems: 1, maxItems: 20, description: 'Passos em ordem, ex.: [{"action":"type","target":"E-mail","text":"ana@exemplo.com"},{"action":"tap","target":"Entrar","expect":"Início"}].',
+      items: { type: 'object', properties: { ...actionFields, wait: waitFields }, oneOf: [{ required: ['action'] }, { required: ['wait'] }], additionalProperties: false } } }, required: ['session', 'steps'], additionalProperties: false },
+    async run(args, call) {
+      const done = await call('device.flow', { sessionId: args.session, steps: args.steps.map(compact) });
+      return text(flowText(done, code => agentMessages[/** @type {keyof typeof agentMessages} */ (code)] ?? /** @type {Record<string, string>} */ (errorMessages)[code]));
     } },
   { name: 'device_app', annotations: hints('Ciclo de vida do app', false, true, false), description: 'Ciclo de vida do app na sessão: launch, terminate, relaunch (fecha e abre de novo: recria a tela do app quando a página parou), install (.apk no Android, .app no Simulador do iOS, .ipa ou .app no iPhone), uninstall, clear_data, state, list, open_url. Sem app, vale o app da sessão. uninstall e clear_data apagam dados: a primeira chamada devolve CONFIRMATION_REQUIRED; peça a aprovação da pessoa no Runner e repita com o código em confirm. Veja device_capabilities para o que existe em cada aparelho.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), op: { enum: Object.keys(DEVICE_OPS.app) }, app: DEVICE_OPS.app.launch.props.app, path: DEVICE_OPS.app.install.props.path, url: DEVICE_OPS.app.open_url.props.url,
@@ -628,16 +627,15 @@ const definitions = [
       if (kind === undefined || op === undefined) throw new ToolError('ARGUMENT_INVALID');
       return text(operationText(await call('device.operate', { sessionId: session, kind, op, params: params ?? {}, ...(confirm ? { confirm } : {}) })));
     } },
-  { name: 'device_wait', annotations: hints('Esperar a tela', true), description: 'Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Sem o resultado no tempo, devolve TIMEOUT com um resumo da última leitura.',
-    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), for: { type: 'object', minProperties: 1, properties: { text: string('Texto contido no nome ou valor.'), ref: elementRef, role: string('Papel exato.'), name: string('Texto contido no nome.'),
-      gone: { type: 'boolean', description: 'Espera o elemento sumir.' }, idle: { type: 'boolean' }, url: string('Trecho do endereço da página.') }, additionalProperties: false },
+  { name: 'device_wait', annotations: hints('Esperar a tela', true), description: 'Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Com any, várias alternativas ao mesmo tempo. Sem o resultado no tempo, devolve TIMEOUT com o título, o diálogo aberto, o nome mais parecido e a última leitura.',
+    inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), for: waitFields,
       timeoutMs: { type: 'integer', minimum: 1, maximum: 60000, description: 'Padrão 10000.' }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000, description: 'Padrão 500.' } }, required: ['session', 'for'], additionalProperties: false },
     async run(args, call) {
       const { session, ...rest } = args;
       const done = await call('device.wait', { sessionId: session, ...compact(rest) });
       if (done.ask === 'AMBIGUOUS') return { ...text(`Esse elemento aparece em mais de um elemento. Qual deles?`), ask: { field: 'ref', options: done.options } };
       if (done.ask) return text(`Esse elemento não está mais na tela. Agora há: ${done.options.length ? optionList(done.options) : 'nada acionável'}.`);
-      return text(done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}` : `TIMEOUT.${done.naoLido ? ` Não dá para dizer se o elemento sumiu, porque a tela do app não foi lida por inteiro (${done.naoLido}).` : ''} Última leitura:\n${done.resumo}`);
+      return text(waitText(done));
     } },
   { name: 'session_capture', annotations: hints('Capturar a tela', false, false, false), description: 'Tira um print da tela do aparelho agora, salva na pasta de dados do Runner e devolve a imagem e o caminho.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.') }, required: ['session'], additionalProperties: false },

@@ -3,14 +3,17 @@
 // short texts that describe an action. Pure: no IO, no clock.
 
 import { plainText } from '../../../shared/text/plain-text.mjs';
+import { TICKING } from './screen-facts.constants.mjs';
 
 export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000, pastRefs: 500 };
 const CONTENT_BAND = [0.06, 0.92];
 const SYSTEM_EDGE = 0.06;
 const DIRECTIONS = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
 const KEYS = { home: 'Início', back: 'Voltar', apps: 'Apps recentes', enter: 'Enter', delete: 'Apagar', tab: 'Tab', forward: 'Avançar', reload: 'Recarregar', escape: 'Esc' };
+const WORDS = new Set(['text', 'heading', 'img', 'generic']);
 const FLAGS = ['disabled', 'focused', 'checked', 'selected', 'secure', 'system', 'scrollable'];
 
+const steady = (/** @type {string | undefined} */ text) => text && !TICKING.test(text) ? text : '';
 /** @param {string} text @param {number} max */
 const clip = (text, max) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
 export const center = (/** @type {any} */ rect) => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
@@ -128,11 +131,12 @@ function capNodes(/** @type {any[]} */ roots, /** @type {number} */ max, /** @ty
 
 /**
  * Observation tree to what the agent reads: clipped, collapsed, limited. `omitted` counts every node left out.
- * @param {any[]} raw @param {{ maxNodes?: number }} [options]
+ * @param {any[]} raw @param {{ maxNodes?: number, similar?: boolean }} [options] `similar: false` keeps every sibling that looks alike, up to `maxNodes`.
  */
-export function pruneTree(raw, { maxNodes = LIMITS.maxNodes } = {}) {
+export function pruneTree(raw, { maxNodes = LIMITS.maxNodes, similar = true } = {}) {
   const tally = { omitted: 0 };
-  const limited = limitSimilar(collapse(raw.map(cleanNode)), tally);
+  const whole = collapse(raw.map(cleanNode));
+  const limited = similar ? limitSimilar(whole, tally) : whole;
   return { nodes: capNodes(limited, Math.min(Math.max(maxNodes, 1), LIMITS.maxNodesCeiling), tally), omitted: tally.omitted };
 }
 
@@ -158,7 +162,9 @@ const line = (/** @type {any} */ node, /** @type {number} */ depth) => {
   if (node.note) return `${indent}${node.note}`;
   const flags = FLAGS.filter(flag => node.state?.[flag] === true);
   const { x, y, w, h } = node.rect;
-  return `${indent}[${node.ref}] ${node.role}${node.name ? ` "${node.name}"` : ''}${node.value !== undefined ? ` = "${node.value}"` : ''} ${x},${y} ${w}x${h} ${node.source}${flags.length ? ` {${flags.join(' ')}}` : ''}${node.opaque ? ` opaque:${node.opaque}` : ''}`;
+  // A text or a picture is told by its words: where it is only matters for what can be acted on or holds other things.
+  const place = node.actions?.length || !node.name || node.source === 'ocr' || !WORDS.has(node.role) ? ` ${x},${y} ${w}x${h} ${node.source}` : '';
+  return `${indent}[${node.ref}] ${node.role}${node.name ? ` "${node.name}"` : ''}${node.value !== undefined ? ` = "${node.value}"` : ''}${place}${flags.length ? ` {${flags.join(' ')}}` : ''}${node.opaque ? ` opaque:${node.opaque}` : ''}`;
 };
 
 /**
@@ -187,11 +193,11 @@ export const observationHeader = ({ obs, platform, screen, count, omitted, missi
   [`obs ${obs}`, platform, ...(screen ? [`${screen.w}x${screen.h}`] : []), `${count} nós`, ...(omitted ? [`omitidos ${omitted}`] : []), ...(rootGone ? ['o root pedido não está na tela: a tela inteira'] : []),
     ...(missing.length ? [`sem: ${missing.map(item => `${item.part} (${item.reason})`).join(', ')}`] : [])].join(' · ');
 
-/** What the middle of the screen shows: same text, same place twice in a row means the content ended. @param {any[]} nodes @param {{ h: number }} [screen] */
+/** What the middle of the screen shows, but for clocks and percentages: same text, same place twice in a row means the content ended. @param {any[]} nodes @param {{ h: number }} [screen] */
 export function contentSignature(nodes, screen) {
   const [top, bottom] = CONTENT_BAND;
   return flatten(nodes).filter(node => !node.note && (!screen?.h || (center(node.rect).y >= screen.h * top && center(node.rect).y <= screen.h * bottom)))
-    .map(node => `${node.role}|${node.name ?? ''}|${node.value ?? ''}|${node.rect.x},${node.rect.y},${node.rect.w},${node.rect.h}`).join('\n');
+    .map(node => `${node.role}|${steady(node.name)}|${steady(node.value)}|${node.rect.x},${node.rect.y},${node.rect.w},${node.rect.h}`).join('\n');
 }
 
 /** Address without credentials, query or fragment. @param {string} raw */

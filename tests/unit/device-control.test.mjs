@@ -86,7 +86,7 @@ test('ref que morreu é reencontrado na tela atual pela identidade, com uma leit
   assert.equal(done.ok, true);
   assert.equal(done.resumo, 'Tocou em "Entrar" (reencontrado na tela atual)');
   assert.deepEqual(web.calls.at(-1).slice(0, 2), ['tap', '7']);
-  assert.equal(reads, 2);
+  assert.equal(reads, 3, 'uma leitura que também acha o elemento, uma depois e a segunda olhada antes de dizer que nada mudou');
 });
 
 test('elemento movido é reencontrado onde está só se for o único igual; com vários, a ação com efeito recebe a lista curta só com eles', async () => {
@@ -432,7 +432,7 @@ test('agir pelo nome acha o elemento na leitura da própria ação; nome que nã
   const done = await control.send('tap', { target: 'entrar' });
   assert.equal(done.ok, true);
   assert.deepEqual(web.calls.map(([op, key]) => [op, key]), [['tap', '1']], 'o nome exato vence o que só contém o texto');
-  assert.equal(reads, 2, 'uma leitura antes (que também acha o elemento) e uma depois');
+  assert.equal(reads, 3, 'uma leitura antes (que também acha o elemento), uma depois e a segunda olhada antes de dizer que nada mudou');
   assert.equal((await control.send('tap', { target: 'com Google' })).ok, true, 'um só contém o texto: é ele');
   const unknown = await control.send('tap', { target: 'Sair' });
   assert.deepEqual([unknown.ok, unknown.ask, unknown.options.map(option => option.name)], [false, 'NOT_FOUND', ['button "Entrar"', 'textbox "CPF"', 'button "Entrar com Google"']]);
@@ -455,7 +455,7 @@ test('digitar e limpar não leem a tela antes e depois: o campo sempre muda e o 
   await control.send('clear', { ref: 'e2' });
   assert.equal(reads, 0);
   await control.send('tap', { ref: 'e1' });
-  assert.equal(reads, 2, 'tocar ainda diz se a tela mudou');
+  assert.equal(reads, 3, 'tocar ainda diz se a tela mudou, com uma segunda olhada antes de dizer que não');
 });
 
 test('esperar olha de novo logo e só espaça enquanto a tela não muda; a tela parada é julgada no ritmo pedido', async () => {
@@ -548,7 +548,7 @@ test('o nome escolhe o que se pode tocar, dentro do diálogo aberto primeiro, se
   const touched = async target => { const done = await control.send('tap', { target }); return done.ok ? web.calls.at(-1)[1] : done; };
   assert.equal(await touched('confirmacao'), '2');
   page = () => [node('4', 'listitem', undefined, rect(0, 0), { children: [label('5', 'Meus  dados', rect(5, 5))] }), label('6', 'Meus dados', rect(0, 300))];
-  assert.equal(await touched('meus dados'), '5', 'o texto dentro de algo tocável vence o texto solto');
+  assert.equal(await touched('meus dados'), '4', 'a linha tocável com esse texto dentro vence o texto solto');
   page = () => [node('7', 'button', 'Continuar', rect(0, 0)), node('8', 'dialog', 'Aviso', rect(0, 100, 300, 300), { actions: [], children: [node('9', 'button', 'Continuar', rect(0, 200))] })];
   assert.equal(await touched('Continuar'), '9');
   page = () => [label('a', 'Casa', rect(0, 0)), node('b', 'button', 'Editar', rect(0, 50)), label('c', 'Trabalho', rect(0, 400)), node('d', 'button', 'Editar', rect(0, 450))];

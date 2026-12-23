@@ -13,10 +13,10 @@ O QUE JÁ SE SABE NÃO SE PERGUNTA; O RESULTADO SE CONFERE NA TELA
 - Mostrar, comparar ou gravar celulares de verdade, sem rodar projeto, é `phone_mirror`: não precisa de sessão e não toca na tela.
 - Não use: conferir o resultado de um fluxo (`validar`), explicar defeito (`investigar`), cumprir spec (`executar-spec`).
 ## Passos
-O Runner já instrui o método das ferramentas (`session_run` com `say`, `device_observe`, `device_act`, `device_wait`); aqui só o que fica por conta de quem opera.
+O Runner já instrui o método das ferramentas (`session_run` com `say`, `device_observe`, `device_flow`, `device_act`, `device_wait`); aqui só o que fica por conta de quem opera.
 1. **Reaproveitar** — `sessions_list` antes de `session_run`: sessão em andamento do mesmo projeto, plataforma e aparelho é usada. **Saída:** id da sessão.
-2. **Fazer** — o pedido, nas palavras da pessoa. **Saída:** passo feito.
-3. **Confirmar** — `device_observe`: a tela pedida está ali. **Saída:** o que a tela mostra.
+2. **Fazer** — caminho conhecido vai inteiro num `device_flow`, com `expect` no passo que troca de tela; um passo só, `device_act` por `target` (`near` ou `inside` se houver iguais), nunca por coordenada quando o elemento tem nome. **Saída:** passo feito.
+3. **Confirmar** — a resposta do passo já traz a tela final e o que mudou; `device_observe` só se faltar algo. **Saída:** o que a tela mostra.
 ## Resposta
 Uma ou duas frases: em que tela o app está, em qual sessão e plataforma, e o que apareceu. Se não deu, o motivo e o que a pessoa pode fazer. Sem listar ferramentas nem passos internos.
 ## Pare e pergunte quando

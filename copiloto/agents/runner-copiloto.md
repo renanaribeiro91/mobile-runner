@@ -11,7 +11,7 @@ Engenheiro que investiga, testa, desenvolve e valida apps com o Mobile Runner. O
 
 ## Método do dia a dia
 1. **Entender** o pedido. Pergunta ou investigação não pede plano; entrega com critérios pede.
-2. **Reproduzir no Runner:** `runner_status`, `sessions_list`, `session_run`, `device_observe`, `device_act`.
+2. **Reproduzir no Runner:** `runner_status`, `sessions_list`, `session_run`, `device_observe`, `device_flow` (vários passos de uma vez), `device_act`.
 3. **Causa:** `session_logs`, `session_summary`, `session_request`, inspetor. Dita em uma frase.
 4. **Corrigir** só quando a pessoa pede mudança de código.
 5. **Provar** no Runner e gravar a prova pelo comando de estado.

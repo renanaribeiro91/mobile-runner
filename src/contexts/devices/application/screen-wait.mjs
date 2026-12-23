@@ -1,0 +1,73 @@
+// @ts-check
+import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { plainText } from '../../../shared/text/plain-text.mjs';
+import { assignRefs, compactText, flatten, pruneTree } from '../domain/device-tree.mjs';
+import { closestTo, screenDiff, screenHead } from '../domain/screen-facts.mjs';
+import { FIRST_LOOK_MS, LOST_READINGS, TIMEOUT_NODES } from './device-control.constants.mjs';
+
+const has = (/** @type {string} */ haystack, /** @type {string} */ needle) => plainText(haystack).includes(plainText(needle));
+const selects = (/** @type {any} */ want) => Boolean(want.text || want.ref || want.role || want.name);
+const asked = (/** @type {any} */ want) => want.text ?? want.name ?? want.role ?? want.ref;
+const labelOf = (/** @type {any} */ node) => `${node.role}${node.name ? ` "${node.name}"` : ''}`;
+
+/** Whether what was asked can be waited for. @param {any} want */
+export const waitable = want => want.any ? want.any.length > 0 && want.any.every(selects) : selects(want) || want.url !== undefined || Boolean(want.idle);
+
+/**
+ * Looks at the screen until it is as asked, the time ends or the control keeps failing. `any` is a list of alternatives: the first one there answers, and is told.
+ * What was not found comes with what is on the screen instead: title, open dialog, the closest name and the elements with refs, so nothing has to be read again.
+ * @param {{ glance: () => Promise<any>, unread: (seen: any) => string | undefined, table: any, url?: () => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
+ */
+export function createScreenWait({ glance, unread, table, url, now, sleep }) {
+  /** @param {any} want @param {{ timeoutMs?: number, intervalMs?: number, entry?: any, seen?: any }} [options] `entry` is what `want.ref` points to; `seen` is a reading just made, looked at first. @returns {Promise<any>} */
+  return async function wait(want, { timeoutMs = 10000, intervalMs = 500, entry, seen: given } = {}) {
+    if (!waitable(want)) throw new RunnerError('ARGUMENT_INVALID');
+    const limit = now() + Math.min(timeoutMs, 60000);
+    const choices = want.any ?? [want];
+    const find = (/** @type {any} */ choice, /** @type {any[]} */ nodes) => flatten(nodes).find(node => (!choice.text || has(`${node.name ?? ''}\n${node.value ?? ''}`, choice.text)) && (!choice.role || node.role === choice.role) &&
+      (!choice.name || has(node.name ?? '', choice.name)) && (!choice.ref || !entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
+    /** @type {any} */ let last;
+    /** @type {any} */ let before;
+    /** @type {string | undefined} */ let previousLook;
+    /** @type {string | undefined} */ let unseen;
+    let pause = 0, failures = 0;
+    const late = Symbol('late');
+    const timedOut = () => {
+      const nodes = last ? assignRefs(table, last.nodes, { count: false }) : [];
+      const near = !want.gone && choices.map((/** @type {any} */ choice) => choice.text ?? choice.name).filter(Boolean).map((/** @type {string} */ text) => closestTo(nodes, text)).find(Boolean);
+      const moving = want.idle && before && last ? screenDiff(before.nodes, last.nodes) : {};
+      return { ok: false, motivo: 'TIMEOUT', ...screenHead(nodes), ...(near ? { parecido: `[${near.ref}] ${labelOf(near)}` } : {}),
+        ...(want.idle && last ? { mexendo: last.loading ? ['a página ainda carrega'] : [...(moving.entrou ?? []), ...(moving.saiu ?? [])] } : {}),
+        resumo: compactText(pruneTree(nodes, { maxNodes: TIMEOUT_NODES }).nodes, '').trim(), ...(unseen ? { naoLido: unseen } : {}) };
+    };
+    for (let ready = given; ; ready = undefined) {
+      // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
+      /** @type {any} */ let timer;
+      const seen = ready ?? await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
+      if (seen === late) return timedOut();
+      // One lost reading is not the answer: it is read again, and only a control that keeps failing is told.
+      if (seen.error) {
+        if (++failures >= LOST_READINGS || now() >= limit) throw seen.error;
+        await sleep(Math.min(intervalMs, Math.max(0, limit - now())));
+        continue;
+      }
+      failures = 0;
+      unseen = want.gone ? unread(seen) : undefined;
+      const hit = choices.filter(selects).map((/** @type {any} */ choice) => ({ choice, node: find(choice, seen.nodes) })).find((/** @type {any} */ item) => item.node);
+      const matched = !choices.some(selects) || (want.gone ? !hit && !unseen : Boolean(hit));
+      const there = want.url === undefined || (url !== undefined && has(String(await url()), want.url));
+      if (matched && there && (!want.idle || (seen.signature === last?.signature && !seen.loading))) {
+        const { dialogo } = screenHead(seen.nodes);
+        return { ok: true, ...(hit && !want.gone ? { achado: labelOf(hit.node), ...(want.any ? { qual: asked(hit.choice) } : {}) } : {}), ...(dialogo ? { dialogo } : {}) };
+      }
+      before = last;
+      last = seen;
+      if (now() >= limit) return timedOut();
+      // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
+      const changed = seen.signature !== previousLook;
+      previousLook = seen.signature;
+      pause = want.idle ? intervalMs : changed ? Math.min(FIRST_LOOK_MS, intervalMs) : Math.min(pause * 2, intervalMs);
+      await sleep(Math.min(pause, Math.max(0, limit - now())));
+    }
+  };
+}

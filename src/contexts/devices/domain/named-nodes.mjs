@@ -6,9 +6,21 @@ import { center, flatten } from './device-tree.mjs';
 /**
  * The elements a name means, best meaning first: that exact name on something that can be acted on, inside something that can, or anywhere; else the ones that contain it, in the same order.
  * Only the first meaning that has any is returned, and an open dialog that has one answers alone. More than one means the name is not enough.
- * @param {any[]} nodes @param {string} text @returns {any[]}
+ * `inside` keeps only what is in the element with that name; `near` picks, of several, the one closest to it. Neither is found: nothing is chosen, never another one.
+ * @param {any[]} nodes @param {string} text @param {{ near?: string, inside?: string }} [where] @returns {any[]}
  */
-export function namedNodes(nodes, text) {
+export function namedNodes(nodes, text, { near, inside } = {}) {
+  const places = inside ? meant(nodes, inside, true) : [];
+  if (inside && !places.length) return [];
+  const chosen = meant(inside ? places.flatMap(place => place.children?.length ? place.children : []) : nodes, text);
+  if (!near || chosen.length < 2) return chosen;
+  const away = (/** @type {any} */ node) => Math.min(...meant(nodes, near, true).map(other => Math.hypot(center(other.rect).x - center(node.rect).x, center(other.rect).y - center(node.rect).y)));
+  const [first, second] = chosen.map(node => ({ node, far: away(node) })).sort((a, b) => a.far - b.far);
+  return Number.isFinite(first.far) && first.far < second.far ? [first.node] : chosen;
+}
+
+/** @param {any[]} nodes @param {string} text @param {boolean} [any] every element of the name, whether or not it can be acted on @returns {any[]} */
+function meant(nodes, text, any = false) {
   const needle = plainText(text);
   /** @type {{ node: any, exact: boolean, acts: boolean, inside: boolean, dialog: boolean }[]} */
   const found = [];
@@ -21,6 +33,7 @@ export function namedNodes(nodes, text) {
     }
   };
   walk(nodes, false, false);
+  if (any) { const exact = found.filter(item => item.exact); return (exact.length ? exact : found).map(item => item.node); }
   const open = found.filter(item => item.dialog);
   const pool = open.length ? open : found;
   const meanings = [true, false].flatMap(exact => [pool.filter(item => item.exact === exact && item.acts), pool.filter(item => item.exact === exact && item.inside), pool.filter(item => item.exact === exact)]);

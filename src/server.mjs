@@ -32,6 +32,7 @@ import { filterLogs, isFiltered, summarizeLogs } from './contexts/observation/ap
 import { dataDir } from './shared/files/paths.mjs';
 import { createSessionCoordinator, STOPPED_BY_YOU } from './contexts/sessions/application/start-session.mjs';
 import { childRegistry } from './shared/process/child-registry.mjs';
+import { runFlow } from './contexts/devices/application/device-flow.mjs';
 import { navigatePage, readPage } from './contexts/devices/application/page-navigation.mjs';
 import { currentLocation } from './contexts/devices/application/device-location.mjs';
 import { createShares } from './contexts/device-route/application/share.mjs';
@@ -875,6 +876,11 @@ async function handleRequest(channel, payload, by = 'person') {
       result = { ...await control.observe(options), ...(screenshot ? { screenshot: await control.screenshot() } : {}) };
     }
     else if (channel === 'device.act') { const { sessionId, action, ...args } = payload; assertPersonMayTouch(sessionId, by, action, args); result = await actingOf(sessionId, by).send(action, args, { by }); screens.get(sessionId)?.wake?.(); }
+    else if (channel === 'device.flow') { const { sessionId, steps } = payload;
+      // Asked again at each step: the person may turn the agent's control off, or stop the session, in the middle.
+      result = await runFlow({ send: (op, args) => actingOf(sessionId, by).send(op, args, { by }), wait: args => controlOf(sessionId, by).wait(args), observe: options => controlOf(sessionId, by).observe(options) }, steps);
+      screens.get(sessionId)?.wake?.();
+    }
     else if (channel === 'device.touch') { const { sessionId, phase, x, y } = payload; assertPersonMayTouch(sessionId, by); await controlOf(sessionId).touch({ phase, x, y }); screens.get(sessionId)?.wake?.(); result = {}; }
     else if (channel === 'device.operate') { const { sessionId, kind, op, ...args } = payload; result = await actingOf(sessionId, by, false).operate(kind, op, args, { by, confirmed: by === 'person' }); }
     else if (channel === 'inspector.open') result = await inspector.open(payload.sessionId);

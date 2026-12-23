@@ -554,6 +554,53 @@
      "minimum": 50,
      "maximum": 5000
     },
+    "until": {
+     "type": "object",
+     "required": [
+      "text"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      }
+     }
+    },
+    "maxScrolls": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "near": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "inside": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "expect": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60000
+    },
     "path": {
      "type": "array",
      "minItems": 2,
@@ -585,39 +632,12 @@
       }
      }
     },
-    "until": {
-     "type": "object",
-     "required": [
-      "text"
-     ],
-     "additionalProperties": false,
-     "properties": {
-      "text": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 200
-      },
-      "gone": {
-       "type": "boolean"
-      }
-     }
-    },
-    "maxScrolls": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 30
-    },
     "confirm": {
      "type": "string",
      "maxLength": 100
     },
     "check": {
      "type": "boolean"
-    },
-    "target": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 200
     }
    }
   },
@@ -695,6 +715,257 @@
     }
    },
    "additionalProperties": false
+  },
+  "device.flow": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "steps"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "steps": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 20,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "enum": [
+         "tap",
+         "long_press",
+         "type",
+         "clear",
+         "scroll",
+         "swipe",
+         "drag",
+         "press",
+         "navigate"
+        ]
+       },
+       "ref": {
+        "type": "string",
+        "pattern": "^e[0-9]{1,9}$"
+       },
+       "at": {
+        "type": "object",
+        "required": [
+         "x",
+         "y"
+        ],
+        "properties": {
+         "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+         },
+         "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+         }
+        },
+        "additionalProperties": false
+       },
+       "obs": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       },
+       "direction": {
+        "enum": [
+         "up",
+         "down",
+         "left",
+         "right"
+        ]
+       },
+       "amount": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "to": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^e[0-9]{1,9}$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "x",
+           "y"
+          ],
+          "properties": {
+           "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+           },
+           "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "key": {
+        "enum": [
+         "home",
+         "back",
+         "apps",
+         "enter",
+         "delete",
+         "tab",
+         "escape",
+         "forward",
+         "reload"
+        ]
+       },
+       "url": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "durationMs": {
+        "type": "integer",
+        "minimum": 50,
+        "maximum": 5000
+       },
+       "until": {
+        "type": "object",
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "gone": {
+          "type": "boolean"
+         }
+        }
+       },
+       "maxScrolls": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30
+       },
+       "target": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "near": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "inside": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "expect": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "timeoutMs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60000
+       },
+       "wait": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "role": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "ref": {
+          "type": "string",
+          "pattern": "^e[0-9]{1,9}$"
+         },
+         "gone": {
+          "type": "boolean"
+         },
+         "idle": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string",
+          "maxLength": 2048
+         },
+         "any": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "minProperties": 1,
+           "properties": {
+            "text": {
+             "type": "string",
+             "maxLength": 200
+            },
+            "role": {
+             "type": "string",
+             "maxLength": 40
+            },
+            "name": {
+             "type": "string",
+             "maxLength": 200
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "oneOf": [
+       {
+        "required": [
+         "action"
+        ]
+       },
+       {
+        "required": [
+         "wait"
+        ]
+       }
+      ]
+     }
+    }
+   }
   },
   "device.location": {
    "type": "object",
@@ -1005,10 +1276,6 @@
        "type": "string",
        "maxLength": 200
       },
-      "ref": {
-       "type": "string",
-       "pattern": "^e[0-9]{1,9}$"
-      },
       "role": {
        "type": "string",
        "maxLength": 40
@@ -1016,6 +1283,10 @@
       "name": {
        "type": "string",
        "maxLength": 200
+      },
+      "ref": {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
       },
       "gone": {
        "type": "boolean"
@@ -1026,6 +1297,30 @@
       "url": {
        "type": "string",
        "maxLength": 2048
+      },
+      "any": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 8,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "role": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 200
+         }
+        }
+       }
       }
      }
     },
@@ -4000,6 +4295,53 @@
      "minimum": 50,
      "maximum": 5000
     },
+    "until": {
+     "type": "object",
+     "required": [
+      "text"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "gone": {
+       "type": "boolean"
+      }
+     }
+    },
+    "maxScrolls": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 30
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "near": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "inside": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "expect": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "timeoutMs": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60000
+    },
     "path": {
      "type": "array",
      "minItems": 2,
@@ -4031,39 +4373,12 @@
       }
      }
     },
-    "until": {
-     "type": "object",
-     "required": [
-      "text"
-     ],
-     "additionalProperties": false,
-     "properties": {
-      "text": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 200
-      },
-      "gone": {
-       "type": "boolean"
-      }
-     }
-    },
-    "maxScrolls": {
-     "type": "integer",
-     "minimum": 1,
-     "maximum": 30
-    },
     "confirm": {
      "type": "string",
      "maxLength": 100
     },
     "check": {
      "type": "boolean"
-    },
-    "target": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 200
     }
    }
   },
@@ -4088,6 +4403,257 @@
     }
    },
    "additionalProperties": false
+  },
+  "device.flow": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "steps"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "steps": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 20,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "action": {
+        "enum": [
+         "tap",
+         "long_press",
+         "type",
+         "clear",
+         "scroll",
+         "swipe",
+         "drag",
+         "press",
+         "navigate"
+        ]
+       },
+       "ref": {
+        "type": "string",
+        "pattern": "^e[0-9]{1,9}$"
+       },
+       "at": {
+        "type": "object",
+        "required": [
+         "x",
+         "y"
+        ],
+        "properties": {
+         "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+         },
+         "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20000
+         }
+        },
+        "additionalProperties": false
+       },
+       "obs": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+       },
+       "direction": {
+        "enum": [
+         "up",
+         "down",
+         "left",
+         "right"
+        ]
+       },
+       "amount": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "to": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^e[0-9]{1,9}$"
+         },
+         {
+          "type": "object",
+          "required": [
+           "x",
+           "y"
+          ],
+          "properties": {
+           "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+           },
+           "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20000
+           }
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "key": {
+        "enum": [
+         "home",
+         "back",
+         "apps",
+         "enter",
+         "delete",
+         "tab",
+         "escape",
+         "forward",
+         "reload"
+        ]
+       },
+       "url": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       },
+       "durationMs": {
+        "type": "integer",
+        "minimum": 50,
+        "maximum": 5000
+       },
+       "until": {
+        "type": "object",
+        "required": [
+         "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "gone": {
+          "type": "boolean"
+         }
+        }
+       },
+       "maxScrolls": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30
+       },
+       "target": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "near": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "inside": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "expect": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "timeoutMs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60000
+       },
+       "wait": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "role": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "ref": {
+          "type": "string",
+          "pattern": "^e[0-9]{1,9}$"
+         },
+         "gone": {
+          "type": "boolean"
+         },
+         "idle": {
+          "type": "boolean"
+         },
+         "url": {
+          "type": "string",
+          "maxLength": 2048
+         },
+         "any": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "minProperties": 1,
+           "properties": {
+            "text": {
+             "type": "string",
+             "maxLength": 200
+            },
+            "role": {
+             "type": "string",
+             "maxLength": 40
+            },
+            "name": {
+             "type": "string",
+             "maxLength": 200
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "oneOf": [
+       {
+        "required": [
+         "action"
+        ]
+       },
+       {
+        "required": [
+         "wait"
+        ]
+       }
+      ]
+     }
+    }
+   }
   },
   "device.observe": {
    "type": "object",
@@ -4209,10 +4775,6 @@
        "type": "string",
        "maxLength": 200
       },
-      "ref": {
-       "type": "string",
-       "pattern": "^e[0-9]{1,9}$"
-      },
       "role": {
        "type": "string",
        "maxLength": 40
@@ -4220,6 +4782,10 @@
       "name": {
        "type": "string",
        "maxLength": 200
+      },
+      "ref": {
+       "type": "string",
+       "pattern": "^e[0-9]{1,9}$"
       },
       "gone": {
        "type": "boolean"
@@ -4230,6 +4796,30 @@
       "url": {
        "type": "string",
        "maxLength": 2048
+      },
+      "any": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 8,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+         "text": {
+          "type": "string",
+          "maxLength": 200
+         },
+         "role": {
+          "type": "string",
+          "maxLength": 40
+         },
+         "name": {
+          "type": "string",
+          "maxLength": 200
+         }
+        }
+       }
       }
      }
     },
@@ -4904,7 +5494,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls.",
+   "description": "Age na tela da sessão, por elemento (ref de device_observe) ou por ponto (at). tap, long_press, type (texto no elemento em foco ou no ref), clear, scroll (direction é o que você quer VER: down mostra o que está abaixo), swipe (direction é o movimento do dedo, oposto ao scroll), drag (de ref/at até to), press (enter, delete, tab, escape, back, forward, reload; home e apps só no aparelho), navigate (url http ou https). scroll com until rola até o texto aparecer, o conteúdo acabar ou maxScrolls. A resposta diz o que entrou e saiu da tela, o título e o diálogo aberto; com expect, também se o esperado apareceu: não releia a tela sem precisar. Para vários passos seguidos, use device_flow.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -5042,13 +5632,31 @@
       "minimum": 1,
       "maximum": 30
      },
-     "confirm": {
-      "type": "string",
-      "description": "Código de aprovação de uma ação que apaga dados."
-     },
      "target": {
       "type": "string",
       "description": "Texto do elemento, no lugar de ref: o Runner lê a tela e acha o elemento pelo nome. Se mais de um combinar, pergunta qual."
+     },
+     "near": {
+      "type": "string",
+      "description": "Com target: de vários iguais, o mais perto do elemento com este nome (ex.: target \"Editar\", near \"Trabalho\")."
+     },
+     "inside": {
+      "type": "string",
+      "description": "Com target: procura só dentro do elemento com este nome."
+     },
+     "expect": {
+      "type": "string",
+      "description": "Texto que deve aparecer depois da ação: a resposta já diz se apareceu, sem device_wait."
+     },
+     "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60000,
+      "description": "Quanto esperar pelo expect (padrão 8000)."
+     },
+     "confirm": {
+      "type": "string",
+      "description": "Código de aprovação de uma ação que apaga dados."
      },
      "say": {
       "type": "string",
@@ -5893,6 +6501,269 @@
     ]
    }
   },
+  "device_flow": {
+   "annotations": {
+    "title": "Fazer vários passos",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "description": "Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "session": {
+      "type": "string",
+      "description": "Id da sessão."
+     },
+     "steps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "Passos em ordem, ex.: [{\"action\":\"type\",\"target\":\"E-mail\",\"text\":\"ana@exemplo.com\"},{\"action\":\"tap\",\"target\":\"Entrar\",\"expect\":\"Início\"}].",
+      "items": {
+       "type": "object",
+       "properties": {
+        "action": {
+         "enum": [
+          "tap",
+          "long_press",
+          "type",
+          "clear",
+          "scroll",
+          "swipe",
+          "drag",
+          "press",
+          "navigate"
+         ]
+        },
+        "ref": {
+         "type": "string",
+         "description": "Referência do elemento (ex.: e12), de device_observe."
+        },
+        "at": {
+         "type": "object",
+         "required": [
+          "x",
+          "y"
+         ],
+         "properties": {
+          "x": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "y": {
+           "type": "integer",
+           "minimum": 0
+          }
+         },
+         "additionalProperties": false,
+         "description": "Ponto da tela em pixels da captura."
+        },
+        "obs": {
+         "type": "integer",
+         "minimum": 0,
+         "description": "Número da observação em que o ref foi lido (opcional: um ref antigo é reencontrado na tela atual)."
+        },
+        "text": {
+         "type": "string",
+         "description": "Texto a digitar."
+        },
+        "direction": {
+         "enum": [
+          "up",
+          "down",
+          "left",
+          "right"
+         ]
+        },
+        "amount": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "description": "Fração da tela (padrão 0.5)."
+        },
+        "to": {
+         "anyOf": [
+          {
+           "type": "string",
+           "description": "ref de destino."
+          },
+          {
+           "type": "object",
+           "required": [
+            "x",
+            "y"
+           ],
+           "properties": {
+            "x": {
+             "type": "integer",
+             "minimum": 0
+            },
+            "y": {
+             "type": "integer",
+             "minimum": 0
+            }
+           },
+           "additionalProperties": false,
+           "description": "Ponto da tela em pixels da captura."
+          }
+         ]
+        },
+        "key": {
+         "enum": [
+          "home",
+          "back",
+          "apps",
+          "enter",
+          "delete",
+          "tab",
+          "escape",
+          "forward",
+          "reload"
+         ]
+        },
+        "url": {
+         "type": "string",
+         "description": "Endereço http ou https."
+        },
+        "durationMs": {
+         "type": "integer",
+         "minimum": 50,
+         "maximum": 5000
+        },
+        "until": {
+         "type": "object",
+         "required": [
+          "text"
+         ],
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "Texto a achar."
+          },
+          "gone": {
+           "type": "boolean",
+           "description": "Rola até o texto sumir."
+          }
+         },
+         "additionalProperties": false
+        },
+        "maxScrolls": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 30
+        },
+        "target": {
+         "type": "string",
+         "description": "Texto do elemento, no lugar de ref: o Runner lê a tela e acha o elemento pelo nome. Se mais de um combinar, pergunta qual."
+        },
+        "near": {
+         "type": "string",
+         "description": "Com target: de vários iguais, o mais perto do elemento com este nome (ex.: target \"Editar\", near \"Trabalho\")."
+        },
+        "inside": {
+         "type": "string",
+         "description": "Com target: procura só dentro do elemento com este nome."
+        },
+        "expect": {
+         "type": "string",
+         "description": "Texto que deve aparecer depois da ação: a resposta já diz se apareceu, sem device_wait."
+        },
+        "timeoutMs": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 60000,
+         "description": "Quanto esperar pelo expect (padrão 8000)."
+        },
+        "wait": {
+         "type": "object",
+         "minProperties": 1,
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "Texto contido no nome ou valor."
+          },
+          "role": {
+           "type": "string",
+           "description": "Papel exato."
+          },
+          "name": {
+           "type": "string",
+           "description": "Texto contido no nome."
+          },
+          "ref": {
+           "type": "string",
+           "description": "Referência do elemento (ex.: e12), de device_observe."
+          },
+          "gone": {
+           "type": "boolean",
+           "description": "Espera o elemento sumir."
+          },
+          "idle": {
+           "type": "boolean"
+          },
+          "url": {
+           "type": "string",
+           "description": "Trecho do endereço da página."
+          },
+          "any": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 8,
+           "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+             "text": {
+              "type": "string",
+              "description": "Texto contido no nome ou valor."
+             },
+             "role": {
+              "type": "string",
+              "description": "Papel exato."
+             },
+             "name": {
+              "type": "string",
+              "description": "Texto contido no nome."
+             }
+            },
+            "additionalProperties": false
+           },
+           "description": "Alternativas: responde na primeira que aparecer e diz qual (ex.: a tela seguinte ou a mensagem de erro)."
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "oneOf": [
+        {
+         "required": [
+          "action"
+         ]
+        },
+        {
+         "required": [
+          "wait"
+         ]
+        }
+       ],
+       "additionalProperties": false
+      }
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "session",
+     "steps"
+    ],
+    "additionalProperties": false
+   }
+  },
   "device_observe": {
    "annotations": {
     "title": "Ler a tela",
@@ -5901,7 +6772,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button \"Entrar\" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem podada (300 elementos); o cabeçalho diz o que ficou de fora.",
+   "description": "Lê a tela da sessão como uma árvore de elementos, uma linha por elemento: [e12] button \"Entrar\" x,y largura×altura native|web. Use a referência (e12) em device_act. No Android, a página da WebView aparece dentro do elemento webview. Atravessa shadow DOM e iframes da mesma origem. A árvore vem enxuta (até 300 elementos, listas longas resumidas, posição só do que se toca); o cabeçalho diz o que ficou de fora, e com maxNodes os itens de lista vêm todos.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -6104,7 +6975,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Sem o resultado no tempo, devolve TIMEOUT com um resumo da última leitura.",
+   "description": "Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Com any, várias alternativas ao mesmo tempo. Sem o resultado no tempo, devolve TIMEOUT com o título, o diálogo aberto, o nome mais parecido e a última leitura.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -6120,10 +6991,6 @@
         "type": "string",
         "description": "Texto contido no nome ou valor."
        },
-       "ref": {
-        "type": "string",
-        "description": "Referência do elemento (ex.: e12), de device_observe."
-       },
        "role": {
         "type": "string",
         "description": "Papel exato."
@@ -6131,6 +6998,10 @@
        "name": {
         "type": "string",
         "description": "Texto contido no nome."
+       },
+       "ref": {
+        "type": "string",
+        "description": "Referência do elemento (ex.: e12), de device_observe."
        },
        "gone": {
         "type": "boolean",
@@ -6142,6 +7013,31 @@
        "url": {
         "type": "string",
         "description": "Trecho do endereço da página."
+       },
+       "any": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 8,
+        "items": {
+         "type": "object",
+         "minProperties": 1,
+         "properties": {
+          "text": {
+           "type": "string",
+           "description": "Texto contido no nome ou valor."
+          },
+          "role": {
+           "type": "string",
+           "description": "Papel exato."
+          },
+          "name": {
+           "type": "string",
+           "description": "Texto contido no nome."
+          }
+         },
+         "additionalProperties": false
+        },
+        "description": "Alternativas: responde na primeira que aparecer e diz qual (ex.: a tela seguinte ou a mensagem de erro)."
        }
       },
       "additionalProperties": false

@@ -24,7 +24,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 58);
+  assert.equal(list.result.tools.length, 59);
   assert.equal(list.result.tools[0].name, 'runner_ask');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -535,6 +535,15 @@ test('device_capabilities, device_observe, device_act e device_wait falam com os
   assert.deepEqual(act.seen[0], { channel: 'device.act', payload: { sessionId: SESSION, action: 'tap', ref: 'e1', obs: 3 } });
   assert.equal(act.text, 'Tocou em "Entrar". A tela não mudou. obs 3');
   assert.equal((await call('device_wait', { session: SESSION, for: { text: 'Pronto' } }, answers)).text, 'Pronto. Achado: button "Pronto".');
+  assert.equal((await call('device_act', { session: SESSION, action: 'tap', target: 'Entrar', expect: 'Início' }, { 'device.act': { ok: true, resumo: 'Tocou em "Entrar"', mudou: true, entrou: ['Início'], saiu: ['CPF'], titulo: 'Início', esperado: true, obs: 3 } })).text,
+    'Tocou em "Entrar". A tela mudou. Entrou: "Início". Saiu: "CPF". O esperado apareceu. Título: "Início". obs 3');
+  const steps = [{ action: 'type', target: 'CPF', text: '1' }, { action: 'tap', target: 'Entrar', expect: 'Início' }, { wait: { text: 'Pedidos' } }];
+  const flow = await call('device_flow', { session: SESSION, steps }, { 'device.flow': { ok: false, passos: [{ passo: 1, ok: true, resumo: 'Digitou no campo CPF', ms: 1200 }, { passo: 2, ok: false, ask: 'NOT_FOUND', ms: 300 }], parou: { passo: 2, motivo: 'NOT_FOUND', options: [{ id: 'e3', name: 'button "Continuar"' }] }, faltaram: 1, ms: 1500, tela: 'obs 4' } });
+  assert.deepEqual(flow.seen[0], { channel: 'device.flow', payload: { sessionId: SESSION, steps } });
+  assert.equal(flow.text, 'Parou no passo 2: o elemento não está na tela (NOT_FOUND). Opções: [e3] button "Continuar". 1 passo não foi feito.\n1. Digitou no campo CPF. (1,2 s)\n2. Não feito (0,3 s)\nTela agora:\nobs 4');
+  assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps }), true);
+  assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps: [{ action: 'tap', wait: { idle: true } }] }), false);
+  assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps: [{ action: 'tap', target: 'x', confirm: 'y' }] }), false);
   assert.match((await call('device_wait', { session: SESSION, for: { text: 'x' } }, { 'device.wait': { ok: false, motivo: 'TIMEOUT', resumo: 'text|Início' } })).text, /^TIMEOUT\. Última leitura:\ntext\|Início/);
 });
 

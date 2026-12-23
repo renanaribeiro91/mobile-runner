@@ -14,7 +14,7 @@ CADA CRITÉRIO TEM PROVA GRAVADA, OU É DITO NÃO VERIFICADO
 ## Passos
 1. **Ler** — a spec inteira, sem reescrevê-la. **Saída:** lista do que ela exige.
 2. **Registrar** — critérios que um print, log, requisição ou ação do store prova, todos em um único comando, repetindo `--criterio`: `state.mjs registrar --plano "<nome>" --criterio "<texto>" --criterio "<texto>"`. **Saída:** plano ativo com ids c1, c2...
-3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_act`, `device_wait`. **Saída:** sessão e passos feitos.
+3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_flow`, `device_act`. **Saída:** sessão e passos feitos.
 4. **Provar** — por critério: `state.mjs provar <id> --sessao <id> --tipo captura|log|requisição|store --id <id>` (`session_logs` dá o id do log e da requisição, `session_capture` o caminho do arquivo, `inspector_store` o número da ação). O script confirma no Runner antes de gravar. **Saída:** critério com prova.
 5. **Fechar** — `state.mjs status`; o que falta é dito como não verificado; com tudo provado, `evidencias` e `state.mjs encerrar`. **Saída:** plano encerrado e relato.
 ## Resposta

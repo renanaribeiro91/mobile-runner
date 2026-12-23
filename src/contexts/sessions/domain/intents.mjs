@@ -61,6 +61,21 @@ const act = (/** @type {string} */ said, /** @type {string} */ text, /** @type {
   return { action: 'tap', ...(target ? { target } : {}) };
 };
 
+const WAITS = /\b(?:espera|esperar|aguarda|aguardar|wait)\b/;
+const ACTS = /\b(?:toca|tocar|toque|clica|clicar|aperta|apertar|tap|click|press|digita|digite|digitar|escreve|escreva|type|rola|role|rolar|scroll|desliza|deslizar|swipe|segura|long ?press|navega|navigate|volta|voltar|back)\b/;
+const STEP_BREAK = /\s*(?:[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|then\s+)?|\s(?:e\s+|and\s+)?(?:depois|then)\s+|\s(?:e|and)\s+(?=(?:toca|toque|clica|aperta|digita|digite|escreve|escreva|rola|role|desliza|segura|volta|espera|aguarda|tap|click|press|type|scroll|swipe|wait)\b))/iu;
+
+const waits = (/** @type {string} */ said, /** @type {Slots} */ slots) => slots.quoted ? { text: slots.quoted, ...(/\b(sumir|desaparecer|gone|disappear)\b/.test(said) ? { gone: true } : {}) } : /\b(parada|parar|idle|estavel|carregar|loading|settle)\b/.test(said) ? { idle: true } : {};
+
+/** The steps of a phrase that asks for more than one thing on the screen, in order; undefined when any part of it is not one. What is quoted is never split. @param {string} text */
+function stepsOf(text) {
+  /** @type {string[]} */
+  const kept = [];
+  const parts = text.replace(/["“«][^"”»]*["”»]/g, quote => `\u0000${kept.push(quote) - 1}\u0000`).split(STEP_BREAK).filter(Boolean).map(part => part.replace(/\u0000(\d+)\u0000/g, (_all, at) => kept[Number(at)]));
+  if (parts.length < 2 || !parts.every(part => ACTS.test(words(part)) || WAITS.test(words(part)))) return undefined;
+  return parts.map(part => { const said = words(part), slots = slotsOf(part); return WAITS.test(said) ? { wait: waits(said, slots) } : act(said, part, slots); });
+}
+
 /** @type {Intent[]} */
 export const INTENTS = [
   { tool: 'session_run', when: [START], weight: 1 },
@@ -110,11 +125,11 @@ export const INTENTS = [
   { tool: 'inspector_store', when: [/\b(store|redux|ngrx)\b/], weight: 4 },
   { tool: 'device_capabilities', when: [/\b(o que|what)\b.*\b(pode|consegue|can)\b|\bcapacidades\b|\bcapabilities\b|\bsuporta\b/], weight: 4, hears: said => ({ ...(/\b(tenta de novo|retry|verifica de novo|recomeca)\b/.test(said) ? { retry: true } : {}) }) },
   { tool: 'device_observe', when: [/\b(le|ler|observa|observar|olha|olhar|mostra|ve|read|observe|look)\b.*\b(tela|screen)\b|\bo que (tem|esta) na tela\b|\bwhat s on (the )?screen\b/], weight: 4, hears: said => ({ ...(/\b(print|foto|imagem|screenshot)\b/.test(said) ? { screenshot: true } : {}) }) },
-  { tool: 'device_act', when: [/\b(toca|tocar|toque|clica|clicar|aperta|apertar|tap|click|press|digita|digite|digitar|escreve|escreva|type|rola|role|rolar|scroll|desliza|deslizar|swipe|segura|long ?press|navega|navigate|volta|voltar|back)\b/], not: /\b(rede|internet|network|conexao|fonte|font|permissao)\b/, weight: 3, hears: act },
+  { tool: 'device_flow', when: [(_said, text) => stepsOf(text) !== undefined], weight: 9, hears: (_said, text) => ({ steps: stepsOf(text) }) },
+  { tool: 'device_act', when: [ACTS], not: /\b(rede|internet|network|conexao|fonte|font|permissao)\b/, weight: 3, hears: act },
   { tool: 'device_app', when: [/\b(apps|aplicativos)\b.*\b(instalados|installed)\b|\bestado do app\b|\b(lista|quais)\b.*\bapps\b/], weight: 4, hears: said => ({ op: /\b(estado|state)\b/.test(said) ? 'state' : 'list' }) },
   { tool: 'device_environment', when: [(_said, text) => 'steps' in interpretEnvironment(text)], not: /\b(runner|espaco|disco|disk|space|sessao|sessoes|session)\b/, weight: 4 },
-  { tool: 'device_wait', when: [/\b(espera|esperar|aguarda|aguardar|wait)\b/], weight: 4,
-    hears: (said, _text, slots) => ({ for: slots.quoted ? { text: slots.quoted, ...(/\b(sumir|desaparecer|gone|disappear)\b/.test(said) ? { gone: true } : {}) } : /\b(parada|parar|idle|estavel|carregar|loading|settle)\b/.test(said) ? { idle: true } : {} }) },
+  { tool: 'device_wait', when: [WAITS], weight: 4, hears: (said, _text, slots) => ({ for: waits(said, slots) }) },
   { tool: 'session_capture', when: [/\b(tira|tirar|faz|fazer|captura|capturar|take|capture)\b/, /\b(print|screenshot|captura|foto da tela)\b/], weight: 4 },
   { tool: 'session_screenshot', when: [/\b(ultima|last)\b/, /\b(captura|print|screenshot)\b/], weight: 5 },
   { tool: 'session_record_start', when: [/\b(grava|gravar|record|comeca a gravar|inicia gravacao)\b/], not: /\b(para|parar|pare|encerra|termina|stop|finaliza)\b/, weight: 4 },

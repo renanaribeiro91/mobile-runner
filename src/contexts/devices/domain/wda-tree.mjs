@@ -12,6 +12,8 @@ const ROLES = {
 };
 const SCROLLING = new Set(['Table', 'CollectionView', 'ScrollView']);
 const TAPPING = new Set(['Button', 'Link', 'Switch', 'Toggle', 'Icon', 'Tab', 'MenuItem', 'SegmentedControl']);
+/** WDA lists the bars of what scrolls as elements with a percentage: they say nothing of the app and change while it moves. */
+const SCROLL_BAR = /^(?:Vertical|Horizontal) scroll bar, \d+ pages?$|^Barra de rolagem (?:vertical|horizontal), \d+ páginas?$/i;
 const EDITABLE = new Set(['TextField', 'SecureTextField', 'SearchField']);
 
 /** @param {any} rect */
@@ -30,6 +32,7 @@ export const isSystemApp = bundleId => SYSTEM_APPS.has(bundleId ?? '');
  */
 function nodeOf(raw, context) {
   const type = String(raw.type ?? 'Other');
+  if (type === 'ScrollBar' || SCROLL_BAR.test(String(raw.label ?? ''))) return null;
   const rect = scaled(rectOf(raw.rect), context.scale);
   const onScreen = rect.w > 0 && rect.h > 0 && rect.x < context.screen.w && rect.y < context.screen.h && rect.x + rect.w > 0 && rect.y + rect.h > 0;
   const children = type === 'Keyboard' ? [] : (raw.children ?? []).map((/** @type {any} */ child) => nodeOf(child, context)).filter(Boolean);
@@ -46,7 +49,7 @@ function nodeOf(raw, context) {
   if (type === 'SecureTextField') { state.secure = true; if (context.system) state.system = true; }
   if (SCROLLING.has(type)) state.scrollable = true;
   const actions = [];
-  if (TAPPING.has(type) || textbox || (type === 'Cell' && /Button/.test(traits))) actions.push('tap');
+  if (TAPPING.has(type) || textbox || (type !== 'Keyboard' && /\b(?:Button|Link)\b/.test(traits))) actions.push('tap');
   if (textbox) actions.push('type');
   if (SCROLLING.has(type)) actions.push('scroll');
   const keyboard = type === 'Keyboard';
