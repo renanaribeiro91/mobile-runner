@@ -1,58 +1,20 @@
 import { invoke } from '../../runner';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '../confirm';
 import { iconSize } from '../icons';
-import { InstallTool, targetFor, type Installer } from '../install-tool';
+import { InstallTool, type Installer } from '../install-tool';
 import { Skeleton } from '../skeleton';
 import { explain } from '../../runner-error';
+import { useCreateDevice } from './use-create-device';
+import type { CreatedDevice, Platform } from './virtual-devices.types';
 
-type Platform = 'android' | 'ios';
-type Model = { id: string; name: string; family: string; size?: string; systems?: string[] };
-type Choices = { models: Model[]; systems: { id: string; name: string }[]; need?: string };
-export type CreatedDevice = { id: string; name: string };
-
-const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
 const sayNeed = (platform: Platform) => platform === 'android' ? 'Nenhum sistema Android está instalado. Instale o emulador para criar aparelhos.' : 'Nenhum sistema do iPhone está instalado. Instale o simulador para criar aparelhos.';
 
 /** "Criar aparelho": the model and the system the tools offer, the Runner creates the virtual device and the list shows it like any other. */
 export function CreateDevice({ platform, installer, onCreated }: { platform: Platform; installer?: Installer; onCreated: (device: CreatedDevice, options: { select: boolean }) => void }) {
   const [open, setOpen] = useState(false);
-  const [choices, setChoices] = useState<Choices | null>(null);
-  const [failure, setFailure] = useState('');
-  const [model, setModel] = useState('');
-  const [system, setSystem] = useState('');
-  const [creating, setCreating] = useState(false);
-  const busy = useRef(false);
-  // A creation that ends after the window was closed still reaches the list, without taking the choice from whoever moved on.
-  const visible = useRef(false);
-  visible.current = open;
-  const needTarget = choices?.need ? targetFor(choices.need) : null;
-  const needStatus = needTarget && installer ? installer.state(needTarget)?.status : undefined;
-
-  async function read() {
-    setChoices(null); setFailure('');
-    try { setChoices(await call<Choices>('devices.models', { platform })); }
-    catch (error) { setFailure(explain(error)); }
-  }
-// biome-ignore lint/correctness/useExhaustiveDependencies: lê de novo ao abrir, ao trocar de plataforma e quando a instalação do que faltava termina.
-  useEffect(() => { if (open) void read(); }, [open, platform, needStatus]);
-
-  const picked = choices?.models.find(item => item.id === model) ?? choices?.models[0];
-  const systems = (choices?.systems ?? []).filter(item => !picked?.systems || picked.systems.includes(item.id));
-  const chosenSystem = systems.find(item => item.id === system) ?? systems[0];
-  const families = [...new Set(choices?.models.map(item => item.family))];
-
-  async function create() {
-    if (busy.current || !picked || !chosenSystem) return;
-    busy.current = true; setCreating(true); setFailure('');
-    try {
-      const device = await call<CreatedDevice>('devices.create', { platform, model: picked.id, system: chosenSystem.id });
-      onCreated(device, { select: visible.current });
-      setOpen(false);
-    } catch (error) { setFailure(explain(error)); }
-    finally { busy.current = false; setCreating(false); }
-  }
+  const { choices, failure, creating, needTarget, picked, systems, chosenSystem, families, setModel, setSystem, read, create } = useCreateDevice({ open, close: () => setOpen(false), platform, installer, onCreated });
 
   return <>
     <button type="button" className="link" onClick={() => setOpen(true)}><Plus size={iconSize.md} aria-hidden="true" />Criar aparelho</button>
@@ -87,7 +49,7 @@ export function DeleteDevice({ platform, device, onDeleted }: { platform: Platfo
   async function remove() {
     if (busy.current) return;
     busy.current = true; setAsking(false); setFailure('');
-    try { await call('devices.delete', { platform, device: device.id }); onDeleted(); }
+    try { await invoke('devices.delete', { platform, device: device.id }); onDeleted(); }
     catch (error) { setFailure(explain(error)); }
     finally { busy.current = false; }
   }

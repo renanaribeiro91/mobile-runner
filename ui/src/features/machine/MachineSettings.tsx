@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { messageFor } from '../../runner-error';
 import { CheckRow } from '../check-row';
-import { FreeSpace } from '../free-space';
+import { FreeSpace } from '../free-space/FreeSpace';
 import { InstallTool, targetFor, type Installer } from '../install-tool';
 import { reveal } from '../reveal';
 import { AccessSettings } from '../settings/AccessSettings';

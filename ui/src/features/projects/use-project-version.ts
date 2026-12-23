@@ -1,7 +1,7 @@
 import { invoke, onRunner } from '../../runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { explain } from '../../runner-error';
-import type { RefInfo } from '../new-session/ref-picker';
+import type { RefInfo } from '../new-session/git-refs.types';
 import type { ContractView } from './contract-model';
 
 type GitRefs = { current: (RefInfo & { dirty: boolean }) | null; branches: RefInfo[]; tags: RefInfo[] };

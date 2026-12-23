@@ -1,5 +1,6 @@
 import { invoke } from '../../runner';
-import { since, type CommitInfo, type RefInfo } from './ref-picker';
+import { since } from './commit-age';
+import type { CommitInfo, RefInfo } from './git-refs.types';
 
 export type GitRefs = { current: (RefInfo & { dirty: boolean }) | null; changes?: number; branches: RefInfo[]; tags: RefInfo[] };
 

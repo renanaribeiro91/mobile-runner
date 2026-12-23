@@ -26,7 +26,7 @@ const outsideFences = text => {
   }).filter(line => line !== null);
 };
 
-const helpSource = await read(path.join(root, 'ui/src/features/help/HelpCenter.tsx'));
+const helpSource = await read(path.join(root, 'ui/src/features/help/guides.constants.ts'));
 const helpGroups = [];
 for (const match of helpSource.matchAll(/\{ title: '([^']+)', guides:|\{ file: '([^']+)', title: '([^']+)'/g)) {
   if (match[1]) helpGroups.push({ group: match[1], guides: [] });
