@@ -142,5 +142,5 @@ export function createSessionControl(core) {
     void controls.drop(sessionId);
   }
 
-  return { mayAct, generalMayAct: () => agentMayAct, engaged, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
+  return { mayAct, generalMayAct: () => agentMayAct, engaged, agentChoice, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
 }

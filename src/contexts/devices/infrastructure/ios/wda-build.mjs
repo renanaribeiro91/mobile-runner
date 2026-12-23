@@ -7,6 +7,9 @@ import { WDA_VERSION } from '../../../toolchain/infrastructure/install/install-w
 import { deviceFailure, reasonOf, runLogged } from './wda-output.mjs';
 import { AGENT_SOURCE_VERSION, agentSource } from './wda-source.mjs';
 
+/** @type {Map<string, string>} The build of each Xcode program, as it last answered. */
+const xcodeBuilds = new Map();
+
 /** The builds going on now, by folder. */
 const builds = new Map();
 
@@ -36,14 +39,21 @@ async function built(/** @type {string} */ derived) {
 export function createWdaBuild({ root, install, xcodebuild, buildIdleMs, onBuilding, spawnImpl, registry }) {
   const env = agentEnv();
 
-  /** `Build version 17F42` of the selected Xcode: the build is cached per Xcode, so an update rebuilds. */
-  async function xcodeBuild() {
-    const program = await tool(xcodebuild, 'xcodebuild');
+  async function readXcodeBuild(/** @type {string} */ program) {
     const run = runLogged(program, ['-version'], { env, timeoutMs: 60000, spawnImpl });
     const code = await run.done, lines = run.tail();
     const build = /Build version (\S+)/.exec(lines.join('\n'))?.[1];
     if (code !== 0 || !build) throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'xcode' });
-    return { program, build };
+    return build;
+  }
+
+  /** `Build version 17F42` of the selected Xcode: the build is cached per Xcode, so an update rebuilds. Asking takes over 1 s: the answer known is used at once and asked again behind it, for the next opening. */
+  async function xcodeBuild() {
+    const program = await tool(xcodebuild, 'xcodebuild');
+    const known = xcodeBuilds.get(program);
+    const asked = readXcodeBuild(program).then(build => { xcodeBuilds.set(program, build); return build; }, error => { xcodeBuilds.delete(program); throw error; });
+    if (known) asked.catch(() => {});
+    return { program, build: known ?? await asked };
   }
 
   async function ensureBuilt(/** @type {import('./wda-agent.d.mts').DeviceTarget | undefined} */ device) {
