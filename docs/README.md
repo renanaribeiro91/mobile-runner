@@ -15,7 +15,8 @@ Cada guia segue o mesmo caminho: para que serve, antes de começar, passos com o
 - [Cadastrar projeto](guias/cadastrar-projeto.md): dizer ao Runner qual pasta é um projeto
 - [O que o Runner faz](guias/o-que-o-runner-faz.md): o que é seu e o que o Runner assume sozinho
 - [Como o Runner funciona](guias/como-o-runner-funciona.md): as partes, o caminho de uma sessão e onde fica cada coisa na tela
-- [Configurar o projeto](guias/arquivo-do-projeto.md): escrever o `.mobile-runner.json`, propriedade por propriedade
+- [Configurar o projeto](guias/arquivo-do-projeto.md): criar o `.mobile-runner.json` e escrever os scripts de cada plataforma
+- [Propriedades do arquivo](guias/propriedades-do-arquivo.md): cada propriedade do `.mobile-runner.json`, com tipo, limite e exemplo
 - [Escolher ambiente](guias/ambientes.md): trocar entre ambientes e preencher as variáveis de cada um
 - [Projetos ligados](guias/projetos-ligados.md): rodar do seu código um projeto que o app usa (microfrontend, API)
 - [Exemplos de projetos](guias/exemplos-de-projetos.md): cinco projetos fictícios com o arquivo inteiro: navegador, Ionic, vários ambientes, duas marcas e microfrontend
@@ -38,6 +39,8 @@ Cada guia segue o mesmo caminho: para que serve, antes de começar, passos com o
 ## Claude
 
 - [Usar com o Claude](guias/claude.md): deixar o Claude rodar e investigar seus apps
+- [O que pedir ao Claude](guias/claude-ferramentas.md): o que o agente sabe fazer, com pedidos de exemplo
+- [Receitas com o Claude](guias/claude-receitas.md): pedidos prontos para copiar, do bug ao ticket
 - [Telas conhecidas](guias/telas-conhecidas.md): salvar o caminho até uma tela e fechar avisos do app sozinho
 - [Habilidades do Copiloto](guias/copiloto.md): o que pedir e como cada habilidade responde, com exemplos
 

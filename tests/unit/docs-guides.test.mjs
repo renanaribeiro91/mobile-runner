@@ -144,7 +144,7 @@ test('toda mensagem entre aspas nos guias existe no produto', async () => {
   assert.deepEqual(missing, []);
 });
 
-const contractDocs = [path.join(guidesDir, 'arquivo-do-projeto.md'), path.join(guidesDir, 'exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
+const contractDocs = [path.join(guidesDir, 'arquivo-do-projeto.md'), path.join(guidesDir, 'propriedades-do-arquivo.md'), path.join(guidesDir, 'exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
 
 for (const file of contractDocs) {
   test(`exemplos de contrato em ${path.relative(docs, file)} valem pelo contrato real`, async () => {

@@ -22,6 +22,7 @@ const allGroups: Group[] = [
     { file: 'o-que-o-runner-faz.md', title: 'O que o Runner faz', page: 'repos' },
     { file: 'como-o-runner-funciona.md', title: 'Como o Runner funciona', page: 'repos' },
     { file: 'arquivo-do-projeto.md', title: 'Configurar o projeto', page: 'repos' },
+    { file: 'propriedades-do-arquivo.md', title: 'Propriedades do arquivo', page: 'repos' },
     { file: 'ambientes.md', title: 'Escolher ambiente', page: 'repos' },
     { file: 'projetos-ligados.md', title: 'Projetos ligados', page: 'new' },
     { file: 'exemplos-de-projetos.md', title: 'Exemplos de projetos', page: 'repos' },
@@ -41,6 +42,8 @@ const allGroups: Group[] = [
   ] },
   { title: 'Claude', guides: [
     { file: 'claude.md', title: 'Usar com o Claude', page: 'agents' },
+    { file: 'claude-ferramentas.md', title: 'O que pedir ao Claude', page: 'agents' },
+    { file: 'claude-receitas.md', title: 'Receitas com o Claude', page: 'agents' },
     { file: 'telas-conhecidas.md', title: 'Telas conhecidas', page: 'repos' },
     { file: 'copiloto.md', title: 'Habilidades do Copiloto', page: 'agents' },
   ] },
