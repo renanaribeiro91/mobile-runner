@@ -126,9 +126,10 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
   const ask = (method, params) => command(method, params).catch(() => undefined);
   // The timer exists only while events wait: a quiet page wakes nothing.
   let timer;
-  const flush = () => { clearTimeout(timer); timer = undefined; for (const event of queue) if (event.t) event.age = Date.now() - event.t; while (queue.length) emit(queue.splice(0, MAX_BATCH)); };
+  const flush = () => { clearTimeout(timer); timer = undefined; for (const event of queue) event.age = Date.now() - event.t; while (queue.length) emit(queue.splice(0, MAX_BATCH)); };
   const push = event => {
     if (!event || closed || queue.length >= MAX_QUEUE) return;
+    event.t ??= Date.now();
     queue.push(event);
     if (!timer) { timer = setTimeout(flush, flushMs); timer.unref?.(); }
   };

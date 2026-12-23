@@ -176,7 +176,7 @@ test('redirecionamento com o cronômetro parado também tem duração medida', a
   clock.at = 35;
   collector.onMessage('Network.requestWillBeSent', { requestId: '3', request: { url: 'http://app/new', method: 'GET', headers: {} }, timestamp: 0, type: 'Document', redirectResponse: { url: 'http://app/old', status: 302, statusText: 'Found', headers: { Location: '/new' }, mimeType: '' } });
   const [navigation, event] = await settle();
-  assert.deepEqual(navigation, { kind: 'navigation', url: 'http://app/old' });
+  assert.deepEqual([navigation.kind, navigation.url], ['navigation', 'http://app/old']);
   assert.equal(event.status, 302);
   assert.equal(event.durationMs, 25);
 });
@@ -188,7 +188,7 @@ test('cada página que o app carrega vira um evento de navegação, sem repetir 
   collector.onMessage('Network.responseReceived', { requestId: 'x1', response: { status: 200, headers: {}, mimeType: 'application/json' } });
   collector.onMessage('Network.loadingFinished', { requestId: 'x1', timestamp: 2, encodedDataLength: 1536 });
   const events = await settle();
-  assert.deepEqual(events.filter(event => event.kind === 'navigation'), [{ kind: 'navigation', url: 'http://app/home?token=X' }]);
+  assert.deepEqual(events.filter(event => event.kind === 'navigation').map(event => event.url), ['http://app/home?token=X']);
   assert.equal(events.find(event => event.kind === 'http').size, 1536);
 });
 

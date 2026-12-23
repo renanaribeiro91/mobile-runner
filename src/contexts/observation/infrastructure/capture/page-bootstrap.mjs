@@ -27,7 +27,7 @@ ${beaconUrl ? '' : `  // The inspector's agent loads only when the Runner rings 
     if (!queue.length || !post || sending) return;
     if (dropped) { queue.unshift({ kind: 'console', level: 'warn', text: dropped + ' eventos não registrados' }); dropped = 0; }
     var batch = queue.splice(0, 100), now = Date.now();
-    // The phone's clock is not the computer's: a step says how long ago it was.
+    // The phone's clock is not the computer's: each event says how long ago it was.
     batch.forEach(function (event) { if (event.t) event.age = now - event.t; });
     var body = JSON.stringify({ events: batch });
     sending = true;
@@ -38,7 +38,7 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
         .then(function () { sending = false; if (queue.length) later(300); }, failed);
     } catch (e) { failed(); }
   }
-  function push(event) { if (event.kind === 'step') event.t = Date.now(); if (queue.length >= 5000) { dropped++; return; } queue.push(event); later(300); }
+  function push(event) { event.t = Date.now(); if (queue.length >= 5000) { dropped++; return; } queue.push(event); later(300); }
   function show(value) {
     if (typeof value === 'string') return value;
     if (value instanceof Error) return String(value.stack || value);

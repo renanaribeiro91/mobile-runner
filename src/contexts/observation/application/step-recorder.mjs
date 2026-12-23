@@ -2,6 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
+import { happenedAt } from '../domain/event-time.mjs';
 import { buildSteps, stepsDocument } from '../domain/step-by-step.mjs';
 
 /** The page and the log hand over what happened a moment after it did. */
@@ -35,7 +36,7 @@ export function createStepRecorder({ read, logs, readBody, projectName, watchPho
     const { kind: _kind, t: _t, age, ...step } = event;
     // The session says the app is closed each time anything about it changes.
     if (step.action === 'closed' && entry.steps.at(-1)?.action === 'closed') return;
-    entry.steps.push({ ...step, at: now() - (Number.isFinite(age) && age > 0 ? age : 0) });
+    entry.steps.push({ ...step, at: happenedAt({ age }, now()) });
   }
 
   /** The video stopped: nothing after this moment counts, whenever the file is ready. @param {string} sessionId */

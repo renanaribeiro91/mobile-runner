@@ -1,3 +1,4 @@
+import { happenedAt } from '../../observation/domain/event-time.mjs';
 import { routeObserveScript } from '../../observation/infrastructure/capture/page-bootstrap.mjs';
 import { createReloadWatch, reloadLoopCause } from '../../source/domain/reload-loop.mjs';
 import { randomUUID } from 'node:crypto';
@@ -1744,7 +1745,7 @@ export function createSessionCoordinator({
       if (!log || !seen) continue;
       const logId = newEventId();
       if (log.channel === 'http') await saveRequest(entry.root, logId, requestRecord(event), { requestBody: bodyBuffer(event.requestBody), responseBody: bodyBuffer(event.responseBody) }).catch(() => {});
-      const stamped = { ...log, id: logId, ts: log.ts ?? new Date().toISOString() };
+      const stamped = { ...log, id: logId, ts: log.ts ?? new Date(happenedAt(event)).toISOString() };
       if ((entry.swGroup ??= createServiceWorkerGroup(item => entry.observeStore?.append(item))).take(stamped)) continue;
       await entry.observeStore.append(stamped).catch(() => {});
       if (log.channel === 'console') await explainBootFailure(entry, log).catch(() => entry.observeStore?.append({ channel: 'runner', severity: 'warn', code: 'BOOT_EXPLANATION_FAILED', message: 'O Runner não conseguiu analisar o erro do app ao iniciar; o erro continua nos logs do app.', ts: new Date().toISOString() }).catch(() => {}));
