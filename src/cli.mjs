@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { dataDir } from './shared/files/paths.mjs';
+import { dataDir, productRoot } from './shared/files/paths.mjs';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -34,7 +34,6 @@ import { pruneCache } from './contexts/housekeeping/application/cache-prune.mjs'
 import { REMOVABLE_GROUPS } from './shared/domain/disk-groups.mjs';
 import { CLI_HELP } from './cli-help.mjs';
 
-export const runnerRoot = fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/, '');
 const logSchema = JSON.parse(await readFile(new URL('./contracts/log-event.schema.json', import.meta.url), 'utf8'));
 const logValidator = new Ajv();
 addFormats(logValidator);

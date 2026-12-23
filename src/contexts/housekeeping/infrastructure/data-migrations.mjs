@@ -1,14 +1,13 @@
 // @ts-check
 import { allowed, atomicWrite, createBackup, resolveLock, snapshot } from '../../settings/infrastructure/config-backup.mjs';
 import { readFile, unlink, } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 
 const currentSchema = 1;
-const appVersion = createRequire(import.meta.url)('../../../../package.json').version;
+const appVersion = productPackage.version;
 async function readVersion(root) {
   try {
     const value = JSON.parse(await readFile(await ownedPath(root, 'data-version.json', { existing: true }), 'utf8'));

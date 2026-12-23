@@ -1,11 +1,10 @@
 // @ts-check
 // Updates come from version tags (vX.Y.Z) of the product's repository; the app is rebuilt locally.
-import { readFileSync } from 'node:fs';
 import { exec } from '../../../shared/process/child.mjs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
 import { signApp } from '../infrastructure/code-signing.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
@@ -72,9 +71,7 @@ export async function defaultGit(args, { install, signal, timeout = MINUTE, idle
 }
 
 /** Where versions are published: the product's own repository, so an install follows it wherever its folder was cloned from (another remote, one off the network). */
-export const UPDATE_SOURCE = (() => {
-  try { return JSON.parse(readFileSync(new URL('../../../../package.json', import.meta.url), 'utf8')).repository?.url || 'origin'; } catch { return 'origin'; }
-})();
+export const UPDATE_SOURCE = productPackage.repository?.url || 'origin';
 
 /** A test or a private mirror names another source in the install record; everyone else follows the product's repository. @param {any} install */
 const sourceOf = install => (typeof install?.updateSource === 'string' && install.updateSource) || UPDATE_SOURCE;

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
+import { productRoot } from '../../../../shared/files/paths.mjs';
 import { findRepository, forSourceMode } from '../../../projects/application/catalog.mjs';
 import { resolveRunProfile } from '../../../projects/application/run-profile.mjs';
 import { packageLayoutProblem } from '../../../projects/application/inspect-projects.mjs';
@@ -76,10 +76,9 @@ export async function checkBranch(plan) {
     if (layoutProblem) return issue('PACKAGE_LAYOUT_UNSUPPORTED', `O layout de dependências deste app não é suportado: ${layoutProblem}.`);
   }
   const packageSource = packageEvidence(plan.selectedPackageText, plan.gitSource.sha, path.posix.join(plan.repository.manifest.packageRoot ?? '.', 'package.json'));
-  const runnerRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-  plan.evidence.runnerSourceHash = await runnerSourceHash(runnerRoot);
+  plan.evidence.runnerSourceHash = await runnerSourceHash(productRoot);
   plan.evidence.sourceGraph = { schemaVersion: 1, inspectorVersion: 2, fileSha256: packageSource.fileSha256,
-    runnerFiles: await runnerManifestEvidence(runnerRoot, plan.repository.manifest, plan.root), facts: packageSource.facts };
+    runnerFiles: await runnerManifestEvidence(productRoot, plan.repository.manifest, plan.root), facts: packageSource.facts };
   if (plan.projectContractText !== null) plan.evidence.sourceGraph.facts.push(gitBlobFact(plan.projectContractText, plan.gitSource.sha, path.posix.join(plan.repository.manifest.packageRoot ?? '.', PROJECT_CONTRACT_FILE), 'project-contract'));
   const warnings = [
     ...(plan.gitSource.offline ? [staleBranchMessage(plan.selection.ref ?? plan.gitSource.branch, plan.gitSource)] : []),

@@ -1,24 +1,23 @@
 // @ts-check
 import { lstat, realpath, mkdir, mkdtemp, open } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { requireCondition } from '../domain/errors.mjs';
-import { dataDir } from './paths.mjs';
+import { dataDir, productRoot } from './paths.mjs';
 
 export function inside(root, target) {
   const relative = path.relative(root, target);
   return relative !== '' && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative);
 }
 const canonicalDataRoot = realpath(dataDir).catch(() => null);
-const canonicalProductRoot = realpath(fileURLToPath(new URL('../../../', import.meta.url)));
+const canonicalProductRoot = realpath(productRoot);
 export async function ownedPath(root, relative, { existing = false } = {}) {
   requireCondition(typeof relative === 'string' && relative.length > 0 && !path.isAbsolute(relative), 'PATH_ESCAPE');
   const canonicalRoot = await realpath(root);
   const dataRoot = await canonicalDataRoot ?? path.resolve(dataDir);
   let productOwned = false;
   if (existing && canonicalRoot !== dataRoot && !inside(dataRoot, canonicalRoot)) {
-    const productRoot = await canonicalProductRoot;
-    productOwned = canonicalRoot === productRoot || inside(productRoot, canonicalRoot);
+    const installedRoot = await canonicalProductRoot;
+    productOwned = canonicalRoot === installedRoot || inside(installedRoot, canonicalRoot);
   }
   requireCondition(canonicalRoot === dataRoot || inside(dataRoot, canonicalRoot) || productOwned, 'RUNNER_OWNERSHIP_REQUIRED');
   requireCondition(canonicalRoot === path.resolve(root), 'PATH_ESCAPE');
