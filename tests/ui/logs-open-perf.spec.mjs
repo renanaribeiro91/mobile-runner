@@ -20,7 +20,7 @@ test('os logs abrem rápido e o filtro responde em menos de 100 ms, numa sessão
     const seed = `import { writeFile, rm } from 'node:fs/promises';
       import path from 'node:path';
       import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session.mjs')).href)};
-      import { newEventId } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/observation/infrastructure/logs/log-store.mjs')).href)};
+      import { newEventId } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/observation/infrastructure/logs/log-event.mjs')).href)};
       const made = [];
       for (const [stage, count] of [['small', ${SMALL}], ['big', ${BIG}]]) {
         const session = await createSession(process.env.MR_DATA_DIR);

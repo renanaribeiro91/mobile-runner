@@ -8,7 +8,7 @@ import { requireCondition } from '../../../shared/domain/errors.mjs';
 import { ownerIdentified, probeFolder, recordedPidAlive, probeProcesses, stopProcesses } from '../infrastructure/session-processes.mjs';
 import { LIVE_STATES, TERMINAL_STATES, isUncertain } from '../../../shared/domain/session-states.mjs';
 import { ownedPath, privateDirectory, writePrivate } from '../../../shared/files/owned-paths.mjs';
-import { releaseLogStore, sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
+import { releaseLogStore, sessionLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { errorMessages } from '../../../shared/domain/error-messages.mjs';
 import { removeTree, rename } from '../../../shared/files/raw-fs.mjs';
 

@@ -1,6 +1,6 @@
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { hostDescription, hostKey } from '../../../device-route/infrastructure/device-host.mjs';
-import { sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 
 /** No LAN at all, or a LAN whose route a VPN diverts (the choice keeps the interface it found). */
 const lanProblem = choice => choice.iface ? ['LAN_ROUTE_VIA_TUNNEL', errorMessages.LAN_ROUTE_VIA_TUNNEL] : ['DEVICE_LAN_MISSING', errorMessages.DEVICE_LAN_MISSING];

@@ -7,7 +7,7 @@ import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { childRegistry } from '../../../shared/process/child-registry.mjs';
 import { redactableValues } from '../../../shared/text/build-diagnostics.mjs';
 import { propertyCredentialValues, redactValues } from '../../../shared/text/sanitize.mjs';
-import { sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { angularCliPath } from '../../toolchain/infrastructure/angular-cli.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
 import { resolveCommand, sessionWorkspace } from '../../toolchain/infrastructure/project-command.mjs';

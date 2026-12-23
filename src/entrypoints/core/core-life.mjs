@@ -2,7 +2,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { startAgentSocket } from '../../contexts/agents/infrastructure/agent-socket.mjs';
 import { releaseParkedAgents } from '../../contexts/devices/infrastructure/ios/wda-parking.mjs';
 import { migrateDataDir } from '../../contexts/housekeeping/infrastructure/data-migrations.mjs';
-import { closeLogStores, sessionLogStore } from '../../contexts/observation/infrastructure/logs/log-store.mjs';
+import { closeLogStores, sessionLogStore } from '../../contexts/observation/infrastructure/logs/shared-log-stores.mjs';
 import { listSessions, readSession, reconcileOrphanSessions } from '../../contexts/sessions/application/session.mjs';
 import { LIVE_STATES } from '../../shared/domain/session-states.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';

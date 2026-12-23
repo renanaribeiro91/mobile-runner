@@ -2,7 +2,7 @@ import path from 'node:path';
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { forSourceMode } from '../../../projects/application/catalog.mjs';
 import { parseProjectContract, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../../projects/application/project-contract.mjs';
 import { readContractText, readPackageText, readRevisionFile } from '../../../projects/application/revision-files.mjs';

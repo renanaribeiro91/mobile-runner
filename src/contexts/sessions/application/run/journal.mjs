@@ -4,7 +4,7 @@ import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
 import { ownedPath, writePrivate } from '../../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { createPhaseClock } from '../../../observation/application/phase-clock.mjs';
-import { releaseLogStore, sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
+import { releaseLogStore, sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { transition } from '../../domain/run-session.mjs';
 
 /** What a session writes down: its state on disk and its own lines in the log. */

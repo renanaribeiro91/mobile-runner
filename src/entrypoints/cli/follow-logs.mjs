@@ -3,7 +3,7 @@ import { open, readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { shownLog } from '../../contexts/observation/infrastructure/logs/log-store.mjs';
+import { shownLog } from '../../contexts/observation/infrastructure/logs/log-event.mjs';
 import { requireCondition } from '../../shared/domain/errors.mjs';
 import { ownedPath } from '../../shared/files/owned-paths.mjs';
 

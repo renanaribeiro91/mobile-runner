@@ -26,7 +26,7 @@ import { stageGitSource } from '../../src/contexts/source/infrastructure/git-sou
 import { setSettings } from '../../src/contexts/settings/infrastructure/settings.mjs';
 import { acquireRunnerLock } from '../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../src/shared/process/kill-tree.mjs';
-import { sessionLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs';
 import { liveReloadOf } from '../../src/contexts/source/domain/live-reload.mjs';
 import { artifactDigest } from '../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { startShareProxy } from '../../src/contexts/device-route/infrastructure/share-proxy.mjs';

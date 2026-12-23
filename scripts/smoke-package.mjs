@@ -34,7 +34,7 @@ try {
   const seed = `import { rm, writeFile } from 'node:fs/promises';
     import path from 'node:path';
     import { createSession } from ${JSON.stringify(new URL('../src/contexts/sessions/application/session.mjs', import.meta.url).href)};
-    import { newEventId } from ${JSON.stringify(new URL('../src/contexts/observation/infrastructure/logs/log-store.mjs', import.meta.url).href)};
+    import { newEventId } from ${JSON.stringify(new URL('../src/contexts/observation/infrastructure/logs/log-event.mjs', import.meta.url).href)};
     for (const stage of ['dsv', 'hml', 'prd']) {
       const session = await createSession(process.env.MR_DATA_DIR);
       await rm(path.join(session.root, 'session.json'));

@@ -8,7 +8,8 @@ import { createRouteHttp } from '../../../observation/infrastructure/capture/rou
 import { createServiceWorkerGroup } from '../../../observation/infrastructure/capture/service-worker-group.mjs';
 import { bodyBuffer, observedLog, requestRecord } from '../../../observation/infrastructure/capture/web-events.mjs';
 import { createConsoleGroups } from '../../../observation/infrastructure/logs/console-groups.mjs';
-import { newEventId, sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
+import { newEventId } from '../../../observation/infrastructure/logs/log-event.mjs';
+import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { saveRequest } from '../../../observation/infrastructure/logs/request-store.mjs';
 import { createReloadWatch, reloadLoopCause } from '../../../source/domain/reload-loop.mjs';
 import { failureMessage } from '../../domain/failure-message.mjs';

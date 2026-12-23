@@ -1,5 +1,5 @@
 import { errorMessages } from '../../../../shared/domain/error-messages.mjs';
-import { sessionLogStore } from '../../../observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { dirtyPaths, isSecretPath } from '../../../source/infrastructure/git-sources.mjs';
 import { startLiveSync } from '../../../source/infrastructure/live-sync.mjs';
 

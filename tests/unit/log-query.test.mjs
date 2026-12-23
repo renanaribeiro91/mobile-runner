@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from '../helpers.mjs';
-import { createLogStore, eventId, newEventId, shownLog } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { eventId, newEventId, shownLog } from '../../src/contexts/observation/infrastructure/logs/log-event.mjs';
+import { createLogStore } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 import { observedLog } from '../../src/contexts/observation/infrastructure/capture/web-events.mjs';
 import { filterLogs, isFiltered, summarizeLogs } from '../../src/contexts/observation/application/log-query.mjs';
 

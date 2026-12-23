@@ -3,7 +3,7 @@ import { hasEnded, isUncertain } from '../../../shared/domain/session-states.mjs
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
-import { releaseLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
+import { releaseLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { listSessions, verifySession } from '../../sessions/application/session.mjs';
 
 /**

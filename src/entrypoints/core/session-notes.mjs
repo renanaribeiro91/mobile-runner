@@ -1,4 +1,4 @@
-import { sessionLogStore } from '../../contexts/observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../contexts/observation/infrastructure/logs/shared-log-stores.mjs';
 import { startLine } from '../../contexts/projects/domain/version-label.mjs';
 import { readSession } from '../../contexts/sessions/application/session.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';

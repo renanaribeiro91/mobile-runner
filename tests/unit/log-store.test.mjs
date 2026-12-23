@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../helpers.mjs';
-import { createLogStore, eventId, newEventId, onLogAppended } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
+import { eventId, newEventId } from '../../src/contexts/observation/infrastructure/logs/log-event.mjs';
+import { createLogStore, onLogAppended } from '../../src/contexts/observation/infrastructure/logs/log-store.mjs';
 
 test('store grava e filtra eventos sanitizados, limita tamanho e mantém HTTP sem texto bruto', async t => {
   const root = await fixture(t), store = createLogStore({ sessionRoot: root, sessionId: 's1', maxBytes: 300 });
@@ -107,7 +108,7 @@ test('console e rede do app ficam como chegaram; o que o Runner escreve segue re
 const note = (message, extra = {}) => ({ channel: 'runner', severity: 'info', message, ts: '2026-10-30T00:00:00Z', ...extra });
 
 test('o registro dá o mesmo armazenamento à sessão: escritor e leitor dividem o índice e a consulta não relê o arquivo', async t => {
-  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs');
   const root = await fixture(t), sessionId = 's-shared';
   t.after(() => releaseLogStore(root, sessionId));
   const writer = sessionLogStore({ sessionRoot: root, sessionId });
@@ -122,7 +123,7 @@ test('o registro dá o mesmo armazenamento à sessão: escritor e leitor dividem
 });
 
 test('com 5.000 eventos: a primeira leitura carrega uma vez; os polls com cursor, com ou sem linha nova, não releem o arquivo e respondem rápido', async t => {
-  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs');
   const root = await fixture(t), sessionId = 's-5k';
   t.after(() => releaseLogStore(root, sessionId));
   const start = Date.parse('2026-10-30T00:00:00Z');
@@ -144,7 +145,7 @@ test('com 5.000 eventos: a primeira leitura carrega uma vez; os polls com cursor
 });
 
 test('uma gravação de fora do processo é vista na consulta seguinte, com uma só recarga', async t => {
-  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs');
   const root = await fixture(t), sessionId = 's-external';
   t.after(() => releaseLogStore(root, sessionId));
   const store = sessionLogStore({ sessionRoot: root, sessionId });
@@ -172,7 +173,7 @@ test('um leitor de sessão gravada por outro processo lê só os bytes novos, se
 });
 
 test('rotação continua valendo pelo registro e não força releitura', async t => {
-  const { sessionLogStore, releaseLogStore, setLogMaxBytes } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { sessionLogStore, releaseLogStore, setLogMaxBytes } = await import('../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs');
   const root = await fixture(t), sessionId = 's-rotate';
   setLogMaxBytes(600);
   t.after(async () => { await releaseLogStore(root, sessionId); setLogMaxBytes(50 * 1024 * 1024); });
@@ -191,7 +192,7 @@ test('rotação continua valendo pelo registro e não força releitura', async t
 });
 
 test('leitores de sessões sem escritor ficam em poucos: o mais antigo fecha; soltar fecha e esquece', async t => {
-  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/log-store.mjs');
+  const { sessionLogStore, releaseLogStore } = await import('../../src/contexts/observation/infrastructure/logs/shared-log-stores.mjs');
   const roots = [];
   for (let i = 0; i < 5; i++) roots.push(await fixture(t));
   t.after(() => Promise.all(roots.map((root, i) => releaseLogStore(root, `s${i}`))));

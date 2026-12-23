@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
 import { expandForSpawn } from '../../../shared/domain/pipeline.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-import { sessionLogStore } from '../../observation/infrastructure/logs/log-store.mjs';
+import { sessionLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
 import { processIdentity } from '../../../shared/files/runner-lock.mjs';
 import { createOutputBlocks } from '../../../shared/process/output-blocks.mjs';
 import { LONG_OPERATION_CEILING_MS } from '../../../shared/process/idle-deadline.mjs';
