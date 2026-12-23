@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Camera, Circle, MonitorPlay, RefreshCw } from 'lucide-react';
+import { ArrowLeftRight, Camera, Circle, MonitorPlay, Smartphone } from 'lucide-react';
 import { explain, failure } from '../../runner-error';
 import { watchDevices } from '../device-watch';
 import { hostIsMac } from '../platform-labels';
+import { ChoosePhone } from './ChoosePhone';
 import { iconSize } from '../icons';
 import { useRecorder } from '../live-screen/use-recorder';
 import { SavedNotice, saveFile, useSaved } from '../saved-file';
 import { clock } from '../sessions/DeviceScreen';
 import { useWindowTask } from '../window-tasks';
 import { phonesImage, phonesStream } from './compose';
-import { connectionOf, PhoneTile } from './PhoneTile';
+import { PhoneTile } from './PhoneTile';
 import type { Phone, Tile } from './phone.types';
 import './mirror.css';
 
@@ -23,6 +24,7 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
   const [on, setOn] = useState<Phone[]>([]);
   const [presenting, setPresenting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [looking, setLooking] = useState(false);
   const [held, setHeld] = useState(0);
   const [saved, setSaved] = useSaved();
   const tiles = useRef(new Map<string, Tile>());
@@ -36,8 +38,10 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
     setLiveCount([...tiles.current.values()].filter(item => item.live).length);
   }, []);
   const read = useCallback(async () => {
+    setLooking(true);
     try { const next = await window.runner.invoke('mirror.phones', {}) as Found; setFound(next); setNotice(''); return next; }
     catch (error) { setNotice(explain(error)); return null; }
+    finally { setLooking(false); }
   }, []);
   useEffect(() => {
     if (!active) return;
@@ -111,18 +115,10 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
     {on.length === 0 && <p className="page-description">Veja a tela dos seus celulares aqui, lado a lado, para comparar, apresentar ou gravar.</p>}
     {notice && <p className="mirror-notice" role="status">{notice}</p>}
     {saved && !presenting && <SavedNotice saved={saved} />}
-    <section className="mirror-stage" aria-label="Celulares espelhados">
+    <section className="mirror-stage" data-count={on.length} aria-label="Celulares espelhados">
       {on.map(phone => <PhoneTile key={phone.id} phone={phone} keep={Boolean(recording) || held > 0} onTile={onTile} onRemove={() => remove(phone.id)} />)}
-      {found && on.length < limit && <div className="mirror-slot mirror-add">
-        <h2>{on.length ? 'Colocar outro ao lado' : 'Escolha um celular'}</h2>
-        <p>{on.length ? 'Para comparar ou apresentar os dois juntos.' : 'Ligue pelo cabo ou use um já autorizado na mesma rede Wi-Fi. Não precisa de projeto nem de sessão.'}</p>
-        {free.length > 0 ? <ul className="mirror-phones">{free.map(phone => <li key={phone.id}>
-          <div><strong>{phone.name}</strong><span data-missing={!phone.ready || undefined}>{phone.missing ?? connectionOf(phone)}</span></div>
-          {phone.ready && <button type="button" className={on.length ? undefined : 'primary'} aria-label={`Espelhar ${phone.name}`} onClick={() => add(phone)}>Espelhar</button>}
-        </li>)}</ul> : <p className="mirror-none">{on.length ? 'Nenhum outro celular encontrado.' : 'Nenhum celular encontrado.'} {hostIsMac ? 'No Android, ligue a Depuração USB. No iPhone, desbloqueie e toque em Confiar.' : 'No celular, ligue a Depuração USB e aceite o aviso que aparece nele.'}</p>}
-        <div className="mirror-help"><button type="button" onClick={() => { void read(); }}><RefreshCw size={iconSize.sm} aria-hidden="true" />Procurar de novo</button>
-          <button type="button" className="link" onClick={() => onOpenGuide('espelhamento.md')}>Como preparar o celular</button></div>
-      </div>}
+      {(!found || on.length < limit) && <ChoosePhone beside={on.length > 0} phones={free} looking={looking} known={Boolean(found)} onChoose={add} onLook={() => { void read(); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
+      {on.length === 0 && <div className="mirror-ghost" aria-hidden="true"><Smartphone size={40} /><span>A tela do celular aparece aqui</span></div>}
     </section>
     {presenting && <button type="button" className="mirror-leave" onClick={() => setPresenting(false)}>Sair (Esc)</button>}
   </div>;

@@ -28,10 +28,10 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 ### Colocar um celular na tela
 
 1. Abra **Espelhamento** no menu. Resultado esperado: a lista mostra os celulares encontrados. O que ainda não está pronto diz o que falta.
-2. Clique em **Espelhar** ao lado do celular. Resultado esperado: a tela dele aparece, com o nome e **Ao vivo**, seguido de **USB** ou **Wi-Fi**.
+2. Clique no celular que mostra **Espelhar**. Resultado esperado: a tela dele aparece, com o nome e **Ao vivo**, seguido de **USB** ou **Wi-Fi**.
 3. Para ver outro junto, clique em **Espelhar** no espaço ao lado. Resultado esperado: os dois ficam da mesma altura, cada um na própria proporção.
 
-**Trocar os lados** inverte a ordem. **Remover**, embaixo do celular, tira só aquele. Se você girar o celular, a imagem gira junto.
+**Trocar os lados** inverte a ordem. O **X** ao lado do nome tira só aquele celular. Se você girar o celular, a imagem gira junto.
 
 ### Apresentar
 
