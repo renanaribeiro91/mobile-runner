@@ -9,6 +9,7 @@ export const agentMessages = {
   DEVICE_RESTART_REQUIRED: 'O emulador só mostra a janela se reiniciar: ele reinicia com janela e o app é instalado de novo. Se a pessoa concorda, chame device_open_outside de novo com restart: true.',
   SCREENSHOT_UNAVAILABLE: 'Não há print guardado e a tela não pôde ser capturada agora. Se o aparelho estiver bloqueado, peça para a pessoa desbloqueá-lo e chame session_capture.',
   CAPTURE_UNSUPPORTED: 'O Runner não grava vídeo deste aparelho por aqui. Para o print, use session_capture; para o vídeo, Gravar na janela do Runner.',
+  PATH_UNKNOWN: 'Não há caminho salvo com esse nome neste projeto. Ache o lugar com device_observe e device_flow e, quando chegar, mande o caminho com saveAs para a próxima vez.',
   RECORDING_ALREADY_RUNNING: 'Já há uma gravação nesta sessão. Use session_record_stop para encerrar.',
   RECORDING_NOT_RUNNING: 'Não há gravação em andamento nesta sessão. Use session_record_start.',
   RECORDING_FAILED: 'A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente de novo.',

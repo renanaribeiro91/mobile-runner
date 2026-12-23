@@ -107,6 +107,7 @@ function stubInit(initial) {
       window.__calls.push(channel);
       switch (channel) {
         case 'catalog.list': return s.catalog;
+        case 'screens.known': return { paths: [{ name: 'Meus favoritos', from: 'Início', steps: [{}, {}] }, { name: 'Endereços de entrega', from: 'Minha conta', steps: [{}, {}, {}], changed: true }], notices: [{ id: 'n1', see: 'Novidades da versão', tap: 'Agora não', on: true }, { id: 'n2', see: 'Avalie o aplicativo', tap: 'Depois', on: false }] };
         case 'git.branches': return payload.resolve ? { resolved: s.refs.branches.find(b => b.name === payload.resolve) ?? s.refs.branches[0] } : s.refs;
         case 'session.options': return s.options;
         case 'devices.list': return s.devices[payload.platform] ?? [];
@@ -208,7 +209,7 @@ scene('instalacoes', async () => { await seed({ sessions: [web], installs }); aw
 scene('liberar-espaco', async () => { await nav('Ajustes'); await page.locator('summary', { hasText: 'Liberar espaço' }).click(); await page.waitForTimeout(600); });
 scene('ajustes', async () => { await nav('Ajustes'); await page.waitForTimeout(600); });
 scene('projetos', async () => { await nav('Projetos'); await page.waitForTimeout(600); });
-for (const tab of ['Visão geral', 'Configuração', 'Variáveis']) scene(`projeto-${tab.toLowerCase().replace(/ /g, '-')}`, async () => { await nav('Projetos'); await page.getByRole('button', { name: 'Abrir loja-app' }).click(); await page.getByRole('tab', { name: tab }).click({ timeout: 5000 }); await page.waitForTimeout(600); });
+for (const tab of ['Visão geral', 'Configuração', 'Variáveis', 'Telas conhecidas']) scene(`projeto-${tab.toLowerCase().replace(/ /g, '-')}`, async () => { await nav('Projetos'); await page.getByRole('button', { name: 'Abrir loja-app' }).click(); await page.getByRole('tab', { name: tab }).click({ timeout: 5000 }); await page.waitForTimeout(600); });
 const mirror = async (...names) => { await nav('Espelhamento'); for (const name of names) await page.getByRole('button', { name: `Espelhar ${name}` }).click(); await page.waitForTimeout(700); };
 scene('espelhamento', () => mirror());
 scene('espelhamento-procurando', async () => { await set({ phones: 'procurando' }); await mirror(); });

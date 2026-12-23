@@ -205,6 +205,8 @@ export const agentValidators = {
     version: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+\\.[0-9]+)?$', maxLength: 30 }, action: { enum: ['start', 'cancel'] }, wait: { type: 'boolean' }, confirm: uuid } }),
 };
 const words = { type: 'string', minLength: 1, maxLength: 200 };
+const placeName = { type: 'string', minLength: 2, maxLength: 60, pattern: '\\S' };
+const noticeText = { type: 'string', minLength: 2, maxLength: 120, pattern: '\\S' };
 /** What one action on the screen takes, alone (`device.act`) or as a step (`device.flow`). */
 const actionFields = {
     action: { enum: ['tap', 'long_press', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press', 'navigate'] }, ref: elementRef, at: screenPoint, obs: { type: 'integer', minimum: 0 },
@@ -227,7 +229,10 @@ export const controlValidators = {
     maxNodes: { type: 'integer', minimum: 1, maximum: 1000 }, screenshot: { type: 'boolean' } } }),
   'device.act': ajv.compile({ type: 'object', required: ['sessionId', 'action'], additionalProperties: false, properties: { sessionId, ...actionFields, path: { type: 'array', minItems: 2, maxItems: 64, items: { type: 'object', required: ['x', 'y', 't'], additionalProperties: false, properties: { x: pixel, y: pixel, t: { type: 'integer', minimum: 0, maximum: 5000 } } } },
     confirm: { type: 'string', maxLength: 100 }, check: { type: 'boolean' } } }),
-  'device.flow': ajv.compile({ type: 'object', required: ['sessionId', 'steps'], additionalProperties: false, properties: { sessionId, steps: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', additionalProperties: false, properties: { ...actionFields, wait: waitFor }, oneOf: [{ required: ['action'] }, { required: ['wait'] }] } } } }),
+  'screens.known': ajv.compile({ type: 'object', required: ['repositoryId'], additionalProperties: false, properties: { repositoryId: sessionIntent.properties.repositoryId } }),
+  'screens.change': ajv.compile({ type: 'object', required: ['repositoryId', 'op'], additionalProperties: false, properties: { repositoryId: sessionIntent.properties.repositoryId, op: { enum: ['notice_add', 'notice_on', 'notice_off', 'notice_remove', 'path_remove'] }, id: uuid, name: placeName, see: noticeText, tap: noticeText },
+    oneOf: [{ required: ['see', 'tap'], properties: { op: { const: 'notice_add' } } }, { required: ['id'], properties: { op: { enum: ['notice_on', 'notice_off', 'notice_remove'] } } }, { required: ['name'], properties: { op: { const: 'path_remove' } } }] }),
+  'device.flow': ajv.compile({ type: 'object', required: ['sessionId'], additionalProperties: false, oneOf: [{ required: ['steps'] }, { required: ['goTo'] }], dependencies: { saveAs: ['steps'] }, properties: { sessionId, saveAs: placeName, goTo: placeName, steps: { type: 'array', minItems: 1, maxItems: 20, items: { type: 'object', additionalProperties: false, properties: { ...actionFields, wait: waitFor }, oneOf: [{ required: ['action'] }, { required: ['wait'] }] } } } }),
   'device.operate': ajv.compile({ type: 'object', required: ['sessionId', 'kind', 'op'], additionalProperties: false, properties: { sessionId, kind: { enum: ['app', ...ENVIRONMENT_KINDS] },
     op: { type: 'string', pattern: '^[a-z_]{2,20}$' }, params: { type: 'object' }, confirm: { type: 'string', maxLength: 100 } } }),
   'device.wait': ajv.compile({ type: 'object', required: ['sessionId', 'for'], additionalProperties: false, properties: { sessionId,

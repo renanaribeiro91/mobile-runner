@@ -27,18 +27,33 @@ const changeText = (/** @type {any} */ done) => done.confirmado === false ? ' N�
   : done.mudou === undefined ? '' : !done.mudou ? ' A tela não mudou.' : ` A tela mudou.${done.entrou ? ` Entrou: ${quoted(done.entrou)}.` : ''}${done.saiu ? ` Saiu: ${quoted(done.saiu)}.` : ''}`;
 const expectText = (/** @type {any} */ done) => done.esperado === undefined ? '' : done.esperado ? ' O esperado apareceu.' : ` O esperado não apareceu.${done.parecido ? ` O mais parecido: ${done.parecido}.` : ''}`;
 
-/** @param {any} done */
-export const actText = done => `${done.resumo}.${done.noPonto ? ` No ponto havia ${done.noPonto}.` : ''}${changeText(done)}${expectText(done)}${headText(done)}${done.motivo ? ` Motivo: ${done.motivo}.` : ''} obs ${done.obs}${done.tela ? `\nTela agora:\n${done.tela}` : ''}`;
+const noticeText = (/** @type {any} */ done) => done.avisos ? ` Fechei o aviso conhecido ${quoted(done.avisos)}.` : '';
 
 /** @param {any} done */
-export const waitText = done => done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}${done.qual ? ` Apareceu a alternativa "${done.qual}".` : ''}${headText(done)}`
+export const actText = done => `${done.resumo}.${done.noPonto ? ` No ponto havia ${done.noPonto}.` : ''}${changeText(done)}${expectText(done)}${headText(done)}${noticeText(done)}${done.motivo ? ` Motivo: ${done.motivo}.` : ''} obs ${done.obs}${done.tela ? `\nTela agora:\n${done.tela}` : ''}`;
+
+/** @param {any} done */
+export const waitText = done => `${waited(done)}${noticeText(done)}`;
+
+const waited = (/** @type {any} */ done) => done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}${done.qual ? ` Apareceu a alternativa "${done.qual}".` : ''}${headText(done)}`
   : `TIMEOUT.${done.naoLido ? ` Não dá para dizer se o elemento sumiu, porque a tela do app não foi lida por inteiro (${done.naoLido}).` : ''}${headText(done)}${done.parecido ? ` O mais parecido: ${done.parecido}.` : ''}${done.mexendo?.length ? ` A tela não parou; está mexendo: ${done.mexendo.join(', ')}.` : ''} Última leitura:\n${done.resumo}`;
 
 const STOPS = /** @type {Record<string, string>} */ ({ NOT_FOUND: 'o elemento não está na tela', AMBIGUOUS: 'mais de um elemento combina: use near, inside ou ref', EXPECT_NOT_MET: 'o texto esperado não apareceu', TIMEOUT: 'o tempo da espera acabou', FLOW_TIME_OVER: 'o tempo do lote acabou: mande os passos que faltaram em outra chamada', STEP_FAILED: 'o passo não funcionou' });
 
+/** What a saved path has to say besides its steps: where it began, that it was kept, or that it no longer matches the app. @param {any} path */
+function pathText(path) {
+  if (!path) return [];
+  if (path.salvo) return [`Caminho "${path.nome}" salvo: da próxima vez, use goTo.`];
+  if (path.salvo === false) return [`Não salvei o caminho "${path.nome}". ${path.motivo}`];
+  if (path.fora) return [`A tela de agora não faz parte do caminho "${path.nome}"${path.fora === true ? '' : `, que sai de "${path.fora}"`}. Volte até lá e repita.`];
+  if (path.mudou) return [`O app mudou e o caminho "${path.nome}" não serve mais. Ache o lugar pela tela e mande os passos novos com saveAs "${path.nome}".`];
+  return path.pulados ? [`Já estava no meio do caminho "${path.nome}": ${path.pulados === 1 ? 'pulei o primeiro passo' : `pulei os ${path.pulados} primeiros passos`}.`] : [];
+}
+
 /** @param {any} done @param {(code: string) => string | undefined} explain what an error code means, for a stop the set of steps has no words for */
 export function flowText(done, explain) {
-  const steps = done.passos.map((/** @type {any} */ step) => `${step.passo}. ${step.resumo ?? 'Não feito'}${step.resumo ? '.' : ''}${step.resumo ? `${changeText(step)}${expectText(step)}${headText(step)}` : ''} (${(step.ms / 1000).toFixed(1).replace('.', ',')} s)`);
+  if (done.caminho?.chegou) return `A tela "${done.titulo}" já está aberta: nada a fazer.`;
+  const steps = done.passos.map((/** @type {any} */ step) => `${step.passo}. ${step.resumo ?? 'Não feito'}${step.resumo ? '.' : ''}${step.resumo ? `${changeText(step)}${expectText(step)}${headText(step)}` : ''}${noticeText(step)} (${(step.ms / 1000).toFixed(1).replace('.', ',')} s)`);
   const stop = done.parou && `Parou no passo ${done.parou.passo}: ${STOPS[done.parou.motivo] ?? explain(done.parou.motivo) ?? STOPS.STEP_FAILED} (${done.parou.motivo}).${done.parou.parecido ? ` O mais parecido: ${done.parou.parecido}.` : ''}${done.parou.options ? ` Opções: ${done.parou.options.map((/** @type {any} */ option) => `[${option.id}] ${option.name}`).join(', ')}.` : ''}${done.faltaram ? ` ${done.faltaram} ${done.faltaram === 1 ? 'passo não foi feito' : 'passos não foram feitos'}.` : ''}`;
-  return [done.ok ? `Os ${steps.length} passos deram certo.` : stop, ...steps, 'Tela agora:', done.tela || 'Não consegui ler a tela agora: chame device_observe.'].join('\n');
+  return [done.ok ? steps.length === 1 ? 'O passo deu certo.' : `Os ${steps.length} passos deram certo.` : stop, ...pathText(done.caminho), ...steps, 'Tela agora:', done.tela || 'Não consegui ler a tela agora: chame device_observe.'].join('\n');
 }

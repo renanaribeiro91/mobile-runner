@@ -65,7 +65,7 @@ const PHRASES = {
   session_capture: 'tira um print', session_record_start: 'começa a gravar', session_record_stop: 'para a gravação', session_evidence: 'monta as evidências',
   cache_estimate: 'quanto espaço o runner ocupa', cache_prune: 'limpa o espaço dos apps antigos', session_remove: 'apaga a sessão parada', port_free: 'a porta 4200 está ocupada, libera',
   project_add: 'cadastra o projeto da pasta ~/x', project_remove: 'remove o projeto pagamentos', contract_read: 'mostra o contrato do projeto', contract_save: 'salva o contrato do projeto',
-  code_find: 'onde fica no código "Meus pedidos"', runner_update: 'atualiza o runner', session_share: 'compartilha a sessão na rede', project_variables: 'quais variáveis faltam',
+  project_screens: 'quais caminhos salvos existem', code_find: 'onde fica no código "Meus pedidos"', runner_update: 'atualiza o runner', session_share: 'compartilha a sessão na rede', project_variables: 'quais variáveis faltam',
 };
 
 test('toda ferramenta, menos a de entrada, tem uma frase que o roteador entende e leva a ela', () => {
@@ -83,6 +83,7 @@ test('o que a frase dá a cada ferramenta: campos e palavras viram os argumentos
   assert.deepEqual(fields('device_act', 'digita "ana@x.com" no campo Email'), { action: 'type', text: 'ana@x.com', target: 'Email' });
   assert.deepEqual(fields('device_act', 'rola pra baixo'), { action: 'scroll', direction: 'down' });
   assert.deepEqual(fields('device_act', 'volta'), { action: 'press', key: 'back' });
+  assert.deepEqual(fields('device_flow', 'vai para a tela de Meus favoritos'), { goTo: 'Meus favoritos' });
   assert.deepEqual(fields('device_wait', 'espera "Bem-vindo" sumir'), { for: { text: 'Bem-vindo', gone: true } });
   assert.deepEqual(fields('device_flow', 'digita "ana, a 2ª" no campo Usuário, toca em Entrar e depois espera "Início" aparecer'),
     { steps: [{ action: 'type', text: 'ana, a 2ª', target: 'Usuário' }, { action: 'tap', target: 'Entrar' }, { wait: { text: 'Início' } }] });

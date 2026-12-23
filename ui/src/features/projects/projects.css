@@ -56,3 +56,13 @@ button.project-open:hover:not(:disabled) { background: var(--surface-hover); bor
 button.icon-only { width: var(--control-h); padding: 0; flex: none; }
 .values-head > .hint { flex: 1 1 320px; }
 .values-head > .inline { flex: 0 1 auto; }
+.known-screens { padding-top: var(--space-4); }
+.known-screens h3 { margin: 0; }
+.known-list { margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.known-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.known-row:first-child { border-top: 0; }
+.known-name { display: grid; flex: 1 1 auto; min-width: 0; }
+.known-name strong { overflow-wrap: anywhere; }
+.known-switch { display: flex; align-items: center; gap: var(--space-2); flex: none; margin: 0; font-weight: 400; cursor: pointer; }
+.known-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); max-width: 760px; margin-top: var(--space-4); }
+@media (max-width: 1000px) { .known-add { grid-template-columns: minmax(0, 1fr); justify-items: start; } .known-add .field { width: 100%; } }

@@ -38,6 +38,7 @@ Cada guia segue o mesmo caminho: para que serve, antes de começar, passos com o
 ## Claude
 
 - [Usar com o Claude](guias/claude.md): deixar o Claude rodar e investigar seus apps
+- [Telas conhecidas](guias/telas-conhecidas.md): salvar o caminho até uma tela e fechar avisos do app sozinho
 - [Habilidades do Copiloto](guias/copiloto.md): o que pedir e como cada habilidade responde, com exemplos
 
 ## Problemas comuns

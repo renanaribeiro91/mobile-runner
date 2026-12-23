@@ -12,11 +12,11 @@ const expectation = (/** @type {any} */ met) => ({ esperado: met.ok, ...(met.ok 
 
 /**
  * One gesture from start to end: finds the element, makes sure it can be reached, acts, looks at the screen again and says what changed.
- * @param {{ sources: ReturnType<typeof import('./session-sources.mjs').createSessionSources>, reader: ReturnType<typeof import('./screen-reader.mjs').createScreenReader>,
+ * @param {{ clearing: ReturnType<typeof import('./known-notices.mjs').createKnownNotices>, sources: ReturnType<typeof import('./session-sources.mjs').createSessionSources>, reader: ReturnType<typeof import('./screen-reader.mjs').createScreenReader>,
  *   finder: ReturnType<typeof import('./element-finder.mjs').createElementFinder>, reachable: ReturnType<typeof import('./reachable-target.mjs').createReachableTarget>,
  *   look: ReturnType<typeof import('../screen-wait.mjs').createScreenWait>, table: any, native?: any, web?: any, log?: (event: any) => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
  */
-export function createGesture({ sources, reader, finder, reachable, look, table, native, web, log, now, sleep }) {
+export function createGesture({ clearing, sources, reader, finder, reachable, look, table, native, web, log, now, sleep }) {
   let actedAt = -Infinity;
   const glance = () => reader.glance().catch(() => undefined);
   const refused = (/** @type {any} */ question) => ({ ok: false, ...question, obs: table.obs });
@@ -40,7 +40,7 @@ export function createGesture({ sources, reader, finder, reachable, look, table,
     return glance();
   }
 
-  async function act(/** @type {string} */ op, /** @type {any} */ entry, /** @type {any} */ args, /** @type {{ view: { seen?: any }, toEntry: any, by: string, started: number, expect?: string, timeoutMs?: number }} */ { view, toEntry, by, started, expect, timeoutMs }) {
+  async function act(/** @type {string} */ op, /** @type {any} */ entry, /** @type {any} */ args, /** @type {{ view: { seen?: any }, toEntry: any, by: string, started: number, expect?: string, timeoutMs?: number, clear?: any }} */ { view, toEntry, by, started, expect, timeoutMs, clear }) {
     const adapter = sources.route(op, entry);
     // A touch made inside the page does not go through the screen: the page scrolls an element into view itself, and nothing over the app gets in its way.
     const onScreen = TOUCHES.has(op) && adapter !== web;
@@ -58,7 +58,7 @@ export function createGesture({ sources, reader, finder, reachable, look, table,
     const after = watch && before ? await afterwards(before, Boolean(expect)) : undefined;
     actedAt = now();
     await record(op, args, entry, { ok: true, started, by });
-    const met = expect ? await look({ text: expect }, { timeoutMs: timeoutMs ?? EXPECT_MS, seen: after }) : undefined;
+    const met = expect ? await look({ text: expect }, { timeoutMs: timeoutMs ?? EXPECT_MS, seen: after, clear }) : undefined;
     const verified = readingsAgree(before, after), changed = verified && after.signature !== before.signature;
     return { ok: true, resumo: activityText(op, entry, wordsOf(args, entry)), ...(under ? { noPonto: `${under.role} "${under.name}"` } : {}),
       ...(verified ? { mudou: changed, ...(changed ? { ...screenDiff(before.nodes, after.nodes), ...screenHead(after.nodes) } : {}) } : watch || outcome?.confirmado === false ? { confirmado: false } : {}),
@@ -70,15 +70,20 @@ export function createGesture({ sources, reader, finder, reachable, look, table,
     // An element named by its text is found on the reading the action makes anyway: no separate observation first.
     const named = args.target !== undefined && args.ref === undefined && args.at === undefined;
     const view = { seen: named ? await reader.glance() : undefined };
-    let entry = named ? await finder.namedSoon(view, args.target, args, { by, actedAt }) : args.ref !== undefined ? await finder.locate(args.ref, view, true) : undefined;
-    if (entry && 'ask' in entry) return refused(entry);
+    const { clear, told } = by === 'person' ? { clear: undefined, told: () => ({}) } : clearing();
+    const lookFor = () => finder.namedSoon(view, args.target, args, { by, actedAt });
+    if (named && clear) view.seen = await clear(view.seen, [args.target]);
+    let entry = named ? await lookFor() : args.ref !== undefined ? await finder.locate(args.ref, view, true) : undefined;
+    // A notice may have opened while the element was looked for.
+    if (named && clear && entry && 'ask' in entry) { const free = await clear(view.seen, [args.target]); if (free !== view.seen) { view.seen = free; entry = await lookFor(); } }
+    if (entry && 'ask' in entry) return { ...refused(entry), ...told() };
     if (op === 'type' && entry?.state?.secure && entry.state.system) throw new RunnerError('FORBIDDEN_TARGET');
     const toEntry = typeof args.to === 'string' ? await finder.locate(args.to, view, true) : undefined;
     if (toEntry && 'ask' in toEntry) return refused(toEntry);
     const started = now();
     // An element the page no longer has under that ref is found again once, then the action goes to where it is now.
     for (let retried = false; ; retried = true) try {
-      return await act(op, entry, args, { view, toEntry, by, started, expect, timeoutMs });
+      return { ...await act(op, entry, args, { view, toEntry, by, started, expect, timeoutMs, clear }), ...told() };
     } catch (error) {
       if (/** @type {any} */ (error)?.code !== 'STALE_REF') { await record(op, args, entry, { ok: false, started, by, failure: error }); throw error; }
       if (!entry || retried) return refused({ ask: 'NOT_FOUND', options: actionable(flatten(assignRefs(table, (await glance())?.nodes ?? [], { count: false }))) });

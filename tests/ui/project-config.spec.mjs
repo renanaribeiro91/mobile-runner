@@ -57,10 +57,10 @@ const editorOf = page => page.getByRole('tabpanel', { name: 'Configuração' }).
 const openConfig = async page => { await page.getByRole('tab', { name: 'Configuração' }).click(); return page.getByRole('tabpanel', { name: 'Configuração' }); };
 const openVariables = async page => { await page.getByRole('tab', { name: 'Variáveis' }).click(); return page.getByRole('tabpanel', { name: 'Variáveis' }); };
 
-test('Configuração mostra o JSON formatado e salva o que a pessoa editou; as abas são Visão geral, Configuração e Variáveis, sem seletor de script', async () => {
+test('Configuração mostra o JSON formatado e salva o que a pessoa editou; as abas são Visão geral, Configuração, Variáveis e Telas conhecidas, sem seletor de script', async () => {
   const { app, server, page, calls } = await open();
   try {
-    await expect(page.getByRole('tab')).toHaveText(['Visão geral', 'Configuração', 'Variáveis']);
+    await expect(page.getByRole('tab')).toHaveText(['Visão geral', 'Configuração', 'Variáveis', 'Telas conhecidas']);
     const panel = await openConfig(page);
     const editor = editorOf(page);
     await expect(editor).toHaveValue(JSON.stringify(contract, null, 2) + '\n');

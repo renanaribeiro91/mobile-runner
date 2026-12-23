@@ -22,5 +22,5 @@ export async function runFlow(control, steps, { now = Date.now, budgetMs = FLOW_
     if (!done.ok || done.esperado === false) { stopped = { passo: index + 1, motivo: failureOf(done), ...(done.options?.length ? { options: done.options } : {}), ...(done.parecido ? { parecido: done.parecido } : {}) }; break; }
   }
   const seen = await control.observe({ maxNodes: FLOW_NODES }).catch(() => undefined);
-  return { ok: !stopped, passos, ...(stopped ? { parou: stopped, faltaram: steps.length - passos.length } : {}), ms: Math.max(0, Math.round(now() - started)), tela: seen?.text ?? '' };
+  return { ok: !stopped, passos, ...(stopped ? { parou: stopped, faltaram: steps.length - passos.length } : {}), ms: Math.max(0, Math.round(now() - started)), ...(seen?.titulo ? { titulo: seen.titulo } : {}), tela: seen?.text ?? '' };
 }

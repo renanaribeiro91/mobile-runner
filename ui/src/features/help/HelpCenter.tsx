@@ -41,6 +41,7 @@ const allGroups: Group[] = [
   ] },
   { title: 'Claude', guides: [
     { file: 'claude.md', title: 'Usar com o Claude', page: 'agents' },
+    { file: 'telas-conhecidas.md', title: 'Telas conhecidas', page: 'repos' },
     { file: 'copiloto.md', title: 'Habilidades do Copiloto', page: 'agents' },
   ] },
   { title: 'Problemas comuns', guides: [{ file: 'problemas.md', title: 'Resolver problemas', page: 'doctor' }] },

@@ -6,6 +6,7 @@ import { createCoreLife } from './core-life.mjs';
 import { createDeviceScreens } from './device-screens.mjs';
 import { createDiskUpkeep } from './disk-upkeep.mjs';
 import { createIphoneAgent } from './iphone-agent.mjs';
+import { createKnownScreens } from './known-screens.mjs';
 import { createPhoneMirroring } from './phone-mirroring.mjs';
 import { createProjectServices } from './project-services.mjs';
 import { createRecordings } from './recordings.mjs';
@@ -28,6 +29,7 @@ export function createCore() {
   core.tools = createToolInstalls(core);
   core.iphoneAgent = createIphoneAgent(core);
   core.adapters = createControlAdapters(core);
+  core.known = createKnownScreens(core);
   core.control = createSessionControl(core);
   core.screens = createDeviceScreens(core);
   core.mirror = createPhoneMirroring(core);

@@ -24,7 +24,7 @@ test('initialize, tools/list e ping seguem o MCP', async () => {
   assert.ok(init.result.instructions.length <= 900);
   const list = await handleMessage(rpc('tools/list'), async () => null, '9.9.9');
   assert.deepEqual(list.result.tools.map(tool => tool.name), tools.map(tool => tool.name));
-  assert.equal(list.result.tools.length, 59);
+  assert.equal(list.result.tools.length, 60);
   assert.equal(list.result.tools[0].name, 'runner_ask');
   assert.deepEqual((await handleMessage(rpc('ping'), async () => null, '')).result, {});
   assert.equal(await handleMessage({ jsonrpc: '2.0', method: 'notifications/initialized' }, async () => null, ''), null);
@@ -846,4 +846,25 @@ test('code_find com follow conta o caminho até o servidor, e diz quando o códi
   const { seen, text } = await call('code_find', { session: SESSION, terms: ['Cancelar'], follow: true }, { 'code.find': found });
   assert.equal(seen.find(item => item.channel === 'code.find').payload.follow, true);
   assert.match(text, /Caminho de DELETE \/pedidos\/:x:\n {4}tela loja a\.html:3\n {4}código loja a\.ts:7 cancelar\n {4}servidor: o código que responde não está nesta máquina/);
+});
+
+test('device_flow com goTo e saveAs, e project_screens, falam com os canais e contam o resultado', async () => {
+  const went = { ok: true, ms: 900, passos: [{ passo: 1, ok: true, resumo: 'Tocou no botão "Favoritos"', ms: 900, avisos: ['Novidades'] }], tela: 'x', caminho: { nome: 'Meus favoritos', pulados: 1 } };
+  const go = await call('device_flow', { session: SESSION, goTo: 'Meus favoritos' }, { 'device.flow': went });
+  assert.deepEqual(go.seen[0].payload, { sessionId: SESSION, goTo: 'Meus favoritos' });
+  assert.match(go.text, /^O passo deu certo\.\nJá estava no meio do caminho "Meus favoritos": pulei o primeiro passo\.\n1\. .*Fechei o aviso conhecido "Novidades"\. \(0,9 s\)/);
+  const steps = [{ action: 'tap', target: 'Favoritos' }];
+  const learned = await call('device_flow', { session: SESSION, steps, saveAs: 'Conta' }, { 'device.flow': { ...went, caminho: { nome: 'Conta', salvo: false, motivo: 'Falta o fim.' } } });
+  assert.deepEqual(learned.seen[0].payload, { sessionId: SESSION, steps, saveAs: 'Conta' });
+  assert.match(learned.text, /Não salvei o caminho "Conta"\. Falta o fim\./);
+  assert.match((await call('device_flow', { session: SESSION, goTo: 'Conta' }, { 'device.flow': { ok: true, passos: [], titulo: 'Conta', caminho: { nome: 'Conta', chegou: true } } })).text, /já está aberta/);
+  const flow = controlValidators['device.flow'];
+  assert.deepEqual([{ goTo: 'Conta' }, { steps, saveAs: 'Conta' }, { steps, goTo: 'Conta' }, { saveAs: 'Conta' }, {}].map(rest => flow({ sessionId: SESSION, ...rest })), [true, true, false, false, false]);
+  const known = { paths: [{ name: 'Conta', steps: [{}], from: 'Início', changed: true }], notices: [{ id: 'n1', see: 'Novidades', tap: 'Agora não', on: false }] };
+  const added = await call('project_screens', { project: 'mob', op: 'notice_add', see: 'Novidades', tap: 'Agora não' }, { 'screens.change': known });
+  assert.deepEqual(added.seen.at(-1).payload, { repositoryId: 'mob', op: 'notice_add', see: 'Novidades', tap: 'Agora não' });
+  assert.match(added.text, /desligado\. Pergunte à pessoa/);
+  assert.match(added.text, /- "Conta": 1 passo, sai de "Início" \(o app mudou: aprenda de novo\)/);
+  const change = controlValidators['screens.change'], id = '11111111-1111-4111-8111-111111111111';
+  assert.deepEqual([{ op: 'notice_on', id }, { op: 'notice_on' }, { op: 'notice_add', see: 'ab' }, { op: 'path_remove', name: 'Conta' }].map(rest => change({ repositoryId: 'loja', ...rest })), [true, false, false, true]);
 });

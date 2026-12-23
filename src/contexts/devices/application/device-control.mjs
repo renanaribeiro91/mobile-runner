@@ -5,11 +5,13 @@ import { RunnerError } from '../../../shared/domain/errors.mjs';
 import { DEVICE_OPS, opKey, validateParams } from '../domain/device-ops.mjs';
 import { LIMITS, assignRefs, compactText, createRefTable, filterNodes, findSubtree, flatten, observationHeader, pruneTree } from '../domain/device-tree.mjs';
 import { createElementFinder } from './control/element-finder.mjs';
+import { createKnownNotices } from './control/known-notices.mjs';
 import { createGesture } from './control/gesture.mjs';
 import { createReachableTarget } from './control/reachable-target.mjs';
 import { createScreenReader } from './control/screen-reader.mjs';
 import { createSessionSources } from './control/session-sources.mjs';
 import { createWorkQueue } from './control/work-queue.mjs';
+import { screenHead } from '../domain/screen-facts.mjs';
 import { createScreenWait, waitable } from './screen-wait.mjs';
 
 /**
@@ -18,9 +20,10 @@ import { createScreenWait, waitable } from './screen-wait.mjs';
  * An adapter is `{ [op](entry, args), observe(options) → { screen, nodes, loading? }, unsupported?, degraded?, state?(), url?() }`; `entry` is what the last observation recorded for `args.ref`.
  * `operations` changes the device's own state: `{ via, appId?, [kind.op]: { run(params), degraded? } | { unsupported } }`.
  * A destructive op waits for the person: `ask({ id, op, app })` tells the window, `grant(id)` is their yes (the code the agent repeats the op with) and `deny(id)` the no.
- * @param {{ native?: any, web?: any, operations?: any, log?: (event: any) => Promise<any>, ask?: (request: { id: string, op: string, app?: string }) => void, platform?: string, now?: () => number, sleep?: (ms: number) => Promise<void>, newToken?: () => string, refs?: ReturnType<typeof createRefTable> }} deps
+ * `notices` are the ones of this app the person let the agent close on the way.
+ * @param {{ native?: any, web?: any, operations?: any, notices?: () => Promise<import('../domain/known-screen.d.mts').KnownNotice[]>, log?: (event: any) => Promise<any>, ask?: (request: { id: string, op: string, app?: string }) => void, platform?: string, now?: () => number, sleep?: (ms: number) => Promise<void>, newToken?: () => string, refs?: ReturnType<typeof createRefTable> }} deps
  */
-export function createDeviceControl({ native, web, operations, log, ask, platform = web && !native ? 'web' : 'device', now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), newToken = randomUUID, refs: table = createRefTable() }) {
+export function createDeviceControl({ native, web, operations, notices, log, ask, platform = web && !native ? 'web' : 'device', now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), newToken = randomUUID, refs: table = createRefTable() }) {
   const agentWork = createWorkQueue();
   // What the person does on the screen keeps its own order but never waits behind the agent's work (a screen reading can take seconds).
   const personWork = createWorkQueue();
@@ -30,7 +33,8 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
   const { glance, unread } = reader;
   const finder = createElementFinder({ table, glance, now, sleep });
   const look = createScreenWait({ glance, unread, table, now, sleep, ...(typeof web?.url === 'function' ? { url: () => web.url() } : {}) });
-  const gesture = createGesture({ sources, reader, finder, reachable: createReachableTarget({ reader, native, sleep }), look, table, native, web, log, now, sleep });
+  const clearing = createKnownNotices({ notices, table, sources, reader, log, now, sleep });
+  const gesture = createGesture({ clearing, sources, reader, finder, reachable: createReachableTarget({ reader, native, sleep }), look, table, native, web, log, now, sleep });
 
   /** Reads the screen as the agent will act on it: refs assigned, tree pruned, text compact. */
   async function observe(/** @type {any} */ options = {}) {
@@ -41,7 +45,7 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
     const shown = options.query ? filterNodes(scoped, options.query) : scoped;
     const { nodes: pruned, omitted } = pruneTree(shown, { maxNodes: options.maxNodes ?? LIMITS.maxNodes, similar: options.maxNodes === undefined });
     const header = observationHeader({ obs: table.obs, platform, screen, count: flatten(pruned).filter(node => !node.note).length, omitted, missing, rootGone: Boolean(options.root) && !inside.length });
-    const result = { obs: table.obs, screen, omitted, missing };
+    const result = { obs: table.obs, screen, omitted, missing, ...screenHead(withRefs) };
     return options.format === 'json' ? { ...result, header, nodes: pruned } : { ...result, text: compactText(pruned, header) };
   }
 
@@ -75,7 +79,9 @@ export function createDeviceControl({ native, web, operations, log, ask, platfor
       const entry = want.ref ? await finder.locate(want.ref, {}) : undefined;
       if (entry && 'ask' in entry) return { ok: false, ...entry, obs: table.obs };
       // Something that appeared is there on the reading the last action ended with; leaving and standing still need a new one.
-      return look(want, { timeoutMs, intervalMs, entry, seen: want.gone || want.idle ? undefined : reader.slowAndFresh() });
+      const { clear, told } = clearing();
+      const found = await look(want, { timeoutMs, intervalMs, entry, clear, seen: want.gone || want.idle ? undefined : reader.slowAndFresh() });
+      return { ...found, ...told() };
     });
   }
 

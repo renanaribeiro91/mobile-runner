@@ -67,6 +67,8 @@
   "recording.append",
   "recording.check",
   "recording.save",
+  "screens.change",
+  "screens.known",
   "secrets.exportEnv",
   "secrets.importEnv",
   "secrets.reveal",
@@ -728,14 +730,42 @@
   "device.flow": {
    "type": "object",
    "required": [
-    "sessionId",
-    "steps"
+    "sessionId"
    ],
    "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "steps"
+     ]
+    },
+    {
+     "required": [
+      "goTo"
+     ]
+    }
+   ],
+   "dependencies": {
+    "saveAs": [
+     "steps"
+    ]
+   },
    "properties": {
     "sessionId": {
      "type": "string",
      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "saveAs": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
+    "goTo": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
     },
     "steps": {
      "type": "array",
@@ -2572,6 +2602,105 @@
     }
    },
    "additionalProperties": false
+  },
+  "screens.change": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "op"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "op": {
+     "enum": [
+      "notice_add",
+      "notice_on",
+      "notice_off",
+      "notice_remove",
+      "path_remove"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
+    "see": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 120,
+     "pattern": "\\S"
+    },
+    "tap": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 120,
+     "pattern": "\\S"
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "see",
+      "tap"
+     ],
+     "properties": {
+      "op": {
+       "const": "notice_add"
+      }
+     }
+    },
+    {
+     "required": [
+      "id"
+     ],
+     "properties": {
+      "op": {
+       "enum": [
+        "notice_on",
+        "notice_off",
+        "notice_remove"
+       ]
+      }
+     }
+    },
+    {
+     "required": [
+      "name"
+     ],
+     "properties": {
+      "op": {
+       "const": "path_remove"
+      }
+     }
+    }
+   ]
+  },
+  "screens.known": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    }
+   }
   },
   "secrets.exportEnv": {
    "type": "object",
@@ -4445,14 +4574,42 @@
   "device.flow": {
    "type": "object",
    "required": [
-    "sessionId",
-    "steps"
+    "sessionId"
    ],
    "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "steps"
+     ]
+    },
+    {
+     "required": [
+      "goTo"
+     ]
+    }
+   ],
+   "dependencies": {
+    "saveAs": [
+     "steps"
+    ]
+   },
    "properties": {
     "sessionId": {
      "type": "string",
      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "saveAs": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
+    "goTo": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
     },
     "steps": {
      "type": "array",
@@ -4998,6 +5155,105 @@
     }
    },
    "additionalProperties": false
+  },
+  "screens.change": {
+   "type": "object",
+   "required": [
+    "repositoryId",
+    "op"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    },
+    "op": {
+     "enum": [
+      "notice_add",
+      "notice_on",
+      "notice_off",
+      "notice_remove",
+      "path_remove"
+     ]
+    },
+    "id": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
+    "see": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 120,
+     "pattern": "\\S"
+    },
+    "tap": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 120,
+     "pattern": "\\S"
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "see",
+      "tap"
+     ],
+     "properties": {
+      "op": {
+       "const": "notice_add"
+      }
+     }
+    },
+    {
+     "required": [
+      "id"
+     ],
+     "properties": {
+      "op": {
+       "enum": [
+        "notice_on",
+        "notice_off",
+        "notice_remove"
+       ]
+      }
+     }
+    },
+    {
+     "required": [
+      "name"
+     ],
+     "properties": {
+      "op": {
+       "const": "path_remove"
+      }
+     }
+    }
+   ]
+  },
+  "screens.known": {
+   "type": "object",
+   "required": [
+    "repositoryId"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "repositoryId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128,
+     "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+    }
+   }
   }
  },
  "callTimeouts": {
@@ -5068,6 +5324,8 @@
   "recording.append": 300000,
   "recording.check": 300000,
   "recording.save": 300000,
+  "screens.change": 300000,
+  "screens.known": 300000,
   "secrets.exportEnv": 300000,
   "secrets.importEnv": 300000,
   "secrets.reveal": 300000,
@@ -6556,13 +6814,21 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.",
+   "description": "Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela. Com saveAs, o caminho que deu certo fica salvo no projeto; com goTo, no lugar de steps, o Runner refaz um caminho salvo a partir da tela de agora: tente goTo antes de procurar um lugar. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "session": {
       "type": "string",
       "description": "Id da sessão."
+     },
+     "goTo": {
+      "type": "string",
+      "description": "Nome de um caminho salvo (project_screens lista), no lugar de steps."
+     },
+     "saveAs": {
+      "type": "string",
+      "description": "Nome do lugar aonde estes passos levam, ex.: \"Meus favoritos\". Guarda os nomes dos botões, nunca um texto digitado."
      },
      "steps": {
       "type": "array",
@@ -6805,8 +7071,19 @@
      }
     },
     "required": [
-     "session",
-     "steps"
+     "session"
+    ],
+    "anyOf": [
+     {
+      "required": [
+       "steps"
+      ]
+     },
+     {
+      "required": [
+       "goTo"
+      ]
+     }
     ],
     "additionalProperties": false
    }
@@ -7731,6 +8008,60 @@
      "confirm": {
       "type": "string",
       "description": "Código que a pessoa aprovou na janela do Runner: a primeira chamada devolve CONFIRMATION_REQUIRED e o pedido aparece na janela; depois do sim dela, repita com confirm igual ao código."
+     },
+     "say": {
+      "type": "string",
+      "description": "O pedido nas palavras da pessoa, em português ou inglês, informal e sem acento (\"limpa o espaço dos apps antigos\", \"toca em Entrar\"): o que dá para entender dela preenche os campos que faltam e a resposta diz o que foi entendido; os campos preenchidos valem por cima."
+     }
+    },
+    "required": [
+     "project"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "project_screens": {
+   "annotations": {
+    "title": "Telas conhecidas do projeto",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "description": "O que o Runner já conhece das telas de um projeto. list: caminhos salvos e avisos. notice_add: ensina um aviso informativo que atrapalha (see é um trecho do aviso, tap o botão que o fecha); ele nasce desligado. notice_on só quando a pessoa pedir: daí em diante o Runner fecha o aviso ao agir pelo agente e conta na atividade. notice_off, notice_remove e path_remove desfazem. Avisos que gravam, apagam, compram ou aceitam algo são recusados. Para salvar um caminho, use device_flow com saveAs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project": {
+      "type": "string",
+      "description": "Id ou nome do projeto (projects_list)."
+     },
+     "op": {
+      "enum": [
+       "list",
+       "notice_add",
+       "notice_on",
+       "notice_off",
+       "notice_remove",
+       "path_remove"
+      ],
+      "description": "Padrão list."
+     },
+     "see": {
+      "type": "string",
+      "description": "Trecho do aviso, ex.: \"Novidades da versão\"."
+     },
+     "tap": {
+      "type": "string",
+      "description": "Nome do botão que fecha, ex.: \"Agora não\"."
+     },
+     "id": {
+      "type": "string",
+      "description": "Id do aviso (list)."
+     },
+     "name": {
+      "type": "string",
+      "description": "Nome do caminho, em path_remove."
      },
      "say": {
       "type": "string",

@@ -1,4 +1,3 @@
-import { runFlow } from '../../../contexts/devices/application/device-flow.mjs';
 import { currentLocation } from '../../../contexts/devices/application/device-location.mjs';
 import { adbRunner } from '../../../contexts/devices/infrastructure/android/adb-devices.mjs';
 import { powerOffEmulator } from '../../../contexts/devices/infrastructure/android/emulator.mjs';
@@ -52,9 +51,9 @@ export const deviceControlCommands = core => ({
     return result;
   },
   'device.flow': async (payload, { by }) => {
-    const { sessionId, steps } = payload;
+    const { sessionId, ...asked } = payload;
     // Asked again at each step: the person may turn the agent's control off, or stop the session, in the middle.
-    const result = await runFlow({ send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by).wait(args), observe: options => core.control.controlOf(sessionId, by).observe(options) }, steps);
+    const result = await core.known.flow(sessionId, { send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by).wait(args), observe: options => core.control.controlOf(sessionId, by).observe(options) }, asked);
     core.screens.screens.get(sessionId)?.wake?.();
     return result;
   },

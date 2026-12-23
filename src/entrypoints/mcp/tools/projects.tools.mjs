@@ -5,6 +5,11 @@ import { runnablePlatforms } from '../request/projects.mjs';
 import { ToolError } from '../tool-error.mjs';
 import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
 
+/** @param {{ paths: any[], notices: any[] }} known */
+const knownText = ({ paths, notices }) => [
+  ...(paths.length ? ['Caminhos salvos (device_flow com goTo):', ...paths.map(path => `- "${path.name}": ${path.steps.length} ${path.steps.length === 1 ? 'passo' : 'passos'}${path.from ? `, sai de "${path.from}"` : ''}${path.changed ? ' (o app mudou: aprenda de novo)' : ''}`)] : ['Nenhum caminho salvo.']),
+  ...(notices.length ? ['Avisos conhecidos:', ...notices.map(notice => `- "${notice.see}", fecha em "${notice.tap}": ${notice.on ? 'ligado' : 'desligado'} (id ${notice.id})`)] : ['Nenhum aviso conhecido.'])].join('\n');
+
 /** The way from the place found to the server, a line per file, and what is not on this machine said as such. @param {{ calls: any[], steps: any[] }} way */
 const wayText = ({ calls, steps }) => {
   const step = (/** @type {any} */ at) => `    ${at.kind} ${at.project} ${at.file}:${at.line}${at.name ? ` ${at.name}` : ''}`;
@@ -82,6 +87,14 @@ export const projectsTools = [
       const contract = typeof args.contract === 'string' ? (() => { try { return JSON.parse(args.contract); } catch { throw new ToolError('ARGUMENT_INVALID'); } })() : args.contract;
       const done = await call('contract.save', { repositoryId: args.project, ...(args.ref ? { sourceMode: 'ref', ref: args.ref } : { sourceMode: 'local' }), contract, ...(args.confirm ? { confirm: args.confirm } : {}) });
       return text(`Salvei ${done.file} (branch ${done.branch}).${done.missingScripts?.length ? ` Scripts que o contrato chama e o package.json não tem: ${done.missingScripts.join(', ')}.` : ''}`);
+    } },
+  { name: 'project_screens', annotations: hints('Telas conhecidas do projeto', false, false, true), description: 'O que o Runner já conhece das telas de um projeto. list: caminhos salvos e avisos. notice_add: ensina um aviso informativo que atrapalha (see é um trecho do aviso, tap o botão que o fecha); ele nasce desligado. notice_on só quando a pessoa pedir: daí em diante o Runner fecha o aviso ao agir pelo agente e conta na atividade. notice_off, notice_remove e path_remove desfazem. Avisos que gravam, apagam, compram ou aceitam algo são recusados. Para salvar um caminho, use device_flow com saveAs.',
+    inputSchema: { type: 'object', properties: { project: string('Id ou nome do projeto (projects_list).'), op: { enum: ['list', 'notice_add', 'notice_on', 'notice_off', 'notice_remove', 'path_remove'], description: 'Padrão list.' },
+      see: string('Trecho do aviso, ex.: "Novidades da versão".'), tap: string('Nome do botão que fecha, ex.: "Agora não".'), id: string('Id do aviso (list).'), name: string('Nome do caminho, em path_remove.') }, required: ['project'], additionalProperties: false },
+    async run(args, call) {
+      const { project, op = 'list', ...rest } = args;
+      const known = await call(op === 'list' ? 'screens.known' : 'screens.change', { repositoryId: project, ...(op === 'list' ? {} : { op, ...compact(rest) }) });
+      return text(`${op === 'notice_add' ? 'Aviso guardado, desligado. Pergunte à pessoa se quer ligá-lo.\n' : ''}${knownText(known)}`);
     } },
   { name: 'project_variables', annotations: hints('Variáveis do projeto', true), description: 'Quais variáveis o projeto pede num ambiente e plataforma, e quais já estão preenchidas ou faltam. Só os nomes: os valores ficam fora do agente, e quem preenche é a pessoa na aba Variáveis do Runner.',
     inputSchema: { type: 'object', properties: { project: intent.project, environment: intent.environment, platform: { enum: ['web', 'android', 'ios'] }, variant: intent.variant }, required: ['project', 'environment', 'platform'], additionalProperties: false },

@@ -60,7 +60,7 @@ export function createSessionControl(core) {
       : live.platform === 'ios' && live.device?.id ? (isPhysicalIos(live.device.id) ? core.adapters.physicalIosAdapters(sessionId, live.device.id, live.artifact?.appId) : core.adapters.iosSimulatorAdapters(sessionId, live.device.id, live.artifact?.appId)) : {};
     // A destructive op the agent asks for reaches the person here; only their answer (`device.approve`) lets it run.
     const ask = request => core.window.emit('device.confirmation', { sessionId, ...request, ...(live.device?.name ? { device: live.device.name } : {}) });
-    return { close: () => adapters.close?.(), screen: adapters.screen, warm: adapters.warm, control: createDeviceControl({ platform: live.platform, refs, log: event => core.notes.activityLog(sessionId, event), ask, ...adapters }) };
+    return { close: () => adapters.close?.(), screen: adapters.screen, warm: adapters.warm, control: createDeviceControl({ platform: live.platform, refs, notices: () => core.known.noticesOf(sessionId), log: event => core.notes.activityLog(sessionId, event), ask, ...adapters }) };
   } });
   function assertControllable(sessionId) {
     if (!isRunning(core.sessions.coordinator.get(sessionId))) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });

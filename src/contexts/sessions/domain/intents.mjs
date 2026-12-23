@@ -61,6 +61,10 @@ const act = (/** @type {string} */ said, /** @type {string} */ text, /** @type {
   return { action: 'tap', ...(target ? { target } : {}) };
 };
 
+/** "vai para Meus favoritos": a place of the app, reached by its saved path. */
+const GO_TO = /^(?:(?:agora|por favor|please)\s+)?(?:vai|va|ir|navega|navegue|go)\s+(?:para|pra|ate|to)\b(?!.*https?:)/;
+const PLACE = /\b(?:para|pra|at[eé]|to)\s+(?:(?:a|o|as|os|the)\s+)?(?:tela\s+(?:de\s+|do\s+|da\s+)?)?(.{2,60}?)[.!]?$/iu;
+
 const WAITS = /\b(?:espera|esperar|aguarda|aguardar|wait)\b/;
 const ACTS = /\b(?:toca|tocar|toque|clica|clicar|aperta|apertar|tap|click|press|digita|digite|digitar|escreve|escreva|type|rola|role|rolar|scroll|desliza|deslizar|swipe|segura|long ?press|navega|navigate|volta|voltar|back)\b/;
 const STEP_BREAK = /\s*(?:[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|then\s+)?|\s(?:e\s+|and\s+)?(?:depois|then)\s+|\s(?:e|and)\s+(?=(?:toca|toque|clica|aperta|digita|digite|escreve|escreva|rola|role|desliza|segura|volta|espera|aguarda|tap|click|press|type|scroll|swipe|wait)\b))/iu;
@@ -126,6 +130,8 @@ export const INTENTS = [
   { tool: 'device_capabilities', when: [/\b(o que|what)\b.*\b(pode|consegue|can)\b|\bcapacidades\b|\bcapabilities\b|\bsuporta\b/], weight: 4, hears: said => ({ ...(/\b(tenta de novo|retry|verifica de novo|recomeca)\b/.test(said) ? { retry: true } : {}) }) },
   { tool: 'device_observe', when: [/\b(le|ler|observa|observar|olha|olhar|mostra|ve|read|observe|look)\b.*\b(tela|screen)\b|\bo que (tem|esta) na tela\b|\bwhat s on (the )?screen\b/], weight: 4, hears: said => ({ ...(/\b(print|foto|imagem|screenshot)\b/.test(said) ? { screenshot: true } : {}) }) },
   { tool: 'device_flow', when: [(_said, text) => stepsOf(text) !== undefined], weight: 9, hears: (_said, text) => ({ steps: stepsOf(text) }) },
+  { tool: 'device_flow', when: [GO_TO], weight: 5, hears: (_said, text, slots) => { const name = slots.quoted ?? text.match(PLACE)?.[1]?.trim(); return name ? { goTo: name } : {}; } },
+  { tool: 'project_screens', when: [/\b(caminhos? salvos?|avisos? conhecidos?|telas? conhecidas?|saved paths?|known (?:notices|screens))\b/], not: GO_TO, weight: 6 },
   { tool: 'device_act', when: [ACTS], not: /\b(rede|internet|network|conexao|fonte|font|permissao)\b/, weight: 3, hears: act },
   { tool: 'device_app', when: [/\b(apps|aplicativos)\b.*\b(instalados|installed)\b|\bestado do app\b|\b(lista|quais)\b.*\bapps\b/], weight: 4, hears: said => ({ op: /\b(estado|state)\b/.test(said) ? 'state' : 'list' }) },
   { tool: 'device_environment', when: [(_said, text) => 'steps' in interpretEnvironment(text)], not: /\b(runner|espaco|disco|disk|space|sessao|sessoes|session)\b/, weight: 4 },

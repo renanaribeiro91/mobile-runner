@@ -21,6 +21,7 @@ export const projectsCommands = core => ({
     if (by === 'agent') core.window.actionApprovals.require(`remove_project:${payload.id}`, payload.confirm, { op: 'remove_project', project: await core.projects.projectName(payload.id) });
     core.projects.projectWatch.remove(payload.id);
     const result = await removeRepository(payload.id);
+    core.known.forget(payload.id);
     if (result.removed) core.window.emit('catalog.changed', { repositoryId: payload.id });
     return result;
   },
@@ -29,6 +30,8 @@ export const projectsCommands = core => ({
     if (by === 'agent') core.window.actionApprovals.require(`save_contract:${payload.repositoryId}:${createHash('sha256').update(JSON.stringify(payload.contract)).digest('hex')}`, payload.confirm, { op: 'save_contract', project: await core.projects.projectName(payload.repositoryId) });
     return (await import('../../../contexts/projects/application/contract-file.mjs')).saveProjectContract(payload);
   },
+  'screens.known': payload => core.known.read(payload.repositoryId),
+  'screens.change': payload => core.known.change(payload),
   'code.find': async payload => (await import('../../../contexts/sessions/application/code-of-session.mjs')).findCodeFor(payload, { root: dataDir }),
   'git.branches': async payload => {
     const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);

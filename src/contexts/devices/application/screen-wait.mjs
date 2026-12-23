@@ -19,8 +19,8 @@ export const waitable = want => want.any ? want.any.length > 0 && want.any.every
  * @param {{ glance: () => Promise<any>, unread: (seen: any) => string | undefined, table: any, url?: () => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
  */
 export function createScreenWait({ glance, unread, table, url, now, sleep }) {
-  /** @param {any} want @param {{ timeoutMs?: number, intervalMs?: number, entry?: any, seen?: any }} [options] `entry` is what `want.ref` points to; `seen` is a reading just made, looked at first. @returns {Promise<any>} */
-  return async function wait(want, { timeoutMs = 10000, intervalMs = 500, entry, seen: given } = {}) {
+  /** @param {any} want @param {{ timeoutMs?: number, intervalMs?: number, entry?: any, seen?: any, clear?: (seen: any, wanted: (string | undefined)[]) => Promise<any> }} [options] `entry` is what `want.ref` points to; `seen` is a reading just made, looked at first; `clear` closes what is known to get in the way and answers the screen after it. @returns {Promise<any>} */
+  return async function wait(want, { timeoutMs = 10000, intervalMs = 500, entry, seen: given, clear } = {}) {
     if (!waitable(want)) throw new RunnerError('ARGUMENT_INVALID');
     const limit = now() + Math.min(timeoutMs, 60000);
     const choices = want.any ?? [want];
@@ -40,7 +40,8 @@ export function createScreenWait({ glance, unread, table, url, now, sleep }) {
         ...(want.idle && last ? { mexendo: last.loading ? ['a página ainda carrega'] : [...(moving.entrou ?? []), ...(moving.saiu ?? [])] } : {}),
         resumo: compactText(pruneTree(nodes, { maxNodes: TIMEOUT_NODES }).nodes, '').trim(), ...(unseen ? { naoLido: unseen } : {}) };
     };
-    for (let ready = given; ; ready = undefined) {
+    /** @type {any} */ let cleared;
+    for (let ready = given; ; ready = cleared, cleared = undefined) {
       // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
       /** @type {any} */ let timer;
       const seen = ready ?? await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
@@ -60,6 +61,8 @@ export function createScreenWait({ glance, unread, table, url, now, sleep }) {
         const { dialogo } = screenHead(seen.nodes);
         return { ok: true, ...(hit && !want.gone ? { achado: labelOf(hit.node), ...(want.any ? { qual: asked(hit.choice) } : {}) } : {}), ...(dialogo ? { dialogo } : {}) };
       }
+      const free = clear ? await clear(seen, choices.flatMap((/** @type {any} */ choice) => [choice.text, choice.name])) : seen;
+      if (free !== seen && now() < limit) { cleared = free; continue; }
       before = last;
       last = seen;
       if (now() >= limit) return timedOut();

@@ -15,7 +15,7 @@ O QUE JÁ SE SABE NÃO SE PERGUNTA; O RESULTADO SE CONFERE NA TELA
 ## Passos
 O Runner já instrui o método das ferramentas (`session_run` com `say`, `device_observe`, `device_flow`, `device_act`, `device_wait`); aqui só o que fica por conta de quem opera.
 1. **Reaproveitar** — `sessions_list` antes de `session_run`: sessão em andamento do mesmo projeto, plataforma e aparelho é usada. **Saída:** id da sessão.
-2. **Fazer** — caminho conhecido vai inteiro num `device_flow`, com `expect` no passo que troca de tela; um passo só, `device_act` por `target` (`near` ou `inside` se houver iguais), nunca por coordenada quando o elemento tem nome. **Saída:** passo feito.
+2. **Fazer** — para ir a uma tela, tente primeiro `device_flow` com `goTo`; se não houver caminho salvo, ache o lugar e, se a pessoa pedir ou for voltar lá, mande os passos com `saveAs`. Aviso do app que atrapalha sempre: ofereça guardar com `project_screens`, e só ligue com o sim da pessoa. Caminho conhecido vai inteiro num `device_flow`, com `expect` no passo que troca de tela; um passo só, `device_act` por `target` (`near` ou `inside` se houver iguais), nunca por coordenada quando o elemento tem nome. **Saída:** passo feito.
 3. **Confirmar** — a resposta do passo já traz a tela final e o que mudou; `device_observe` só se faltar algo. **Saída:** o que a tela mostra.
 ## Resposta
 Uma ou duas frases: em que tela o app está, em qual sessão e plataforma, e o que apareceu. Se não deu, o motivo e o que a pessoa pode fazer. Sem listar ferramentas nem passos internos.
