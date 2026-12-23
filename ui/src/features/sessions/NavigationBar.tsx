@@ -5,6 +5,7 @@ import { iconSize } from '../icons';
 import { explain } from '../../runner-error';
 import { MediaTools } from './DeviceScreen';
 import { SavedNotice, useSaved, type Saved } from './saved-file';
+import { stepsWanted } from './record-steps';
 
 type Page = { url: string | null; webview: boolean; canGoBack: boolean; canGoForward: boolean; note?: string };
 /** Navigations come in bursts (redirects, route changes): the address is read once they settle. */
@@ -72,10 +73,10 @@ function WebMedia({ sessionId, onProblem }: { sessionId: string; onProblem: (tex
   const run = (work: () => Promise<void>) => { setBusy(true); onProblem(''); void work().catch(error => onProblem(explain(error))).finally(() => setBusy(false)); };
   const capture = () => run(async () => { const result = await window.runner.invoke('session.capture', { sessionId }) as { file: string }; setSaved(savedAt(result.file)); });
   const toggle = () => run(async () => {
-    if (since === null) { await window.runner.invoke('session.record', { sessionId, action: 'start' }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }
+    if (since === null) { await window.runner.invoke('session.record', { sessionId, action: 'start', steps: stepsWanted() }); recordingRef.current = true; setElapsed(0); setSince(Date.now()); return; }
     recordingRef.current = false; setSince(null);
-    const result = await window.runner.invoke('session.record', { sessionId, action: 'stop' }) as { file: string };
-    setSaved(savedAt(result.file));
+    const result = await window.runner.invoke('session.record', { sessionId, action: 'stop' }) as { file: string; steps?: string };
+    setSaved({ ...savedAt(result.file), ...(result.steps ? { steps: savedAt(result.steps).name } : {}) });
   });
   return <>
     <Tooltip.Provider><MediaTools canCapture={!busy} onCapture={capture} canRecord={!busy} recording={since !== null} elapsed={elapsed} onToggle={toggle} /></Tooltip.Provider>

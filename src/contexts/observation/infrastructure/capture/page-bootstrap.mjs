@@ -1,5 +1,6 @@
 import { OBSERVE_REPORT_PATH, AGENT_SCRIPT_PATH, AGENT_BELL_PATH } from '../../../device-route/domain/observed-page.mjs';
 import { reduxHookScript } from '../inspector/redux-hook.mjs';
+import { bridgeStepsScript, stepsScript } from './page-steps.mjs';
 import { formatConsole } from '../logs/console-format.mjs';
 
 /**
@@ -25,7 +26,10 @@ ${beaconUrl ? '' : `  // The inspector's agent loads only when the Runner rings 
     timer = null;
     if (!queue.length || !post || sending) return;
     if (dropped) { queue.unshift({ kind: 'console', level: 'warn', text: dropped + ' eventos não registrados' }); dropped = 0; }
-    var batch = queue.splice(0, 100), body = JSON.stringify({ events: batch });
+    var batch = queue.splice(0, 100), now = Date.now();
+    // The phone's clock is not the computer's: a step says how long ago it was.
+    batch.forEach(function (event) { if (event.t) event.age = now - event.t; });
+    var body = JSON.stringify({ events: batch });
     sending = true;
     // A failed delivery (the Runner is closed, the network blinked) is retried with the same events; the app never notices. keepalive refuses bodies over 64 KiB, so only small ones ask for it.
     var failed = function () { queue.unshift.apply(queue, batch); sending = false; later(3000); };
@@ -34,7 +38,7 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
         .then(function () { sending = false; if (queue.length) later(300); }, failed);
     } catch (e) { failed(); }
   }
-  function push(event) { if (queue.length >= 5000) { dropped++; return; } queue.push(event); later(300); }
+  function push(event) { if (event.kind === 'step') event.t = Date.now(); if (queue.length >= 5000) { dropped++; return; } queue.push(event); later(300); }
   function show(value) {
     if (typeof value === 'string') return value;
     if (value instanceof Error) return String(value.stack || value);
@@ -126,14 +130,25 @@ ${beaconUrl ? `      post('${beaconUrl}', { method: 'POST', mode: 'no-cors', kee
     try { if (params && Object.keys(params).length) { var query = new URLSearchParams(); Object.keys(params).forEach(function (key) { [].concat(params[key]).forEach(function (value) { query.append(key, value); }); }); return url + (url.indexOf('?') < 0 ? '?' : '&') + query; } } catch (e) {}
     return url;
   }
+${bridgeStepsScript}  ${stepsScript('push(step);')}
   // A native bridge's own HTTP plugin (Capacitor's CapacitorHttp) is called directly by apps and never crosses fetch, XMLHttpRequest or the WebView's network: when the bridge is there, the plugin's calls are reported from the one door every plugin call goes through.
   function hookBridge(bridge) {
     if (!bridge || bridge.__runnerHooked) return;
     bridge.__runnerHooked = true;
     var nativePromise = bridge.nativePromise;
+    function hookListeners() {
+      var nativeCallback = bridge.nativeCallback;
+      if (typeof nativeCallback !== 'function' || nativeCallback.__runner) return;
+      var wrapped = function (plugin, method, options, callback) { var args = [].slice.call(arguments); args[3] = bridgeListener(plugin, method, options, callback); return nativeCallback.apply(this, args); };
+      wrapped.__runner = true;
+      try { bridge.nativeCallback = wrapped; } catch (e) {}
+    }
+    hookListeners();
     try {
       bridge.nativePromise = function (plugin, method, options) {
         var promise = nativePromise.apply(this, arguments);
+        hookListeners();
+        try { bridgeStep(plugin, method, options, promise); } catch (e) {}
         if (plugin !== 'CapacitorHttp' || !options || typeof options.url !== 'string') return promise;
         var started = Date.now(), url = options.url, base;
         url = withParams(url, options.params);

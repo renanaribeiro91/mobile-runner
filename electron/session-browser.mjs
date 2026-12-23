@@ -4,8 +4,10 @@
 import { createCollector } from '../src/contexts/observation/infrastructure/capture/cdp-collector.mjs';
 import { startResolvingProxy } from '../src/contexts/device-route/infrastructure/resolving-proxy.mjs';
 import { restorePageSize } from './page-size.mjs';
+import { STEP_BINDING, stepsScript } from '../src/contexts/observation/infrastructure/capture/page-steps.mjs';
 import { reduxHookScript } from '../src/contexts/observation/infrastructure/inspector/redux-hook.mjs';
 
+const STEPS = stepsScript(`if (window.top === window) window.${STEP_BINDING}(JSON.stringify(step));`);
 /** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
 const HOOK_WAIT_MS = 3000;
 /** A debugger that could not be attached again (the page was mid-swap) is tried again until it works or the window closes. */
@@ -41,7 +43,7 @@ export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forwar
   window.on('closed', close);
   contents.once('destroyed', close);
   // The store hook rides on every new document, before the app creates its store: the Store tab reads it the way Redux DevTools' extension would, with no change in the app.
-  const prepare = () => { void collector.enable(false); return contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: reduxHookScript }).catch(() => {}); };
+  const prepare = () => { void collector.enable(false); return contents.debugger.sendCommand('Runtime.addBinding', { name: STEP_BINDING }).catch(() => {}).then(() => contents.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: `${reduxHookScript};\n${STEPS}` })).catch(() => {}); };
   try {
     contents.debugger.on('message', onMessage);
     contents.debugger.attach('1.3');

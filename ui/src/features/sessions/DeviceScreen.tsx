@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House, Minimize2, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Camera, Circle, ExternalLink, Grid2X2, House, Minimize2, RotateCcw, ListChecks } from 'lucide-react';
 import type { MirrorIn, MirrorOut } from './mirror-worker';
 import { errorOf, messageFor, explain } from '../../runner-error';
 import { ConfirmDialog } from '../confirm';
 import { Hint } from '../hint';
 import { AgentMark, useAgentMark } from './AgentMark';
+import { stepsWanted, useRecordSteps } from './record-steps';
 import { SavedNotice, saveFile, useSaved, type Saved } from './saved-file';
 
 type ScreenEvent = { sessionId: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'off' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
@@ -31,6 +32,8 @@ const OPEN_EMULATOR_TIP = 'Abre o emulador numa janela própria, fora do Runner.
 const CLOSE_WINDOW_TIP = 'Fecha o aplicativo Simulador e todas as janelas dele, inclusive as de outros simuladores abertos: esses aparelhos continuam ligados e só perdem a janela. Nada reinicia; a sessão, a imagem aqui, os logs e o Live Reload seguem.';
 const BRING_BACK_TIP = 'Fecha a janela do emulador: ele reinicia sem janela, o que leva alguns segundos, e o app abre de novo. A sessão, os logs e o Live Reload continuam e a imagem volta aqui. Pergunta antes.';
 const START_OVER_TIP = 'Apaga o login e os dados do app neste aparelho, instala de novo o app desta sessão e abre. A sessão, os logs e o Live Reload continuam. Pergunta antes.';
+const STEPS_ON_TIP = 'Passo a passo ligado: junto do vídeo sai um arquivo com cada toque, o minuto, as chamadas e os erros. O que você digita não é salvo. Clique para desligar.';
+const STEPS_OFF_TIP = 'Passo a passo desligado: só o vídeo é salvo. Clique para salvar junto um arquivo com cada toque, o minuto, as chamadas e os erros.';
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
 /** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
 export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
@@ -53,7 +56,7 @@ export function useRecorder(sessionId: string, name: string, source: () => Media
     if (!stream || !mimeType) { setNotice(messageFor('CORE_FAILURE')); return; }
     if (checking.current) return;
     checking.current = true;
-    void window.runner.invoke('recording.check', { sessionId })
+    void window.runner.invoke('recording.check', { sessionId, steps: stepsWanted() })
       .then(() => start(stream, mimeType), error => setNotice(explain(error)))
       .finally(() => { checking.current = false; });
   }
@@ -464,10 +467,12 @@ export function DeviceHead({ name, kind, hint, badge }: { name: string; kind: st
 
 /** Capturar and Gravar as icons with a tip: the same pair on the device bar and on the browser bar. Recording shows a red dot and the time in the button itself. */
 export function MediaTools({ canCapture, onCapture, canRecord, recording, elapsed, onToggle }: { canCapture: boolean; onCapture: () => void; canRecord: boolean; recording: boolean; elapsed: number; onToggle: () => void }) {
+  const [steps, toggleSteps] = useRecordSteps();
   return <fieldset className="device-tools-group"><legend className="sr-only">Capturar e gravar</legend>
     <DeviceTooltip label="Capturar a tela"><button type="button" aria-label="Capturar a tela" disabled={!canCapture} onClick={onCapture}><Camera size={16} aria-hidden="true" /></button></DeviceTooltip>
     <DeviceTooltip label={recording ? 'Parar gravação' : 'Gravar a tela'}><button type="button" className="recording-toggle" aria-label={recording ? `Parar gravação, ${clock(elapsed)}` : 'Gravar a tela'} aria-pressed={recording} disabled={!canRecord} onClick={onToggle}>
       {recording ? <><span className="rec-dot" aria-hidden="true" />{clock(elapsed)}</> : <Circle size={16} aria-hidden="true" />}</button></DeviceTooltip>
+    <DeviceTooltip label={steps ? STEPS_ON_TIP : STEPS_OFF_TIP}><button type="button" aria-label="Salvar passo a passo com o vídeo" aria-pressed={steps} disabled={recording} onClick={toggleSteps}><ListChecks size={16} aria-hidden="true" /></button></DeviceTooltip>
   </fieldset>;
 }
 

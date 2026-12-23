@@ -286,7 +286,7 @@ export function createSessionCoordinator({
   reservePort = reserveLoopbackPort, portConflict = fixedPortConflict, adapter = startAngularMfeWeb,
   nativeBuilder = runNativeBuild, artifactCollector = collectArtifact, deviceHost = chooseDeviceHost, inspectorAgentSource = async () => '', hostResolves = ipv6NameResolves, startDns = startDnsFallback, startRoute = startHostRoute, deviceReachMs = 60000, firstScreenMs = 60000, networkPollMs = 5000, networkRecheckMs = 15000, appMonitorMs = 5000, pageStoppedMs = 8000, renderCheck = {}, routeHttpOptions = {}, shareProxy = startShareProxy, onChange = () => {}, firstScreenWatchMs = 500,
   devices = { appInstalled, appStatus, crashCause, deviceFacts, closeSimulatorWindow, deviceIdentity, emulatorAttached, emulatorHasWindow, ensureTarget, installAndLaunch, installApp, installStamp, launchApp, listTargets, openSimulatorWindow, osVersion, reopenEmulatorWithWindow, restartEmulator, screenshot, shutdownTarget, simulatorBooted, simulatorWindowOpen, stillRunning, terminateApp, uninstallApp, reversePort },
-  startLinked, packageReader = readInstallable, onLocation = () => {}, confirmReplace = async () => false,
+  startLinked, packageReader = readInstallable, onLocation = () => {}, onStep = () => {}, confirmReplace = async () => false,
   // The device control starts preparing as soon as the device is known, while the app still builds and installs.
   prepareControl = () => {},
   // A physical iPhone's route through the relay in the agent on it (the iPhone's `adb reverse`): `(sessionId, deviceId) => Promise<{ add(port), close() }>`, failing with why the agent could not run.
@@ -1702,8 +1702,8 @@ export function createSessionCoordinator({
 
   /** What the page script reports through the route: all of it while no inspector is attached, and only the requests the inspector did not see once one is (what a native bridge sends never crosses the WebView's network). */
   function routed(entry, events) {
-    // Where the page is never reaches the inspector as an http request: it always counts.
-    const locations = events.filter(event => event?.kind === 'location');
+    // Where the page is and what the person did in it never reach the inspector: they always count.
+    const locations = events.filter(event => event?.kind === 'location' || event?.kind === 'step');
     if (locations.length) void recordObserved(entry.id, locations, { viaRoute: true }).catch(() => {});
     if (!entry.appObserver?.page?.()) { void recordObserved(entry.id, events).catch(() => {}); return; }
     entry.routeHttp ??= createRouteHttp({ ...routeHttpOptions });
@@ -1718,6 +1718,8 @@ export function createSessionCoordinator({
     entry.observeStore ??= sessionLogStore({ sessionRoot: entry.root, sessionId: entry.id });
     const unresolved = new Map();
     for (const raw of events.slice(0, 500)) {
+      // What the person did is for the video being recorded, never a log line.
+      if (raw?.kind === 'step') { onStep(id, raw); continue; }
       // A request the session's route carried is logged with the address the app asked for.
       const event = entry.routedUrl && typeof raw.url === 'string' ? { ...raw, url: entry.routedUrl(raw.url) } : raw;
       // Where the app's page is now: kept for the address bar, which hears about it instead of asking.

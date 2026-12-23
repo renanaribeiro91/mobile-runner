@@ -91,8 +91,8 @@ Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem 
 | `session_request` | Abre uma requisição da sessão (navegador, Android ou iPhone) por inteiro, com a pilha de quem a chamou (iniciador) quando o aparelho informa. |
 | `session_screenshot` | Devolve a última captura da sessão; sem nenhuma guardada, mostra a tela agora, sem salvar arquivo nem ligar o controle do aparelho. |
 | `session_capture` | Tira uma captura da tela do aparelho agora. |
-| `session_record_start` | Começa a gravação da tela (uma por sessão). |
-| `session_record_stop` | Para a gravação e devolve o caminho do vídeo. |
+| `session_record_start` | Começa a gravação da tela (uma por sessão), com o passo a passo; `steps: false` grava só o vídeo. |
+| `session_record_stop` | Para a gravação e devolve o caminho do vídeo (`file`) e do passo a passo (`steps`). |
 | `session_artifact` | Devolve o app que a sessão compilou, com caminho e sha256. |
 | `session_evidence` | Monta a pasta de evidências para o ticket. |
 | `code_find` | Acha no código, de uma vez, os textos da tela, rotas, chamadas e erros: até 3 lugares por termo, com arquivo, linha, trecho e motivo. Texto que vem de tradução leva a quem usa a chave. |

@@ -272,7 +272,7 @@ app.whenReady().then(async () => {
       // The core resolves the artifact path inside dataDir; only the main process may open Finder.
       if (channel === 'files.reveal') { shell.showItemInFolder(result.path); return { revealed: true }; }
       if (channel === 'artifact.reveal') { shell.showItemInFolder(result.file); return { revealed: true }; }
-      if (channel === 'recording.save') return { name: path.basename(result.file), folder: path.dirname(result.file), file: result.file };
+      if (channel === 'recording.save') return { name: path.basename(result.file), folder: path.dirname(result.file), file: result.file, ...(result.steps ? { steps: path.basename(result.steps) } : {}) };
       return result;
     });
     } catch (error) {

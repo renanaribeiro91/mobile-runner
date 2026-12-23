@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { iconSize } from '../icons';
 
-export type Saved = { name: string; folder: string; file: string };
+export type Saved = { name: string; folder: string; file: string; steps?: string };
 /** Each piece goes to the core under its 16 MiB cap. */
 const PIECE = 8 * 1024 * 1024;
 
@@ -22,6 +22,6 @@ export function useSaved() {
 
 /** "Salvo em <pasta>" with the action that shows the file there. */
 export function SavedNotice({ saved }: { saved: Saved }) {
-  return <p className="hint saved-notice" role="status" data-testid="saved-notice">Salvo em {saved.folder}{' '}
+  return <p className="hint saved-notice" role="status" data-testid="saved-notice">{saved.steps ? 'Vídeo e passo a passo salvos em ' : 'Salvo em '}{saved.folder}{' '}
     <button type="button" className="link" onClick={() => { void window.runner.invoke('files.reveal', { path: saved.file }).catch(() => {}); }}><FolderOpen size={iconSize.sm} aria-hidden="true" />Mostrar na pasta</button></p>;
 }

@@ -170,7 +170,7 @@ Cada ferramenta é uma ação que o agente pede ao Runner. Nas tabelas, a coluna
 | Ferramenta | Você pede | O que o agente faz |
 | --- | --- | --- |
 | `session_capture` | "Tira um print da tela agora." | Salva uma captura do aparelho na pasta de dados do Runner e mostra a imagem e o caminho. |
-| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O agente devolve o caminho do vídeo. |
+| `session_record_start` e `session_record_stop` | "Grava a tela enquanto eu repito o erro." "Pode parar a gravação." | Começam e param o vídeo da tela, também no navegador (uma gravação por sessão). A gravação pede 5 GB livres. O agente devolve o caminho do vídeo e o do passo a passo: um arquivo com cada toque, o minuto, as chamadas e os erros, pronto para colar no ticket. |
 | `session_artifact` | "Onde está o app que você compilou?" | Devolve caminho, tipo, id do app, tamanho e sha256 do app da sessão. O caminho serve para instalar a mesma versão em outro aparelho. |
 | `session_evidence` | "Junta tudo para o ticket com o título Pagamento não confirma." | Monta a pasta de evidências e devolve o caminho. Aceita título e notas livres, como os passos para reproduzir. |
 
@@ -220,9 +220,9 @@ Sem equipe de assinatura
 - Nesse modo cada operação sai como limitada com o motivo, acento e símbolo não têm garantia, a página da WebView não entra na árvore, e voltar, volume, endereço e girar a tela não existem. `device_capabilities` mostra o modo e por que o agente não foi usado.
 <!--/mac-->
 
-A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários, as notas que você pedir e os erros) e `logs.md` (resumo, erros, rede em tabela com link para o detalhe, console, ações do agente e arquivos; o mesmo formato do **Salvar logs**), as capturas, os vídeos e as requisições da sessão.
+A pasta de evidências fica em `evidence`, dentro da pasta de dados do Runner. Ela guarda `resumo.md` (projeto, branch, commit, ambiente, plataforma, aparelho, horários, as notas que você pedir e os erros) e `logs.md` (resumo, erros, rede em tabela com link para o detalhe, console, ações do agente e arquivos; o mesmo formato do **Salvar logs**), as capturas, os vídeos com o passo a passo de cada um e as requisições da sessão.
 
-Na web, capturar e gravar vídeo não vêm do Runner: o agente usa `device_observe` com a captura anexada e `session_screenshot`. No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
+No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Texto com acento só entra em campo da página (WebView); um campo nativo recusa o acento com o motivo.
 
 #### Pedir de qualquer jeito, liberar espaço e manter o Runner
 
@@ -450,7 +450,7 @@ A tela mudou entre a leitura e o toque. Peça "lê a tela de novo e tenta outra 
 
 ### O agente não consegue gravar nem capturar
 
-A sessão precisa estar em execução num Android. A gravação também pede 5 GB livres em disco: libere espaço em **Ajustes**, em **Liberar espaço** ([Ferramentas deste computador](pre-requisitos.md)).
+A sessão precisa estar em execução, no navegador ou no Android. A gravação também pede 5 GB livres em disco: libere espaço em **Ajustes**, em **Liberar espaço** ([Ferramentas deste computador](pre-requisitos.md)).
 <!--mac-->
 No Mac, o Simulator do iPhone também grava e captura.
 <!--/mac-->

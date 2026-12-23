@@ -223,8 +223,9 @@ test('ferramentas de evidência mapeiam para os canais do núcleo', async () => 
   assert.deepEqual(shot.result.content, [{ type: 'image', data: 'QUJD', mimeType: 'image/png' }, { type: 'text', text: '/d/c.png' }]);
   await run('session_record_start', { session: SID });
   await run('session_record_stop', { session: SID });
+  await run('session_record_start', { session: SID, steps: false });
   await run('session_evidence', { session: SID, title: 'T', notes: 'N' });
-  assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start' }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
+  assert.deepEqual(calls.slice(1), [['session.record', { sessionId: SID, action: 'start', steps: true }], ['session.record', { sessionId: SID, action: 'stop' }], ['session.record', { sessionId: SID, action: 'start', steps: false }], ['session.evidence', { sessionId: SID, title: 'T', notes: 'N' }]]);
   const failing = await handleMessage(rpc('tools/call', { name: 'session_capture', arguments: { session: SID } }), async () => { throw Object.assign(new Error(), { code: 'CAPTURE_UNSUPPORTED' }); }, '');
   assert.match(failing.result.content[0].text, /^CAPTURE_UNSUPPORTED: O Runner não grava vídeo deste aparelho por aqui\./);
 });

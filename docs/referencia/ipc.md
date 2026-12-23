@@ -69,8 +69,9 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `session.start` | `intent` (o mesmo objeto de `session.plan`) e `planDigest`. |
 | `session.stop` | `sessionId`; e `alsoStop` (até 16 sessões de provedores ligados que devem parar junto). Um projeto parado por aqui enquanto ainda inicia faz os apps que o usam gravarem "Parado por você". |
 | `session.remove` | `sessionIds` (lista). |
-| `session.verify`, `session.rerun`, `session.capture`, `artifact.reveal`, `artifact.screenshot`, `recording.check`, `device.powerOff`, `inspector.open`, `inspector.close`, `inspector.performance` | `sessionId`; em `inspector.performance`, também `gc`. |
-| `session.record` | `sessionId` e `action` (`start` ou `stop`): o vídeo da sessão; no navegador, da janela da própria sessão. |
+| `session.verify`, `session.rerun`, `session.capture`, `artifact.reveal`, `artifact.screenshot`, `device.powerOff`, `inspector.open`, `inspector.close`, `inspector.performance` | `sessionId`; em `inspector.performance`, também `gc`. |
+| `recording.check` | `sessionId` e `steps` (opcional): confere o espaço antes do vídeo gravado pela janela; com `steps`, começa também o passo a passo, que `recording.save` escreve ao lado do vídeo. |
+| `session.record` | `sessionId`, `action` (`start` ou `stop`) e `steps` (opcional, no `start`): o vídeo da sessão; no navegador, da janela da própria sessão. Com `steps`, o `stop` devolve também `steps`, o caminho do passo a passo. |
 | `session.share` | `sessionId`, `enabled`. |
 | `session.relink` | `sessionId`, `repositoryId`; e `source` (`local`, o padrão, ou `published`); `reason: 'stopped-by-you'` com `published` guarda no vínculo que a pessoa parou o projeto sabendo (a janela mostra "Parado por você"). Com o projeto parado, `local` o inicia de novo; trocar entre `local` e `published` reinicia só o servidor do app (prazo de 5 min, como `session.rerun`). Canal também do agente (`session_link`). |
 | `session.linkable`, `session.options` | `repositoryId`; e `sourceMode`, `ref`. |
@@ -121,7 +122,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `agents.connect`, `agents.disconnect` | `agent` (só `claude`). |
 | `agents.grant` | `id` (só `developer-tools`). |
 
-`recording.append` não usa esquema de campos: recebe um trecho do vídeo, com `sessionId`, `id` (da gravação), `extension` (mp4, webm, png ou md: o mesmo caminho salva gravação, captura e logs), `name` (opcional: o começo do nome do arquivo, antes da data) e `bytes` (de 1 byte até 16 MiB), e recusa qualquer outro campo. `recording.save` fecha o arquivo com `sessionId`, `id`, `extension` e `name`, e devolve `name`, `folder` e `file`; o botão **Mostrar na pasta** abre o arquivo por `files.reveal`.
+`recording.append` não usa esquema de campos: recebe um trecho do vídeo, com `sessionId`, `id` (da gravação), `extension` (mp4, webm, png ou md: o mesmo caminho salva gravação, captura e logs), `name` (opcional: o começo do nome do arquivo, antes da data) e `bytes` (de 1 byte até 16 MiB), e recusa qualquer outro campo. `recording.save` fecha o arquivo com `sessionId`, `id`, `extension` e `name`, e devolve `name`, `folder`, `file` e, se houver passo a passo, `steps` (o nome dele); o botão **Mostrar na pasta** abre o arquivo por `files.reveal`.
 
 ## Logs: filtros
 

@@ -23,7 +23,7 @@ const fakeCore = [
   'const fixture = () => JSON.parse(readFileSync(process.env.MR_TEST_FIXTURE, "utf8"));',
   'let timer;',
   'process.parentPort.on("message", ({ data: { id, channel, payload } }) => {',
-  '  appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, action: payload?.action }) + "\\n");',
+  '  appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, action: payload?.action, steps: payload?.steps }) + "\\n");',
   '  let result = {};',
   '  if (channel === "catalog.list") result = [];',
   '  else if (channel === "session.list") result = fixture().sessions;',
@@ -127,7 +127,7 @@ test('Aparelho: Capturar e Gravar são ícones com dica na barra de baixo, separ
     const bar = page.getByRole('toolbar', { name: 'Ações do aparelho' });
     const keys = bar.getByRole('group', { name: 'Teclas do aparelho' }), media = bar.getByRole('group', { name: 'Capturar e gravar' });
     await expect(keys.getByRole('button')).toHaveCount(3);
-    await expect(media.getByRole('button')).toHaveCount(2);
+    await expect(media.getByRole('button')).toHaveCount(3);
     await expect(page.locator('.device-head').getByRole('button')).toHaveCount(0);
     expect(await media.evaluate(node => getComputedStyle(node).borderLeftWidth)).toBe('1px');
     await media.getByRole('button', { name: 'Gravar a tela' }).hover();
@@ -160,6 +160,17 @@ test('Aparelho: clique duplo em Gravar começa uma gravação só; trocar de aba
     await expect.poll(() => runner.seen('recording.save').length, { timeout: 15000 }).toBe(1);
     await page.waitForTimeout(500);
     expect(runner.seen('recording.save')).toHaveLength(1);
+    expect(runner.seen('recording.check')[0].steps).toBe(true);
+    const steps = media.getByRole('button', { name: 'Salvar passo a passo com o vídeo' });
+    await steps.click();
+    await expect(steps).toHaveAttribute('aria-pressed', 'false');
+    await media.getByRole('button', { name: 'Gravar a tela' }).click();
+    await expect(steps).toBeDisabled();
+    expect(runner.seen('recording.check')[1].steps).toBe(false);
+    await stop.click();
+    await expect(steps).toBeEnabled();
+    await steps.click();
+    await expect(steps).toHaveAttribute('aria-pressed', 'true');
     expect(runner.errors).toEqual([]);
   } finally { await runner.close(); }
 });
@@ -171,7 +182,7 @@ test('Navegador: Capturar e Gravar são ícones com dica na barra do app; o cliq
   try {
     const bar = page.getByTestId('navigation-bar');
     const media = bar.getByRole('group', { name: 'Capturar e gravar' });
-    await expect(media.getByRole('button')).toHaveCount(2);
+    await expect(media.getByRole('button')).toHaveCount(3);
     await media.getByRole('button', { name: 'Capturar a tela' }).click();
     await expect(page.getByTestId('saved-notice')).toContainText('Salvo em /tmp');
     await media.getByRole('button', { name: 'Gravar a tela' }).dblclick();

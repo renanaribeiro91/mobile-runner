@@ -4,7 +4,7 @@
 
 Mostra, dentro do Runner e ao lado dos logs, a tela do aparelho de uma sessão em execução. Isso existe para você ver o app, e ler o que ele registra, sem olhar para dois lugares. No Android você toca e digita na própria imagem.
 
-Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ticket ou a um relato de bug.
+Também dá para capturar imagens e gravar a tela em vídeo, com um arquivo que conta o passo a passo do que aconteceu, para anexar a um ticket ou a um relato de bug.
 
 **Quando usar:** para reproduzir um bug com a tela e os logs lado a lado, ou para gravar o que aconteceu e anexar ao ticket.
 
@@ -12,6 +12,7 @@ Também dá para capturar imagens e gravar a tela em vídeo, para anexar a um ti
 | --- | --- |
 | Ícone **Capturar a tela** | Salva uma imagem PNG da tela agora. |
 | Ícone **Gravar a tela** | Começa um vídeo da tela. O mesmo ícone vira **Parar gravação**, com um ponto vermelho e o tempo. |
+| Ícone **Salvar passo a passo com o vídeo** | Ligado, salva junto do vídeo um arquivo com cada toque, o minuto, as chamadas e os erros. Vem ligado, e o Runner lembra a sua escolha. |
 | **Reconectar** | Pede a imagem de novo quando a transmissão cai. |
 | Seta de **Elementos** (aba **Inspetor**) | Como no Chrome: passe o mouse na imagem para ver o contorno do elemento e clique para achá-lo em **Elementos**. |
 
@@ -54,9 +55,55 @@ Letras com acento, como `ç` e `ã`, não são enviadas pelo teclado do computad
 ### Gravar a tela
 
 1. Clique em **Gravar a tela**. Resultado esperado: o ícone passa a mostrar um ponto vermelho com o tempo decorrido (dica **Parar gravação**), e o painel mostra "Gravando" com o tempo.
-2. Reproduza o cenário no aparelho e clique em **Parar gravação** (o mesmo ícone). Resultado esperado: aparece **Salvando gravação…** e, depois, **Salvo em** com a pasta e o botão **Mostrar na pasta**; o aviso some depois de alguns segundos. O vídeo não tem som e vem em MP4 ou WebM, conforme o computador.
+2. Reproduza o cenário no aparelho e clique em **Parar gravação** (o mesmo ícone). Resultado esperado: aparece **Salvando gravação…** e, depois, **Vídeo e passo a passo salvos em** (ou só **Salvo em**, com o passo a passo desligado), com a pasta e o botão **Mostrar na pasta**; o aviso some depois de alguns segundos. O vídeo não tem som e vem em MP4 ou WebM, conforme o computador.
 
-O arquivo fica na pasta `recordings`, dentro da pasta de dados do Runner, com o nome começando pelas 8 primeiras letras do identificador da sessão. Quando a gravação termina, a pasta abre sozinha mostrando o arquivo.
+O arquivo fica na pasta `recordings`, dentro da pasta de dados do Runner, e se chama projeto, branch, `gravacao` e a data e hora. No navegador, fica na pasta `videos` da própria sessão.
+
+### Salvar o passo a passo do vídeo
+
+O passo a passo é um arquivo `.md` com o mesmo nome do vídeo, na mesma pasta. Ele responde "o que foi feito e o que deu errado" sem ninguém precisar assistir ao vídeo inteiro: cole o texto no ticket e anexe o vídeo.
+
+1. Antes de gravar, confira o ícone **Salvar passo a passo com o vídeo**, ao lado de **Gravar a tela**. Resultado esperado: ele aparece aceso quando está ligado. Clique para ligar ou desligar.
+2. Grave, use o app e clique em **Parar gravação**. Vale o toque dado no celular, o clique na imagem do Runner e o que o agente fizer. Resultado esperado: os dois arquivos aparecem na mesma pasta.
+
+Exemplo do arquivo, num app de loja:
+
+> **Passo a passo do vídeo**
+>
+> - Projeto: Loja
+> - Ambiente: Homologação
+> - Vídeo: loja-ajuste-pedidos-gravacao.mp4 (00:52)
+> - Resultado: 3 passos, 1 falha (passo 3)
+>
+> **00:04 · 1. Tocou em “Entrar”**
+>
+> - POST /login 200, 340 ms
+> - Abriu a tela “Início”
+>
+> **00:12 · 2. Abriu a câmera**
+>
+> - Voltou ao app em 00:20
+>
+> **00:23 · 3. Tocou em “Pedidos”** · falhou
+>
+> - GET /pedidos 500, 1,2 s (3 vezes)
+> - Resposta: {"erro":"Serviço indisponível"}
+> - Na tela: “Algo falhou”
+
+| O que entra | O que fica de fora |
+| --- | --- |
+| Toque, com o nome do botão | Rolagem da tela |
+| Campo preenchido, só o nome do campo | O texto digitado |
+| Chamada que o passo causou; a repetida aparece uma vez, com o total | Imagens, fontes e arquivos do próprio app |
+| Resposta da chamada que falhou | Resposta da que deu certo, cabeçalhos e tokens |
+| Tela que abriu, aviso que apareceu, erro do app, app que fechou | Bateria, sinal e outras mensagens do aparelho |
+| Câmera, galeria, navegador e ajustes; permissão pedida e a resposta | Notificações dos seus outros apps |
+| Evento de analytics | |
+
+O fim do arquivo diz quantas linhas de log ficaram de fora. O log completo continua em **Salvar logs**.
+
+O que o app abre fora da página (câmera, permissão, notificação) é lido quando ele usa os recursos nativos do Capacitor. No Android, o Runner também lê do próprio aparelho para onde a pessoa foi e a resposta à permissão.
+
 
 Só uma gravação por vez roda em cada sessão. Para reunir o resumo, os logs e as requisições da sessão numa pasta pronta para o ticket, peça ao Claude ([Usar com o Claude](claude.md)).
 
@@ -68,7 +115,7 @@ Você testa a tela de pagamento de `loja-web` no emulador e precisa do vídeo pa
 
 - Com a sessão em execução, espere o selo **Ao vivo** no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs.
 - Toque no botão de pagamento e clique em **Gravar a tela**. Resultado esperado: o ícone passa a mostrar o ponto vermelho com o tempo decorrido.
-- Clique no mesmo ícone (**Parar gravação**). Resultado esperado: aparece **Salvo em** com a pasta `recordings` e o botão **Mostrar na pasta**. O arquivo se chama projeto, branch, `gravacao` e a data e hora.
+- Clique no mesmo ícone (**Parar gravação**). Resultado esperado: aparece **Vídeo e passo a passo salvos em** com a pasta `recordings` e o botão **Mostrar na pasta**. Os dois arquivos têm o mesmo nome.
 
 ## Se der errado
 
@@ -91,6 +138,10 @@ A gravação não começa. Libere espaço em **Ajustes**, em **Liberar espaço**
 ### “Já existe uma gravação em andamento nesta sessão.”
 
 Clique em **Parar gravação** antes de começar outra.
+
+### O passo a passo saiu sem passos
+
+O arquivo diz “Nenhum toque foi registrado enquanto o vídeo gravava.” Os toques são lidos na página do app: um app sem página (todo nativo) ou uma sessão sem console e rede nos **Logs** não os informa. O vídeo está completo do mesmo jeito.
 
 ### “A gravação não gerou vídeo.”
 

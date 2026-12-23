@@ -47,6 +47,8 @@ import { RunnerError, requireCondition } from './shared/domain/errors.mjs';
 import { viewOf } from './contexts/devices/domain/device-view.mjs';
 import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
 import { startAgentSocket } from './contexts/agents/infrastructure/agent-socket.mjs';
+import { createStepRecorder } from './contexts/observation/application/step-recorder.mjs';
+import { watchAppEvents } from './contexts/devices/infrastructure/android/app-events.mjs';
 import { createEvidence, evidencePayloads } from './contexts/observation/application/evidence.mjs';
 import { agentValidators, controlValidators, validators } from '../electron/ipc-schemas.mjs';
 import { OPS, createDeviceControl } from './contexts/devices/application/device-control.mjs';
@@ -143,7 +145,7 @@ function warmControl(sessionId, platform, device) {
 }
 const coordinator = createSessionCoordinator({ planner, secretBridge, confirmReplace,
   prepareControl, openIosReverse,
-  onDeviceBack: sessionId => reconnectDevice(sessionId), onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onChange: id => { const live = coordinator.get(id); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
+  onDeviceBack: sessionId => reconnectDevice(sessionId), onLocation: sessionId => process.parentPort.postMessage({ event: 'session.page', payload: { sessionId } }), onStep: (id, step) => stepRecorder.note(id, step), onChange: id => { const live = coordinator.get(id); if (live?.appStatus === 'CLOSED') stepRecorder.note(id, { action: 'closed' }); if (live) emitSession(publicSession(live)); }, inspectorAgentSource: () => readFile(path.join(inspectorDir, 'agent/chobitsu.js'), 'utf8'),
   startLinked: async intent => {
     const report = await planSessionIntent(intent);
     if (report.status !== 'READY') throw Object.assign(new Error(), { code: report.items.find(item => !['ok', 'warn'].includes(item.status))?.code ?? 'PREFLIGHT_NOT_READY' });
@@ -151,7 +153,9 @@ const coordinator = createSessionCoordinator({ planner, secretBridge, confirmRep
   } });
 const installer = createInstaller({ confirmReplace, root: dataDir, devices: nativeDevices, readPackage: readInstallable, coordinator, plan: planSessionIntent, emit: message => process.parentPort.postMessage(message) });
 const shares = createShares();
-const evidence = createEvidence({ dataDir, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: (id, options) => printOf(id, options), startRecording, projectName: id => projectName(id),
+const stepRecorder = createStepRecorder({ read: id => readSession(dataDir, id), logs: query => queryLogs(query), readBody: readRequest, projectName: id => projectName(id),
+  watchPhone: (state, note) => state.platform === 'android' && state.device?.id && state.artifact?.appId ? watchAppEvents({ device: state.device.id, appId: state.artifact.appId, note }) : () => {} });
+const evidence = createEvidence({ dataDir, steps: stepRecorder, live: id => coordinator.get(id), read: id => readSession(dataDir, id), logs: query => queryLogs(query), captureScreen: captureRenderedScreen, controlScreen: (id, options) => printOf(id, options), startRecording, projectName: id => projectName(id),
   webRecord: (id, action, params) => webBridge.command(id, action === 'start' ? 'Runner.recordStart' : 'Runner.recordStop', params) });
 const starts = new Map();
 // One live screen per session; frames go to the window as events, never through a request/response.
@@ -866,13 +870,15 @@ async function handleRequest(channel, payload, by = 'person') {
     else if (channel === 'recording.check' || channel === 'recording.append' || channel === 'recording.save') {
       const directory = await ownedPath(dataDir, 'recordings');
       await mkdir(directory, { recursive: true, mode: 0o700 });
-      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' }); }
+      if (channel === 'recording.save') { result = { file: recordingFiles.get(payload.id) }; recordingFiles.delete(payload.id); if (!result.file) throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' });
+        const written = ['mp4', 'webm'].includes(payload.extension) ? await stepRecorder.save(payload.sessionId, result.file).catch(() => undefined) : undefined;
+        if (written) result = { ...result, steps: written }; }
       else {
         // A video never takes the disk below what builds and the system need; a screenshot or a log file only has to fit.
         const video = channel === 'recording.check' || ['mp4', 'webm'].includes(payload.extension);
         const noRoom = saveRoomError({ free: await freeBytesOf(directory), bytes: payload.bytes?.byteLength ?? 0, video });
         if (noRoom) throw Object.assign(new Error(), { code: noRoom });
-        if (channel === 'recording.check') result = { ok: true };
+        if (channel === 'recording.check') { if (payload.steps) await stepRecorder.start(payload.sessionId).catch(() => {}); else stepRecorder.drop(payload.sessionId); result = { ok: true }; }
         else {
           if (!recordingFiles.has(payload.id)) recordingFiles.set(payload.id, await newRecordingFile(payload));
           await appendFile(recordingFiles.get(payload.id), payload.bytes, { mode: 0o600 });
@@ -968,7 +974,7 @@ async function handleRequest(channel, payload, by = 'person') {
       if (by === 'person' && live?.platform === 'ios' && isPhysicalIos(live.device?.id) && !engaged.has(payload.sessionId)) throw new RunnerError('IPHONE_CONTROL_OFF');
       result = await evidence.capture(payload.sessionId);
     }
-    else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId) : await evidence.recordStop(payload.sessionId);
+    else if (channel === 'session.record') result = payload.action === 'start' ? await evidence.recordStart(payload.sessionId, { withSteps: payload.steps === true }) : await evidence.recordStop(payload.sessionId);
     else if (channel === 'session.evidence') result = await evidence.evidence(payload.sessionId, payload);
     else if (channel === 'core.shutdown') { await agentSocket?.close(); agentSocket = null; await evidence.stopAll(); for (const sessionId of [...screens.keys()]) stopScreen(sessionId); for (const controller of starts.values()) controller.abort(); await shares.stopAll(); await coordinator.stopAll(); await controls.dropAll(); await releaseParkedAgents(); await closeLogStores(); await childRegistry.reap(); result = { stopped: true }; }
     else if (channel === 'settings.get') result = { ...await getSettings(), ...(payload?.signingTeams ? { signingTeams: await signingTeams().catch(() => []) } : {}) };

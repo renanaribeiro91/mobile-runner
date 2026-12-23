@@ -27,7 +27,7 @@ test('janela da sessão isolada grava console, exceções e requisições até f
   assert.equal(options.show, false); assert.equal(options.webPreferences.backgroundThrottling, false);
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.deepEqual(f.contents.loads, ['about:blank', 'http://127.0.0.1:4200/']);
-  assert.deepEqual(f.commands, ['Network.enable', 'Runtime.enable', 'Log.enable', 'Page.enable', 'Page.addScriptToEvaluateOnNewDocument']);
+  assert.deepEqual(f.commands, ['Network.enable', 'Runtime.enable', 'Log.enable', 'Page.enable', 'Runtime.addBinding', 'Page.addScriptToEvaluateOnNewDocument']);
   f.commands.length = 0;
   f.emit('Runtime.consoleAPICalled', { type: 'warning', args: [{ value: 'olá' }, { description: 'Objeto' }] });
   f.emit('Runtime.consoleAPICalled', { type: 'log', args: [{ value: 'trackEvent' }, { type: 'object', description: 'Object', preview: { type: 'object', overflow: true, properties: [

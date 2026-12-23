@@ -3,6 +3,7 @@
 // collector turns them into the same events (console, exceptions, complete requests) and delivers them in batches,
 // off the page's path. Requests leave complete (address, every header, both bodies) by the owner's decision.
 import { formatConsole } from '../logs/console-format.mjs';
+import { STEP_BINDING } from './page-steps.mjs';
 import { OBSERVE_SCRIPT_PATH } from '../../../device-route/domain/observed-page.mjs';
 const FLUSH_MS = 500;
 const MAX_BATCH = 200;
@@ -125,7 +126,7 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
   const ask = (method, params) => command(method, params).catch(() => undefined);
   // The timer exists only while events wait: a quiet page wakes nothing.
   let timer;
-  const flush = () => { clearTimeout(timer); timer = undefined; while (queue.length) emit(queue.splice(0, MAX_BATCH)); };
+  const flush = () => { clearTimeout(timer); timer = undefined; for (const event of queue) if (event.t) event.age = Date.now() - event.t; while (queue.length) emit(queue.splice(0, MAX_BATCH)); };
   const push = event => {
     if (!event || closed || queue.length >= MAX_QUEUE) return;
     queue.push(event);
@@ -209,6 +210,8 @@ export function createCollector({ command, emit, flushMs = FLUSH_MS, now = () =>
     // Where the page is now, for the address bar: a full navigation (main frame) or a route change inside the document. Never a log line.
     else if (method === 'Page.frameNavigated') { if (!params.frame?.parentId) ordered(async () => push({ kind: 'location', url: params.frame?.url })); }
     else if (method === 'Page.navigatedWithinDocument') ordered(async () => push({ kind: 'location', url: params.url }));
+    // What the person did, told by the page's own listener: only what the listener writes is read, never the page's words as commands.
+    else if (method === 'Runtime.bindingCalled') { if (params.name === STEP_BINDING) { try { const step = JSON.parse(params.payload); if (step?.kind === 'step') { step.t = Date.now(); ordered(async () => push(step)); } } catch { /* not a step */ } } }
     else if (method === 'Log.entryAdded') ordered(async () => push({ kind: 'log', level: params.entry?.level, text: params.entry?.text }));
     else if (method === 'Network.requestWillBeSent') {
       if (params.redirectResponse && requests.has(params.requestId)) {

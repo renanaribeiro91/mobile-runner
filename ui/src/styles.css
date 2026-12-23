@@ -432,9 +432,9 @@ fieldset.plain > legend { padding: 0; margin-bottom: var(--space-1); color: var(
 .device-overlay p { color: var(--device-muted); }
 .device-tools { grid-area: tools; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
 /* Two groups on one bar: the device's keys, then Capturar and Gravar behind a thin rule. */
-.device-tools-group { display: flex; align-items: center; gap: var(--space-2); border: 0; }
+.device-tools-group { display: flex; align-items: center; gap: var(--space-1); border: 0; }
 .device-tools-group + .device-tools-group { padding-left: var(--space-3); border-left: 1px solid var(--line); }
-.device-tools-group button { min-width: 40px; height: 32px; min-height: 0; padding: 0 var(--space-2); gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.device-tools-group button { min-width: 34px; height: 32px; min-height: 0; padding: 0 var(--space-2); gap: var(--space-1); font-variant-numeric: tabular-nums; }
 .device-tools-group .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rec-dot); }
 .device-panel .hint { text-align: center; }
 

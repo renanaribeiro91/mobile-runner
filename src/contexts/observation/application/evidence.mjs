@@ -16,7 +16,7 @@ const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g
 /** Payload checks for the agent-only channels; the window never sends these. */
 export const evidencePayloads = {
   'session.capture': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && Object.keys(payload).length === 1,
-  'session.record': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && ['start', 'stop'].includes(payload.action) && Object.keys(payload).length === 2,
+  'session.record': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && ['start', 'stop'].includes(payload.action) && (payload.steps === undefined || typeof payload.steps === 'boolean') && Object.keys(payload).every(key => ['sessionId', 'action', 'steps'].includes(key)),
   'session.evidence': (/** @type {any} */ payload) => SESSION_ID.test(payload?.sessionId) && Object.keys(payload).every(key => ['sessionId', 'title', 'notes'].includes(key)) &&
     (payload.title === undefined || (typeof payload.title === 'string' && payload.title.length <= 120)) && (payload.notes === undefined || (typeof payload.notes === 'string' && payload.notes.length <= 4000)),
 };
@@ -25,9 +25,9 @@ export const evidencePayloads = {
  * Screenshots, videos and the evidence folder of a session, all inside dataDir.
  * @param {{ dataDir: string, live: (id: string) => any, read: (id: string) => Promise<{ root: string, state: any }>, logs: (query: object) => Promise<any[]>,
  *   captureScreen: (platform: string, device: string) => Promise<Buffer>, controlScreen?: (sessionId: string, options?: { start?: boolean }) => Promise<string>, startRecording: (platform: string, device: string, file: string) => Promise<{ stop: () => Promise<string[]> }>,
- *   webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
+ *   steps?: ReturnType<typeof import('./step-recorder.mjs').createStepRecorder>, webRecord?: (sessionId: string, action: 'start' | 'stop', params?: { file: string }) => Promise<any>, projectName?: (id: string) => Promise<string>, freeBytes?: (directory: string) => Promise<number>, now?: () => Date }} deps
  */
-export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, webRecord, projectName = async id => id,
+export function createEvidence({ dataDir, live, read, logs, captureScreen, controlScreen, startRecording, webRecord, steps, projectName = async id => id,
   freeBytes = freeBytesOf, now = () => new Date() }) {
   const recordings = new Map();
 
@@ -63,7 +63,8 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     return { file, dataUrl: `data:image/png;base64,${png.toString('base64')}` };
   }
 
-  async function recordStart(/** @type {string} */ sessionId) {
+  /** `withSteps` also saves, beside the video, what the person did while it recorded. @param {string} sessionId @param {{ withSteps?: boolean }} [options] */
+  async function recordStart(sessionId, { withSteps = false } = {}) {
     const session = liveSession(sessionId);
     const web = session.platform === 'web';
     if (web && !webRecord) throw new RunnerError('CAPTURE_UNSUPPORTED');
@@ -75,10 +76,12 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
       // The browser window lives in main, which records it; the extension follows the encoder there.
       const started = await /** @type {NonNullable<typeof webRecord>} */ (webRecord)(sessionId, 'start', { file: path.join(directory, stampOf(now())) });
       recordings.set(sessionId, { recorder: { stop: async () => (await /** @type {NonNullable<typeof webRecord>} */ (webRecord)(sessionId, 'stop')).files }, file: started.file });
+      if (withSteps) await steps?.start(sessionId).catch(() => {});
       return { recording: true };
     }
     const file = path.join(directory, `${stampOf(now())}.mp4`);
     recordings.set(sessionId, { recorder: await startRecording(session.platform, device, file), file });
+    if (withSteps) await steps?.start(sessionId).catch(() => {});
     return { recording: true };
   }
 
@@ -86,10 +89,14 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
     const entry = recordings.get(sessionId);
     requireCondition(entry, 'RECORDING_NOT_RUNNING');
     recordings.delete(sessionId);
-    const files = await entry.recorder.stop();
-    requireCondition(files.length > 0, 'RECORDING_FAILED');
+    steps?.end(sessionId);
+    let files;
+    try { files = await entry.recorder.stop(); requireCondition(files.length > 0, 'RECORDING_FAILED'); }
+    catch (error) { steps?.drop(sessionId); throw error; }
     await Promise.all(files.map(file => chmod(file, 0o600)));
-    return { file: files[0], files };
+    // The video is the proof: a step by step that could not be written never costs it.
+    const written = await steps?.save(sessionId, files[0]).catch(() => undefined);
+    return { file: files[0], files, ...(written ? { steps: written } : {}) };
   }
 
   /** Called when the core stops a session or shuts down, so no recorder outlives its device. */
