@@ -1,4 +1,4 @@
-### Melhorias
+### Novidades
 - Ajustes e o início das sessões não esperam mais o terminal a cada abertura do Runner: a leitura fica guardada e se renova sozinha.
 - Com o computador ocupado, o Runner usa a última leitura boa do terminal em vez de seguir sem ela.
 - A página do projeto ficou mais simples: a aba Telas conhecidas saiu. O agente continua lembrando os caminhos e avisos do app; é só pedir a ele.
