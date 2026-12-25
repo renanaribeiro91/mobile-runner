@@ -6,7 +6,8 @@ import type { Repository } from '../model/session-choice.types';
 import type { SessionChoice } from './use-session-choice';
 import { useVersionOptions } from './use-version-options';
 import { useVersionRefs } from './use-version-refs';
-import { ALL_PLATFORMS, NO_OPTIONS } from '../model/use-project-options.constants.ts';
+import { platformIds } from '../../projects/model/contract-model';
+import { NO_OPTIONS } from '../model/use-project-options.constants.ts';
 
 /** What can be chosen in the version selected: it comes from that version's contract (core `session.options`), not from what registration saw. */
 export function useProjectOptions({ active, choice, registered }: { active: boolean; choice: SessionChoice; registered?: Repository }) {
@@ -29,7 +30,7 @@ export function useProjectOptions({ active, choice, registered }: { active: bool
   // biome-ignore lint/correctness/useExhaustiveDependencies: reavalia a plataforma quando ambiente, variante ou plataforma mudam.
   useEffect(() => {
     if (!contract || cell(platform).available) return;
-    const platforms = platformsForHost(ALL_PLATFORMS);
+    const platforms = platformsForHost(platformIds);
     const next = platforms.find(name => cell(name).available);
     if (next) { dispatch({ type: 'field', field: 'platform', value: next }); return; }
     // The default environment configures nothing on this computer: start on the first one that runs, unless the person chose it.

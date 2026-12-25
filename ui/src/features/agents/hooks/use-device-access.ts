@@ -11,12 +11,13 @@ export function useDeviceAccess() {
   const [granting, setGranting] = useState('');
   const [grantFailure, setGrantFailure] = useState<GrantFailure | null>(null);
   const reading = useRef(false);
+  const show = useCallback((answer: unknown) => { setAccess((answer as { groups: AccessGroup[] }).groups); setAccessUnread(false); }, []);
   // Visibility and focus often arrive together: one read serves both.
   const loadAccess = useCallback(() => {
     if (reading.current) return;
     reading.current = true;
-    invoke('agents.access', {}).then(result => { setAccess((result as { groups: AccessGroup[] }).groups); setAccessUnread(false); }).catch(() => { setAccess(previous => previous ?? []); setAccessUnread(true); }).finally(() => { reading.current = false; });
-  }, []);
+    invoke('agents.access', {}).then(show).catch(() => { setAccess(previous => previous ?? []); setAccessUnread(true); }).finally(() => { reading.current = false; });
+  }, [show]);
   // The Runner watches the phones only while this screen is visible; it pushes each change here instead of being asked.
   useEffect(() => {
     let watching = false;
@@ -27,7 +28,7 @@ export function useDeviceAccess() {
       void invoke('agents.watch', { on: visible }).catch(() => {});
       if (visible) loadAccess();
     };
-    const unsubscribe = onRunner('agents.access', payload => { setAccess((payload as { groups: AccessGroup[] }).groups); setAccessUnread(false); });
+    const unsubscribe = onRunner('agents.access', show);
     sync();
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('focus', loadAccess);
@@ -37,7 +38,7 @@ export function useDeviceAccess() {
       unsubscribe();
       if (watching) void invoke('agents.watch', { on: false }).catch(() => {});
     };
-  }, [loadAccess]);
+  }, [loadAccess, show]);
   // A read that failed says so and is tried again by itself; it is never shown as "all ready" or "no phone".
   useEffect(() => {
     if (!accessUnread) return;

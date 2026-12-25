@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { explain, failure as failed } from '../../../shared/runner/runner-error';
 import type { Saved } from '../../../shared/model/saved-file.types';
 import { stepsWanted } from '../../sessions/device/model/record-steps';
+import { recordStream } from '../model/record-stream';
 
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
 
@@ -55,33 +56,9 @@ export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { 
     if (!busy.current) void begin().catch(error => setNotice(explain(error)));
   }
   function start(stream: MediaStream, mimeType: string) {
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
-    const id = crypto.randomUUID(); const extension = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-    let written: Promise<unknown> = Promise.resolve();
-    // Each chunk goes to the core as it arrives, so a long recording never piles up in the page.
-    let failure: unknown;
-    const fail = (error: unknown) => { failure ??= error; if (recorder.state === 'recording') recorder.stop(); };
-    recorder.ondataavailable = event => {
-      if (!event.data.size) return;
-      written = written.then(() => event.data.arrayBuffer()).then(buffer => invoke('recording.append', { ...owner, id, extension, name, bytes: new Uint8Array(buffer) })).catch(fail);
-    };
-    // The screen draws only when the picture changes: a still screen would give an empty video, so a frame is asked for every second while recording.
-    const track = stream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
-    const keep = track?.requestFrame ? setInterval(() => track.requestFrame?.(), 1000) : undefined;
-    saving.current = new Promise<Saved>((resolve, reject) => {
-      recorder.onstop = () => {
-        clearInterval(keep);
-        for (const item of stream.getTracks()) item.stop();
-        setRecording(null); setElapsed(0); setNotice('Salvando gravação…');
-        // What was written before a failure is still a video: it is saved, and the failure is told.
-        void written.then(() => invoke('recording.save', { ...owner, id, extension, name }))
-          .then(result => { setNotice(failure ? explain(failure) : ''); setSaved(result as Saved); if (failure) reject(failure); else resolve(result as Saved); }, error => { setNotice(explain(failure ?? error)); reject(failure ?? error); })
-          .finally(() => { running.current = null; busy.current = false; });
-      };
-    });
-    // The button shows the failure in the notice; only the agent waits for the answer.
-    saving.current.catch(() => {});
-    recorder.start(1000);
+    const { recorder, saved } = recordStream({ stream, mimeType, owner, name, setNotice, setSaved,
+      onStop: { stopped: () => { setRecording(null); setElapsed(0); }, done: () => { running.current = null; busy.current = false; } } });
+    saving.current = saved;
     running.current = recorder;
     setNotice(''); setRecording({ recorder, started: Date.now() });
   }

@@ -1,0 +1,13 @@
+import type { Installer } from '../../../requirements/model/install-tool.types';
+import type { CreatedDevice, Platform } from '../model/virtual-devices.types';
+import { CreateDevice, DeleteDevice } from './virtual-devices';
+
+/** "Criar aparelho" and, on a device the Runner created, "Apagar aparelho". */
+export function DeviceTools({ platform, installer, onCreated, deletable, onDeleted }: {
+  platform: Platform; installer?: Installer; onCreated: (device: CreatedDevice, options: { select: boolean }) => void;
+  deletable?: { id: string; name: string; state: string }; onDeleted: () => void;
+}) {
+  return <span className="device-tools-row">
+    <CreateDevice platform={platform} {...(installer ? { installer } : {})} onCreated={onCreated} />
+    {deletable && <DeleteDevice platform={platform} device={deletable} onDeleted={onDeleted} />}</span>;
+}

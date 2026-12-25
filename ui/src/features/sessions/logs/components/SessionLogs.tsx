@@ -1,14 +1,11 @@
-import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, FileDown } from 'lucide-react';
 import { SavedNotice } from '../../../../shared/components/saved-file';
 import { Skeleton } from '../../../../shared/components/skeleton';
 import { LogEventDetail } from './LogEventDetail';
 import { LogFilterBar } from './LogFilterBar';
-import { LogItem } from './LogLine';
-import { LogTableHead } from './LogTableHead';
-import { shortChannelLabels } from '../model/log-labels.constants';
+import { LogTable } from './LogTable';
 import { buildItems, deriveSteps, groupLines, isTiming } from '../model/log-model';
-import type { Item, Line } from '../model/log-model.types';
 import { READ_LIMIT } from '../model/log-reading.constants.ts';
 import { byArrival, sortedItems } from '../model/log-sort';
 import type { Sort } from '../model/log-sort.types';
@@ -17,6 +14,7 @@ import { useLogExport } from '../hooks/use-log-export';
 import { useLogFilters } from '../hooks/use-log-filters';
 import { useLogRows } from '../hooks/use-log-rows';
 import { useLogScroll } from '../hooks/use-log-scroll';
+import { useLogSelection } from '../hooks/use-log-selection';
 import { pollStalledText } from '../../shared/model/use-poll-health.constants.ts';
 import type { Props } from '../model/session-logs.types';
 
@@ -29,8 +27,6 @@ export function SessionLogs({ sessionId, label, active, visible = true, state, e
   const filters = useLogFilters({ events, sessionId, errorsRequest, onErrorsShown });
   const { needle, passes, openAll } = filters;
   const [sort, setSort] = useState<Sort>({ key: 'time', dir: 'asc' });
-  // The event shown in the side panel: kept as it was when picked, so more lines arriving never change it.
-  const [selected, setSelected] = useState<Line | null>(null);
   const [opened, setOpened] = useState<Map<string, boolean>>(new Map());
   const { steps, stepOf } = useMemo(() => deriveSteps(rows, state), [rows, state]);
   const lines = useMemo(() => groupLines(events, stepOf), [events, stepOf]);
@@ -42,22 +38,8 @@ export function SessionLogs({ sessionId, label, active, visible = true, state, e
   const { notice, setNotice, saved, saving, exportLogs } = useLogExport({ sessionId, fileName, title: label || fileName, about, rows, events, entries, filter: filters.filter });
 
   const open = useCallback((key: string, value: boolean) => setOpened(current => new Map(current).set(key, value)), []);
-  const pick = useCallback((line: Line) => setSelected(current => current?.key === line.key ? null : line), []);
-  function moveSelection(delta: number) {
-    const lineItems = items.filter((item): item is Extract<Item, { kind: 'line' }> => item.kind === 'line');
-    const at = lineItems.findIndex(item => item.key === selected?.key);
-    const next = lineItems[at + delta];
-    if (!next) return;
-    setSelected(next.line);
-    scroll.virtualizer.scrollToIndex(items.indexOf(next), { align: 'auto' });
-  }
-  function keyboard(event: KeyboardEvent) {
-    if (!selected) return;
-    if (event.key === 'Escape') { event.preventDefault(); setSelected(null); return; }
-    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !(event.target as HTMLElement).closest('input, textarea, select, [role="separator"]')) { event.preventDefault(); moveSelection(event.key === 'ArrowDown' ? 1 : -1); }
-  }
-  const originWidth = Math.max(4, ...filters.origins.map(value => shortChannelLabels[value]?.length ?? 0));
-
+  const { selected, pick, keyboard, close } = useLogSelection(items, index => scroll.virtualizer.scrollToIndex(index, { align: 'auto' }));
+  const empty = items.length || loading || stalled ? '' : needle ? 'Nenhum log contém esse texto.' : filters.filtered ? 'Nenhum log para estes filtros.' : 'Ainda não há logs. Eles aparecem aqui assim que a sessão começa a rodar.';
   return <section aria-labelledby="logs-title" className="logs-panel" onKeyDown={keyboard}>
     <h2 id="logs-title" className="sr-only">{label ? `Logs de ${label}` : 'Logs da sessão'}</h2>
     <div className="logs-bar">
@@ -74,24 +56,9 @@ export function SessionLogs({ sessionId, label, active, visible = true, state, e
     <p id={scrollHintId} className="sr-only">Use as setas ou Page Down para rolar os logs.</p>
     <div className="logs-body" data-detail={selected ? 'open' : undefined}>
     <div className="log-list">
-    <div ref={scroll.table} className="log-table" data-net={net} style={{ '--log-origin': `calc(${originWidth}ch + 14px + var(--space-1) + var(--space-1))` } as CSSProperties}>
-      {filters.present.levels.size > 0 && <LogTableHead net={net} sort={sort} onSort={setSort} />}
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável: precisa de foco para rolar pelo teclado. */}
-      <div ref={scroll.parent} role="log" aria-live="off" aria-label="Logs da sessão" aria-describedby={scrollHintId} tabIndex={0} data-testid="log-view" className="log-view" {...scroll.view}>
-        {!items.length && !loading && !stalled && <p className="log-empty">{needle ? 'Nenhum log contém esse texto.' : filters.filtered ? 'Nenhum log para estes filtros.' : 'Ainda não há logs. Eles aparecem aqui assim que a sessão começa a rodar.'}</p>}
-        <div style={{ height: scroll.totalSize, position: 'relative' }}>
-          {(visible ? scroll.virtualizer.getVirtualItems() : []).map(row => {
-            const item = items[row.index];
-            return <div key={row.key} data-index={row.index} ref={scroll.virtualizer.measureElement} className="log-row"
-              style={{ transform: `translateY(${row.start}px)` }}>
-              <LogItem item={item} needle={needle} net={net} locked={filters.openAll} picked={item.kind === 'line' && selected?.key === item.line.key} onOpen={open} onPick={pick} />
-            </div>;
-          })}
-        </div>
-      </div>
+    <LogTable items={items} scroll={scroll} filters={filters} net={net} sort={sort} onSort={setSort} visible={visible} empty={empty} hintId={scrollHintId} picked={selected?.key} onOpen={open} onPick={pick} />
     </div>
-    </div>
-    {selected && <LogEventDetail members={selected.members} sessionId={sessionId} needle={needle} net={net} onClose={() => setSelected(null)} onFacet={filters.addFacet} onFail={() => setNotice('Não foi possível copiar.')} />}
+    {selected && <LogEventDetail members={selected.members} sessionId={sessionId} needle={needle} net={net} onClose={close} onFacet={filters.addFacet} onFail={() => setNotice('Não foi possível copiar.')} />}
     </div>
   </section>;
 }

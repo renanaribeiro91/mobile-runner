@@ -3,7 +3,7 @@ import { RotateCw } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
 import { TabNotice } from '../../workspace/components/TabNotice';
-import { useSlow } from '../../shared/hooks/use-slow';
+import { useSlow } from '../../../../shared/hooks/use-slow';
 import { StoreDetail } from './StoreDetail';
 import type { Entry } from '../model/store.types';
 import { useStore } from '../hooks/use-store';

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LogEvent } from '../model/log-model.types';
-import { countNew, isWhole, keepNewest, readLogs, readNewest, sameLog, trimmed } from '../model/log-reading';
-import { READ_LIMIT } from '../model/log-reading.constants.ts';
+import { readFurther, readNewest, trimmed } from '../model/log-reading';
 import { usePollHealth } from '../../shared/hooks/use-poll-health';
 import { watchLogs } from '../model/watch-logs';
 import type { Options } from '../model/use-log-rows.types';
@@ -28,7 +27,6 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
       let answered = false;
       try {
         const previous = latest.current;
-        const since = previous?.at(-1)?.id;
         // The first read of a session is two: the newest lines first (the list is on screen in a few tens of milliseconds), then the whole window.
         let first: LogEvent[] | null = null;
         if (!previous) {
@@ -36,13 +34,9 @@ export function useLogRows({ sessionId, active: sessionActive, visible, ended, e
           if (!active) return true;
           latest.current = first; setRows(first); setLoading(false);
         }
-        const received = first && isWhole(first) ? [] : await readLogs(since ? { sessionId, limit: READ_LIMIT, since } : { sessionId, limit: READ_LIMIT });
+        const { logs, changed, added } = await readFurther(sessionId, previous, first, reading.current);
         if (!active) return true;
-        // Events are time-ordered by id, so what came after the last one seen is appended and the view keeps its newest `limit`.
-        const logs = first ? (isWhole(first) ? first : received) : since ? keepNewest([...previous!, ...received], reading.current()) : received;
-        const changed = first ? logs !== first : since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
         if (changed) {
-          const added = first ? 0 : since ? received.length : countNew(previous, logs);
           latest.current = logs;
           // The list always takes what arrived, as DevTools does: reading only stops it from scrolling by itself, and the new lines are counted.
           setRows(logs);

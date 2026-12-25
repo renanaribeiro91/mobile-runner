@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useBrief } from '../../../../shared/hooks/use-brief';
 import { Check } from 'lucide-react';
 import type { CopyAction } from '../model/copy-actions.types';
 
@@ -6,8 +6,7 @@ export const textOf = (action: CopyAction) => typeof action.text === 'function' 
 
 /** The one group of copy buttons every expanded row carries: icon only, named by aria-label and tooltip, "Copiado" for two seconds. */
 export function CopyActions({ actions, onFail, label = 'Copiar' }: { actions: CopyAction[]; onFail: () => void; label?: string }) {
-  const [done, setDone] = useState('');
-  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(''), 2000); return () => clearTimeout(timer); }, [done]);
+  const [done, setDone] = useBrief('', 2000);
   async function run(action: CopyAction) {
     const text = textOf(action);
     if (text === null) return;
