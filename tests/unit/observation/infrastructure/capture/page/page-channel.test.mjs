@@ -37,3 +37,13 @@ test('uma conexão CDP, dois assinantes e comandos dos dois pelo mesmo socket', 
   assert.deepEqual(socket.sent, ['Network.enable', 'Runtime.callFunctionOn']);
   assert.deepEqual([collector, controller], [['Runtime.executionContextsCleared'], ['Runtime.executionContextsCleared']]);
 });
+
+test('o comando pedido depois que a conexão caiu falha, em vez de esperar uma resposta que não vem', async () => {
+  const socket = new FakeSocket();
+  socket.send = () => {};
+  const connection = connectCdp('ws://x', function () { return socket; });
+  await connection.opened;
+  socket.close();
+  await connection.closed;
+  await assert.rejects(Promise.race([connection.page.command('Network.enable'), new Promise(resolve => setTimeout(resolve, 1000, 'sem resposta').unref())]), /CDP_DISCONNECTED/);
+});

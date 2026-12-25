@@ -22,7 +22,7 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
   freeBytes = freeBytesOf, now = () => new Date() }) {
   const recordings = new Map();
   /** Recordings being opened: a second request in that moment never starts another. */
-  const opening = new Set();
+  const opening = new Map();
 
   const liveSession = (/** @type {string} */ sessionId) => {
     const session = live(sessionId);
@@ -60,8 +60,9 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
   async function recordStart(sessionId, options = {}) {
     // One the window already finished and saved gives way to the next.
     if (opening.has(sessionId) || (recordings.has(sessionId) && !recordings.get(sessionId).saved) || steps?.active(sessionId)) throw new RunnerError('RECORDING_ALREADY_RUNNING');
-    opening.add(sessionId);
-    try { return await openRecording(sessionId, options); } finally { opening.delete(sessionId); }
+    const started = openRecording(sessionId, options);
+    opening.set(sessionId, started);
+    try { return await started; } finally { opening.delete(sessionId); }
   }
 
   /** @param {string} sessionId @param {{ withSteps?: boolean }} options */
@@ -129,12 +130,14 @@ export function createEvidence({ dataDir, live, read, logs, captureScreen, contr
 
   /** Called when the core stops a session or shuts down, so no recorder outlives its device. */
   async function stopAll(/** @type {string} [sessionId] */ sessionId = undefined) {
-    for (const id of sessionId ? [sessionId] : [...recordings.keys()]) {
-      const entry = recordings.get(id);
-      if (!entry) continue;
-      const stopped = recordStop(id).catch(() => {});
+    for (const id of sessionId ? [sessionId] : new Set([...recordings.keys(), ...opening.keys()])) {
+      const entry = recordings.get(id), pending = opening.get(id);
+      if (!entry && !pending) continue;
+      const inWindow = entry ? entry.window : isPhysicalIos(live(id)?.device?.id);
+      // A recording still opening is stopped as soon as it has opened.
+      const stopped = Promise.resolve(pending).then(() => recordStop(id)).catch(() => {});
       // The window finishes its own file; a window that is closing never holds the core.
-      if (!entry.window) await stopped;
+      if (!inWindow) await stopped;
     }
   }
 

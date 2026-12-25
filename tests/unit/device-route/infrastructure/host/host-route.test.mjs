@@ -52,3 +52,13 @@ test('o endereço da rota volta ao endereço que o app pediu; outros ficam como 
     assert.equal(route.original('http://127.0.0.1:4200/main.js'), 'http://127.0.0.1:4200/main.js');
   } finally { await route.stop(); }
 });
+
+test('a resposta que o servidor corta no meio encerra o pedido, em vez de deixá-lo pendurado', async t => {
+  const upstream = http.createServer((_req, res) => { res.writeHead(200, { 'content-length': 100 }); res.write('x', () => res.destroy()); });
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve));
+  const route = await startHostRoute({ resolve: async () => '127.0.0.1' });
+  t.after(async () => { await route.stop(); upstream.close(); });
+  route.add('mfe.exemplo.com.br');
+  const routed = route.urlFor(`http://mfe.exemplo.com.br:${upstream.address().port}/a.js`);
+  await assert.rejects(fetch(routed, { signal: AbortSignal.timeout(3000) }).then(response => response.text()), error => error.name !== 'TimeoutError');
+});

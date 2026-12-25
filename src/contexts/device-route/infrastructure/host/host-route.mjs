@@ -1,6 +1,7 @@
 // @ts-check
 import http from 'node:http';
 import https from 'node:https';
+import { pipeline } from 'node:stream';
 import tls from 'node:tls';
 import { resolveHost } from '../dns/resolving-proxy.mjs';
 import { HOP } from './host-route.constants.mjs';
@@ -28,7 +29,7 @@ export async function startHostRoute({ resolve = resolveHost, timeoutMs = 30000 
       const port = Number(authority.split(':')[1] ?? (scheme === 'https' ? 443 : 80));
       const options = { host: address, port, method: req.method, path: rest || '/', headers: { ...pass(req.headers), host: authority }, timeout: timeoutMs };
       const upstream = scheme === 'https' ? https.request({ ...options, servername: host, ca: trustedRoots() }) : http.request(options);
-      upstream.on('response', answer => { res.writeHead(answer.statusCode ?? 502, pass(answer.headers)); answer.pipe(res); });
+      upstream.on('response', answer => { res.writeHead(answer.statusCode ?? 502, pass(answer.headers)); pipeline(answer, res, () => {}); });
       upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
       upstream.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
       req.pipe(upstream);

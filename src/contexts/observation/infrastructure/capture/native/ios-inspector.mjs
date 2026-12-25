@@ -2,11 +2,10 @@ import net from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { createCollector } from '../collection/cdp-collector.mjs';
 import { createPageChannel } from '../page/page-channel.mjs';
+import { wait } from './wait.mjs';
 import { decodeBinary, encodeBinary } from '../../../../../shared/text/plist.mjs';
 import { createPageTarget } from './ios-page-target.mjs';
 import { POLL_MS, BACKOFF_FACTOR, COMMAND_TIMEOUT_MS } from './ios-inspector.constants.mjs';
-
-const wait = (ms, signal) => new Promise(resolve => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true }); });
 
 /** The Simulator's Web Inspector socket: launchd_sim holds `com.apple.webinspectord_sim.socket` under /private/var/tmp (older macOS: /private/tmp). With a `pid`, only the one that launchd_sim process holds. */
 export const simulatorSocketPaths = (listing, pid) => [...new Set(listing.split('\n').filter(line => pid === undefined || line.trim().split(/\s+/)[1] === pid)

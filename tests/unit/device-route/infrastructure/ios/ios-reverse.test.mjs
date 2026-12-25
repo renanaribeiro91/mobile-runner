@@ -120,3 +120,25 @@ test('o túnel que não abre diz por quê, e a sessão pode escolher outro camin
   await assert.rejects(unreachable.add(14200), error => error.code === 'IOS_REVERSE_FAILED' && /DEVICE_NOT_CONNECTED/.test(error.details.reason));
   await phone.close();
 });
+
+test('a sessão que para enquanto a porta ainda abre ouve que ela não abriu, em vez de esperar para sempre', async () => {
+  const reverse = createIosReverse({ open: () => new Promise(() => {}), token: () => TOKEN, idle: 1 });
+  const adding = reverse.add(14200);
+  await reverse.close();
+  await assert.rejects(Promise.race([adding, new Promise(resolve => setTimeout(resolve, 2000, 'sem resposta').unref())]), error => error.code === 'IOS_REVERSE_FAILED');
+});
+
+test('dois pedidos da mesma porta só respondem quando o aparelho escuta', async () => {
+  const phone = await fakePhone();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const reverse = createIosReverse({ open: async () => { await gate; return phone.open(); }, token: () => TOKEN, idle: 1 });
+  let early = false;
+  const first = reverse.add(14200), second = reverse.add(14200).then(undo => { early = true; return undo; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(early, false);
+  release();
+  await Promise.all([first, second]);
+  assert.equal(phone.appPort(14200) > 0, true);
+  await reverse.close(); await phone.close();
+});

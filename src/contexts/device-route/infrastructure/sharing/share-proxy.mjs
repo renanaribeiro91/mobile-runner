@@ -91,6 +91,8 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
       if (document && /text\/html/i.test(type)) {
         const chunks = [];
         response.on('data', chunk => chunks.push(chunk));
+        // A page cut halfway never ends: the device hears it instead of waiting for the rest.
+        response.on('close', () => { if (!response.complete) res.destroy(); });
         response.on('end', () => {
           const page = Buffer.from(injectObserver(Buffer.concat(chunks).toString('utf8')), 'utf8');
           const { 'content-length': _length, 'transfer-encoding': _chunked, etag: _etag, 'content-encoding': _encoding, ...kept } = response.headers;
@@ -128,6 +130,8 @@ export async function startShareProxy({ targetPort, address = lanAddress(), ttlM
       const headers = Object.entries(upstreamHeaders(req)).map(([key, value]) => `${key}: ${value}`);
       upstream.write(`${req.method} ${req.url} HTTP/1.1\r\n${headers.join('\r\n')}\r\n\r\n`);
       upstream.write(head); socket.pipe(upstream).pipe(socket);
+      // `pipe` only passes a clean end on: a device that just drops takes the app's side with it, and the other way round.
+      socket.once('close', () => upstream.destroy()); upstream.once('close', () => socket.destroy());
     });
     upstream.on('error', () => {
       observe?.onEvents([{ kind: 'http', method: req.method, url: `http://${req.headers.host}${req.url}`, durationMs: 0, failed: true, errorText: 'O servidor do app não respondeu ao canal de recarga.', requestHeaders: headerValues(req.headers) }]);

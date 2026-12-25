@@ -47,7 +47,8 @@ export function createPageDebugger({ linkOf }) {
       else if (method === 'Debugger.resumed') page.paused = false;
     });
     pages.set(sessionId, page);
-    await command(link, 'Debugger.enable');
+    // A debugger that did not turn on is not remembered: the next request turns it on again.
+    try { await command(link, 'Debugger.enable'); } catch (error) { page.stop(); pages.delete(sessionId); throw error; }
     await new Promise(resolve => setTimeout(resolve, SCRIPTS_ARRIVE_MS));
     return page;
   }

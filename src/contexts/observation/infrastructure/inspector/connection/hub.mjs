@@ -95,13 +95,17 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
         wss.handleUpgrade(req, socket, head, ws => attach(entry, ws));
       });
       created.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
-      created.once('error', reject);
+      // A server that could not listen is tried again on the next ask.
+      created.once('error', error => { starting = undefined; reject(error); });
       created.listen(0, host, () => { server = created; resolve(/** @type {any} */ (created.address()).port); });
     });
     return starting;
   }
 
   async function stopServer() {
+    // A server still starting has nothing to close yet: waited for, and kept if an inspector was asked for meanwhile.
+    await starting?.catch(() => {});
+    if (open.size) return;
     const current = server; server = undefined; starting = undefined;
     if (!current) return;
     for (const socket of sockets) socket.destroy();
@@ -115,15 +119,15 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
      * @param {string} sessionId @param {PageLink} link
      */
     async open(sessionId, link) {
-      const port = await start();
-      const addressOf = (/** @type {string} */ token) => ({ url: `http://${host}:${port}/${token}/ui/chii_app.html?ws=${host}:${port}/${token}/ws` });
-      for (const [token, entry] of open) if (entry.sessionId === sessionId) {
-        if (entry.link === link) return addressOf(token);
-        entry.detach?.(); entry.socket?.close(); open.delete(token);
+      let token = [...open].find(([, entry]) => entry.sessionId === sessionId && entry.link === link)?.[0];
+      if (!token) {
+        for (const [known, entry] of open) if (entry.sessionId === sessionId) { entry.detach?.(); entry.socket?.close(); open.delete(known); }
+        // Kept before the server is up: another session closing meanwhile must see that the server is still wanted.
+        token = randomBytes(24).toString('base64url');
+        open.set(token, { sessionId, link });
       }
-      const token = randomBytes(24).toString('base64url');
-      open.set(token, { sessionId, link });
-      return addressOf(token);
+      const port = await start();
+      return { url: `http://${host}:${port}/${token}/ui/chii_app.html?ws=${host}:${port}/${token}/ws` };
     },
     /** @param {string} sessionId */
     async close(sessionId) {

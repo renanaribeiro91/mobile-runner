@@ -15,7 +15,7 @@ export function createIosReverse({ open, token, connect = port => net.connect(po
   // `down` once when a route that worked loses its tunnel, `up` once when it is back: the session says both.
   let down = false;
   const report = (/** @type {'up' | 'down'} */ state) => { if ((state === 'down') === down) return; down = state === 'down'; onState(state); };
-  /** @type {Map<number, { waiting: number, live: Set<import('node:net').Socket>, delay: number, timer?: NodeJS.Timeout, deadline: number, closed: boolean, ready: boolean, settle: (error?: any) => void }>} */
+  /** @type {Map<number, { waiting: number, live: Set<import('node:net').Socket>, delay: number, timer?: NodeJS.Timeout, deadline: number, closed: boolean, ready: boolean, opened: Promise<() => Promise<void>>, settle: (error?: any) => void }>} */
   const ports = new Map();
 
   function fill(/** @type {number} */ port) {
@@ -82,18 +82,21 @@ export function createIosReverse({ open, token, connect = port => net.connect(po
   return {
     /** Opens 127.0.0.1:<port> on the phone onto 127.0.0.1:<port> of this Mac; resolves with the undo once the phone listens. @param {number} port */
     add(port) {
-      if (ports.has(port)) return Promise.resolve(() => remove(port));
-      return new Promise((resolve, reject) => {
-        const pool = { waiting: 0, live: new Set(), delay: retryMs, deadline: Date.now() + openMs, closed: false, ready: false,
+      const known = ports.get(port);
+      if (known) return known.opened;
+      const pool = /** @type {any} */ ({});
+      pool.opened = new Promise((resolve, reject) => {
+        Object.assign(pool, { waiting: 0, live: new Set(), delay: retryMs, deadline: Date.now() + openMs, closed: false, ready: false,
           settle: (/** @type {any} */ error) => {
             pool.settle = () => {};
             if (!error) { resolve(() => remove(port)); return; }
             void remove(port);
             reject(error?.code === 'IOS_REVERSE_FAILED' ? error : new RunnerError('IOS_REVERSE_FAILED', { reason: `o Mac não abriu o túnel até o iPhone (${error?.message ?? 'sem motivo'})` }));
-          } };
+          } });
         ports.set(port, pool);
         fill(port);
       });
+      return pool.opened;
     },
     /** The ports routed now. */
     ports: () => [...ports.keys()],
@@ -108,5 +111,7 @@ export function createIosReverse({ open, token, connect = port => net.connect(po
     pool.closed = true;
     clearTimeout(pool.timer);
     for (const socket of pool.live) socket.destroy();
+    // Stopped before the phone listened: whoever asked is still waiting for an answer.
+    if (!pool.ready) pool.settle(new RunnerError('IOS_REVERSE_FAILED', { reason: 'a rota foi encerrada antes de abrir' }));
   }
 }
