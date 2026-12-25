@@ -1,7 +1,6 @@
 // macOS installed-artifact smoke through renderer CDP. No Node inspector, registry or consumer builds.
 import { chromium } from '@playwright/test';
-import { spawn, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, writeFile, access, realpath } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -11,8 +10,8 @@ import { resolveBinary } from '../../src/shared/process/execution/resolve-binary
 import { fileHash } from '../../src/shared/files/file-hash.mjs';
 import { labels as L } from '../videos/lib/labels.mjs';
 import { cloneDemoProject, makeTemp } from '../videos/lib/env.mjs';
+import { exec } from '../../src/shared/process/execution/child.mjs';
 
-const exec = promisify(execFile);
 const failure = code => Object.assign(new Error(code), { code });
 async function bounded(promise, ms, code) {
   let timer;

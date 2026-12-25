@@ -68,6 +68,8 @@ export async function openDownload(urlString, { env = process.env, corporateCaFi
       // Release assets and vendor CDNs answer with a redirect; each hop is checked like the first URL.
       if ([301, 302, 303, 307, 308].includes(response.statusCode) && response.headers.location && redirects < 5) {
         response.resume();
+        // A Location that is not an address would throw inside this handler, where nothing catches it.
+        if (!URL.canParse(response.headers.location, url)) { reject(new RunnerError('TOOLCHAIN_INSTALL_FAILED', { status: response.statusCode })); return; }
         resolve(openDownload(new URL(response.headers.location, url).href, { env, corporateCaFile, signal, allowLoopbackHttp, rangeStart, redirects: redirects + 1 }).catch(reject));
         return;
       }

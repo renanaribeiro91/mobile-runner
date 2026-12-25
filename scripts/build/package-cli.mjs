@@ -1,6 +1,4 @@
 import { cp, mkdir, mkdtemp, writeFile, readFile, realpath, chmod } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -9,7 +7,8 @@ import { ownedPath } from '../../src/shared/files/owned-paths.mjs';
 import { runnerSourceHash } from '../../src/contexts/source/infrastructure/evidence/runner-source.mjs';
 import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
 import { requireCondition } from '../../src/shared/domain/errors/errors.mjs';
-const exec=promisify(execFile),source=fileURLToPath(new URL('../../',import.meta.url));
+import { exec } from '../../src/shared/process/execution/child.mjs';
+const source=fileURLToPath(new URL('../../',import.meta.url));
 await mkdir(dataDir,{recursive:true,mode:0o700});
 const releases=await ownedPath(dataDir,'releases');await mkdir(releases,{recursive:true,mode:0o700});
 const stage=await mkdtemp(path.join(releases,'cli-stage-'));

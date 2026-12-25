@@ -1,6 +1,7 @@
-import {execFile}from'node:child_process';import{promisify}from'node:util';import{mkdir,readFile,writeFile}from'node:fs/promises';import path from'node:path';import os from'node:os';
+import{mkdir,readFile,writeFile}from'node:fs/promises';import path from'node:path';import os from'node:os';
+import { exec } from '../../src/shared/process/execution/child.mjs';
 import{resolveBinary}from'../../src/shared/process/execution/resolve-binary.mjs';import{dataDir}from'../../src/shared/files/paths.mjs';
-const exec=promisify(execFile),app=process.argv[2],node=await resolveBinary('node');if(!app?.endsWith('.app'))throw new Error('ARGUMENT_INVALID');await mkdir(dataDir,{recursive:true});
+const app=process.argv[2],node=await resolveBinary('node');if(!app?.endsWith('.app'))throw new Error('ARGUMENT_INVALID');await mkdir(dataDir,{recursive:true});
 const samples=[];
 for(let index=0;index<5;index++){
  const env={...process.env,MR_DATA_DIR:dataDir};delete env.MR_E2E_PROJECT_DIR;

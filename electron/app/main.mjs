@@ -190,16 +190,20 @@ app.whenReady().then(async () => {
 });
 app.on('window-all-closed', () => { windowCalls.stopWatching(); app.quit(); });
 // Ask the core to stop live sessions before Electron tears it down (bounded wait).
+let stopping = false;
 app.on('before-quit', event => {
+  // Asked again while the sessions still stop (a second Cmd+Q, or the last window going): quitting now would cut the stop in the middle.
+  if (stopping) { event.preventDefault(); return; }
   if (core.leaving()) return;
   if (!confirmQuit()) { event.preventDefault(); return; }
   opening = false;
   const stopped = core.shutdown();
   if (!stopped) return;
+  stopping = true;
   event.preventDefault();
   // A recording in progress keeps what it captured.
   void webRecorder.stopAll();
   // Stopping every session takes seconds (servers, devices, linked projects): the windows go at once and the stop finishes out of sight, still bounded.
   for (const open of BrowserWindow.getAllWindows()) if (!open.isDestroyed()) open.hide();
-  void stopped.then(() => app.quit());
+  void stopped.then(() => { stopping = false; app.quit(); });
 });

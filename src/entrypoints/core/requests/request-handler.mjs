@@ -1,10 +1,10 @@
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { coreCommands } from '../commands/core.commands.mjs';
-import { deviceControlCommands } from '../commands/device-control.commands.mjs';
-import { devicesCommands } from '../commands/devices.commands.mjs';
+import { deviceControlCommands } from '../commands/devices/device-control.commands.mjs';
+import { devicesCommands } from '../commands/devices/devices.commands.mjs';
 import { diskCommands } from '../commands/disk.commands.mjs';
 import { evidenceCommands } from '../commands/evidence.commands.mjs';
-import { inspectorCommands } from '../commands/inspector.commands.mjs';
+import { inspectorCommands } from '../commands/devices/inspector.commands.mjs';
 import { installsCommands } from '../commands/installs.commands.mjs';
 import { logsCommands } from '../commands/logs.commands.mjs';
 import { prerequisitesCommands } from '../commands/prerequisites.commands.mjs';

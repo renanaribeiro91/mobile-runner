@@ -27,11 +27,13 @@ export function createControlAdapters(core) {
     const command = (method, params) => core.window.webBridge.command(sessionId, method, params);
     return { web: createCdpPage({ command, live: true }), operations: createWebOps({ command }) };
   }
+  /** The page of a native app's WebView, over the connection the session holds now. */
+  const appPage = sessionId => createCdpPage({ command: (method, params) => {
+    const page = core.sessions.coordinator.pageOf(sessionId);
+    return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
+  } });
   function androidAdapters(sessionId, device, appId) {
-    const web = createCdpPage({ command: (method, params) => {
-      const page = core.sessions.coordinator.pageOf(sessionId);
-      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
-    } });
+    const web = appPage(sessionId);
     const adb = adbRunner(device);
     // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
     const injector = core.control.injectorOf(sessionId, device);
@@ -45,20 +47,14 @@ export function createControlAdapters(core) {
   function iosSimulatorAdapters(sessionId, device, appId) {
     const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.simulatorWda(sessionId, device));
     if (core.control.engaged.has(sessionId)) wda.warm();
-    const reader = createCdpPage({ command: (method, params) => {
-      const page = core.sessions.coordinator.pageOf(sessionId);
-      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
-    } });
+    const reader = appPage(sessionId);
     const native = createIosNative({ wda, web: reader, appId, note: core.notes.unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
     return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
   }
   function physicalIosAdapters(sessionId, device, appId) {
     const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.physicalWda(sessionId, device));
     if (core.control.engaged.has(sessionId)) wda.warm();
-    const reader = createCdpPage({ command: (method, params) => {
-      const page = core.sessions.coordinator.pageOf(sessionId);
-      return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
-    } });
+    const reader = appPage(sessionId);
     const native = createIosNative({ wda, web: reader, appId, physical: true, note: core.notes.unlockNote(sessionId), capture: async () => (await (await wda.ready()).screenshot()) });
     const pair = createIosDevice({ wda, native, web: withNativeGestures(reader, native), mirroring: mirrorOf(sessionId), ops: OPS });
     return { ...pair, close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm(),

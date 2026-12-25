@@ -1,12 +1,10 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import { mkdtemp, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { androidTool } from '../../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { PUBLIC_REPO } from './env.constants.mjs';
+import { exec } from '../../../src/shared/process/execution/child.mjs';
 
-const exec = promisify(execFile);
 
 export class Skip extends Error {}
 export const skip = reason => { throw new Skip(reason); };

@@ -2,14 +2,13 @@
 // against the repository, opens the package on its own data folder, walks every screen and measures the time to the first usable screen and the memory at rest.
 // Usage: node scripts/verification/smoke-package.mjs [--app "<Mobile Runner.app>"] [--out <folder for screenshots>]. Never touches the installed app, its data or its sessions.
 import { chromium } from '@playwright/test';
-import { execFile, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { SCREENS } from './smoke-package.constants.mjs';
+import { exec } from '../../src/shared/process/execution/child.mjs';
 
-const exec = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);

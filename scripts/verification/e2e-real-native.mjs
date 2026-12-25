@@ -3,16 +3,14 @@
 // MR_E2E_STAGE=<stage> node scripts/verification/e2e-real-native.mjs <hostRepoId> <android|ios> <device> [variant] [remoteRepoId]
 // Evidence stays in dataDir; source checkouts are never written.
 import { _electron as electron } from '@playwright/test';
-import { execFile } from 'node:child_process';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { dataDir } from '../../src/shared/files/paths.mjs';
 import { labels as L } from '../videos/lib/labels.mjs';
 import { androidTool } from '../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
+import { exec } from '../../src/shared/process/execution/child.mjs';
 
-const exec = promisify(execFile);
 const [hostId, platform, device, variant = '', remoteId = ''] = process.argv.slice(2);
 const stage = process.env.MR_E2E_STAGE;
 if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(hostId ?? '') || (remoteId && !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(remoteId)) || !/^[a-z][a-z0-9-]{0,30}$/.test(stage ?? '') || ['web', 'android', 'ios', 'default'].includes(stage) || !['android', 'ios'].includes(platform) || !device) throw new Error('E3_ARGUMENT_INVALID');
