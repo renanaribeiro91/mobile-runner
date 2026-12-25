@@ -46,6 +46,7 @@ import { createDeviceRoutes } from './run/routing/device-routes.mjs';
 import { createTeardown } from './run/lifecycle/teardown.mjs';
 import { createSourceSync } from './run/source/source-sync.mjs';
 import { createDevServer } from './run/web/dev-server.mjs';
+import { createHostServer } from './run/web/host-server.mjs';
 import { createLinkedProjects } from './run/web/linked-projects.mjs';
 import { createBranchObserver } from './run/app/branch-observer.mjs';
 import { createLiveReloadRoute } from './run/routing/live-reload-route.mjs';
@@ -105,7 +106,8 @@ export function createSessionCoordinator({
   const { routeExpired, hostFor, deviceRoute, openRoutes, moveBridges, closeRoutes } = createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosReverse, persistExtra, phase, reverse, routed, runnerNote, shareProxy });
   const { closeControl, release, finalizeStop, failRunning } = createTeardown({ closeRoutes, releaseDevices, removeInstalledApp, root, setState });
   const { startSourceSync } = createSourceSync();
-  const { restartDevServer, failOnExit, launchDevServer, hostProfile, startHostServer } = createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root, runProfileResolver, startSourceSync });
+  const { restartDevServer, failOnExit, launchDevServer } = createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root });
+  const { hostProfile, startHostServer } = createHostServer({ launchDevServer, runProfileResolver, startSourceSync });
   const { linkProviders, relink } = createLinkedProjects({ failRunning, launchLinked, persist, persistExtra, phase, restartDevServer, root, sessions });
   const { startBranchObserver } = createBranchObserver({ buildCache, deviceRoute, hostFor, moveBridges, openRoutes, routed, runnerNote });
   const { startNativeLiveReload } = createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostProfile, moveBridges, openRoutes, routeExpired, shareProxy, startHostServer, watchDeviceReach });

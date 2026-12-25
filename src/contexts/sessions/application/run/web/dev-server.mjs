@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../shared/domain/sessions/pipeline.mjs';
 import { processIdentity } from '../../../../../shared/files/runner-lock.mjs';
@@ -8,7 +6,6 @@ import { argumentVariables, serverVariables } from '../../../../build/domain/ser
 import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
 import { providedOutput } from '../../../../projects/application/contract/project-contract.mjs';
 import { runProjectSteps } from '../../../../projects/application/execution/project-steps.mjs';
-import { resolveProjectRun } from '../../../../projects/domain/project-run.mjs';
 import { seconds } from '../../../domain/elapsed.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
 
@@ -18,7 +15,7 @@ export const expandedSteps = (profile, variables) => profile?.steps?.map(argv =>
 export const serverBeforeDevice = (entry, intent) => !entry.install && !entry.linked.length && (intent.platform === 'android' || Boolean(intent.device) && !isPhysicalIos(intent.device));
 
 /** The app's web server: started, restarted on the same port, watched. */
-export function createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root, runProfileResolver, startSourceSync }) {
+export function createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root }) {
   /** Stops this session's server and starts it again on the same port, after `change(context)` adjusted what it is started with (a link's address). */
   async function restartDevServer(entry, change) {
     const signal = entry.controller.signal;
@@ -100,34 +97,5 @@ export function createDevServer({ adapter, failRunning, persist, phase, portConf
     return launched;
   }
 
-  /** How the app's web server starts in this environment; null when there is none. */
-  async function hostProfile(intent, context) {
-    // Same rule as the planner: the contract's Web entry for this environment; only a project with no contract falls back to its own `npm start`.
-    const webSelection = { platform: 'web', stage: intent.stage, variant: intent.variant };
-    const profile = runProfileResolver(context.repository, webSelection,
-      resolveProjectRun(context.projectContract, { environment: intent.stage, variant: intent.variant, platform: 'web' }).profile,
-      await readFile(path.join(context.workspace, 'package.json'), 'utf8').catch(() => null), { contract: Boolean(context.projectContract) });
-    return profile?.command ? profile : null;
-  }
-
-  /** The dev server of a Live Reload app: its port as soon as it is reserved, and `serving` settles when it answers or fails. */
-  async function startHostServer(entry, intent, webProfile, context) {
-    await startSourceSync(entry, intent, context);
-    entry.hostLaunch = { intent, profile: webProfile, context };
-    // The server's port is known once reserved: the route and the build need only that, so they go on while the server compiles.
-    let reserved;
-    const reservedPort = new Promise((resolve, reject) => { reserved = { resolve, reject }; });
-    entry.serverAbort = new AbortController();
-    const serving = launchDevServer(entry, intent, webProfile, context, { onReserved: reserved.resolve, background: true, signal: AbortSignal.any([entry.controller.signal, entry.serverAbort.signal]) })
-      .then(async launched => {
-        requireCondition(launched.port === await reservedPort, 'MFE_START_FAILED');
-        entry.process = launched; // A later failure must stop the dev server too.
-        return launched;
-      });
-    entry.serving = serving;
-    serving.catch(reserved.reject);
-    return { serving, port: await reservedPort };
-  }
-
-  return { restartDevServer, failOnExit, launchDevServer, hostProfile, startHostServer };
+  return { restartDevServer, failOnExit, launchDevServer };
 }

@@ -201,6 +201,8 @@ export async function inspectGitSource(id, root, options = {}) {
   const resolved = await resolveBranchSource(id, root, requested, { fetch: options.fetch === true, prefer: options.prefer });
   return { id, mode, branch: requested, dirty: false, source: resolved.root === root ? 'read-only-local-git' : 'runner-git-cache', ...resolved };
 }
+/** The exit code of a child, or why it could not run. */
+const closed = child => new Promise((resolve, reject) => { child.once('error', reject); child.once('close', resolve); });
 /** The version exactly as committed: whatever the project versions, its own scripts may need. */
 export async function stageGitSource({ root: gitRoot, sha, destination, quotaBytes = 20 * 1024 ** 3 }) {
   requireCondition(shaValue(sha), 'GIT_REF_INVALID');
@@ -221,10 +223,7 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
   const untar = spawn(await resolveBinary('tar'), ['-xf', '-', '-C', destination, ...(process.platform === 'win32' ? [] : ['--no-same-owner'])], { shell: false, stdio: ['pipe', 'ignore', 'ignore'], env: { ...windowsChildEnv(), PATH: process.env.PATH ?? '' } });
   // A tar that dies early closes the pipe: git has to stop with it instead of the write error taking the whole process down.
   void pipeline(archive.stdout, untar.stdin).catch(() => {});
-  const [a, b] = await Promise.all([
-    new Promise((resolve, reject) => { archive.once('error', reject); archive.once('close', resolve); }),
-    new Promise((resolve, reject) => { untar.once('error', reject); untar.once('close', resolve); }),
-  ]);
+  const [a, b] = await Promise.all([closed(archive), closed(untar)]);
   requireCondition(a === 0 && b === 0, 'GIT_ARCHIVE_FAILED');
   async function guard(directory) {
     for (const item of await readdir(directory, { withFileTypes: true })) {
