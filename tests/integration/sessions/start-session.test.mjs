@@ -2426,3 +2426,12 @@ test('sessão que falha na partida mantém o app que a pessoa não deixou apagar
   assert.deepEqual(removed, []);
   assert.equal(logs.some(event => event.code === 'APP_REMOVED'), false);
 });
+
+test('parar no instante em que a sessão aparece termina parada, sem erro', async t => {
+  const { coordinator, planDigest } = await setup(t);
+  const starting = coordinator.start(intent, { planDigest, id: '11111111-1111-4111-8111-111111111111' });
+  starting.catch(() => {});
+  while (!coordinator.states().length) await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await coordinator.stop('11111111-1111-4111-8111-111111111111')).state, 'STOPPED');
+  await assert.rejects(starting, { name: 'AbortError' });
+});

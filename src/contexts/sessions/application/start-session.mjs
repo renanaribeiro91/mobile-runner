@@ -125,6 +125,9 @@ export function createSessionCoordinator({
     const entry = createEntry({ id, folder: await createSessionFolder(root, id), intent, install, planDigest, commitSha: proof.commitSha, onPhase });
     sessions.set(id, entry);
     const cancel = followCancel(entry, signal);
+    // A stop asked before the start has its run waits for it: ending a session still being written down is an invalid transition.
+    let opened;
+    entry.opening = new Promise(resolve => { opened = resolve; });
     try {
       await persist(entry);
       await setState(entry, 'STARTING');
@@ -133,8 +136,10 @@ export function createSessionCoordinator({
       entry.startPromise = run(entry, intent, proof).finally(async () => {
         if (['STOPPED', 'FAILED'].includes(entry.state.state)) await closeControl(entry);
       });
+      opened();
       return await entry.startPromise;
     } catch (error) {
+      opened();
       if (!entry.startPromise) {
         // The original error is what the user must see: cleanup failures and an invalid READY->FAILED must not replace it.
         try {
@@ -155,6 +160,7 @@ export function createSessionCoordinator({
     if (!restarting && !entry.stopRequested && !entry.install && !['STOPPING', 'STOPPED', 'FAILED'].includes(entry.state.state)) await phase(entry, 'SESSION_STOPPED_BY_USER', 'Sessão parada por você.').catch(() => {});
     entry.stopRequested = true;
     entry.controller.abort();
+    await entry.opening;
     if (entry.startPromise) await entry.startPromise.catch(() => {});
     if (entry.switching) await entry.switching.promise.catch(() => {});
     if (entry.exitCleanup) {
