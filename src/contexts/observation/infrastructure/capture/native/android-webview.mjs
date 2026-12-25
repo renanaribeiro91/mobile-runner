@@ -1,5 +1,5 @@
 import { createCollector } from '../collection/cdp-collector.mjs';
-import { createPageChannel } from '../page/page-channel.mjs';
+import { connectCdp } from './cdp-connection.mjs';
 import { wait } from './wait.mjs';
 import { reduxHookScript } from '../../inspector/state/redux-hook.mjs';
 import { onDevice } from '../../../../devices/infrastructure/android/adb/adb-address.mjs';
@@ -7,30 +7,6 @@ import { SOCKET, POLL_MS, BACKOFF_FACTOR, ATTACH_MS, SILENT_POLLS } from './andr
 
 /** The DevTools sockets an Android device lists, by app pid (`@webview_devtools_remote_<pid>`). */
 export const devtoolsPids = listing => [...listing.matchAll(SOCKET)].map(match => match[1]);
-
-/** A CDP connection over a WebSocket: commands resolve with their result, other messages go to the page channel's subscribers. */
-export function connectCdp(url, WebSocketImpl = WebSocket) {
-  const socket = new WebSocketImpl(url);
-  const waiting = new Map();
-  let next = 0, gone = false;
-  const page = createPageChannel((method, params) => new Promise((resolve, reject) => { if (gone) { reject(new Error('CDP_DISCONNECTED')); return; } const id = ++next; waiting.set(id, { resolve, reject }); try { socket.send(JSON.stringify({ id, method, params })); } catch (error) { waiting.delete(id); reject(error); } }));
-  const opened = new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true });
-    socket.addEventListener('error', () => reject(new Error('CDP_ATTACH_FAILED')), { once: true });
-  });
-  const closed = new Promise(resolve => socket.addEventListener('close', resolve, { once: true }));
-  socket.addEventListener('message', event => {
-    let message;
-    try { message = JSON.parse(String(event.data)); } catch { return; }
-    if (message.id !== undefined) { const call = waiting.get(message.id); waiting.delete(message.id); message.error ? call?.reject(new Error(message.error.message)) : call?.resolve(message.result); }
-    else page.dispatch(message.method, message.params);
-  });
-  closed.then(() => { gone = true; for (const call of waiting.values()) call.reject(new Error('CDP_DISCONNECTED')); waiting.clear(); });
-  return {
-    opened, closed, page,
-    close: () => { try { socket.close(); } catch { /* already closed */ } },
-  };
-}
 
 /**
  * Records what the Capacitor app prints and requests on an Android device, for as long as the session runs: finds the app's

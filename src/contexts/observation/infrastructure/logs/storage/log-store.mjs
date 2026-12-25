@@ -1,12 +1,11 @@
-import { stat } from 'node:fs/promises';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
 import { createLogBatches } from './log-batches.mjs';
 import { newEventId, shownLog, validLogEvent } from '../reading/log-event.mjs';
 import { createLogIndex } from './log-index.mjs';
-import { appendedTo, breathe, longestLine, newestOf } from '../reading/log-reading.mjs';
+import { createLogLoader } from './log-loader.mjs';
+import { longestLine } from '../reading/log-reading.mjs';
 import { createLogWriter } from './log-writer.mjs';
-import { DEFAULT_MAX_BYTES, APPEND_READ_MAX } from './log-store.constants.mjs';
+import { DEFAULT_MAX_BYTES } from './log-store.constants.mjs';
 
 const positive = value => Number.isSafeInteger(value) && value > 0;
 
@@ -25,45 +24,8 @@ export function createLogStore({ sessionRoot, sessionId, maxBytes = DEFAULT_MAX_
   const index = createLogIndex(maxIndexed);
   const writer = createLogWriter(sessionRoot);
   const batches = createLogBatches({ onBatch, batchIntervalMs, batchSize });
-  let dropped = 0, loadDropped = 0, loads = 0, knownSize = 0, knownInode = 0, closed = false;
-  const limits = () => ({ sessionId, maxBytes });
-
-  async function fileOf(name) {
-    const file = await ownedPath(sessionRoot, name);
-    return stat(file).then(({ size, ino }) => ({ file, size, ino }), error => { if (error.code === 'ENOENT') return { file, size: 0, ino: 0 }; throw error; });
-  }
-
-  async function load() {
-    index.clear();
-    loadDropped = 0; loads++;
-    const current = await fileOf('events.jsonl');
-    knownSize = current.size; knownInode = current.ino;
-    const kept = [], room = index.room();
-    for (const name of ['events.jsonl', 'events.previous.jsonl']) {
-      if (room.other <= 0 && room.device <= 0) break;
-      const { file, size } = await fileOf(name);
-      if (size > maxBytes) loadDropped++;
-      if (!size || size > maxBytes) continue;
-      try {
-        const found = await newestOf(file, size, room, limits());
-        kept.push(...found.accepted);
-        room.other -= found.other; room.device -= found.device; loadDropped += found.dropped;
-      } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    }
-    let started = performance.now();
-    for (const event of kept.reverse()) { index.add(event); started = await breathe(started); }
-  }
-
-  /** A reader of a file another process writes takes only the bytes added since it last looked. */
-  async function refresh() {
-    const { file, size, ino } = await fileOf('events.jsonl');
-    if (size === knownSize) return;
-    if (writer.writing() || size < knownSize || ino !== knownInode || size - knownSize > APPEND_READ_MAX) return load();
-    const added = await appendedTo(file, knownSize, size, limits());
-    for (const event of added.events) index.add(event);
-    loadDropped += added.dropped;
-    knownSize += added.read;
-  }
+  const reader = createLogLoader({ sessionRoot, index, writer, limits: () => ({ sessionId, maxBytes }) });
+  let dropped = 0, closed = false;
 
   async function persist(input) {
     const source = eventFrom(input, sessionId);
@@ -72,14 +34,14 @@ export function createLogStore({ sessionRoot, sessionId, maxBytes = DEFAULT_MAX_
     const line = `${JSON.stringify(event)}\n`, bytes = Buffer.byteLength(line);
     if (bytes > longestLine(maxBytes)) { dropped++; return false; }
     const { before, after } = await writer.write(line, bytes, maxBytes);
-    if (knownSize === before) knownSize = after;
+    reader.wrote(before, after);
     index.add(event, bytes - 1);
     batches.add(event, bytes - 1);
     return true;
   }
 
   /** Everything on the file goes one at a time, in the order it was asked; a failure goes to who asked. */
-  let pending = load();
+  let pending = reader.load();
   pending.catch(() => {});
   function inOrder(work) {
     const done = pending.then(work);
@@ -109,13 +71,13 @@ export function createLogStore({ sessionRoot, sessionId, maxBytes = DEFAULT_MAX_
      */
     async query({ channel, severity, limit, after, until } = {}) {
       requireCondition(limit === undefined || positive(limit), 'LOG_QUERY_INVALID');
-      await inOrder(refresh);
+      await inOrder(reader.refresh);
       const matches = index.between(after, until).filter(event => (!channel || event.channel === channel) && (!severity || event.severity === severity));
       const page = limit === undefined ? matches : after === undefined ? matches.slice(-limit) : matches.slice(0, limit);
       return page.map(event => ({ ...event }));
     },
     async close() { closed = true; try { await flush(); } finally { await writer.close(); } },
-    status: () => ({ dropped: dropped + loadDropped + batches.dropped(), indexed: index.size(), loads }),
+    status: () => ({ dropped: dropped + reader.dropped() + batches.dropped(), indexed: index.size(), loads: reader.loads() }),
     setMaxBytes(value) { requireCondition(positive(value), 'LOG_BUDGET_INVALID'); maxBytes = value; },
   };
 }

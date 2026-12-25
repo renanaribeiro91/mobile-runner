@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createPageChannel } from '../../../../../../src/contexts/observation/infrastructure/capture/page/page-channel.mjs';
-import { connectCdp } from '../../../../../../src/contexts/observation/infrastructure/capture/native/android-webview.mjs';
+import { connectCdp } from '../../../../../../src/contexts/observation/infrastructure/capture/native/cdp-connection.mjs';
 
 class FakeSocket extends EventEmitter {
   constructor() { super(); this.sent = []; setTimeout(() => this.emit('open'), 0); }

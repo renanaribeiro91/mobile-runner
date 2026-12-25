@@ -2,8 +2,8 @@ import dgram from 'node:dgram';
 import { readFile } from 'node:fs/promises';
 import dns from 'node:dns';
 import https from 'node:https';
-import tls from 'node:tls';
 import { NXDOMAIN, PUBLIC_DOH } from './dns-fallback.constants.mjs';
+import { trustedRoots } from '../trusted-roots.mjs';
 
 const rcodeOf = packet => packet.length > 3 ? packet[3] & 0x0f : -1;
 
@@ -27,10 +27,6 @@ function ask(server, query, timeoutMs, upstreamPort) {
     socket.send(query, port, host, error => { if (error) done(null); });
   });
 }
-
-let roots;
-// Corporate TLS inspection roots live in the OS store, not in Node's bundle.
-const trustedRoots = () => roots ??= [...tls.rootCertificates, ...(typeof tls.getCACertificates === 'function' ? tls.getCACertificates('system') : [])];
 
 /** One question over HTTPS (RFC 8484): a VPN that drops public DNS on UDP 53 still lets HTTPS through. */
 function askOverHttps(url, query, timeoutMs) {

@@ -1,15 +1,13 @@
 // @ts-check
 import { NO_DEBUGGER } from '../../domain/inspector/inspector-text.constants.mjs';
-import { evaluate, failed, invalid, unavailable, whyOf } from './page-reading.mjs';
-import { SCRIPTS_ARRIVE_MS, PAUSE_MS, STEP_MS, RESUME_MS, MAX_SOURCE, STEPS } from './page-debugger.constants.mjs';
+import { createDebuggedPages, debuggerCommand as command } from './debugged-pages.mjs';
+import { evaluate, invalid, unavailable } from './page-reading.mjs';
+import { PAUSE_MS, STEP_MS, RESUME_MS, MAX_SOURCE, STEPS } from './page-debugger.constants.mjs';
 
 /** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
-/** What the agent's debugger knows of a page: the scripts it parsed and whether it is paused. @typedef {{ link: PageLink, scripts: Map<string, { scriptId: string, url: string, lines: number }>, paused: boolean, stop: () => void }} DebuggedPage */
+/** @typedef {import('./debugged-pages.mjs').DebuggedPage} DebuggedPage */
 /** @typedef {{ sessionId: string, action: string, url?: string, scriptId?: string, line?: number, condition?: string, breakpointId?: string, expression?: string }} SourcesRequest */
 
-const command = async (/** @type {PageLink} */ link, /** @type {string} */ method, /** @type {object} */ params = {}) => {
-  try { return await link.command(method, params); } catch (error) { throw failed(whyOf(error, 'O depurador não respondeu.')); }
-};
 const framesOf = (/** @type {any} */ paused) => (paused?.callFrames ?? []).slice(0, 10).map((/** @type {any} */ frame) => ({ function: frame.functionName || '(anônima)', url: frame.url, line: frame.location.lineNumber + 1 }));
 const scriptAt = (/** @type {DebuggedPage} */ page, /** @type {string} */ part) => [...page.scripts.values()].find(script => script.url === part || script.url.endsWith(`/${part}`) || script.url.includes(part));
 
@@ -31,27 +29,7 @@ async function untilPaused(link, method, ms) {
 export function createPageDebugger({ linkOf }) {
   /** Breakpoints the agent set, by session, so one can be taken off by file and line. @type {Map<string, Map<string, string>>} */
   const breakpoints = new Map();
-  /** @type {Map<string, DebuggedPage>} */
-  const pages = new Map();
-
-  // The debugger is enabled once per session and never disabled while the agent works: disabling would drop its breakpoints and resume a paused page.
-  async function pageOf(/** @type {string} */ sessionId, /** @type {PageLink} */ link) {
-    const known = pages.get(sessionId);
-    if (known?.link === link) return known;
-    known?.stop();
-    /** @type {DebuggedPage} */
-    const page = { link, scripts: new Map(), paused: false, stop: () => {} };
-    page.stop = link.subscribe((method, params) => {
-      if (method === 'Debugger.scriptParsed' && params?.url) page.scripts.set(params.scriptId, { scriptId: params.scriptId, url: params.url, lines: params.endLine - params.startLine + 1 });
-      else if (method === 'Debugger.paused') page.paused = true;
-      else if (method === 'Debugger.resumed') page.paused = false;
-    });
-    pages.set(sessionId, page);
-    // A debugger that did not turn on is not remembered: the next request turns it on again.
-    try { await command(link, 'Debugger.enable'); } catch (error) { page.stop(); pages.delete(sessionId); throw error; }
-    await new Promise(resolve => setTimeout(resolve, SCRIPTS_ARRIVE_MS));
-    return page;
-  }
+  const pages = createDebuggedPages();
 
   async function source(/** @type {DebuggedPage} */ page, /** @type {SourcesRequest} */ { scriptId, url }) {
     const script = scriptId ? page.scripts.get(scriptId) ?? { scriptId } : url ? scriptAt(page, url) : undefined;
@@ -101,13 +79,12 @@ export function createPageDebugger({ linkOf }) {
     }
     if (via === 'agent') throw unavailable(NO_DEBUGGER);
     if (!Object.hasOwn(actions, action)) throw invalid(`action: ${Object.keys(actions).join(', ')}, evaluate.`);
-    return actions[action](await pageOf(sessionId, link), request);
+    return actions[action](await pages.pageOf(sessionId, link), request);
   }
 
   function forget(/** @type {string} */ sessionId) {
     breakpoints.delete(sessionId);
-    pages.get(sessionId)?.stop();
-    pages.delete(sessionId);
+    pages.forget(sessionId);
   }
 
   return { sources, forget };
