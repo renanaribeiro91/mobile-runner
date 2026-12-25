@@ -1,4 +1,4 @@
-import { planner } from '../../planner.mjs';
+import { planner } from '../../shared/planner.mjs';
 
 /** The report of what a start would do, refused when the planner answers out of shape. */
 export function createSessionPlanning(core) {
