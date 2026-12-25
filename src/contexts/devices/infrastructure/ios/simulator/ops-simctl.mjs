@@ -1,6 +1,7 @@
 // @ts-check
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { needApp } from '../../../domain/control/device-ops.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../../../shared/files/paths.mjs';
 import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
@@ -35,7 +36,6 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
   async function call(/** @type {string} */ verb, /** @type {string[]} */ args, timeoutMs = 30000) {
     try { return String(await simctl(verb, args, timeoutMs) ?? ''); } catch (error) { throw simctlFailure(error); }
   }
-  const needApp = (/** @type {any} */ app) => { if (!app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' }); return app; };
   const installed = async (/** @type {string} */ app) => {
     if (!/ApplicationType/.test(await call('appinfo', [app]))) throw new RunnerError('DEVICE_OPERATION_FAILED', { reason: `O app ${app} não está instalado neste Simulador.` });
   };

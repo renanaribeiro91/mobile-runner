@@ -6,6 +6,9 @@ import { APP_ID, PROFILES, CONTENT_SIZES } from './device-ops.constants.mjs';
 const op = (props, { required = [], guard, label }) => ({ props, required, ...(guard ? { guard } : {}), label });
 const enabled = { type: 'boolean', description: 'true liga, false desliga.' };
 
+/** The app an op acts on: the one asked for, else the session's; with neither there is nothing to act on. */
+export const needApp = (/** @type {any} */ app) => { if (!app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' }); return app; };
+
 export const DEVICE_OPS = {
   app: {
     launch: op({ app: APP_ID }, { label: 'Abriu o app' }),

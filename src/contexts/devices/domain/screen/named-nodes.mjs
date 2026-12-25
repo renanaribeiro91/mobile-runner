@@ -1,7 +1,8 @@
 // @ts-check
 // Which element a person means when they say its name. Pure: no IO, no clock.
 import { plainText } from '../../../../shared/text/plain-text.mjs';
-import { center, flatten } from './device-tree.mjs';
+import { centreOf, distance } from './screen-geometry.mjs';
+import { flatten } from './tree/nodes.mjs';
 
 /**
  * The elements a name means, best meaning first: that exact name on something that can be acted on, inside something that can, or anywhere; else the ones that contain it, in the same order.
@@ -14,7 +15,7 @@ export function namedNodes(nodes, text, { near, inside } = {}) {
   if (inside && !places.length) return [];
   const chosen = meant(inside ? places.flatMap(place => place.children?.length ? place.children : []) : nodes, text);
   if (!near || chosen.length < 2) return chosen;
-  const away = (/** @type {any} */ node) => Math.min(...meant(nodes, near, true).map(other => Math.hypot(center(other.rect).x - center(node.rect).x, center(other.rect).y - center(node.rect).y)));
+  const away = (/** @type {any} */ node) => Math.min(...meant(nodes, near, true).map(other => distance(other.rect, centreOf(node.rect))));
   const [first, second] = chosen.map(node => ({ node, far: away(node) })).sort((a, b) => a.far - b.far);
   return Number.isFinite(first.far) && first.far < second.far ? [first.node] : chosen;
 }
@@ -42,8 +43,8 @@ function meant(nodes, text, any = false) {
 
 /** What tells apart elements that share a name: the nearest other text and the place. @param {any} node @param {any[]} nodes */
 export function whereabouts(node, nodes) {
-  const at = center(node.rect);
-  const away = (/** @type {any} */ other) => Math.hypot(center(other.rect).x - at.x, center(other.rect).y - at.y);
+  const at = centreOf(node.rect);
+  const away = (/** @type {any} */ other) => distance(other.rect, at);
   const inside = new Set(flatten(node.children ?? []));
   const [near] = flatten(nodes).filter(other => other.name && other.name !== node.name && other.rect && !inside.has(other) && !flatten(other.children ?? []).includes(node)).sort((a, b) => away(a) - away(b));
   return `${near ? `perto de "${near.name}", ` : ''}em ${Math.round(at.x)},${Math.round(at.y)}`;

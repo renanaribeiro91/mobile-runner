@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAndroidNative } from '../../../../../../src/contexts/devices/infrastructure/android/control/android-native.mjs';
 import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/device-control.mjs';
-import { fuseWebView } from '../../../../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { fuseWebView } from '../../../../../../src/contexts/devices/domain/screen/tree/webview.mjs';
 
 const fixture = name => readFileSync(new URL(`../../../../../fixtures/uiautomator/${name}`, import.meta.url), 'utf8');
 const noSleep = async () => {};

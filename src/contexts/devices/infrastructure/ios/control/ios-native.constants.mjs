@@ -7,7 +7,6 @@ export const SWIPE_MS = 220;
 // The bottom edge of an iPhone: a finger that starts here and rises is the system's Home gesture, which the automation cannot inject, so it is the Home button.
 export const EDGE = 0.05;
 export const EDGE_RISE = 0.15;
-export const FINGER = { down: 'up', up: 'down', left: 'right', right: 'left' };
 export const NO_BUTTON = {
   back: 'O iOS não tem botão Voltar: toque no botão Voltar que o app mostra na tela.',
   apps: 'O iOS não tem uma tecla de apps recentes que o Runner consiga apertar.',

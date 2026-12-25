@@ -2,13 +2,14 @@
 import { waitWhileLocked } from '../../connection/device-lock.mjs';
 import { AGENT_LOCK_WAIT_MS } from '../../connection/device-lock.constants.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
+import { FINGER } from '../../../domain/screen/screen-geometry.constants.mjs';
+import { centerOf, glidePoints } from '../../../domain/screen/screen-geometry.mjs';
 import { createFusedObserver } from '../../control/fused-observation.mjs';
 import { parseWdaSource, toPoints } from '../../../domain/screen/wda-tree.mjs';
 import { problemState } from '../../../domain/identity/device-states.mjs';
 import { createBannerGuard } from './ios-banner.mjs';
 import { createIosTyping } from './ios-typing.mjs';
-import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, EDGE, EDGE_RISE, FINGER, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
+import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, EDGE, EDGE_RISE, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
 import { GUARDED } from './ios-native.constants.mjs';
 
 /** The system alert is not in the app's tree: it is placed in the middle of the screen with its buttons stacked, and a button is pressed by its name (see `tap`). */

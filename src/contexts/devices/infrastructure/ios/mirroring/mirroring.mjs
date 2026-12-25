@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
+import { centerOf, glidePoints } from '../../../domain/screen/screen-geometry.mjs';
 import { createMirroringWindow, pngSize } from './mirroring-window.mjs';
 import { KEYS, KEY_REASON, SAME, LOCKED } from './mirroring.constants.mjs';
 

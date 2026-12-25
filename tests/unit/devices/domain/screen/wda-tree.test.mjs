@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseWdaSource, toPoints, isSystemApp } from '../../../../../src/contexts/devices/domain/screen/wda-tree.mjs';
-import { flatten, pruneTree, compactText } from '../../../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { flatten } from '../../../../../src/contexts/devices/domain/screen/tree/nodes.mjs';
+import { pruneTree } from '../../../../../src/contexts/devices/domain/screen/tree/prune.mjs';
+import { compactText } from '../../../../../src/contexts/devices/domain/screen/tree/text.mjs';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`../../../../fixtures/wda/${name}`, import.meta.url), 'utf8'));
 const settings = fixture('source-settings.json').value;

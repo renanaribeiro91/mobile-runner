@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { flatten } from '../../domain/screen/device-tree.mjs';
+import { flatten } from '../../domain/screen/tree/nodes.mjs';
 import { centreOf, distance, within } from '../../domain/screen/screen-geometry.mjs';
 import { INERT_ROLES, KEYBOARD_SETTLE_MS } from '../session/device-control.constants.mjs';
 

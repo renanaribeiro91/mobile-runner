@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLogStore } from '../../../../../src/contexts/observation/infrastructure/logs/storage/log-store.mjs';
 import { createDeviceControl } from '../../../../../src/contexts/devices/application/session/device-control.mjs';
-import { createRefTable } from '../../../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { createRefTable } from '../../../../../src/contexts/devices/domain/screen/tree/refs.mjs';
 import { fixture } from '../../../../support/helpers.mjs';
 
 const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });

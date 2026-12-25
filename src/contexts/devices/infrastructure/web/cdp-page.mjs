@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { safeUrl } from '../../domain/screen/device-tree.mjs';
+import { safeUrl } from '../../domain/screen/safe-url.mjs';
 import { walkerSource } from './page-walker.mjs';
 import { KEYS, NOT_IN_A_BROWSER, NOT_ACTIONABLE, LONG_PRESS_MS, GESTURE_STEPS, GESTURE_PAUSE_MS, SETTLE_MS } from './cdp-page.constants.mjs';
 

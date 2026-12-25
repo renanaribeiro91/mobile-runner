@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createDeviceControl } from '../../../src/contexts/devices/application/session/device-control.mjs';
 import { createCdpPage } from '../../../src/contexts/devices/infrastructure/web/cdp-page.mjs';
-import { flatten } from '../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { flatten } from '../../../src/contexts/devices/domain/screen/tree/nodes.mjs';
 import { walkerSource } from '../../../src/contexts/devices/infrastructure/web/page-walker.mjs';
 
 const items = Array.from({ length: 40 }, (_, index) => `<li><button onclick="log('item-${index + 1}')">Item ${index + 1}</button></li>`).join('');

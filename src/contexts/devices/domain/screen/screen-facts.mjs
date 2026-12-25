@@ -1,7 +1,7 @@
 // @ts-check
 // What a reading says about the screen, in a few words: its title, the open dialog, what came and went, what is at a point. Pure: no IO, no clock.
 import { plainText } from '../../../../shared/text/plain-text.mjs';
-import { flatten } from './device-tree.mjs';
+import { flatten } from './tree/nodes.mjs';
 import { CHANGE_NAMES, CHANGE_TEXT, SHORT_WORD, TICKING } from './screen-facts.constants.mjs';
 
 const short = (/** @type {string} */ text) => text.length > CHANGE_TEXT ? `${text.slice(0, CHANGE_TEXT - 1)}…` : text;

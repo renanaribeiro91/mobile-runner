@@ -1,5 +1,5 @@
 // @ts-check
-import { flatten } from '../../domain/screen/device-tree.mjs';
+import { flatten } from '../../domain/screen/tree/nodes.mjs';
 import { MAX_SCROLLS } from '../session/device-control.constants.mjs';
 
 /** Scrolls until the text is there (or gone), the content ends or the limit is reached. */

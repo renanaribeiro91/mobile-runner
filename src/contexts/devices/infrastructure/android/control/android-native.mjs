@@ -1,10 +1,11 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
+import { FINGER } from '../../../domain/screen/screen-geometry.constants.mjs';
+import { centerOf, glidePoints } from '../../../domain/screen/screen-geometry.mjs';
 import { createFusedObserver } from '../../control/fused-observation.mjs';
 import { createBannerGuard } from './android-banner.mjs';
 import { createAndroidTree, treeUnavailable } from './android-tree.mjs';
-import { KEYBOARD_MS, FINGER } from './android-native.constants.mjs';
+import { KEYBOARD_MS } from './android-native.constants.mjs';
 
 /**
  * Sees and drives an Android device through adb: the tree comes from `uiautomator dump` (nothing is installed on the device),
