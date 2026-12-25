@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import vm from 'node:vm';
 import { WebSocket, WebSocketServer } from 'ws';
 import { startShareProxy } from '../../../../../src/contexts/device-route/infrastructure/sharing/share-proxy.mjs';
@@ -273,4 +274,25 @@ test('canal de recarga que o servidor manda abrir no computador (localhost) cheg
   }
   assert.equal(window.WebSocket.OPEN, 1);
   for (const url of ['ws://localhost:1/outro', 'ws://api.exemplo.com:9/x']) { const socket = new window.WebSocket(url); socket.on('error', () => {}); socket.terminate(); assert.equal(opened.at(-1), url); }
+});
+
+test('a página que o servidor deixa pela metade não deixa o aparelho esperando para sempre', async t => {
+  const { origin } = await route(t, (_req, res) => { res.writeHead(200, { 'content-type': 'text/html', 'content-length': 100 }); res.write('<head>', () => res.destroy()); });
+  await assert.rejects(fetch(origin + '/', { headers: { accept: 'text/html' }, signal: AbortSignal.timeout(3000) }).then(response => response.text()), error => error.name !== 'TimeoutError');
+});
+
+test('o canal de recarga que o aparelho derruba também fecha do lado do servidor do app', async t => {
+  let ended;
+  const closed = new Promise(resolve => { ended = resolve; });
+  const target = http.createServer();
+  target.on('upgrade', (_req, socket) => { socket.on('error', () => {}); socket.on('end', () => socket.end()); socket.on('close', ended); socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n'); });
+  await new Promise(resolve => target.listen(0, '127.0.0.1', resolve));
+  const share = await startShareProxy({ targetPort: target.address().port, address: '127.0.0.1' });
+  t.after(async () => { await share.stop(); target.closeAllConnections(); target.close(); });
+  await fetch(share.url, { redirect: 'manual' });
+  const { port, host } = new URL(share.url);
+  const socket = net.connect(Number(port), '127.0.0.1', () => socket.write(`GET /hmr HTTP/1.1\r\nHost: ${host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`));
+  await new Promise(resolve => socket.once('data', resolve));
+  socket.resetAndDestroy();
+  assert.equal(await Promise.race([closed.then(() => 'closed'), new Promise(resolve => setTimeout(resolve, 3000, 'left open').unref())]), 'closed');
 });

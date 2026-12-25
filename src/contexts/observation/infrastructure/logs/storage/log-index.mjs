@@ -1,7 +1,9 @@
 import { eventId, isDeviceLog } from '../reading/log-event.mjs';
 import { DEVICE_INDEXED, EVICTED_KEPT, MAX_INDEX_BYTES } from './log-index.constants.mjs';
 
-const firstOf = events => events.values().next().value;
+// Asking a Set or Map for its first entry again after many removals walks over all of them; one iterator kept for life goes to the next at once.
+// It only works where the entry it hands out is removed before it is asked again, which is how everything here leaves.
+const oldestOf = entries => { const iterator = entries.keys(); return () => iterator.next().value; };
 
 /**
  * The latest events of a session, in memory. The device's own log has room of its own, so it can never push the runner, the build, the app's console or its requests out of the window.
@@ -11,6 +13,7 @@ export function createLogIndex(maxIndexed) {
   const maxDevice = Math.min(DEVICE_INDEXED, maxIndexed);
   const index = new Map(), device = new Set(), others = new Set();
   const positions = new Map(), positionOfId = new Map(), evicted = new Map();
+  const oldestDevice = oldestOf(device), oldestOther = oldestOf(others), oldestEvicted = oldestOf(evicted);
   let position = 0, indexBytes = 0;
 
   function clear() {
@@ -22,16 +25,16 @@ export function createLogIndex(maxIndexed) {
     const id = eventId(event);
     indexBytes -= index.get(event);
     evicted.set(id, positions.get(event));
-    if (evicted.size > EVICTED_KEPT) evicted.delete(evicted.keys().next().value);
+    if (evicted.size > EVICTED_KEPT) evicted.delete(oldestEvicted());
     index.delete(event); device.delete(event); others.delete(event); positions.delete(event); positionOfId.delete(id);
   }
 
   function add(event, bytes = Buffer.byteLength(JSON.stringify(event))) {
     if (bytes > MAX_INDEX_BYTES) return;
-    const [mine, room] = isDeviceLog(event) ? [device, maxDevice] : [others, maxIndexed];
-    while (mine.size >= room) evict(firstOf(mine));
+    const [mine, oldestMine, room] = isDeviceLog(event) ? [device, oldestDevice, maxDevice] : [others, oldestOther, maxIndexed];
+    while (mine.size >= room) evict(oldestMine());
     // Out of bytes: the device's lines go first.
-    while (index.size && indexBytes + bytes > MAX_INDEX_BYTES) evict(firstOf(device.size ? device : others));
+    while (index.size && indexBytes + bytes > MAX_INDEX_BYTES) evict((device.size ? oldestDevice : oldestOther)());
     index.set(event, bytes);
     mine.add(event);
     positions.set(event, ++position);

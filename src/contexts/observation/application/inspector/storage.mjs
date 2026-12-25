@@ -1,15 +1,14 @@
 // @ts-check
-import { NO_HTTPONLY } from '../../domain/inspector/inspector-text.constants.mjs';
 import { indexedDbListing, indexedDbRows } from '../../infrastructure/inspector/storage/indexed-db.mjs';
+import { createCookieReader } from './cookies.mjs';
 import { createDatabaseCopies } from './database-copies.mjs';
 import { evaluate, invalid, read } from './page-reading.mjs';
-import { STORAGE_KINDS, EDITS, MAX_ITEMS, MAX_VALUE, ONLY_READABLE } from './storage.constants.mjs';
+import { STORAGE_KINDS, EDITS, MAX_ITEMS, MAX_VALUE } from './storage.constants.mjs';
 
 /** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
 /** @typedef {{ sessionId: string, kind: string, action?: string, key?: string, value?: string, database?: string, table?: string, sql?: string, limit?: number, offset?: number }} StorageRequest */
 
 const pageStore = (/** @type {string} */ kind) => kind === 'local' ? 'localStorage' : 'sessionStorage';
-const cookie = (/** @type {any} */ item, /** @type {number} */ expires) => ({ name: item.name, value: String(item.value).slice(0, MAX_VALUE), domain: item.domain, path: item.path, httpOnly: item.httpOnly, secure: item.secure, expires });
 
 /**
  * What the app keeps: localStorage, sessionStorage, cookies, and the databases (IndexedDB in the page, SQLite files on the device), listed, described and read through one door.
@@ -19,6 +18,7 @@ const cookie = (/** @type {any} */ item, /** @type {number} */ expires) => ({ na
  */
 export function createStorageReader({ linkOf, databasesOf, openCopy, webkitOf, now }) {
   const { copyOf, dropCopies } = createDatabaseCopies({ openCopy, now });
+  const cookiesOf = createCookieReader(webkitOf);
 
   // Editing is the page's own key-value storage, as in the DevTools Application panel; cookies and databases stay read-only.
   async function edit(/** @type {StorageRequest} */ { sessionId, kind, action, key, value }) {
@@ -47,31 +47,6 @@ export function createStorageReader({ linkOf, databasesOf, openCopy, webkitOf, n
     if (action === 'schema') return { kind, tables: (await read(link, indexedDbListing)).find((/** @type {any} */ item) => item.name === database)?.stores ?? [] };
     if (typeof table !== 'string') throw invalid('Num navegador a leitura é por object store: diga table.');
     return { kind, ...(await read(link, indexedDbRows(database, table, Math.min(Math.max(1, Math.trunc(limit ?? 100)), 500), Math.max(0, Math.trunc(offset ?? 0))))) };
-  }
-
-  /** The page's whole cookie jar (HttpOnly included) from the Web Inspector connection, in the protocol's units; nothing when that connection is not attached or does not answer. */
-  async function webkitCookies(/** @type {string} */ sessionId) {
-    try {
-      const answer = await webkitOf(sessionId)?.command('Page.getCookies', {});
-      return Array.isArray(answer?.cookies) ? answer.cookies.slice(0, MAX_ITEMS).map((/** @type {any} */ item) => cookie(item, item.session ? -1 : item.expires / 1000)) : undefined;
-    } catch { return undefined; }
-  }
-
-  async function protocolCookies(/** @type {PageLink} */ link) {
-    try {
-      const { cookies } = await link.command('Network.getCookies', { urls: [await evaluate(link, 'location.href')] });
-      return Array.isArray(cookies) ? cookies.slice(0, MAX_ITEMS).map((/** @type {any} */ item) => cookie(item, item.expires)) : undefined;
-    } catch { return undefined; }
-  }
-
-  async function cookiesOf(/** @type {string} */ sessionId, /** @type {PageLink} */ link, /** @type {string} */ via) {
-    // The agent's own Network.getCookies only reads document.cookie: its answer would hide the jar of the Web Inspector.
-    const whole = via === 'agent' ? undefined : await protocolCookies(link);
-    if (whole) return { items: whole };
-    const items = await read(link, `document.cookie.split('; ').filter(Boolean).map(function (pair) { var at = pair.indexOf('='); return { name: pair.slice(0, at), value: pair.slice(at + 1).slice(0, ${MAX_VALUE}) }; })`);
-    const jar = via === 'agent' ? await webkitCookies(sessionId) : undefined;
-    if (jar) return { items: [...jar, ...items.filter((/** @type {{ name: string }} */ item) => !jar.some((/** @type {{ name: string }} */ known) => known.name === item.name))].slice(0, MAX_ITEMS) };
-    return { items, note: via === 'agent' ? NO_HTTPONLY : ONLY_READABLE };
   }
 
   /** @param {StorageRequest} asked */

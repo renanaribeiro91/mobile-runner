@@ -7,7 +7,8 @@ import { draftFederation } from './draft-federation.mjs';
 import { inspectRepositoryPath } from '../registration/inspect-projects.mjs';
 import { formatProjectContract, parseProjectContract, reservedProblem } from './project-contract.mjs';
 import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
-import { MAX_VARIABLES, NODE_FILES } from './draft-project-contract.constants.mjs';
+import { MAX_VARIABLES } from './draft-project-contract.constants.mjs';
+import { NODE_VERSION_FILES } from '../../infrastructure/inspection/package-facts.constants.mjs';
 
 const { posix } = path;
 
@@ -28,7 +29,7 @@ async function draftVariables(files, requires, notes) {
 
 /** Without a declaration in the project itself, the best hint is the Node its own tool files, CI or Dockerfile already use. */
 async function draftNode(app, packageRoot, files, notes) {
-  if (app.nodeEngine || (app.evidence ?? []).some(fact => NODE_FILES.some(name => fact.relativePath === posix.join(packageRoot, name)))) return {};
+  if (app.nodeEngine || (app.evidence ?? []).some(fact => NODE_VERSION_FILES.some(name => fact.relativePath === posix.join(packageRoot, name)))) return {};
   const found = await discoverNodeVersion(files.checkoutText, { packageRoot, files: await files.list('.github/workflows') });
   if (found) { notes.push(`"node" veio de ${found.source}: confira se é a versão que o app usa.`); return { node: found.version }; }
   const node = process.versions.node.split('.')[0];

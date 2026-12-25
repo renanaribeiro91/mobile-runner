@@ -224,3 +224,15 @@ test('o que a janela salvou (Capturar e Gravar) entra na pasta de evidências da
   assert.equal(await readFile(path.join(dir, 'videos/loja.mp4'), 'utf8'), 'loja.mp4');
   assert.equal(await readFile(path.join(saved, 'loja.mp4'), 'utf8'), 'loja.mp4', 'o arquivo da pasta de gravações continua lá');
 });
+
+test('a sessão que para enquanto a gravação ainda abre não deixa o gravador ligado no aparelho', async () => {
+  let release, stopped = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { evidence } = make({ startRecording: async (_platform, _device, file) => { await gate; return { stop: async () => { stopped = true; await writeFile(file, 'mp4'); return [file]; } }; } });
+  const id = '32345678-1234-1234-1234-123456789abc';
+  const starting = evidence.recordStart(id);
+  const stopping = evidence.stopAll(id);
+  release();
+  await Promise.all([starting, stopping]);
+  assert.equal(stopped, true);
+});

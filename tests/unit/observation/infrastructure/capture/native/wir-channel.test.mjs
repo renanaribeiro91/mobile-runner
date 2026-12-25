@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { wirChannel } from '../../../../../../src/contexts/observation/infrastructure/capture/native/ios-inspector.mjs';
+import { wirChannel } from '../../../../../../src/contexts/observation/infrastructure/capture/native/ios-inspector-socket.mjs';
 import { encodeBinary } from '../../../../../../src/shared/text/plist.mjs';
 
 const frame = (selector, argument) => { const body = encodeBinary({ __selector: selector, __argument: argument }); const head = Buffer.alloc(4); head.writeUInt32BE(body.length); return Buffer.concat([head, body]); };

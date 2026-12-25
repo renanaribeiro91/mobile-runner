@@ -27,3 +27,12 @@ for (const [via, method, payload, expected] of cases) {
     assert.equal(await code(inspectorOver(via)[method](payload)), expected);
   });
 }
+
+test('o depurador que não ligou é ligado de novo no pedido seguinte', async () => {
+  const sent = [];
+  const link = { command: async method => { sent.push(method); if (sent.length === 1) throw new Error('A página não respondeu.'); return {}; }, subscribe: () => () => {} };
+  const inspector = createInspector({ hub: {}, linkOf: async () => ({ link, via: 'web' }), databasesOf: async () => undefined, openCopy: async () => ({}) });
+  assert.equal(await code(inspector.sources({ sessionId: 's', action: 'scripts' })), 'INSPECTOR_FAILED');
+  assert.equal(await code(inspector.sources({ sessionId: 's', action: 'scripts' })), 'ok');
+  assert.deepEqual(sent, ['Debugger.enable', 'Debugger.enable']);
+});

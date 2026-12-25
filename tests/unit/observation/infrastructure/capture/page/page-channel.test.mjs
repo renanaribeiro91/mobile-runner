@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { createPageChannel } from '../../../../../../src/contexts/observation/infrastructure/capture/page/page-channel.mjs';
-import { connectCdp } from '../../../../../../src/contexts/observation/infrastructure/capture/native/android-webview.mjs';
+import { connectCdp } from '../../../../../../src/contexts/observation/infrastructure/capture/native/cdp-connection.mjs';
 
 class FakeSocket extends EventEmitter {
   constructor() { super(); this.sent = []; setTimeout(() => this.emit('open'), 0); }
@@ -36,4 +36,14 @@ test('uma conexão CDP, dois assinantes e comandos dos dois pelo mesmo socket', 
   socket.emit('message', { data: JSON.stringify({ method: 'Runtime.executionContextsCleared', params: {} }) });
   assert.deepEqual(socket.sent, ['Network.enable', 'Runtime.callFunctionOn']);
   assert.deepEqual([collector, controller], [['Runtime.executionContextsCleared'], ['Runtime.executionContextsCleared']]);
+});
+
+test('o comando pedido depois que a conexão caiu falha, em vez de esperar uma resposta que não vem', async () => {
+  const socket = new FakeSocket();
+  socket.send = () => {};
+  const connection = connectCdp('ws://x', function () { return socket; });
+  await connection.opened;
+  socket.close();
+  await connection.closed;
+  await assert.rejects(Promise.race([connection.page.command('Network.enable'), new Promise(resolve => setTimeout(resolve, 1000, 'sem resposta').unref())]), /CDP_DISCONNECTED/);
 });

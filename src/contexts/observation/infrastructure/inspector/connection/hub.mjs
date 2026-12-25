@@ -1,10 +1,9 @@
 // @ts-check
 import http from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { LOGS_ONLY, MIME, DOC_LINKS } from './hub.constants.mjs';
+import { createFrontendFiles } from './frontend-files.mjs';
+import { LOGS_ONLY } from './hub.constants.mjs';
 
 /** @param {string} method */
 export const forInspector = method => !LOGS_ONLY.test(method);
@@ -34,34 +33,7 @@ export function createInspectorHub({ assetsDir, host = '127.0.0.1', onInspectMod
   const sockets = new Set();
   const wss = new WebSocketServer({ noServer: true });
   const entryOf = (/** @type {string} */ token) => [...open.entries()].find(([known]) => sameSecret(known, token))?.[1];
-
-  const csp = (/** @type {number} */ port, /** @type {string} */ hashes) => [`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'${hashes}`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`, `font-src 'self' data:`,
-    `connect-src 'self' ws://${host}:${port}`, `worker-src 'self' blob:`, `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `frame-ancestors runner://app http://localhost:* http://127.0.0.1:*`].join('; ');
-
-  async function serve(/** @type {http.IncomingMessage} */ req, /** @type {http.ServerResponse} */ res, /** @type {number} */ port) {
-    const url = new URL(req.url ?? '/', `http://${host}:${port}`);
-    const [, token = '', area, ...rest] = url.pathname.split('/');
-    if (req.headers.host !== `${host}:${port}` || !entryOf(token) || area !== 'ui' || req.method !== 'GET') { res.writeHead(404).end(); return; }
-    let file;
-    try { file = path.normalize(path.join(assetsDir, ...rest.map(decodeURIComponent))); } catch { res.writeHead(404).end(); return; }
-    if (!file.startsWith(assetsDir + path.sep)) { res.writeHead(404).end(); return; }
-    try {
-      let body = await readFile(file);
-      // The frontend offers to switch to the browser's language on every fresh origin: the Runner answers that once, before it loads, so nobody has to click it away.
-      if (path.basename(file) === 'chii_app.html') body = Buffer.from(body.toString('utf8').replace(/<html[^>]*>/i, tag => `${tag}<script>try{localStorage.setItem('disableLocaleInfoBar','true');var theme=new URLSearchParams(location.search).get('theme');if(theme)localStorage.setItem('uiTheme',JSON.stringify(theme==='dark'?'dark':'default'))}catch(e){}
-// The Runner shows one flat tab per tool, so the frontend's own top tab strip (and the "more tabs" button) is hidden, but the select-an-element button stays; the panel to show comes in the address (panel=).
-// Links to documentation sites (Learn more) are hidden everywhere: they would leave the Runner.
-function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).get('tokens')||'null');if(!t)return '';var v={'--color-background':t.base,'--color-background-elevation-0':t.base,'--color-background-elevation-1':t.panel,'--color-background-elevation-2':t.raised,'--color-background-highlight':t.selected,'--color-details-hairline':t.line,'--color-details-hairline-light':t.line,'--color-text-primary':t.text,'--color-text-secondary':t.muted,'--sys-color-base':t.base,'--sys-color-base-container':t.panel,'--sys-color-cdt-base-container':t.panel,'--sys-color-surface':t.base,'--sys-color-surface1':t.panel,'--sys-color-surface2':t.raised,'--sys-color-surface3':t.raised,'--sys-color-surface-variant':t.panel,'--sys-color-neutral-container':t.panel,'--sys-color-neutral-outline':t.line,'--sys-color-divider':t.line,'--sys-color-outline':t.line,'--sys-color-on-surface':t.text,'--sys-color-on-surface-subtle':t.muted,'--sys-color-tonal-container':t.selected,'--sys-color-state-hover-on-subtle':t.selected,'--sys-color-primary':t.accent};return 'html:root,:host{'+Object.keys(v).map(function(k){return k+':'+v[k]+'!important'}).join(';')+'}body{background:'+t.base+'!important}';}catch(e){return '';}}
-(function(){var docs=${JSON.stringify(DOC_LINKS)}.map(function(host){return 'x-link[href*="'+host+'"],a[href*="'+host+'"]';}).join(',')+'{display:none!important}';var css=':host(.main-tabbed-pane) .tabbed-pane-header-contents,:host(.main-tabbed-pane) .tabbed-pane-right-toolbar{display:none!important}:host(.main-tabbed-pane) .tabbed-pane-header{min-height:0;border:0}[aria-label="Toggle screencast"]{display:none!important}#tab-navigator-overrides,#tab-navigator-contentScripts,#tab-navigator-snippets{display:none!important}'+docs;var attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(init){var root=attach.call(this,init);var style=document.createElement('style');style.textContent=css+theme_css();root.appendChild(style);return root;};var top=document.createElement('style');top.textContent=docs+theme_css();document.documentElement.appendChild(top);})();</script>`));
-      const type = /** @type {Record<string, string>} */ (MIME)[path.extname(file)] ?? 'application/octet-stream';
-      let hashes = '';
-      if (type.startsWith('text/html')) {
-        const inline = [...body.toString('utf8').matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(match => ` 'sha256-${createHash('sha256').update(match[1]).digest('base64')}'`);
-        hashes = inline.join('');
-      }
-      res.writeHead(200, { 'content-type': type, 'content-security-policy': csp(port, hashes), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }).end(body);
-    } catch { res.writeHead(404).end(); }
-  }
+  const serve = createFrontendFiles({ assetsDir, host, known: token => Boolean(entryOf(token)) });
 
   function attach(/** @type {{ sessionId: string, link: PageLink, socket?: any, detach?: () => void, listen?: () => void }} */ entry, /** @type {import('ws').WebSocket} */ socket) {
     entry.socket?.close();
@@ -95,13 +67,17 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
         wss.handleUpgrade(req, socket, head, ws => attach(entry, ws));
       });
       created.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
-      created.once('error', reject);
+      // A server that could not listen is tried again on the next ask.
+      created.once('error', error => { starting = undefined; reject(error); });
       created.listen(0, host, () => { server = created; resolve(/** @type {any} */ (created.address()).port); });
     });
     return starting;
   }
 
   async function stopServer() {
+    // A server still starting has nothing to close yet: waited for, and kept if an inspector was asked for meanwhile.
+    await starting?.catch(() => {});
+    if (open.size) return;
     const current = server; server = undefined; starting = undefined;
     if (!current) return;
     for (const socket of sockets) socket.destroy();
@@ -115,15 +91,15 @@ function theme_css(){try{var t=JSON.parse(new URLSearchParams(location.search).g
      * @param {string} sessionId @param {PageLink} link
      */
     async open(sessionId, link) {
-      const port = await start();
-      const addressOf = (/** @type {string} */ token) => ({ url: `http://${host}:${port}/${token}/ui/chii_app.html?ws=${host}:${port}/${token}/ws` });
-      for (const [token, entry] of open) if (entry.sessionId === sessionId) {
-        if (entry.link === link) return addressOf(token);
-        entry.detach?.(); entry.socket?.close(); open.delete(token);
+      let token = [...open].find(([, entry]) => entry.sessionId === sessionId && entry.link === link)?.[0];
+      if (!token) {
+        for (const [known, entry] of open) if (entry.sessionId === sessionId) { entry.detach?.(); entry.socket?.close(); open.delete(known); }
+        // Kept before the server is up: another session closing meanwhile must see that the server is still wanted.
+        token = randomBytes(24).toString('base64url');
+        open.set(token, { sessionId, link });
       }
-      const token = randomBytes(24).toString('base64url');
-      open.set(token, { sessionId, link });
-      return addressOf(token);
+      const port = await start();
+      return { url: `http://${host}:${port}/${token}/ui/chii_app.html?ws=${host}:${port}/${token}/ws` };
     },
     /** @param {string} sessionId */
     async close(sessionId) {

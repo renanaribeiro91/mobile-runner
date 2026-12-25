@@ -2,7 +2,8 @@ import { exec } from '../../../../../shared/process/execution/child.mjs';
 import { isPhysicalIos, physicalUdid } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { startAndroidObserver } from '../native/android-webview.mjs';
-import { startIosObserver, openSimulatorSocket } from '../native/ios-inspector.mjs';
+import { startIosObserver } from '../native/ios-inspector.mjs';
+import { openSimulatorSocket } from '../native/ios-inspector-socket.mjs';
 import { openDeviceSocket } from '../../../../devices/infrastructure/ios/device/ios-device-socket.mjs';
 import { startNativeLog } from '../native/native-log.mjs';
 

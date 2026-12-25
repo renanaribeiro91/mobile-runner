@@ -58,3 +58,15 @@ test('a seta do painel Elementos avisa o Runner de ligar e desligar a escolha na
     assert.deepEqual(sent, ['Overlay.setInspectMode', 'Overlay.setInspectMode']);
   } finally { socket.close(); await hub.closeAll(); }
 });
+
+test('encerrar outra sessão enquanto o primeiro inspetor abre não deixa um servidor para trás', async () => {
+  const hub = createInspectorHub({ assetsDir: await mkdtemp(path.join(os.tmpdir(), 'hub-')) });
+  const link = { command: async () => ({}), subscribe: () => () => {} };
+  const opening = hub.open(SESSION, link);
+  await hub.close('outra-sessao');
+  const first = new URL((await opening).url).host;
+  const second = new URL((await hub.open('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', link)).url).host;
+  await hub.closeAll();
+  assert.equal(second, first);
+  await assert.rejects(fetch(`http://${first}/`));
+});

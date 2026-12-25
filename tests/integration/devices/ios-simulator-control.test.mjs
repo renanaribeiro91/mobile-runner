@@ -10,7 +10,8 @@ import { createIosNative, withNativeGestures } from '../../../src/contexts/devic
 import { createSimctlOps } from '../../../src/contexts/devices/infrastructure/ios/simulator/ops-simctl.mjs';
 import { createCdpPage } from '../../../src/contexts/devices/infrastructure/web/cdp-page.mjs';
 import { createDeviceControl } from '../../../src/contexts/devices/application/session/device-control.mjs';
-import { startIosObserver, openSimulatorSocket } from '../../../src/contexts/observation/infrastructure/capture/native/ios-inspector.mjs';
+import { startIosObserver } from '../../../src/contexts/observation/infrastructure/capture/native/ios-inspector.mjs';
+import { openSimulatorSocket } from '../../../src/contexts/observation/infrastructure/capture/native/ios-inspector-socket.mjs';
 import { resolveBinary } from '../../../src/shared/process/execution/resolve-binary.mjs';
 
 const exec = promisify(execFile);
