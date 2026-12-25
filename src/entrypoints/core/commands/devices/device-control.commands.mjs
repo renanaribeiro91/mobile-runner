@@ -1,6 +1,6 @@
-import { currentLocation } from '../../../contexts/devices/application/connection/device-location.mjs';
-import { adbRunner } from '../../../contexts/devices/infrastructure/android/adb/adb-devices.mjs';
-import { powerOffEmulator } from '../../../contexts/devices/infrastructure/android/emulator/emulator.mjs';
+import { currentLocation } from '../../../../contexts/devices/application/connection/device-location.mjs';
+import { adbRunner } from '../../../../contexts/devices/infrastructure/android/adb/adb-devices.mjs';
+import { powerOffEmulator } from '../../../../contexts/devices/infrastructure/android/emulator/emulator.mjs';
 
 /** What is seen and done on the device of a live session. */
 export const deviceControlCommands = core => ({

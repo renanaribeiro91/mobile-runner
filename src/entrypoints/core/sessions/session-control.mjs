@@ -1,17 +1,14 @@
 import { createAgentControl } from '../../../contexts/devices/application/session/agent-control.mjs';
-import { createDeviceControl } from '../../../contexts/devices/application/session/device-control.mjs';
-import { createControlRegistry } from '../../../contexts/devices/application/session/device-controls.mjs';
 import { controlAllowed } from '../../../contexts/devices/domain/control/control-switch.mjs';
 import { onDevice } from '../../../contexts/devices/domain/screen/picture-point.mjs';
-import { adbRunner } from '../../../contexts/devices/infrastructure/android/adb/adb-devices.mjs';
-import { createTouchInjector } from '../../../contexts/devices/infrastructure/android/control/touch-injector.mjs';
 import { isPhysicalIos } from '../../../contexts/devices/infrastructure/ios/device/devicectl.mjs';
 import { iosKeyRefusal } from '../../../contexts/devices/infrastructure/ios/control/ios-native.mjs';
 import { releaseIdleAgents } from '../../../contexts/devices/infrastructure/ios/agent/wda-parking.mjs';
 import { getSettings, onSettingsChanged } from '../../../contexts/settings/infrastructure/settings.mjs';
-import { androidTool } from '../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { createControlOpenings } from './control/control-openings.mjs';
+import { createPreparedControls } from './control/prepared-controls.mjs';
 
 /** The control of a live session's device: the switch, what is prepared ahead and who may act. */
 export function createSessionControl(core) {
@@ -22,18 +19,6 @@ export function createSessionControl(core) {
     if (platform === 'ios' && mayAct(sessionId)) engaged.add(sessionId);
     if (engaged.has(sessionId) || (platform === 'android' && mayAct(sessionId))) warmControl(sessionId, platform, device);
   }
-  function warmControl(sessionId, platform, device) {
-    // Asked again when the app installs: one that failed while the app built gets its new try now, not when the screen is opened.
-    const held = preparedWda.get(sessionId) ?? preparedInjectors.get(sessionId);
-    if (held) { void held.warm(); return; }
-    if (controls.peek(sessionId)) { controls.warm(sessionId); return; }
-    if (platform === 'android') { const injector = androidInjector(device); preparedInjectors.set(sessionId, injector); void injector.warm(); return; }
-    if (platform !== 'ios') return;
-    const wda = isPhysicalIos(device) ? core.iphoneAgent.physicalWda(sessionId, device) : core.iphoneAgent.simulatorWda(sessionId, device);
-    preparedWda.set(sessionId, wda);
-    wda.warm();
-  }
-  // The device control a session starts preparing as soon as its device is known, while the app still builds: the iPhone's WebDriverAgent or the Android touch server. The controller adopts it when it opens.
   const engaged = new Set();
   const agentChoice = new Map();
   let agentMayAct = true;
@@ -48,25 +33,8 @@ export function createSessionControl(core) {
   });
   // `engaged` is the device's control in use, apart from the agent's permission (`mayAct`). On the iPhone and the Simulator it is the automator: the agent's permission opens it, and so does the person's own need of it, whatever the permission says; the Android touch server is invisible on the phone, so the person's open screen keeps it ready.
   const androidWantsTouch = sessionId => engaged.has(sessionId) || core.screens.wantedScreens.has(sessionId);
-  const preparedWda = new Map();
-  const preparedInjectors = new Map();
-  const wdaOf = (sessionId, create) => { const held = preparedWda.get(sessionId); preparedWda.delete(sessionId); return held ?? create(); };
-  const injectorOf = (sessionId, device) => { const held = preparedInjectors.get(sessionId); preparedInjectors.delete(sessionId); return held ?? androidInjector(device); };
-  const androidInjector = device => createTouchInjector({ device, adb: () => androidTool('adb'), exec: adbRunner(device) });
-  const releasePrepared = sessionId => {
-    const held = [preparedWda, preparedInjectors].map(prepared => { const one = prepared.get(sessionId); prepared.delete(sessionId); return one; }).filter(Boolean);
-    return held.length ? Promise.all(held.map(one => one.stop())) : undefined;
-  };
-  // What the agent sees and does on a live session's device; one queue and one set of element refs per session.
-  const controls = createControlRegistry({ open: (sessionId, refs) => {
-    const live = core.sessions.coordinator.get(sessionId);
-    const adapters = live.platform === 'web' ? core.adapters.webAdapters(sessionId)
-      : live.platform === 'android' && live.device?.id ? core.adapters.androidAdapters(sessionId, live.device.id, live.artifact?.appId)
-      : live.platform === 'ios' && live.device?.id ? (isPhysicalIos(live.device.id) ? core.adapters.physicalIosAdapters(sessionId, live.device.id, live.artifact?.appId) : core.adapters.iosSimulatorAdapters(sessionId, live.device.id, live.artifact?.appId)) : {};
-    // A destructive op the agent asks for reaches the person here; only their answer (`device.approve`) lets it run.
-    const ask = request => core.window.emit('device.confirmation', { sessionId, ...request, ...(live.device?.name ? { device: live.device.name } : {}) });
-    return { close: () => adapters.close?.(), screen: adapters.screen, warm: adapters.warm, control: createDeviceControl({ platform: live.platform, refs, notices: () => core.known.noticesOf(sessionId), log: event => core.notes.activityLog(sessionId, event), ask, ...adapters }) };
-  } });
+  const { warmControl, wdaOf, injectorOf, releasePrepared } = createPreparedControls(core, { controls: () => controls });
+  const controls = createControlOpenings(core);
   function assertControllable(sessionId) {
     if (!isRunning(core.sessions.coordinator.get(sessionId))) throw Object.assign(new Error(), { code: 'SESSION_NOT_LIVE' });
   }
