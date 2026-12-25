@@ -46,10 +46,14 @@ export const xcodeToolchain = () => xcodeVersion ??= resolveBinary('xcodebuild')
  */
 export async function nativeInputsDigest({ work, platform, live, version, steps, env, volatileEnv = [], extra, toolchain }) {
   const { files, native } = await listInputs(work, platform);
-  const toolchainId = await toolchain();
-  const provable = live && native > 0 && toolchainId !== null;
   const hashes = await hashAll(work, files);
   const environment = Object.entries(env).filter(([key]) => !volatileEnv.includes(key)).sort(([a], [b]) => a.localeCompare(b));
-  const digest = createHash('sha256').update(JSON.stringify({ platform, files: files.map((file, index) => [file, hashes[index]]), steps, environment, extra, toolchain: toolchainId, arch: process.arch, ...(provable ? {} : { version }) })).digest('hex');
-  return { digest, byNative: provable, files: files.length };
+  const withToolchain = async () => {
+    const toolchainId = await toolchain();
+    const provable = live && native > 0 && toolchainId !== null;
+    const digest = createHash('sha256').update(JSON.stringify({ platform, files: files.map((file, index) => [file, hashes[index]]), steps, environment, extra, toolchain: toolchainId, arch: process.arch, ...(provable ? {} : { version }) })).digest('hex');
+    return { digest, byNative: provable, files: files.length };
+  };
+  // The compile may install the build-tools or the platform the project asks for: the same inputs, with the toolchain that really compiled them.
+  return { ...await withToolchain(), afterBuild: withToolchain };
 }

@@ -49,7 +49,8 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
     const { entry, intent, observed, signal, buildAbort, buildSignal } = job;
     const since = Date.now();
     const inputs = await entry.nativeInputsFor(Boolean(live));
-    const buildKey = nativeBuildKey({ inputs: inputs.digest, liveAddress: live?.address ?? observed?.address });
+    const keyOf = () => nativeBuildKey({ inputs: inputs.digest, liveAddress: live?.address ?? observed?.address });
+    const buildKey = keyOf();
     const scope = [intent.repositoryId, intent.platform, intent.stage, intent.variant ?? ''].join('|');
     const liveToken = live?.token ?? observed?.token;
     // Two sessions that want the same binary compile it once: the second waits, then finds it recorded.
@@ -64,7 +65,8 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
       const changed = inputs.byNative && await buildCache.hasScope(scope);
       await phase(entry, 'PHASE_BUILD', `${changed ? 'O código nativo mudou: gerando' : 'Gerando'} o app ${intent.platform === 'ios' ? 'do iPhone' : 'do Android'}${intent.variant ? ` (${intent.variant})` : ''}. A primeira vez demora mais, porque baixa as dependências.`);
       const collected = await compile(job, live, since);
-      await buildCache.save(buildKey, collected, liveToken, scope);
+      Object.assign(inputs, await inputs.afterBuild());
+      await buildCache.save(keyOf(), collected, liveToken, scope);
       return collected;
     });
     // A build stopped because the server could not start says why the server could not, not that it was stopped.
