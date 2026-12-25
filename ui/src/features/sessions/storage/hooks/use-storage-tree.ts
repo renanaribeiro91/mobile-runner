@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { explain } from '../../../../shared/runner/runner-error';
 import type { Databases, Kind, StorageCall, Table } from '../model/storage.types';
+import { DATABASE_KINDS } from '../model/use-storage-tree.constants.ts';
 
 export const keyOf = (kind: Kind, database: string) => `${kind}\n${database}`;
-const DATABASE_KINDS: Kind[] = ['indexeddb', 'sqlite'];
 
 /** The app's databases and, for each one opened, its tables. */
 export function useStorageTree(call: StorageCall, reads: number, onFail: (failure: unknown) => void) {

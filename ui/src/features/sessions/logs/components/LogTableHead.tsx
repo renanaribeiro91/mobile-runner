@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { nextSort, type Sort } from '../model/log-sort';
+import { nextSort } from '../model/log-sort';
+import type { Sort } from '../model/log-sort.types';
 
 function SortHead({ id, label, sort, onSort, className }: { id: Sort['key']; label: string; sort: Sort; onSort: (next: Sort) => void; className?: string }) {
   const on = sort.key === id;

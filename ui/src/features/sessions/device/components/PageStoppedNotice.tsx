@@ -4,8 +4,7 @@ import { RefreshCw, RotateCcw } from 'lucide-react';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
 import { iconSize } from '../../../../shared/components/icons';
 import { messageFor, explain } from '../../../../shared/runner/runner-error';
-
-type Op = 'relaunch' | 'launch';
+import type { Op } from '../model/page-stopped-notice.types';
 
 /** The app runs but its page stopped: the two ways back are the same ops the agent calls through device_app (relaunch, launch). */
 export function PageStoppedNotice({ sessionId }: { sessionId: string }) {

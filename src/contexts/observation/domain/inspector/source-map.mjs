@@ -1,4 +1,4 @@
-const DIGITS = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((char, at) => [char, at]));
+import { DIGITS } from './source-map.constants.mjs';
 
 /** The numbers of one base64 VLQ segment. @param {string} segment */
 function decodeSegment(segment) {

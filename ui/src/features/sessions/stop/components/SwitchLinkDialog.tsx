@@ -1,7 +1,5 @@
 import { ConfirmDialog } from '../../../../shared/components/confirm';
-import type { LinkSource } from '../../shared/model/session.types';
-
-export type LinkSwitch = { sessionId: string; repositoryId: string; label: string; source: LinkSource };
+import type { LinkSwitch } from '../model/switch-link-dialog.types';
 
 /** Changing where the app gets a linked project from reloads it: said before, never after. */
 export function SwitchLinkDialog({ change, onCancel, onConfirm }: { change: LinkSwitch | null; onCancel: () => void; onConfirm: (change: LinkSwitch) => void }) {

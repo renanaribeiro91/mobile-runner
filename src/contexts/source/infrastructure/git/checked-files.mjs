@@ -1,8 +1,8 @@
 import { constants } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { MAX_LOCAL_BYTES } from './checked-files.constants.mjs';
 
-export const MAX_LOCAL_BYTES = 256 * 1024 * 1024;
 export const blockedName = name => name.startsWith('.') || /^(?:node_modules|secrets?|credentials?|private|passwords?|tokens?|api[._-]?keys?|service[._-]?accounts?|id_(?:rsa|ed25519|ecdsa))(?:[._-]|$)/i.test(name) || /^(?:google-services\.json|googleservice-info\.plist|app-values\.local\.yml|gradle\.properties)$/i.test(name) || /\.(?:pem|p12|keystore|jks|key|pfx|p8|mobileprovision)$/i.test(name);
 export const unchanged = (a, b) => ['dev', 'ino', 'mode', 'nlink', 'size', 'mtimeNs', 'ctimeNs'].every(key => a[key] === b[key]);
 

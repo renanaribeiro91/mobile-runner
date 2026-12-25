@@ -1,13 +1,14 @@
 import { invoke } from '../../../../shared/runner/runner';
 import { useEffect, useRef, useState } from 'react';
 import { explain } from '../../../../shared/runner/runner-error';
-import { AGENT_MAY_ACT, controlAbout, permissionStates, type Platform } from '../../../agents/model/agent-commands';
+import { controlAbout, permissionStates } from '../../../agents/model/agent-commands';
+import { AGENT_MAY_ACT } from '../../../agents/model/agent-commands.constants.ts';
+import type { Platform } from '../../../agents/model/agent-commands.types';
 import { useAgentActivity } from '../../../agents/hooks/use-agent-activity';
 import { Hint } from '../../../../shared/components/hint';
 import { Switch } from '../../../../shared/components/switch';
-
-const READ_MS = 15000;
-type Permission = { allowed: boolean };
+import { READ_MS } from '../model/agent-control.constants.ts';
+import type { Permission } from '../model/agent-control.types';
 
 /** What the agent may do in this session, the same on every platform. Nothing the person does on the screen depends on it. */
 export function AgentControl({ sessionId, active, platform }: { sessionId: string; active: boolean; platform: Platform }) {

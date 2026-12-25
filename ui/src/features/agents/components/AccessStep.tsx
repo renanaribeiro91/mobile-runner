@@ -1,11 +1,9 @@
-import type { AccessGroup, GrantFailure } from '../model/access.types';
 import { AccessGroupView } from './AccessGroupView';
 import { NO_PHONE, UNREAD } from '../model/agents.constants';
 import { Step } from './Step';
+import type { Props } from '../model/access-step.types';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-type Props = { groups: AccessGroup[]; missing: number; accessUnread: boolean; granting: string; grantFailure: GrantFailure | null; onGrant: (id: string) => void };
 
 export function AccessStep({ groups, missing, accessUnread, granting, grantFailure, onGrant }: Props) {
   const accessDone = !accessUnread && missing === 0;

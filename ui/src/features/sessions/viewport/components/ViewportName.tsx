@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
-
-const MAX_NAME = 40;
+import { MAX_NAME } from '../model/viewport-name.constants.ts';
 
 /** Keeps the current size as one of the person's own devices, with a name. */
 export function ViewportName({ onSave }: { onSave: (name: string) => void }) {

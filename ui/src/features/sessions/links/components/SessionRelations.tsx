@@ -1,11 +1,10 @@
 import { Fragment } from 'react';
 import { RotateCcw, ScrollText } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
-import { LinkedProjects, type LinkView } from './LinkedProjects';
+import { LinkedProjects } from './LinkedProjects';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
-import type { LinkSource, Session } from '../../shared/model/session.types';
-
-export type Relations = { links: LinkView[]; usedBy: { id: string; label: string }[]; openSession: (id: string) => void; switchLink: (repositoryId: string, source: LinkSource) => void; relink: (repositoryId: string) => void; isRelinking: (repositoryId: string) => boolean };
+import type { Session } from '../../shared/model/session.types';
+import type { Relations } from '../model/session-relations.types';
 
 /** The other sessions this one depends on or serves, and what to do when one of them stops. */
 export function SessionRelations({ session, running, stopping, onStop, links, usedBy, openSession, switchLink, relink, isRelinking }: Relations & { session: Session; running: boolean; stopping: boolean; onStop: () => void }) {

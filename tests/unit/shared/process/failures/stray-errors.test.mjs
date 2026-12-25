@@ -4,7 +4,8 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { STRAY_ERRORS_FILE, createStrayErrorLog } from '../../../../../src/shared/process/failures/stray-errors.mjs';
+import { createStrayErrorLog } from '../../../../../src/shared/process/failures/stray-errors.mjs';
+import { STRAY_ERRORS_FILE } from '../../../../../src/shared/process/failures/stray-errors.constants.mjs';
 
 const folder = async t => { const root = await mkdtemp(path.join(os.tmpdir(), 'stray-')); t.after(() => rm(root, { recursive: true, force: true })); return root; };
 

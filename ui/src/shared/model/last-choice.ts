@@ -1,7 +1,5 @@
-type Choice = { platform?: string; stage?: string; objective?: string; links?: Record<string, string> };
-type Memory = { project?: string; projects?: Record<string, Choice> };
-
-const key = 'runner.newSession';
+import { key } from './last-choice.constants.ts';
+import type { Choice, Memory } from './last-choice.types';
 
 /** What the person last chose in Nova sessão: the project, and the objective, platform, environment and the version of each linked project, per project. */
 export function recall(): Memory {

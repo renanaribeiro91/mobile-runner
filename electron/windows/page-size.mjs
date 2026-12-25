@@ -1,8 +1,8 @@
+import { SETTLE_MS } from './page-size.constants.mjs';
+
 // The size a session's page is shown at belongs to its window: it is kept here, so "Ajustar" follows the window being resized
 // and the size comes back when the debugger, which carries the emulation, is attached again.
 
-/** A window being dragged fires many resizes: the page is fitted once they pause. */
-const SETTLE_MS = 80;
 /** @typedef {{ width: number, height: number, deviceScaleFactor: number, mobile: boolean, touch: boolean, userAgent?: string, scale: number, fit?: boolean }} PageSize */
 /** @type {WeakMap<any, PageSize>} */
 const sizes = new WeakMap();

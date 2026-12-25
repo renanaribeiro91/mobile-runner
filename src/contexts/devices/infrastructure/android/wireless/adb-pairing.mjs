@@ -5,11 +5,7 @@ import { androidTool } from '../../../../toolchain/infrastructure/android/androi
 import { run } from '../../connection/device-command.mjs';
 import { connectPhone, listenWireless } from './adb-wireless.mjs';
 import { wifiWay } from './wifi-way.mjs';
-
-const ASK_MS = 500;
-/** A phone showing its code announces itself; it is heard within a few seconds. */
-const FIND_TRIES = 16;
-const CONNECT_TRIES = 16;
+import { ASK_MS, FIND_TRIES, CONNECT_TRIES } from './adb-pairing.constants.mjs';
 
 const hostOf = (/** @type {string} */ address) => address.replace(/:\d+$/, '');
 

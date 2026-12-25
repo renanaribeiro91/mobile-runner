@@ -1,21 +1,21 @@
 import path from 'node:path';
 import { productRoot } from '../../../../shared/files/paths.mjs';
 import { findRepository, forSourceMode } from '../../../projects/application/registration/catalog.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract, withContractEnvironments, withContractPlatforms } from '../../../projects/application/contract/project-contract.mjs';
+import { parseProjectContract, withContractEnvironments, withContractPlatforms } from '../../../projects/application/contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../projects/application/contract/project-contract.constants.mjs';
 import { readContractText, readRevisionFile } from '../../../projects/application/contract/revision-files.mjs';
 import { resolveRunProfile } from '../../../projects/application/execution/run-profile.mjs';
 import { packageLayoutProblem } from '../../../projects/domain/package-layout.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';
-import { inspectGitSource, REMOTE_PROBLEMS } from '../../../source/infrastructure/git/git-sources.mjs';
+import { inspectGitSource } from '../../../source/infrastructure/git/git-sources.mjs';
+import { REMOTE_PROBLEMS } from '../../../source/infrastructure/git/git-sources.constants.mjs';
 import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { runnerSourceHash } from '../../../source/infrastructure/evidence/runner-source.mjs';
 import { issue, pending } from './plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
+import { COMMIT_SHA, COMMIT_DATE, STALE_REASON } from './check-code.constants.mjs';
 
-const COMMIT_SHA = /^[a-f0-9]{40,64}$/;
 const commits = count => `${count} ${count === 1 ? 'commit' : 'commits'}`;
-const COMMIT_DATE = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
-const STALE_REASON = { network: 'o servidor não respondeu', unknown: 'a busca falhou', denied: 'o servidor recusou o acesso', 'not-allowed': 'o servidor só aceita redes autorizadas', address: 'o endereço do repositório não é https nem SSH' };
 /** The branch could not be refreshed from the server: says which version runs instead, so the person knows what they are testing. */
 const staleBranchMessage = (branch, source) => `Não foi possível atualizar a ${branch} do servidor (${STALE_REASON[source.remoteProblem]}). Vai rodar a última versão baixada: ${source.sha.slice(0, 7)}, de ${new Date(source.lastCommit.committedAt).toLocaleString('pt-BR', COMMIT_DATE).replace(',', ' às')}. Para tentar a mais recente, clique em Verificar.`;
 const divergedMessage = split => `A branch local está${split ? ` ${commits(split.ahead)} à frente e ${commits(split.behind)} atrás do remoto` : ' em outro caminho que o remoto'}; vou usar a local. Para usar o remoto, atualize a branch na pasta do projeto.`;

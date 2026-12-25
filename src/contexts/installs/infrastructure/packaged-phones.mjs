@@ -4,9 +4,8 @@ import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
+import { FILE, KEEP } from './packaged-phones.constants.mjs';
 
-const FILE = 'packaged-phones.json';
-const KEEP = 200;
 let queue = Promise.resolve();
 
 const keyOf = (/** @type {string} */ repositoryId, /** @type {string} */ device) => `${repositoryId}|${device}`;

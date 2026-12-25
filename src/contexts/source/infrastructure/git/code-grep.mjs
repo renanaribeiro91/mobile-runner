@@ -4,13 +4,8 @@ import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { LEFT_OUT, LEFT_OUT_FILES, TEST_FILES } from '../../domain/code-search.constants.mjs';
 import { gitEnv, isSecretPath } from './git-sources.mjs';
-
-const MAX_OUTPUT = 8 * 1024 * 1024;
-const MAX_LINE = 4000;
-const TIMEOUT_MS = 15000;
-const EXCLUDED = [...LEFT_OUT.map(name => `:(exclude,glob)**/${name}/**`), ...[...LEFT_OUT_FILES, ...TEST_FILES].flatMap(name => [`:(exclude,glob)**/${name}`, `:(exclude,glob)**/${name}/**`])];
+import { MAX_OUTPUT, MAX_LINE, TIMEOUT_MS, EXCLUDED } from './code-grep.constants.mjs';
 
 /**
  * Lines of a project that match, read by Git: the folder as it is now (new files too, ignored ones never) or the commit a Branch session runs. Nothing is written and no other tool is needed.

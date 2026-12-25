@@ -2,10 +2,10 @@ import { EyeOff, FilterX, ListFilter, X } from 'lucide-react';
 import { Hint } from '../../../../shared/components/hint';
 import { LevelMark, OriginIcon } from '../../../../shared/components/icons';
 import { facetShown, shortChannelLabels } from '../model/log-labels.constants';
-import { bridgeLine, facetLabels, levels, quietChannels, type LogEvent } from '../model/log-model';
+import { bridgeLine, facetLabels, levels, quietChannels } from '../model/log-model';
+import type { LogEvent } from '../model/log-model.types';
 import type { LogFilters } from '../hooks/use-log-filters';
-
-const QUIET_HINT = 'Para não poluir a leitura, duas fontes que registram o tempo todo ficam ocultas: o log do sistema do aparelho (Nativo) e as chamadas de plugin do Capacitor no App, as linhas “native” e “result” de cada plugin. Os erros delas aparecem sempre. Para ver tudo, marque Nativo ou App, escolha um nível ou busque um texto. Salvar logs leva tudo.';
+import { QUIET_HINT } from '../model/log-filter-bar.constants.ts';
 
 const Chip = ({ kind, id, text, count, on, onToggle }: { kind: 'level' | 'origin'; id: string; text: string; count: number; on: boolean; onToggle: (id: string) => void }) =>
   <button type="button" className="chip" aria-pressed={on} onClick={() => onToggle(id)}>{kind === 'level' ? <LevelMark level={id} /> : <OriginIcon origin={id} />}{text}<span className="count">{count}</span></button>;

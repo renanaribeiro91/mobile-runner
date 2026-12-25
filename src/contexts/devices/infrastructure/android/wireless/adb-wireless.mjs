@@ -2,12 +2,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { run } from '../../connection/device-command.mjs';
 import { phonesHeard, wifiWay } from './wifi-way.mjs';
-
-const ASK_MS = 500;
-/** A phone is heard within a second or two; one that just left the cable takes a little more. */
-const LOOK_TRIES = 4;
-/** Asking more often finds nothing new and only costs the network. */
-const AGAIN_MS = 5000;
+import { ASK_MS, LOOK_TRIES, AGAIN_MS } from './adb-wireless.constants.mjs';
 
 /** @typedef {import('./wireless-announcements.mjs').Heard} Heard */
 /**

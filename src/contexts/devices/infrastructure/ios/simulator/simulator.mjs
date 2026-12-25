@@ -2,8 +2,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { isPhysicalIos, xcrun } from '../device/devicectl.mjs';
+import { SIMULATOR_WINDOWS, QUIT_SIMULATOR } from './simulator.constants.mjs';
 
 /** Whether this Simulator is booted; `undefined` when `simctl` could not be asked. */
 export async function simulatorBooted(device, { read = run } = {}) {
@@ -25,11 +27,6 @@ export async function openSimulatorWindow(udid, { exec = run, platform = process
 }
 
 const simulatorRunning = async exec => exec(await resolveBinary('pgrep', { extraDirs: ['/usr/bin'] }), ['-x', 'Simulator'], 5000).then(() => true, () => false);
-
-// Both scripts use the system frameworks (the window list, the running-app quit request), never an Apple Event to another app: the packaged app needs no Automation permission from the person.
-const SIMULATOR_WINDOWS = "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionAll, $.kCGNullWindowID))).filter(window => window.kCGWindowOwnerName === 'Simulator' && window.kCGWindowLayer === 0 && window.kCGWindowBounds.Width >= 100 && window.kCGWindowBounds.Height >= 100).length";
-
-const QUIT_SIMULATOR = "ObjC.import('AppKit'); const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier('com.apple.iphonesimulator'); let asked = 0; for (let i = 0; i < apps.count; i++) if (apps.objectAtIndex(i).terminate) asked++; asked";
 
 /**
  * Whether the Simulator app has a window open on this Mac. The app running with every window closed (the red button) is not "outside": the devices keep running and the picture stays in the Runner.

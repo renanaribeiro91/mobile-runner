@@ -4,11 +4,11 @@ import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId, run } from '../connection/device-command.mjs';
+import { run } from '../connection/device-command.mjs';
+import { deviceId } from '../connection/device-command.constants.mjs';
 import { isPhysicalIos, xcrun } from '../ios/device/devicectl.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
-
-const RECORD_PART_SECONDS = 170;
+import { RECORD_PART_SECONDS } from './screen-recording.constants.mjs';
 
 /**
  * Video of the device screen. Android's `screenrecord` stops after 3 minutes, so it records in parts and

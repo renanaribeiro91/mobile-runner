@@ -3,8 +3,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { Share2 } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { errorOf, messageFor } from '../../../../shared/runner/runner-error';
-
-type Share = { enabled: boolean; url?: string; qr?: { svg: string }; expiresAt?: string; ended?: boolean; error?: string };
+import type { Share } from '../model/share-session.types';
 
 /** What each session shares while the link is valid: switching sessions and coming back shows it as it was. */
 const shares = new Map<string, Share>();

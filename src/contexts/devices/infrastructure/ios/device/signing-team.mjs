@@ -2,10 +2,7 @@
 import { execFile } from '../../../../../shared/process/execution/child.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
-
-const IDENTITY = /^\s*\d+\)\s+([0-9A-F]{40})\s+"((?:Apple Development|iPhone Developer)[^"]*)"/gm;
-const TEAM = /\bOU\s*=\s*([A-Z0-9]{10})\b/;
-const TEAM_NAME = /(?:^|[,\s])O\s*=\s*((?:[^,\\]|\\.)+)/;
+import { IDENTITY, TEAM, TEAM_NAME } from './signing-team.constants.mjs';
 
 /** The development identities of `security find-identity -v -p codesigning`: only those whose private key is in this Mac's keychain and that have not expired. @param {string} listing */
 export function parseIdentities(listing) {

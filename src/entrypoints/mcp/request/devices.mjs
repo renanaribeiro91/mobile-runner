@@ -1,11 +1,9 @@
 // @ts-check
 import { optionList, words } from '../../../shared/domain/values/resolution.mjs';
 import { Stop, orQuestion, pick } from './ask.mjs';
+import { PHYSICAL_TERMS, VIRTUAL_TERMS } from './devices.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
-
-const PHYSICAL_TERMS = new Set(['fisico', 'physical']);
-const VIRTUAL_TERMS = new Set(['emulador', 'emulator', 'simulador', 'simulator']);
 
 /** Whether a listed device is a real one in the person's hand. @param {any} device */
 export const isPhysical = device => typeof device.physical === 'boolean' ? device.physical : device.state === 'ATTACHED' && !/^emulator-/.test(device.id) && !/^[A-F0-9-]{36}$/i.test(device.id);

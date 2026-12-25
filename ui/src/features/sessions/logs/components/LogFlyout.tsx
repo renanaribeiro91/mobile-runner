@@ -1,11 +1,10 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Copy, EyeOff, ListFilter, X } from 'lucide-react';
-import { CopyActions, textOf, type CopyAction } from './CopyActions';
-import { type Facet, type FacetKey } from '../model/log-model';
+import { CopyActions, textOf } from './CopyActions';
+import type { CopyAction } from '../model/copy-actions.types';
+import type { Facet, FacetKey } from '../model/log-model.types';
+import { WIDTH_KEY, MIN_WIDTH, DEFAULT_WIDTH } from '../model/log-flyout.constants.ts';
 
-const WIDTH_KEY = 'mr.logFlyoutWidth';
-const MIN_WIDTH = 300;
-const DEFAULT_WIDTH = 440;
 const widthKept = () => { try { return Number(localStorage.getItem(WIDTH_KEY)) || DEFAULT_WIDTH; } catch { return DEFAULT_WIDTH; } };
 
 const FacetContext = createContext<((facet: Facet) => void) | null>(null);

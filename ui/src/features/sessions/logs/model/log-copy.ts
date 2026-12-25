@@ -1,9 +1,11 @@
 import { Braces, Copy, FileDown, FileUp, Link, Terminal } from 'lucide-react';
 import { hostIsWindows } from '../../../../shared/model/platform-labels';
-import type { CopyAction } from '../components/CopyActions';
+import type { CopyAction } from './copy-actions.types';
 import { curlCommand, curlWindows, fetchCode } from './curl';
-import { plain, time, type LogEvent } from './log-model';
-import { requestAsText, requestCopyText, responseCopyText, type Detail } from '../components/RequestDetail';
+import { plain, time } from './log-model';
+import type { LogEvent } from './log-model.types';
+import { requestAsText, requestCopyText, responseCopyText } from '../components/RequestDetail';
+import type { Detail } from './request-detail.types';
 import { argsAsJson, detailAsText, textArgs } from '../components/ValueTree';
 
 function line(log: LogEvent) {

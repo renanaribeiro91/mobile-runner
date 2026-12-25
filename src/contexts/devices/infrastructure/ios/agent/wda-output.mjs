@@ -1,8 +1,10 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../../shared/process/execution/idle-deadline.constants.mjs';
 import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
 import { iosDeviceFailure } from '../../connection/device-failures.mjs';
+import { TAIL_LINES, SIGNING_LINE } from './wda-output.constants.mjs';
 
 /** The address the agent printed when it started listening (`ServerURLHere->http://<address>:<port><-ServerURLHere`). @param {string[]} lines */
 export function announcedAddress(lines) {
@@ -12,9 +14,6 @@ export function announcedAddress(lines) {
   }
   return '';
 }
-
-const TAIL_LINES = 40;
-const SIGNING_LINE = /requires a development team|No Account for Team|No signing certificate|No profiles for|provisioning profile|Failed Registering Bundle Identifier|code ?sign|Communication with Apple failed|no devices? registered|certificate/i;
 
 /** One `xcodebuild` or `xcrun` run: the process (own group, no shell) and the last lines it printed. */
 export function runLogged(/** @type {string} */ file, /** @type {string[]} */ args, /** @type {{ cwd?: string, env?: Record<string, string>, timeoutMs?: number, idleMs?: number, ceilingMs?: number, spawnImpl: typeof import('../../../../../shared/process/execution/child.mjs').spawn, registry?: import('./wda-agent.d.mts').ProcessRegistry, onLine?: (line: string) => void }} */ options) {

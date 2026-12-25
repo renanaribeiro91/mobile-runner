@@ -8,10 +8,10 @@ import { GUI_PATH_DIRS, managedBinDirs } from '../../src/contexts/toolchain/infr
 import { RunnerError } from '../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
 import { resolveEngineEntry } from '../../src/shared/process/engine/engine-entry.mjs';
-import { APP_PATH_FILE } from '../../src/shared/files/paths.mjs';
+import { APP_PATH_FILE } from '../../src/shared/files/paths.constants.mjs';
 import { ownedPath, privateDirectory } from '../../src/shared/files/owned-paths.mjs';
+import { STALE_STAGE_MS } from './agent-target.constants.mjs';
 
-const STALE_STAGE_MS = 60 * 60 * 1000;
 const launcherSource = entry => `const { main } = await import(${JSON.stringify(pathToFileURL(entry).href)});\nawait main(process.argv.slice(2));\n`;
 
 async function runtimeFolderOf(dataDir, entry) {
@@ -20,7 +20,6 @@ async function runtimeFolderOf(dataDir, entry) {
     return relative.startsWith('..') || path.isAbsolute(relative) ? null : relative.split(path.sep)[0];
   } catch { return null; }
 }
-
 
 /** Keeps the runtime this launcher serves and the one it served before (a running MCP may still load from it); removes the rest. */
 async function keepRuntimes(dataDir, current) {

@@ -1,6 +1,5 @@
 // @ts-check
-const NOT_REPORTED = 'O aparelho não informa a posição atual.';
-const NONE_YET = 'O aparelho ainda não tem uma posição conhecida.';
+import { NOT_REPORTED, NONE_YET } from './device-location.constants.mjs';
 
 /** The last position Android knows, from `dumpsys location`: the first `Location[provider lat,lon …]` it prints. @param {string} text @returns {{ latitude: number, longitude: number } | null} */
 export function lastKnownAndroid(text) {

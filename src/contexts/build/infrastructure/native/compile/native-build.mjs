@@ -15,8 +15,7 @@ import { runNativeStep } from './native-step-run.mjs';
 import { nativeSteps } from './native-steps.mjs';
 import { carryNativeProject } from '../local-files.mjs';
 import { curlStallGuard } from './pod-download.mjs';
-
-const CREDENTIAL_FILES = ['gradle.properties', 'local.properties', 'keystore.properties', 'key.properties'];
+import { CREDENTIAL_FILES } from './native-build.constants.mjs';
 
 /** Loaded when needed: the installer imports this module too. */
 const defaultInstallBeautifier = async options => (await import('../../../../toolchain/infrastructure/install/apple/install-xcbeautify.mjs')).installXcbeautify(options);

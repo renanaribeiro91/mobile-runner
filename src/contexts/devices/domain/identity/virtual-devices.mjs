@@ -1,4 +1,6 @@
 // @ts-check
+import { FAMILIES, CREATED_AVD, SIMULATOR_PREFIX, RELEASES, IMAGE_TAGS } from './virtual-devices.constants.mjs';
+
 /**
  * The virtual devices a person can create: the models and systems the Android and Apple tools offer, how the Runner names what it creates,
  * and how it tells its own devices from the person's. No IO: the tools' output comes in as text.
@@ -6,15 +8,11 @@
  * @typedef {{ id: string, name: string }} DeviceSystem
  */
 
-const FAMILIES = ['Pixel', 'Tablets', 'Dobráveis', 'Genéricos', 'iPhone', 'iPad', 'iPod'];
 const familyRank = (/** @type {string} */ family) => FAMILIES.indexOf(family);
 const natural = (/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b, 'en', { numeric: true });
 
-/** An Android virtual device made here is `mobile-runner-<model>-api<level>[-play][-<n>]`; `mobile-runner-<level>` is the one the installer makes and is not matched. */
-const CREATED_AVD = /^mobile-runner-[a-z0-9_]+-api[0-9_]+(?:-play)?(?:-\d+)?$/;
 export const isCreatedAvd = (/** @type {unknown} */ name) => typeof name === 'string' && CREATED_AVD.test(name);
 
-const SIMULATOR_PREFIX = 'Mobile Runner - ';
 export const isCreatedSimulator = (/** @type {unknown} */ name) => typeof name === 'string' && name.startsWith(SIMULATOR_PREFIX);
 
 /** @param {string} text */
@@ -42,9 +40,6 @@ export function parseAvdModels(text) {
     || (['Pixel', 'Tablets'].includes(a.family) ? generation(b.name) - generation(a.name) : 0)
     || natural(a.name, b.name));
 }
-
-const RELEASES = { 37: '17', 36: '16', 35: '15', 34: '14', 33: '13', 32: '12L', 31: '12', 30: '11', 29: '10', 28: '9', 27: '8.1', 26: '8.0', 25: '7.1', 24: '7.0', 23: '6.0', 22: '5.1', 21: '5.0' };
-const IMAGE_TAGS = { google_apis: 'Google APIs', google_apis_playstore: 'Google Play' };
 
 /**
  * The system images installed in an SDK, from the package ids sdkmanager uses (`system-images;android-35;google_apis;arm64-v8a`), for the host's processor only.

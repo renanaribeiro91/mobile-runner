@@ -2,11 +2,8 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors/err
 import { findRepository } from '../../projects/application/registration/catalog.mjs';
 import { listSessions } from './session.mjs';
 import { portOwner } from '../../../shared/process/ports/port-listeners.mjs';
-import { LIVE_STATES as LIVE } from '../../../shared/domain/sessions/session-states.mjs';
-
-/** A session that is ending takes seconds to close its server; a port nobody is seen on is let go at once or belongs to a program this account cannot see. */
-const CLOSING_MS = 8000;
-const UNSEEN_MS = 1000;
+import { LIVE_STATES as LIVE } from '../../../shared/domain/sessions/session-states.constants.mjs';
+import { CLOSING_MS, UNSEEN_MS, RUNNER_OWN } from './port-conflict.constants.mjs';
 
 /** What a busy fixed port says to the person: who holds it and the action that frees it; no action when the owner is unknown. `releaseMs`: how long it is worth waiting, because our own session is closing or nobody is seen listening there any more. */
 export async function fixedPortConflict(root, port, { ownerOf = portOwner, sessionsOf = listSessions } = {}) {
@@ -28,8 +25,6 @@ export async function stopPortOwner(port, pid, { ownerOf = portOwner, kill = pro
   try { kill(pid, 'SIGTERM'); } catch { throw new RunnerError('PROCESS_STOP_FAILED'); }
   return { port, pid };
 }
-
-const RUNNER_OWN = /^(adb|emulator|qemu|electron|mobile runner)/i;
 
 /** What the agent never frees by ending its owner: the Runner itself, the program that started it, and what it talks to devices through (the adb server and the emulators' ports). */
 export function protectedPortOwner(port, owner, { pids = [process.pid, process.ppid] } = {}) {

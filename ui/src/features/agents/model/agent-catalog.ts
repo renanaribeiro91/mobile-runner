@@ -1,4 +1,4 @@
-export type CatalogEntry = { title: string; text: string };
+import type { CatalogEntry } from './agent-catalog.types';
 
 /** Keyed by the plugin's folder name; a test keeps the keys equal to `copiloto/agents/*.md` and `copiloto/skills/*`. */
 export const copilotoAgents: Record<string, CatalogEntry> = {

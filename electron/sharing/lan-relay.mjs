@@ -1,9 +1,7 @@
 // @ts-check
 import net from 'node:net';
 import { hearPhones } from '../../src/contexts/devices/infrastructure/android/wireless/wireless-announcements.mjs';
-
-/** A loopback port that nobody claims is closed, and its device connection with it. */
-const UNCLAIMED_MS = 10000;
+import { UNCLAIMED_MS } from './lan-relay.constants.mjs';
 
 /**
  * Main's half of the core's LAN bridge (src/contexts/device-route/infrastructure/lan/lan-bridge.mjs): connects to a device on the local network as this app, which is

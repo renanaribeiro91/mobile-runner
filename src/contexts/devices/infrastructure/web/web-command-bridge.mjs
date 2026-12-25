@@ -1,14 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-
-/**
- * Request and answer between the core (utility process) and Electron main, which owns the session's browser window.
- * Only the core calls it; main answers `web.command` with `web.result`, after checking the method against its own closed list.
- * @param {{ postMessage: (message: object) => void }} port @param {{ timeoutMs?: number }} [options]
- */
-/** The codes main answers with that mean something to the caller; anything else is a failed command. */
-const PASSED_CODES = new Set(['WEB_COMMAND_DENIED', 'WEB_CONTROL_UNAVAILABLE', 'RECORDING_EMPTY', 'RECORDING_ALREADY_RUNNING', 'RECORDING_NOT_RUNNING', 'CAPTURE_UNSUPPORTED', 'DISK_SPACE_CRITICAL']);
+import { PASSED_CODES } from './web-command-bridge.constants.mjs';
 
 export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
   /** @type {Map<string, { resolve: (value: any) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }>} */

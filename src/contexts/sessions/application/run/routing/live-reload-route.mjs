@@ -1,6 +1,7 @@
 import { nativeBuildKey } from '../../../../build/infrastructure/artifacts/build-cache.mjs';
 import { shareEntryPath } from '../../../../device-route/domain/share.mjs';
-import { LIVE_RELOAD_ACCESS_MS, deviceAudience, routePort } from './device-routes.mjs';
+import { deviceAudience, routePort } from './device-routes.mjs';
+import { LIVE_RELOAD_ACCESS_MS } from './device-routes.constants.mjs';
 
 /** The route through which the installed app loads the project's server. */
 export function createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostProfile, moveBridges, openRoutes, routeExpired, shareProxy, startHostServer, watchDeviceReach }) {

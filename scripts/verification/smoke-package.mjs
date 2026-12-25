@@ -7,12 +7,12 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { SCREENS } from './smoke-package.constants.mjs';
 
 const exec = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '../..');
 const args = process.argv.slice(2);
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const SCREENS = ['Nova sessão', 'Sessões', 'Projetos', 'Agentes', 'Ajustes', 'Ajuda'];
 const work = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-package-')));
 const out = option('--out');
 let child;

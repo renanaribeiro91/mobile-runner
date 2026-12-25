@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { findRepository, listRepositories } from '../../../contexts/projects/application/registration/catalog.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../contexts/projects/application/contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../contexts/projects/application/contract/project-contract.constants.mjs';
 import { createProjectWatch } from '../../../contexts/source/infrastructure/git/project-watch.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 

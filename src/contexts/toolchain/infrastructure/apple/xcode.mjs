@@ -40,8 +40,3 @@ async function adoptXcode({ env, exec, binary, names }) {
 /** The environment every call to Xcode's tools gets, the probe and the simulator-runtime install alike: the process's own, DEVELOPER_DIR included. */
 export const xcodeEnv = (env = process.env, lang = 'C') => ({ ...env, LANG: lang });
 
-export const XCODE_PROBLEMS = Object.freeze({
-  MISSING: 'XCODE_REQUIRED',
-  NOT_SELECTED: 'XCODE_NOT_SELECTED',
-  LICENSE: 'XCODE_LICENSE_REQUIRED',
-});

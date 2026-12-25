@@ -1,7 +1,4 @@
 // @ts-check
-/** The name under which the page of a browser session hands its steps to the Runner (Runtime.addBinding). */
-export const STEP_BINDING = '__runnerStep';
-
 /**
  * What the person did in the page, named the way the screen names it: a tap by its button, a field by its label, and what the tap changed (a new title, a warning).
  * What is typed never leaves the page. It listens and nothing else: the app's own handling is untouched, and with no tap it costs nothing.

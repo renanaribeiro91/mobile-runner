@@ -1,10 +1,11 @@
 // @ts-check
-import { EXAMPLES, hear, route } from '../../../contexts/sessions/domain/intents.mjs';
+import { hear, route } from '../../../contexts/sessions/domain/intents.mjs';
+import { EXAMPLES } from '../../../contexts/sessions/domain/intents.constants.mjs';
 import { words } from '../../../shared/domain/values/resolution.mjs';
+import { MEMORY_MS } from './ask-runner.constants.mjs';
 
 /** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */
 
-const MEMORY_MS = 10 * 60 * 1000;
 const text = (/** @type {string} */ value) => ({ content: [{ type: 'text', text: value }] });
 const listing = (/** @type {string[]} */ items) => items.map(item => `- ${item}`).join('\n');
 

@@ -1,11 +1,7 @@
 // @ts-check
 import { access, appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-
-const FPS = 10;
-const DRAIN_MS = 2000;
-const MAX_WIDTH = 1280;
-const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+import { FPS, DRAIN_MS, MAX_WIDTH, SESSION_ID } from './web-recorder.constants.mjs';
 
 // Runs in a hidden window of our own: draws each frame on a canvas and records it with the browser's MediaRecorder, the same encoder the device screen uses.
 const SETUP = `(() => {

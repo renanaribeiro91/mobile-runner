@@ -1,4 +1,5 @@
-import { InstallTool, targetFor, type Installer } from '../../../requirements/components/install-tool';
+import { InstallTool, targetFor } from '../../../requirements/components/install-tool';
+import type { Installer } from '../../../requirements/model/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/PhoneSetup';
 import { deviceLabel, deviceNote, deviceUsable } from '../../install/components/install-file';
 import { Segmented } from '../../components/Segmented';

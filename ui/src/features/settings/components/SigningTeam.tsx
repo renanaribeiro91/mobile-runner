@@ -3,8 +3,8 @@ import { PenLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Disclosure } from '../../../shared/components/disclosure';
 import { explain } from '../../../shared/runner/runner-error';
+import type { Team } from '../model/signing-team.types';
 
-type Team = { id: string; name?: string };
 const labelOf = (team: Team) => team.name ? `${team.name} (${team.id})` : team.id;
 const isTeam = (item: unknown): item is Team => !!item && typeof (item as Team).id === 'string' && ((item as Team).name === undefined || typeof (item as Team).name === 'string');
 

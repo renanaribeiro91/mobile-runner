@@ -1,15 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { onDevice } from './adb-address.mjs';
+import { CLEAR_MARGIN, CLEAR_BATCH, DRAG_HOLD_MS, DRAG_STEPS, printable } from './adb-input.constants.mjs';
 
 const androidKeys = { back: 'KEYCODE_BACK', home: 'KEYCODE_HOME', apps: 'KEYCODE_APP_SWITCH', enter: 'KEYCODE_ENTER', delete: 'KEYCODE_DEL', tab: 'KEYCODE_TAB', escape: 'KEYCODE_ESCAPE' };
-const CLEAR_MARGIN = 4;
-const CLEAR_BATCH = 500;
-const DRAG_HOLD_MS = 150;
-const DRAG_STEPS = 8;
-const printable = /^[\x20-\x7E]+$/;
 const inputFailed = output => /(^|\n)\s*(Error|Usage:|Unknown command)/i.test(output);
 
 /** adb `input text` treats spaces and shell metacharacters specially; escape them for the device shell. */

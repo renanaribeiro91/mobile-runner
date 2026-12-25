@@ -1,0 +1,2 @@
+export const ENDING = ['STOPPING', 'STOPPED', 'FAILED', 'STOP_FAILED'];
+export const ANSWERING = ['REMOTE_HTTP_READY', 'HTTP_READY'];

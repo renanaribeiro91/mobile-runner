@@ -11,7 +11,8 @@ import { removeSessions } from '../../../../src/contexts/housekeeping/applicatio
 import { probeProcesses, processesGone } from '../../../../src/contexts/sessions/infrastructure/session-processes.mjs';
 import { processIdentity } from '../../../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../../../src/shared/process/termination/kill-tree.mjs';
-import { LIVE_STATES, TERMINAL_STATES, hasEnded, holdsCleaning, isUncertain } from '../../../../src/shared/domain/sessions/session-states.mjs';
+import { hasEnded, holdsCleaning, isUncertain } from '../../../../src/shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES, TERMINAL_STATES } from '../../../../src/shared/domain/sessions/session-states.constants.mjs';
 
 const owner = { pid: 4000, startedAt: 'a', guardianPid: 4001, guardianStartedAt: 'b' };
 const errno = code => Object.assign(new Error(code), { code });

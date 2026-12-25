@@ -1,9 +1,8 @@
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
+import { ID, TEXT_TYPE, FORMAT_LIMIT } from './request-store.constants.mjs';
 
-const ID = /^[0-9a-z]{9}-[0-9a-z]{1,4}$/;
-const TEXT_TYPE = /^text\/|json|xml|javascript|ecmascript|x-www-form-urlencoded|svg|graphql|yaml|csv/i;
 const bodyFile = (id, part) => `requests/${id}.${part}.body`;
 
 /** How a body is shown: JSON formatted, other text as is, anything else by type and size only. */
@@ -29,9 +28,6 @@ export async function saveRequest(sessionRoot, id, record, { requestBody, respon
   }));
   await writeFile(await ownedPath(sessionRoot, `requests/${id}.json`), JSON.stringify({ ...record, requestSize: sizes.request, responseSize: sizes.response }), { mode: 0o600 });
 }
-
-/** Above this a JSON body is shown as it arrived: parsing and re-indenting it would hold the core. */
-export const FORMAT_LIMIT = 2 * 1024 * 1024;
 
 function shown(buffer, kind) {
   const text = buffer.toString('utf8');

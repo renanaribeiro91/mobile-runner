@@ -4,9 +4,9 @@ import { mkdtemp, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { androidTool } from '../../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
+import { PUBLIC_REPO } from './env.constants.mjs';
 
 const exec = promisify(execFile);
-export const PUBLIC_REPO = 'https://github.com/ionic-team/photo-gallery-capacitor-ng.git';
 
 export class Skip extends Error {}
 export const skip = reason => { throw new Skip(reason); };

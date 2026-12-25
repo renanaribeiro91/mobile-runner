@@ -1,5 +1,5 @@
 import { invoke, onRunner } from '../runner/runner';
-type Watched = 'android' | 'ios';
+import type { Watched } from './device-watch.types';
 const callbacks = new Map<() => void, string>();
 let stopListening: (() => void) | undefined;
 

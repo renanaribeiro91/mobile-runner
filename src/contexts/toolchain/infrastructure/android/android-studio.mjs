@@ -1,8 +1,7 @@
 import { access } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-
-const APP = 'Android Studio.app';
+import { APP } from './android-studio.constants.mjs';
 
 /** Where Android Studio is put on each system by its own installer, the package managers and the Runner; the first is where the Runner puts it. */
 export function androidStudioPlaces({ platform = process.platform, env = process.env, home = os.homedir() } = {}) {

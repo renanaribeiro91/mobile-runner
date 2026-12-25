@@ -5,11 +5,8 @@ import { RunnerError, requireCondition } from '../../../../shared/domain/errors/
 import { createBranchGuard } from '../git/branch-guard.mjs';
 import { createLiveCopy } from './live-copy.mjs';
 import { excludedFrom, projectPath } from './live-sync-rules.mjs';
+import { WATCH_ATTACH_MS, MAX_QUEUED, SOURCE_MOVED } from './live-sync.constants.mjs';
 
-const WATCH_ATTACH_MS = 120;
-const MAX_QUEUED = 10000;
-/** Git worked in the folder while a file was being read: never leaves this module, the file is simply read again. */
-const SOURCE_MOVED = new Error('source moved');
 const codeOf = value => typeof value === 'string' && /^[A-Z_]{3,64}$/.test(value) ? value : 'LIVE_SYNC_FAILED';
 
 /** Edits in the person's folder reach the session's copy, for as long as the folder stays on the branch the session began with. */

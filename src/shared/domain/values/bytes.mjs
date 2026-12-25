@@ -1,5 +1,6 @@
 // @ts-check
-const UNITS = ['B', 'KB', 'MB', 'GB'];
+import { UNITS } from './bytes.constants.mjs';
+
 const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
 /** A size as people read it: "812 B", "3,4 KB", "42 MB", "9,8 GB". @param {number} value */

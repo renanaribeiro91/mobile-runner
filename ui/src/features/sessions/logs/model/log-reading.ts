@@ -1,15 +1,8 @@
 import { invoke } from '../../../../shared/runner/runner';
-import { channels, severities, type LogEvent } from './log-model';
+import { channels, severities } from './log-model';
+import type { LogEvent } from './log-model.types';
+import { QUICK_READ, READING_LIMIT, FOLLOW_LIMIT, TRIM_BLOCK, READ_LIMIT } from './log-reading.constants.ts';
 
-/** How many of the newest lines the first read asks for: what fits on screen, so the list appears before the whole window is read. */
-const QUICK_READ = 100;
-// While the person reads above the newest line nothing leaves the top under their eyes: the list keeps growing up to this, then trims when they follow again.
-const READING_LIMIT = 10000;
-// Following the newest line, the oldest leave in blocks, not one by one: the list changes shape rarely, out of sight at the top.
-const FOLLOW_LIMIT = 5000;
-const TRIM_BLOCK = 500;
-/** The most one read brings; the list draws only what is in sight, so its cost does not grow with it. */
-export const READ_LIMIT = 1000;
 export const trimmed = (logs: LogEvent[]) => logs.length > FOLLOW_LIMIT + TRIM_BLOCK ? logs.slice(-FOLLOW_LIMIT) : logs;
 export const keepNewest = (logs: LogEvent[], reading: boolean) => reading ? logs.slice(-READING_LIMIT) : trimmed(logs);
 

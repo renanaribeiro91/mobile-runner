@@ -1,8 +1,6 @@
 import { FolderGit2 } from 'lucide-react';
 import { kindLabels } from '../../../../../src/contexts/projects/domain/version-label.mjs';
-import type { Installer } from '../../requirements/components/install-tool';
 import { LongText } from '../../../shared/components/long-text';
-import type { RequirementsFocus } from '../../requirements/components/prerequisites';
 import { AddProject } from '../../projects/components/AddProject';
 import { SessionFacts } from '../../sessions/workspace/components/SessionFacts';
 import { Skeleton } from '../../../shared/components/skeleton';
@@ -16,7 +14,8 @@ import { ProjectChoice } from './ProjectChoice';
 import { Segmented } from './Segmented';
 import { intentOf, isNative } from '../model/session-choice';
 import type { Origin } from '../model/session-choice.types';
-import { StartButton, type StartState } from './StartButton';
+import { StartButton } from './StartButton';
+import type { StartState } from '../model/start-button.types';
 import { startSentence } from '../model/start-sentence';
 import { useMatchingInstall, useMatchingSession } from '../hooks/use-in-progress';
 import { useLinkedProjects } from '../hooks/use-linked-projects';
@@ -27,11 +26,7 @@ import { useSessionStart } from '../hooks/use-session-start';
 import { useTargetDevices } from '../devices/hooks/use-target-devices';
 import { VersionFields } from './VersionFields';
 import '../styles/new-session.css';
-
-type Props = {
-  installer?: Installer; active?: boolean; choose?: { id: string; request: number }; onStarted?: () => void; onOpen?: (id: string) => void;
-  onPrerequisites?: (version?: string) => void; onRequirements?: (focus: RequirementsFocus) => void; onOpenGuide?: (file: string) => void;
-};
+import type { Props } from '../model/new-session.types';
 
 export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequisites, onRequirements, onOpenGuide, installer }: Props = {}) {
   const choice = useSessionChoice();

@@ -1,9 +1,6 @@
-import { CLEANUP_ITEMS, type CleanupItem } from '../../../../../src/shared/domain/values/disk-groups.mjs';
-import { hostIsMac } from '../../../shared/model/platform-labels';
+import { type CleanupItem } from '../../../../../src/shared/domain/values/disk-groups.constants.mjs';
 import type { Entry, Holder, Measure } from './free-space.types';
-
-export const ITEMS = CLEANUP_ITEMS.filter(item => item.id !== 'iphone' || hostIsMac);
-export const GROUP_IDS = ITEMS.flatMap(item => item.groups);
+import { ITEMS } from './usage.constants.ts';
 
 export const reasonOf = (code: string) => ['EPERM', 'EACCES'].includes(code) ? 'o sistema negou a permissão' : ['EBUSY', 'ENOTEMPTY'].includes(code) ? 'a pasta está em uso' : 'o sistema recusou';
 export const nameOf = (group: string) => ITEMS.find(item => item.groups.includes(group))?.name ?? group;

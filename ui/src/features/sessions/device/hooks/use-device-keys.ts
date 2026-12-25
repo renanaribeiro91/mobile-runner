@@ -1,13 +1,6 @@
-import { useRef, type KeyboardEvent, type RefObject, type WheelEvent } from 'react';
-import type { Input, Point } from '../model/device-input';
-
-/** Letters typed closer than this go together: one call per word instead of one per key keeps typing responsive. */
-const TYPING_MS = 150;
-/** A wheel turns into swipes, one at most in this long, over this share of the screen. */
-const WHEEL_MS = 250;
-const WHEEL_SHARE = 0.3;
-
-type Options = { interactive: boolean; ios: boolean; size: RefObject<{ height: number } | null>; toDevice: (event: { clientX: number; clientY: number }) => Point | null; send: (input: Input) => void; onTyping: () => void };
+import { useRef, type KeyboardEvent, type WheelEvent } from 'react';
+import { TYPING_MS, WHEEL_MS, WHEEL_SHARE } from '../model/use-device-keys.constants.ts';
+import type { Options } from '../model/use-device-keys.types';
 
 /** The computer's keyboard and wheel, on the device. */
 export function useDeviceKeys({ interactive, ios, size: meta, toDevice, send, onTyping }: Options) {

@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react';
 import { useRunner } from '../../../../shared/runner/runner';
 import { messageFor } from '../../../../shared/runner/runner-error';
 import { AppNotices } from './AppNotices';
-import { DeviceScreen, type DeviceControls } from '../../device/components/DeviceScreen';
+import { DeviceScreen } from '../../device/components/DeviceScreen';
+import type { DeviceControls } from '../../device/model/device-screen.types';
 import { LiveBadge } from './LiveBadge';
 import { NavigationBar } from '../../device/components/NavigationBar';
 import { ObserveTabs } from './ObserveTabs';
 import { SessionActionsBar } from './SessionActionsBar';
-import { SessionFacts, spoken, type RowView } from './SessionFacts';
+import { SessionFacts, spoken } from './SessionFacts';
 import { SessionLogs } from '../../logs/components/SessionLogs';
 import { SessionNotice } from './SessionNotice';
 import { SessionProgress } from './SessionProgress';
-import { SessionRelations, type Relations } from '../../links/components/SessionRelations';
-import type { Session } from '../../shared/model/session.types';
+import { SessionRelations } from '../../links/components/SessionRelations';
 import type { Observe } from '../model/session-observe.constants';
 import { appDependence, sessionDetails, sessionStatus, when } from '../../shared/model/session-text';
 import { ShareDetails } from '../../links/components/ShareSession';
@@ -21,9 +21,7 @@ import { TicketNotice } from './TicketNotice';
 import { useTicket } from '../hooks/use-ticket';
 import { terminalStates } from '../../shared/model/status';
 import { isRunning } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
-
-type WorkspaceProps = { row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; session: Session; label: string; stage: string; active: boolean; errorsRequest: boolean; onErrorsShown: () => void;
-  stopping: boolean; rerunning: boolean; revealing: boolean; relations: Relations; onAskStop: (extra: { recording: boolean }) => void; onRetryStop: () => void; onRerun: () => void; onReveal: () => void; showErrors: () => void };
+import type { WorkspaceProps } from '../model/session-workspace.types';
 
 /** The tab the person was on stays when another session opens. */
 let lastObserve: Observe = 'logs';

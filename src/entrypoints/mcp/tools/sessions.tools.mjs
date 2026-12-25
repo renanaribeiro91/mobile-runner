@@ -5,10 +5,12 @@ import { filterPayload, logFilters } from '../presentation/log-text.mjs';
 import { buildIntent, intent } from '../request/run-intent.mjs';
 import { linkSource } from '../run/link-source.mjs';
 import { runSession } from '../run/run-session.mjs';
-import { LIVE_THEN_ENDED, codeLines, sessionView, summaryText } from '../presentation/session-view.mjs';
+import { codeLines, sessionView, summaryText } from '../presentation/session-view.mjs';
+import { LIVE_THEN_ENDED } from '../presentation/session-view.constants.mjs';
 import { isEnded, isLive } from '../request/sessions.mjs';
 import { ToolError } from '../server/tool-error.mjs';
-import { CONFIRM, compact, hints, string, text } from '../server/tool-kit.mjs';
+import { compact, hints, string, text } from '../server/tool-kit.mjs';
+import { CONFIRM } from '../server/tool-kit.constants.mjs';
 
 /** The sessions: run, followed, linked and stopped. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const sessionsTools = [

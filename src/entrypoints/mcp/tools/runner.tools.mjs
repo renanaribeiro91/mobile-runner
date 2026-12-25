@@ -1,9 +1,9 @@
 // @ts-check
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { ToolError } from '../server/tool-error.mjs';
-import { CONFIRM, compact, hints, sleep, string, text } from '../server/tool-kit.mjs';
-
-const UPDATE_POLL_MS = 2000;
+import { compact, hints, sleep, string, text } from '../server/tool-kit.mjs';
+import { CONFIRM } from '../server/tool-kit.constants.mjs';
+import { UPDATE_POLL_MS } from './runner.tools.constants.mjs';
 
 /** The Runner itself. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const runnerTools = [

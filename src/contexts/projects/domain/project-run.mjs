@@ -1,3 +1,5 @@
+import { PLATFORM_NAMES, PLATFORMS } from './project-run.constants.mjs';
+
 /**
  * The one rule that turns the project's contract into what runs: project + version contract + environment
  * + variant + platform → the package.json scripts in order, and the options of that platform. Pure: callers
@@ -11,7 +13,6 @@ export function projectCell(document, { environment, variant, platform }) {
   return environments?.[environment]?.[platform];
 }
 
-const PLATFORM_NAMES = { web: 'Navegador', android: 'Android', ios: 'iPhone' };
 const reasonFor = ({ environment, variant, platform }) =>
   `O arquivo do projeto não configura ${PLATFORM_NAMES[platform] ?? platform} para o ambiente "${environment}"${variant ? ` na variante "${variant}"` : ''}.`;
 
@@ -43,7 +44,6 @@ export function resolveProjectRun(document, selection, { scripts } = {}) {
   };
 }
 
-const PLATFORMS = ['web', 'android', 'ios'];
 const entriesOf = document => (document?.variants ? Object.values(document.variants).map(variant => variant.environments) : [document?.environments])
   .flatMap(table => Object.values(table ?? {}));
 

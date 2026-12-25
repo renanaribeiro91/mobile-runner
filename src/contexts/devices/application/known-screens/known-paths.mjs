@@ -3,9 +3,7 @@ import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { plainText } from '../../../../shared/text/plain-text.mjs';
 import { pathFrom, pathNamed, placeName, stepFrom, withPath } from '../../domain/known-screens/known-screens.mjs';
 import { runFlow } from '../session/device-flow.mjs';
-
-/** Why a step of a path that used to work stops: the app is not as it was. A lost cable or a control turned off says nothing about the path. */
-const APP_CHANGED = new Set(['NOT_FOUND', 'AMBIGUOUS', 'EXPECT_NOT_MET', 'TIMEOUT']);
+import { APP_CHANGED } from './known-paths.constants.mjs';
 
 /**
  * Repeats and keeps the paths of a project. A path is repeated from where the screen is now, each step is checked as in any set of steps, and one that stops working is marked, so it is learned again instead of trusted.

@@ -3,6 +3,7 @@ import https from 'node:https';
 import tls from 'node:tls';
 import { readFile } from 'node:fs/promises';
 import { RunnerError, requireCondition } from '../../domain/errors/errors.mjs';
+import { CONNECT_TIMEOUT_MS } from './http-download.constants.mjs';
 
 function bypassProxy(url, noProxy = '') {
   return noProxy.split(',').some(raw => {
@@ -25,9 +26,6 @@ export async function readText(response, limit) {
   for await (const chunk of response) { count += chunk.length; requireCondition(count <= limit, 'TOOLCHAIN_INSTALL_FAILED'); text += chunk.toString('utf8'); }
   return text;
 }
-
-/** The proxy tunnel and the TLS handshake each get this long to answer; once data flows only the stream's idle timeout applies. */
-const CONNECT_TIMEOUT_MS = 30000;
 
 // Requests honor proxy and additional CA explicitly, including on Node 22.
 export async function openDownload(urlString, { env = process.env, corporateCaFile, signal, allowLoopbackHttp = false, rangeStart, redirects = 0, connectTimeoutMs = CONNECT_TIMEOUT_MS } = {}) {

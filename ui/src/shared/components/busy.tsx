@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { failure } from '../model/busy.constants.ts';
 
 /** One action at a time: while it runs the button is disabled (no double click) and shows a spinner with a verb. */
 export function useBusy() {
@@ -17,7 +18,6 @@ export function BusyText({ busy, idle, working }: { busy: boolean; idle: string;
   return busy ? <><LoaderCircle size={16} className="spin" aria-hidden="true" />{working}</> : idle;
 }
 
-const failure = /^(Não foi possível|Nenhum|Comando inválido|Perfil inválido)/;
 /** A success message is a quiet confirmation: it clears itself after 2,5 s. Failures and warnings stay until the next action. */
 export function useFlash(message: string, setMessage: (value: string) => void) {
   useEffect(() => {

@@ -1,10 +1,9 @@
 // @ts-check
 import { openDeviceStream, openNetworkPort } from '../../connection/device-network.mjs';
 import { openDevicePort } from './ios-device-socket.mjs';
+import { REREAD_MS } from './iphone-path.constants.mjs';
 
 /** @typedef {{ udid: string, hostname?: string, tunnel?: string, reachable: boolean }} Reach */
-
-const REREAD_MS = 1000;
 
 /**
  * How this Mac reaches a port of one physical iPhone: the cable, else the CoreDevice tunnel (it works with or without a VPN and without the Local Network permission), else the Wi-Fi.

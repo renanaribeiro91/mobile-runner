@@ -2,9 +2,11 @@
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { optionList } from '../../../shared/domain/values/resolution.mjs';
 import { agentMessages } from './agent-messages.constants.mjs';
-import { FORM_CODES, formQuestion } from '../request/form-question.mjs';
+import { formQuestion } from '../request/form-question.mjs';
+import { FORM_CODES } from '../request/form-question.constants.mjs';
 import { prepare } from '../request/prepare.mjs';
 import { text } from './tool-kit.mjs';
+import { PICK_TEXT } from './call-tool.constants.mjs';
 
 /** @param {unknown} error */
 export function toolFailure(error) {
@@ -19,8 +21,6 @@ export function toolFailure(error) {
   const cause = typeof /** @type {any} */ (error)?.cause === 'string' ? /** @type {any} */ (error).cause : '';
   return { isError: true, content: [{ type: 'text', text: `${known}: ${message}${reason ? ` Motivo: ${reason}` : ''}${cause ? ` Causa: ${cause}` : ''}` }] };
 }
-/** What the agent reads when one choice is missing: a short title and a plain question. @type {Record<string, string>} */
-const PICK_TEXT = { project: 'Qual projeto?', environment: 'Em qual ambiente?', platform: 'Em qual plataforma?', device: 'Em qual aparelho?', variant: 'Qual variante do app?', ref: 'Qual branch ou tag?', session: 'Qual sessão?' };
 /** @typedef {import('../tools/tool.d.mts').ToolDefinition} ToolDefinition @typedef {import('../tools/tool.d.mts').Call} Call @typedef {import('../tools/tool.d.mts').Connection} Connection */
 
 /** The question as plain text: one line, the real options numbered with the exact value to send back, and what the agent does next. @param {{ field: string, options: { id: string, name?: string, folder?: string }[] }} ask @param {string} question */

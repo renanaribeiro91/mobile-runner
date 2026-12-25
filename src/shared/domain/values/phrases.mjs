@@ -1,4 +1,6 @@
 // @ts-check
+import { PLACES, PERMISSIONS, ENVIRONMENT_EXAMPLES, SOURCES_EXAMPLES } from './phrases.constants.mjs';
+
 /**
  * The person's own words, in Portuguese or English, as the tools' arguments: "deixa sem internet", "o que tem no banco", "o que deu erro". Each reader returns what it
  * understood, or the real options when the words fit nothing or several things; it never fails mute.
@@ -8,13 +10,6 @@
 export const words = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9:/.,+\-@_ ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const has = (/** @type {string} */ said, /** @type {RegExp} */ pattern) => pattern.test(said);
 /** @typedef {{ kind: string, op: string, params?: Record<string, any> }} Step */
-
-const PLACES = [[/sao paulo|\bsp\b/, -23.5505, -46.6333, 'São Paulo'], [/nova york|new york|\bnyc\b/, 40.7128, -74.006, 'Nova York'], [/lisboa|lisbon/, 38.7223, -9.1393, 'Lisboa']];
-const PERMISSIONS = [[/camera|camara/, 'camera'], [/microfone|microphone|\bmic\b/, 'microphone'], [/localizacao|location/, 'location'], [/contatos|contacts/, 'contacts'], [/fotos|photos|galeria/, 'photos'], [/calendario|calendar/, 'calendar']];
-
-/** The options a person can ask for on the device, for an answer that cannot pick one. */
-export const ENVIRONMENT_EXAMPLES = ['deixa sem internet', 'internet lenta', 'volta a rede', 'fonte grande', 'fonte normal', 'gira a tela', 'deixa em pé',
-  'mande uma notificação', 'biometria reconhecida', 'abre o link https://…', 'estou em São Paulo', 'tira a localização', 'dá permissão de câmera', 'reinicia o app', 'limpa os dados do app'];
 
 /**
  * What to do on the device for a request in plain words; several things in one request run in order.
@@ -116,4 +111,3 @@ export function interpretSources(text) {
   if (has(said, /scripts|arquivos js|que arquivos|quais arquivos|list.*(files|scripts)/)) return { request: { action: 'scripts' } };
   return { options: SOURCES_EXAMPLES };
 }
-const SOURCES_EXAMPLES = ['lista os scripts', 'mostra o código do app.js', 'põe um breakpoint na linha 40 do app.js', 'tira o breakpoint do app.js', 'pausa', 'continua', 'próximo passo', 'roda isso no app: document.title'];

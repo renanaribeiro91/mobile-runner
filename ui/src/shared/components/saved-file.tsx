@@ -2,10 +2,8 @@ import { invoke } from '../runner/runner';
 import { useEffect, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { iconSize } from './icons';
-
-export type Saved = { name: string; folder: string; file: string; steps?: string };
-/** Each piece goes to the core under its 16 MiB cap. */
-const PIECE = 8 * 1024 * 1024;
+import { PIECE } from '../model/saved-file.constants.ts';
+import type { Saved } from '../model/saved-file.types';
 
 /** Saves bytes in the Runner's folder through the core (recording.append, then recording.save) and says where they went. */
 export async function saveFile(sessionId: string | undefined, extension: 'png' | 'md', name: string, bytes: Uint8Array): Promise<Saved> {

@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { invoke, useRunner } from '../../../shared/runner/runner';
 import { errorOf, explain, messageFor } from '../../../shared/runner/runner-error';
 import type { UpdateStatus, UpdateStep } from '../model/update.types';
-
-type UpdateCheck = { current: string; latest: string; notes: string; available: boolean };
-const DAY = 24 * 60 * 60 * 1000;
+import { DAY } from '../model/use-update.constants.ts';
+import type { UpdateCheck } from '../model/use-update.types';
 
 /** The version of the Runner: whether there is a newer one, and preparing and applying it. */
 export function useUpdate() {

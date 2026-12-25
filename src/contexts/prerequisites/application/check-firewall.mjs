@@ -2,6 +2,7 @@
 import { exec } from '../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
 import { macFix, macFixes } from '../domain/prerequisite-fixes.mjs';
+import { RULE_OFF } from './check-firewall.constants.mjs';
 
 export function firewallItem({ state, blockAll = '', apps = '', execPath }) {
   const item = (status, message) => ({ id: 'firewall', status, message, fix: macFix('firewall') });
@@ -24,9 +25,6 @@ export async function macFirewall() {
 }
 
 const firewallFix = { darwin: macFixes.firewall, win32: 'Na primeira vez que um aparelho abrir o app pelo Runner, o Windows pode perguntar se o Mobile Runner pode receber conexões: clique em Permitir. Se já negou, libere em Segurança do Windows > Firewall e proteção de rede > Permitir um aplicativo pelo firewall.', linux: 'Libere a porta do app para a rede local no firewall (por exemplo, ufw allow from 192.168.0.0/16 ou uma zona do firewalld).' };
-
-/** A rule switched off in Windows, in English or Portuguese (netsh may garble the accent). */
-const RULE_OFF = /^\s*(?:Enabled|Habilitad[oa]|Ativad[oa])\s*:\s*(?:No|N\S{1,2}o)\s*$/im;
 
 /** Windows: a rule that allows the Runner is read from netsh; output is translated by Windows, so only the program path and the verbs Allow/Block in either language are matched. */
 export function windowsFirewallItem({ state, rules = '', execPath }) {

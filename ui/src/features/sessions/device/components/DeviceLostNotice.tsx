@@ -6,8 +6,7 @@ import { iconSize } from '../../../../shared/components/icons';
 import { explain, messageFor } from '../../../../shared/runner/runner-error';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
 import { DeviceTooltip } from './DeviceTooltip';
-
-export const REVIVE_TIP = 'Liga o aparelho de novo, sem janela própria: a imagem volta aqui. Leva alguns segundos; o app abre outra vez e a sessão, os logs e o Live Reload continuam.';
+import { REVIVE_TIP } from '../model/device-lost-notice.constants.ts';
 
 /** The one message while the session's device is gone: a virtual device (emulator or Simulator) offers to be turned on again; a physical one says to reconnect it. */
 export function DeviceLostNotice({ sessionId, virtual }: { sessionId: string; virtual: boolean }) {

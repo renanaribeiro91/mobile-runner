@@ -3,15 +3,12 @@ import { LoaderCircle } from 'lucide-react';
 import { ConfirmDialog } from '../../../shared/components/confirm';
 import { INSTALLABLE_TOOLS } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
 import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
-
-export type ToolInstall = { status: string; step?: string; percent?: number; receivedBytes?: number; totalBytes?: number; message?: string; stage?: string };
-export type InstallTarget = { id: string; label: string; payload: object; needsLicense?: boolean; before?: InstallTarget };
-export type Installer = { blocked?: boolean; state(target: InstallTarget): ToolInstall | undefined; start(target: InstallTarget): void; cancel(target: InstallTarget): void; startAll(targets: InstallTarget[]): void; queue: { done: number; total: number } | null };
+import { licenseUrl } from '../model/install-tool.constants.ts';
+import type { ToolInstall, InstallTarget, Installer } from '../model/install-tool.types';
 
 const steps: Record<string, string> = { download: 'Baixando…', verify: 'Verificando…', extract: 'Instalando…', licenses: 'Aplicando os termos…', packages: 'Instalando…', install: 'Instalando…', emulator: 'Instalando o emulador…', 'system-image': 'Baixando a imagem do sistema…', avd: 'Criando o aparelho virtual…', 'system-installer': 'Instalador do sistema aberto…', done: 'Finalizando…' };
 const progressOf = (state?: ToolInstall) => state?.receivedBytes && state.totalBytes && state.percent !== undefined ? ` ${bytesText(state.receivedBytes)} de ${bytesText(state.totalBytes)} (${state.percent}%)`
   : state?.percent !== undefined ? ` ${state.percent}%` : state?.receivedBytes ? ` ${bytesText(state.receivedBytes)}` : '';
-const licenseUrl = 'https://developer.android.com/studio/terms';
 
 /** Which install to offer comes from the catalog (`installId`, decided by the core for this system); the button is shaped by the one list of installable tools. */
 export function targetFor(installId?: string | null, version?: string, jdkMissing = false): InstallTarget | null {

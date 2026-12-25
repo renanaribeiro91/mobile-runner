@@ -1,8 +1,7 @@
 // @ts-check
 import { setTimeout as delay } from 'node:timers/promises';
 import { portFree } from './ports.mjs';
-
-const LOOK_MS = 200;
+import { LOOK_MS } from './port-wait.constants.mjs';
 
 /** Waits for a port that is being let go; true as soon as it is free. @param {number} port @param {{ probe?: typeof portFree, waitMs: number, signal?: AbortSignal }} deps */
 export async function portReleased(port, { probe = portFree, waitMs, signal }) {

@@ -4,14 +4,13 @@ import { EFFECT_FILE, MAX_CALLS, MAX_DEPTH, MAX_FILES, ROUTE_LINE } from '../dom
 import { addressOf, baseClass, handlersNear, httpCalls, listenersOf, methodAt, methodRoute, namesToFind, piecesFor, routeTarget, usedNames, writtenText } from '../domain/code-path.mjs';
 import { readTerm } from '../domain/code-search.mjs';
 import { grepCode, hasCode, readCode } from '../infrastructure/git/code-grep.mjs';
+import { SCRIPT, TEMPLATE } from './follow-code.constants.mjs';
 
 /** @typedef {import('./find-code.mjs').Place} Place */
 /** @typedef {{ kind: 'tela' | 'código' | 'chamada' | 'servidor', project: string, file: string, line: number, name?: string }} Step */
 /** @typedef {{ place: Place, file: string, only?: string[], action?: string, trail: Step[], line?: number }} Visit */
 /** @typedef {{ verb?: string, address?: string, written: string, steps: Step[] }} Call */
 
-const SCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
-const TEMPLATE = /\.html?$/;
 const lineOf = (/** @type {string} */ source, /** @type {number} */ at) => source.slice(0, at).split('\n').length;
 
 /** The files where these names are written, in one reading of each project; the project already being read wins. @param {Place[]} places @param {string[]} names */

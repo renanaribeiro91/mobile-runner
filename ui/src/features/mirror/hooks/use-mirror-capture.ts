@@ -5,13 +5,8 @@ import { saveFile, useSaved } from '../../../shared/components/saved-file';
 import { waitFor } from '../../../shared/model/wait-for';
 import { useWindowTask } from '../../../shared/model/window-tasks';
 import { phonesImage, phonesStream } from '../model/compose';
-import type { usePhones } from './use-phones';
-import type { Stage } from './use-stage';
-
-const LIVE_WAIT_MS = 30000;
-const SHOW_WAIT_MS = 6000;
-
-type Options = { stage: Stage; read: ReturnType<typeof usePhones>['read']; setNotice: (text: string) => void };
+import { LIVE_WAIT_MS, SHOW_WAIT_MS } from '../model/use-mirror-capture.constants.ts';
+import type { Options } from '../model/use-mirror-capture.types';
 
 /** One image or one video of every phone on screen, asked by the buttons or by the agent. */
 export function useMirrorCapture({ stage, read, setNotice }: Options) {

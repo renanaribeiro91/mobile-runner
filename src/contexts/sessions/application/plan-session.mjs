@@ -18,20 +18,13 @@ import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mj
 import { forgetToolProbes, javaProbe, xcodeProbe } from '../../toolchain/infrastructure/environment/tool-probes.mjs';
 import { computeSessionPlanDigest } from '../domain/plan-digest.mjs';
 import { findIdenticalSession } from './identical-session.mjs';
-import { checkBranch } from './plan/check-code.mjs';
-import { checkConfig, checkStage } from './plan/check-configuration.mjs';
-import { checkRegistry, checkWorkspace, settleRegistry } from './plan/check-dependencies.mjs';
-import { checkRemote } from './plan/check-links.mjs';
-import { checkDisk, checkPort } from './plan/check-machine.mjs';
-import { checkNode } from './plan/check-node.mjs';
-import { checkPlatform } from './plan/check-platform.mjs';
+import { settleRegistry } from './plan/check-dependencies.mjs';
 import { diagnostic } from './plan/plan-report.mjs';
 import { planSelection } from './plan/plan-selection.mjs';
 import { shownVersionOf } from './plan/revision-facts.mjs';
 import { fixedPortConflict } from './port-conflict.mjs';
+import { SHOWN_PLAN_MS, MAX_SHOWN_PLANS, IN_ORDER, TOGETHER, PROOFS } from './plan-session.constants.mjs';
 
-const SHOWN_PLAN_MS = 30000;
-const MAX_SHOWN_PLANS = 20;
 /** The last READY plan of each choice, in this process: Start reuses it instead of asking git, the registry and the devices again. */
 const shownPlans = new Map();
 
@@ -67,11 +60,6 @@ async function runCheck(plan, id, action) {
   catch (error) { Object.assign(item, diagnostic(id, error)); }
   finally { plan.timings[id] = Math.round(performance.now() - started); }
 }
-
-/** The checks in the order the screens show them. The first ones feed each other; the rest are read at the same time: the dependencies, the linked projects, the devices, the disk and the port. */
-const IN_ORDER = [['branch', checkBranch], ['node', checkNode], ['registry', checkRegistry], ['config', checkConfig], ['stage', checkStage]];
-const TOGETHER = [['workspace', checkWorkspace], ['remote', checkRemote], ['platform', checkPlatform], ['disk', checkDisk], ['port', checkPort]];
-const PROOFS = ['commitSha', 'dependencyKey', 'configDigest'];
 
 function provenBy(evidence) {
   const proven = Object.fromEntries(PROOFS.filter(name => evidence[name]).map(name => [name, evidence[name]]));

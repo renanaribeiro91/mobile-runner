@@ -114,7 +114,7 @@ test('macOS: Keychain indisponível falha com código próprio', async t => {
 });
 
 test('o cofre não depende do nome do app: chave do Keychain com nome fixo e dados do Electron dentro da pasta de dados', async () => {
-  const [vault, main] = await Promise.all([readFile(new URL('../../../../src/contexts/settings/infrastructure/secrets.mjs', import.meta.url), 'utf8'), readFile(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')]);
+  const [vault, main] = await Promise.all([readFile(new URL('../../../../src/contexts/settings/infrastructure/secrets.constants.mjs', import.meta.url), 'utf8'), readFile(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')]);
   assert.match(vault, /service: 'mobile-runner\.vault', account: 'mobile-runner'/);
   assert.match(main, /const electronData = path\.join\(dataDir, 'electron'\);/);
   assert.match(main, /app\.setPath\('userData', electronData\);/);

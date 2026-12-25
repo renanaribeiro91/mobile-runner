@@ -1,7 +1,6 @@
 import { watch as fsWatch } from 'node:fs';
 import path from 'node:path';
-
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { SESSION_ID } from './log-watch.constants.mjs';
 
 /**
  * Tells (`onChange(sessionId)`) when the log file of a session in `sessionsDir` changes, whoever writes it: a session started by the CLI is written by

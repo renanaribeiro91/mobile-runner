@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { defaultNativeSteps } from '../../../../../shared/domain/sessions/pipeline.mjs';
 import { gradleLauncher } from '../projects/gradle-project.mjs';
-import { DERIVED_DATA } from '../projects/xcode-project.mjs';
+import { DERIVED_DATA } from '../projects/xcode-project.constants.mjs';
 
 /**
  * Steps of a native build. The team's own commands (profile.steps) prepare the web bundle and

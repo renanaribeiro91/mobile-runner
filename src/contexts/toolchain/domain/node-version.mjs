@@ -1,8 +1,6 @@
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { NUMERIC, RANGE, EXACT_VERSION } from './node-version.constants.mjs';
 
-const NUMERIC = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/;
-const RANGE = /^(>=|\^|~)?\s*(\d+(?:\.\d+){0,2})$/;
-export const EXACT_VERSION = /^v?\d+\.\d+\.\d+$/;
 const partsOf = version => version.replace(/^v/, '').split('.').map(Number);
 const newerFirst = (a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2];
 

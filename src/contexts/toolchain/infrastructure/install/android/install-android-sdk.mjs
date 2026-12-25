@@ -11,9 +11,7 @@ import { findSdkManager } from '../../android/sdkmanager.mjs';
 import { managedAndroidSdk, toolchainRoot } from '../../environment/toolchains.mjs';
 import { done, fetchText, installArchive, ownedRoot, requestContext, swapInFolder } from '../common/install-archive.mjs';
 import { runInstaller } from '../common/watched-installer.mjs';
-
-const ANDROID_REPOSITORY = 'https://dl.google.com/android/repository/';
-const ANDROID_MANIFEST = 'repository2-3.xml';
+import { ANDROID_REPOSITORY, ANDROID_MANIFEST } from './install-android-sdk.constants.mjs';
 
 /** The archive of `packagePath` for this host (stable channel first); packages without host fields serve every host. */
 function androidArchive(manifest, { platform, arch }, packagePath = 'cmdline-tools;latest') {

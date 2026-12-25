@@ -1,10 +1,9 @@
 import type { AccessGroup, AccessItem } from '../model/access.types';
 import { UNREAD } from '../model/agents.constants';
+import { SHOWN } from '../model/agent-summary.constants.ts';
+import type { Props } from '../model/agent-summary.types';
 
-const SHOWN = 2;
 const here = (entry: AccessItem, group: AccessGroup) => `${entry.title} · ${group.id === 'computer' ? entry.where.replace(/^No/, 'no') : `${entry.where.replace(/^No/, 'no')} ${group.name.split(' · ')[0]}`}`;
-
-type Props = { connected: boolean; missing: { group: AccessGroup; entry: AccessItem }[]; accessUnread: boolean; failure: string };
 
 /** What is still missing for the agent to work, before the steps that solve it. */
 export function AgentSummary({ connected, missing, accessUnread, failure }: Props) {

@@ -1,5 +1,6 @@
 // @ts-check
-const PERMISSIONS = ['media', 'display-capture', 'clipboard-sanitized-write'];
+import { PERMISSIONS } from './page-guard.constants.mjs';
+
 const isLoopback = (/** @type {string} */ url) => /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\//.test(url);
 
 /**

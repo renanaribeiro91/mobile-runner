@@ -5,8 +5,7 @@ import { folderText, runningFact, runsIn, sameRef } from '../model/linked-versio
 import { RefPicker } from './ref-picker';
 import type { LinkRow } from '../model/session-choice.types';
 import type { LinkedProjects } from '../hooks/use-linked-projects';
-
-const SHOWN = 4;
+import { SHOWN } from '../model/linked-project-rows.constants.ts';
 
 function LinkedProjectRow({ row, linked, onReread }: { row: LinkRow; linked: LinkedProjects; onReread: () => void }) {
   const picked = linked.providerOf(row);

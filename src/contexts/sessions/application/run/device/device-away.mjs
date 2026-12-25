@@ -1,8 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { connectionLost, goesAway } from '../../../../devices/domain/control/device-away.mjs';
-
-const DROPS = 5;
+import { DROPS } from './device-away.constants.mjs';
 
 /** What a session does when its device leaves in the middle of a step: it says so once, waits for the device and does the step again. Stop ends the wait. */
 export function createDeviceAway({ devices, phase, awayPollMs = 2000 }) {

@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { mkdir, readFile, rename, writeFile } from '../../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
+import { FILE } from './known-screens-store.constants.mjs';
 
 /** @typedef {import('../../domain/known-screens/known-screen.d.mts').KnownScreens} KnownScreens */
-const FILE = 'known-screens.json';
 const missing = (/** @type {any} */ error) => error?.code === 'ENOENT';
 
 /** What is known of each project's screens, in the Runner's own folder and never in the app's. It leaves with the project when the project is removed. @param {string} root */

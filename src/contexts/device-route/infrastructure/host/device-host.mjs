@@ -4,6 +4,7 @@ import { Resolver } from 'node:dns/promises';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { lanInterface } from '../dns/endpoint-resolver.mjs';
 import { interfaceIpv6, lanRouteViaTunnel } from '../lan/lan-route.mjs';
+import { IOS_REVERSE } from './device-host.constants.mjs';
 
 /**
  * A public DNS name that resolves to the IPv6 (sslip.io: colons become dashes). A CDN may refuse a literal IPv6 as the Origin
@@ -59,9 +60,6 @@ export function neighbourOf(address, netmask) {
   const first = (base + 1) >>> 0;
   return toIpv4(first === toInt(address) ? first + 1 : first);
 }
-
-/** The route of a physical iPhone through the relay in the Runner's agent on it: the app opens 127.0.0.1 of the phone, the Mac opened every connection. */
-export const IOS_REVERSE = Object.freeze({ kind: 'ios-reverse', host: '127.0.0.1', bind: '127.0.0.1' });
 
 /**
  * How a physical device reaches this machine, in order: adb reverse (USB or wireless debugging), the LAN IPv4 when its route stays on the physical interface,

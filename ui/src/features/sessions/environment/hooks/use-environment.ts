@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Control } from '../../../../../../src/contexts/devices/domain/control/environment-panel.mjs';
+import type { Control } from '../../../../../../src/contexts/devices/domain/control/environment-panel.constants.mjs';
 import { invoke } from '../../../../shared/runner/runner';
 import { explain } from '../../../../shared/runner/runner-error';
-import { lastRead, type Changes } from '../model/environment-memory';
+import { lastRead } from '../model/environment-memory';
+import type { Changes } from '../model/environment-memory.types';
+import { READ_DEADLINE_MS, DEADLINE, SLOW_DEVICE } from '../model/use-environment.constants.ts';
+import type { RunControl } from '../model/use-environment.types';
 
-/** The device is asked what it accepts for at most this long: the panel never waits in silence. */
-const READ_DEADLINE_MS = 8000;
-const DEADLINE = Symbol('deadline');
-const SLOW_DEVICE = 'O aparelho demorou a responder. Tente de novo; se continuar, confira se ele está ligado e desbloqueado.';
 const keyOf = ({ kind, op }: { kind: string; op: string }) => `${kind}.${op}`;
-
-export type RunControl = (control: Control, options?: { params?: Record<string, string | number>; said?: string }) => Promise<boolean>;
 
 /** What the session's device accepts, and the way to change it, one change at a time. */
 export function useEnvironment(sessionId: string) {

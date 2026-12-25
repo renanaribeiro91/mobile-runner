@@ -1,11 +1,10 @@
 import { hasFixedPort } from '../../../../shared/domain/sessions/pipeline.mjs';
 import { portReleased } from '../../../../shared/process/ports/port-wait.mjs';
 import { argumentVariables } from '../../../build/domain/server-variables.mjs';
-import { GIB, diskVerdict, gibText } from '../../../toolchain/domain/check-copy.mjs';
+import { diskVerdict, gibText } from '../../../toolchain/domain/check-copy.mjs';
+import { GIB } from '../../../toolchain/domain/check-copy.constants.mjs';
 import { issue, pending } from './plan-report.mjs';
-
-// Measured on real builds: Android finished from ~5 GiB free, Xcode failed mid-build below 8.
-const NATIVE_BUILD_MIN_GIB = { android: 5, ios: 8 };
+import { NATIVE_BUILD_MIN_GIB } from './check-machine.constants.mjs';
 
 export async function checkDisk(plan) {
   let space = await plan.diskStat(plan.root);

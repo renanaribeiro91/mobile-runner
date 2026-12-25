@@ -7,7 +7,8 @@ import { findSdkManager } from '../../../../../src/contexts/toolchain/infrastruc
 import { detectNativeCause } from '../../../../../src/contexts/build/domain/native-cause.mjs';
 import { repairNativeCause } from '../../../../../src/contexts/build/infrastructure/native/compile/native-repair.mjs';
 import { runNativeBuild } from '../../../../../src/contexts/build/infrastructure/native/compile/native-build.mjs';
-import { NATIVE_CAUSES, buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../../../../src/contexts/build/domain/native-repair.mjs';
+import { buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../../../../src/contexts/build/domain/native-repair.mjs';
+import { NATIVE_CAUSES } from '../../../../../src/contexts/build/domain/native-repair.constants.mjs';
 import { errorMessages } from '../../../../../src/shared/domain/errors/error-messages.mjs';
 import { presentItem } from '../../../../../src/contexts/prerequisites/application/doctor.mjs';
 import { sdkItem } from '../../../../../src/contexts/prerequisites/application/check-native-tools.mjs';

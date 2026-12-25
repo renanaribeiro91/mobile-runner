@@ -1,8 +1,7 @@
 // @ts-check
 import { componentProbe } from '../../infrastructure/inspector/elements/component-probe.mjs';
 import { invalid, read } from './page-reading.mjs';
-
-const DEFAULT_PROPS = ['display', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'width', 'height', 'margin', 'padding', 'position'];
+import { DEFAULT_PROPS } from './elements.constants.mjs';
 
 /** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
 export function createElementQuery({ linkOf }) {

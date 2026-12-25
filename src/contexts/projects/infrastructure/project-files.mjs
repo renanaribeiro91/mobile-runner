@@ -1,7 +1,6 @@
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
-
-const FILE_LIMIT = 256 * 1024;
+import { FILE_LIMIT } from './project-files.constants.mjs';
 
 /** The project's own small text files, read from the folder: only regular files inside the checkout, never through a symlink or FIFO. */
 export async function projectFiles(checkoutPath, packageRoot = '.') {

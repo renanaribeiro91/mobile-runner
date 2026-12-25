@@ -1,12 +1,13 @@
-import { recall, type Memory } from '../../../shared/model/last-choice';
+import { recall } from '../../../shared/model/last-choice';
+import type { Memory } from '../../../shared/model/last-choice.types';
 import { defaultStage, orderedStages } from '../../../shared/model/stages';
 import type { Action, Objective, Origin, Preflight, Repository, Selection, SourceMode, State } from './session-choice.types';
+import { refPattern } from './session-choice.constants.ts';
 
 const blankSelection: Selection = {
   repositoryId: '', stage: '', platform: '', variant: '', sourceMode: 'local', ref: '', device: '', androidUser: '', links: [],
 };
 export const draft: Preflight = { status: 'DRAFT', items: [], planDigest: '' };
-const refPattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 export const isRef = (text: string) => refPattern.test(text.trim());
 export const isNative = (platform: string): platform is 'android' | 'ios' => platform === 'android' || platform === 'ios';
 /** The objective (and, installing, its origin) decides how the code is read. */

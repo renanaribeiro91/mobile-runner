@@ -13,10 +13,7 @@ import { captureScreen } from '../../../contexts/devices/infrastructure/screen/s
 import { startScreenStream } from '../../../contexts/devices/infrastructure/screen/screen-stream.mjs';
 import { startStillScreen } from '../../../contexts/devices/infrastructure/screen/still-screen.mjs';
 import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
-
-const UPGRADE_MS = 1000;
-const CONTROL_RETRY_MS = 30 * 1000;
-const CONTROL_RETRY_MAX_MS = 5 * 60 * 1000;
+import { UPGRADE_MS, CONTROL_RETRY_MS, CONTROL_RETRY_MAX_MS } from './device-screens.constants.mjs';
 
 /** The live screens the window shows, one per session. */
 export function createDeviceScreens(core) {

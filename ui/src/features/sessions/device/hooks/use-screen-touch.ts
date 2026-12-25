@@ -1,16 +1,12 @@
-import { useRef, type PointerEvent, type RefObject } from 'react';
+import { useRef, type PointerEvent } from 'react';
 import { explain } from '../../../../shared/runner/runner-error';
-import type { useLiveScreen } from '../../../live-screen/hooks/use-live-screen';
-import { pointOn, sendInput, type Input } from '../model/device-input';
+import { pointOn, sendInput } from '../model/device-input';
+import type { Input } from '../model/device-input.types';
 import { useDeviceKeys } from './use-device-keys';
 import { useDevicePress } from './use-device-press';
 import { useElementPick } from './use-element-pick';
-
-const PREPARING_MS = 600;
-const PREPARING_TOUCH = 'Preparando o toque…';
-
-type Screen = Pick<ReturnType<typeof useLiveScreen>, 'meta' | 'interactive'>;
-type Options = Screen & { sessionId: string; canvas: RefObject<HTMLCanvasElement | null>; ios: boolean; picking: boolean; onPickEnd?: () => void; setNotice: (text: string | ((current: string) => string)) => void };
+import { PREPARING_MS, PREPARING_TOUCH } from '../model/use-screen-touch.constants.ts';
+import type { Options } from '../model/use-screen-touch.types';
 
 /** What the person does over the picture becomes touch, scroll and keys on the device; while picking, the pointer chooses an element of the page instead. */
 export function useScreenTouch({ sessionId, canvas, meta, interactive, ios, picking, onPickEnd, setNotice }: Options) {

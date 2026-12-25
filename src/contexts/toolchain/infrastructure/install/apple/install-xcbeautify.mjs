@@ -5,12 +5,7 @@ import path from 'node:path';
 import { rename } from '../../../../../shared/files/raw-fs.mjs';
 import { managedXcbeautifyDir, toolchainRoot } from '../../environment/toolchains.mjs';
 import { installArchive, ownedRoot } from '../common/install-archive.mjs';
-
-/** xcbeautify (MIT, github.com/cpisciotta/xcbeautify) 3.2.1, checked 2026-12-15: the universal macOS zip's sha256 matches the one GitHub publishes for the release. */
-const XCBEAUTIFY_VERSION = '3.2.1';
-
-const XCBEAUTIFY_SHA256 = '87fdbe786f71d7b2ee28c5c1ca97087587292f2c5c6f9e721cf02db8b2a3c241';
-const XCBEAUTIFY_URL = `https://github.com/cpisciotta/xcbeautify/releases/download/${XCBEAUTIFY_VERSION}/xcbeautify-${XCBEAUTIFY_VERSION}-universal-apple-macosx.zip`;
+import { XCBEAUTIFY_VERSION, XCBEAUTIFY_SHA256, XCBEAUTIFY_URL } from './install-xcbeautify.constants.mjs';
 
 /** The formatter for the iPhone build log: the pinned release, in the Runner's toolchains, no Homebrew. Resolves to its path, or null when it is not available (not a Mac, no network): the log is then shown as xcodebuild prints it. */
 export async function installXcbeautify({ dir = managedXcbeautifyDir, root = toolchainRoot, ...options } = {}) {

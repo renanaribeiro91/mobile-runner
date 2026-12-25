@@ -1,7 +1,4 @@
-const START_SCRIPTS = ['start:local', 'runner:start', 'start', 'serve', 'dev'];
-const RESERVED_IDS = ['web', 'android', 'ios', 'default'];
-const MAX_ENVIRONMENTS = 32;
-const MAX_NAME = 60;
+import { START_SCRIPTS, RESERVED_IDS, MAX_ENVIRONMENTS, MAX_NAME } from './draft-environments.constants.mjs';
 
 export const environmentId = name => name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 31) || null;
 

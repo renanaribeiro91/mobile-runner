@@ -7,10 +7,9 @@ import { pointAtSdk } from './native-env.mjs';
 import { patchAdvancedHttpHeaders } from '../ios-compat.mjs';
 import { adoptSdkDir, carryLocalFiles } from '../local-files.mjs';
 import { appSigningSettings, developmentTeamFor, simulatorArch, xcodeContainer } from '../projects/xcode-project.mjs';
+import { NATIVE_MIN_FREE_BYTES, MEGABYTE } from './native-compile.constants.mjs';
 
-export const NATIVE_MIN_FREE_BYTES = 3 * 1024 ** 3;
 export const freeOrUnknown = directory => freeBytesOf(directory).catch(() => Infinity);
-const MEGABYTE = 1024 * 1024;
 const exists = file => access(file).then(() => true, () => false);
 
 /** `pod install`, only for a project with a Podfile whose pods are not there yet. */

@@ -1,8 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-
-// dotenv's own pattern: a quoted value may span lines when its closing quote exists, a trailing `# comment` is cut, an unclosed quote is plain text of its line.
-const ENTRY = /^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*=[ \t]*('(?:\\'|[^'])*'|"(?:\\"|[^"])*"|`(?:\\`|[^`])*`|[^#\r\n]*)[^\r\n]*$/gm;
+import { ENTRY } from './project-env-files.constants.mjs';
 
 /** Same reading as dotenv for the keys and certificates that span lines, and `\n` inside double quotes is a line break. */
 export function parseEnvText(text) {

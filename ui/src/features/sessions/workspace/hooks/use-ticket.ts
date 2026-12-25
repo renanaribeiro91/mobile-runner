@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
 import { explain } from '../../../../shared/runner/runner-error';
-
-export type Ticket = { folder: string; file: string; attach: string[]; internal: string[]; copied: boolean };
+import type { Ticket } from '../model/use-ticket.types';
 
 /** Gathers what the session saved into one folder and copies the text of the ticket. */
 export function useTicket(sessionId: string) {

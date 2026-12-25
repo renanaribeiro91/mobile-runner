@@ -4,8 +4,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../shared/files/owned-paths.mjs';
-
-const MAX_BYTES = 256 * 1024;
+import { MAX_BYTES } from './project-file.constants.mjs';
 
 /** The absolute path of a file inside the person's project folder, refusing any symlink on the way. */
 async function insideProject(root, relative) {

@@ -1,6 +1,6 @@
 import { Skeleton } from '../../../shared/components/skeleton';
 import { AccessStep } from './AccessStep';
-import type { AgentState } from '../model/agent-commands';
+import type { AgentState } from '../model/agent-commands.types';
 import { AgentSummary } from './AgentSummary';
 import { ConnectionStep } from './ConnectionStep';
 import { ControlStep } from './ControlStep';

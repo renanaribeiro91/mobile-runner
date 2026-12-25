@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { PACKAGE_MANAGER_VERSIONS, installCommand } from '../../../toolchain/domain/install-command.mjs';
+import { installCommand } from '../../../toolchain/domain/install-command.mjs';
+import { PACKAGE_MANAGER_VERSIONS } from '../../../toolchain/domain/install-command.constants.mjs';
 import { packageManagerBin } from './dependency-installer.mjs';
 
 /** The program and arguments that install the project's dependencies, always with the project's own Node. */

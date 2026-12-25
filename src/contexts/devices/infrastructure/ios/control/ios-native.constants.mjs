@@ -23,3 +23,4 @@ export const BANNER_ARRIVING_MS = 250;
 export const TYPED_LOOKS = 3;
 export const ALERT_BUTTON = 'SystemAlertButton';
 export const TYPED_KEYS = { enter: '\n', delete: '\b' };
+export const GUARDED = ['observe', 'tap', 'long_press', 'dismissKeyboard', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press'];

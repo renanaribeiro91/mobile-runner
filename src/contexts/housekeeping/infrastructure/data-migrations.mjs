@@ -5,8 +5,8 @@ import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
+import { currentSchema } from './data-migrations.constants.mjs';
 
-const currentSchema = 1;
 const appVersion = productPackage.version;
 async function readVersion(root) {
   try {

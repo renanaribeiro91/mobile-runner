@@ -1,9 +1,6 @@
 // @ts-check
 import { iphoneView } from '../../domain/identity/iphone-view.mjs';
-
-const AGAIN_MS = 1500;
-/** Over Wi-Fi the cable is looked for this often: plugging it in is all the person does. */
-const CABLE_LOOK_MS = 5000;
+import { AGAIN_MS, CABLE_LOOK_MS } from './iphone-watch.constants.mjs';
 
 /** @typedef {{ stop: () => void }} Stream */
 

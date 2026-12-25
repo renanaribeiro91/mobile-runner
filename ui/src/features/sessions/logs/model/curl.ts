@@ -1,6 +1,6 @@
-export type CurlRequest = { method: string; url: string; requestHeaders: Record<string, string>; request: { kind: string; size: number; text?: string } };
+import { control } from './curl.constants.ts';
+import type { CurlRequest } from './curl.types';
 
-const control = /[\u0000-\u0008\u000b-\u001f\u007f]/;
 export function shellQuote(value: string) {
   if (!control.test(value)) return `'${value.replace(/'/g, "'\\''")}'`;
   const escaped = value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')

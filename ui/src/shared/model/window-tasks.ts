@@ -1,14 +1,11 @@
 import { invoke, onRunner } from '../runner/runner';
 import { useEffect, useRef } from 'react';
 import { errorOf, failure } from '../runner/runner-error';
+import { WAIT_MS } from './window-tasks.constants.ts';
+import type { Payload, Task, Handler } from './window-tasks.types';
 
-type Payload = Record<string, unknown>;
-type Task = { id: string; task: string; payload: Payload };
-type Handler = (payload: Payload) => Promise<unknown>;
 const handlers = new Map<string, Handler>();
 let waiting: Task[] = [];
-/** The core gives up at 45 s: a task no screen took by then is never run later, when nobody expects it. */
-const WAIT_MS = 40000;
 
 const keyOf = ({ task, payload }: Task) => typeof payload.sessionId === 'string' ? `${task}:${payload.sessionId}` : task;
 async function run(item: Task, handler: Handler) {

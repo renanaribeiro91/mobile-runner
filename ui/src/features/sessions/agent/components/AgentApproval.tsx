@@ -2,9 +2,9 @@ import { invoke, useRunner } from '../../../../shared/runner/runner';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../../shared/components/confirm';
 import { explain } from '../../../../shared/runner/runner-error';
-import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../../../src/shared/domain/values/disk-groups.mjs';
+import { CLEANUP_ITEMS, OLD_ITEM } from '../../../../../../src/shared/domain/values/disk-groups.constants.mjs';
+import type { Request } from '../model/agent-approval.types';
 
-type Request = { sessionId?: string; id: string; op: string; app?: string; device?: string; groups?: string[]; sessions?: string[]; count?: number; port?: number; program?: string; project?: string; version?: string };
 const isRequest = (value: unknown): value is Request => {
   const item = value as Request | undefined;
   return !!item && (item.sessionId === undefined || typeof item.sessionId === 'string') && typeof item.id === 'string' && typeof item.op === 'string'

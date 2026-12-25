@@ -1,6 +1,7 @@
 // @ts-check
 import path from 'node:path';
-import { TERMINAL_STATES, hasEnded, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
+import { hasEnded, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
+import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
@@ -9,12 +10,7 @@ import { hasUnsavedWork } from '../../source/infrastructure/git/git-sources.mjs'
 import { sweepPrevious } from '../../updates/application/updates.mjs';
 import { pruneArtifacts } from './prune-artifacts.mjs';
 import { pruneDependencies } from './prune-dependencies.mjs';
-
-// Rebuildable per-session outputs; state, receipts, events, artifacts and reports are evidence and stay.
-const SESSION_OUTPUTS = ['workspace', 'workspaces', 'tool-home', 'tmp'];
-const DAY_MS = 24 * 60 * 60 * 1000;
-/** A previous version of the Runner just left may still be closing. */
-const JUST_LEFT_MS = 60000;
+import { SESSION_OUTPUTS, DAY_MS, JUST_LEFT_MS } from './prune-groups.constants.mjs';
 
 /** @typedef {{ bytes: number, freed: number, blocked?: string }} GroupResult */
 /** @typedef {{ installing: boolean, sessionsPruned: number, dependencyCachesPruned: number, artifactsPruned: number, bytesFreed: number, skippedLive: number, skippedUncertain: number, groups: Record<string, GroupResult>,

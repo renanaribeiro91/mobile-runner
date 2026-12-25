@@ -4,11 +4,8 @@ import { createCollector } from '../collection/cdp-collector.mjs';
 import { createPageChannel } from '../page/page-channel.mjs';
 import { decodeBinary, encodeBinary } from '../../../../../shared/text/plist.mjs';
 import { createPageTarget } from './ios-page-target.mjs';
+import { POLL_MS, BACKOFF_FACTOR, COMMAND_TIMEOUT_MS } from './ios-inspector.constants.mjs';
 
-const POLL_MS = 2000;
-// Nothing tells when an app opens its inspector, so it is looked for again, each time a little later (up to this many times `pollMs`) while it does not attach; a change of what is found (the app opened, its page appeared) goes back to `pollMs`.
-const BACKOFF_FACTOR = 2;
-const COMMAND_TIMEOUT_MS = 5000;
 const wait = (ms, signal) => new Promise(resolve => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true }); });
 
 /** The Simulator's Web Inspector socket: launchd_sim holds `com.apple.webinspectord_sim.socket` under /private/var/tmp (older macOS: /private/tmp). With a `pid`, only the one that launchd_sim process holds. */

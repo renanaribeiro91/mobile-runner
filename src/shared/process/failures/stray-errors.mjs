@@ -2,10 +2,7 @@
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { sanitizeLogEvent } from '../../text/sanitize.mjs';
-
-export const STRAY_ERRORS_FILE = 'erros-inesperados.log';
-const MAX_BYTES = 512 * 1024;
-const REPEAT_MS = 60_000;
+import { STRAY_ERRORS_FILE, MAX_BYTES, REPEAT_MS } from './stray-errors.constants.mjs';
 
 /**
  * Writes down an error nobody was waiting for (a connection that drops, a timer that fails), so it is found and corrected.

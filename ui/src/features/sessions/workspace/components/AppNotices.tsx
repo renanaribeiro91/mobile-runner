@@ -5,7 +5,7 @@ import { ControlStatus } from '../../agent/components/ControlStatus';
 import { DeviceLostNotice } from '../../device/components/DeviceLostNotice';
 import { PageStoppedNotice } from '../../device/components/PageStoppedNotice';
 import { SessionNotice } from './SessionNotice';
-import type { Platform } from '../../../agents/model/agent-commands';
+import type { Platform } from '../../../agents/model/agent-commands.types';
 import type { Session } from '../../shared/model/session.types';
 import { failureOf } from '../../shared/model/session-text';
 

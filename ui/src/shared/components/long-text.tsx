@@ -1,6 +1,5 @@
 import { useState } from 'react';
-
-const LIMIT = 200;
+import { LIMIT } from '../model/long-text.constants.ts';
 
 /** A message that may be long (an address, a path, a tool's own words): its start, and the rest on request. It wraps anywhere, so it never widens its card. */
 export function LongText({ text }: { text: string }) {

@@ -4,15 +4,9 @@
 import { createCollector } from '../../src/contexts/observation/infrastructure/capture/collection/cdp-collector.mjs';
 import { startResolvingProxy } from '../../src/contexts/device-route/infrastructure/dns/resolving-proxy.mjs';
 import { restorePageSize } from '../windows/page-size.mjs';
-import { STEP_BINDING, stepsScript } from '../../src/contexts/observation/infrastructure/capture/page/page-steps.mjs';
+import { STEP_BINDING } from '../../src/contexts/observation/infrastructure/capture/page/page-steps.constants.mjs';
 import { reduxHookScript } from '../../src/contexts/observation/infrastructure/inspector/state/redux-hook.mjs';
-
-const STEPS = stepsScript(`if (window.top === window) window.${STEP_BINDING}(JSON.stringify(step));`);
-/** Longest the store hook may hold the app's page back: past it the app opens without the Store tab rather than not at all. */
-const HOOK_WAIT_MS = 3000;
-/** A debugger that could not be attached again (the page was mid-swap) is tried again until it works or the window closes. */
-const RETRY_MS = 500;
-const RETRIES = 20;
+import { STEPS, HOOK_WAIT_MS, RETRY_MS, RETRIES } from './session-browser.constants.mjs';
 
 /** `ready()` is true once the window finished loading the session's URL: before that it shows about:blank and takes no agent commands. */
 export function openSessionBrowser({ sessionId, url, BrowserWindow, send, forward = () => {}, notify = () => {}, startProxy = startResolvingProxy }) {

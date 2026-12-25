@@ -1,6 +1,5 @@
 import { askPublic, firstAddress, questionFor } from './dns-fallback.mjs';
-
-const NOT_FOUND = /nome de host|hostname could not be found|ERR_NAME_NOT_RESOLVED|UnknownHost|Unable to resolve host/i;
+import { NOT_FOUND } from './dns-failure.constants.mjs';
 
 export const publicAddress = async host => firstAddress(await askPublic(questionFor(host)));
 

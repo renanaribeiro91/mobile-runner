@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRunning } from '../../../../../src/shared/domain/sessions/session-states.mjs';
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import type { BrokenRepository, Repository } from '../model/repository.types';
-
-type RunningSession = { repositoryId?: string; state: string };
+import type { RunningSession } from '../model/use-repositories.types';
 
 /** The registered projects and which of them have a session open: read again on opening, on coming back to the window and whenever the core says they changed. */
 export function useRepositories(onFailure: (error: unknown) => void) {

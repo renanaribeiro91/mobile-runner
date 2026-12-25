@@ -1,9 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { createWdaHttp } from './wda-http.mjs';
-
-/** A readiness poll is one cheap request: one that has not answered by now is abandoned, so a hung forward never piles up open connections. */
-const STATUS_TIMEOUT_MS = 2000;
+import { STATUS_TIMEOUT_MS } from './wda-client.constants.mjs';
 
 /**
  * The HTTP side of one WebDriverAgent running on this computer (the Simulator shares the host's network). Endpoints are the ones

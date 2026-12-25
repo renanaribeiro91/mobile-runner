@@ -5,12 +5,11 @@ import { ArrowLeft, ArrowRight, RotateCw } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { explain } from '../../../../shared/runner/runner-error';
 import { MediaTools } from './MediaTools';
-import { SavedNotice, useSaved, type Saved } from '../../../../shared/components/saved-file';
+import { SavedNotice, useSaved } from '../../../../shared/components/saved-file';
+import type { Saved } from '../../../../shared/model/saved-file.types';
 import { stepsWanted } from '../model/record-steps';
-
-type Page = { url: string | null; webview: boolean; canGoBack: boolean; canGoForward: boolean; note?: string };
-/** Navigations come in bursts (redirects, route changes): the address is read once they settle. */
-const SETTLE_MS = 120;
+import { SETTLE_MS } from '../model/navigation-bar.constants.ts';
+import type { Page } from '../model/navigation-bar.types';
 
 /** The address bar above the app's screen: Back, Forward and Reload on the page's own history, and the app's current address, which follows the app and can be typed over. */
 export function NavigationBar({ sessionId, web = false }: { sessionId: string; web?: boolean }) {

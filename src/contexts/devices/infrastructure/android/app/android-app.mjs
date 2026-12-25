@@ -1,10 +1,12 @@
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { runIdle } from '../../../../../shared/process/execution/run-idle.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { checkedApp, deviceId, run } from '../../connection/device-command.mjs';
+import { checkedApp, run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { androidInstallFailure } from '../../connection/device-failures.mjs';
 import { chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
 import { adbPhones, onDevice } from '../adb/adb-address.mjs';
+import { STORE_INSTALLERS, ADB_INSTALL_IDLE_MS } from './android-app.constants.mjs';
 
 /**
  * Android user the app goes to: the personal profile, unless `choice` says otherwise.
@@ -46,8 +48,6 @@ export async function androidLocked(adb, device, exec = run) {
   return /\b(?:mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing|isStatusBarKeyguard)=true\b/.test(out);
 }
 
-const STORE_INSTALLERS = /installerPackageName=(?:com\.android\.vending|com\.sec\.android\.app\.samsungapps|com\.huawei\.appmarket|com\.amazon\.venezia)\b/;
-
 /**
  * Every install starts clean: the app already on the device with this exact id is uninstalled first, so no old data or cache survives. Another environment's app has another
  * id and is never touched. An app from a store or a build that is not a development build holds the person's real data: it is only removed when `confirm` says the person
@@ -63,8 +63,6 @@ export async function removeDebugInstall(adb, device, appId, profile, { exec = r
   await (profile ? exec(adb, [...onDevice(device), 'shell', 'pm', 'uninstall', '--user', String(profile.id), appId], 60000) : exec(adb, [...onDevice(device), 'uninstall', appId], 60000)).catch(() => {});
   return { reinstalled: true };
 }
-
-const ADB_INSTALL_IDLE_MS = 120000;
 
 /** `adb install` that ends on silence: a stalled transfer is cut and tried once more (by cable when the phone is also plugged in), then reported as stalled. */
 export async function adbInstall(adb, device, args, { signal, idleMs = ADB_INSTALL_IDLE_MS, exec = runIdle, look = adbPhones } = {}) {

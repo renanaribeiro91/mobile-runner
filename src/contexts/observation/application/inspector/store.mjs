@@ -2,9 +2,7 @@
 import { diffState } from '../../../../shared/domain/values/state-diff.mjs';
 import { reduxHookScript } from '../../infrastructure/inspector/state/redux-hook.mjs';
 import { evaluate } from './page-reading.mjs';
-
-const NO_HOOK = 'O Runner acabou de preparar a leitura do store nesta página. Recarregue o app para ele se conectar.';
-const NO_STORE = 'O Runner não encontrou um store neste app: ele lê NgRx e Redux sozinhos, sem mudar o app. Se o app já tinha aberto, as ações aparecem assim que o store fizer a primeira; se usa outro tipo de estado, ele não aparece aqui.';
+import { NO_HOOK, NO_STORE } from './store.constants.mjs';
 
 /** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
 export function createStoreReader({ linkOf }) {

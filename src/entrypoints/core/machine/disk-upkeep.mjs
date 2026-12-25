@@ -1,7 +1,6 @@
 import { isActive as isActiveInstall } from '../../../contexts/installs/domain/install-operation.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-
-const ESTIMATE_TTL_MS = 15000;
+import { ESTIMATE_TTL_MS } from './disk-upkeep.constants.mjs';
 
 /** What the Runner keeps on disk: estimates and the automatic cleanup. */
 export function createDiskUpkeep(core) {

@@ -1,12 +1,11 @@
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
 import { chooseTarget, listTargets } from '../../devices/infrastructure/inventory/device-targets.mjs';
 import { findRepository, forSourceMode } from '../../projects/application/registration/catalog.mjs';
 import { readHead, readRef } from '../../source/infrastructure/git/git-sources.mjs';
 import { sameVersion, versionOf } from './project-links.mjs';
 import { listSessions } from './session.mjs';
+import { RUNNING_STATES } from './identical-session.constants.mjs';
 
 const linksKey = links => JSON.stringify((links ?? []).map(link => [link.repositoryId, link.sourceMode, link.ref ?? '']).sort());
-const RUNNING_STATES = new Set([...LIVE_STATES].filter(state => !['STOPPING', 'STOP_FAILED'].includes(state)));
 
 /** What a start means, as one key: the same key is the same session. The device stays as asked (Automático is not any device). */
 export const intentKey = input => JSON.stringify([input.repositoryId, input.stage, input.platform, input.variant ?? '', input.sourceMode ?? 'local', input.ref ?? '', input.device ?? '', input.androidUser ?? '', linksKey(input.links)]);

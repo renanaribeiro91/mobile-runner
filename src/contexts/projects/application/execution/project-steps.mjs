@@ -5,9 +5,7 @@ import { resolveCommand, sessionWorkspace } from '../../../toolchain/infrastruct
 import { supervisedCommand } from '../../../../shared/process/execution/supervised-command.mjs';
 import { privateDirectory } from '../../../../shared/files/owned-paths.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
-
-// A step may take as long as it writes output; this much silence means it is stuck (never less than the old total limit of 30 minutes).
-const STEP_IDLE_MS = 30 * 60 * 1000;
+import { STEP_IDLE_MS } from './project-steps.constants.mjs';
 
 const stepLabel = argv => {
   const shown = [];

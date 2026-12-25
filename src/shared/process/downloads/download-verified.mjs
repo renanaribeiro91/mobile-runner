@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { RunnerError, requireCondition } from '../../domain/errors/errors.mjs';
 import { isPage, openDownload } from './http-download.mjs';
 import { networkFailureOf } from '../failures/network-failure.mjs';
+import { DOWNLOAD_ATTEMPTS, LONGEST_DELAY_MS } from './download-verified.constants.mjs';
 
-const DOWNLOAD_ATTEMPTS = 5, LONGEST_DELAY_MS = 10000;
 const untrusted = error => /^(?:CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS_CERT|HOSTNAME_MISMATCH)/.test(error?.code ?? '');
 
 /** Catalog error for a failed download, only as far as what was seen proves it: access refused, a certificate not accepted, a connection that did not hold; anything else is a plain install failure. */

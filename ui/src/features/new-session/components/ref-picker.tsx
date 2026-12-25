@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { CommitInfo, RefInfo } from '../model/git-refs.types';
-import { useRefSearch, type RefOption } from '../hooks/use-ref-search';
+import { useRefSearch } from '../hooks/use-ref-search';
+import type { RefOption } from '../model/use-ref-search.types';
 
 /** The one "Versão" field: a searchable list of branches and tags; a pasted SHA shows its commit as the result. */
 export function RefPicker({ id, branches, tags, value, onChange, findCommit, local, display, label = 'Buscar branch, tag ou SHA', placeholder = 'Buscar branch, tag ou SHA' }: {

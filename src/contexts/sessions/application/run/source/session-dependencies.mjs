@@ -8,8 +8,7 @@ import { dependenciesCached } from '../../../../source/infrastructure/dependenci
 import { projectRegistryConfig, tokenKeyFor, vaultTokenApplies } from '../../../../source/infrastructure/dependencies/registry.mjs';
 import { caFile } from '../../../../toolchain/infrastructure/environment/corporate-ca.mjs';
 import { installFor } from '../../plan/revision-facts.mjs';
-
-const NODE_VERSION = /^\d+(\.\d+){0,2}$/;
+import { NODE_VERSION } from './session-dependencies.constants.mjs';
 
 /** The Node and the dependencies a start runs with. */
 export function createSessionDependencies({ env, fingerprintDependencies, installDependencies, nodeInstaller, npmrcReader, phase, registryResolver, root, runtimeResolver, secretBridge }) {

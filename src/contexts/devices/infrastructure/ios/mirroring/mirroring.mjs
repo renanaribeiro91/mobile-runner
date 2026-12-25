@@ -2,11 +2,7 @@
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
 import { createMirroringWindow, pngSize } from './mirroring-window.mjs';
-
-const KEYS = { home: 'home', apps: 'apps', enter: 'enter', delete: 'delete', tab: 'tab', esc: 'escape' };
-const KEY_REASON = 'No iPhone Mirroring o Runner só aperta início, apps recentes, enter, apagar, tab e esc; voltar e volume não existem.';
-const SAME = 'Usa a janela do iPhone Mirroring: ela vem para a frente e o ponteiro do mouse se move um instante; só funciona com o iPhone bloqueado e por perto e com a janela visível.';
-const LOCKED = /iPhone (?:Locked|Bloqueado)|Unlock (?:your )?iPhone|Desbloqueie o iPhone|iPhone (?:in Use|em Uso)|Unable to connect|N[ãa]o foi poss[ií]vel conectar/i;
+import { KEYS, KEY_REASON, SAME, LOCKED } from './mirroring.constants.mjs';
 
 /** A Vision box (0 to 1, origin at the bottom left) as pixels of the image (origin at the top left). @param {{ x: number, y: number, w: number, h: number }} box @param {{ width: number, height: number }} image */
 export const visionToPixels = (box, image) => ({

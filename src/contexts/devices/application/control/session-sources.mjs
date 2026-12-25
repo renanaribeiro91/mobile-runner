@@ -1,10 +1,11 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { allOpKeys } from '../../domain/control/device-ops.mjs';
-import { PROBLEM_STATES, controlAction } from '../../domain/identity/device-states.mjs';
+import { controlAction } from '../../domain/identity/device-states.mjs';
+import { PROBLEM_STATES } from '../../domain/identity/device-states.constants.mjs';
 import { OPS, SESSION_SOURCES } from '../session/device-control.constants.mjs';
+import { NO_SOURCE } from './session-sources.constants.mjs';
 
-const NO_SOURCE = 'Nenhuma das fontes desta sessão implementa esta operação.';
 export const unsupported = (/** @type {string} */ reason) => new RunnerError('OPERATION_UNSUPPORTED', { reason });
 
 /** Opening the app again is closing it and opening it, on every platform: the tables have no op of their own for it, and a table that cannot close the app says why for it too. */

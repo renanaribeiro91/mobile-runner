@@ -11,10 +11,9 @@ import { avdRunning } from '../android/emulator/avd.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidAbi } from '../../../toolchain/infrastructure/install/android/install-android-emulator.mjs';
 import { sdkJavaHome, sdkTool, sdkToolEnv } from '../../../toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { IMAGE_TAGS, udid } from './virtual-devices.constants.mjs';
 
 const run = async (file, args, options = {}) => (await exec(file, args, { timeout: 60000, maxBuffer: 16 * 1024 * 1024, ...options })).stdout;
-const IMAGE_TAGS = ['google_apis', 'google_apis_playstore'];
-const udid = /^[A-F0-9-]{36}$/i;
 
 /** The Android system images installed in an SDK: one folder with a `package.xml` per package, named like the packages sdkmanager lists. */
 export async function installedSystemImages(sdk, abi, { list = readdir, exists = existsSync } = {}) {

@@ -7,9 +7,8 @@ import { readRevisionFile } from '../../../projects/application/contract/revisio
 import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { cachedIndex } from '../../../toolchain/infrastructure/node/node-index.mjs';
 import { issue, pending } from './plan-report.mjs';
+import { NEW_FILE, VERSION_FILES } from './check-node.constants.mjs';
 
-const NEW_FILE = { flag: 'wx', mode: 0o600 };
-const VERSION_FILES = { engine: null, fixed: null, 'node-version': '.node-version' };
 const versionFileOf = kind => Object.hasOwn(VERSION_FILES, kind ?? '') ? VERSION_FILES[kind] : '.nvmrc';
 
 /** The published list of Node versions, cached for a day; offline, an older cached copy still names the version to install. */

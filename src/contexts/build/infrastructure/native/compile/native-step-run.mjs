@@ -1,20 +1,20 @@
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { DISK_FULL_OUTPUT } from '../../../../../shared/files/disk-free.mjs';
+import { DISK_FULL_OUTPUT } from '../../../../../shared/files/disk-free.constants.mjs';
 import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
 import { childRegistry } from '../../../../../shared/process/execution/child-registry.mjs';
 import { redactValues } from '../../../../../shared/text/sanitize.mjs';
 import { resolveCommand, sessionWorkspace } from '../../../../toolchain/infrastructure/environment/project-command.mjs';
 import { detectNativeCause } from '../../../domain/native-cause.mjs';
-import { NATIVE_CAUSES, buildFailureCause, nativeFailureCode } from '../../../domain/native-repair.mjs';
+import { buildFailureCause, nativeFailureCode } from '../../../domain/native-repair.mjs';
+import { NATIVE_CAUSES } from '../../../domain/native-repair.constants.mjs';
 import { freeOrUnknown } from './native-compile.mjs';
 import { withoutCi } from './native-env.mjs';
 import { repairNativeCause } from './native-repair.mjs';
 import { gradleDaemonPids } from '../gradle-daemons.mjs';
 import { runStep } from '../../steps/run-step.mjs';
 import { saveStepOutput } from '../../steps/step-output.mjs';
-
-const DISK_ALMOST_FULL = 1024 ** 3;
+import { DISK_ALMOST_FULL } from './native-step-run.constants.mjs';
 
 /** The warm daemon a build starts outlives it on purpose (the next build is faster); the Runner records it, so it ends with the Runner. One that was already running is not the Runner's and is never touched. */
 async function recordingDaemons(work) {

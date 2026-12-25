@@ -1,5 +1,4 @@
-const MAX_DEPTH = 8;
-const TITLE_CHARS = 200;
+import { MAX_DEPTH, TITLE_CHARS } from './console-groups.constants.mjs';
 
 /**
  * Console groups as DevTools shows them: a group line opens a level, the lines after it belong to it until the matching end, and an end is never a line.

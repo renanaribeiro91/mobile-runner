@@ -6,21 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from '../../../../../shared/process/execution/child.mjs';
 import { onDevice } from '../adb/adb-address.mjs';
+import { REMOTE_JAR, SERVER_CLASS, CONNECT_ATTEMPTS, CONNECT_RETRY_MS, DUMMY_BYTE_MS, OUTPUT_TAIL, TYPE_INJECT_TOUCH_EVENT, ACTION, FINGER_ID, MESSAGE_BYTES } from './touch-injector.constants.mjs';
 
 const VENDOR = new URL('../../../../../../vendor/scrcpy/', import.meta.url);
-const REMOTE_JAR = '/data/local/tmp/mobile-runner-scrcpy.jar';
-const SERVER_CLASS = 'com.genymobile.scrcpy.Server';
-const CONNECT_ATTEMPTS = 60;
-const CONNECT_RETRY_MS = 100;
-const DUMMY_BYTE_MS = 1500;
-const OUTPUT_TAIL = 300;
-
-// scrcpy v5.0.1: server/.../control/ControlMessage.java (TYPE_INJECT_TOUCH_EVENT = 2) and ControlMessageReader.parseInjectTouchEvent / parsePosition.
-const TYPE_INJECT_TOUCH_EVENT = 2;
-const ACTION = { down: 0, up: 1, move: 2, cancel: 3 };
-// Any id but -1 (the mouse) is a finger for the server.
-const FINGER_ID = -2n;
-const MESSAGE_BYTES = 32;
 
 /**
  * One touch event in the scrcpy control protocol, big-endian, 32 bytes:

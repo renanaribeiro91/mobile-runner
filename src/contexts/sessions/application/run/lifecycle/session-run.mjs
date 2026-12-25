@@ -5,11 +5,11 @@ import { runnerVariables } from '../../../domain/runner-variables.mjs';
 import { resolveLinks } from '../../project-links.mjs';
 import { createSessionDependencies } from '../source/session-dependencies.mjs';
 import { createSessionFailure } from './session-failure.mjs';
-import { digest } from './session-proof.mjs';
+import { digest } from './session-proof.constants.mjs';
 import { createSessionSource } from '../source/session-source.mjs';
 import { createWebLaunch } from '../web/web-launch.mjs';
+import { MAX_NAMES_SHOWN } from './session-run.constants.mjs';
 
-const MAX_NAMES_SHOWN = 40;
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** A start from the approved plan to the app running, or to the cause of the failure. */

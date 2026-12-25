@@ -1,20 +1,5 @@
-export type PlatformId = 'web' | 'android' | 'ios';
-export type Cell = { scripts: string[]; port?: number; args?: string[]; flavor?: string; scheme?: string };
-type Platforms = Partial<Record<PlatformId, Cell>>;
-export type Variable = { name: string; environments?: string[]; variants?: string[]; platforms?: PlatformId[]; optional?: boolean };
-export type Contract = {
-  schemaVersion: 3; node?: string; install?: string;
-  environments: Record<string, Platforms & { name?: string }>;
-  variants?: Record<string, { name?: string; environments: Record<string, Platforms> }>;
-  variables?: Variable[];
-  provides?: { name: string; path: string; label?: string };
-  requires?: { name: string; variable: string }[];
-};
-export type ContractView = {
-  repositoryId: string; file: string; version: { branch: string; sha: string }; folderBranch: string; editable: boolean; present: boolean;
-  contract: Contract | null; text?: string; invalid?: { message: string }; scripts: string[]; draft?: { contract: Contract; notes: string[] };
-  availability?: Record<string, Record<string, Record<string, { available: boolean }>>>;
-};
+import type { PlatformId, Platforms, Variable, Contract } from './contract-model.types';
+
 export const platformIds: PlatformId[] = ['web', 'android', 'ios'];
 
 const tables = (contract: Contract) => contract.variants ? Object.values(contract.variants).map(variant => variant.environments) : [contract.environments];

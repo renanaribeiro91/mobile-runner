@@ -2,7 +2,8 @@
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { MAX_MIRRORED } from '../../domain/mirroring/mirrored-phones.constants.mjs';
 import { iphoneView } from '../../domain/identity/iphone-view.mjs';
-import { TRIES, lostFrame, retryIn } from '../../domain/screen/picture-retries.mjs';
+import { lostFrame, retryIn } from '../../domain/screen/picture-retries.mjs';
+import { TRIES } from '../../domain/screen/picture-retries.constants.mjs';
 import { phonesMeant } from '../../domain/mirroring/mirrored-phones.mjs';
 import { latestImageFirst, startControlScreen } from '../session/control-screen.mjs';
 
@@ -11,7 +12,6 @@ import { latestImageFirst, startControlScreen } from '../session/control-screen.
 /** @typedef {{ screen: () => Promise<any>, stop: (options?: { keep?: boolean }) => Promise<unknown> | void }} PhoneAgent */
 /** @typedef {{ reason?: string, detail?: string, painted?: boolean, moved?: boolean }} Ending */
 /** @typedef {{ phone: Phone, stopped: boolean, automatorFailed?: boolean, view?: import('../../domain/identity/iphone-view.mjs').IphoneView, agent?: PhoneAgent, finish?: (ending: Ending) => void, wake?: () => void }} Shown */
-
 
 /**
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.

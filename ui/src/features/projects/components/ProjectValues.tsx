@@ -4,8 +4,8 @@ import { Eye, EyeOff } from 'lucide-react';
 import { BusyText, useBusy } from '../../../shared/components/busy';
 import { Skeleton } from '../../../shared/components/skeleton';
 import { explain } from '../../../shared/runner/runner-error';
-import type { Variable } from '../model/contract-model';
-import type { Selection } from '../hooks/use-project-version';
+import type { Variable } from '../model/contract-model.types';
+import type { Selection } from '../model/use-project-version.types';
 
 const call = <T,>(channel: string, payload: object = {}) => invoke(channel, payload) as Promise<T>;
 const fileName = (file: string) => file.split(/[\\/]/).pop() ?? file;

@@ -6,9 +6,8 @@ import { newEventId, shownLog, validLogEvent } from '../reading/log-event.mjs';
 import { createLogIndex } from './log-index.mjs';
 import { appendedTo, breathe, longestLine, newestOf } from '../reading/log-reading.mjs';
 import { createLogWriter } from './log-writer.mjs';
+import { DEFAULT_MAX_BYTES, APPEND_READ_MAX } from './log-store.constants.mjs';
 
-export const DEFAULT_MAX_BYTES = 50 * 1024 * 1024;
-const APPEND_READ_MAX = 4 * 1024 * 1024;
 const positive = value => Number.isSafeInteger(value) && value > 0;
 
 /** Who is told that a session wrote a log (once per stored event, with the session id): the push that replaces readers asking again and again. */

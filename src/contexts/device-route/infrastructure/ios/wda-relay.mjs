@@ -1,12 +1,7 @@
 // @ts-check
 import { readFile } from 'node:fs/promises';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-
-/** The port the relay listens on in the phone (beside WDA's 8100 and its screen's 9100). */
-export const RELAY_DEVICE_PORT = 8102;
-
-const START_ANCHOR = '  [self initScreenshotsBroadcaster];\n';
-const CLASS_ANCHOR = '@implementation FBWebServer\n';
+import { START_ANCHOR, CLASS_ANCHOR } from './wda-relay.constants.mjs';
 
 /**
  * WDA's FBWebServer.m with the relay in it: the relay's code right before the class and its start right after the screen stream starts.

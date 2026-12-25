@@ -4,16 +4,7 @@ import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'no
 import path from 'node:path';
 import { rename } from '../../../../../shared/files/raw-fs.mjs';
 import { deviceFailure, runLogged } from './wda-output.mjs';
-
-const APP = 'WebDriverAgentRunner-Runner.app';
-const SIGN_MS = 60 * 1000;
-const INSTALL_IDLE_MS = 60 * 1000;
-
-/** The test libraries Xcode puts inside the app: with them inside it opens only from Xcode; without them it uses the phone's own and opens by itself (iOS 17 and later). */
-const XCODE_ONLY = /^(?:XC.*\.framework|Testing\.framework|libXCTestSwiftSupport\.dylib)$/;
-
-/** What an app opened with devicectl receives in its environment. */
-export const DIRECT_ENV_PREFIX = 'DEVICECTL_CHILD_';
+import { APP, SIGN_MS, INSTALL_IDLE_MS, XCODE_ONLY, PERSON_SOLVES } from './wda-direct.constants.mjs';
 
 const exists = (/** @type {string} */ file) => access(file).then(() => true, () => false);
 
@@ -64,6 +55,4 @@ export function createDirectLaunch({ xcrun, env, spawnImpl, registry }) {
   };
 }
 
-/** What no other way of opening the agent solves: the person acts on the phone or installs what is missing. */
-const PERSON_SOLVES = new Set(['IOS_DEVICE_LOCKED', 'IOS_DEVELOPER_MODE_OFF', 'IOS_DEVELOPER_APP_UNTRUSTED', 'IOS_DEVICE_NOT_TRUSTED', 'IOS_DEVICE_USB_REQUIRED', 'TOOLCHAIN_MISSING']);
 export const anotherWay = (/** @type {any} */ error) => !PERSON_SOLVES.has(error?.code);

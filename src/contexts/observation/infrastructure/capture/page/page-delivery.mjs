@@ -1,4 +1,4 @@
-import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, OBSERVE_REPORT_PATH } from '../../../../device-route/domain/observed-page.mjs';
+import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, OBSERVE_REPORT_PATH } from '../../../../device-route/domain/observed-page.constants.mjs';
 
 /** Defines `push(event)`: what the page scripts hand over is delivered in batches, retried when the Runner does not answer. */
 export const deliveryScript = beaconUrl => `  var queue = [], timer = null, sending = false, dropped = 0, post = window.fetch ? window.fetch.bind(window) : null;

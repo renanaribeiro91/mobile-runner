@@ -1,6 +1,4 @@
-// The two property-list encodings Apple's inspector services speak: binary (Web Inspector, lockdown replies in some
-// builds) and XML (usbmuxd, lockdown). Only the types those services use: dict, array, string, data, integer, real, boolean.
-const MAGIC = 'bplist00';
+import { MAGIC } from './plist.constants.mjs';
 
 export function decodeBinary(buffer) {
   if (buffer.length < 40 || buffer.toString('latin1', 0, 8) !== MAGIC) throw new Error('PLIST_INVALID');

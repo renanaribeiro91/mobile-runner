@@ -3,7 +3,8 @@ import { access, readFile, readdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { androidStudioPlaces, studioJava } from '../android/android-studio.mjs';
-import { JDK_MAJORS, javaBinary, managedJdkHome } from '../environment/toolchains.mjs';
+import { javaBinary, managedJdkHome } from '../environment/toolchains.mjs';
+import { JDK_MAJORS } from '../environment/toolchains.constants.mjs';
 
 export async function javaHomeMajor(home) {
   const version = (await readFile(path.join(home, 'release'), 'utf8').catch(() => '')).match(/^JAVA_VERSION="(?:1\.)?(\d+)/m);

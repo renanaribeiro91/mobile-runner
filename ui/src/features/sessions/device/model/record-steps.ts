@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { KEY } from './record-steps.constants.ts';
 
-const KEY = 'mobile-runner.record-steps';
 /** Whether a video is saved with its step by step: on until the person turns it off, and remembered. */
 export const stepsWanted = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 

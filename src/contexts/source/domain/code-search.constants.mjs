@@ -9,3 +9,7 @@ export const LEFT_OUT = ['node_modules', 'dist', 'build', 'www', '.angular', '.g
 export const LEFT_OUT_FILES = ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', '*.map', '*.min.js', '*.min.css', '*.svg', '*.snap'];
 /** Code that only exercises the app: it repeats the texts and would hide where they come from. */
 export const TEST_FILES = ['*.spec.*', '*.test.*', '*.stories.*', '*.mock.*', '__tests__', '__mocks__', 'mocks', 'e2e', 'cypress'];
+/** A piece of a path that changes from one call to the next: a number, an id, a parameter. */
+export const VARIABLE = /^(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|:.*|\{.*\}|\$\{.*\})$/i;
+export const HTTP_CALL = /\b(?:get|post|put|patch|delete|request|fetch|ajax)\s*(?:<[^>]*>+)?\s*\(/i;
+export const COMMENT = /^\s*(?:\/\/|\*|\/\*|<!--|#)/;

@@ -3,9 +3,10 @@ import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
-import { WDA_VERSION } from '../../../../toolchain/infrastructure/install/apple/install-webdriveragent.mjs';
+import { WDA_VERSION } from '../../../../toolchain/infrastructure/install/apple/install-webdriveragent.constants.mjs';
 import { deviceFailure, reasonOf, runLogged } from './wda-output.mjs';
-import { AGENT_SOURCE_VERSION, agentSource } from './wda-source.mjs';
+import { agentSource } from './wda-source.mjs';
+import { AGENT_SOURCE_VERSION } from './wda-source.constants.mjs';
 
 /** @type {Map<string, string>} The build of each Xcode program, as it last answered. */
 const xcodeBuilds = new Map();

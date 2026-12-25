@@ -5,10 +5,10 @@ import { windowsChildEnv } from '../../../../../shared/process/execution/windows
 import { hostAvdArchitecture } from '../../android/android-sdk.mjs';
 import { forgetJdkChoices } from '../../java/jdk.mjs';
 import { forgetToolProbes } from '../../environment/tool-probes.mjs';
-import { JDK_MAJORS, javaBinary, managedJdkDir, managedJdkHome, toolchainRoot } from '../../environment/toolchains.mjs';
+import { javaBinary, managedJdkDir, managedJdkHome, toolchainRoot } from '../../environment/toolchains.mjs';
+import { JDK_MAJORS } from '../../environment/toolchains.constants.mjs';
 import { done, fetchText, installArchive, requestContext, swapInFolder } from './install-archive.mjs';
-
-const ADOPTIUM_API = 'https://api.adoptium.net/v3/assets/latest';
+import { ADOPTIUM_API, FAILED_FOR_MS } from './install-jdk.constants.mjs';
 
 function adoptiumTarget(platform, arch) {
   const os = { darwin: 'mac', linux: 'linux', win32: 'windows' }[platform], architecture = { x64: 'x64', arm64: 'aarch64' }[arch];
@@ -49,7 +49,6 @@ export async function installJdk(major, options = {}) {
   return { id: 'jdk', version: String(major), home };
 }
 
-const FAILED_FOR_MS = 60 * 1000;
 const failures = new Map();
 /** Installs the JDK a build is missing and answers its home; null when it did not work, and a network that blocks it is not asked again for a minute. */
 export async function installMissingJdk(major, { install = installJdk, now = Date.now, signal } = {}) {

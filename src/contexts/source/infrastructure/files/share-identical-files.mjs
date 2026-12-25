@@ -3,15 +3,9 @@ import path from 'node:path';
 import { lstat, mkdir, open, readdir, rename, rm, writeFile } from '../../../../shared/files/raw-fs.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-
-const MARK = '.files-shared';
-const MIN_BYTES = 16 * 1024;
-const RECENT_MS = 10 * 60 * 1000;
-const PIECE = 256 * 1024;
-const NOT_SHAREABLE = new Set(['ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EINVAL', 'ENOSYS', 'EPERM']);
+import { MARK, MIN_BYTES, RECENT_MS, PIECE, NOT_SHAREABLE, BATCH } from './share-identical-files.constants.mjs';
 
 const CLONE_FLAGS = process.platform === 'darwin' ? ['-c'] : process.platform === 'linux' ? ['--reflink=always'] : null;
-const BATCH = 200;
 
 /** Copy-on-write copies of `sources` into `directory`: the copies share their blocks with the originals until one is written, so no write ever reaches the other. Node's own copy does not clone on macOS. */
 async function cloneInto(/** @type {string[]} */ sources, /** @type {string} */ directory) {

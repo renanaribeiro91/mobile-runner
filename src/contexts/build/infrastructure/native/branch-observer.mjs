@@ -4,9 +4,7 @@ import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { isRunnerEndpointUrl } from '../../../../shared/domain/network/network-endpoint.mjs';
 import { beaconScript } from '../../../observation/infrastructure/capture/page/page-bootstrap.mjs';
 import { allowDevServerAccess, enableWebViewDebugging } from '../../../source/infrastructure/live-sync/live-reload.mjs';
-
-const PUBLIC_INDEX = { android: 'android/app/src/main/assets/public/index.html', ios: 'ios/App/App/public/index.html' };
-const RUNTIME_CONFIG = { android: 'android/app/src/main/assets/capacitor.config.json' };
+import { PUBLIC_INDEX, RUNTIME_CONFIG } from './branch-observer.constants.mjs';
 
 /**
  * Adds the Runner's observer to the build copy of a packaged app (never to the project): the page reports its console, network and errors to `url` while the Runner

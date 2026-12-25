@@ -1,13 +1,11 @@
 // @ts-check
 import { callTool, toolFailure } from './call-tool.mjs';
-import { FORM_CODES, formQuestion } from '../request/form-question.mjs';
+import { formQuestion } from '../request/form-question.mjs';
+import { FORM_CODES } from '../request/form-question.constants.mjs';
 import { text } from './tool-kit.mjs';
 import { findTool, tools } from '../tools/catalog.mjs';
+import { PROTOCOL_VERSION, INSTRUCTIONS } from './message-handler.constants.mjs';
 
-const PROTOCOL_VERSION = '2025-06-18';
-const INSTRUCTIONS = `Mobile Runner roda, controla e observa os apps cadastrados da pessoa em navegador, Android e iPhone, com logs, rede e evidências. Qualquer pedido pode ir em say, nas palavras da pessoa: runner_ask aceita tudo ("roda a loja no android", "mostra os erros de rede", "toca em Entrar", "libera espaço") e cada ferramenta também lê say. Se faltar algo ou houver dúvida, a resposta é uma pergunta com as opções numeradas e o valor a reenviar: pergunte à pessoa com a sua ferramenta de pergunta e chame de novo com a resposta.
-
-Para usar o app: session_run, device_observe, device_flow (vários passos), device_act e device_wait (use e não guarde as credenciais que a pessoa passou), session_capture para provar, session_logs e session_request para erros e rede. Não edite arquivos dos projetos nem troque endereços. O que apaga dados ou muda a máquina só acontece depois do sim da pessoa na janela do Runner.`;
 /**
  * One JSON-RPC message in, the reply out (null for notifications). `connection` is what lasts across one client's calls: the question a router left open and how to ask the person.
  * @param {any} message @param {import('../tools/tool.d.mts').Call} call @param {string} version @param {import('../tools/tool.d.mts').Connection} [connection]

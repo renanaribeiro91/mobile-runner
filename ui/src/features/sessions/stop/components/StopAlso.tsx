@@ -1,5 +1,4 @@
-/** One list for both directions of "Parar também": the apps that use the session and the projects it uses. Nothing starts checked unless the caller says so. */
-export type StopAlsoItem = { id: string; text: string; note?: string };
+import type { StopAlsoItem } from '../model/stop-also.types';
 
 /** The confirm button says what it will stop: the session alone, or how many together. */
 export const stopLabel = (label: string, count: number) => count > 1 ? `Parar ${count} sessões` : `Parar ${label}`;

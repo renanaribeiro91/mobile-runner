@@ -1,4 +1,5 @@
-import { TERMINAL_STATES, isRunning, mainStatus } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
+import { isRunning, mainStatus } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
+import { TERMINAL_STATES } from '../../../../../../src/shared/domain/sessions/session-states.constants.mjs';
 
 /** A session in one of these states changes no more: its logs are read once, not polled. */
 export const terminalStates = TERMINAL_STATES;

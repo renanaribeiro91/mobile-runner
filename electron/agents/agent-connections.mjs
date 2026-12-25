@@ -6,10 +6,7 @@ import { GUI_PATH_DIRS } from '../../src/contexts/toolchain/infrastructure/envir
 import { RunnerError } from '../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary, spawnTarget } from '../../src/shared/process/execution/resolve-binary.mjs';
 import { profileEnv } from '../../src/contexts/agents/infrastructure/claude-profiles.mjs';
-
-const NAME = 'mobile-runner';
-/** What `claude mcp remove` says when the server was never added in that profile. */
-const NOT_CONFIGURED = /no (\S+ )?MCP server (found|named)/i;
+import { NAME, NOT_CONFIGURED } from './agent-connections.constants.mjs';
 
 export const agents = ['claude'];
 export const agentInstallUrls = { claude: 'https://docs.claude.com/en/docs/claude-code/setup' };

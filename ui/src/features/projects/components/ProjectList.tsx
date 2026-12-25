@@ -1,11 +1,9 @@
 import { FolderGit2, Trash2 } from 'lucide-react';
 import { messageFor } from '../../../shared/runner/runner-error';
 import { AddProject } from './AddProject';
-import type { BrokenRepository, Repository } from '../model/repository.types';
+import type { Props } from '../model/project-list.types';
 
 const folderName = (path: string, fallback: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? fallback;
-
-type Props = { repositories: Repository[]; broken: BrokenRepository[]; running: Set<string>; onOpen: (id: string) => void; onRemove: (id: string) => void; onAdded: (id: string) => void };
 
 /** Every registered project; one whose folder is gone stays, saying why and asking for the new folder. */
 export function ProjectList({ repositories, broken, running, onOpen, onRemove, onAdded }: Props) {

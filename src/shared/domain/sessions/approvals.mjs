@@ -1,9 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../errors/errors.mjs';
-
-const MAX_ENTRIES = 10;
-export const GRANT_TTL_MS = 2 * 60 * 1000;
+import { MAX_ENTRIES, GRANT_TTL_MS } from './approvals.constants.mjs';
 
 /**
  * What an agent may do only with the person's yes. `require(key, confirm, request)` passes once for a `confirm` code the person granted for that same `key`;

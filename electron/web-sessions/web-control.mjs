@@ -1,5 +1,6 @@
 // @ts-check
 import { pageSizeOf, showPageAt } from '../windows/page-size.mjs';
+import { INSPECTOR_DOMAINS, SESSION_ID, MAX_PARAMS_BYTES, PEEK_METHODS, CONTROL_WAIT_MS, CONTROL_POLL_MS, WEB_URL } from './web-control.constants.mjs';
 
 // The core drives a Web session's browser window through Electron main, which alone holds its debugger. Main forwards
 // only the protocol methods below; anything else is refused here, whatever the core asks.
@@ -11,17 +12,7 @@ export const webMethods = new Set([
   'Network.emulateNetworkConditions', 'Browser.grantPermissions', 'Browser.setPermission', 'Browser.resetPermissions',
   'Page.captureScreenshot', 'Page.navigate', 'Page.reload', 'Page.getNavigationHistory', 'Page.navigateToHistoryEntry',
 ]);
-/** What the DevTools frontend may ask of the page it inspects: its own domains, never the browser, the target list or request interception. */
-const INSPECTOR_DOMAINS = new Set(['DOM', 'CSS', 'Overlay', 'Network', 'Page', 'Runtime', 'Log', 'DOMStorage', 'IndexedDB', 'CacheStorage', 'Storage', 'Performance', 'Profiler', 'HeapProfiler', 'Debugger', 'DOMDebugger', 'Inspector', 'Emulation', 'Audits', 'Accessibility', 'Animation', 'LayerTree', 'Memory', 'ServiceWorker', 'Media', 'Input']);
 export const inspectorMethod = method => INSPECTOR_DOMAINS.has(String(method).split('.')[0]) && !['Page.navigate', 'Page.setDocumentContent'].includes(method);
-const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const MAX_PARAMS_BYTES = 1024 * 1024;
-/** What may look at the window without opening one: reading the history and reading a value from the page. */
-const PEEK_METHODS = new Set(['Page.getNavigationHistory', 'Runtime.evaluate', 'Runner.pageSize']);
-/** How long a command waits for a window that is still loading or getting its debugger back. */
-const CONTROL_WAIT_MS = 8000;
-const CONTROL_POLL_MS = 150;
-const WEB_URL = /^https?:\/\//i;
 
 /** Whether each window was already maximized before the Runner maximized it, so leaving "Janela inteira" does not shrink a window the person had maximized. */
 const maximizedBefore = new WeakMap();

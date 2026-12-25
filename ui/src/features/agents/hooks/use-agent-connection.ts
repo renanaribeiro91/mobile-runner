@@ -3,8 +3,8 @@ import { invoke } from '../../../shared/runner/runner';
 import { explain } from '../../../shared/runner/runner-error';
 import { useBusy } from '../../../shared/components/busy';
 import { REFRESH_MS } from '../model/agents.constants';
-import type { AgentState } from '../model/agent-commands';
-import type { CopilotoState } from '../components/Copiloto';
+import type { AgentState } from '../model/agent-commands.types';
+import type { CopilotoState } from '../model/copiloto.types';
 
 /** Claude Code and the Copiloto on this computer, checked again while the tab is in front. */
 export function useAgentConnection() {

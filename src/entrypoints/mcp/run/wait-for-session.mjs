@@ -1,19 +1,12 @@
 // @ts-check
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
-import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.mjs';
 import { sleep } from '../server/tool-kit.mjs';
+import { FIRST_SCREEN_MS, FIRST_SCREEN_NODES, FAILED_STATES, READY } from './wait-for-session.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
 
-/** How long a ready session waits for its first screen to have something on it, and how much of it the answer brings. */
-const FIRST_SCREEN_MS = 20_000;
-const FIRST_SCREEN_NODES = 60;
-
-const FAILED_STATES = new Set([...TERMINAL_STATES, 'STOPPING', 'STOP_FAILED']);
-
 /** @param {any} session */
 const sessionUrl = session => session.serverUrl ?? session.remoteUrl ?? (session.port ? `http://localhost:${session.port}` : undefined);
-const READY = new Set(['REMOTE_HTTP_READY', 'APP_LAUNCHED']);
 // A host dev server answering is not the app open: the Runner's browser check (APP_READY, or appReady FAILED) settles it.
 const isReady = (/** @type {any} */ session) => session.state === 'APP_READY' || (session.state === 'RUNNING' && READY.has(session.readiness));
 const notOpened = (/** @type {any} */ session) => session.state === 'RUNNING' && session.readiness === 'HTTP_READY' && session.appReady === 'FAILED';

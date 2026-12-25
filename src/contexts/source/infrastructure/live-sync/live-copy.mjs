@@ -7,9 +7,10 @@ import { inside, ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { BASELINE_PATHS, appliedByRestart, generatedByBuild, projectPath } from './live-sync-rules.mjs';
+import { appliedByRestart, generatedByBuild, projectPath } from './live-sync-rules.mjs';
+import { BASELINE_PATHS } from './live-sync-rules.constants.mjs';
+import { CLONE_TIMEOUT_MS } from './live-copy.constants.mjs';
 
-const CLONE_TIMEOUT_MS = 120000;
 const hash = data => createHash('sha256').update(data).digest('hex');
 const missing = error => { if (error.code !== 'ENOENT') throw error; };
 

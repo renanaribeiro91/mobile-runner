@@ -1,6 +1,6 @@
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import { useEffect, useState } from 'react';
-import type { AgentActivity } from '../model/agent-commands';
+import type { AgentActivity } from '../model/agent-commands.types';
 
 const read = (value: unknown): AgentActivity => { const found = value as Partial<AgentActivity> | null; return { active: found?.active === true, sessions: Array.isArray(found?.sessions) ? found.sessions : [] }; };
 

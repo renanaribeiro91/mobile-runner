@@ -1,12 +1,8 @@
 // @ts-check
 import { safe } from '../logs/private-text.mjs';
 import { clock, failuresOf, parseHttp } from './session-report.mjs';
+import { LINES_SHOWN, LINE_CHARS, INTERNAL } from './ticket-text.constants.mjs';
 // The text of a ticket: short, ready to paste, and with nothing that identifies someone. The details stay in the files beside it.
-
-const LINES_SHOWN = 5;
-const LINE_CHARS = 200;
-/** The app's whole traffic: tokens and personal data as they travelled. */
-const INTERNAL = /^(?:logs\.md$|requisicoes\/)/;
 
 /** Which files of the evidence folder go to a ticket and which stay in the team. @param {string[]} files */
 export const splitFiles = files => ({ attach: files.filter(name => !INTERNAL.test(name) && name !== 'ticket.md'), internal: files.filter(name => INTERNAL.test(name)) });

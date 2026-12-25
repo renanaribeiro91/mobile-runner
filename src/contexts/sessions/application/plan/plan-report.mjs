@@ -1,22 +1,10 @@
 import { errorMessages } from '../../../../shared/domain/errors/error-messages.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../projects/application/contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../projects/application/contract/project-contract.constants.mjs';
 import { contractProblemText } from '../../../projects/domain/contract-problems.mjs';
-import { DEPENDENCY_DOWNLOAD } from '../../../toolchain/domain/check-copy.mjs';
-
-const KNOWN_CODES = new Set([
-  'ADAPTER_NOT_INSTALLED', 'PROJECT_WEB_UNSUPPORTED', 'PACKAGE_LAYOUT_UNSUPPORTED', 'MANIFEST_INVALID', 'REGISTRATION_INVALID', 'SOURCE_MODE_INVALID', 'SOURCE_REF_REQUIRES_REF_MODE',
-  'GIT_REF_INVALID', 'GIT_REFERENCE_UNAVAILABLE', 'BRANCH_REMOTE_UNREACHABLE', 'BRANCH_REMOTE_ACCESS_DENIED', 'BRANCH_REMOTE_NOT_ALLOWED', 'BRANCH_REMOTE_ADDRESS_INVALID', 'BRANCH_NOT_FOUND', 'BINARY_NOT_FOUND',
-  'NODE_VERSION_UNRESOLVED', 'NODE_RUNTIME_MISSING', 'STAGE_UNSUPPORTED', 'PLATFORM_UNSUPPORTED',
-  'CONFIG_INVALID', 'SECRET_STORAGE_UNAVAILABLE', 'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE',
-  'DISK_LOW', 'DISK_SPACE_CRITICAL', 'DISK_BUDGET_INSUFFICIENT', 'PORT_IN_USE', 'CONTRACT_DRIFT',
-  'GIT_ARCHIVE_FAILED', 'GIT_ARCHIVE_UNSAFE', 'PATH_ESCAPE', 'PREFLIGHT_STALE', 'RUNNER_SOURCE_UNVERIFIABLE', 'AVD_IMAGE_MISSING', 'PROJECT_CONTRACT_INVALID', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED',
-]);
+import { KNOWN_CODES, CHECK_LABELS } from './plan-report.constants.mjs';
 
 export const pending = message => ({ status: 'pending', message });
 export const issue = (code, message, status = 'blocked') => ({ status, code, message });
-
-const CHECK_LABELS = { branch: 'Versão do código', node: 'Node', registry: DEPENDENCY_DOWNLOAD, config: 'Configuração', stage: 'Ambiente',
-  workspace: 'Dependências', remote: 'Outro projeto', platform: 'Plataforma', disk: 'Disco', port: 'Porta' };
 
 // Do not return exception messages: they may include commands, paths or secrets. Codes and names are safe.
 export function diagnostic(id, error) {

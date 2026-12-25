@@ -1,5 +1,6 @@
 import { INSTALLABLE_TOOLS } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
-import { targetFor, type InstallTarget } from '../../requirements/components/install-tool';
+import { targetFor } from '../../requirements/components/install-tool';
+import type { InstallTarget } from '../../requirements/model/install-tool.types';
 import { hostIsMac, iosToolIds } from '../../../shared/model/platform-labels';
 import type { Prerequisite } from './machine.types';
 

@@ -1,14 +1,8 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
+import { TAP_MS, LONG_PRESS_MS, SWIPE_MS, DRAG_MS, DRAG_HOLD_MS, MOVE_INTERVAL_MS, TOUCH_ACTIONS } from './android-input.constants.mjs';
 
-const TAP_MS = 20;
-const LONG_PRESS_MS = 800;
-const SWIPE_MS = 250;
-const DRAG_MS = 400;
-const DRAG_HOLD_MS = 150;
-const MOVE_INTERVAL_MS = 16;
 const unavailable = () => new RunnerError('OPERATION_UNSUPPORTED', { reason: 'O toque ao vivo não está disponível neste aparelho; o toque acontece ao soltar.' });
-const TOUCH_ACTIONS = new Set(['tap', 'long_press', 'swipe', 'drag']);
 
 /**
  * The touch events one gesture is, with the pause after each (pixels of the captured frame): a finger goes down, moves along the line at the pace of the display and lifts.

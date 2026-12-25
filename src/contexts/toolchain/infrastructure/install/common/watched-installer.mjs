@@ -8,6 +8,7 @@ import { killTree } from '../../../../../shared/process/termination/kill-tree.mj
 import { spawnTarget } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
 import { cancelledOr } from './install-archive.mjs';
+import { IDLE_LIMIT_MS } from './watched-installer.constants.mjs';
 
 const treeBytes = async (directory, keep = () => true) => {
   let total = 0;
@@ -31,8 +32,6 @@ export function killTreeOnAbort(child, signal, { platform = process.platform, ki
   child.once('exit', release);
   return release;
 }
-
-const IDLE_LIMIT_MS = 10 * 60 * 1000;
 
 /**
  * Runs an installer program. Progress comes from its own percent lines, from the file it says it is downloading or unzipping

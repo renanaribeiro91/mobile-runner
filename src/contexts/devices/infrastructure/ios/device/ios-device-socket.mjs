@@ -1,10 +1,8 @@
 import net from 'node:net';
 import tls from 'node:tls';
 import { decodeXml, encodeXml } from '../../../../../shared/text/plist.mjs';
+import { USBMUXD, LOCKDOWN_PORT, SERVICE } from './ios-device-socket.constants.mjs';
 
-const USBMUXD = '/var/run/usbmuxd';
-const LOCKDOWN_PORT = 62078;
-const SERVICE = 'com.apple.webinspector';
 const htons = port => ((port & 255) << 8) | (port >> 8);
 
 /** One request to usbmuxd (plist over its own 16-byte header); resolves with the reply and the still-open socket. */

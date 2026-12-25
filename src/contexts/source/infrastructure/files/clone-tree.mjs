@@ -6,9 +6,8 @@ import { rename } from '../../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { SOURCE } from './clone-tree.constants.mjs';
 
-// One clonefile(2) call clones a whole directory on APFS (3.9 s for 141 mil arquivos); `cp -c -R` clones file by file (33 s).
-const SOURCE = '#include <sys/clonefile.h>\n#include <stdio.h>\nint main(int c, char **v) { if (c != 3) return 2; int r = clonefile(v[1], v[2], 0); if (r) perror("clonefile"); return r ? 1 : 0; }\n';
 let helper;
 
 async function cloneHelper(root) {

@@ -6,10 +6,11 @@ import { CANCELLABLE_STATES, cancelInstall, installNote, removeInstalls, startIn
 import { ConfirmDialog } from '../../../../shared/components/confirm';
 import { SessionLogs } from '../../logs/components/SessionLogs';
 import { SessionNotice } from './SessionNotice';
-import { SessionFacts, platformName, spoken, type RowView } from './SessionFacts';
+import { SessionFacts, platformName, spoken } from './SessionFacts';
+import type { RowView } from '../model/session-facts.types';
 import { SpaceBar } from '../../list/components/SpaceBar';
 import { formatDuration } from '../../shared/model/elapsed';
-import type { LogEvent } from '../../logs/model/log-model';
+import type { LogEvent } from '../../logs/model/log-model.types';
 
 const when = (at: string) => new Date(at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
 

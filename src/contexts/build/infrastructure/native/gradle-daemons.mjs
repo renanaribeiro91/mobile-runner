@@ -1,9 +1,6 @@
 // @ts-check
 import { exec } from '../../../../shared/process/execution/child.mjs';
-
-const DAEMON = 'org.gradle.launcher.daemon.bootstrap.GradleDaemon';
-/** Only the java process itself: a shell or search whose command line merely mentions the daemon is not one. */
-const JAVA_COMMAND = /^\s*\d+\s+("[^"]*java(\.exe)?"|\S*java(\.exe)?)\s/i;
+import { DAEMON, JAVA_COMMAND } from './gradle-daemons.constants.mjs';
 
 /**
  * The pids of the Gradle daemons running now, by their command line, the same way on macOS, Linux and Windows.

@@ -1,0 +1,1 @@
+export const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };

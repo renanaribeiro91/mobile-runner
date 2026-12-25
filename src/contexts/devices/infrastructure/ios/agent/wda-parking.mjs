@@ -1,11 +1,7 @@
 // @ts-check
 import { setTimeout as delay } from 'node:timers/promises';
 import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
-
-export const SESSION_CLOSE_MS = 3000;
-
-/** How long an agent nobody uses stays on the device: enough for running the session again to take it over, short enough for the phone to be free of it. */
-const PARKED_MS = 20 * 1000;
+import { SESSION_CLOSE_MS, PARKED_MS } from './wda-parking.constants.mjs';
 
 /** @typedef {import('./wda-agent.d.mts').Agent} Agent */
 

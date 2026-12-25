@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { isBlankPng } from '../../../../devices/infrastructure/screen/screen-capture.mjs';
-import { LIVE_RELOAD_CODES } from '../../../../source/domain/live-reload.mjs';
+import { LIVE_RELOAD_CODES } from '../../../../source/domain/live-reload.constants.mjs';
 import { sessionLogStore } from '../../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
-import { APP_STATUS_NOTICES } from '../../../domain/app-status.mjs';
+import { APP_STATUS_NOTICES } from '../../../domain/app-status.constants.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
 
 // A WebView paints a blank frame first: wait for a frame that is not blank and holds steady between two captures.

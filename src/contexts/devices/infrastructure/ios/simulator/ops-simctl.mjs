@@ -4,12 +4,7 @@ import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../../../shared/files/paths.mjs';
 import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
-
-const WDA_RUNNER = 'com.facebook.WebDriverAgentRunner.xctrunner';
-const SERVICES = ['all', 'calendar', 'contacts-limited', 'contacts', 'location', 'location-always', 'photos-add', 'photos', 'media-library', 'microphone', 'motion', 'reminders', 'siri'];
-const NOTHING_TO_TERMINATE = /found nothing to terminate/;
-const NETWORK = 'O Simulador usa a rede do Mac: o Runner não consegue cortá-la nem limitá-la só para o aparelho.';
-const STATUS_BAR_FLAGS = ['time', 'dataNetwork', 'wifiBars', 'cellularBars', 'operatorName', 'batteryState', 'batteryLevel'];
+import { WDA_RUNNER, SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */
 export function simctlFailure(/** @type {any} */ error) {

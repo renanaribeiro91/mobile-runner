@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { explain, failure } from '../../../../shared/runner/runner-error';
 import { useRecorder } from '../../../live-screen/hooks/use-recorder';
-import type { ScreenStatus } from '../../../live-screen/hooks/use-live-screen';
 import { saveFile, useSaved } from '../../../../shared/components/saved-file';
 import { waitFor } from '../../../../shared/model/wait-for';
 import { useWindowTask } from '../../../../shared/model/window-tasks';
-
-const LIVE_WAIT_MS = 30000;
-
-type Options = { sessionId: string; fileName: string; canvas: RefObject<HTMLCanvasElement | null>; status: ScreenStatus; shot: () => Promise<Uint8Array | null>; onKeep: (keep: boolean) => void; setNotice: (text: string) => void };
+import { LIVE_WAIT_MS } from '../model/use-screen-capture.constants.ts';
+import type { Options } from '../model/use-screen-capture.types';
 
 /** The picture of the device saved as an image or a video, asked by the buttons or by the agent. `onKeep` holds the picture on while it records and while the agent waits for it. */
 export function useScreenCapture({ sessionId, fileName, canvas, status, shot, onKeep, setNotice }: Options) {

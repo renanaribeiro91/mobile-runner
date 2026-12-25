@@ -7,11 +7,8 @@ import { dataDir } from '../../../../shared/files/paths.mjs';
 import { downloadFailure, downloadVerified } from '../../../../shared/process/downloads/download-verified.mjs';
 import { openDownload, readText } from '../../../../shared/process/downloads/http-download.mjs';
 import { releaseName } from './node-files.mjs';
+import { MAX_ARCHIVE_BYTES, MAX_CHECKSUM_BYTES, DOWNLOAD_FAILURES, LOOPBACK_HOSTS } from './node-download.constants.mjs';
 
-const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;
-const MAX_CHECKSUM_BYTES = 1024 * 1024;
-const DOWNLOAD_FAILURES = { blocked: 'NODE_DOWNLOAD_BLOCKED', interrupted: 'NODE_DOWNLOAD_INTERRUPTED', checksum: 'NODE_CHECKSUM_MISMATCH' };
-const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost'];
 const plain = url => !url.username && !url.password && !url.search && !url.hash;
 const isLoopbackHttp = (url, allowed) => allowed && url.protocol === 'http:' && LOOPBACK_HOSTS.includes(url.hostname);
 

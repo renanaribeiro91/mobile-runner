@@ -1,8 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../../shared/process/execution/idle-deadline.constants.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { avdNameOf } from '../adb/adb-devices.mjs';
 import { avdHeadless } from './avd.mjs';
 import { adbPhones, onDevice } from '../adb/adb-address.mjs';

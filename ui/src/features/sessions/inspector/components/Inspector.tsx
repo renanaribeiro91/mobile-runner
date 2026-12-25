@@ -2,23 +2,21 @@ import { invoke, useRunner } from '../../../../shared/runner/runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Database, Layers, SquareMousePointer } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
-import { INSPECTOR_TABS } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
+import { INSPECTOR_TABS } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.constants.mjs';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
-import { TabNotice, problemOf, type TabProblem } from '../../workspace/components/TabNotice';
+import { TabNotice, problemOf } from '../../workspace/components/TabNotice';
+import type { TabProblem } from '../../workspace/model/tab-notice.types';
 import { StoragePanel } from '../../storage/components/StoragePanel';
 import { StorePanel } from '../../store/components/StorePanel';
+import { FRAME_DEADLINE_MS, FRAME_TIMEOUT } from '../model/inspector.constants.ts';
+import type { Tab } from '../model/inspector.types';
 
-type Tab = 'elements' | 'storage' | 'store';
 /** Console and network live in the Logs and the page's measures in Desempenho; the inspector only holds what they do not show. */
 const tabs: [Tab, string, typeof Database][] = [['elements', INSPECTOR_TABS.elements.label, SquareMousePointer], ['storage', INSPECTOR_TABS.storage.label, Database], ['store', INSPECTOR_TABS.store.label, Layers]];
 
 /** The Runner's own colours, handed to the DevTools frontend in the address so it wears the same surfaces, lines and text instead of its own grays. */
 const runnerTokens = () => { const style = getComputedStyle(document.documentElement); const read = (name: string) => style.getPropertyValue(name).trim();
   return encodeURIComponent(JSON.stringify({ base: read('--surface-2'), panel: read('--surface'), raised: read('--surface-hover'), selected: read('--surface-active'), line: read('--line'), text: read('--text'), muted: read('--muted'), accent: read('--accent') })); };
-
-/** How long the DevTools frontend has to load before the tab says it did not open: the person is never left on an endless "Abrindo". */
-const FRAME_DEADLINE_MS = 20000;
-const FRAME_TIMEOUT: TabProblem = { kind: 'failed', reason: 'O inspetor não abriu a tempo.' };
 
 /** The DevTools frontend follows the Runner's theme: the resolved dark or light, read from the page and kept current. */
 const runnerTheme = () => { const theme = document.documentElement.dataset.theme; return theme === 'light' || (theme === 'auto' && !matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark'; };

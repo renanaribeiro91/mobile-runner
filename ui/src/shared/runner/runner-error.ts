@@ -1,7 +1,7 @@
 import { errorMessages } from '../../../../src/shared/domain/errors/error-messages.mjs';
+import { codePattern } from './runner-error.constants.ts';
+import type { PlanItemAction, Notice } from './runner-error.types';
 
-// Shared IPC error decoding; the main process sends a JSON envelope that Electron prefixes with the channel name.
-const codePattern = /^[A-Z][A-Z0-9_]{2,79}$/;
 export function errorOf(error: unknown): { code: string; prerequisites: string[]; problem?: string; reason?: string; cause?: string } {
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   const message = raw.replace(/^Error:\s*/, '').replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '');
@@ -29,14 +29,6 @@ export function explain(error: unknown): string {
   const { code, reason, cause } = errorOf(error);
   return `${reason ?? messageFor(code)}${cause ? ` Causa: ${cause}` : ''}`;
 }
-
-export type PlanItemAction =
-  | { kind: 'start-project'; repositoryId: string; label: string }
-  | { kind: 'stop-session'; sessionId: string; label: string; project?: string; users?: string[] }
-  | { kind: 'stop-port-owner'; port: number; pid: number; label: string }
-  | { kind: 'install-tool'; installId: string; version?: string; label: string };
-
-export type Notice = { text: string; action?: PlanItemAction };
 
 /** The text for a code plus the fix the core offered for it, so the screen shows one message with one button. */
 export function noticeFor(code: string, action?: PlanItemAction): Notice {

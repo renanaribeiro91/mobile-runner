@@ -8,12 +8,9 @@ import path from 'node:path';
 import { connect, rootCertificates } from 'node:tls';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { BLOCK, LINUX_BUNDLES, WINDOWS_STORES, DAY_MS } from './corporate-ca.constants.mjs';
 
-const BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
 const MAC_KEYCHAINS = ['/Library/Keychains/System.keychain', path.join(os.homedir(), 'Library/Keychains/login.keychain-db')];
-const LINUX_BUNDLES = ['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt'];
-const WINDOWS_STORES = 'Cert:\\LocalMachine\\Root,Cert:\\LocalMachine\\CA,Cert:\\CurrentUser\\Root,Cert:\\CurrentUser\\CA';
-const DAY_MS = 24 * 60 * 60 * 1000;
 const defaultExec = (file, args) => run(file, args, { timeout: 30000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
 
 /** @param {string} text */

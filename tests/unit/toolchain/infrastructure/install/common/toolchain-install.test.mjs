@@ -17,7 +17,8 @@ import { installGit } from '../../../../../../src/contexts/toolchain/infrastruct
 import { installIosSimulatorRuntime } from '../../../../../../src/contexts/toolchain/infrastructure/install/apple/install-ios-simulator.mjs';
 import { installJdk } from '../../../../../../src/contexts/toolchain/infrastructure/install/common/install-jdk.mjs';
 import { installStatus } from '../../../../../../src/contexts/toolchain/infrastructure/install/common/install-archive.mjs';
-import { installWebDriverAgent, wdaSourceDir, WDA_VERSION } from '../../../../../../src/contexts/toolchain/infrastructure/install/apple/install-webdriveragent.mjs';
+import { installWebDriverAgent, wdaSourceDir } from '../../../../../../src/contexts/toolchain/infrastructure/install/apple/install-webdriveragent.mjs';
+import { WDA_VERSION } from '../../../../../../src/contexts/toolchain/infrastructure/install/apple/install-webdriveragent.constants.mjs';
 import { resolveBinary } from '../../../../../../src/shared/process/execution/resolve-binary.mjs';
 
 const sha = (algorithm, bytes) => createHash(algorithm).update(bytes).digest('hex');

@@ -11,7 +11,8 @@ import { androidSdks, hostAvdArchitecture } from '../../toolchain/infrastructure
 import { withLoginEnv } from '../../toolchain/infrastructure/environment/login-env.mjs';
 import { findSdkManager } from '../../toolchain/infrastructure/android/sdkmanager.mjs';
 import { toolSearchDirs } from '../../toolchain/infrastructure/environment/toolchains.mjs';
-import { XCODE_PROBLEMS, probeXcode } from '../../toolchain/infrastructure/apple/xcode.mjs';
+import { probeXcode } from '../../toolchain/infrastructure/apple/xcode.mjs';
+import { XCODE_PROBLEMS } from '../../toolchain/infrastructure/apple/xcode.constants.mjs';
 import { fix, fixes, macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** Hardware acceleration, as the emulator itself answers (`-accel-check`, exit 0 = usable: KVM, WHPX, AEHD, HAXM); on Linux, without an emulator to ask, /dev/kvm. */

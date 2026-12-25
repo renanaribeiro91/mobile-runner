@@ -1,6 +1,5 @@
 // @ts-check
-/** What each Capacitor major asks of the computer (its environment setup page); a newer one asks at least what the last known does. */
-const NEEDS = [{ major: 8, java: 21, xcode: 26 }, { major: 7, java: 21, xcode: 16 }, { major: 6, java: 17, xcode: 15 }, { major: 5, java: 17, xcode: 14 }, { major: 0, java: 11, xcode: 0 }];
+import { NEEDS } from './capacitor-needs.constants.mjs';
 
 /** @param {string | null | undefined} packageText package.json of the app @returns {{ java: number, xcode: number } | null} null when the app does not use Capacitor */
 export function capacitorNeeds(packageText) {

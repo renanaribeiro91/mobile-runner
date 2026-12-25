@@ -3,15 +3,11 @@ import { exec } from '../execution/child.mjs';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveBinary } from '../execution/resolve-binary.mjs';
+import { WINDOWS_PROCESS_TABLE, NETSTAT_LISTENER } from './port-listeners.constants.mjs';
 
 // A cold PowerShell on a slow corporate machine takes well over 3 s to start.
 const COMMAND_TIMEOUT_MS = process.platform === 'win32' ? 20000 : 10000;
 const run = async (name, args) => (await exec(await resolveBinary(name), args, { timeout: COMMAND_TIMEOUT_MS, maxBuffer: 1024 * 1024, shell: false })).stdout;
-
-export const WINDOWS_PROCESS_TABLE = ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'];
-
-// The state column of netstat is translated by Windows; a listener is the row whose remote side is the wildcard.
-const NETSTAT_LISTENER = /^\s*TCP\s+\S+:(\d+)\s+(?:0\.0\.0\.0:0|\[::\]:0)\s+\S+\s+(\d+)\s*$/;
 
 async function windowsListeners(port, runCommand) {
   return [...new Set((await runCommand('netstat', ['-ano'])).split('\n')

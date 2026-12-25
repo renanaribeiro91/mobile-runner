@@ -3,11 +3,10 @@ import { createOutputBlocks } from './output-blocks.mjs';
 import { spawnGuardian } from '../termination/spawn-guardian.mjs';
 import { resolveBinary } from './resolve-binary.mjs';
 import { dataDir } from '../../files/paths.mjs';
-import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from './idle-deadline.mjs';
+import { createIdleDeadline } from './idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from './idle-deadline.constants.mjs';
 import { windowsChildEnv } from './windows-env.mjs';
-/** Reuses the existing web adapter's IPC guardian: disconnect tears down the owned process group. */
-const DEFAULT_IDLE_MS = 30 * 60 * 1000;
-const NPM_CODE = /^npm (?:error|ERR!) code ([A-Z][A-Z0-9_]{1,60})$/;
+import { DEFAULT_IDLE_MS, NPM_CODE } from './supervised-command.constants.mjs';
 export async function supervisedCommand({ file, args, cwd, workspaceRoot = cwd, env, signal, idleMs = DEFAULT_IDLE_MS, ceilingMs = LONG_OPERATION_CEILING_MS, onEvent, nodePath }) {
   signal?.throwIfAborted();
   const guardian = await spawnGuardian({ nodePath: nodePath ?? await resolveBinary('node'), cwd, env: { ...windowsChildEnv(), MR_DATA_DIR: dataDir, PATH: process.env.PATH ?? '' } });

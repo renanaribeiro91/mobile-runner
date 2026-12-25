@@ -1,3 +1,5 @@
+import { TYPES } from './contract-problems.constants.mjs';
+
 export const escapePointer = key => String(key).replace(/~/g, '~0').replace(/\//g, '~1');
 
 /** Line of every property and array item of a valid JSON text, by JSON pointer. */
@@ -44,8 +46,6 @@ export const propertyPath = pointer => pointer.split('/').slice(1).map(part => p
 export function contractProblemText({ line, field, problem, fix } = {}) {
   return `${line ? `Linha ${line}` : ''}${line && field ? ', ' : ''}${field ? `"${field}"` : ''}${line || field ? ': ' : ''}${problem ?? 'arquivo inválido'}.${fix ? ` ${fix}` : ''}`;
 }
-
-const TYPES = { array: 'uma lista', object: 'um objeto', string: 'um texto', integer: 'um número inteiro', boolean: 'true ou false' };
 
 /** The value rules in plain words; the rest of the sentence comes from the property's own description. */
 const valueRule = error => ({

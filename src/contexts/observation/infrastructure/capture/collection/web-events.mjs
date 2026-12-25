@@ -1,10 +1,8 @@
-const METHODS = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']);
-const CONSOLE_LEVELS = { log: 'info', info: 'info', debug: 'debug', trace: 'debug', warning: 'warn', warn: 'warn', error: 'error', assert: 'error', verbose: 'debug' };
+import { METHODS, CONSOLE_LEVELS, SERVICE_WORKER, NATIVE_LEVELS } from './web-events.constants.mjs';
+
 const text = value => typeof value === 'string' ? value : '';
 const finite = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 
-/** Where the line came from and the structured values, as the page reported them. */
-const SERVICE_WORKER = /(?:^|[/.-])(?:ngsw(?:-worker)?|service-?worker|sw|workbox[\w.-]*)\.js$|^\s*\[?(?:service ?worker|ngsw|sw)\b/i;
 const detailOf = event => {
   const detail = { ...(event.kind !== 'http' && (SERVICE_WORKER.test(String(event.url ?? '').split(/[?#]/)[0]) || SERVICE_WORKER.test(text(event.text))) ? { serviceWorker: true } : {}), ...(Array.isArray(event.args) && event.args.length ? { args: event.args } : {}), ...(Array.isArray(event.stack) && event.stack.length ? { stack: event.stack } : {}),
     ...(typeof event.url === 'string' && event.url ? { url: event.url } : {}), ...(Number.isInteger(event.line) ? { line: event.line } : {}) };
@@ -22,12 +20,6 @@ export function cleanUrl(raw) {
 /** Path and query as the app sent them, like the DevTools Network list. */
 const requestPath = raw => { const url = new URL(raw); return `${url.pathname}${url.search}`; };
 
-/**
- * One event seen in the Runner's browser window as a session log line. The window sends raw facts; this decides what
- * is shown: console text as it came, and for requests method, path with query, status and duration.
- * Headers, cookies and bodies live in the request record.
- */
-const NATIVE_LEVELS = { trace: 'trace', debug: 'debug', info: 'info', warn: 'warn', error: 'error', fatal: 'fatal' };
 export function observedLog(event) {
   if (!event || typeof event !== 'object') return null;
   if (event.kind === 'console' || event.kind === 'log') {

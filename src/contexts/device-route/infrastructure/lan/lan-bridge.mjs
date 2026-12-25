@@ -1,8 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
-
-const HEAR_MS = 6000;
+import { HEAR_MS } from './lan-bridge.constants.mjs';
 
 /**
  * macOS grants Local Network access per app identity, and the core runs in a helper process that Settings never lists, so the person cannot allow it:

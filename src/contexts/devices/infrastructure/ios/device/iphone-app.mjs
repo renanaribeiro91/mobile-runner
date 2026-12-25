@@ -1,9 +1,7 @@
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../connection/device-failures.mjs';
 import { coreDeviceId, devicectl, iphoneTransport } from './devicectl.mjs';
-
-const IPHONE_PROGRESS_IDLE_MS = 25000;
-const IPHONE_START_IDLE_MS = 120000;
+import { IPHONE_PROGRESS_IDLE_MS, IPHONE_START_IDLE_MS } from './iphone-app.constants.mjs';
 
 /** Installs on an iPhone with real progress: devicectl's percentages become `onProgress` messages (every 10%), a transfer silent for seconds is cut, tried once more, and then reported by its cause. */
 export async function installOnIphone(device, artifact, { signal, onProgress, ctl = devicectl, transportOf = iphoneTransport } = {}) {

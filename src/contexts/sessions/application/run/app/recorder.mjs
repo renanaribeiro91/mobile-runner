@@ -13,9 +13,7 @@ import { sessionLogStore } from '../../../../observation/infrastructure/logs/sto
 import { saveRequest } from '../../../../observation/infrastructure/logs/storage/request-store.mjs';
 import { createReloadWatch, reloadLoopCause } from '../../../../source/domain/reload-loop.mjs';
 import { failureMessage } from '../../../domain/failure-message.mjs';
-
-/** What Android and iOS say when an app's own connection refuses the server's certificate. */
-export const NATIVE_TRUST_REFUSED = /Trust anchor for certification path not found|PKIX path building failed|NSURLErrorServerCertificateUntrusted|NSURLErrorDomain.{0,20}-1202|certificate for this server is invalid/i;
+import { NATIVE_TRUST_REFUSED } from './recorder.constants.mjs';
 
 /** What the app says and asks for while it runs, recorded in the session's logs. */
 export function createRecorder({ launchLinked, onLocation, onStep, root, routeHttpOptions, routeUnresolved, runnerNote, sessions, stop }) {

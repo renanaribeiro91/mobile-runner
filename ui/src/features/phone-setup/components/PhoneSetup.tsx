@@ -4,11 +4,8 @@ import { devicePaths } from '../../../../../src/shared/domain/devices/device-pat
 import { hostIsMac } from '../../../shared/model/platform-labels';
 import { useAndroidStep } from '../hooks/use-android-step';
 import '../styles/phone-setup.css';
-
-type Platform = 'android' | 'ios';
-type Listed = { id: string; name: string; state: string; view?: { available: boolean; reason?: string } };
-/** The phone is here and only the person can let it in. */
-const WAITING = ['UNAUTHORIZED', 'NO_PERMISSIONS'];
+import { WAITING } from '../model/phone-setup.constants.ts';
+import type { Platform, Listed } from '../model/phone-setup.types';
 
 /** Without the box the phone lets this computer in only while the cable is there; with it, Wi-Fi debugging takes it as paired. */
 const ALLOW = <>

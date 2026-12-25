@@ -1,0 +1,3 @@
+import type { ScreenStatus } from '../../live-screen/model/use-live-screen.types';
+
+export const LABELS: Record<ScreenStatus, string> = { connecting: 'Abrindo', live: 'Ao vivo', lost: 'Abrindo', ended: 'Parou', unsupported: 'Sem vídeo' };

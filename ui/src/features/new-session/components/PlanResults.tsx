@@ -1,14 +1,13 @@
 import type { ReactNode } from 'react';
 import { messageFor } from '../../../shared/runner/runner-error';
 import { CheckRow } from '../../../shared/components/check-row';
-import { InstallTool, type Installer } from '../../requirements/components/install-tool';
+import { InstallTool } from '../../requirements/components/install-tool';
 import { LongText } from '../../../shared/components/long-text';
 import { PlanAction, planActionsOf } from '../../requirements/components/plan-action';
 import { useCatalog } from '../../requirements/components/prerequisites';
-import { checkOf, installTarget, opensSettings, type Check } from '../model/plan-report';
-import type { Preflight } from '../model/session-choice.types';
-
-type Props = { preflight: Preflight; installer?: Installer; onFixed: () => void; onStartProject: (id: string) => void; onSettings?: () => void };
+import { checkOf, installTarget, opensSettings } from '../model/plan-report';
+import type { Check } from '../model/plan-report.types';
+import type { Props } from '../model/plan-results.types';
 
 /** What the plan found: what is missing, each with its way out, and what is already fine, folded. */
 export function PlanResults({ preflight, installer, onFixed, onStartProject, onSettings }: Props) {

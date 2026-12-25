@@ -1,4 +1,4 @@
-const open = '<!--mac-->', close = '<!--/mac-->';
+import { open, close } from './host-text.constants.ts';
 
 /** Guide text about iPhone and Simulator sits in whole-line <!--mac--> … <!--/mac--> blocks and only shows on a Mac. */
 export const forHost = (content: string, isMac: boolean) =>

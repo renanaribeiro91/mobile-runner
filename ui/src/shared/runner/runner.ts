@@ -1,10 +1,7 @@
 import { useEffect, useRef } from 'react';
+import type { RunnerEvent, Listener } from './runner.types';
 
-export type RunnerEvent = { event?: string; payload?: { id?: string; sessionId?: string; version?: string; status?: string; state?: string; reason?: string; step?: string; receivedBytes?: number; totalBytes?: number; code?: string; installedVersion?: string } };
 declare global { interface Window { runner: { pathOf?(file: File): string; invoke(channel: string, payload: object): Promise<unknown>; on(callback: (event: RunnerEvent) => void): () => void } } }
-
-export type Payload = RunnerEvent['payload'];
-type Listener = (payload: Payload, event: string) => void;
 
 /** Asks the Runner for something: the only way a screen reaches it. A failure is read by `errorOf`. */
 export const invoke = (channel: string, payload: object) => window.runner.invoke(channel, payload);

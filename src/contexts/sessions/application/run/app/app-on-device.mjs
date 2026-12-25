@@ -1,8 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { openWarning } from '../../../../installs/domain/install-operation.mjs';
 import { installedBuild, installedStamp } from '../../../../installs/infrastructure/installed-apps.mjs';
-
-const FIRST_SCREEN_POLL_MS = 100;
+import { FIRST_SCREEN_POLL_MS } from './app-on-device.constants.mjs';
 
 /** Puts the app of a session on its device and opens it. */
 export function createAppOnDevice({ devices, endPhase, firstScreenMs, installOptions, noteInstall, persistExtra, phase, root, watchLateFirstScreen, whileConnected }) {

@@ -248,7 +248,7 @@ test('atualizar para a versão com outro nome interno e outro identificador de a
 });
 
 test('a atualização segue o repositório do produto, venha de onde vier o clone; um espelho pode ser nomeado na instalação', async () => {
-  const { UPDATE_SOURCE } = await import('../../../../src/contexts/updates/application/updates.mjs');
+  const { UPDATE_SOURCE } = await import('../../../../src/contexts/updates/application/updates.constants.mjs');
   const { readFile } = await import('node:fs/promises');
   const pkg = JSON.parse(await readFile(new URL('../../../../package.json', import.meta.url), 'utf8'));
   assert.equal(UPDATE_SOURCE, pkg.repository.url);

@@ -1,9 +1,6 @@
 import { eventId, isDeviceLog } from '../reading/log-event.mjs';
+import { DEVICE_INDEXED, EVICTED_KEPT, MAX_INDEX_BYTES } from './log-index.constants.mjs';
 
-/** Most lines of the device's own log the index keeps (the other origins have their own room). */
-const DEVICE_INDEXED = 3000;
-const EVICTED_KEPT = 50000;
-const MAX_INDEX_BYTES = 8 * 1024 * 1024;
 const firstOf = events => events.values().next().value;
 
 /**

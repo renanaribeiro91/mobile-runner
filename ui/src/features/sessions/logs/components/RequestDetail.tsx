@@ -7,12 +7,12 @@ import { CopyActions } from './CopyActions';
 import { Field } from './LogFlyout';
 import { JsonTree, parseJsonNode } from './ValueTree';
 import { statusLabel, statusTone } from '../model/log-model';
-import { FORMAT_LIMIT, FORMAT_MAX, base64Info, formattedText, queryOf, shapeOf, pairs, type Shape } from '../model/format';
+import { base64Info, formattedText, queryOf, shapeOf, pairs } from '../model/format';
+import { FORMAT_LIMIT, FORMAT_MAX } from '../model/format.constants.ts';
+import type { Shape } from '../model/format.types';
 import { bytesText } from '../../../../../../src/shared/domain/values/bytes.mjs';
-
-type Body = { kind: 'empty' | 'unavailable' | 'json' | 'text' | 'binary'; announced?: number; size: number; contentType?: string; text?: string };
-export type Detail = { method: string; url: string; status?: number; durationMs?: number; failed?: boolean; errorText?: string; bodiesNotStored?: string;
-  requestHeaders: Record<string, string>; responseHeaders: Record<string, string>; request: Body; response: Body };
+import { ROW, MAX_ROW_CHARS } from '../model/request-detail.constants.ts';
+import type { Body, Detail } from '../model/request-detail.types';
 
 /** The request as plain text for Salvar logs: everything the screen shows, bodies included. */
 export function requestAsText(detail: Detail) {
@@ -31,8 +31,6 @@ const pretty = (body: Body) => {
 export const responseCopyText = (detail: Detail) => pretty(detail.response);
 export const requestCopyText = (detail: Detail) => [`${detail.method} ${detail.url}`, ...Object.entries(detail.requestHeaders).map(([name, value]) => `${name}: ${value}`), ...(detail.request.text ? ['', detail.request.text] : [])].join('\n');
 
-const ROW = 18;
-const MAX_ROW_CHARS = 4000;
 const durationText = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2).replace('.', ',')} s` : `${Math.round(ms)} ms`;
 
 /** Large text without a large page: only the lines in view exist in the DOM. */

@@ -1,9 +1,5 @@
 import { onRunner } from '../../../../shared/runner/runner';
-/** A slow clock only covers a notice that never arrived (the core restarted); what keeps the view current is the core's notice. */
-const COVER_MS = 30000;
-/** A read that failed is tried again soon (it is a call to the core on this machine), waiting a little longer each time. */
-const RETRY_FIRST_MS = 2000;
-const RETRY_MAX_MS = 4000;
+import { COVER_MS, RETRY_FIRST_MS, RETRY_MAX_MS } from './watch-logs.constants.ts';
 
 /**
  * Reads once now, then calls `read` when the core says this session wrote a log, when the window becomes visible again, after a failed read (with a growing wait) and, rarely, on a slow clock.

@@ -1,6 +1,5 @@
 // @ts-check
-
-const COPY_FRESH_MS = 10_000;
+import { COPY_FRESH_MS } from './database-copies.constants.mjs';
 
 /** @typedef {{ main: Buffer, wal?: Buffer }} DatabaseFiles */
 /** @typedef {{ schema(): any[], query(request: any): any, close(): Promise<void> }} DatabaseCopy */

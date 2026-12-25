@@ -8,9 +8,8 @@ import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
+import { RUNNER_SOURCE_PATHS } from './runner-source.constants.mjs';
 
-/** Only the shipped sources (electron-builder files, ui/ instead of its dist/): tool state such as .omc/ is rewritten by editors/agents and, without HOME, git does not apply the user's global excludes. */
-const RUNNER_SOURCE_PATHS = ['electron', 'src', 'ui', 'package.json', 'package-lock.json'];
 const hash = (/** @type {import('node:crypto').BinaryLike} */ value) => createHash('sha256').update(value).digest('hex');
 const stale = () => Object.assign(new Error(), { code: 'PREFLIGHT_STALE' });
 

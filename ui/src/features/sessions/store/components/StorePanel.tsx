@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
-import { TabNotice, type TabProblem } from '../../workspace/components/TabNotice';
+import { TabNotice } from '../../workspace/components/TabNotice';
 import { useSlow } from '../../shared/hooks/use-slow';
 import { StoreDetail } from './StoreDetail';
 import type { Entry } from '../model/store.types';
 import { useStore } from '../hooks/use-store';
+import { STORE_SLOW } from '../model/store-panel.constants.ts';
 
-/** Said when the first reading takes too long (`useSlow`): the person never waits on an endless "Procurando". */
-const STORE_SLOW: TabProblem = { kind: 'failed', reason: 'O app demorou para responder sobre o store.' };
 const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
 
 /** The actions of the app's store (NgRx or Redux: found in the page by the Runner, or through the Redux DevTools protocol the app speaks), each with the state after it and what it changed. */

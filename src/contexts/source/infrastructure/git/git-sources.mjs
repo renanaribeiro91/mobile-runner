@@ -9,21 +9,14 @@ import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { withLoginEnv } from '../../../toolchain/infrastructure/environment/login-env.mjs';
+import { NOT_ALLOWED, NETWORK_DOWN, ACCESS_DENIED, REMOTE_PASSTHROUGH, DIVIDER, REMOTE_SETTING, REMOTE_PROBLEMS } from './git-sources.constants.mjs';
 
 /** Local files that are not in the version and never go into a session workspace: credentials and keys seeded from the folder or live-synced. */
 export const isSecretPath = relative => /(^|\/)(\.env(\..*)?|secrets\..*|\.npmrc|[^/]*\.(pem|p12|keystore|jks))$/.test(relative);
 
 export const gitEnv = { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', ...(process.env.SSH_AUTH_SOCK ? { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } : {}) };
-// The server itself says it only takes some networks.
-const NOT_ALLOWED = /IP allow list/i;
-// The server was not reached from here (no internet, VPN off, no DNS, timeout).
-const NETWORK_DOWN = /Could not resolve host|Temporary failure in name resolution|Failed to connect|Connection (?:refused|timed out|reset)|Network is unreachable|Operation timed out|Proxy CONNECT|SSL_ERROR_SYSCALL|Connection closed by/i;
-// The server answered but refused this machine's Git credentials: a login or permission problem, not the network.
-const ACCESS_DENIED = /Authentication failed|Repository not found|could not read Username|Permission denied|terminal prompts disabled|returned error: 40[13]/i;
 /** Why Git could not use the remote, from its own words: 'not-allowed' (the server refuses this network), 'network' (it was not reached) or 'denied' (the login or permission); undefined when it says none. The allow list goes first: it answers 403 too. */
 export const accessProblemOf = (stderr, killed = false) => NOT_ALLOWED.test(stderr) ? 'not-allowed' : NETWORK_DOWN.test(stderr) || (killed && !stderr) ? 'network' : ACCESS_DENIED.test(stderr) ? 'denied' : undefined;
-/** What the person's terminal gives Git to reach a server: their proxy, SSH agent and Git configuration files. */
-const REMOTE_PASSTHROUGH = ['HTTPS_PROXY', 'HTTP_PROXY', 'ALL_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'all_proxy', 'no_proxy', 'SSH_AUTH_SOCK', 'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_GLOBAL', 'XDG_CONFIG_HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA', 'ProgramData'];
 /**
  * The environment of every call that talks to a remote, so it behaves as `git fetch` in the person's terminal: their HOME, their system configuration (where the
  * macOS and Windows credential helpers are installed, which the local calls deliberately skip) and the PATH their helpers are found on. Prompts stay off.
@@ -53,7 +46,6 @@ const safeRef = value => typeof value === 'string' && value.length <= 180 &&
 const modeFor = (options, id) => options[id + '-source-mode'] ?? options['source-mode'] ?? 'local';
 const refFor = (options, id) => options[id + '-ref'] ?? null;
 const shaValue = value => /^[a-f0-9]{40,64}$/.test(value);
-const DIVIDER = '\u001f';
 export async function listGitBranches(id, root) {
   const current = await inspectGitSource(id, root);
   const local = (await git(root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']))
@@ -116,8 +108,6 @@ function safeUrl(raw) {
     return ['https:', 'ssh:', 'file:'].includes(parsed.protocol) && !parsed.search && !parsed.hash && (!!parsed.hostname || parsed.protocol === 'file:');
   } catch { return /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[a-zA-Z0-9_.-]+:[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(raw); }
 }
-/** What reaches a server: logins, address rewrites, proxy and SSH settings. */
-const REMOTE_SETTING = /^(?:credential\.|url\.|https?\.|protocol\.|core\.(?:sshcommand|askpass)$)/i;
 /**
  * The person's Git settings for the server as Git resolves them in THEIR folder. A `includeIf "gitdir:..."` (one login per folder of work) only matches there, not in the
  * Runner's own cache, so they are read from the checkout and handed to the fetch by environment (never argv, never the cache's config on disk).
@@ -132,8 +122,6 @@ async function remoteSettings(root) {
   }
   return found.filter(([key]) => REMOTE_SETTING.test(key));
 }
-/** The catalog code of each reason the server did not give a branch. */
-export const REMOTE_PROBLEMS = { network: 'BRANCH_REMOTE_UNREACHABLE', unknown: 'BRANCH_REMOTE_UNREACHABLE', denied: 'BRANCH_REMOTE_ACCESS_DENIED', 'not-allowed': 'BRANCH_REMOTE_NOT_ALLOWED', address: 'BRANCH_REMOTE_ADDRESS_INVALID' };
 /** Brings the remote branch into the Runner's own Git cache (never into the checkout); true, or the key of REMOTE_PROBLEMS that says why it could not. */
 async function refreshCache(id, root, branch) {
   const remote = await git(root, ['remote', 'get-url', 'origin']).catch(() => null);

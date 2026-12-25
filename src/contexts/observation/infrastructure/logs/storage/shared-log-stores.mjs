@@ -1,7 +1,8 @@
 import path from 'node:path';
-import { DEFAULT_MAX_BYTES, createLogStore } from './log-store.mjs';
+import { createLogStore } from './log-store.mjs';
+import { DEFAULT_MAX_BYTES } from './log-store.constants.mjs';
+import { IDLE_READERS } from './shared-log-stores.constants.mjs';
 
-const IDLE_READERS = 4;
 const held = new Map();
 const idle = new Map();
 let sharedMaxBytes = DEFAULT_MAX_BYTES;

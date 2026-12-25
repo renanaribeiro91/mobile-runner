@@ -2,16 +2,15 @@ import { invoke } from '../../../../shared/runner/runner';
 import { useCallback, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
-import { TabNotice, problemOf, type TabProblem } from '../../workspace/components/TabNotice';
+import { TabNotice, problemOf } from '../../workspace/components/TabNotice';
+import type { TabProblem } from '../../workspace/model/tab-notice.types';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
 import { useBackoffPoll } from '../../shared/hooks/use-backoff-poll';
 import { useSlow } from '../../shared/hooks/use-slow';
 import { bytesText } from '../../../../../../src/shared/domain/values/bytes.mjs';
+import { HISTORY, NONE } from '../model/performance-panel.constants.ts';
+import type { Metrics } from '../model/performance-panel.types';
 
-type Metrics = { at: string; collected: boolean; canCollect?: boolean; loadSeconds?: number; firstPaintSeconds?: number; resources?: number; fps?: number; heapUsedBytes?: number; heapTotalBytes?: number; domNodes?: number; documents?: number; eventListeners?: number; layouts?: number; styleRecalcs?: number; layoutSeconds?: number; scriptSeconds?: number };
-const HISTORY = 30;
-// What the page's engine does not expose is a dash, the same one in every mode.
-const NONE = '—';
 const memory = (value?: number) => value === undefined ? NONE : bytesText(value);
 const ms = (seconds?: number) => seconds === undefined ? NONE : `${Math.round(seconds * 1000)} ms`;
 const count = (value?: number) => value === undefined ? NONE : value.toLocaleString('pt-BR');

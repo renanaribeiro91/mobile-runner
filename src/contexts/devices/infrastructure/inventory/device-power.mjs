@@ -10,7 +10,8 @@ import { avdNameOf } from '../android/adb/adb-devices.mjs';
 import { parseAdbDevices } from '../android/adb/android.mjs';
 import { avdRunning, clearStaleAvdLock } from '../android/emulator/avd.mjs';
 import { adbDevices, bootPatience, oneBootPerAvd, powerOffEmulator, waitAndroidBoot, withNetwork } from '../android/emulator/emulator.mjs';
-import { deviceId, run } from '../connection/device-command.mjs';
+import { run } from '../connection/device-command.mjs';
+import { deviceId } from '../connection/device-command.constants.mjs';
 import { chooseTarget, listTargets } from './device-targets.mjs';
 import { isPhysicalIos, xcrun } from '../ios/device/devicectl.mjs';
 

@@ -1,8 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-
-const ANSWER_MS = 45_000;
+import { ANSWER_MS } from './window-tasks.constants.mjs';
 
 /**
  * What only the window can do (compose the mirrored phones, record the picture it paints): the core asks, the window answers. The agent's request then runs the very action of the button.

@@ -1,9 +1,7 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { publicAddress } from './dns-failure.mjs';
-
-const IDLE_MS = 120000;
-const CONNECT_MS = 15000;
+import { IDLE_MS, CONNECT_MS } from './resolving-proxy.constants.mjs';
 
 /** The address the system DNS gives; a public resolver answers only when the system one says the name does not exist. */
 export async function resolveHost(host, { system = name => dns.lookup(name).then(item => item.address), publicLookup = publicAddress } = {}) {

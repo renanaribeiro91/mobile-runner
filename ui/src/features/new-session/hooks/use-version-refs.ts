@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { commitChange, folderChange, readRefs, resolveCommit, type GitRefs, type ResolvedCommit } from '../model/git-refs';
-
-type Options = { active: boolean; repositoryId: string; sourceMode: string; ref: string };
+import { commitChange, folderChange, readRefs, resolveCommit } from '../model/git-refs';
+import type { GitRefs, ResolvedCommit } from '../model/git-refs.types';
+import type { Options } from '../model/use-version-refs.types';
 
 /** The project's branches and tags, and the commit of the one chosen. `refsTick` moves at every reread, for whoever reads beside them. */
 export function useVersionRefs({ active, repositoryId, sourceMode, ref }: Options) {

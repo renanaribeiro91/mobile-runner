@@ -5,14 +5,11 @@ import { BusyText, useBusy } from '../../../shared/components/busy';
 import { Hint } from '../../../shared/components/hint';
 import { platformLabels, platformsForHost } from '../../../shared/model/platform-labels';
 import { errorOf, messageFor } from '../../../shared/runner/runner-error';
-
-type FoundApp = { name: string; kind: string; projectRoot: string; capabilities: Record<string, string> };
-type Found = { apps: FoundApp[]; issues: { code: string }[] };
-type Pending = { folder: string; found: Found };
+import { noCommitFolder } from '../model/add-project.constants.ts';
+import type { FoundApp, Found, Pending } from '../model/add-project.types';
 
 const runsOn = (app: FoundApp) => platformsForHost(Object.entries(app.capabilities).filter(([, status]) => status === 'STRUCTURE_VERIFIED').map(([name]) => name)).map(name => platformLabels[name] ?? name);
 
-const noCommitFolder = 'Escolha a pasta raiz de um projeto Git (a que tem a pasta .git) com ao menos um commit.';
 // The version-list message of this code is about refreshing refs, which a folder with no commit never reaches.
 const failureOf = (error: unknown) => { const { code, reason } = errorOf(error); return reason ?? (code === 'GIT_REFERENCE_UNAVAILABLE' ? noCommitFolder : messageFor(code)); };
 

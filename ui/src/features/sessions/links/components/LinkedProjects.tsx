@@ -1,5 +1,5 @@
-export type LinkView = { sessionId: string; repositoryId: string; label: string; alive: boolean; state: string; source?: 'local' | 'published'; fallbackReason?: 'stopped' | 'stopped-by-you' | 'failed' };
-type Source = 'local' | 'published';
+import type { LinkView, Source } from '../model/linked-projects.types';
+
 const sources: [Source, string][] = [['local', 'Seu código'], ['published', 'Endereço publicado']];
 
 /** One line per linked project: its name (opens its session) and where the app gets it from. The selector always shows what the core is using, never the last click. */

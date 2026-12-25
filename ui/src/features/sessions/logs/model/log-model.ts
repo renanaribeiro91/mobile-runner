@@ -1,13 +1,8 @@
 import { clock, parseHttp, plain, tidy } from '../../../../../../src/contexts/observation/domain/report/session-report.mjs';
-import type { LogDetail } from '../components/ValueTree';
+import { BRIDGE, timing } from './log-model.constants.ts';
+import type { LogEvent, Level, Step, Line, Item, FacetKey, Facet, LogFilter, Http } from './log-model.types';
 
-export type LogEvent = { id?: string; sessionId: string; ts: string; channel: string; severity: string; message: string; code?: string; detail?: LogDetail; lines?: string[]; count?: number; source?: string };
 export const occurrences = (members: LogEvent[]) => members.reduce((sum, log) => sum + (log.count ?? 1), 0);
-export type Level = 'error' | 'warn' | 'info' | 'debug';
-export type StepState = 'running' | 'done' | 'failed';
-export type Step = { key: string; name: string; state: StepState; ts: string; channel: string; seconds?: number };
-export type Line = { key: string; members: LogEvent[]; step?: string };
-export type Item = { kind: 'step'; key: string; step: Step; count: number; open: boolean } | { kind: 'group'; key: string; line: Line; count: number; open: boolean; depth: number } | { kind: 'line'; key: string; line: Line; nested: boolean; depth: number };
 
 export const channels = ['runner', 'build', 'console', 'http', 'analytics', 'android', 'ios', 'activity'];
 export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
@@ -28,9 +23,6 @@ export const searchable = (log: LogEvent) => {
   return text;
 };
 
-/** "Mostrar só isso" / "Esconder isso" on a field of the detail: one value of one field, kept as a removable chip. */
-export type FacetKey = 'level' | 'origin' | 'status' | 'method' | 'host' | 'code' | 'source';
-export type Facet = { key: FacetKey; value: string; mode: 'only' | 'hide' };
 export const facetLabels: Record<FacetKey, string> = { level: 'Nível', origin: 'Origem', status: 'Status', method: 'Método', host: 'Servidor', code: 'Código', source: 'Fonte' };
 export function facetValue(log: LogEvent, key: FacetKey): string {
   switch (key) {
@@ -52,10 +44,8 @@ const passesFacets = (log: LogEvent, facets: readonly Facet[]) => {
   return [...only.values()].every(Boolean);
 };
 
-export type LogFilter = { levels: ReadonlySet<string>; origins: ReadonlySet<string>; needle: string; facets?: readonly Facet[]; native?: boolean };
 /** The device's own system log (Nativo). */
 export const quietChannels: ReadonlySet<string> = new Set(['android', 'ios']);
-const BRIDGE = /^(native|result) [\w$]+\.[\w$]+ \(#\d+\)$/;
 /** Capacitor's bridge echoing every plugin call into the app's console: a collapsed group "native Plugin.method (#id)" on the way and "result Plugin.method (#id)" on the way back, with the options inside. */
 export const bridgeLine = (log: LogEvent) => log.channel === 'console' && (BRIDGE.test(log.message) || (log.detail?.group?.path ?? []).some((title: string) => BRIDGE.test(title)));
 /** What runs all the time and drowns network, analytics and the app's own messages: as in Logcat (the app's process) and DevTools, its errors always show and the rest when its chip (Nativo, App), a level or a search asks for it. */
@@ -81,7 +71,6 @@ const phaseNames: Record<string, string> = {
   PHASE_CONFIG: 'Configuração do ambiente', PHASE_SERVER: 'Servidor', PHASE_JDK_INSTALL: 'Instalar o Java do projeto', PHASE_BUILD_REUSED: 'Compilação reaproveitada', PHASE_BUILD: 'Gerar o app',
   PHASE_ARTIFACT: 'Guardar o app', PHASE_DEVICE: 'Aparelho', PHASE_INSTALL: 'Instalar o app', PHASE_FIRST_REQUEST: 'Primeira tela', PHASE_APP_OBSERVE: 'Observar o app',
 };
-const timing = /levou (\d+(?:\.\d+)?) s\.$/;
 export const isTiming = (log: LogEvent) => log.code === 'PHASE_TIMING';
 const startsStep = (log: LogEvent) => log.channel === 'runner' && /^PHASE_/.test(log.code ?? '') && !isTiming(log);
 const inStep = (log: LogEvent) => (log.channel === 'runner' && log.code !== 'APP_NAVIGATED') || log.channel === 'build';
@@ -173,7 +162,6 @@ export function buildItems(lines: Line[], steps: Map<string, Step>, passes: (log
   return items;
 }
 
-export type Http = { method: string; status: string; path: string; query: string; ms?: string };
 export const httpParts = (log: LogEvent): Http | null => log.channel === 'http' ? parseHttp(log.message) : null;
 const statusTexts: Record<number, string> = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified', 307: 'Temporary Redirect', 308: 'Permanent Redirect', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout', 409: 'Conflict', 410: 'Gone', 413: 'Payload Too Large', 415: 'Unsupported Media Type', 422: 'Unprocessable Entity', 429: 'Too Many Requests', 500: 'Internal Server Error', 501: 'Not Implemented', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
 /** The status as DevTools writes it: the number and its standard text (200 OK, 404 Not Found). */

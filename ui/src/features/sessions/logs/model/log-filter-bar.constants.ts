@@ -1,0 +1,1 @@
+export const QUIET_HINT = 'Para não poluir a leitura, duas fontes que registram o tempo todo ficam ocultas: o log do sistema do aparelho (Nativo) e as chamadas de plugin do Capacitor no App, as linhas “native” e “result” de cada plugin. Os erros delas aparecem sempre. Para ver tudo, marque Nativo ou App, escolha um nível ou busque um texto. Salvar logs leva tudo.';

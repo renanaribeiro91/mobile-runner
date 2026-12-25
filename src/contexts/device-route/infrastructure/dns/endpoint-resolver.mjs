@@ -1,9 +1,8 @@
 // @ts-check
 import os from 'node:os';
-import { endpointFor, ENDPOINT_AUDIENCES } from '../../../../shared/domain/network/network-endpoint.mjs';
-
-// Names of links a phone on the Wi-Fi cannot reach: VPN, bridges, containers, VMs and their virtual switches, on macOS, Windows and Linux.
-const VIRTUAL_INTERFACE = /^(?:utun|ipsec|ppp|bridge|vmnet|awdl|llw|docker|br-|veth|virbr|tun|tap|wg|tailscale|zt)|vethernet|virtualbox|vmware|hyper-v|wsl|docker|npcap|openvpn|wireguard|zerotier|tailscale|anyconnect|globalprotect|fortinet|forticlient|pulse secure|nordlynx|loopback/i;
+import { endpointFor } from '../../../../shared/domain/network/network-endpoint.mjs';
+import { ENDPOINT_AUDIENCES } from '../../../../shared/domain/network/network-endpoint.constants.mjs';
+import { VIRTUAL_INTERFACE } from './endpoint-resolver.constants.mjs';
 
 /** First private, non-internal IPv4 of this machine (the address a physical device on the LAN can reach), with its interface. */
 export function lanInterface(interfaces = os.networkInterfaces()) {

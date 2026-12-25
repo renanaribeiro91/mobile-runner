@@ -1,11 +1,5 @@
 import path from 'node:path';
-
-const CI_NODE = /\bnode:v?(\d+(?:\.\d+){0,2})|\bnode-version:\s*['"]?v?(\d+(?:\.\d+){0,2})/;
-const VERSION = /^v?(\d+(?:\.\d+){0,2})$/;
-const CI_FILES = ['.gitlab-ci.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile', 'Dockerfile'];
-
-/** Where the Runner looks for a Node version, in this order after the contract, .nvmrc/.node-version and engines.node. */
-export const NODE_DECLARERS = Object.freeze(['.mobile-runner.json ("node")', '.nvmrc', '.node-version', 'package.json (engines.node, volta.node)', '.tool-versions', ...CI_FILES, '.github/workflows/*.yml (setup-node, imagem node)']);
+import { CI_NODE, VERSION, CI_FILES } from './discover-node-version.constants.mjs';
 
 /**
  * Node version some file of the project declares besides the contract, .nvmrc and engines.node:

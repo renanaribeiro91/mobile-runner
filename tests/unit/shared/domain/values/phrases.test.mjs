@@ -65,6 +65,6 @@ test('as Fontes entendem breakpoint, pausa, continua e "roda isso no app", em po
 });
 
 test('os exemplos oferecidos não citam o que o aparelho não faz mais (tema do sistema e idioma)', async () => {
-  const { ENVIRONMENT_EXAMPLES } = await import('../../../../../src/shared/domain/values/phrases.mjs');
+  const { ENVIRONMENT_EXAMPLES } = await import('../../../../../src/shared/domain/values/phrases.constants.mjs');
   assert.deepEqual(ENVIRONMENT_EXAMPLES.filter(text => /escuro|claro|idioma|tema/i.test(text)), []);
 });

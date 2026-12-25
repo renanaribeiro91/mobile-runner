@@ -5,7 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { exec, spawn } from '../../../../shared/process/execution/child.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId } from '../connection/device-command.mjs';
+import { deviceId } from '../connection/device-command.constants.mjs';
 import { isPhysicalIos, xcrun } from '../ios/device/devicectl.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
 

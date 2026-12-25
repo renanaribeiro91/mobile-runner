@@ -4,10 +4,7 @@ import { toolFailure } from '../../../../shared/process/failures/tool-failure.mj
 import { runIdle } from '../../../../shared/process/execution/run-idle.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { removeTree } from '../../../../shared/files/raw-fs.mjs';
-
-/** The working copy is stuck after this long without git writing progress (never less than the old 5-minute limit). */
-const COPY_IDLE_MS = 5 * 60 * 1000;
-const branchName = /^[A-Za-z0-9][\w./-]{0,120}$/;
+import { COPY_IDLE_MS, branchName } from './working-copy.constants.mjs';
 
 /**
  * Creates the editable clone behind Live Reload. Objects are shared with the source (git clone --local)

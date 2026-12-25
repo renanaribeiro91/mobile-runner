@@ -1,5 +1,6 @@
 import { Switch } from '../../../shared/components/switch';
-import { AGENT_MAY_ACT, permissionLabel, permissionStates, platformControl } from '../model/agent-commands';
+import { permissionLabel, permissionStates, platformControl } from '../model/agent-commands';
+import { AGENT_MAY_ACT } from '../model/agent-commands.constants.ts';
 import { CONTROL_ABOUT, PLATFORMS } from '../model/agents.constants';
 import { Step } from './Step';
 import type { useAgentPermission } from '../hooks/use-agent-permission';

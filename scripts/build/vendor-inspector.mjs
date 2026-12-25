@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { workspaceHint } from './vendor-inspector.constants.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = path.join(root, 'dist/inspector');
@@ -25,7 +26,6 @@ await cp(path.join(root, 'node_modules/chii/LICENSE'), path.join(out, 'LICENSE-c
 await cp(path.join(root, 'node_modules/chobitsu/LICENSE'), path.join(out, 'LICENSE-chobitsu'));
 // Fontes keeps Page, the editor and the debugger: the "drop a folder to sync with the workspace" hint is cut from the empty editor (the Runner has no workspace to sync).
 const sources = path.join(out, 'ui/panels/sources/sources.js');
-const workspaceHint = ',{actionId:"sources.add-folder-to-workspace",description:yi(wi.workspaceDropInAFolderToSyncSources),isWorkspace:!0}';
 const original = await readFile(sources, 'utf8');
 if (!original.includes(workspaceHint)) throw new Error('A dica do workspace mudou de forma no front_end: ajuste scripts/vendor-inspector.mjs.');
 await writeFile(sources, original.replace(workspaceHint, ''));

@@ -1,11 +1,5 @@
 import { environmentId } from '../../domain/draft-environments.mjs';
-
-const CONFIG_FILES = ['webpack.config.js', 'webpack.config.cjs', 'webpack.config.mjs', 'webpack.config.ts', 'federation.config.js', 'federation.config.mjs', 'federation.config.json'];
-const MANIFEST_FILES = ['federation.manifest.json', 'src/assets/federation.manifest.json', 'public/federation.manifest.json', 'public/assets/federation.manifest.json'];
-const FEDERATION = /ModuleFederationPlugin|withModuleFederationPlugin|withNativeFederation|withFederation/;
-const EXPOSES = /\bexposes\s*:/;
-const LOADS_REMOTES = /\bremotes\s*:|loadRemoteModule\(/;
-const MAX_REMOTE_INPUTS = 16;
+import { CONFIG_FILES, MANIFEST_FILES, FEDERATION, EXPOSES, LOADS_REMOTES, MAX_REMOTE_INPUTS } from './draft-federation.constants.mjs';
 
 /** Names of the remotes the app loads: a `remotes` map, `loadRemoteModule` calls, or a federation manifest. */
 async function consumedRemoteNames(config, readText) {

@@ -4,12 +4,7 @@ import { spawn } from '../../../../shared/process/execution/child.mjs';
 import net from 'node:net';
 import { parseAdbLine } from '../android/adb/android.mjs';
 import { decodeXml, encodeXml } from '../../../../shared/text/plist.mjs';
-
-const USBMUXD = '/var/run/usbmuxd';
-/** The slow read of Simulators and Xcode devices waits at most this many times its base interval when nothing changes. */
-const SLOW_BACKOFF_CAP = 2;
-const RETRY_MIN_MS = 1000;
-const RETRY_MAX_MS = 30000;
+import { USBMUXD, SLOW_BACKOFF_CAP, RETRY_MIN_MS, RETRY_MAX_MS, ADB_HOST, TRACK_HELLO } from './device-watch.constants.mjs';
 
 /**
  * `adb track-devices` prints the whole list after every change, each as four hex digits of length and then `serial<TAB>state` lines.
@@ -30,10 +25,6 @@ export function createTrackParser(onList) {
     }
   };
 }
-
-const ADB_HOST = '127.0.0.1';
-const TRACK_REQUEST = 'host:track-devices';
-const TRACK_HELLO = TRACK_REQUEST.length.toString(16).padStart(4, '0') + TRACK_REQUEST;
 
 /**
  * Keeps one `host:track-devices` request open on the adb server and reports each new list; reopens with backoff when it ends.

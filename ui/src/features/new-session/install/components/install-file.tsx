@@ -5,15 +5,11 @@ import { iconSize } from '../../../../shared/components/icons';
 import { messageFor, explain } from '../../../../shared/runner/runner-error';
 import { startInstall } from '../../../installs/model/installs';
 import { watchDevices } from '../../../../shared/model/device-watch';
-import type { Installer } from '../../../requirements/components/install-tool';
+import type { Installer } from '../../../requirements/model/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/PhoneSetup';
 import { CreateDevice, DeleteDevice } from '../../devices/components/virtual-devices';
+import type { DeviceState, Device, Checked, Platform } from '../model/install-file.types';
 
-export type DeviceState = 'ATTACHED' | 'BOOTABLE' | 'IMAGE_MISSING' | 'DISCONNECTED' | 'UNAVAILABLE' | 'UNAUTHORIZED' | 'OFFLINE' | 'CONNECTING' | 'NO_PERMISSIONS';
-type Device = { id: string; name: string; state: DeviceState; created?: boolean; connection?: 'usb' | 'wifi'; view?: { available: boolean; reason?: string } };
-type Checked = { platform: 'android' | 'ios'; appId: string | null; name: string; problem: string | null };
-
-type Platform = 'android' | 'ios';
 const extensions: Record<Platform, string[]> = { android: ['apk'], ios: ['ipa', 'app'] };
 const accepted: Record<Platform, string> = { android: 'um .apk', ios: 'um .ipa ou .app' };
 const noDevice: Record<Platform, string> = { android: 'Nenhum aparelho Android disponível. Ligue um emulador ou conecte um aparelho.', ios: 'Nenhum iPhone ou Simulador disponível. Abra um Simulador ou conecte um iPhone.' };

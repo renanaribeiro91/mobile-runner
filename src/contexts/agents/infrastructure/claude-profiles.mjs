@@ -2,9 +2,8 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { FILE, LIMIT } from './claude-profiles.constants.mjs';
 
-const FILE = 'claude-profiles.json';
-const LIMIT = 8;
 const DEFAULT_DIR = () => path.join(os.homedir(), '.claude');
 
 /**

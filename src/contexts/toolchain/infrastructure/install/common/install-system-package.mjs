@@ -4,11 +4,7 @@ import { resolveBinary } from '../../../../../shared/process/execution/resolve-b
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
 import { windowsChildEnv } from '../../../../../shared/process/execution/windows-env.mjs';
 import { cancelledOr, done } from './install-archive.mjs';
-
-const LIMIT_MS = 2 * 60 * 60 * 1000;
-const WINGET = { git: 'Git.Git', 'android-studio': 'Google.AndroidStudio' };
-// apt's lists are empty on a new computer, and a broken extra repository must not stop what the main one has.
-const MANAGERS = [['apt-get', ['install', '-y'], ['update']], ['dnf', ['install', '-y']], ['zypper', ['--non-interactive', 'install']], ['pacman', ['-S', '--noconfirm']]];
+import { LIMIT_MS, WINGET, MANAGERS } from './install-system-package.constants.mjs';
 
 /** A system without its own installer program cannot be served from here; the link of the item stays as the way. */
 const found = (resolve, name, extraDirs) => resolve(name, { extraDirs }).catch(() => null);

@@ -1,5 +1,6 @@
 // @ts-check
-import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from '../../../contexts/devices/domain/control/device-ops.mjs';
+import { DEVICE_OPS, paramsSchema } from '../../../contexts/devices/domain/control/device-ops.mjs';
+import { ENVIRONMENT_KINDS } from '../../../contexts/devices/domain/control/device-ops.constants.mjs';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { interpretEnvironment, optionsText } from '../../../shared/domain/values/phrases.mjs';
 import { optionList } from '../../../shared/domain/values/resolution.mjs';

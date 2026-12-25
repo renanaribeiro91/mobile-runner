@@ -1,6 +1,8 @@
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import { useEffect, useSyncExternalStore } from 'react';
-import { CANCELLABLE_STATES, isActive, metBy, type InstallOperation } from '../../../../../src/contexts/installs/domain/install-operation.mjs';
+import { isActive, metBy, type InstallOperation } from '../../../../../src/contexts/installs/domain/install-operation.mjs';
+import { CANCELLABLE_STATES } from '../../../../../src/contexts/installs/domain/install-operation.constants.mjs';
+import type { Snapshot, InstallAsk } from './installs.types';
 
 export type { InstallOperation };
 export { CANCELLABLE_STATES, isActive, metBy };
@@ -15,7 +17,6 @@ export const installStatus = (operation: Pick<InstallOperation, 'state' | 'warni
 /** The code of the note an install carries: a warning once it ended, the error when it failed. */
 export const installNote = (operation: InstallOperation) => operation.state === 'DONE' || operation.state === 'UNKNOWN' ? operation.warning : operation.error;
 
-type Snapshot = { operations: InstallOperation[]; error: boolean; ready: boolean };
 let snapshot: Snapshot = { operations: [], error: false, ready: false };
 const listeners = new Set<() => void>();
 let subscribed = false;
@@ -61,8 +62,6 @@ export function useInstalls() {
   return useSyncExternalStore(callback => { listeners.add(callback); return () => { listeners.delete(callback); }; }, () => snapshot);
 }
 
-/** The request as the core resolves it (device, key), read once per choice: what the install in progress and the last one are derived from, in the list the screen already follows. */
-export type InstallAsk = Pick<InstallOperation, 'key' | 'kind' | 'request'>;
 export async function askInstall(request: object): Promise<InstallAsk> {
   const found = await invoke('install.match', request) as Partial<InstallAsk> | null;
   if (typeof found?.key !== 'string' || (found.kind !== 'branch' && found.kind !== 'file') || !found.request) throw new Error('Invalid install request');

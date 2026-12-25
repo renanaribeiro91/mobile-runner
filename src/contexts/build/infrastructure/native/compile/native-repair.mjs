@@ -1,22 +1,22 @@
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from '../../../../../shared/process/execution/child.mjs';
-import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../../shared/process/execution/idle-deadline.constants.mjs';
 import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
 import { spawnTarget } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { installedJdk } from '../../../../toolchain/infrastructure/java/jdk.mjs';
 import { installMissingJdk } from '../../../../toolchain/infrastructure/install/common/install-jdk.mjs';
 import { findSdkManager } from '../../../../toolchain/infrastructure/android/sdkmanager.mjs';
-import { JDK_MAJORS } from '../../../../toolchain/infrastructure/environment/toolchains.mjs';
+import { JDK_MAJORS } from '../../../../toolchain/infrastructure/environment/toolchains.constants.mjs';
 import { gradleLauncher } from '../projects/gradle-project.mjs';
 import { pathKeyOf } from './native-env.mjs';
 import { recoverPodDownload } from './pod-download.mjs';
-import { DERIVED_DATA, xcodeContainer } from '../projects/xcode-project.mjs';
+import { xcodeContainer } from '../projects/xcode-project.mjs';
+import { DERIVED_DATA } from '../projects/xcode-project.constants.mjs';
+import { SDKMANAGER_IDLE_MS } from './native-repair.constants.mjs';
 
 const defaultInstallTools = async options => (await import('../../../../toolchain/infrastructure/install/android/install-android-sdk.mjs')).installCommandLineTools(options);
-
-/** A package download or license prompt that prints nothing for this long is stuck. */
-const SDKMANAGER_IDLE_MS = 10 * 60 * 1000;
 
 /** One sdkmanager run with the answers its prompts need ("y"); its exit code, or 1 when it could not start. */
 function runSdkmanager(sdkmanager, args, { childEnv, hostPlatform, signal }) {

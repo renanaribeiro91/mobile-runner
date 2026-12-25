@@ -1,7 +1,6 @@
 // @ts-check
 import path from 'node:path';
-
-const VIDEO = ['mp4', 'webm'];
+import { VIDEO } from './core-calls.constants.mjs';
 
 /**
  * The calls of the screen the core answers, and what only the window can do with the answer: open the folder, keep the display on, let a shared address open.

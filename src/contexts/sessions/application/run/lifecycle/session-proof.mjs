@@ -3,9 +3,7 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { requiredFields } from '../../../../projects/infrastructure/config-contracts.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../../../domain/plan-digest.mjs';
 import { getPlanDigestKey } from '../../../infrastructure/plan-digest-key.mjs';
-
-const sha = /^[a-f0-9]{40,64}$/;
-export const digest = /^[a-f0-9]{64}$/;
+import { sha, digest } from './session-proof.constants.mjs';
 
 export function validatePlan(plan, intent, expected, previous) {
   // A plan that is no longer ready names the item that stopped it: the person sees that item's own reason, not a generic one.

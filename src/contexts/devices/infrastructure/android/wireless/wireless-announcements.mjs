@@ -1,18 +1,10 @@
 // @ts-check
 import { createSocket } from 'node:dgram';
 import { lanInterface } from '../../../../device-route/infrastructure/dns/endpoint-resolver.mjs';
+import { MDNS, SERVICES, ASK_AT_MS, LISTEN_MS, OTHERS_MS, SRV } from './wireless-announcements.constants.mjs';
 
 /** @typedef {{ name: string, address: string }} Heard */
 /** @typedef {{ connect: Heard[], pairing: Heard[] }} Announced */
-
-const MDNS = { host: '224.0.0.251', port: 5353 };
-const SERVICES = { connect: '_adb-tls-connect', pairing: '_adb-tls-pairing' };
-/** A phone with its screen off may miss the first question. */
-const ASK_AT_MS = [0, 300, 700, 1200];
-const LISTEN_MS = 2000;
-/** After the first answer, how long the other phones have to give theirs. */
-const OTHERS_MS = 200;
-const SRV = 33;
 
 const labels = (/** @type {string} */ name) => Buffer.concat([...name.split('.').map(label => Buffer.concat([Buffer.from([label.length]), Buffer.from(label)])), Buffer.from([0])]);
 /** One question per service, answered straight to whoever asked. */

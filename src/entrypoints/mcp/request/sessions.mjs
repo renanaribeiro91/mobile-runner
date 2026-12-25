@@ -1,18 +1,14 @@
 // @ts-check
 import { bestMatch, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { isObject, targetField } from './coerce.mjs';
+import { UUID, PLATFORM_WORDS } from './sessions.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
 /** @typedef {import('./ask.mjs').Ask} Ask */
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
 export const isLive = (/** @type {any} */ session) => LIVE_STATES.has(session.state);
 export const isEnded = (/** @type {any} */ session) => !LIVE_STATES.has(session.state);
-
-/** What a person calls the platform of a session besides its id: "o celular", "o navegador". */
-const PLATFORM_WORDS = { web: 'navegador browser', android: 'celular aparelho', ios: 'iphone celular aparelho' };
 
 /** @param {Record<string, any>} session @param {Map<string, string>} names */
 const sessionName = (session, names) => `${names.get(session.repositoryId) ?? ''} ${session.platform} ${session.variant ?? ''}`.trim();

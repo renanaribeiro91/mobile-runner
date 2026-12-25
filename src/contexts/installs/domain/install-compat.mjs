@@ -1,7 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-
-const KIND_PLATFORM = { apk: 'android', ipa: 'ios', app: 'ios' };
+import { KIND_PLATFORM } from './install-compat.constants.mjs';
 
 /** The platform an installable file is for, or null when the Runner cannot install it (an .aab is a store bundle, not an app). */
 export const platformOfFile = extension => KIND_PLATFORM[String(extension).replace(/^\./, '').toLowerCase()] ?? null;

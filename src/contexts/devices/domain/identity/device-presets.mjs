@@ -1,11 +1,9 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import catalog from '../../../../contracts/device-presets.json' with { type: 'json' };
+import { DEVICE_PRESETS } from './device-presets.constants.mjs';
 
 /** @typedef {{ id: string, name: string, group: string, width: number, height: number, dpr: number, mobile: boolean, touch: boolean, userAgent: string }} DevicePreset */
-
-/** The devices the browser session can pretend to be: one file, `src/contracts/device-presets.json`. @type {DevicePreset[]} */
-export const DEVICE_PRESETS = catalog.devices;
 
 /**
  * What the browser needs to look like a device: the preset's values with whatever the caller said on top.

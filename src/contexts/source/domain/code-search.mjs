@@ -1,14 +1,12 @@
 // @ts-check
 import { MAX_PLACES, SNIPPET_CHARS } from './code-search.constants.mjs';
+import { VARIABLE, HTTP_CALL, COMMENT } from './code-search.constants.mjs';
 
 /** @typedef {{ file: string, line: number, text: string }} Hit */
 /** @typedef {{ kind: 'path' | 'text', said: string, tries: string[] }} Term */
 
 export const foldText = (/** @type {string} */ text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** A piece of a path that changes from one call to the next: a number, an id, a parameter. */
-const VARIABLE = /^(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|:.*|\{.*\}|\$\{.*\})$/i;
 
 /** What to look for, from the most exact to the loosest: a screen text as it is, a route or an endpoint by the pieces that do not change. @param {string} said @returns {Term} */
 export function readTerm(said) {
@@ -27,8 +25,6 @@ export const strongWords = (/** @type {string} */ text) => [...new Set(text.spli
 /** The pattern that finds a text typed without its accents: every letter that takes one also accepts another character. The caller confirms with `foldText`. */
 export const looseAccents = (/** @type {string} */ text) => [...text].map(char => /[aeiouc]/i.test(foldText(char)) ? '..?' : /\s/.test(char) ? '[[:space:]]+' : escaped(char)).join('');
 
-const HTTP_CALL = /\b(?:get|post|put|patch|delete|request|fetch|ajax)\s*(?:<[^>]*>+)?\s*\(/i;
-const COMMENT = /^\s*(?:\/\/|\*|\/\*|<!--|#)/;
 const extension = (/** @type {string} */ file) => /\.([a-z0-9]+)$/i.exec(file)?.[1].toLowerCase() ?? '';
 
 /** Why this line answers for the term, and how much it does. @param {Hit} hit @param {Term} term @param {string} found */

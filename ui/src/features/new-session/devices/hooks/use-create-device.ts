@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
 import { explain } from '../../../../shared/runner/runner-error';
-import { targetFor, type Installer } from '../../../requirements/components/install-tool';
-import type { Choices, CreatedDevice, Platform } from '../model/virtual-devices.types';
+import { targetFor } from '../../../requirements/components/install-tool';
+import type { Choices, CreatedDevice } from '../model/virtual-devices.types';
+import type { Options } from '../model/use-create-device.types';
 
 const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
-
-type Options = { open: boolean; close: () => void; platform: Platform; installer?: Installer; onCreated: (device: CreatedDevice, options: { select: boolean }) => void };
 
 /** The models and systems the tools offer, what is picked, and the creation itself. */
 export function useCreateDevice({ open, close, platform, installer, onCreated }: Options) {

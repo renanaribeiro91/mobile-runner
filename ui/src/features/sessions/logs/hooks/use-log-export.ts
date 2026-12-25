@@ -3,14 +3,12 @@ import { sessionReport } from '../../../../../../src/contexts/observation/domain
 import { invoke } from '../../../../shared/runner/runner';
 import { explain } from '../../../../shared/runner/runner-error';
 import { saveFile, useSaved } from '../../../../shared/components/saved-file';
-import { isTiming, passesFilter, type LogEvent } from '../model/log-model';
-import { READ_LIMIT, readWholeSession } from '../model/log-reading';
-import type { Detail } from '../components/RequestDetail';
-import type { LogFilters } from './use-log-filters';
-
-const DETAILS_AT_ONCE = 20;
-const NOTICE_MS = 4000;
-type Options = { sessionId: string; fileName: string; title: string; about: [string, string][]; rows: LogEvent[]; events: LogEvent[]; entries?: LogEvent[]; filter: LogFilters['filter'] };
+import { isTiming, passesFilter } from '../model/log-model';
+import { readWholeSession } from '../model/log-reading';
+import { READ_LIMIT } from '../model/log-reading.constants.ts';
+import type { Detail } from '../model/request-detail.types';
+import { DETAILS_AT_ONCE, NOTICE_MS } from '../model/use-log-export.constants.ts';
+import type { Options } from '../model/use-log-export.types';
 
 /** Saves the lines the filters let through as a report, with each request whole. */
 export function useLogExport({ sessionId, fileName, title, about, rows, events, entries, filter }: Options) {

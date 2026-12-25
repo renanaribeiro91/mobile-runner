@@ -1,18 +1,14 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { IOS_REVERSE } from '../../../../device-route/infrastructure/host/device-host.mjs';
+import { IOS_REVERSE } from '../../../../device-route/infrastructure/host/device-host.constants.mjs';
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { endpointFor } from '../../../../../shared/domain/network/network-endpoint.mjs';
 import { routeObserveScript } from '../../../../observation/infrastructure/capture/page/page-bootstrap.mjs';
 import { createAgentRegistry } from '../../../../observation/infrastructure/inspector/connection/agent-link.mjs';
 import { agentPage } from '../../../../observation/infrastructure/inspector/connection/agent-page.mjs';
-import { LIVE_RELOAD_CODES } from '../../../../source/domain/live-reload.mjs';
+import { LIVE_RELOAD_CODES } from '../../../../source/domain/live-reload.constants.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_RELOAD_ACCESS_MS, TUNNEL_CLOSE_MS, TUNNEL_RETRY_MS, TUNNEL_MAX_RETRY_MS, LIVE_RELOAD_PORT_OFFSET } from './device-routes.constants.mjs';
 
-export const LIVE_RELOAD_ACCESS_MS = 12 * 60 * 60 * 1000;
-const TUNNEL_CLOSE_MS = 3000;
-const TUNNEL_RETRY_MS = 60000;
-const TUNNEL_MAX_RETRY_MS = 600000;
-const LIVE_RELOAD_PORT_OFFSET = 10000;
 export const remoteRequests = entry => entry.remoteProxies.reduce((total, proxy) => total + proxy.requests(), 0);
 
 // A stable route port keeps the compiled app reusable; ephemeral dev ports fall back to any free port.

@@ -1,6 +1,8 @@
 // @ts-check
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { parseAdbDevices } from './android.mjs';
+import { SHARED_SERIAL } from './adb-address.constants.mjs';
 
 /**
  * Where each Android phone answers now. adb names the same phone by its serial on the cable and by an address on Wi-Fi; for the Runner it is one phone, known by its serial,
@@ -12,9 +14,6 @@ const ways = new Map();
 const lastWifi = new Map();
 /** @type {Map<string, string>} A Wi-Fi address adb lists, and the phone there. */
 const phoneAt = new Map();
-
-/** Values that do not tell one device from another. */
-const SHARED_SERIAL = /^(?:unknown|EMULATOR.*|0+|0123456789ABCDEF)$/i;
 
 export const wirelessSerial = (/** @type {string} */ serial) => /:\d+$|_adb-tls-|^adb-/.test(serial);
 

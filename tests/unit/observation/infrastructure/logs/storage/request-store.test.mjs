@@ -5,7 +5,8 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fixture } from '../../../../../support/helpers.mjs';
 import { newEventId, eventId } from '../../../../../../src/contexts/observation/infrastructure/logs/reading/log-event.mjs';
-import { FORMAT_LIMIT, saveRequest, readRequest, exportBody } from '../../../../../../src/contexts/observation/infrastructure/logs/storage/request-store.mjs';
+import { saveRequest, readRequest, exportBody } from '../../../../../../src/contexts/observation/infrastructure/logs/storage/request-store.mjs';
+import { FORMAT_LIMIT } from '../../../../../../src/contexts/observation/infrastructure/logs/storage/request-store.constants.mjs';
 
 const record = { method: 'POST', url: 'https://api.exemplo.com/a?token=SEGREDO', status: 200, durationMs: 12,
   requestHeaders: { Authorization: 'Bearer SEGREDO', 'Content-Type': 'application/json' }, responseHeaders: { 'content-type': 'application/json' } };

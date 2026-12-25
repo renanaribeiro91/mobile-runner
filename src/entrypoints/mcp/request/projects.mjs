@@ -1,11 +1,10 @@
 // @ts-check
 import { bestMatch, fold, optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
 import { Stop, orQuestion } from './ask.mjs';
+import { DEV_NAMES } from './projects.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
 /** @typedef {import('./ask.mjs').Named} Named */
-
-const DEV_NAMES = /^(dev|desenv|development|desenvolvimento|local)$/;
 
 /** A registered project as a choice: its id, its name and the name of its folder. @param {any} project @returns {Named} */
 export const asChoice = project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() });

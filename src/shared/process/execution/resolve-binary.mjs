@@ -2,10 +2,7 @@
 import { access, constants, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../domain/errors/errors.mjs';
-
-const APPLE_GIT = '/usr/bin/git';
-const SELECTED_DEVELOPER_DIR = '/var/db/xcode_select_link';
-const DEFAULT_DEVELOPER_DIRS = ['/Applications/Xcode.app/Contents/Developer', '/Library/Developer/CommandLineTools'];
+import { APPLE_GIT, SELECTED_DEVELOPER_DIR, DEFAULT_DEVELOPER_DIRS } from './resolve-binary.constants.mjs';
 
 /**
  * macOS ships /usr/bin/git as a stub that looks the real git up through xcrun on every call, which makes each one slower.

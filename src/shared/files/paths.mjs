@@ -30,5 +30,3 @@ if (process.env.NODE_TEST_CONTEXT && dataDir === userDataDir) throw new Error('O
 export const productRoot = fileURLToPath(new URL('../../../', import.meta.url)).replace(/[\\/]$/, '');
 /** @type {{ version: string, repository?: { url?: string } }} */
 export const productPackage = JSON.parse(readFileSync(path.join(productRoot, 'package.json'), 'utf8'));
-/** Under the data folder: the program of the app that last configured an agent, for the agent to open it. */
-export const APP_PATH_FILE = 'bin/app-path';

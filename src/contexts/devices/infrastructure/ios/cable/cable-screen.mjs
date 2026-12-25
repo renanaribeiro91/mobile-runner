@@ -5,13 +5,7 @@ import { createJpegSplitter } from '../../screen/mjpeg-stream.mjs';
 import { imageSize } from '../../screen/still-screen.mjs';
 import { CABLE_SOURCE } from './cable-helper.mjs';
 import { ensureHelper } from '../mirroring/mirroring-helper.mjs';
-
-/** Enough for a smooth picture without spending on the frames a window would not draw. */
-const FRAMES_PER_SECOND = 30;
-/** The phone sends frames even of a still screen; the first one also waits for the person to answer the macOS permission. */
-const SILENT_MS = 8000, FIRST_MS = 60000;
-/** @type {Record<string, string>} */
-const CAUSES = { permission: 'IPHONE_CABLE_PERMISSION', 'same-name': 'IPHONE_CABLE_SAME_NAME' };
+import { FRAMES_PER_SECOND, SILENT_MS, FIRST_MS, CAUSES } from './cable-screen.constants.mjs';
 
 const causeOf = (/** @type {string} */ said) => CAUSES[said.trim().split('\n').at(-1) ?? ''] ?? 'DEVICE_UNREACHABLE';
 const cableHelper = () => ensureHelper({ source: CABLE_SOURCE });

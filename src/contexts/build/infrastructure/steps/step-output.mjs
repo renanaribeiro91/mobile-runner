@@ -7,12 +7,7 @@ import { createOutputBlocks } from '../../../../shared/process/execution/output-
 import { createDiagnosticLineReader } from '../../../../shared/text/build-diagnostics.mjs';
 import { redactValues } from '../../../../shared/text/sanitize.mjs';
 import { createBuildPresenter } from '../../../observation/domain/logs/build-log.mjs';
-
-const CAUSE_LINE = /error|No such file|not found|failed|unable|out of sync|sandbox/i;
-const CLASSIFIED_CHARS = 65536;
-const RAW_LOG_LIMIT_BYTES = 64 * 1024 * 1024;
-const BEAUTIFIER_EXIT_MS = 5000;
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+import { CAUSE_LINE, CLASSIFIED_CHARS, RAW_LOG_LIMIT_BYTES, BEAUTIFIER_EXIT_MS, ANSI } from './step-output.constants.mjs';
 
 function shareable(text, secretValues, workspaceRoot) {
   const clean = redactValues(text, secretValues);

@@ -8,9 +8,7 @@ import { createPortForward } from '../../../contexts/devices/infrastructure/conn
 import { createWdaManager } from '../../../contexts/devices/infrastructure/ios/agent/wda-manager.mjs';
 import { getSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-
-/** Whoever leaves the Mirroring page for a moment finds the phone's picture at once when it comes back. */
-const MIRROR_PARKED_MS = 3 * 60 * 1000;
+import { MIRROR_PARKED_MS } from './iphone-agent.constants.mjs';
 
 /** The Runner's agent on iPhones and Simulators: who uses it, and the route of an app through it. */
 export function createIphoneAgent(core) {

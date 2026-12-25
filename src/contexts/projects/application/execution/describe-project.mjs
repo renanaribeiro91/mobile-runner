@@ -5,12 +5,13 @@ import { suggestStages } from '../../../../shared/domain/sessions/stage.mjs';
 import { nativePlatforms } from '../../domain/native-platforms.mjs';
 import { declaredPlatforms } from '../../domain/project-run.mjs';
 import { gitText, gitTree } from '../../infrastructure/inspection/git.mjs';
-import { NODE_DECLARERS, discoverNodeVersion } from './discover-node-version.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract } from '../contract/project-contract.mjs';
+import { discoverNodeVersion } from './discover-node-version.mjs';
+import { NODE_DECLARERS } from './discover-node-version.constants.mjs';
+import { parseProjectContract } from '../contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
+import { CI_FILE_BYTES, VERSION_FILE_KINDS } from './describe-project.constants.mjs';
 
 const { posix } = path;
-const CI_FILE_BYTES = 256 * 1024;
-const VERSION_FILE_KINDS = { '.nvmrc': 'nvmrc', '.node-version': 'node-version' };
 
 async function inspectedPort({ checkout, sha, tree }, app) {
   const json = async name => {

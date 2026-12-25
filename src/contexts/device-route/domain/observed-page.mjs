@@ -1,9 +1,4 @@
-/** Where the route of a session serves what observes the page, and receives what the page reports. */
-export const OBSERVE_SCRIPT_PATH = '/__runner/observe.js';
-export const OBSERVE_REPORT_PATH = '/__runner/observe';
-export const AGENT_SCRIPT_PATH = '/__runner/agent/script.js';
-export const AGENT_BELL_PATH = '/__runner/agent/bell';
-export const AGENT_WS_PATH = '/__runner/agent/ws';
+import { OBSERVE_SCRIPT_PATH } from './observed-page.constants.mjs';
 
 /** The HTML with the observer script as the first thing in the page, so it runs before the app's own scripts. */
 export function injectObserver(html) {

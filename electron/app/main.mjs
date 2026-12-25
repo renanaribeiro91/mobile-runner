@@ -8,7 +8,8 @@ import { prerequisiteCatalog } from '../../src/contexts/prerequisites/applicatio
 import { createSecretStore } from '../../src/contexts/settings/infrastructure/secrets.mjs';
 import { timeouts } from '../../src/shared/domain/timing/ipc-timeouts.mjs';
 import { dataDir, userDataDir } from '../../src/shared/files/paths.mjs';
-import { STRAY_ERRORS_FILE, createStrayErrorLog, onStrayError } from '../../src/shared/process/failures/stray-errors.mjs';
+import { createStrayErrorLog, onStrayError } from '../../src/shared/process/failures/stray-errors.mjs';
+import { STRAY_ERRORS_FILE } from '../../src/shared/process/failures/stray-errors.constants.mjs';
 import { createActiveShares } from '../sharing/active-shares.mjs';
 import { accessUrls } from '../agents/agent-access.mjs';
 import { agentInstallUrls } from '../agents/agent-connections.mjs';
@@ -22,7 +23,8 @@ import { channels } from '../ipc/ipc-channels.mjs';
 import { asIpcError, ipcError } from '../ipc/ipc-error.mjs';
 import { validators } from '../ipc/ipc-schemas.mjs';
 import { handleLanConnect } from '../sharing/lan-relay.mjs';
-import { APP_CSP, createAppProtocolHandler } from './local-app-protocol.mjs';
+import { createAppProtocolHandler } from './local-app-protocol.mjs';
+import { APP_CSP } from './local-app-protocol.constants.mjs';
 import { createPageGuard } from '../windows/page-guard.mjs';
 import { probeAppReady } from './probe.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
@@ -34,9 +36,8 @@ import { createWebSessions } from '../web-sessions/web-sessions.mjs';
 import { createWindowCalls } from '../windows/window-calls.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from '../windows/window-state.mjs';
 import { isRunning } from '../../src/shared/domain/sessions/session-states.mjs';
+import { ANDROID_LICENSE_URL, PROBE_PARTITION, PROBE_TIMEOUT_MS, UPDATED_NOTICE_MS } from './main.constants.mjs';
 
-const ANDROID_LICENSE_URL = 'https://developer.android.com/studio/terms'; // The terms link of the install dialog.
-const PROBE_PARTITION = 'mr-app-probe', PROBE_TIMEOUT_MS = 180_000, UPDATED_NOTICE_MS = 1500;
 const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_LICENSE_URL]);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** @type {any} */

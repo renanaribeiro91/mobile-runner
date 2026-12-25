@@ -1,8 +1,4 @@
-export type AgentName = 'claude';
-export type AgentState = { agent: AgentName; state: 'not-installed' | 'not-connected' | 'connected' | 'outdated' | 'unknown'; installUrl?: string };
-export type AgentActivity = { active: boolean; sessions: string[] };
-export type Shown = { text: string; tone?: 'ok' | 'warn' };
-export type Platform = 'web' | 'android' | 'ios';
+import type { AgentName, AgentState, Shown, Platform } from './agent-commands.types';
 
 export const agentLabels: Record<AgentName, string> = { claude: 'Claude Code' };
 
@@ -13,9 +9,6 @@ export const stateLabels: Record<AgentState['state'], Shown> = {
   outdated: { text: 'Desatualizado', tone: 'warn' },
   unknown: { text: 'Não conferido', tone: 'warn' },
 };
-
-/** The one name of the permission, in the session and in Agentes. */
-export const AGENT_MAY_ACT = 'Agente pode tocar e digitar';
 
 /** What the permission means, the same on every platform. */
 export const permissionStates = {

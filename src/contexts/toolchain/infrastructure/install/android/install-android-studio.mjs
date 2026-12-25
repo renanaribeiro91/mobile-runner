@@ -10,12 +10,7 @@ import { forgetJdkChoices } from '../../java/jdk.mjs';
 import { toolchainRoot } from '../../environment/toolchains.mjs';
 import { done, fetchText, installArchive, requestContext, swapInFolder, withDownload } from '../common/install-archive.mjs';
 import { installSystemPackage } from '../common/install-system-package.mjs';
-
-const PAGE = 'https://developer.android.com/studio?hl=en';
-const MAX_DOWNLOAD_BYTES = 4 * 1024 ** 3, MAX_EXTRACTED_BYTES = 12 * 1024 ** 3;
-/** A download this long outlives a few minutes without network. */
-const DOWNLOAD_ATTEMPTS = 30;
-const COPY_TIMEOUT_MS = 15 * 60 * 1000;
+import { PAGE, MAX_DOWNLOAD_BYTES, MAX_EXTRACTED_BYTES, DOWNLOAD_ATTEMPTS, COPY_TIMEOUT_MS } from './install-android-studio.constants.mjs';
 
 /** The stable release Google publishes on its own page: the file of this system and the checksum printed beside it. */
 export function studioDownload(page, { platform, arch }) {

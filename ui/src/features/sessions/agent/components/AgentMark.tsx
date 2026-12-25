@@ -1,11 +1,7 @@
 import { onRunner } from '../../../../shared/runner/runner';
 import { useEffect, useState } from 'react';
-
-type Rect = { x: number; y: number; w: number; h: number };
-type Point = { x: number; y: number };
-export type Mark = { id: number; rect?: Rect; at?: Point; screen: { w: number; h: number } };
-const SHOWN_MS = 1000;
-const ASPECT_TOLERANCE = 0.05;
+import { SHOWN_MS, ASPECT_TOLERANCE } from '../model/agent-mark.constants.ts';
+import type { Rect, Point, Mark } from '../model/agent-mark.types';
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const rectOf = (value: unknown): Rect | undefined => {

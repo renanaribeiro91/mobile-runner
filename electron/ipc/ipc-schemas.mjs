@@ -1,8 +1,9 @@
 import Ajv from 'ajv';
 import { channels } from './ipc-channels.mjs';
-import { ENVIRONMENT_KINDS } from '../../src/contexts/devices/domain/control/device-ops.mjs';
-import { REMOVABLE_GROUPS } from '../../src/shared/domain/values/disk-groups.mjs';
+import { ENVIRONMENT_KINDS } from '../../src/contexts/devices/domain/control/device-ops.constants.mjs';
+import { REMOVABLE_GROUPS } from '../../src/shared/domain/values/disk-groups.constants.mjs';
 import { installableIds, licensedIds } from '../../src/shared/domain/devices/installable-tools.mjs';
+import { devicePattern } from './ipc-schemas.constants.mjs';
 
 // Unimplemented channels remain closed until their use cases define a payload.
 const ajv = new Ajv();
@@ -68,7 +69,6 @@ validators['session.plan'] = ajv.compile(sessionIntent);
 validators['session.start'] = ajv.compile({ type: 'object', required: ['intent', 'planDigest'],
   properties: { intent: sessionIntent, planDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' } },
   additionalProperties: false });
-const devicePattern = '^[A-Za-z0-9._:-]{1,128}$';
 const installPath = { type: 'string', minLength: 1, maxLength: 1024 };
 validators['install.check'] = ajv.compile({ type: 'object', required: ['path', 'device'], properties: { path: installPath, device: { type: 'string', pattern: devicePattern } }, additionalProperties: false });
 validators['install.run'] = ajv.compile({ type: 'object', additionalProperties: false,

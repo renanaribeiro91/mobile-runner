@@ -4,9 +4,7 @@ import { errorOf, explain, messageFor } from '../../../shared/runner/runner-erro
 import { startInstall } from '../../installs/model/installs';
 import { parseReport } from '../model/plan-report';
 import { draft } from '../model/session-choice';
-import type { SessionChoice } from './use-session-choice';
-
-type Deps = { choice: SessionChoice; allowed: boolean; request: object; install: boolean; onOpen?: (id: string) => void; onStarted?: () => void };
+import type { Deps } from '../model/use-session-start.types';
 
 /** Verifies the choice and starts it. A failure is said under the button and lasts while the choice is the same. */
 export function useSessionStart({ choice: { selection, dispatch, requestId, pressed }, allowed, request, install, onOpen, onStarted }: Deps) {

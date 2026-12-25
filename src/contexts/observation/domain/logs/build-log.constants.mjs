@@ -1,0 +1,9 @@
+export const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+export const QUIET_TASK = /^> Task \S+\s+(?:UP-TO-DATE|NO-SOURCE|FROM-CACHE|SKIPPED)$/;
+export const TASK = /^> Task (\S+)$/;
+export const WARNING = /^(?:w: |warning: |⚠️|.*:\d+(?::\d+)?: warning: )/;
+export const ERROR = /^(?:e: |error: |❌|FAILURE: |.*:\d+(?::\d+)?: error: )/;
+export const DOWNLOAD = /^Download https?:/;
+export const GRADLE_RESULT = /^BUILD (SUCCESSFUL|FAILED) in (.+)$/;
+export const XCODE_RESULT = /^\*\* BUILD (SUCCEEDED|FAILED) \*\*$/;
+export const MAX_DISTINCT_WARNINGS = 15;

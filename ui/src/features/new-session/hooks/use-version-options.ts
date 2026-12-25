@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke, useRunner } from '../../../shared/runner/runner';
-import type { ContractOptions, Repository } from '../model/session-choice.types';
-
-type VersionManifest = Pick<Repository['manifest'], 'stages' | 'platforms' | 'variants'>;
-type VersionOptions = { key: string; manifest: VersionManifest; contract?: ContractOptions; noConfiguration?: boolean; unreadable?: string };
-const TYPING_MS = 250, SHOW_WAIT_MS = 150;
+import type { Repository } from '../model/session-choice.types';
+import { TYPING_MS, SHOW_WAIT_MS } from '../model/use-version-options.constants.ts';
+import type { VersionManifest, VersionOptions, Options } from '../model/use-version-options.types';
 
 /** An answer without environments says nothing about this version: what registration saw stands. */
 function readOptions(key: string, registered: Repository, result: unknown): VersionOptions {
@@ -13,8 +11,6 @@ function readOptions(key: string, registered: Repository, result: unknown): Vers
   const { contract, noConfiguration, unreadable } = found;
   return { key, manifest: found, ...(contract ? { contract } : {}), ...(noConfiguration ? { noConfiguration } : {}), ...(unreadable ? { unreadable } : {}) };
 }
-
-type Options = { active: boolean; registered?: Repository; sourceMode: string; ref: string; validRef: boolean; typed: boolean; onChanged: () => void };
 
 /** What one version of the project offers (core `session.options`), remembered while the screen is in use. */
 export function useVersionOptions({ active, registered, sourceMode, ref, validRef, typed, onChanged }: Options) {

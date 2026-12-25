@@ -3,7 +3,8 @@ import os from 'node:os';
 import { intent } from '../request/run-intent.mjs';
 import { runnablePlatforms } from '../request/projects.mjs';
 import { ToolError } from '../server/tool-error.mjs';
-import { CONFIRM, compact, hints, string, text } from '../server/tool-kit.mjs';
+import { compact, hints, string, text } from '../server/tool-kit.mjs';
+import { CONFIRM } from '../server/tool-kit.constants.mjs';
 
 /** @param {{ paths: any[], notices: any[] }} known */
 const knownText = ({ paths, notices }) => [

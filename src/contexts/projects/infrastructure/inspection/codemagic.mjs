@@ -2,10 +2,9 @@
 import { createHash } from 'node:crypto';
 import yaml from 'js-yaml';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { safeId, safeDirectory } from './codemagic.constants.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
-const safeId = /^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/;
-const safeDirectory = /^(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]*$/;
 const allowed = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).every(key => keys.includes(key));
 

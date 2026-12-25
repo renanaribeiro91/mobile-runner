@@ -14,7 +14,8 @@ import { checkedAlsoStop, stopSession } from '../../../contexts/sessions/applica
 import { createSessionCoordinator } from '../../../contexts/sessions/application/start-session.mjs';
 import { STOPPED_BY_YOU } from '../../../contexts/sessions/domain/stop-reason.constants.mjs';
 import { planner } from '../../planner.mjs';
-import { LIVE_STATES, isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
+import { isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 /** The sessions of this core: planned, started, announced and removed. */

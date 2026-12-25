@@ -1,5 +1,5 @@
 // @ts-check
-const WORKING = new Set(['STARTING', 'RUNNING', 'APP_READY', 'STOPPING']);
+import { WORKING } from './wake-lock.constants.mjs';
 
 /**
  * Keeps macOS App Nap off this app (and the core process it parents) while any session works: a minimized or hidden window otherwise gets background

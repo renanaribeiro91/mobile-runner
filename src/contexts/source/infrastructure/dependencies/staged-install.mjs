@@ -7,11 +7,11 @@ import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { checkedFile, optionalFile } from '../git/checked-files.mjs';
 import { cachesOf, installerConfig, runInstaller } from './dependency-installer.mjs';
-import { MANAGER_CONFIGS, dependencyKey, projectDirs } from './dependency-key.mjs';
+import { dependencyKey, projectDirs } from './dependency-key.mjs';
+import { MANAGER_CONFIGS } from './dependency-key.constants.mjs';
 import { installerCommand } from './installer-command.mjs';
 import { localFingerprint, stagedPairs, swapSpecs } from './local-packages.mjs';
-
-const NEW_FILE = { flag: 'wx', mode: 0o600 };
+import { NEW_FILE } from './staged-install.constants.mjs';
 
 /** A package.json and the local packages it names, copied to where the install runs. */
 async function stagePackage({ dir, target, relative, localPackages }) {

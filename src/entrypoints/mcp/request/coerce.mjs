@@ -1,10 +1,10 @@
 // @ts-check
 import { fold } from '../../../shared/domain/values/resolution.mjs';
 import { CLAMPED, ENUM_WORDS, FIELD_WORDS, NO, YES } from './spoken-words.constants.mjs';
+import { MIN_ALIAS } from './coerce.constants.mjs';
 
 /** A value in the form the field takes, or why it cannot be read. @typedef {{ value: any } | { bad: string }} Read */
 
-const MIN_ALIAS = 4;
 export const isObject = (/** @type {unknown} */ value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The field of the tool that a written name means. @param {string} key @param {Record<string, any>} properties */

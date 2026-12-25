@@ -1,8 +1,6 @@
 import { createGzip, gunzipSync, inflateSync, brotliDecompressSync, constants } from 'node:zlib';
+import { WORTH, TEXT } from './compress.constants.mjs';
 
-/** Smaller than this, the header costs more than what is saved. */
-const WORTH = 1024;
-const TEXT = /^(?:text\/(?:css|javascript)|application\/(?:[\w.+-]*javascript|(?:[\w.-]+\+)?json|wasm)|image\/svg\+xml)/i;
 const accepts = value => /(?:^|,)\s*gzip\s*(?:;\s*q=(?!0(?:\.0*)?\s*(?:,|$))[\d.]+\s*)?(?:,|$)/i.test(String(value ?? ''));
 
 /**

@@ -1,20 +1,13 @@
 // @ts-check
 import { distance, fold, words } from '../values/resolution.mjs';
+import { PLATFORMS, ENVIRONMENT_WORDS, FILLER, NOT_A_REF, CURRENT_WORDS, NOT_BRANCH, LINK_CUE } from './run-words.constants.mjs';
 
 /**
  * A request to run an app in the person's words ("sobe a loja com pagamentos ligado na branch feature/x no iphone físico") as the arguments of session_run.
  * The project terms are phrases to resolve against the registered projects; nothing here knows a project.
  */
 
-/** @type {[RegExp, string][]} */
-const PLATFORMS = [[/\b(android|emulador android)\b/, 'android'], [/\b(iphone|ipad|ios|simulador|simulator)\b/, 'ios'], [/\b(web|navegador|browser|chrome|safari|firefox|site)\b/, 'web']];
-const ENVIRONMENT_WORDS = /\b(prod|producao|production|hml|homolog|homologacao|dev|desenvolvimento|development|staging|stage|qa|uat)\b/;
-const FILLER = new Set(['roda', 'rode', 'rodar', 'abre', 'abrir', 'sobe', 'subir', 'inicia', 'iniciar', 'executa', 'testa', 'testar', 'quero', 'preciso', 'por', 'favor', 'pra', 'para', 'o', 'a', 'os', 'as', 'um', 'uma', 'app', 'aplicativo', 'projeto', 'no', 'na', 'nos', 'nas', 'em', 'do', 'da', 'de', 'meu', 'minha', 'live', 'reload', 'liveload', 'local', 'pasta', 'codigo', 'fisico', 'physical', 'emulador', 'emulator', 'simulador', 'simulator', 'e', 'ai']);
-const NOT_A_REF = new Set([...FILLER, 'atual', 'essa', 'esta', 'este', 'esse', 'corrente', 'current', 'variante', 'variant', 'ambiente', 'com', 'ligado', 'ligada', 'junto', 'usando', 'ate', 'branch', 'tem', 'ha', 'existe', 'existem', 'que', 'qual', 'quais', 'foi', 'e', 'ou', 'is', 'are', 'of', 'in', 'on', 'from']);
-const CURRENT_WORDS = /\b(essa|esta|esse|este|atual|corrente|current|checkout)\b/;
-const NOT_BRANCH = new Set(['branco', 'branca', 'brancos', 'brancas', 'banco', 'bancos', 'brinca', 'brincar', 'blanch']);
 const isBranchWord = (/** @type {string} */ word) => word === 'ramo' || word === 'branches' || word === 'branchs' || (word.length >= 5 && !NOT_BRANCH.has(word) && distance(word, 'branch') <= 1);
-const LINK_CUE = /\b(ligad[oa]s?(?: (?:a|ao|com|na|no))?|junto com|usando|com)\b/;
 
 /**
  * @param {string} text

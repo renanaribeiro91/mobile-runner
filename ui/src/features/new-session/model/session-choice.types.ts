@@ -1,5 +1,5 @@
-import type { Memory } from '../../../shared/model/last-choice';
-import type { DeviceState } from '../install/components/install-file';
+import type { Memory } from '../../../shared/model/last-choice.types';
+import type { DeviceState } from '../install/model/install-file.types';
 
 export type SourceMode = 'local' | 'ref';
 export type Objective = 'dev' | 'branch' | 'install';

@@ -1,11 +1,10 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { toolFailure } from '../../../../shared/process/failures/tool-failure.mjs';
+import { ADB_LOST } from './device-failures.constants.mjs';
 
 const textOf = error => `${error?.stderr ?? ''}\n${error?.stdout ?? ''}\n${error?.message ?? ''}`;
 
-/** adb's own words for a device that left or is only now coming back. */
-const ADB_LOST = /device '[^'\n]*' not found|device (?:offline|still (?:connecting|authorizing))|no devices\/emulators found|error: closed|protocol fault|connection reset/i;
 export const adbLost = error => ADB_LOST.test(textOf(error));
 
 /**

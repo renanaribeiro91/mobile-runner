@@ -1,4 +1,4 @@
-import { PATH_PATTERN, SECRET_PATTERN, NETWORK_PATTERN } from './privacy.mjs';
+import { PATH_PATTERN, SECRET_PATTERN, NETWORK_PATTERN } from './privacy.constants.mjs';
 
 // Roda dentro da página. Desfoca (blur) todo elemento visível com caminho/segredo/rede privada,
 // remove tooltips (title) e expõe window.__videoScan() com o que continua legível.

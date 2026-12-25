@@ -1,8 +1,7 @@
 import { open } from 'node:fs/promises';
 import { isDeviceLog, shownLog, validLogEvent } from './log-event.mjs';
+import { SLICE_MS, LINE_END } from './log-reading.constants.mjs';
 
-const SLICE_MS = 8;
-const LINE_END = 10;
 /** Longest line kept: longer ones are dropped and counted. */
 export const longestLine = maxBytes => Math.min(maxBytes, 1024 * 1024);
 

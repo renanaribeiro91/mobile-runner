@@ -1,8 +1,7 @@
 import { ArrowLeftRight, Camera, Circle, MonitorPlay } from 'lucide-react';
 import { iconSize } from '../../../shared/components/icons';
 import { clock } from '../../sessions/shared/model/elapsed';
-
-type Props = { several: boolean; liveCount: number; recording: boolean; elapsed: number; onSwap: () => void; onCapture: () => void; onRecord: () => void; onPresent: () => void };
+import type { Props } from '../model/mirror-actions.types';
 
 export function MirrorActions({ several, liveCount, recording, elapsed, onSwap, onCapture, onRecord, onPresent }: Props) {
   return <div className="mirror-actions" role="toolbar" aria-label="Ações do espelhamento">

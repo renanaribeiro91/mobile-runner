@@ -1,14 +1,9 @@
 // @ts-check
-import { NO_HTTPONLY } from '../../domain/inspector/inspector-text.mjs';
+import { NO_HTTPONLY } from '../../domain/inspector/inspector-text.constants.mjs';
 import { indexedDbListing, indexedDbRows } from '../../infrastructure/inspector/storage/indexed-db.mjs';
 import { createDatabaseCopies } from './database-copies.mjs';
 import { evaluate, invalid, read } from './page-reading.mjs';
-
-const STORAGE_KINDS = ['local', 'session', 'cookies', 'indexeddb', 'sqlite'];
-const EDITS = ['get', 'set', 'remove'];
-const MAX_ITEMS = 200;
-const MAX_VALUE = 500;
-const ONLY_READABLE = 'Aqui aparecem só os cookies que a própria página consegue ler; os protegidos, que ela não lê, não aparecem por este caminho.';
+import { STORAGE_KINDS, EDITS, MAX_ITEMS, MAX_VALUE, ONLY_READABLE } from './storage.constants.mjs';
 
 /** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
 /** @typedef {{ sessionId: string, kind: string, action?: string, key?: string, value?: string, database?: string, table?: string, sql?: string, limit?: number, offset?: number }} StorageRequest */

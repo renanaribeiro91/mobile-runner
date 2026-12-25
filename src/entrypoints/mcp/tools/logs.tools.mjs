@@ -1,7 +1,7 @@
 // @ts-check
 import { interpretLogs, optionsText } from '../../../shared/domain/values/phrases.mjs';
 import { filterPayload, logFilters, logsText, requestText } from '../presentation/log-text.mjs';
-import { LIVE_THEN_ENDED } from '../presentation/session-view.mjs';
+import { LIVE_THEN_ENDED } from '../presentation/session-view.constants.mjs';
 import { ToolError } from '../server/tool-error.mjs';
 import { compact, hints, string, text } from '../server/tool-kit.mjs';
 

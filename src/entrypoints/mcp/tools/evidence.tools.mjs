@@ -1,5 +1,5 @@
 // @ts-check
-import { LIVE_THEN_ENDED } from '../presentation/session-view.mjs';
+import { LIVE_THEN_ENDED } from '../presentation/session-view.constants.mjs';
 import { hints, string, text } from '../server/tool-kit.mjs';
 
 /** Prints, videos and the evidence folder. @type {import('./tool.d.mts').ToolDefinition[]} */

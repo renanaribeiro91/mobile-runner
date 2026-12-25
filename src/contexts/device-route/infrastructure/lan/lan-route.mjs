@@ -1,7 +1,6 @@
 // @ts-check
 import { exec } from '../../../../shared/process/execution/child.mjs';
-
-const TUNNEL = /^(?:utun|ppp|ipsec|tun|tap|wg)\d*/;
+import { TUNNEL } from './lan-route.constants.mjs';
 
 /** Interface name from `route -n get` (macOS) or `ip route get` (Linux) output. */
 export function routeInterface(text) {

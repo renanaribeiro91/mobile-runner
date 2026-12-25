@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { access, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { DISK_FULL_OUTPUT, freeBytesOf } from '../../../../shared/files/disk-free.mjs';
+import { freeBytesOf } from '../../../../shared/files/disk-free.mjs';
+import { DISK_FULL_OUTPUT } from '../../../../shared/files/disk-free.constants.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
@@ -11,8 +12,8 @@ import { killTree } from '../../../../shared/process/termination/kill-tree.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { sanitizeLogEvent } from '../../../../shared/text/sanitize.mjs';
 import { readUserNpmrc, registryTlsEnv } from './registry.mjs';
+import { INSTALLER_CACHES, INSTALL_MIN_FREE_BYTES, DISK_CHECK_MS, INSTALLER_POINTER } from './dependency-installer.constants.mjs';
 
-const INSTALLER_CACHES = ['npm-cache', 'yarn-cache', 'yarn-berry', 'pnpm-store', 'pnpm-cache'];
 export const cachesOf = install => install.manager === 'pnpm' ? ['pnpm-store', 'pnpm-cache'] : install.manager === 'yarn' ? [install.berry ? 'yarn-berry' : 'yarn-cache'] : ['npm-cache'];
 
 export function npmFailureCode(stderr) {
@@ -29,11 +30,6 @@ export function npmFailureCode(stderr) {
   if (/\bE(?:CONNRESET|CONNREFUSED|TIMEDOUT|NOTFOUND|AI_AGAIN|NETUNREACH|HOSTUNREACH|SOCKETTIMEDOUT)\b|npm (?:error|ERR!) network/i.test(stderr)) return 'REGISTRY_UNREACHABLE';
   return 'DEPENDENCY_INSTALL_FAILED';
 }
-
-/** Below this the install cannot finish; stopping here spares the minutes npm spends failing file by file. */
-export const INSTALL_MIN_FREE_BYTES = 256 * 1024 ** 2;
-
-const DISK_CHECK_MS = 3000;
 
 /** Keeps only the output tail: enough for the causal error, bounded in memory. */
 export function runInstaller(file, args, { cwd, env, signal, freeBytes = freeBytesOf }) {
@@ -66,9 +62,6 @@ export function runInstaller(file, args, { cwd, env, signal, freeBytes = freeByt
     });
   });
 }
-
-// The installer's pointers to its own debug files under the Runner's cache, not part of the cause.
-const INSTALLER_POINTER = /^(?:A complete log of this run|For a full report see|\/\S+\.(?:log|txt)$)/;
 
 /** The installer's own error lines, in its words (warnings left out): they go to the session log, and the first that names the problem is the cause. */
 export function installerFailure(output) {

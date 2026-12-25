@@ -1,7 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 
-export const pollStalledText = 'Sem resposta do Runner há alguns segundos; tentando de novo.';
-
 const Slot = createContext<((key: string, stalled: boolean) => void) | null>(null);
 /** One notice per screen: polls inside the provider report to it instead of showing their own. */
 export const PollHealthSlot = Slot.Provider;

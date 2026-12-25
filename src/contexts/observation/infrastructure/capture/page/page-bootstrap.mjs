@@ -2,7 +2,8 @@ import { reduxHookScript } from '../../inspector/state/redux-hook.mjs';
 import { consoleScript } from './page-console.mjs';
 import { bellScript, deliveryScript } from './page-delivery.mjs';
 import { locationScript } from './page-location.mjs';
-import { nativeHttpScript, paramsScript, watchBridgeScript } from './page-native-http.mjs';
+import { nativeHttpScript, paramsScript } from './page-native-http.mjs';
+import { watchBridgeScript } from './page-native-http.constants.mjs';
 import { networkScript } from './page-network.mjs';
 import { bridgeStepsScript, stepsScript } from './page-steps.mjs';
 

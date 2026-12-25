@@ -5,7 +5,7 @@ import { blockingCount, machineReport } from '../features/machine/model/machine-
 import { useMachineCheck } from '../features/machine/hooks/use-machine-check';
 import { useToolInstalls } from '../features/machine/hooks/use-tool-installs';
 import { NewSession } from '../features/new-session/components/NewSession';
-import type { RequirementsFocus } from '../features/requirements/components/prerequisites';
+import type { RequirementsFocus } from '../features/requirements/model/prerequisites.types';
 import { useUsedPlatforms } from '../features/projects/hooks/use-used-platforms';
 import { ScreenBoundary } from '../shared/components/screen-boundary';
 import { AgentApproval } from '../features/sessions/agent/components/AgentApproval';
@@ -17,6 +17,7 @@ import { listenToTasks } from '../shared/model/window-tasks';
 import { isPage, pages, type PageId } from './pages.constants';
 import { invoke, useRunner } from '../shared/runner/runner';
 import { SideMenu } from './SideMenu';
+import type { Request } from './app.types';
 
 // Loaded on first use: the guides (with their Markdown renderer) and custom flows are not needed to start a session.
 const HelpCenter = lazy(() => import('../features/help/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
@@ -27,8 +28,6 @@ const Agents = lazy(() => import('../features/agents/components/Agents').then(mo
 const warm = () => { void import('../features/projects/components/Projects'); prefetchSessions(); void import('../features/mirror/components/Mirror'); void import('../features/agents/components/Agents'); void import('../features/help/components/HelpCenter'); };
 if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
 const loading = <Skeleton label="Carregando…" />;
-/** Another screen asked for one item: the number tells a new request for the same one from the old. */
-type Request = { id: string; request: number };
 const asked = (id: string) => (current?: Request): Request => ({ id, request: (current?.request ?? 0) + 1 });
 
 function PageTitle({ page }: { page: PageId }) {

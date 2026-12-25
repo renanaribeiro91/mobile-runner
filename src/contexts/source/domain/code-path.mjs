@@ -1,8 +1,9 @@
 // @ts-check
+import { NOT_METHODS, CALL, CLIENT, CHAIN, HANDLER, TAGS_BACK, VARIABLE } from './code-path.constants.mjs';
+
 // How one file leads to the next, read from its text: what a method calls, which import that is, which address a call goes to. Pure: no IO.
 
 const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const NOT_METHODS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'constructor', 'super', 'await', 'typeof', 'new']);
 const lineAt = (/** @type {string} */ source, /** @type {number} */ at) => source.slice(0, at).split('\n').length;
 
 /** Where the bracket opened at `from` closes; strings are skipped, so a bracket inside one does not count. @param {string} source @param {number} from */
@@ -99,11 +100,6 @@ export function usedNames(source, pieces) {
   return { uses, actions: [...new Set(actions)] };
 }
 
-const CALL = /([\w$)\]]+)?\s*(\.)?\s*\b(get|post|put|patch|delete|request|fetch|ajax)\s*(?:<[^;(]*>)?\s*\(/gi;
-const CLIENT = /http|axios|api|client|fetch|request|rest/i;
-
-/** A name with its members: `Enderecos.pedidos.listar`. */
-const CHAIN = /(?<![\w$.'"`])(?:this\??\.)?([A-Za-z_$][\w$]*(?:\??\.[\w$]+)*)/g;
 const memberOf = (/** @type {string} */ chain) => chain.split(/\??\./).pop() ?? '';
 
 /** The text a name is given in a file: `listar: '/pedidos'`, `BASE = "/v1"`. Of several, the one after the group it is in. @param {string} source @param {string} chain */
@@ -169,9 +165,6 @@ function firstArgument(text) {
   return text;
 }
 
-const HANDLER = /(?:\([\w.-]+\)|@[\w.-]+|\bon[A-Z]\w*|\bon:\w+)\s*=\s*["'{]+\s*(?:\(\)\s*=>\s*)?(?:this\.)?([\w$]+)/g;
-const TAGS_BACK = 4;
-
 /** What the element on a line of a template calls when it is used, or the one around it: `(click)="cancelar(pedido)"`, `onClick={cancelar}`. @param {string} source @param {number} line */
 export function handlersNear(source, line) {
   const end = source.split('\n').slice(0, line).join('\n').length;
@@ -195,7 +188,6 @@ export function routeTarget(source, line) {
 }
 
 const partsOf = (/** @type {string} */ address) => address.split('/').filter(Boolean);
-const VARIABLE = /^(?::|\{|<|\*|\$)/;
 
 /** In a file whose class answers for the start of an address, the line of the method that answers for the rest. @param {string} source @param {{ verb?: string, address: string }} call @param {string} prefix what the class line says */
 export function methodRoute(source, { verb, address }, prefix) {

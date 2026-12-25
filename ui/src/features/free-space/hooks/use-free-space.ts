@@ -3,7 +3,8 @@ import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import { explain } from '../../../shared/runner/runner-error';
 import type { Holder, Kept, Measure, Result } from '../model/free-space.types';
-import { GROUP_IDS, ITEMS, nameOf, reasonOf, sum } from '../model/usage';
+import { nameOf, reasonOf, sum } from '../model/usage';
+import { GROUP_IDS, ITEMS } from '../model/usage.constants.ts';
 
 /** Measures each group, keeps what the person chose and clears it. */
 export function useFreeSpace(active: boolean) {

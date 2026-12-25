@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { findRepository, forSourceMode, listRepositories } from '../../projects/application/registration/catalog.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract, requirements } from '../../projects/application/contract/project-contract.mjs';
+import { parseProjectContract, requirements } from '../../projects/application/contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../projects/application/contract/project-contract.constants.mjs';
 import { readContractText } from '../../projects/application/contract/revision-files.mjs';
 import { configuredCells } from '../../projects/domain/project-run.mjs';
 import { readProjectFile } from '../../projects/infrastructure/project-file.mjs';

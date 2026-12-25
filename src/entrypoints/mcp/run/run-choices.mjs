@@ -5,6 +5,7 @@ import { variantsIn } from '../../../shared/domain/sessions/run-words.mjs';
 import { Stop, pick } from '../request/ask.mjs';
 import { chooseDevice } from '../request/devices.mjs';
 import { asChoice, defaultEnvironment, findProject, offeredPlatforms } from '../request/projects.mjs';
+import { RECENT_BRANCHES } from './run-choices.constants.mjs';
 
 /**
  * Each choice of a run, from what the person said, what the fields say or what leaves no doubt; what is left open becomes a question.
@@ -12,8 +13,6 @@ import { asChoice, defaultEnvironment, findProject, offeredPlatforms } from '../
  * @typedef {import('../request/ask.mjs').Named} Named
  * @typedef {{ args: any, given: any, heard: any, call: Call, chosen: string[] }} Run `given` is the call as it came; `args` adds what was heard; `chosen` is what is already understood
  */
-
-const RECENT_BRANCHES = 6;
 
 /** @param {Run} run */
 const understood = ({ chosen }) => chosen.length ? `Entendi: ${chosen.join('; ')}. ` : '';

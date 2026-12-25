@@ -1,12 +1,9 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { APP_ID, PROFILES, CONTENT_SIZES } from './device-ops.constants.mjs';
 
-/** Names of the device's own state the agent can change, by meaning. Each op lists its parameters (JSON Schema fragments), the one that guards it when it erases something, and the line the activity log gets. */
-const APP_ID = { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$', maxLength: 200, description: 'Id do app; sem ele, o app da sessão.' };
-const PROFILES = ['gsm', 'gprs', 'edge', 'umts', 'hsdpa', 'lte', 'full'];
 /** @param {Record<string, any>} props @param {{ required?: string[], guard?: string, label: string }} options */
 const op = (props, { required = [], guard, label }) => ({ props, required, ...(guard ? { guard } : {}), label });
-const CONTENT_SIZES = ['extra-small', 'small', 'medium', 'large', 'extra-large', 'extra-extra-large', 'extra-extra-extra-large', 'accessibility-medium', 'accessibility-large', 'accessibility-extra-large', 'accessibility-extra-extra-large', 'accessibility-extra-extra-extra-large'];
 const enabled = { type: 'boolean', description: 'true liga, false desliga.' };
 
 export const DEVICE_OPS = {
@@ -60,7 +57,6 @@ export const DEVICE_OPS = {
   },
 };
 
-export const ENVIRONMENT_KINDS = ['location', 'permissions', 'network', 'environment', 'system'];
 export const opKey = (/** @type {string} */ kind, /** @type {string} */ name) => `${kind}.${name}`;
 export const allOpKeys = () => Object.entries(DEVICE_OPS).flatMap(([kind, ops]) => Object.keys(ops).map(name => opKey(kind, name)));
 

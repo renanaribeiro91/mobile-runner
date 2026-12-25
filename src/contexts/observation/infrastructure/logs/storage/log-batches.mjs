@@ -1,5 +1,4 @@
-const MAX_BATCH_BYTES = 1024 * 1024;
-const MAX_PENDING = 2;
+import { MAX_BATCH_BYTES, MAX_PENDING } from './log-batches.constants.mjs';
 
 /** Hands stored events to a consumer in groups, one group at a time. The file stays replayable: a consumer that falls behind loses groups, counted in `dropped`. */
 export function createLogBatches({ onBatch, batchIntervalMs, batchSize }) {

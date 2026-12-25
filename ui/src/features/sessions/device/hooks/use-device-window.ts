@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke, useRunner } from '../../../../shared/runner/runner';
 import { errorOf, explain, messageFor } from '../../../../shared/runner/runner-error';
-
-type DeviceWindow = { outside: boolean; closeOutside: boolean; openOutside: boolean; restart: boolean };
-const FOCUS_READ_MS = 3000;
-
-type Options = { sessionId: string; canOpenOutside: boolean; live: boolean; setNotice: (text: string) => void; /** The device is on again: its picture starts over. */ onRestarted: () => void; onBack: () => void };
+import { FOCUS_READ_MS } from '../model/use-device-window.constants.ts';
+import type { DeviceWindow, Options } from '../model/use-device-window.types';
 
 /**
  * The device's own window, outside the Runner, and starting the app over.

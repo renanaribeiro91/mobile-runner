@@ -1,11 +1,7 @@
 // @ts-check
 import { capacitorNeeds } from './capacitor-needs.mjs';
+import { JAVA_FILES, NEWEST, DECLARED } from './java-requirement.constants.mjs';
 
-/** Where an Android project says which Java it needs, relative to the app's package. */
-export const JAVA_FILES = Object.freeze(['android/build.gradle', 'android/build.gradle.kts', 'android/settings.gradle', 'android/settings.gradle.kts', 'android/variables.gradle', 'android/gradle.properties',
-  'android/gradle/libs.versions.toml', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/app/build.gradle', 'android/app/build.gradle.kts', 'android/app/capacitor.build.gradle', 'package.json']);
-
-const NEWEST = 21;
 /** @param {string | null | undefined} text @returns {[number, number, number] | null} */
 const versionOf = text => { const found = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(String(text ?? '')); return found ? [Number(found[1]), Number(found[2] ?? 0), Number(found[3] ?? 0)] : null; };
 /** @param {number[]} version @param {number[]} floor */
@@ -40,7 +36,6 @@ function agpVersion(files) {
   return /^\s*(?:agp|androidGradlePlugin|android-gradle-plugin)\s*=\s*"([^"]+)"/m.exec(files['android/gradle/libs.versions.toml'] ?? '')?.[1] ?? null;
 }
 
-const DECLARED = [/\bVERSION_(?:1_)?(\d+)\b/g, /\bJVM_(?:1_)?(\d+)\b/g, /\bjvmTarget\s*=?\s*['"](?:1\.)?(\d+)['"]/g, /\bjvmToolchain\s*\(\s*(\d+)/g, /\bJavaLanguageVersion\.of\s*\(\s*(\d+)/g];
 /** @param {Record<string, string>} files */
 const declaredMajors = files => Object.entries(files).filter(([name]) => /\.gradle(?:\.kts)?$/.test(name))
   .flatMap(([, text]) => DECLARED.flatMap(pattern => [...withoutComments(text).matchAll(pattern)].map(match => Number(match[1]))));

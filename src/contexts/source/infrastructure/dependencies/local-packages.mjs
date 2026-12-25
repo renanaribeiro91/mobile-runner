@@ -3,9 +3,9 @@ import { chmod, lstat, mkdir, readdir, realpath, writeFile } from 'node:fs/promi
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../../shared/files/owned-paths.mjs';
-import { MAX_LOCAL_BYTES, blockedName, checkedEntry, checkedFile, unchanged } from '../git/checked-files.mjs';
-
-const ARCHIVE = /\.(?:tgz|tar\.gz|tar)$/i;
+import { blockedName, checkedEntry, checkedFile, unchanged } from '../git/checked-files.mjs';
+import { MAX_LOCAL_BYTES } from '../git/checked-files.constants.mjs';
+import { ARCHIVE, STAGED } from './local-packages.constants.mjs';
 
 // A spec's path as it stands in the manifest or lockfile, with and without the `file:` prefix; exact string values only.
 export function swapSpecs(bytes, pairs) {
@@ -62,7 +62,6 @@ function localReferences(workspace, manifestBytes, lockBytes, external) {
   return references;
 }
 
-const STAGED = '.runner-local';
 const missingPackage = ({ name, spec }) => new RunnerError('PATH_ESCAPE', { cause: `a dependência ${name ? `${name} ` : ''}aponta para ${spec}, que não existe neste computador. Confira o caminho ou gere o pacote de novo.` });
 
 export async function localFingerprint(workspace, manifestBytes, destination, lockBytes, external) {

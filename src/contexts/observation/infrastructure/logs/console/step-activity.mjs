@@ -3,9 +3,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { bytesText } from '../../../../../shared/domain/values/bytes.mjs';
 import { exec as run } from '../../../../../shared/process/execution/child.mjs';
-
-const MB = 1024 ** 2;
-const INTERPRETERS = new Set(['ruby', 'node', 'python', 'python3', 'sh', 'bash', 'zsh', 'java']);
+import { MB, INTERPRETERS } from './step-activity.constants.mjs';
 
 /** Every command of a process group, as `ps` prints it, leaves (processes no other one started) last. Empty where groups do not exist. */
 async function groupCommands(groupId) {

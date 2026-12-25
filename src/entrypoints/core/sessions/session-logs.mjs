@@ -9,9 +9,7 @@ import { watchSessionLogs } from '../../../contexts/observation/infrastructure/l
 import { readSession } from '../../../contexts/sessions/application/session.mjs';
 import { getSettings, onSettingsChanged } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-
-// An open log view reads again when told its session wrote something, never on a clock: a burst of lines is one notice per window, a quiet session sends none.
-const LOGS_NOTICE_MS = 500;
+import { LOGS_NOTICE_MS } from './session-logs.constants.mjs';
 
 /** Reading a session's log, and telling the window when it grows. */
 export function createSessionLogs(core) {

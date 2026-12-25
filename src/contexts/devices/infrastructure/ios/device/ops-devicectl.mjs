@@ -1,9 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../connection/device-failures.mjs';
-
-const NO_SANDBOX = 'Um iPhone de verdade não deixa o Runner mexer nisso: só o próprio app, o Ajustes ou a pessoa no aparelho mudam esse ajuste.';
-const NETWORK = 'Um iPhone de verdade não tem comando para cortar ou limitar a rede: use o Modo Avião ou o Wi-Fi no Centro de Controle do aparelho.';
+import { NO_SANDBOX, NETWORK } from './ops-devicectl.constants.mjs';
 
 /** What `devicectl` printed that says what went wrong, as a code that names the action (locked, Developer Mode, trust) or the line it printed. @param {any} error */
 export function devicectlFailure(error) {

@@ -3,8 +3,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BusyText, useBusy } from '../../../shared/components/busy';
 import { Skeleton } from '../../../shared/components/skeleton';
 import { errorOf, messageFor } from '../../../shared/runner/runner-error';
-import type { ContractView } from '../model/contract-model';
-import type { Selection } from '../hooks/use-project-version';
+import type { ContractView } from '../model/contract-model.types';
+import type { Selection } from '../model/use-project-version.types';
 
 const format = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 const initialText = (view: ContractView) => view.contract ? format(view.contract) : view.text ?? format(view.draft?.contract ?? {});

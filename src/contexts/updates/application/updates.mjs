@@ -4,18 +4,13 @@ import { exec } from '../../../shared/process/execution/child.mjs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths.mjs';
 import { signApp } from '../infrastructure/code-signing.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
 import { runIdle } from '../../../shared/process/execution/run-idle.mjs';
+import { VERSION, NETWORK, AUTH, MINUTE, DOWNLOAD_IDLE_MS, UPDATE_SOURCE, LSREGISTER, LEFTOVER } from './updates.constants.mjs';
 
-const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const NETWORK = /could not resolve|unable to access|connection (refused|reset|timed out)|timed out|network is unreachable|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|E407|UNABLE_TO_GET_ISSUER|SELF_SIGNED|certificate/i;
-const AUTH = /authentication failed|could not read username|permission denied|E401|E403|403 forbidden|401 unauthorized/i;
-const MINUTE = 60_000;
-/** A download is stuck after this long without git writing its progress (never less than the old 5-minute limit). */
-const DOWNLOAD_IDLE_MS = 5 * MINUTE;
 const preparing = new Set();
 
 /** Strict X.Y.Z comparison (numeric per part); throws on anything else. */
@@ -69,9 +64,6 @@ export async function defaultGit(args, { install, signal, timeout = MINUTE, idle
       { cause: 'git', message: redact(output).trim().split('\n').slice(-3).join('\n') });
   }
 }
-
-/** Where versions are published: the product's own repository, so an install follows it wherever its folder was cloned from (another remote, one off the network). */
-export const UPDATE_SOURCE = productPackage.repository?.url || 'origin';
 
 /** A test or a private mirror names another source in the install record; everyone else follows the product's repository. @param {any} install */
 const sourceOf = install => (typeof install?.updateSource === 'string' && install.updateSource) || UPDATE_SOURCE;
@@ -196,11 +188,9 @@ async function move(from, to) {
     await rm(from, { recursive: true, force: true });
   }
 }
-const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister';
 // A kept or prepared bundle is not an installed app: macOS must not list it beside the one in Applications.
 const unlist = app => process.platform === 'darwin' ? exec(LSREGISTER, ['-u', app], { timeout: 30000 }).catch(() => {}) : undefined;
 let applying = false;
-const LEFTOVER = /\.(?:discard-\d+|swap)$/;
 /** Tells which names in `previous/` an update left: bundles set aside (`.discard-*`, `.swap`) and the copy older versions kept under the app's own name. */
 export async function leftoverMatcher(root = dataDir) {
   const appPath = (await readInstall(root).catch(() => null))?.appPath;

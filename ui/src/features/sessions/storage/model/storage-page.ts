@@ -1,7 +1,7 @@
 import type { Page, Selection, StorageCall } from './storage.types';
+import { PAGE } from './storage-page.constants.ts';
+import type { Item } from './storage-page.types';
 
-export const PAGE = 100;
-type Item = Record<string, unknown>;
 const whole = (columns: string[], rows: Item[]): Page => ({ columns, rows, offset: 0, more: false });
 
 /** One page of what is selected in the tree, always as columns and rows; null while a database has no table or query chosen. */

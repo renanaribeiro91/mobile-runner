@@ -2,18 +2,9 @@
 import { access, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inside } from '../../../../shared/files/owned-paths.mjs';
-
-const MAX_BYTES = 1024 * 1024;
-/** The machine-local files a native build reads and a project keeps out of Git on purpose. */
-const LOCAL_NAMES = /^(?:local\.properties|keystore\.properties|key\.properties|google-services\.json|GoogleService-Info\.plist|[^/]+\.(?:jks|keystore))$/;
-/** Where they live: the Android project, its app module and the module's flavor folders, and the iOS app folder. */
-const FOLDERS = ['android', 'android/app', 'ios/App', 'ios/App/App'];
+import { MAX_BYTES, LOCAL_NAMES, FOLDERS, KEY_PROPERTIES, STORE_BASES, REGENERATED } from './local-files.constants.mjs';
 
 const exists = (/** @type {string} */ file) => access(file).then(() => true, () => false);
-/** The properties files that name another file (the signing key) by a path the build resolves from its own folder. */
-const KEY_PROPERTIES = /^(?:keystore|key)\.properties$/;
-/** Gradle resolves `storeFile` from the app module (`file(...)`) or from the Android project (`rootProject.file(...)`): both are tried. */
-const STORE_BASES = ['android/app', 'android'];
 
 /** The relative `storeFile` a signing properties text names, or null (absolute paths already exist on this computer; ones that climb out are not followed). @param {string} text */
 const storeFileIn = text => {
@@ -85,9 +76,6 @@ export async function adoptSdkDir({ work, fallback }) {
   await writeFile(file, text.replace(/^\s*sdk\.dir\s*[=:].*$/m, `sdk.dir=${fallback.replace(/\\/g, '\\\\').replace(/:/g, '\\:')}`));
   return fallback;
 }
-
-/** What a native project folder holds that is rebuilt or fetched again, never carried: dependencies, build output and caches. */
-const REGENERATED = new Set(['Pods', 'build', 'DerivedData', '.runner-derived', '.gradle', '.idea', 'xcuserdata', 'node_modules']);
 
 /**
  * A native project the repository keeps out of Git (`ios` or `android`, often with only a few files committed) and the person has in their own folder is the one

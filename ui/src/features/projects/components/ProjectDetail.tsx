@@ -1,27 +1,20 @@
 import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ArrowLeft, FileCog, KeyRound, LayoutDashboard, Play, Trash2 } from 'lucide-react';
-import type { Installer } from '../../requirements/components/install-tool';
 import { findCommit } from '../../new-session/model/git-refs';
 import { RefPicker } from '../../new-session/components/ref-picker';
-import type { RequirementsFocus } from '../../requirements/components/prerequisites';
-import { ProjectRequirements, type ConfigureTarget } from '../../requirements/components/ProjectRequirements';
+import { ProjectRequirements } from '../../requirements/components/ProjectRequirements';
+import type { ConfigureTarget } from '../../requirements/model/project-requirements.types';
 import { Skeleton } from '../../../shared/components/skeleton';
 import { declaredPlatforms, fromContract, variablesIn } from '../model/contract-model';
 import { MoreMenu } from './more-menu';
 import { ProjectConfig } from './ProjectConfig';
 import { EnvironmentPicker, ProjectFacts } from './ProjectSections';
 import { ProjectValues } from './ProjectValues';
-import type { Repository } from '../model/repository.types';
 import { useProjectContract, useProjectVersion } from '../hooks/use-project-version';
+import type { Section, Props } from '../model/project-detail.types';
 
-type Section = 'overview' | 'config' | 'variables';
 const sections = [['overview', 'Visão geral', LayoutDashboard], ['config', 'Configuração', FileCog], ['variables', 'Variáveis', KeyRound]] as const;
-
-type Props = {
-  selected: Repository; focus: RequirementsFocus | null; installer: Installer;
-  onBack: () => void; onRemove: () => void; onNewSession: (id: string) => void; onOpenSettings: () => void; onOpenGuide: (file: string) => void;
-};
 
 /** One project: the version being looked at, what it runs, its configuration file and the values of its variables. */
 export function ProjectDetail({ selected, focus, installer, onBack, onRemove, onNewSession, onOpenSettings, onOpenGuide }: Props) {

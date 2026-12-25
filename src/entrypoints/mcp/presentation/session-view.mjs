@@ -1,11 +1,12 @@
 // @ts-check
 import { kindLabel, sessionCode } from '../../../contexts/projects/domain/version-label.mjs';
-import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../../contexts/sessions/domain/app-status.mjs';
+import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../../contexts/sessions/domain/app-status.constants.mjs';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
-import { LIVE_STATES, isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { logLine, unmappedNote } from './log-text.mjs';
 import { notOpenedText } from '../run/wait-for-session.mjs';
-import { isEnded, isLive } from '../request/sessions.mjs';
+import { isLive } from '../request/sessions.mjs';
 import { compact } from '../server/tool-kit.mjs';
 
 /** Whether the app is open, from what the Runner follows on each platform: the browser check, or the app on the device. @param {any} session @param {string | undefined} url */
@@ -59,5 +60,3 @@ const linksView = (session, sessions) => session.links?.map((/** @type {any} */ 
 export const sessionView = (session, sessions = []) => compact({ id: session.id, project: session.repositoryId, environment: session.stage, platform: session.platform, variant: session.variant, state: session.state, kind: kindLabel(session),
   reason: session.reason, branch: session.commit?.branch, ...codeView(session), commit: session.commitSha, url: session.serverUrl ?? (session.port ? `http://localhost:${session.port}` : undefined), port: session.port, remoteUrl: session.remoteUrl,
   folder: session.sourcePath, device: session.device, deviceId: session.deviceId, artifact: session.artifact, links: linksView(session, sessions), liveReload: liveReloadView(session.liveReload), app: appView(session), startedAt: session.createdAt });
-/** What a session tool reads from: the sessions that run, and failing those the ones that ended (their logs, evidence and files stay). */
-export const LIVE_THEN_ENDED = [isLive, isEnded];

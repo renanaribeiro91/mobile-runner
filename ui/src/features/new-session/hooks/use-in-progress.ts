@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke, useRunner } from '../../../shared/runner/runner';
-import { askInstall, isActive, metBy, useInstalls, type InstallAsk } from '../../installs/model/installs';
-
-const NOTHING = { running: null, last: null };
+import { askInstall, isActive, metBy, useInstalls } from '../../installs/model/installs';
+import type { InstallAsk } from '../../installs/model/installs.types';
+import { NOTHING } from '../model/use-in-progress.constants.ts';
 
 /** The install already going on, or last ended, for exactly this request. The core resolves it once per choice (it reads the file and the devices); the rest comes from the list the screen already follows. */
 export function useMatchingInstall(request: object | null, active: boolean) {

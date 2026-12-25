@@ -7,6 +7,7 @@ import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { toolchainRoot } from '../../../../toolchain/infrastructure/environment/toolchains.mjs';
+import { COMPILE_MS } from './mirroring-helper.constants.mjs';
 
 /**
  * The small macOS program that sees and drives the iPhone Mirroring window. It uses only public APIs: `CGWindowList` to find the window, Vision to read the text
@@ -158,8 +159,6 @@ export async function ensureHelper({ root, source = MIRROR_SOURCE, compile = def
   return binary;
 }
 
-// Measured here: 3,4 to 4,9 s warm for this source (3 runs, -O); 3 minutes leaves room for the first compile and a loaded machine.
-const COMPILE_MS = 180000;
 const defaultCompile = (/** @type {string} */ swiftc, /** @type {string[]} */ args, /** @type {number} */ timeout) => new Promise((resolve, reject) => {
   execFile(swiftc, args, { timeout, maxBuffer: 4 << 20 }, error => error ? reject(error) : resolve(undefined));
 });

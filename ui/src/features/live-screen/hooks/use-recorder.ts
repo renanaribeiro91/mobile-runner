@@ -1,7 +1,7 @@
 import { invoke } from '../../../shared/runner/runner';
 import { useEffect, useRef, useState } from 'react';
 import { explain, failure as failed } from '../../../shared/runner/runner-error';
-import type { Saved } from '../../../shared/components/saved-file';
+import type { Saved } from '../../../shared/model/saved-file.types';
 import { stepsWanted } from '../../sessions/device/model/record-steps';
 
 const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';

@@ -1,0 +1,2 @@
+export const IPHONE_PROGRESS_IDLE_MS = 25000;
+export const IPHONE_START_IDLE_MS = 120000;

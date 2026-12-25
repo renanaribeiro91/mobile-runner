@@ -4,13 +4,7 @@ import path from 'node:path';
 import { RunnerError } from '../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
 import { agentDirs, jointState, runAgent } from './agent-connections.mjs';
-
-export const PLUGIN = 'runner-copiloto';
-export const MARKETPLACE = 'mobile-runner';
-const ID = `${PLUGIN}@${MARKETPLACE}`;
-const KEEP = 'work';
-const SKIP = new Set(['evals', '.DS_Store']);
-const ALREADY_GONE = /not (found|installed)|no marketplace|unknown (plugin|marketplace)|does not exist|não (encontrad|instalad)/i;
+import { MARKETPLACE, ID, KEEP, SKIP, ALREADY_GONE } from './copiloto-install.constants.mjs';
 
 /** The CLI's own words for a failure: its last non-empty line. @param {any} error */
 export const causeOf = error => String(error?.stderr || error?.stdout || error?.message || '').split('\n').map(item => item.trim()).filter(Boolean).at(-1)?.slice(0, 300) ?? '';

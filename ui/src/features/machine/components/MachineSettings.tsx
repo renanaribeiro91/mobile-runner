@@ -3,13 +3,14 @@ import { Download, LoaderCircle, RefreshCw } from 'lucide-react';
 import { messageFor } from '../../../shared/runner/runner-error';
 import { CheckRow } from '../../../shared/components/check-row';
 import { FreeSpace } from '../../free-space/components/FreeSpace';
-import { InstallTool, LicenseDialog, targetFor, type InstallTarget, type Installer } from '../../requirements/components/install-tool';
+import { InstallTool, LicenseDialog, targetFor } from '../../requirements/components/install-tool';
+import type { InstallTarget, Installer } from '../../requirements/model/install-tool.types';
 import { reveal } from '../../../shared/model/reveal';
 import { AccessSettings } from '../../settings/components/AccessSettings';
 import { SigningTeam } from '../../settings/components/SigningTeam';
 import type { Prerequisite } from '../model/machine.types';
-import { missingTools, titleOf, type machineReport } from '../model/machine-report';
-import type { MachineCheck } from '../hooks/use-machine-check';
+import { missingTools, titleOf } from '../model/machine-report';
+import type { Props } from '../model/machine-settings.types';
 
 const states: Record<string, { state: string; label: string }> = { ok: { state: 'ok', label: 'Pronto' }, warn: { state: 'warn', label: 'Atenção' } };
 
@@ -29,8 +30,6 @@ function InstallEverything({ targets, installer }: { targets: InstallTarget[]; i
   return <><button type="button" className="primary" disabled={installer.blocked} onClick={() => targets.some(target => target.needsLicense) ? setAsking(true) : installer.startAll(targets)}><Download size={16} aria-hidden="true" />Instalar tudo que falta ({targets.length})</button>
     <LicenseDialog open={asking} onCancel={() => setAsking(false)} onAccept={() => { setAsking(false); installer.startAll(targets); }} /></>;
 }
-
-type Props = { title: ReactNode; machine: MachineCheck; report: ReturnType<typeof machineReport>; usedPlatforms: string[]; installer: Installer; active: boolean; onOpenSessions: () => void };
 
 /** Ajustes: the tools of this computer, access to the dependencies, signing and disk space. */
 export function MachineSettings({ title, machine: { prerequisites, checking, failure, check }, report, usedPlatforms, installer, active, onOpenSessions }: Props) {

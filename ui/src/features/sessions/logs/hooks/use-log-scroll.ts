@@ -1,18 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject, type WheelEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type WheelEvent } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { Item } from '../model/log-model';
-import type { Sort } from '../model/log-sort';
+import { ROW_HEIGHT, END_SLACK, HAND_MS } from '../model/use-log-scroll.constants.ts';
+import type { Options } from '../model/use-log-scroll.types';
 
 /** Text selected inside the list: it is being read or copied, so the list stays as it is. */
 const selectionInside = (view: HTMLElement | null) => { const selection = getSelection(); return Boolean(view && selection && !selection.isCollapsed && selection.anchorNode && view.contains(selection.anchorNode)); };
-
-const ROW_HEIGHT = 24;
-/** Closer to the end than this is being at the end. */
-const END_SLACK = 40;
-/** A scroll this soon after a wheel, a key or a press was made by hand. */
-const HAND_MS = 400;
-
-type Options = { items: Item[]; visible: boolean; /** Whether the first read brought the whole window. */ complete: boolean; sorted: boolean; sort: Sort; reading: RefObject<() => boolean>; clearNew: () => void; showLatest: () => void };
 
 /** Like a terminal: the list stays on the newest line until the person scrolls up to read, and never moves under their hand. */
 export function useLogScroll({ items, visible, complete, sorted, sort, reading, clearNew, showLatest }: Options) {

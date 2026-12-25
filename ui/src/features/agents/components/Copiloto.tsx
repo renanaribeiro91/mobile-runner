@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { Download, Trash2 } from 'lucide-react';
 import { explain } from '../../../shared/runner/runner-error';
 import { BusyText, useBusy } from '../../../shared/components/busy';
-import { copilotoAgents, copilotoSkills, type CatalogEntry } from '../model/agent-catalog';
+import { copilotoAgents, copilotoSkills } from '../model/agent-catalog';
+import type { CatalogEntry } from '../model/agent-catalog.types';
 import { Step } from './Step';
-
-export type CopilotoState = { available: boolean; state: 'not-installed' | 'installed' | 'updating' | 'unknown'; version?: string };
+import type { CopilotoState } from '../model/copiloto.types';
 
 const labels: Record<CopilotoState['state'], { text: string; tone?: 'ok' | 'warn' }> = {
   'not-installed': { text: 'Não instalado' },

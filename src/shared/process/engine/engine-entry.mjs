@@ -8,12 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { requireCondition, RunnerError } from '../../domain/errors/errors.mjs';
 import { dataDir } from '../../files/paths.mjs';
 import { inside, ownedPath, privateDirectory } from '../../files/owned-paths.mjs';
+import { MAX_FILES, MAX_FILE_BYTES, MAX_TREE_BYTES, MATERIALIZED } from './engine-entry.constants.mjs';
 
 const require = createRequire(import.meta.url);
-const MAX_FILES = 100_000;
-const MAX_FILE_BYTES = 128 * 1024 * 1024;
-const MAX_TREE_BYTES = 1024 ** 3;
-const MATERIALIZED = ['src', 'node_modules', 'package.json'];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const safe = (condition, code, details = {}) => requireCondition(condition, code, details);
 

@@ -1,8 +1,5 @@
 import { buildDiagnostics } from '../../text/build-diagnostics.mjs';
-
-const RANK = { info: 0, warn: 1, error: 2 };
-const MAX_BLOCK_LINES = 300;
-const TICK_MS = 100;
+import { RANK, MAX_BLOCK_LINES, TICK_MS } from './output-blocks.constants.mjs';
 
 /** A delivered value that spans lines (a certificate, a key) is also hidden line by line: its lines may reach the output in separate reads, even in separate blocks. */
 const redactable = (/** @type {string[]} */ values) => [...new Set(values.flatMap(value => value.includes('\n') ? [value, ...value.split(/\r?\n/).filter(piece => piece.trim().length >= 4)] : [value]))].sort((a, b) => b.length - a.length);

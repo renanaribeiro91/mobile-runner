@@ -1,9 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-
-const REQUEST_TIMEOUT_MS = 30000;
-const LOOPBACK = '127.0.0.1';
-const CLOSE_WAIT_MS = 5000;
+import { REQUEST_TIMEOUT_MS, LOOPBACK, CLOSE_WAIT_MS } from './wda-http.constants.mjs';
 
 /**
  * Requests to one WebDriverAgent and its automation session. An agent that does not answer is `WDA_UNAVAILABLE`; one that refuses a command is

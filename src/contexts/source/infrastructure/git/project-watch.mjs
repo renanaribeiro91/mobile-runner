@@ -2,9 +2,7 @@
 import { watch } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-
-// What git rewrites in its folder when the checkout's commit or branch changes: checkout, commit, pull, merge, reset. The index and lock files are left out.
-const GIT_SIGNALS = new Set(['HEAD', 'ORIG_HEAD', 'FETCH_HEAD', 'MERGE_HEAD', 'COMMIT_EDITMSG', 'packed-refs']);
+import { GIT_SIGNALS } from './project-watch.constants.mjs';
 
 /** The repository's own git folder and the one its branches live in (they differ in a linked worktree). */
 export async function gitFolders(/** @type {string} */ checkoutPath) {

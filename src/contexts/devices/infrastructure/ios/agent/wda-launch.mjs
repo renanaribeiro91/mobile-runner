@@ -4,13 +4,7 @@ import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
 import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../../connection/device-failures.mjs';
 import { announcedAddress, deviceFailure, reasonOf } from './wda-output.mjs';
-
-const LAUNCH_CEILING_MS = 10 * 60 * 1000;
-const POLL_MS = 500;
-/** How long an agent that announced its address may stay unreachable before the Mac's network is named as the cause. */
-const UNREACHABLE_MS = 20000;
-
-const MISSING_MS = 5000;
+import { LAUNCH_CEILING_MS, POLL_MS, UNREACHABLE_MS, MISSING_MS } from './wda-launch.constants.mjs';
 
 /** Why a phone whose agent is open does not answer this Mac: a VPN that takes the local network away, or two different networks. @param {string} address @param {(address: string) => Promise<boolean | null>} viaVpn */
 const unreachableReason = async (address, viaVpn) => await viaVpn(address) === true

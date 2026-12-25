@@ -1,7 +1,5 @@
 // @ts-check
-/** Loads of the app's page within this span, and how many of them, that mean it is reloading on its own rather than being used. */
-export const RELOAD_WINDOW_MS = 10_000;
-export const RELOAD_LIMIT = 6;
+import { RELOAD_WINDOW_MS, RELOAD_LIMIT } from './reload-loop.constants.mjs';
 
 /**
  * Follows the loads of the app's page and says once per burst when it reloads on its own (an app that never opens).

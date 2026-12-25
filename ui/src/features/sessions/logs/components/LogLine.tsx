@@ -3,7 +3,9 @@ import { CircleX, Loader } from 'lucide-react';
 import { bytesText } from '../../../../../../src/shared/domain/values/bytes.mjs';
 import { LevelMark, OriginIcon } from '../../../../shared/components/icons';
 import { levelLabels, shortChannelLabels, stepLabels } from '../model/log-labels.constants';
-import { httpParts, levels, occurrences, preview, seconds, statusTone, time, type Item, type Line, type LogEvent, type Step } from '../model/log-model';
+import { httpParts, levels, occurrences, preview, seconds, statusTone, time } from '../model/log-model';
+import type { LogEvent, Step } from '../model/log-model.types';
+import type { LogItemProps } from '../model/log-line.types';
 
 export function Highlight({ text, needle }: { text: string; needle: string }) {
   if (!needle) return <>{text}</>;
@@ -50,7 +52,6 @@ function StepIcon({ state }: { state: Step['state'] }) {
   const Icon = state === 'failed' ? CircleX : Loader;
   return <span className="log-level" data-level={state === 'failed' ? 'error' : undefined} role="img" aria-label={stepLabels[state]}><Icon size={14} aria-hidden="true" /></span>;
 }
-type LogItemProps = { item: Item; needle: string; net: boolean; /** Filters keep every group open, so none can be closed. */ locked: boolean; picked: boolean; onOpen: (key: string, open: boolean) => void; onPick: (line: Line) => void };
 
 /** One line of the list: a step, a console group or an event. */
 export function LogItem({ item, needle, net, locked, picked, onOpen, onPick }: LogItemProps) {

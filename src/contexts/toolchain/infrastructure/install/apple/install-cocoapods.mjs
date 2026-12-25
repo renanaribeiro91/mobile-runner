@@ -8,13 +8,9 @@ import { networkFailureOf } from '../../../../../shared/process/failures/network
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
 import { managedCocoaPodsDir, toolchainRoot } from '../../environment/toolchains.mjs';
 import { cancelledOr, done, ownedRoot, requestContext } from '../common/install-archive.mjs';
-
-/** The CocoaPods gems are stuck after this long without a line from bundler (never less than the old 15-minute limit). */
-const BUNDLE_IDLE_MS = 15 * 60 * 1000;
+import { BUNDLE_IDLE_MS, COCOAPODS_VERSION, MAC_RUBY_DIRS } from './install-cocoapods.constants.mjs';
 
 const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;
-const COCOAPODS_VERSION = '1.16.2';
-const MAC_RUBY_DIRS = ['/usr/bin'];
 
 /**
  * Installs CocoaPods with the Mac's own Ruby and Bundler into dataDir (no sudo, no shell profile); `pod` is a wrapper that

@@ -5,14 +5,15 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { SHARE_TTL_MS, shareEntryPath, shareUrl } from '../../domain/share.mjs';
+import { shareEntryPath, shareUrl } from '../../domain/share.mjs';
+import { SHARE_TTL_MS } from '../../domain/share.constants.mjs';
 import { fastGzip, gzipHeaders, plainBody } from './compress.mjs';
 import { lanAddress } from '../dns/endpoint-resolver.mjs';
-import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH, injectObserver, reloadChannelScript } from '../../domain/observed-page.mjs';
+import { injectObserver, reloadChannelScript } from '../../domain/observed-page.mjs';
+import { AGENT_BELL_PATH, AGENT_SCRIPT_PATH, AGENT_WS_PATH, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../domain/observed-page.constants.mjs';
+import { MAX_BODY, READABLE } from './share-proxy.constants.mjs';
 
 const digest = value => createHash('sha256').update(value).digest();
-const MAX_BODY = 8 * 1024 * 1024;
-const READABLE = /text\/(?!html|css|javascript)|json|xml(?!.*(svg|font))|x-www-form-urlencoded|graphql/i;
 const headerValues = headers => Object.fromEntries(Object.entries(headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(', ') : String(value)]));
 const sameSecret = (left, right) => timingSafeEqual(digest(left), digest(right));
 

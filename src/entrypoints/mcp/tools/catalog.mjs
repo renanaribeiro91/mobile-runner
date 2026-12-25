@@ -1,7 +1,8 @@
 // @ts-check
 import { askRunner } from '../runner-connection/ask-runner.mjs';
 import { callTool } from '../server/call-tool.mjs';
-import { CONFIRM, hints, string } from '../server/tool-kit.mjs';
+import { hints, string } from '../server/tool-kit.mjs';
+import { CONFIRM } from '../server/tool-kit.constants.mjs';
 import { controlTools } from './control.tools.mjs';
 import { devicesTools } from './devices.tools.mjs';
 import { evidenceTools } from './evidence.tools.mjs';

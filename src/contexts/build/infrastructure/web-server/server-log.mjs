@@ -3,12 +3,7 @@ import { createOutputBlocks } from '../../../../shared/process/execution/output-
 import { buildDiagnostics, redactableValues } from '../../../../shared/text/build-diagnostics.mjs';
 import { sessionLogStore } from '../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { sessionWorkspace } from '../../../toolchain/infrastructure/environment/project-command.mjs';
-
-const MAX_LINES = 1000;
-const MAX_LINE_BYTES = 16384;
-const KEPT_LINES = 5;
-/** The builder's own verdict that the first build failed: a watching server stays up without the app, so waiting for it is pointless. */
-const BUILD_FAILED = /^(?:✖ )?Failed to compile|^Application bundle generation failed/;
+import { MAX_LINES, MAX_LINE_BYTES, KEPT_LINES, BUILD_FAILED } from './server-log.constants.mjs';
 
 /** What the project's server writes, in the session's log. The values of the project's variables are redacted before the generic token patterns. */
 export function createServerLog({ root, env, onBuildFailed, onWriteFailed }) {

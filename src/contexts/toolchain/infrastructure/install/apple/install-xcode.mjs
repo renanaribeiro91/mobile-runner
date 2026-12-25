@@ -2,8 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../../shared/process/execution/child.mjs';
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
-
-const STORE_PAGE = 'macappstore://apps.apple.com/app/id497799835';
+import { STORE_PAGE } from './install-xcode.constants.mjs';
 
 /** Apple only hands Xcode out through the person's own account: the Runner opens its App Store page, or the Xcode already here (its terms, its accounts), and the person finishes there. */
 export async function openXcode({ platform = process.platform, run = args => exec('/usr/bin/open', args, { timeout: 15000 }), apps = () => readdir('/Applications').catch(() => []) } = {}) {

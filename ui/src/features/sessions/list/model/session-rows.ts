@@ -1,12 +1,11 @@
 import { installCodeParts, kindLabel, sessionCodeParts } from '../../../../../../src/contexts/projects/domain/version-label.mjs';
 import { installStatus, isActive, type InstallOperation } from '../../../installs/model/installs';
 import { stageLabel } from '../../../../shared/model/stages';
-import { platformName, type RowView } from '../../workspace/components/SessionFacts';
+import { platformName } from '../../workspace/components/SessionFacts';
+import type { RowView } from '../../workspace/model/session-facts.types';
 import type { Session } from '../../shared/model/session.types';
 import { statusOf, terminalStates } from '../../shared/model/status';
-import type { ProjectNames } from '../hooks/use-project-names';
-
-type Names = Pick<ProjectNames, 'nameOf' | 'stagesOf'>;
+import type { Names } from './session-rows.types';
 
 export const stageOf = (session: Session, { stagesOf }: Names) => session.stage ? session.stageName ?? stageLabel(stagesOf(session.repositoryId), session.stage) : '';
 const linkOrigin = (link: NonNullable<Session['links']>[number]) => link.source === 'published' ? 'publicado' : link.sourceMode === 'ref' && link.ref ? link.ref : 'local';

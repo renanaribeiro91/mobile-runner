@@ -1,19 +1,11 @@
 import { useMemo, useState } from 'react';
 import { argsAsJson, detailAsText, jsonValue } from '../../../../../../src/contexts/observation/domain/report/session-report.mjs';
 import { jsonParts } from '../model/format';
+import { OPEN_DEPTH, LARGE, PREVIEW_KEYS, PAGE } from '../model/value-tree.constants.ts';
+import type { Node, LogDetail, Structure } from '../model/value-tree.types';
 
 export { argsAsJson, detailAsText };
 
-export type Node = string | number | boolean | null | { $: string } | { $o: string; p: [string, Node][] } | { $a: string; n: number; p: Node[] };
-export type Frame = { function: string; url: string; line: number; column: number };
-export type LogDetail = { args?: Node[]; stack?: Frame[]; url?: string; line?: number; host?: string; size?: number; verb?: string; ok?: boolean; ms?: number; viaServiceWorker?: boolean; serviceWorker?: boolean; times?: string[]; group?: { path: string[]; collapsed?: boolean; start?: boolean } };
-
-const OPEN_DEPTH = 2;
-/** A structure with more entries than this starts closed, as in DevTools: opening it is one click, scrolling past it is not. */
-const LARGE = 8;
-const PREVIEW_KEYS = 4;
-const PAGE = 100;
-type Structure = Extract<Node, { p: unknown }>;
 const isStructure = (node: Node): node is Structure => node !== null && typeof node === 'object' && !('$' in node);
 const title = (node: Structure) => '$a' in node ? `${node.$a}(${node.n})` : node.$o || 'Object';
 const preview = (node: Structure) => '$a' in node ? title(node) : `${title(node)} { ${node.p.slice(0, PREVIEW_KEYS).map(([key]) => key).join(', ')}${node.p.length > PREVIEW_KEYS ? ', …' : ''} }`;

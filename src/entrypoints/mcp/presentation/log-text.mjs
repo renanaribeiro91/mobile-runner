@@ -1,10 +1,10 @@
 // @ts-check
 import { bytesText } from '../../../shared/domain/values/bytes.mjs';
 import { compact, string } from '../server/tool-kit.mjs';
+import { SOURCE_UNMAPPED, LOGS_CHARS, LOG_LINE_CHARS, LOG_DETAIL_CHARS } from './log-text.constants.mjs';
 
 /** The place in the code the person wrote when the app serves a source map for the file; otherwise the position in the served file. @param {any} frame */
 const frameAt = frame => frame.source ? `${frame.source.file}:${frame.source.line}:${frame.source.column}` : `${frame.url}:${frame.line}:${frame.column}`;
-const SOURCE_UNMAPPED = 'Sem source map servido pelo app: as posições são do arquivo servido; procure pelo texto do erro ou pelo nome da função.';
 const hasStack = (/** @type {any} */ event) => event.detail?.stack?.length > 0;
 const mapped = (/** @type {any} */ event) => event.detail?.stack?.some((/** @type {any} */ frame) => frame.source);
 /** One line when stacks came without a mapped origin, so the agent knows to search instead of trusting bundle positions. @param {any[]} events */
@@ -41,7 +41,6 @@ export const requestText = detail => [`${detail.method} ${detail.url}`, detail.f
   ...(detail.initiator?.length ? ['Chamada por:', ...detail.initiator.map((/** @type {any} */ frame) => `  ${frame.function || '(anônima)'} (${frameAt(frame)})`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
   '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
   '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
-const LOGS_CHARS = 20000, LOG_LINE_CHARS = 1500, LOG_DETAIL_CHARS = 8000;
 /**
  * The events within what an agent can read at once: a huge line is cut and a long answer stops, always with the id that brings the rest. One event asked for alone comes whole.
  * @param {any[]} events @param {{ full: boolean, forward: boolean }} options `forward` reads on from a mark, so what is left out is the newest; otherwise the oldest

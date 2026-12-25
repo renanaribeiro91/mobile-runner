@@ -2,8 +2,8 @@ import { errorMessages } from '../../../../../shared/domain/errors/error-message
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { sessionLogStore } from '../../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { failureHints, failureMessage } from '../../../domain/failure-message.mjs';
+import { CODE } from './session-failure.constants.mjs';
 
-const CODE = /^[A-Z][A-Z0-9_]+$/;
 const codeOf = error => CODE.test(error?.code ?? '') ? error.code : 'SESSION_START_FAILED';
 const stopAsked = entry => entry.stopRequested || entry.controller.signal.aborted;
 

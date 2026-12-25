@@ -1,12 +1,11 @@
 // @ts-check
-/** Product wording shared by the plan, the doctor and the guides: one name and one line of "what it is" per check. */
+import { PUBLIC_REGISTRY_HOSTS, WHAT, GIB, CRITICAL_GIB, RECOMMENDED_GIB } from './check-copy.constants.mjs';
 
-export const DEPENDENCY_DOWNLOAD = 'Download das dependências (npm)';
+/** Product wording shared by the plan, the doctor and the guides: one name and one line of "what it is" per check. */
 
 /** @param {string} [host] the registry host read from the project's .npmrc */
 export const registryWhat = host => `O Runner baixa as dependências do projeto do registro npm configurado${host ? ` (${host})` : ''}.`;
 
-const PUBLIC_REGISTRY_HOSTS = new Set(['registry.npmjs.org', 'registry.yarnpkg.com', 'registry.npmmirror.com']);
 /** @param {string} host */
 export const isPublicRegistryHost = host => PUBLIC_REGISTRY_HOSTS.has(host.toLowerCase().replace(/:\d+$/, ''));
 
@@ -21,24 +20,9 @@ export function registryFailure(host, { httpStatus } = {}) {
   return { message: `${host ?? 'O registro npm'} não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.`, action: 'Conecte-se à rede privada (por VPN, se for o caso), ou confira a internet, e verifique de novo.' };
 }
 
-/** @type {Record<string, string>} */
-const WHAT = {
-  branch: 'A versão do código do projeto que o Runner vai rodar.',
-  node: 'A versão do Node que o projeto pede para instalar e rodar.',
-  config: 'As variáveis do projeto neste ambiente.',
-  stage: 'Como o projeto sobe neste ambiente: os passos e o comando de início.',
-  workspace: 'As dependências do commit escolhido, que o Runner baixa antes de rodar o app.',
-  remote: 'Os outros projetos que este app usa e o endereço de cada um.',
-  platform: 'Onde o app vai rodar: navegador, emulador ou aparelho.',
-  disk: 'O espaço livre que o Runner usa para dependências e builds.',
-  port: 'A porta do servidor local que entrega o app.',
-};
-
 /** @param {string} id @param {string | undefined} [registryHost] */
 export const whatOf = (id, registryHost) => id === 'registry' ? registryWhat(registryHost) : WHAT[id];
 
-export const GIB = 1024 ** 3;
-const CRITICAL_GIB = 3, RECOMMENDED_GIB = 15;
 /** @param {number} bytes */
 export const gibText = bytes => (bytes / GIB).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 

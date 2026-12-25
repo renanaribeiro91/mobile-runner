@@ -4,14 +4,7 @@
 
 import { plainText } from '../../../../shared/text/plain-text.mjs';
 import { TICKING } from './screen-facts.constants.mjs';
-
-export const LIMITS = { name: 80, value: 200, similar: 20, chars: 24000, maxNodes: 300, maxNodesCeiling: 1000, pastRefs: 500 };
-const CONTENT_BAND = [0.06, 0.92];
-const SYSTEM_EDGE = 0.06;
-const DIRECTIONS = { up: 'cima', down: 'baixo', left: 'esquerda', right: 'direita' };
-const KEYS = { home: 'Início', back: 'Voltar', apps: 'Apps recentes', enter: 'Enter', delete: 'Apagar', tab: 'Tab', forward: 'Avançar', reload: 'Recarregar', escape: 'Esc' };
-const WORDS = new Set(['text', 'heading', 'img', 'generic']);
-const FLAGS = ['disabled', 'focused', 'checked', 'selected', 'secure', 'system', 'scrollable'];
+import { LIMITS, CONTENT_BAND, SYSTEM_EDGE, DIRECTIONS, KEYS, WORDS, FLAGS } from './device-tree.constants.mjs';
 
 const steady = (/** @type {string | undefined} */ text) => text && !TICKING.test(text) ? text : '';
 /** @param {string} text @param {number} max */

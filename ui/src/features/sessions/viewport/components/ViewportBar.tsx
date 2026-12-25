@@ -1,7 +1,9 @@
 import { Monitor, RotateCwSquare, Trash2 } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { deviceOf, useViewport } from '../hooks/use-viewport';
-import { FREE, RESPONSIVE, catalog, zooms, type CustomDevice, type Zoom } from '../model/viewport-memory';
+import { catalog, zooms } from '../model/viewport-memory';
+import { FREE, RESPONSIVE } from '../model/viewport-memory.constants.ts';
+import type { CustomDevice, Zoom } from '../model/viewport-memory.types';
 import { ViewportName } from './ViewportName';
 import { ViewportSize } from './ViewportSize';
 

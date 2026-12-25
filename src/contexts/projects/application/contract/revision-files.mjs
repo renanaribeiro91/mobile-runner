@@ -2,7 +2,7 @@ import path from 'node:path';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
-import { PROJECT_CONTRACT_FILE } from './project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
 import { readProjectFile } from '../../infrastructure/project-file.mjs';
 
 const revisionFiles = new Map();

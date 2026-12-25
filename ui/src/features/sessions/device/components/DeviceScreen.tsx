@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Hint } from '../../../../shared/components/hint';
 import { useLiveScreen } from '../../../live-screen/hooks/use-live-screen';
@@ -13,16 +13,9 @@ import { ScreenOverlay } from './ScreenOverlay';
 import { useDeviceWindow } from '../hooks/use-device-window';
 import { useScreenCapture } from '../hooks/use-screen-capture';
 import { useScreenTouch } from '../hooks/use-screen-touch';
+import type { Props } from '../model/device-screen.types';
 
-/** What the session's action bar needs from the device area: it owns the picture, the bar owns the buttons. */
-export type DeviceControls = { canCapture: boolean; capture(): void; canRecord: boolean; recording: boolean; elapsed: number; toggleRecording(): void; powerOff?(): void };
 const pictureLabels: Record<string, string> = { live: 'Ao vivo', connecting: 'Conectando…', lost: 'Reconectando', unsupported: 'Sem vídeo' };
-
-type Props = {
-  fileName?: string; sessionId: string; deviceName?: string; deviceOs?: string; ios?: boolean; kind: string; emulator?: boolean; simulator?: boolean; canStartOver?: boolean; badge?: ReactElement | false; note?: ReactElement | false; onControls?: (controls: DeviceControls | null) => void; onLive?: (live: boolean) => void;
-  /** While true the pointer picks an element of the app's page instead of touching the device. */
-  picking?: boolean; onPickEnd?: () => void
-};
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: Props) {

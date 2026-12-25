@@ -14,7 +14,8 @@ import { createSessionCoordinator } from '../../../src/contexts/sessions/applica
 import { computeSessionPlanDigest } from '../../../src/contexts/sessions/domain/plan-digest.mjs';
 import { failureMessage } from '../../../src/contexts/sessions/domain/failure-message.mjs';
 import { STOPPED_BY_YOU } from '../../../src/contexts/sessions/domain/stop-reason.constants.mjs';
-import { chooseDeviceHost, IOS_REVERSE } from '../../../src/contexts/device-route/infrastructure/host/device-host.mjs';
+import { chooseDeviceHost } from '../../../src/contexts/device-route/infrastructure/host/device-host.mjs';
+import { IOS_REVERSE } from '../../../src/contexts/device-route/infrastructure/host/device-host.constants.mjs';
 import { isPackagedPhone } from '../../../src/contexts/installs/infrastructure/packaged-phones.mjs';
 import { RunnerError } from '../../../src/shared/domain/errors/errors.mjs';
 import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../../src/contexts/sessions/application/session.mjs';
@@ -2250,7 +2251,6 @@ test('parar a sessão encerra a conferência de tela em segundo plano sem aviso 
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal((await runnerEvents(context, 'screen-stop')).some(event => event.code === 'APP_SCREEN_NOT_RENDERED'), false);
 });
-
 
 for (const [name, id] of [['emulador', 'emulator-5554'], ['cabo USB', 'R58M12345AB'], ['depuração sem fio', '192.168.0.9:5555'], ['depuração sem fio pelo nome', 'adb-R58M12345AB-x1y2z3._adb-tls-connect._tcp']]) {
   for (const vpn of [false, true]) {

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ipv6Name, chooseDeviceHost, ipv6NameResolves, dnsServersOf, watchDeviceHost, hostKey, IOS_REVERSE, neighbourOf } from '../../../../../src/contexts/device-route/infrastructure/host/device-host.mjs';
+import { ipv6Name, chooseDeviceHost, ipv6NameResolves, dnsServersOf, watchDeviceHost, hostKey, neighbourOf } from '../../../../../src/contexts/device-route/infrastructure/host/device-host.mjs';
+import { IOS_REVERSE } from '../../../../../src/contexts/device-route/infrastructure/host/device-host.constants.mjs';
 
 const v4 = address => ({ family: 'IPv4', internal: false, address });
 const interfaces = { lo0: [{ family: 'IPv4', internal: true, address: '127.0.0.1' }], utun4: [v4('10.20.30.40')], en0: [v4('192.168.0.5')] };

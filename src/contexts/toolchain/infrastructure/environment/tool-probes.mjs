@@ -1,10 +1,7 @@
 // @ts-check
 import { askJavas, chooseJava } from '../java/java-runtime.mjs';
 import { probeXcode } from '../apple/xcode.mjs';
-
-/** How long an answer stays: what was found for 5 minutes (Xcode updates, a switched selection and new terms show up soon), a slow Java for 1 minute. */
-export const FOUND_TTL_MS = 5 * 60 * 1000;
-export const SLOW_TTL_MS = 60 * 1000;
+import { FOUND_TTL_MS, SLOW_TTL_MS } from './tool-probes.constants.mjs';
 
 /** @type {Map<string, { asked: Promise<any>, expires: number }>} */
 const remembered = new Map();

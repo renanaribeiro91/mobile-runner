@@ -5,11 +5,9 @@ import { Stop } from '../request/ask.mjs';
 import { planAndStart } from './plan-and-start.mjs';
 import { chooseEnvironment, chooseLinks, choosePlatform, chooseProject, chooseRef, chooseRunDevice, chooseVariant, startedLine } from './run-choices.mjs';
 import { waitFor } from './wait-for-session.mjs';
+import { MAX_WAIT_SECONDS, DEFAULT_WAIT_SECONDS } from './run-session.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call @typedef {import('../request/ask.mjs').Ask} Ask */
-
-const MAX_WAIT_SECONDS = 240;
-const DEFAULT_WAIT_SECONDS = 120;
 
 /** The fields of the call, completed with what the person's words say. @param {any} given @param {any} heard */
 const completed = (given, heard) => ({

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatDuration } from '../model/elapsed';
-import type { RowView } from '../../workspace/components/SessionFacts';
+import type { RowView } from '../../workspace/model/session-facts.types';
 
 /** How long the item ran: ticking while it runs, fixed at its last change once it ended. */
 export function useDuration(row: Pick<RowView, 'createdAt' | 'updatedAt' | 'ended'>, live: boolean) {

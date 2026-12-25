@@ -4,7 +4,7 @@ import { LINKED_STEP, PHASE_STEPS } from '../model/session-phases.constants';
 import { readiness } from '../../shared/model/session-text';
 import { terminalStates } from '../../shared/model/status';
 import { useDuration } from '../../shared/hooks/use-duration';
-import { pollStalledText } from '../../shared/hooks/use-poll-health';
+import { pollStalledText } from '../../shared/model/use-poll-health.constants.ts';
 import { useSessionPhases } from '../hooks/use-session-phases';
 
 /** One quiet line while the session gets ready: where it is among copy, dependencies, prepare and start, with how long it has taken and what it is doing now. */

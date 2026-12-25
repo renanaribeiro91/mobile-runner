@@ -8,10 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compareVersions } from '../../src/contexts/updates/application/updates.mjs';
 import { syncCopiloto } from '../build/sync-copiloto.mjs';
 import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
-
-export const NOTES_FILE = 'release-notes.md';
-const SECTIONS = ['Novidades', 'Correções'];
-const MAX_ITEM = 160;
+import { NOTES_FILE, SECTIONS, MAX_ITEM } from './release.constants.mjs';
 
 /**
  * Release notes written for the people who use the Runner, from NOTES_FILE: only `### Novidades` / `### Correções` headings and short

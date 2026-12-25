@@ -1,5 +1,5 @@
 // @ts-check
-const WHERE = 'No Xcode, abra Settings > Accounts (Ajustes > Contas) e entre com a conta Apple';
+import { WHERE } from './apple-account.constants.mjs';
 
 /**
  * Whether this Mac can sign apps for a real iPhone, for Ajustes and for a session alike. Nothing here stops the Simulator, so it is never more than a warning.

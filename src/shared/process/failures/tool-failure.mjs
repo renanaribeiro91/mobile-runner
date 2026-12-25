@@ -1,7 +1,6 @@
 import { RunnerError } from '../../domain/errors/errors.mjs';
 import { sanitizeLogEvent } from '../../text/sanitize.mjs';
-
-const ERROR_LINE = /\b(?:error|fail(?:ed|ure)?|denied|not found|unable|cannot|can't|invalid|refused|timed out|no such)\b/i;
+import { ERROR_LINE } from './tool-failure.constants.mjs';
 
 /**
  * A failed external tool as a Runner error that keeps the tool's own words: its last lines (secrets redacted) go to the

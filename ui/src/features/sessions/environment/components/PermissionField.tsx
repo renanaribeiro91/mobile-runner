@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ENVIRONMENT_FIELDS, ENVIRONMENT_PERMISSIONS } from '../../../../../../src/contexts/devices/domain/control/environment-panel.mjs';
-import type { Platform } from '../model/environment-memory';
+import { ENVIRONMENT_FIELDS, ENVIRONMENT_PERMISSIONS } from '../../../../../../src/contexts/devices/domain/control/environment-panel.constants.mjs';
+import type { Platform } from '../model/environment-memory.types';
 import type { Environment } from '../hooks/use-environment';
 
 /** One permission of the app, given or taken; restoring them all is asked first. */

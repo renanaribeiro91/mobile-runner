@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { AGENT_SOURCE_VERSION, agentSource, patchFrameQuality } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-source.mjs';
+import { agentSource, patchFrameQuality } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-source.mjs';
+import { AGENT_SOURCE_VERSION } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-source.constants.mjs';
 
 const WEB_SERVER = '@implementation FBWebServer\n- (void)startServing\n{\n  [self initScreenshotsBroadcaster];\n}\n@end\n';
 const IMAGES = 'CGFloat recompressionQuality = MAX(0.9,\n  MIN(FBMaxCompressionQuality, 0.5));\n';

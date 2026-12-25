@@ -1,7 +1,8 @@
 import { invoke } from '../../../shared/runner/runner';
 import { useState } from 'react';
 import { ConfirmDialog } from '../../../shared/components/confirm';
-import { explain, type PlanItemAction } from '../../../shared/runner/runner-error';
+import { explain } from '../../../shared/runner/runner-error';
+import type { PlanItemAction } from '../../../shared/runner/runner-error.types';
 
 /** The button that fixes a plan item; stopping anything asks first, and `onDone` is where the screen verifies the plan again. */
 export function PlanAction({ action, onDone, onStartProject }: { action: PlanItemAction; onDone(): void; onStartProject?(repositoryId: string): void }) {

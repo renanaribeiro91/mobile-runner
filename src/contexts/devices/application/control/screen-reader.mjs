@@ -3,9 +3,7 @@ import { contentSignature, flatten } from '../../domain/screen/device-tree.mjs';
 import { nameFromInside } from '../../domain/screen/screen-facts.mjs';
 import { FRESH_MS, SESSION_SOURCES, SETTLED_MS, SIGNATURE_SCOPE, SLOW_READING_MS } from '../session/device-control.constants.mjs';
 import { unsupported } from './session-sources.mjs';
-
-// The page of the app not being debuggable is a missing part of the tree, not a control that is down.
-const NOT_A_FAILURE = new Set(['OPERATION_UNSUPPORTED', 'WEBVIEW_NOT_DEBUGGABLE']);
+import { NOT_A_FAILURE } from './screen-reader.constants.mjs';
 
 /** A change is told only when both readings around the action succeeded, finished loading and lacked the same parts: otherwise a lost reading would pass for a change. */
 const partsLost = (/** @type {any} */ seen) => JSON.stringify(seen.missing.map((/** @type {any} */ gap) => gap.part).filter((/** @type {string} */ part) => part !== 'app'));

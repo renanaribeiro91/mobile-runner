@@ -1,6 +1,4 @@
-import type { Objective } from './session-choice.types';
-
-type Choice = { chosen: boolean; objective: Objective; native: boolean; fromFile: boolean; noDevices: boolean; device?: string; ref: string; linked: number };
+import type { Choice } from './start-sentence.types';
 
 /** What pressing the button does, in one sentence, for the choice as it is now. */
 export function startSentence({ chosen, objective, native, fromFile, noDevices, device, ref, linked }: Choice): string {

@@ -1,20 +1,8 @@
 // @ts-check
+import { SYSTEM_APPS, ROLES, SCROLLING, TAPPING, SCROLL_BAR, EDITABLE } from './wda-tree.constants.mjs';
+
 // WebDriverAgent `/source?format=json` to unified screen nodes. Pure: the adapter talks to WDA, this only reads what came back.
 // WDA speaks points; the unified tree speaks pixels, so every rect is multiplied by the screen scale here and divided back by `toPoints`.
-
-const SYSTEM_APPS = new Set(['com.apple.springboard', 'com.apple.PreBoard']);
-/** @type {Record<string, string>} */
-const ROLES = {
-  Button: 'button', Link: 'link', TextField: 'textbox', SecureTextField: 'textbox', SearchField: 'textbox', Switch: 'switch', Toggle: 'switch',
-  Slider: 'slider', Stepper: 'slider', Image: 'img', Icon: 'button', StaticText: 'text', TextView: 'text', WebView: 'webview', Cell: 'listitem', Table: 'list', CollectionView: 'list',
-  ScrollView: 'list', NavigationBar: 'toolbar', Toolbar: 'toolbar', TabBar: 'tablist', Tab: 'tab', PickerWheel: 'combobox', Picker: 'combobox', DatePicker: 'combobox',
-  Alert: 'dialog', Sheet: 'dialog', Dialog: 'dialog', Popover: 'dialog', Keyboard: 'keyboard', SegmentedControl: 'tablist', MenuItem: 'button', Menu: 'list',
-};
-const SCROLLING = new Set(['Table', 'CollectionView', 'ScrollView']);
-const TAPPING = new Set(['Button', 'Link', 'Switch', 'Toggle', 'Icon', 'Tab', 'MenuItem', 'SegmentedControl']);
-/** WDA lists the bars of what scrolls as elements with a percentage: they say nothing of the app and change while it moves. */
-const SCROLL_BAR = /^(?:Vertical|Horizontal) scroll bar, \d+ pages?$|^Barra de rolagem (?:vertical|horizontal), \d+ páginas?$/i;
-const EDITABLE = new Set(['TextField', 'SecureTextField', 'SearchField']);
 
 /** @param {any} rect */
 const rectOf = rect => ({ x: Number(rect?.x ?? 0), y: Number(rect?.y ?? 0), w: Number(rect?.width ?? 0), h: Number(rect?.height ?? 0) });

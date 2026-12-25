@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { PlatformIcon } from '../../../../shared/components/icons';
-import { platformName, spoken, type RowView } from '../../workspace/components/SessionFacts';
+import { platformName, spoken } from '../../workspace/components/SessionFacts';
+import type { RowView } from '../../workspace/model/session-facts.types';
 import { when, whenFull } from '../../shared/model/session-text';
 import { KindTag } from './SpaceBar';
 import { useDuration } from '../../shared/hooks/use-duration';

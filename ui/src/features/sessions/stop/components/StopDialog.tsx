@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '../../../../shared/components/confirm';
-import type { Session } from '../../shared/model/session.types';
-import type { LinkedView } from '../../links/model/session-links';
 import { namesText, stopEffect } from '../../shared/model/session-text';
-import { StopAlso, stopLabel, type StopAlsoItem } from './StopAlso';
-
-export type StopRequest = { id: string; label: string; recording: boolean; shared: boolean };
-export type StopChoice = { hosts: string[]; exclusive: string[]; shared: string[] };
-type Props = { request: StopRequest | null; session?: Session; links: LinkedView[]; users: StopAlsoItem[]; onCancel: () => void; onConfirm: (choice: StopChoice) => void };
+import { StopAlso, stopLabel } from './StopAlso';
+import type { Props } from '../model/stop-dialog.types';
 
 const NONE: ReadonlySet<string> = new Set();
 const withItem = (current: ReadonlySet<string>, id: string, on: boolean) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; };

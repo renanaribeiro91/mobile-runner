@@ -1,21 +1,9 @@
 // @ts-check
-import { AGENT_LOCK_WAIT_MS, waitWhileLocked } from '../../connection/device-lock.mjs';
+import { waitWhileLocked } from '../../connection/device-lock.mjs';
+import { AGENT_LOCK_WAIT_MS } from '../../connection/device-lock.constants.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { keyboardNode, parseUiDump } from '../../../domain/screen/ui-dump.mjs';
-
-const DUMP_TIMEOUT_MS = 20000;
-const DUMP_TARGETS = ['/dev/tty', '/dev/stdout'];
-const RETRY_AFTER_IDLE_MS = 5000;
-const FACTS_MS = 300;
-const REASONS = {
-  IDLE: 'a tela nunca fica parada (animação ou vídeo) e o Android não entrega a árvore assim',
-  NO_ROOT: 'o Android não entregou a árvore agora (tela em transição)',
-  EMPTY: 'o aparelho devolveu uma resposta vazia no lugar da árvore',
-  UNREACHABLE: 'o aparelho não respondeu ao pedido da árvore',
-};
-/** A failed reading is worth waking the screen only when the device did not answer or answered nothing. */
-const WAKES = new Set([REASONS.UNREACHABLE, REASONS.EMPTY]);
-const SYSTEM_DIALOG = /mCurrentFocus=Window\{\S+ \S+ (?:android|com\.(?:google\.)?android\.(?:permissioncontroller|packageinstaller|systemui)|com\.google\.android\.gms)\//;
+import { DUMP_TIMEOUT_MS, DUMP_TARGETS, RETRY_AFTER_IDLE_MS, FACTS_MS, REASONS, WAKES, SYSTEM_DIALOG } from './android-tree.constants.mjs';
 
 /** The tree could not be read, and why. */
 export const treeUnavailable = (/** @type {string} */ reason) => new RunnerError('NATIVE_TREE_UNAVAILABLE', { reason });

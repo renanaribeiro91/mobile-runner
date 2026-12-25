@@ -1,9 +1,5 @@
 // @ts-check
-
-const COMMAND_TIMEOUT_MS = 20000;
-const ALIVE_PROBE_MS = 4000;
-/** A page heard from this recently needs no probe. */
-const HEARD_FRESH_MS = 3000;
+import { COMMAND_TIMEOUT_MS, ALIVE_PROBE_MS, HEARD_FRESH_MS } from './agent-link.constants.mjs';
 
 /**
  * A page link over a WebSocket that carries raw protocol messages (the injected agent): commands get ids of their own and are answered by them,

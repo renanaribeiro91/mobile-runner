@@ -1,5 +1,6 @@
 // @ts-check
-import { AGENT_LOCK_WAIT_MS, waitWhileLocked } from '../../connection/device-lock.mjs';
+import { waitWhileLocked } from '../../connection/device-lock.mjs';
+import { AGENT_LOCK_WAIT_MS } from '../../connection/device-lock.constants.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
 import { createFusedObserver } from '../../control/fused-observation.mjs';
@@ -8,6 +9,7 @@ import { problemState } from '../../../domain/identity/device-states.mjs';
 import { createBannerGuard } from './ios-banner.mjs';
 import { createIosTyping } from './ios-typing.mjs';
 import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, EDGE, EDGE_RISE, FINGER, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
+import { GUARDED } from './ios-native.constants.mjs';
 
 /** The system alert is not in the app's tree: it is placed in the middle of the screen with its buttons stacked, and a button is pressed by its name (see `tap`). */
 function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /** @type {{ w: number, h: number }} */ screen) {
@@ -151,7 +153,6 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
   return withUnlock(native, wda, note, sleep);
 }
 
-const GUARDED = ['observe', 'tap', 'long_press', 'dismissKeyboard', 'type', 'clear', 'scroll', 'swipe', 'drag', 'press'];
 /** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it and the action waits. */
 function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise<any> }} */ wda, /** @type {((text: string, severity?: string) => void) | undefined} */ note, /** @type {(ms: number) => Promise<any>} */ sleep) {
   const locked = (/** @type {any} */ client) => client.locked().catch(() => false);

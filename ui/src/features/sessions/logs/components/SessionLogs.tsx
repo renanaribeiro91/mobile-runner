@@ -7,25 +7,18 @@ import { LogFilterBar } from './LogFilterBar';
 import { LogItem } from './LogLine';
 import { LogTableHead } from './LogTableHead';
 import { shortChannelLabels } from '../model/log-labels.constants';
-import { buildItems, deriveSteps, groupLines, isTiming, type Item, type Line, type LogEvent } from '../model/log-model';
-import { READ_LIMIT } from '../model/log-reading';
-import { byArrival, sortedItems, type Sort } from '../model/log-sort';
+import { buildItems, deriveSteps, groupLines, isTiming } from '../model/log-model';
+import type { Item, Line } from '../model/log-model.types';
+import { READ_LIMIT } from '../model/log-reading.constants.ts';
+import { byArrival, sortedItems } from '../model/log-sort';
+import type { Sort } from '../model/log-sort.types';
 import { terminalStates } from '../../shared/model/status';
 import { useLogExport } from '../hooks/use-log-export';
 import { useLogFilters } from '../hooks/use-log-filters';
 import { useLogRows } from '../hooks/use-log-rows';
 import { useLogScroll } from '../hooks/use-log-scroll';
-import { pollStalledText } from '../../shared/hooks/use-poll-health';
-
-type Props = {
-  sessionId: string; label?: string; active: boolean; state?: string; fileName?: string; errorsRequest?: boolean; onErrorsShown?: () => void;
-  /** False while another tab is in front: nothing is read and no row is rendered, and coming back reads only what is new. */
-  visible?: boolean;
-  /** Opens the saved file: what support needs to place the logs (project, version, session), so the file stands on its own. */
-  about?: [string, string][];
-  /** The lines of something that keeps its own log (an install): shown as they come, with nothing to read from the core. */
-  entries?: LogEvent[];
-};
+import { pollStalledText } from '../../shared/model/use-poll-health.constants.ts';
+import type { Props } from '../model/session-logs.types';
 
 export function SessionLogs({ sessionId, label, active, visible = true, state, errorsRequest = false, onErrorsShown, about = [], entries, fileName = 'logs' }: Props) {
   const scrollHintId = useId();

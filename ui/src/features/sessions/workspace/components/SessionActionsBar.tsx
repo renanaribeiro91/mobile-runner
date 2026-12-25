@@ -2,13 +2,10 @@ import { ClipboardList, Copy, ExternalLink, FolderOpen, Play, Power, Square } fr
 import { isUncertain } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
 import { iconSize } from '../../../../shared/components/icons';
 import { MoreMenu } from '../../../projects/components/more-menu';
-import type { Session } from '../../shared/model/session.types';
 import { failureOf } from '../../shared/model/session-text';
 import { ShareButton } from '../../links/components/ShareSession';
 import { terminalStates } from '../../shared/model/status';
-
-type Props = { session: Session; identity: string; running: boolean; stopping: boolean; rerunning: boolean; revealing: boolean; powerOff?: () => void; gathering: boolean; onTicket: () => void;
-  onStop: () => void; onRetryStop: () => void; onRerun: () => void; onReveal: () => void; onCopy: (address: string) => void };
+import type { Props } from '../model/session-actions-bar.types';
 
 /** What can be done to the open session now. */
 export function SessionActionsBar({ session, identity, running, stopping, rerunning, revealing, powerOff, gathering, onTicket, onStop, onRetryStop, onRerun, onReveal, onCopy }: Props) {

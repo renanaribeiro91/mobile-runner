@@ -7,6 +7,8 @@ import ts from 'typescript';
 import { channels } from '../../../../electron/ipc/ipc-channels.mjs';
 import * as errorMessagesModule from '../../../../src/shared/domain/errors/error-messages.mjs';
 
+const runnerErrorConstants = await import('../../../../ui/src/shared/runner/runner-error.constants.ts');
+
 test('sandboxed preload accepts exactly the main process channels', async () => {
   let bridge; let whitelist;
   const calls = [];
@@ -28,7 +30,7 @@ test('error decoder reads the envelope and falls back to CORE_FAILURE', () => {
   const source = readFileSync(new URL('../../../../ui/src/shared/runner/runner-error.ts', import.meta.url), 'utf8');
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
-  vm.runInNewContext(js, { exports, require: () => errorMessagesModule });
+  vm.runInNewContext(js, { exports, require: name => name.includes('constants') ? runnerErrorConstants : errorMessagesModule });
   const decode = value => JSON.parse(JSON.stringify(exports.errorOf(value)));
   assert.deepEqual(decode(`Error invoking remote method 'session.plan': Error: {"code":"TOOLCHAIN_UNAVAILABLE","prerequisites":["NODE_REQUIRED"]}`), { code: 'TOOLCHAIN_UNAVAILABLE', prerequisites: ['NODE_REQUIRED'] });
   assert.deepEqual(decode(`Error: Error invoking remote method 'session.plan': Error: {"code":"CORE_EXITED","prerequisites":[]}`), { code: 'CORE_EXITED', prerequisites: [] });
@@ -62,7 +64,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
   const dialog = { showErrorBox: (title, text) => boxes.push([title, text]) }; let running = 0;
   // The pieces are the real ones: only Electron, the disk and the network are stand-ins.
   const pieces = Object.assign({}, ...await Promise.all(['sharing/active-shares', 'core/core-calls', 'core/core-process', 'ipc/ipc-error', 'windows/page-guard', 'web-sessions/web-sessions', 'windows/window-calls'].map(name => import(`../../../../electron/${name}.mjs`))));
-  const ctx = { STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+  const ctx = { ...await import('../../../../electron/app/main.constants.mjs'), STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,

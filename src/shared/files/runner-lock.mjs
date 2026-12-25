@@ -7,10 +7,9 @@ import { dataDir } from './paths.mjs';
 import { ownedPath } from './owned-paths.mjs';
 import { resolveBinary } from '../process/execution/resolve-binary.mjs';
 import { RunnerError } from '../domain/errors/errors.mjs';
+import { POWERSHELL_TIMEOUT_MS } from './runner-lock.constants.mjs';
 
 const run = async (name, args, options) => exec(await resolveBinary(name), args, options);
-// A cold PowerShell on a slow corporate machine takes well over 3 s to start.
-const POWERSHELL_TIMEOUT_MS = 20000;
 const busy = () => new RunnerError('RUNNER_BUSY');
 
 async function processStart(pid, platform, execute) {

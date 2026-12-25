@@ -1,9 +1,11 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { adbPhones, onDevice, reconnectWireless, wirelessSerial } from './adb-address.mjs';
 import { androidProfiles, parseAndroidUsers } from '../app/android-profiles.mjs';
 import { parseAdbDevices } from './android.mjs';
+import { PROFILE_TTL_MS, ADB_PROBLEM_STATES } from './adb-devices.constants.mjs';
 
 /** Makes the device's own localhost:port reach this machine's port over USB; the returned function removes it. */
 export async function reversePort(serial, port) {
@@ -25,9 +27,6 @@ export async function reversedPorts(serial, exec = run) {
   return listed === undefined ? undefined : [...listed.matchAll(/\btcp:(\d+)\s+tcp:\d+/g)].map(match => Number(match[1]));
 }
 
-// One `pm list users` per connected device is enough for the picker; the entry goes away with the device.
-const PROFILE_TTL_MS = 60000;
-
 export const profileCache = new Map();
 
 export async function cachedProfiles(adb, serial) {
@@ -38,8 +37,6 @@ export async function cachedProfiles(adb, serial) {
   profileCache.set(serial, { at: Date.now(), profiles });
   return profiles;
 }
-
-const ADB_PROBLEM_STATES = { unauthorized: 'UNAUTHORIZED', offline: 'OFFLINE', 'no permissions': 'NO_PERMISSIONS', authorizing: 'CONNECTING', connecting: 'CONNECTING' };
 
 /** What `adb devices -l` shows as picker entries. A phone that adb sees but cannot use is listed with its own state, so the person is told why instead of finding nothing. Only a phone is physical: an emulator that adb reports offline is just not up yet. */
 export function androidAdbTargets(devices) {

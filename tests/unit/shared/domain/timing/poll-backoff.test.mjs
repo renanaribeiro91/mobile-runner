@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POLL_BASE_MS, POLL_MAX_MS, nextPollDelay } from '../../../../../src/shared/domain/timing/poll-backoff.mjs';
-import { INSPECTOR_TABS, inspectorProblemKind } from '../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
+import { nextPollDelay } from '../../../../../src/shared/domain/timing/poll-backoff.mjs';
+import { POLL_BASE_MS, POLL_MAX_MS } from '../../../../../src/shared/domain/timing/poll-backoff.constants.mjs';
+import { inspectorProblemKind } from '../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
+import { INSPECTOR_TABS } from '../../../../../src/contexts/observation/domain/inspector/inspector-text.constants.mjs';
 import { errorMessages } from '../../../../../src/shared/domain/errors/error-messages.mjs';
 
 test('o poll recua a cada falha até 30 s e volta a 2 s ao responder', () => {

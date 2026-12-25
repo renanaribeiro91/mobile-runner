@@ -1,8 +1,7 @@
 import path from 'node:path';
+import { MAX_PATTERNS, MAX_PATTERN_CHARS } from './workspace-patterns.constants.mjs';
 
 const { posix } = path;
-const MAX_PATTERNS = 128;
-const MAX_PATTERN_CHARS = 200;
 
 /** The patterns a workspace declares: a list, or an object with `packages`; null for any other shape. */
 export function workspacePatterns(value) {

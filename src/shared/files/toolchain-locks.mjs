@@ -3,11 +3,7 @@ import { open, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../domain/errors/errors.mjs';
 import { processIdentity } from './runner-lock.mjs';
-
-const UNREADABLE_LOCK_MS = 15 * 60 * 1000;
-/** The longest an install can take (the overall limit of the Runner's install steps): a lock older than this with no recorded start time is abandoned. */
-export const LOCK_CEILING_MS = 2 * 60 * 60 * 1000;
-const LEFTOVER_MS = 60 * 60 * 1000;
+import { UNREADABLE_LOCK_MS, LOCK_CEILING_MS, LEFTOVER_MS } from './toolchain-locks.constants.mjs';
 
 /**
  * Whether the process that took a lock still runs: its pid is alive and started when the lock says (a pid reused by another program does not hold it).

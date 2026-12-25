@@ -2,14 +2,8 @@ import { createCollector } from '../collection/cdp-collector.mjs';
 import { createPageChannel } from '../page/page-channel.mjs';
 import { reduxHookScript } from '../../inspector/state/redux-hook.mjs';
 import { onDevice } from '../../../../devices/infrastructure/android/adb/adb-address.mjs';
+import { SOCKET, POLL_MS, BACKOFF_FACTOR, ATTACH_MS, SILENT_POLLS } from './android-webview.constants.mjs';
 
-const SOCKET = /@?webview_devtools_remote_(\d+)/g;
-const POLL_MS = 2000;
-// Nothing tells when an app opens its DevTools socket, so it is looked for again, each time a little later (up to this many times `pollMs`) while there is none; a new or changed app process goes back to `pollMs`, so its first seconds are not lost.
-const BACKOFF_FACTOR = 2;
-const ATTACH_MS = 15000;
-// The app is open but its WebView offers no DevTools socket this many polls in a row: it is not debuggable.
-const SILENT_POLLS = 5;
 const wait = (ms, signal) => new Promise(resolve => { const timer = setTimeout(resolve, ms); signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true }); });
 
 /** The DevTools sockets an Android device lists, by app pid (`@webview_devtools_remote_<pid>`). */

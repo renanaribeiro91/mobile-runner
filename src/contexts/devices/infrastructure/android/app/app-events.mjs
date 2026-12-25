@@ -2,11 +2,7 @@
 import { exec, spawn as nodeSpawn } from '../../../../../shared/process/execution/child.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { onDevice } from '../adb/adb-address.mjs';
-
-const TAGS = ['wm_set_resumed_activity', 'am_set_resumed_activity', 'am_crash', 'am_anr'];
-/** @type {[RegExp, string][]} */
-const PLACES = [[/permissioncontroller|packageinstaller/i, 'permission'], [/camera/i, 'camera'], [/photopicker|providers\.media|gallery|photos/i, 'gallery'], [/documentsui/i, 'files'],
-  [/chrome|browser|firefox|opera|emmx/i, 'browser'], [/settings/i, 'settings'], [/launcher|quickstep/i, 'home']];
+import { TAGS, PLACES, NAMES } from './app-events.constants.mjs';
 
 /** One line of the system's event log as what happened to the app: it left for another one, came back, asked for a permission, closed by itself or froze. @param {string} line @param {string} appId */
 export function appEvent(line, appId) {
@@ -23,8 +19,6 @@ export function appEvent(line, appId) {
 
 /** The permissions a person already answered for the app. @param {string} dump */
 export const answersOf = dump => new Map([...dump.matchAll(/^\s*android\.permission\.(\w+): granted=(true|false), flags=\[([^\]]*)\]/gm)].map(match => [match[1], `${match[2]} ${/USER_(?:SET|FIXED)/.test(match[3])}`]));
-const NAMES = /** @type {Record<string, string>} */ ({ CAMERA: 'câmera', RECORD_AUDIO: 'microfone', ACCESS_FINE_LOCATION: 'localização', ACCESS_COARSE_LOCATION: 'localização', POST_NOTIFICATIONS: 'notificações', READ_CONTACTS: 'contatos',
-  READ_MEDIA_IMAGES: 'fotos', READ_MEDIA_VISUAL_USER_SELECTED: 'fotos', READ_EXTERNAL_STORAGE: 'arquivos', CALL_PHONE: 'telefone', READ_CALENDAR: 'agenda', BLUETOOTH_CONNECT: 'Bluetooth' });
 
 /**
  * Tells what the system did around the app while someone records it, as it happens: one `adb logcat` of the event buffer, no polling. `note` receives the steps; the returned function ends it.

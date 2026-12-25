@@ -3,16 +3,15 @@ import { exec as execute } from '../../../../shared/process/execution/child.mjs'
 import { access } from 'node:fs/promises';
 import { installedJdk } from './jdk.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { JDK_MAJORS, javaBinary, toolSearchDirs } from '../environment/toolchains.mjs';
+import { javaBinary, toolSearchDirs } from '../environment/toolchains.mjs';
+import { JDK_MAJORS } from '../environment/toolchains.constants.mjs';
+import { JAVA_TIMEOUT_MS } from './java-runtime.constants.mjs';
 
 /** The Java major in the text `java -version` prints ("17.0.9", "1.8.0_392"), or null. @param {string} text */
 export const javaMajorOf = text => { const match = /version "(?:1\.)?(\d+)/.exec(text); return match ? Number(match[1]) : null; };
 
 /** The JVM's own home folder, from `-XshowSettings:properties` ("java.home = ..."): right even behind the macOS shortcut at /usr/bin/java. @param {string} text */
 export const javaHomeOf = text => /^\s*java\.home\s*=\s*(.+?)\s*$/m.exec(text)?.[1] ?? null;
-
-/** A JVM may take long to start on a machine with an antivirus scanning every file: a generous time before it counts as not answering. */
-export const JAVA_TIMEOUT_MS = 30000;
 
 /** Runs the java, which says its version and home itself; a macOS shortcut with no Java behind it fails here, which is the point. A java that does not answer in time is `{ timedOut: true }`, not a missing one. @param {string} binary @returns {Promise<{ major: number, home: string } | { timedOut: true } | null>} */
 const runJava = async binary => {

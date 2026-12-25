@@ -4,11 +4,11 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { runIdle } from '../../../../../shared/process/execution/run-idle.mjs';
-import { deviceId, run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/device-command.mjs';
+import { deviceId } from '../../connection/device-command.constants.mjs';
 import { iosDeviceFailure } from '../../connection/device-failures.mjs';
 import { localHostnameOf, tunnelAddressOf } from '../../connection/device-network.mjs';
-
-const PHYSICAL_IOS_PREFIX = 'iphone:';
+import { PHYSICAL_IOS_PREFIX, IPHONE_CONNECTION } from './devicectl.constants.mjs';
 
 /** Physical iPhones are told apart from Simulators by id, because both use UUIDs. */
 export const isPhysicalIos = id => typeof id === 'string' && id.startsWith(PHYSICAL_IOS_PREFIX);
@@ -32,9 +32,6 @@ export async function devicectl(args, timeout = 30000, { idleMs, signal, onOutpu
 
 /** Whether a paired iPhone can be reached now: CoreDevice names a transport (cable or Wi-Fi) only while the phone answers, and calls an idle tunnel `disconnected` and an unreachable phone `unavailable`. */
 export const iphoneReachable = (/** @type {any} */ device) => Boolean(device.connectionProperties?.transportType) && device.connectionProperties?.tunnelState !== 'unavailable';
-
-/** How a paired iPhone reaches this Mac now, as devicectl reports it; kept apart from the name, which a session keeps after the cable is plugged or pulled. */
-const IPHONE_CONNECTION = { wired: 'usb', localNetwork: 'wifi' };
 
 /** The paired iPhones, `ATTACHED` while one can be reached (cable or Wi-Fi, even with the tunnel idle), `UNAVAILABLE` when devicectl calls it unreachable and `DISCONNECTED` when no transport is named. A listing that fails is "no iPhone" for the picker, but with `strict` (an iPhone was asked for) it is its own cause: the one devicectl printed, or that the listing failed. */
 export async function physicalIosTargets({ strict = false, ctl = devicectl } = {}) {

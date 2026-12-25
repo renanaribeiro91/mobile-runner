@@ -6,8 +6,8 @@ import { androidSdkPath } from '../../../src/contexts/toolchain/infrastructure/a
 import { guardScript } from './page-guard.mjs';
 import { findSensitive } from './privacy.mjs';
 import { makeTemp, Skip } from './env.mjs';
+import { PAUSE_MS } from './scene.constants.mjs';
 
-const PAUSE_MS = 1500;
 // HOME da cena é descartável; o Android SDK e os AVDs reais são apontados explicitamente.
 const realSdk = androidSdkPath();
 const realAvdHome = process.env.ANDROID_AVD_HOME ?? path.join(os.homedir(), '.android/avd');

@@ -8,7 +8,8 @@ import { createDeviceWatch } from '../../src/contexts/devices/infrastructure/inv
 import { signingTeams } from '../../src/contexts/devices/infrastructure/ios/device/signing-team.mjs';
 import { androidTool } from '../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { execFile } from '../../src/shared/process/execution/child.mjs';
-import { ANDROID_IDENTITY_COMMAND, androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
+import { androidIdentity, createAgentAccess, createIphoneReader } from './agent-access.mjs';
+import { ANDROID_IDENTITY_COMMAND } from './agent-access.constants.mjs';
 import { createAgentConnections } from './agent-connections.mjs';
 import { resolveAgentTarget } from './agent-target.mjs';
 import { createCopilotoInstall } from './copiloto-install.mjs';

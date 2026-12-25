@@ -1,13 +1,5 @@
-/** What a body or a value is, and how to show it indented like the {} button of DevTools. Pure functions: the window calls them only when the person opens the block. */
-export type Shape = 'json' | 'xml' | 'html' | 'css' | 'js' | 'form' | 'base64' | 'text';
-
-/** Above this a block opens as it came and formatting is one click away (cheap to scroll past, never a frozen window). */
-export const FORMAT_LIMIT = 200 * 1024;
-/** Above this there is no formatting: the original is the only view. */
-export const FORMAT_MAX = 2 * 1024 * 1024;
-
-const BASE64 = /^[A-Za-z0-9+/_-]{40,}={0,2}$/;
-const FORM = /^[^\s=&?#]+=[^\s&]*(?:&[^\s=&]+=[^\s&]*)*$/;
+import { FORMAT_LIMIT, FORMAT_MAX, BASE64, FORM, VOID, JSON_TRIES, JSON_OBJECTS } from './format.constants.ts';
+import type { Shape } from './format.types';
 
 export function shapeOf(text: string, contentType = ''): Shape {
   const type = contentType.toLowerCase();
@@ -35,8 +27,6 @@ export function pairs(text: string): [string, string][] {
 }
 
 export const queryOf = (url: string): [string, string][] => { const at = url.indexOf('?'); return at < 0 ? [] : pairs(url.slice(at + 1).split('#')[0]); };
-
-const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
 
 /** Markup indented one tag per line; a tag holding only a short text stays on one line. Not a validator: text it cannot read is left as it is. */
 export function beautifyMarkup(text: string, html: boolean) {
@@ -119,11 +109,6 @@ function closingOf(text: string, start: number) {
   }
   return -1;
 }
-
-/** Failed tries per text: each one scans forward once, so a line full of stray brackets stays a few passes over it, never a frozen list. */
-const JSON_TRIES = 16;
-/** Objects pulled out of one line; past this the rest stays text, so the detail opens at once. */
-const JSON_OBJECTS = 50;
 
 /**
  * A console line that carries objects already turned into text ("request https://… {…} {…}", "evento: {…}") as its pieces, the objects parsed so the

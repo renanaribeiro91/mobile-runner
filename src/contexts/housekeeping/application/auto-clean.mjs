@@ -11,9 +11,7 @@ import { listSessions } from '../../sessions/application/session.mjs';
 import { hasUnsavedWork } from '../../source/infrastructure/git/git-sources.mjs';
 import { pruneCache } from './cache-prune.mjs';
 import { pruneDependencies, shareDependencyFiles } from './prune-dependencies.mjs';
-
-// Something written in the last hour may still be in use; a stray folder is one nobody touched for a while.
-const STRAY_AGE_MS = 60 * 60 * 1000;
+import { STRAY_AGE_MS } from './auto-clean.constants.mjs';
 
 let cleaning = null;
 

@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
 import { since } from '../model/commit-age';
 import type { CommitInfo, RefInfo } from '../model/git-refs.types';
+import { namePattern, shaPattern } from '../model/use-ref-search.constants.ts';
+import type { RefOption, Search } from '../model/use-ref-search.types';
 
-export type RefOption = { value: string; label: string; detail?: string };
-type Search = { query: string; branches: RefInfo[]; tags: RefInfo[]; findCommit(sha: string): Promise<CommitInfo | null>; local?: { label: string } };
-
-const namePattern = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
-const shaPattern = /^[a-fA-F0-9]{7,64}$/;
 const lastCommitOf = (item: RefInfo) => `${item.subject} · ${since(item.committedAt)}`;
 
 /** What the typed text finds: branches, tags, a branch not listed yet or the commit of a pasted SHA. */

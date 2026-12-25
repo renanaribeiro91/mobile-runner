@@ -1,7 +1,8 @@
 // @ts-check
+import { STAGE_SOURCE } from './stage.constants.mjs';
+
 // Environments belong to each project: "dev", "staging", "product", "dsv"… The Runner only checks the name format.
 
-export const STAGE_SOURCE = '[a-z][a-z0-9-]{0,30}';
 export const stageName = new RegExp(`^${STAGE_SOURCE}$`);
 // Names that would collide with platform-prefixed profile keys ("android:dev").
 const reserved = new Set(['web', 'android', 'ios', 'default']);

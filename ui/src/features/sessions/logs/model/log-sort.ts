@@ -1,6 +1,7 @@
-import { httpParts, type Item, type Line } from './log-model';
+import { httpParts } from './log-model';
+import type { Item, Line } from './log-model.types';
+import type { Sort } from './log-sort.types';
 
-export type Sort = { key: 'time' | 'duration'; dir: 'asc' | 'desc' };
 const durationOf = (line: Item & { kind: 'line' }) => Number(httpParts(line.line.members[0])?.ms ?? NaN);
 /** The lines in the order asked for, flat (steps would hide lines): by time, or requests by duration with the ones without a duration last. */
 export function sortedItems(lines: Line[], { key, dir }: Sort): Item[] {

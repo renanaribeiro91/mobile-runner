@@ -8,7 +8,8 @@ import { createWebCommandBridge } from '../../../../../../src/contexts/devices/i
 import { handleWebCommand, inspectorMethod } from '../../../../../../electron/web-sessions/web-control.mjs';
 import vm from 'node:vm';
 import { createAgentRegistry, linkFromSocket } from '../../../../../../src/contexts/observation/infrastructure/inspector/connection/agent-link.mjs';
-import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT, agentPage } from '../../../../../../src/contexts/observation/infrastructure/inspector/connection/agent-page.mjs';
+import { agentPage } from '../../../../../../src/contexts/observation/infrastructure/inspector/connection/agent-page.mjs';
+import { AGENT_FIELD_LIMIT, AGENT_MESSAGE_LIMIT } from '../../../../../../src/contexts/observation/infrastructure/inspector/connection/agent-page.constants.mjs';
 import { createInspectorHub } from '../../../../../../src/contexts/observation/infrastructure/inspector/connection/hub.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

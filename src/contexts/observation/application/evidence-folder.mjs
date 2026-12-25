@@ -6,8 +6,7 @@ import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.m
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { reportFacts, sessionReport } from '../domain/report/session-report.mjs';
 import { splitFiles, ticketText } from '../domain/report/ticket-text.mjs';
-
-const SAVED = [['captures', 'capturas'], ['videos', 'videos']];
+import { SAVED } from './evidence-folder.constants.mjs';
 
 /** Copies what the session has in `source` into `folderName` of the evidence, and answers the names copied. @param {string} directory @param {string} folderName @param {string | null} source */
 async function copyAll(directory, folderName, source) {

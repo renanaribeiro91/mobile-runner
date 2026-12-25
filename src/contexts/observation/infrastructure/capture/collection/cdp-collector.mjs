@@ -3,13 +3,9 @@
 // collector turns them into the same events (console, exceptions, complete requests) and delivers them in batches,
 // off the page's path. Requests leave complete (address, every header, both bodies) by the owner's decision.
 import { formatConsole } from '../../logs/console/console-format.mjs';
-import { STEP_BINDING } from '../page/page-steps.mjs';
-import { OBSERVE_SCRIPT_PATH } from '../../../../device-route/domain/observed-page.mjs';
-const FLUSH_MS = 500;
-const MAX_BATCH = 200;
-const MAX_QUEUE = MAX_BATCH * 5;
-// Streams are not stored: their body never ends while the page is open.
-const STREAM_TYPES = new Set(['Media', 'WebSocket', 'EventSource']);
+import { STEP_BINDING } from '../page/page-steps.constants.mjs';
+import { OBSERVE_SCRIPT_PATH } from '../../../../device-route/domain/observed-page.constants.mjs';
+import { FLUSH_MS, MAX_BATCH, MAX_QUEUE, STREAM_TYPES, MAX_DEPTH, MAX_BYTES, MAX_ARGS, RESOLVE_TIMEOUT_MS, INLINE_CHARS, GROUPS } from './cdp-collector.constants.mjs';
 // An object logged to the console reads like DevTools shows it, from the preview the protocol already sends.
 const previewText = preview => {
   const items = (preview.properties ?? []).map(item => preview.subtype === 'array' ? propertyText(item) : `${item.name}: ${propertyText(item)}`);
@@ -21,12 +17,6 @@ const propertyText = item => item.valuePreview ? previewText(item.valuePreview) 
 const argumentText = argument => argument?.value !== undefined ? String(argument.value)
   : argument?.preview && [undefined, 'array'].includes(argument.subtype) ? previewText(argument.preview)
   : argument?.description ?? argument?.type ?? '';
-// Console objects are read whole at the page as nodes: plain values, { $: text }, { $o, p } for objects and { $a, n, p } for arrays; a cut says so.
-const MAX_DEPTH = 8;
-const MAX_BYTES = 32 * 1024;
-const MAX_ARGS = 6;
-const RESOLVE_TIMEOUT_MS = 2000;
-const INLINE_CHARS = 80;
 const SERIALIZER = `function (maxDepth, maxBytes) {
   var ancestors = [], bytes = 0, cut = { $: '… (limite de ' + Math.round(maxBytes / 1024) + ' KB)' };
   var atom = function (text) { return { $: text }; };
@@ -104,7 +94,6 @@ const nodeText = (node, indent = '') => {
 };
 const showNode = node => typeof node === 'string' ? node : nodeText(node);
 const argsText = nodes => nodes.map(showNode).join(' ');
-const GROUPS = { startGroup: 'start', startGroupCollapsed: 'collapsed', endGroup: 'end' };
 // The Runner's own console wrapper is never where the app logged: its frame is left out so the stack starts at the app's code.
 const framesOf = (trace, lineBase = 0) => (trace?.callFrames ?? []).filter(frame => !String(frame.url ?? '').endsWith(OBSERVE_SCRIPT_PATH)).map(frame => ({ function: frame.functionName ?? '', url: frame.url ?? '', line: frame.lineNumber + lineBase, column: frame.columnNumber + lineBase }));
 const originOf = (url, line) => url ? ` (${url}${line ? `:${line}` : ''})` : '';

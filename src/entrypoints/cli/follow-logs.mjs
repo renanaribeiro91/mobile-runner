@@ -6,12 +6,7 @@ import addFormats from 'ajv-formats';
 import { shownLog } from '../../contexts/observation/infrastructure/logs/reading/log-event.mjs';
 import { requireCondition } from '../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../shared/files/owned-paths.mjs';
-
-const INTERVAL_MS = 200;
-const READ_BYTES = 64 * 1024;
-const LINE_BYTES = 1024 * 1024;
-const HISTORY_BYTES = 8 * 1024 * 1024;
-const FILES = ['events.previous.jsonl', 'events.jsonl'];
+import { INTERVAL_MS, READ_BYTES, LINE_BYTES, HISTORY_BYTES, FILES } from './follow-logs.constants.mjs';
 
 const schema = JSON.parse(await readFile(new URL('../../contracts/log-event.schema.json', import.meta.url), 'utf8'));
 const ajv = new Ajv();

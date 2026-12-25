@@ -4,8 +4,6 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 
-export const DERIVED_DATA = '.runner-derived';
-
 /**
  * The Xcode container to build: a CocoaPods workspace when present, otherwise the project itself
  * (Capacitor 8 with Swift Package Manager ships only App.xcodeproj).

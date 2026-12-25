@@ -1,6 +1,5 @@
 import { agentValidators, controlValidators, validators } from '../../../../electron/ipc/ipc-schemas.mjs';
-
-const AGENT_ACTIVITY = { 'session.capture': ['capture', 'Tirou um print da tela'], 'session.evidence': ['evidence', 'Montou a pasta de evidências'], 'session.stop': ['stop', 'Parou a sessão'] };
+import { AGENT_ACTIVITY } from './agent-requests.constants.mjs';
 
 /** A request that came from an agent: checked, written in the session's log and answered. */
 export function createAgentRequests(core) {

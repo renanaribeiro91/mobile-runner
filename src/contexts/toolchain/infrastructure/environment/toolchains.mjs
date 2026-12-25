@@ -3,9 +3,7 @@ import { exec } from '../../../../shared/process/execution/child.mjs';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { dataDir } from '../../../../shared/files/paths.mjs';
-
-/** The Java versions the Runner installs, the usual one first: the order is also the search order of the programs folder. */
-export const JDK_MAJORS = [21, 17, 11, 25];
+import { JDK_MAJORS } from './toolchains.constants.mjs';
 
 /** Toolchains the Runner installs for the user live here, inside dataDir; nothing touches the shell profile. */
 export const toolchainRoot = path.join(dataDir, 'toolchains');

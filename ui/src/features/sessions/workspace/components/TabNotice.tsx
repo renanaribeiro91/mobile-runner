@@ -1,11 +1,10 @@
 import { RotateCw } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { errorOf, messageFor } from '../../../../shared/runner/runner-error';
-import { INSPECTOR_TABS, inspectorProblemKind } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
+import { inspectorProblemKind } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
+import { INSPECTOR_TABS } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.constants.mjs';
 import { SessionNotice } from './SessionNotice';
-
-export type TabId = 'elements' | 'sources' | 'storage' | 'performance' | 'store';
-export type TabProblem = { kind: 'unavailable' | 'failed'; reason: string };
+import type { TabId, TabProblem } from '../model/tab-notice.types';
 
 /** What a failed inspector call means for its own tab: neutral when the page does not offer the reading, a failure otherwise. */
 export function problemOf(failure: unknown): TabProblem {

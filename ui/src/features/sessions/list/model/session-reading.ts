@@ -1,12 +1,12 @@
 import { mainStatus } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
 import type { Session } from '../../shared/model/session.types';
+import { sessionIdPattern } from './session-reading.constants.ts';
 
 function validArtifact(artifact: Session['artifact']) {
   return artifact === undefined || (typeof artifact === 'object' && /^[^/\\\0]{1,200}$/.test(artifact.name) &&
     ['apk', 'aab', 'app', 'ipa'].includes(artifact.kind) && /^[a-f0-9]{64}$/.test(artifact.sha256) && Number.isSafeInteger(artifact.bytes));
 }
 
-const sessionIdPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** What the core sent is a session this screen can show; anything else is left out. */
 export function isSession(value: unknown): value is Session {
   if (!value || typeof value !== 'object') return false;

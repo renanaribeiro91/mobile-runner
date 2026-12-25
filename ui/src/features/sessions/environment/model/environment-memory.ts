@@ -1,6 +1,4 @@
-export type Changes = Record<string, { via: string | null; reason?: string; degraded?: boolean }>;
-export type Platform = 'web' | 'android' | 'ios';
-export type Place = { latitude: string; longitude: string };
+import type { Changes, Place } from './environment-memory.types';
 
 /** What each session's device last said it accepts: coming back to the tab shows it at once and reads again behind it. */
 export const lastRead = new Map<string, Changes>();

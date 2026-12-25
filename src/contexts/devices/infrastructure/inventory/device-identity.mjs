@@ -1,8 +1,10 @@
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { avdNameOf } from '../android/adb/adb-devices.mjs';
-import { deviceId, run } from '../connection/device-command.mjs';
+import { run } from '../connection/device-command.mjs';
+import { deviceId } from '../connection/device-command.constants.mjs';
 import { coreDeviceId, devicectl, isPhysicalIos, physicalUdid, xcrun } from '../ios/device/devicectl.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
+import { versionPattern } from './device-identity.constants.mjs';
 
 /** What names a device the same before and after it is turned on: an emulator is its virtual device (`avd:name`) whether it is off (`avd:name`) or running (`emulator-5554`); every other device keeps its id. */
 export async function deviceIdentity(platform, id) {
@@ -11,7 +13,6 @@ export async function deviceIdentity(platform, id) {
   return name ? `avd:${name}` : id;
 }
 
-const versionPattern = /^\d+(\.\d+){0,2}$/;
 export const androidVersionLabel = output => { const version = String(output).trim(); return versionPattern.test(version) ? `Android ${version}` : undefined; };
 export const iosVersionLabel = version => versionPattern.test(version ?? '') ? `iOS ${version}` : undefined;
 

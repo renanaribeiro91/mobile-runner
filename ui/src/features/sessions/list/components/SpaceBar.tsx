@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-
-export const ALL = '__all';
+import { ALL } from '../model/space-bar.constants.ts';
 
 /** The header of an open item of Sessões, the same for a session and an install: the picker among the running ones, its actions and what is true of it. */
 export function SpaceBar({ choices, id, pick, showAll, actionsLabel, actions, identity, facts }: { choices: { id: string; text: string }[]; id: string; pick: (id: string) => void; showAll: () => void; actionsLabel: string; actions: ReactNode; identity: ReactNode; facts: ReactNode[] }) {

@@ -4,11 +4,7 @@ import path from 'node:path';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { happenedAt } from '../domain/logs/event-time.mjs';
 import { buildSteps, stepsDocument } from '../domain/report/step-by-step.mjs';
-
-/** The page and the log hand over what happened a moment after it did. */
-const SETTLE_MS = 900;
-const BODIES_READ = 20;
-const MAX_STEPS = 5000;
+import { SETTLE_MS, BODIES_READ, MAX_STEPS } from './step-recorder.constants.mjs';
 
 /**
  * Writes the step by step of a video beside it, for whoever records: the Gravar button and the agent. Nothing is kept, and nothing is asked of the phone, while no video asks for it.

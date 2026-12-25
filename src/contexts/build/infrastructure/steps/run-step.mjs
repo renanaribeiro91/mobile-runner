@@ -1,17 +1,13 @@
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
-import { LONG_OPERATION_CEILING_MS, createIdleDeadline } from '../../../../shared/process/execution/idle-deadline.mjs';
+import { createIdleDeadline } from '../../../../shared/process/execution/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.constants.mjs';
 import { killTree } from '../../../../shared/process/termination/kill-tree.mjs';
 import { spawnTarget } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { redactValues } from '../../../../shared/text/sanitize.mjs';
 import { stepActivity } from '../../../observation/infrastructure/logs/console/step-activity.mjs';
 import { createStepOutput } from './step-output.mjs';
-
-const OUTPUT_SLICE_MS = 8;
-const OUTPUT_BACKLOG_BYTES = 1024 * 1024;
-const MINUTE_MS = 60000;
-/** Silence after which a step says what it is doing, and how often it says it again. */
-const STEP_QUIET_MS = 30000;
+import { OUTPUT_SLICE_MS, OUTPUT_BACKLOG_BYTES, MINUTE_MS, STEP_QUIET_MS } from './run-step.constants.mjs';
 
 /** A compiler can print hundreds of megabytes: what it prints is read in short slices between event loop turns, and its pipes pause while the backlog is large. */
 function createBacklog(child, read) {

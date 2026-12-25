@@ -1,17 +1,10 @@
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import { useEffect, useRef, useState } from 'react';
 import { errorOf, messageFor } from '../../../shared/runner/runner-error';
-import type { MirrorIn, MirrorOut } from '../model/screen-worker';
+import type { MirrorIn, MirrorOut } from '../model/screen-worker.types';
+import { MAX_PIXELS, STALE_MS } from '../model/use-live-screen.constants.ts';
+import type { ScreenTarget, ScreenStatus, ScreenEvent, Size } from '../model/use-live-screen.types';
 
-/** Whose picture it is: the device of a session, or a phone mirrored with no session. */
-export type ScreenTarget = { sessionId: string } | { deviceId: string };
-/** `lost`: the phone went away and the core is bringing the picture back; the last one stays on the canvas. */
-export type ScreenStatus = 'connecting' | 'live' | 'lost' | 'ended' | 'unsupported';
-type ScreenEvent = { sessionId?: string; deviceId?: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'lost' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
-type Size = { width: number; height: number };
-const MAX_PIXELS = 8192;
-/** The last picture stays while the stream opens again; past this it no longer passes for a live one. */
-const STALE_MS = 1500;
 const validSize = (event: ScreenEvent): event is ScreenEvent & Size => [event.width, event.height].every(value => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_PIXELS);
 
 /** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */

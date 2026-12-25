@@ -3,9 +3,7 @@ import path from 'node:path';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { readFile, readdir, removeTree, rm } from '../../../shared/files/raw-fs.mjs';
-
-// Receipts and screenshots are evidence and stay; only binaries no longer wanted go.
-const ARTIFACT_EVIDENCE = new Set(['receipt.json', 'screen.png']);
+import { ARTIFACT_EVIDENCE } from './prune-artifacts.constants.mjs';
 
 const readJson = async file => JSON.parse(await readFile(file, 'utf8').catch(() => 'null'));
 

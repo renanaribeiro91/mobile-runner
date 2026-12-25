@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import dns from 'node:dns';
 import https from 'node:https';
 import tls from 'node:tls';
+import { NXDOMAIN, PUBLIC_DOH } from './dns-fallback.constants.mjs';
 
-const NXDOMAIN = 3;
 const rcodeOf = packet => packet.length > 3 ? packet[3] & 0x0f : -1;
 
 /** A system server comes as `ip`, `ip:port`, `[ipv6]:port` or a bare IPv6 address. */
@@ -28,7 +28,6 @@ function ask(server, query, timeoutMs, upstreamPort) {
   });
 }
 
-export const PUBLIC_DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/dns-query'];
 let roots;
 // Corporate TLS inspection roots live in the OS store, not in Node's bundle.
 const trustedRoots = () => roots ??= [...tls.rootCertificates, ...(typeof tls.getCACertificates === 'function' ? tls.getCACertificates('system') : [])];

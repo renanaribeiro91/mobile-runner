@@ -3,9 +3,7 @@ import { invoke } from '../../../shared/runner/runner';
 import { explain } from '../../../shared/runner/runner-error';
 import { watchDevices } from '../../../shared/model/device-watch';
 import { hostIsMac } from '../../../shared/model/platform-labels';
-import type { Phone } from '../model/phone.types';
-
-type Found = { limit: number; phones: Phone[] };
+import type { Found } from '../model/use-phones.types';
 
 /** The phones on cable or Wi-Fi, read again when one comes or goes while the screen is in front. */
 export function usePhones(active: boolean, setNotice: (text: string) => void) {

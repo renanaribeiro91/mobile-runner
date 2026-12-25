@@ -1,9 +1,5 @@
 // @ts-check
-const FAILURES = 3;
-const WAIT_MS = 3000;
-const FAILED_MS = 500;
-const QUIET_MS = [0, 150, 400, 800, 1500, 2500];
-const SOF = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+import { FAILURES, WAIT_MS, FAILED_MS, QUIET_MS, SOF } from './still-screen.constants.mjs';
 
 /** @param {Buffer} data */
 export function imageSize(data) {

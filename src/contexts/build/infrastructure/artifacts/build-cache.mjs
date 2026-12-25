@@ -4,10 +4,8 @@ import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { writePrivate } from '../../../../shared/files/owned-paths.mjs';
 import path from 'node:path';
 import { artifactDigest } from './collect.mjs';
+import { INJECTION_VERSION, KEPT_PER_SCOPE } from './build-cache.constants.mjs';
 
-// Bump when the config the Runner injects into the app changes, so builds made with the old injection are not reused.
-const INJECTION_VERSION = 5;
-const KEPT_PER_SCOPE = 3;
 /** Same native inputs (native-inputs.mjs) and same dev-server address produce the same binary, so the key is exactly those. */
 export const nativeBuildKey = ({ inputs, liveAddress }) =>
   createHash('sha256').update(JSON.stringify([inputs, liveAddress ?? null, INJECTION_VERSION])).digest('hex');

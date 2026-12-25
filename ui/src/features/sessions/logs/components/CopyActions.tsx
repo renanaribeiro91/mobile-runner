@@ -1,8 +1,7 @@
-import { type ComponentType, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
+import type { CopyAction } from '../model/copy-actions.types';
 
-export type CopyAction = { id: string; label: string; Icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; /** Null: nothing to copy yet (the button is off). A function is called when the button is used, so a formatted text is only worked out then. */
-  text: string | null | (() => string | null) };
 export const textOf = (action: CopyAction) => typeof action.text === 'function' ? action.text() : action.text;
 
 /** The one group of copy buttons every expanded row carries: icon only, named by aria-label and tooltip, "Copiado" for two seconds. */

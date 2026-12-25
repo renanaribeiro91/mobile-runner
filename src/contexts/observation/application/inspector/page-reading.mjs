@@ -1,5 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { PAGE_WHY } from './page-reading.constants.mjs';
 
 /** Neutral state: this page or device does not offer the reading (no debugger, no Live Reload route). */
 export const unavailable = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
@@ -8,11 +9,6 @@ export const failed = (/** @type {string} */ reason) => new RunnerError('INSPECT
 /** What was asked cannot be done as asked: the reason says what to give instead. */
 export const invalid = (/** @type {string} */ reason) => new RunnerError('ARGUMENT_INVALID', { reason });
 
-const PAGE_WHY = {
-  PAGE_TIMEOUT: 'O app não respondeu a tempo. Abra o app de novo no aparelho e tente outra vez.',
-  CDP_DISCONNECTED: 'O app fechou a conexão com o inspetor. Abra o app de novo no aparelho.',
-  MESSAGE_TOO_LARGE: 'A resposta do app passou do limite de tamanho: peça menos dados.',
-};
 /** What a page that did not answer says, in the person's words: a protocol code never reaches the screen. @param {unknown} error @param {string} fallback */
 export const whyOf = (error, fallback) => { const message = String(/** @type {Error} */ (error)?.message ?? ''); return /** @type {Record<string, string>} */ (PAGE_WHY)[message] ?? (message.slice(0, 200) || fallback); };
 

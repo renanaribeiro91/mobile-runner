@@ -1,8 +1,6 @@
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
-
-const MAX_BODY = 8 * 1024 * 1024;
-const MAX_EVENTS = 200;
+import { MAX_BODY, MAX_EVENTS } from './observer-endpoint.constants.mjs';
 
 /**
  * Where the observer baked into a packaged app reports while a session is open. Only the session's token path is read; anything else gets nothing.

@@ -1,10 +1,7 @@
-import type { LinkView } from '../components/LinkedProjects';
 import { platformName } from '../../workspace/components/SessionFacts';
 import type { Session } from '../../shared/model/session.types';
 import { terminalStates } from '../../shared/model/status';
-
-/** A linked project with who else still uses its session: one nobody else uses can stop along. */
-export type LinkedView = LinkView & { startedHere: boolean; others: string[] };
+import type { LinkedView } from './session-links.types';
 
 export function linkReader(sessions: Session[], nameOf: (repositoryId?: string) => string) {
   const users = new Map<string, Session[]>();

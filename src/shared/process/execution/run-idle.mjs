@@ -1,9 +1,9 @@
 import { spawn } from './child.mjs';
 import { StringDecoder } from 'node:string_decoder';
 import { killTree } from '../termination/kill-tree.mjs';
-import { createIdleDeadline, LONG_OPERATION_CEILING_MS } from './idle-deadline.mjs';
-
-const BUDGET_BYTES = 1024 * 1024;
+import { createIdleDeadline } from './idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from './idle-deadline.constants.mjs';
+import { BUDGET_BYTES } from './run-idle.constants.mjs';
 
 /** The end of what a stream printed, within a byte budget: a list of pieces (nothing is copied per chunk), the oldest dropped first, `truncated` once anything was. */
 function tailOf(budget) {

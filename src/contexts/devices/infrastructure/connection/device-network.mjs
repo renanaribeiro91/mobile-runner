@@ -3,8 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import { lookup } from 'node:dns/promises';
 import { lanInterface } from '../../../device-route/infrastructure/dns/endpoint-resolver.mjs';
-
-const NO_ROUTE = new Set(['EHOSTUNREACH', 'ENETUNREACH', 'ENOTFOUND', 'EAI_AGAIN', 'EADDRNOTAVAIL']);
+import { NO_ROUTE } from './device-network.constants.mjs';
 
 const ipv4 = (/** @type {string} */ address) => address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
 /** @param {string} address @param {{ address: string, netmask: string }} lan */

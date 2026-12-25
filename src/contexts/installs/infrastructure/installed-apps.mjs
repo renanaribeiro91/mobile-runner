@@ -4,9 +4,8 @@ import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
+import { FILE, KEEP } from './installed-apps.constants.mjs';
 
-const FILE = 'installed-apps.json';
-const KEEP = 200;
 let queue = Promise.resolve();
 
 /** @typedef {{ environment: string, at: number, sha256?: string, stamp?: string }} Installed */

@@ -7,10 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile } from '../../../shared/process/execution/child.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
+import { IDENTITY_NAME, SECURITY, OPENSSL, CODESIGN, LISTED } from './code-signing.constants.mjs';
 
-export const IDENTITY_NAME = 'Mobile Runner (local)';
-const SECURITY = '/usr/bin/security', OPENSSL = '/usr/bin/openssl', CODESIGN = '/usr/bin/codesign';
-const LISTED = /^\s*\d+\)\s+([0-9A-F]{40})\s+"Mobile Runner \(local\)"/m;
 const CERTIFICATE_CONFIG = `[req]
 distinguished_name=dn
 x509_extensions=ext

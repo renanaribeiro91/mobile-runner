@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { POLL_BASE_MS, nextPollDelay } from '../../../../../../src/shared/domain/timing/poll-backoff.mjs';
+import { nextPollDelay } from '../../../../../../src/shared/domain/timing/poll-backoff.mjs';
+import { POLL_BASE_MS } from '../../../../../../src/shared/domain/timing/poll-backoff.constants.mjs';
 
 /** Reads again every 2 s while the reads answer, waits longer (up to 30 s) while they fail, and stops while the page is hidden or `enabled` is false. `read` rejects when it did not answer. @returns the way to read now */
 export function useBackoffPoll(read: () => Promise<unknown>, enabled: boolean) {

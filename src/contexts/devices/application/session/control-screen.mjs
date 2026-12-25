@@ -1,5 +1,5 @@
 // @ts-check
-const POLL_MS = 1000;
+import { POLL_MS, FRAME_INTERVAL_MS } from './control-screen.constants.mjs';
 
 /**
  * The live screen of a device whose control takes time to open: while `source()` says it is still preparing (`details.pending`) the window is told what the person can do (nothing when it only has to wait: `details.quiet`), and it streams when the source answers.
@@ -43,8 +43,6 @@ export function startControlScreen({ source, stream, emit, other, wait = ms => n
   })();
   return { stop() { stopped = true; current?.stop(); leaveOther(); } };
 }
-
-const FRAME_INTERVAL_MS = 33;
 
 /**
  * Hands frames to the window, at most one JPEG image every `intervalMs`: images that arrive in between are replaced by the newest, so a window that falls behind is never sent a queue of old screens.

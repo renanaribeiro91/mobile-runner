@@ -1,13 +1,12 @@
 import { ChevronRight, Cookie, Database, HardDrive, Table2, Timer } from 'lucide-react';
 import { inspectorLimits } from '../../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
 import { iconSize } from '../../../../shared/components/icons';
-import type { Databases, Kind, Selection, Table } from '../model/storage.types';
+import type { Kind } from '../model/storage.types';
 import { keyOf } from '../hooks/use-storage-tree';
+import type { Props } from '../model/storage-tree.types';
 
 const flat: [Kind, string, typeof HardDrive][] = [['local', 'localStorage', HardDrive], ['session', 'sessionStorage', Timer], ['cookies', 'Cookies', Cookie]];
 const groups: [Kind, string, typeof HardDrive][] = [['indexeddb', 'IndexedDB', Database], ['sqlite', 'SQLite', Database]];
-
-type Props = { platform?: string; databases: Partial<Record<Kind, Databases>>; open: Record<string, Table[]>; selection: Selection; onToggle: (kind: Kind, database: string) => void; onChoose: (next: Selection) => void };
 
 export function StorageTree({ platform, databases, open, selection, onToggle, onChoose }: Props) {
   const limits = inspectorLimits(platform);

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { LogEvent } from '../model/log-model';
-import { READ_LIMIT, countNew, isWhole, keepNewest, readLogs, readNewest, sameLog, trimmed } from '../model/log-reading';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { LogEvent } from '../model/log-model.types';
+import { countNew, isWhole, keepNewest, readLogs, readNewest, sameLog, trimmed } from '../model/log-reading';
+import { READ_LIMIT } from '../model/log-reading.constants.ts';
 import { usePollHealth } from '../../shared/hooks/use-poll-health';
 import { watchLogs } from '../model/watch-logs';
-
-type Options = { sessionId: string; active: boolean; visible: boolean; ended: boolean; entries?: LogEvent[]; /** Whether the person is reading above the newest line. */ reading: RefObject<() => boolean> };
+import type { Options } from '../model/use-log-rows.types';
 
 /** The lines of a session, read as they are written. Lines that arrive while the person reads are counted, never lost. */
 export function useLogRows({ sessionId, active: sessionActive, visible, ended, entries, reading }: Options) {

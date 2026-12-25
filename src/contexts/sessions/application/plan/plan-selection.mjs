@@ -1,7 +1,6 @@
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { ANDROID_USER_CHOICE } from '../../../devices/infrastructure/android/app/android-profiles.mjs';
-
-const DEVICE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+import { ANDROID_USER_CHOICE } from '../../../devices/infrastructure/android/app/android-profiles.constants.mjs';
+import { DEVICE_ID } from './plan-selection.constants.mjs';
 
 const linkChoice = ({ repositoryId, sourceMode, ref }) => sourceMode === 'ref'
   ? { repositoryId, sourceMode, ...(typeof ref === 'string' ? { ref } : {}) } : { repositoryId, sourceMode: 'local' };

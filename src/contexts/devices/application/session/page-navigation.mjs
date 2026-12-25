@@ -1,8 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-
-const HTTP_ADDRESS = /^https?:\/\/[^\s]+$/i;
-const DEEP_LINK = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
+import { HTTP_ADDRESS, DEEP_LINK } from './page-navigation.constants.mjs';
 
 /** The page's history: the protocol's own list when it has one, otherwise what the page itself says (location and how many entries the history holds). @param {(method: string, params?: object) => Promise<any>} run */
 export async function historyOf(run) {

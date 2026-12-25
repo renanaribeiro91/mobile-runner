@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
 import { explain } from '../../../../shared/runner/runner-error';
-import { FREE, catalog, recallViewport, rememberViewport, type CustomDevice, type Preset, type ViewportChoice } from '../model/viewport-memory';
-
-export type Size = { width: number; height: number };
-type Device = Preset | CustomDevice;
+import { catalog, recallViewport, rememberViewport } from '../model/viewport-memory';
+import { FREE } from '../model/viewport-memory.constants.ts';
+import type { ViewportChoice } from '../model/viewport-memory.types';
+import type { Size, Device } from '../model/use-viewport.types';
 
 /** The size the page is shown at, from the person's choice: the device (or free numbers), turned or not. */
 function sizeOf(choice: ViewportChoice, device: Device | undefined) {

@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ANDROID_USER_CHOICE } from '../../contexts/devices/infrastructure/android/app/android-profiles.mjs';
+import { ANDROID_USER_CHOICE } from '../../contexts/devices/infrastructure/android/app/android-profiles.constants.mjs';
 import { findRepository } from '../../contexts/projects/application/registration/catalog.mjs';
-import { REMOVABLE_GROUPS } from '../../shared/domain/values/disk-groups.mjs';
+import { REMOVABLE_GROUPS } from '../../shared/domain/values/disk-groups.constants.mjs';
 import { requireCondition, RunnerError } from '../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../shared/files/paths.mjs';
 import { COMMANDS, COMMAND_OPTIONS, GROUPED, ONLY_FOR, TEXT_OPTIONS } from './arguments.constants.mjs';

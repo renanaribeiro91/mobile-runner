@@ -1,4 +1,6 @@
 // @ts-check
+import { CREDENTIAL_KEY, VARIABLE_REFERENCE } from './sanitize.constants.mjs';
+
 export function sanitizeLogEvent(event) {
   let message;
   try {
@@ -23,9 +25,6 @@ export function sanitizeLogEvent(event) {
   }
   return { ...event, message };
 }
-
-const CREDENTIAL_KEY = /user(name)?|pass(word)?|token|secret|cred|api[_.-]?key|auth/i;
-const VARIABLE_REFERENCE = /\$\{[^}]*\}|\$\w+|%\w+%/g;
 
 /** Valores literais de credencial de um .properties: o que o app versionou e o Runner nunca pode deixar escapar. Referência a variável não é segredo. */
 export function propertyCredentialValues(text) {

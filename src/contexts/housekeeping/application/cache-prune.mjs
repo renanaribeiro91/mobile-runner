@@ -3,21 +3,9 @@ import { holdsCleaning, isUncertain } from '../../../shared/domain/sessions/sess
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { runnerAvds } from '../../devices/infrastructure/android/emulator/avd.mjs';
 import { listSessions, sessionIsGone, verifySession } from '../../sessions/application/session.mjs';
-import { JDK_MAJORS } from '../../toolchain/infrastructure/environment/toolchains.mjs';
 import { pruneBuiltApps, pruneDependencyCaches, pruneEmulators, pruneFolders, pruneOldVersions, pruneSessionOutputs, pruneSessionRecords, pruneWorkingCopies } from './prune-groups.mjs';
 import { removeSessions } from './remove-sessions.mjs';
-
-// Folders the Runner creates and can rebuild or download again; each group is cleared as a whole, and only with no session running.
-const FOLDER_GROUPS = {
-  installerCaches: ['npm-cache', 'yarn-cache', 'yarn-berry', 'pnpm-store', 'pnpm-cache'],
-  gitCache: ['git-cache'],
-  nodeRuntimes: ['runtimes'],
-  androidSdk: ['toolchains/android-sdk'],
-  jdks: JDK_MAJORS.map(major => `toolchains/jdk-${major}`),
-  iosTools: ['toolchains/cocoapods', 'toolchains/wda'],
-  evidence: ['evidence', 'recordings'],
-};
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { FOLDER_GROUPS, DAY_MS } from './cache-prune.constants.mjs';
 
 /** The sessions as they are now: one the Runner could not confirm stopped is read again, and when nothing of it runs its copy is cleaned like any ended one. */
 async function sessionsNow(/** @type {string} */ root, /** @type {{ dryRun: boolean, probes: any, verify: typeof verifySession }} */ { dryRun, probes, verify }) {

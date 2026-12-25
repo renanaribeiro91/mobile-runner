@@ -1,4 +1,6 @@
 // @ts-check
+import { GENERIC } from './resolution.constants.mjs';
+
 /** Finding the thing a person named, the same way for projects, environments, variants, devices and sessions. */
 
 export const fold = (/** @type {unknown} */ value) => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -6,7 +8,6 @@ export const words = (/** @type {unknown} */ value) => String(value ?? '').norma
 /** @typedef {{ id: string, name?: string, folder?: string }} Named */
 export const label = (/** @type {Named} */ item) => item.name && item.name !== item.id ? `${item.id} (${item.name})` : item.id;
 export const optionList = (/** @type {Named[]} */ items) => items.map(label).join('; ');
-const GENERIC = new Set(['app', 'apps', 'aplicativo', 'projeto', 'sessao', 'session', 'runner']);
 /** The person's words without the ones that name no project but the act ("sessão", "app"). */
 const meaningful = (/** @type {unknown} */ value) => words(value).filter(word => !GENERIC.has(word));
 
@@ -47,7 +48,6 @@ export function resolveTerm(term, items) {
   }
   return { none: true };
 }
-
 
 /** The item a longer phrase names by a whole word only that item has ("loja" among "Loja Móvel" and "Pagamentos"); a word two items share, or two items named, finds nothing: asking is better than guessing. @param {string} phrase @param {Named[]} items */
 export function bestMatch(phrase, items) {

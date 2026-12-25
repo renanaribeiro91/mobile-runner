@@ -1,16 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.constants.mjs';
 import { artifactResponds, assertPortFree, assertPortOwner, httpResponds } from './probes.mjs';
 import { createServerProcess } from './server-process.mjs';
 import { checkServerRequest, serverCommand, serverEnvironment, serverFolders } from './server-request.mjs';
-
-const PORT_OWNER_GRACE_MS = 3000;
-const PORT_OWNER_PAUSE_MS = 100;
-const OWNER_ERRORS = ['PORT_OWNER_MISMATCH', 'PORT_OWNER_UNVERIFIED'];
-// Readiness is asked often at first, so a quick server is seen at once, and less often while a long compile runs.
-const READY_POLL_MIN_MS = 80;
-const READY_POLL_MAX_MS = 400;
+import { PORT_OWNER_GRACE_MS, PORT_OWNER_PAUSE_MS, OWNER_ERRORS, READY_POLL_MIN_MS, READY_POLL_MAX_MS } from './start-web-server.constants.mjs';
 
 async function releaseReservation(reservation, port) {
   if (!reservation) return;

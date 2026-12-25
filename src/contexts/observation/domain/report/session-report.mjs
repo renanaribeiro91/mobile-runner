@@ -1,16 +1,11 @@
 // @ts-check
 import { hasEnded, stateLabel } from '../../../../shared/domain/sessions/session-states.mjs';
+import { ANSI, JSON_TEXT_MAX, HTTP, FAILED, PLATFORM_NAMES } from './session-report.constants.mjs';
 // The one Markdown a session leaves in a file: Salvar logs and the evidence folder both come from here. Nothing is masked or cut.
-
-const ANSI = /\u001b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\))/g;
-const JSON_TEXT_MAX = 1_000_000;
-const HTTP = /^(\S+) (\d{3}|falhou|sem resposta) (.*?)(?: · (\d+) ms)?(?: · via service worker)?$/;
-const FAILED = ['error', 'fatal'];
 
 // Tried only where a word starts: from every position, a long line without spaces (JSON, tokens) costs quadratic time.
 export const tidy = (/** @type {string} */ message) => message.replace(/(?<!\S)\S*\/deps\/[0-9a-f]{64}\/node_modules\//g, 'node_modules/');
 export const plain = (/** @type {string} */ message) => tidy(message).replace(ANSI, '').replace(/\r\n?/g, '\n');
-export const PLATFORM_NAMES = Object.freeze({ web: 'Navegador', android: 'Android', ios: 'iPhone' });
 export const dateTime = (/** @type {string} */ ts) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : date.toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'medium' }); };
 export const clock = (/** @type {string} */ ts) => { const date = new Date(ts); return Number.isNaN(date.getTime()) ? ts : `${date.toLocaleTimeString('pt-BR')}.${String(date.getMilliseconds()).padStart(3, '0')}`; };
 

@@ -5,16 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { execFile } from '../../../../shared/process/execution/child.mjs';
+import { KEYS, SSH_AGENT, MARK, PROFILES, MAX_AGE_MS } from './login-env.constants.mjs';
 
-/** What a terminal profile (`~/.zshrc`, `~/.bash_profile`) sets that an app opened from the Dock never reads, and that native builds depend on. */
-const KEYS = new Set(['ANDROID_HOME', 'ANDROID_SDK_ROOT', 'JAVA_HOME', 'GRADLE_USER_HOME', 'GRADLE_OPTS', 'SSH_AUTH_SOCK', 'PATH', 'NODE_EXTRA_CA_CERTS', 'JAVA_TOOL_OPTIONS', 'OVERRIDE_JAVA_VERSION']);
 /** Proxy settings in either case (`HTTPS_PROXY`, `https_proxy`, `NO_PROXY`) and the Gradle properties a profile exports (`ORG_GRADLE_PROJECT_*`). */
 const wanted = key => KEYS.has(key) || /^(?:http|https|ftp|all|no)_proxy$/i.test(key) || /^ORG_GRADLE_PROJECT_\w+$/.test(key);
-/** The SSH agent's address is a path on this computer, not a credential, whatever its name says. */
-const SSH_AGENT = 'SSH_AUTH_SOCK';
 /** A value that carries a credential (a proxy with `user:password@`, a token, a Gradle property named like one) is used in memory and never written to disk. */
 const carriesCredential = (key, value) => key !== SSH_AGENT && (/(?:TOKEN|SECRET|PASS|CRED|KEY|AUTH)/i.test(key) || /\/\/[^/\s@]*:[^/\s@]*@/.test(value) || /pass(?:word)?\s*=/i.test(value));
-const MARK = '@@runner-env@@';
 
 /** @param {NodeJS.ProcessEnv} env @param {string} platform */
 const shellOf = (env, platform) => {
@@ -41,9 +37,6 @@ export async function readLoginEnv({ platform = process.platform, env = process.
     return Object.fromEntries(body.split('\0').map(part => /^([A-Za-z_][A-Za-z0-9_]*)=(.+)$/s.exec(part)).filter(found => found && wanted(found[1])).map(found => [found?.[1], found?.[2]]));
   } catch { return {}; }
 }
-
-const PROFILES = ['.zshenv', '.zprofile', '.zshrc', '.zlogin', '.bash_profile', '.bashrc', '.profile'];
-const MAX_AGE_MS = 24 * 3600000;
 
 /** Who the terminal's answer belongs to: the shell and the profile files it reads (their size and date); an edit to any of them asks again. */
 async function profileFingerprint(env, platform) {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '../../../shared/runner/runner';
 import { recall, remember } from '../../../shared/model/last-choice';
-import { readRefs, type GitRefs } from '../model/git-refs';
+import { readRefs } from '../model/git-refs';
+import type { GitRefs } from '../model/git-refs.types';
 import { linkKey, linkMismatch, linkTo, providerOf, runsIn } from '../model/linked-version';
 import type { Link, LinkRow } from '../model/session-choice.types';
 import type { SessionChoice } from './use-session-choice';

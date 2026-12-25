@@ -4,16 +4,7 @@ import { appPid } from '../../../../devices/infrastructure/android/app/android-a
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { onDevice } from '../../../../devices/infrastructure/android/adb/adb-address.mjs';
-
-const FLUSH_MS = 300;
-/** The store takes batches of this many events at most, so a burst goes in several calls and loses nothing. */
-const BATCH = 500;
-const ANDROID_LEVELS = { V: 'trace', D: 'debug', I: 'info', W: 'warn', E: 'error', F: 'fatal', A: 'fatal' };
-const APPLE_LEVELS = { Debug: 'debug', Info: 'info', Default: 'info', Error: 'error', Fault: 'fatal' };
-/** The operating system's own words in the app's process: a library of the system image (WebKit, Security, CoreFoundation, containers), at info or debug. Kept, as `trace`, below what the logs show by default. */
-const APPLE_SYSTEM_SENDER = /(?:^|\/RuntimeRoot)\/(?:System|usr)\//;
-const ANDROID_SYSTEM_TAG = /^(?:ActivityThread|Choreographer|OpenGLRenderer|HWUI|libEGL|EGL_emulation|Adreno\w*|ViewRootImpl\S*|InputMethodManager|InsetsController|SurfaceView\S*|WindowManager|AssistStructure|ImeTracker|BLASTBufferQueue|Gralloc\S*|Mali\w*|cr_\w+|chromium|WebViewFactory|WebViewChromium\S*|ziparchive|libc|System|zygote\w*|Process|AudioTrack|MediaCodec|SurfaceControl|ProfileInstaller|nativeloader)$/;
-export const PHYSICAL_IPHONE_NOTE = 'O Runner não lê o log do sistema de um iPhone conectado ao Mac. Console e rede do app continuam aparecendo; o log do sistema só existe no Simulador e no Android.';
+import { FLUSH_MS, BATCH, ANDROID_LEVELS, APPLE_LEVELS, APPLE_SYSTEM_SENDER, ANDROID_SYSTEM_TAG, PHYSICAL_IPHONE_NOTE } from './native-log.constants.mjs';
 
 /** One line of `adb logcat -v epoch` ("1733300000.123  4321  4321 E Tag: message"): time, level and text. @param {string} line @returns {{ ts?: string, level: string, text: string }} */
 export function androidLine(line) {

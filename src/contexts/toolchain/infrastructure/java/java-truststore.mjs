@@ -7,10 +7,8 @@ import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { caFile } from '../environment/corporate-ca.mjs';
+import { PASSWORD, BLOCK } from './java-truststore.constants.mjs';
 
-// The JDK's own default password for cacerts: a public constant, not a secret.
-const PASSWORD = 'changeit';
-const BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
 const publicFingerprints = new Set(rootCertificates.map(pem => new X509Certificate(pem).fingerprint256));
 const keytoolName = (/** @type {string} */ platform) => platform === 'win32' ? 'keytool.exe' : 'keytool';
 

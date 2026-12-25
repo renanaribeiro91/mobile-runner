@@ -1,0 +1,1 @@
+export type Request = { sessionId?: string; id: string; op: string; app?: string; device?: string; groups?: string[]; sessions?: string[]; count?: number; port?: number; program?: string; project?: string; version?: string };

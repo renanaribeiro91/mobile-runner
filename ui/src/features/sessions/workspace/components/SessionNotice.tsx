@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { CircleAlert, Info, TriangleAlert } from 'lucide-react';
+import type { NoticeTone } from '../model/session-notice.types';
 
-export type NoticeTone = 'info' | 'warn' | 'danger';
 const icons = { info: Info, warn: TriangleAlert, danger: CircleAlert };
 
 /** The one shape of every message on the Session screen: what happened, what still works, and what to do. */

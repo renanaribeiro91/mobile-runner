@@ -1,6 +1,6 @@
 // @ts-check
+import { indexedDbOpen } from './indexed-db.constants.mjs';
 
-const indexedDbOpen = `function (name) { return new Promise(function (resolve, reject) { var request = indexedDB.open(name); request.onsuccess = function () { resolve(request.result); }; request.onerror = function () { reject(request.error); }; }); }`;
 /** The databases of the page and their object stores, with how many rows each has. */
 export const indexedDbListing = `(async function () {
   if (!indexedDB.databases) return [];

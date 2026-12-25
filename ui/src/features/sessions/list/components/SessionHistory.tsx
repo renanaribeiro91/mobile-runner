@@ -2,12 +2,10 @@ import { useState } from 'react';
 import { History } from 'lucide-react';
 import { ConfirmDialog } from '../../../../shared/components/confirm';
 import { SelectionBar } from './SelectionBar';
-import type { RowView } from '../../workspace/components/SessionFacts';
 import { SessionHead, SessionRow } from './SessionRow';
 import { searchRows } from '../model/session-rows';
-
-const HISTORY_PAGE = 50;
-type Props = { visible: boolean; rows: RowView[]; selectedId: string; pick: (id: string) => void; isInstall: (id: string) => boolean; removing: boolean; onRemove: (ids: string[]) => Promise<boolean> };
+import { HISTORY_PAGE } from '../model/session-history.constants.ts';
+import type { Props } from '../model/session-history.types';
 
 const removeTitle = (sessions: number, installs: number) => sessions && installs ? `Excluir ${sessions + installs} itens?`
   : installs ? (installs > 1 ? `Excluir ${installs} instalações?` : 'Excluir esta instalação?') : sessions > 1 ? `Excluir ${sessions} sessões?` : 'Excluir esta sessão?';

@@ -3,10 +3,10 @@ import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
 import { ConfirmDialog } from '../../../shared/components/confirm';
 import { Disclosure } from '../../../shared/components/disclosure';
 import { SpaceRow } from './SpaceRow';
-import { ITEMS, blockedText, sized, sum } from '../model/usage';
+import { blockedText, sized, sum } from '../model/usage';
+import { ITEMS } from '../model/usage.constants.ts';
 import { useFreeSpace } from '../hooks/use-free-space';
-
-const STAYS = 'Ficam: sessões em andamento, cópias com alterações suas, o app, as configurações e as senhas salvas.';
+import { STAYS } from '../model/free-space.constants.ts';
 
 /** What the Runner holds, item by item, and what to clear: each choice says what happens after it goes; nothing is removed before the person confirms. */
 export function FreeSpace({ needsAttention = false, active = true, onOpenSessions }: { needsAttention?: boolean; active?: boolean; onOpenSessions?: () => void }) {

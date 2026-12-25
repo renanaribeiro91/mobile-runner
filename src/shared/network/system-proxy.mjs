@@ -1,8 +1,6 @@
 // @ts-check
 import { exec } from '../process/execution/child.mjs';
-
-const PROXY_VARS = ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy'];
-const LOOPBACK = ['localhost', '127.0.0.1', '::1'];
+import { PROXY_VARS, LOOPBACK } from './system-proxy.constants.mjs';
 
 /** `scutil --proxy` → what Network settings (manual proxy or a PAC pushed by MDM) say. */
 export function parseScutilProxy(text) {

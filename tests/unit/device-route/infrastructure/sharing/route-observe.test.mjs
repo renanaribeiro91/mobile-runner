@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import { WebSocket, WebSocketServer } from 'ws';
 import { startShareProxy } from '../../../../../src/contexts/device-route/infrastructure/sharing/share-proxy.mjs';
 import { observeScript, routeObserveScript } from '../../../../../src/contexts/observation/infrastructure/capture/page/page-bootstrap.mjs';
-import { injectObserver, OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../../../../src/contexts/device-route/domain/observed-page.mjs';
+import { injectObserver } from '../../../../../src/contexts/device-route/domain/observed-page.mjs';
+import { OBSERVE_REPORT_PATH, OBSERVE_SCRIPT_PATH } from '../../../../../src/contexts/device-route/domain/observed-page.constants.mjs';
 import { observedLog } from '../../../../../src/contexts/observation/infrastructure/capture/collection/web-events.mjs';
 
 const page = '<!doctype html><html><head><title>app</title></head><body>oi</body></html>';

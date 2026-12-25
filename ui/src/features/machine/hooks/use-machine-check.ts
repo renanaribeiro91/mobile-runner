@@ -3,10 +3,7 @@ import { invoke } from '../../../shared/runner/runner';
 import { errorOf } from '../../../shared/runner/runner-error';
 import type { Prerequisite } from '../model/machine.types';
 import { isNetworkPending, owesReading } from '../model/machine-report';
-
-const PREREQUISITES_KEY = 'runner.prerequisites';
-const NETWORK_RECHECK_MIN_MS = 20000;
-const NETWORK_RECHECK_MAX_MS = 120000;
+import { PREREQUISITES_KEY, NETWORK_RECHECK_MIN_MS, NETWORK_RECHECK_MAX_MS } from '../model/use-machine-check.constants.ts';
 
 /** The last reading of the machine: the first screen shows it at once and the fresh check, run once the screen is idle, replaces it. */
 const lastPrerequisites = (): Prerequisite[] => {

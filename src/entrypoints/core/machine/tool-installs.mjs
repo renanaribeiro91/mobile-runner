@@ -11,10 +11,7 @@ import { openXcode } from '../../../contexts/toolchain/infrastructure/install/ap
 import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/node-install.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
-
-const INSTALL_WAIT_MS = 4 * 60 * 1000;
-const INSTALL_LIMIT_MS = 30 * 60 * 1000;
-const LIMITS_MS = { node: 10 * 60 * 1000, 'android-studio': 2 * 60 * 60 * 1000 };
+import { INSTALL_WAIT_MS, INSTALL_LIMIT_MS, LIMITS_MS } from './tool-installs.constants.mjs';
 
 /** The tools the Runner installs, one at a time. */
 export function createToolInstalls(core) {

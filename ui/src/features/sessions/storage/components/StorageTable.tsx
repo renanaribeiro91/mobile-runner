@@ -1,12 +1,10 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { iconSize } from '../../../../shared/components/icons';
 import { DataTree, holdsData } from '../../logs/components/ValueTree';
-import { PAGE } from '../model/storage-page';
-import type { Page } from '../model/storage.types';
+import { PAGE } from '../model/storage-page.constants.ts';
+import type { Props } from '../model/storage-table.types';
 
 const cell = (value: unknown) => value === null ? 'NULL' : typeof value === 'object' ? JSON.stringify(value) : String(value);
-
-type Props = { page: Page; offset: number; editable: boolean; onOffset: (offset: number) => void; onEdit: (key: string) => void; onRemove: (key: string) => void };
 
 export function StorageTable({ page, offset, editable, onOffset, onEdit, onRemove }: Props) {
   return <>

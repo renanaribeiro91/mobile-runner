@@ -1,7 +1,5 @@
 import { asSentence } from '../../../live-screen/model/as-sentence';
-import type { ScreenStatus } from '../../../live-screen/hooks/use-live-screen';
-
-type Props = { status: ScreenStatus; waiting: string; problem: string; onReconnect: () => void };
+import type { Props } from '../model/screen-overlay.types';
 
 /** What the device area says while there is no picture. */
 export function ScreenOverlay({ status, waiting, problem, onReconnect }: Props) {

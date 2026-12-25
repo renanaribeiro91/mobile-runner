@@ -1,9 +1,7 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
 import { stateLinks } from './linked-projects.mjs';
-
-const ENDING = ['STOPPING', 'STOPPED', 'FAILED', 'STOP_FAILED'];
-const ANSWERING = ['REMOTE_HTTP_READY', 'HTTP_READY'];
+import { ENDING, ANSWERING } from './web-launch.constants.mjs';
 
 /** Starts the app's server for the browser, on the linked projects that are still up. */
 export function createWebLaunch({ failOnExit, launchDevServer, persistExtra, phase, sessions, setState, startSourceSync, stop }) {

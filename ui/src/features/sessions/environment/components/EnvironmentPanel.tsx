@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, type Control, type Row } from '../../../../../../src/contexts/devices/domain/control/environment-panel.mjs';
+import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, type Control, type Row } from '../../../../../../src/contexts/devices/domain/control/environment-panel.constants.mjs';
 import { ConfirmDialog } from '../../../../shared/components/confirm';
 import { iconSize } from '../../../../shared/components/icons';
 import { ViewportBar } from '../../viewport/components/ViewportBar';
 import { EnvironmentRow } from './EnvironmentRow';
-import { lastApplied, type Platform } from '../model/environment-memory';
+import { lastApplied } from '../model/environment-memory';
+import type { Platform } from '../model/environment-memory.types';
 import { PermissionField } from './PermissionField';
 import { PlaceForm } from './PlaceForm';
 import { useEnvironment } from '../hooks/use-environment';

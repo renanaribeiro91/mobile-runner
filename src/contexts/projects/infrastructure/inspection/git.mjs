@@ -4,9 +4,7 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
-
-const shaPattern = /^[a-f0-9]{40,64}$/;
-const forbiddenSegment = /^(?:\.git|node_modules|dist|\.angular|\.next|vendor)$/;
+import { shaPattern, forbiddenSegment, BLOB_CACHE_LIMIT } from './git.constants.mjs';
 
 function validPath(name) {
   return name && !name.includes('\\') && !name.startsWith('/') &&
@@ -41,7 +39,6 @@ export async function gitTree(checkout, sha) {
 }
 
 const blobCache = new Map();
-const BLOB_CACHE_LIMIT = 256;
 
 /** Reads only an inventoried regular blob and caps inspection input size. Blobs are content-addressed, so a read is reused. */
 export async function gitText(checkout, sha, tree, relativePath, { maxBytes = 512 * 1024 } = {}) {

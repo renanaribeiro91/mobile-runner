@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { AppWindow, Monitor, Moon, Sun } from 'lucide-react';
 import { version as appVersion } from '../../../package.json';
 import { pages, type PageId } from './pages.constants';
-import { read as readTheme, save as saveTheme, type Theme } from './theme';
+import { read as readTheme, save as saveTheme } from './theme';
+import type { Theme } from './theme.types';
 
 const themes = [['dark', 'Tema escuro', Moon], ['light', 'Tema claro', Sun], ['auto', 'Tema automático (segue o sistema)', Monitor]] as const;
 

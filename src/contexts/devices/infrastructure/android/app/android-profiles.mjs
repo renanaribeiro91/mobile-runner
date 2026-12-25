@@ -1,11 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-
-// UserInfo flags (android.content.pm.UserInfo): the hex value `pm list users` prints.
-const FLAG_PRIMARY = 0x1;
-const FLAG_MANAGED_PROFILE = 0x20;
-const FLAG_DISABLED = 0x40;
-const FLAG_QUIET_MODE = 0x80;
+import { FLAG_PRIMARY, FLAG_MANAGED_PROFILE, FLAG_DISABLED, FLAG_QUIET_MODE } from './android-profiles.constants.mjs';
 
 /** `pm list users` → one entry per user: `UserInfo{10:Trabalho:1030} running`. */
 export function parseAndroidUsers(output) {
@@ -15,8 +10,6 @@ export function parseAndroidUsers(output) {
       paused: Boolean(flags & (FLAG_QUIET_MODE | FLAG_DISABLED)), running: /\brunning\b/.test(state) };
   });
 }
-
-export const ANDROID_USER_CHOICE = /^(work|personal|\d{1,5})$/;
 
 const labels = { work: 'Perfil de trabalho', personal: 'Perfil pessoal' };
 export const androidProfileLabel = (kind, id) => labels[kind] ?? `Usuário ${id}`;

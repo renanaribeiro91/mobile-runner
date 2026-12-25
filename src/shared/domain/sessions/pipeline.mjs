@@ -1,6 +1,5 @@
 import { RunnerError } from '../errors/errors.mjs';
-
-const VARIABLE = /\$\{(\w+)\}/g;
+import { VARIABLE, PORT_VARIABLES } from './pipeline.constants.mjs';
 
 /** Replaces each ${NAME} the Runner knows; a name it does not know stays as written. */
 export const expandArguments = (argv, variables = {}) =>
@@ -16,8 +15,6 @@ export function expandForSpawn(argv, variables) {
 
 /** The ${NAME} variables the arguments use, without repeats. */
 export const contractVariableNames = argv => [...new Set(argv.flatMap(arg => [...arg.matchAll(VARIABLE)].map(match => match[1])))];
-
-const PORT_VARIABLES = ['PORT', 'MR_PORT', 'MR_PUBLIC_URL'];
 
 /** A start command that takes no port from the Runner listens on the port the project declares, so that port is never swapped. */
 export const hasFixedPort = command => Array.isArray(command) && !contractVariableNames(command).some(name => PORT_VARIABLES.includes(name));

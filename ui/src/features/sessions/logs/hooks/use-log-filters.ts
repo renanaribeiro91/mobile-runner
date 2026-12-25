@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { shortChannelLabels } from '../model/log-labels.constants';
-import { channels, chipCounts, levelOf, levels, passesFilter, type Facet, type LogEvent } from '../model/log-model';
+import { channels, chipCounts, levelOf, levels, passesFilter } from '../model/log-model';
+import type { Facet, LogEvent } from '../model/log-model.types';
 
 const NONE: ReadonlySet<string> = new Set();
 const toggled = (set: ReadonlySet<string>, value: string) => { const next = new Set(set); if (!next.delete(value)) next.add(value); return next; };

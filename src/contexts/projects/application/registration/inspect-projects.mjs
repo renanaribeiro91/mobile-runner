@@ -11,14 +11,10 @@ import { inspectCodemagic } from '../../infrastructure/inspection/codemagic.mjs'
 import { gitTree } from '../../infrastructure/inspection/git.mjs';
 import { createRevision, parseJson, readNative, readNodeVersion, readPackage } from '../../infrastructure/inspection/package-facts.mjs';
 import { inspectPackageLayout } from '../../infrastructure/inspection/package-layout.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract } from '../contract/project-contract.mjs';
+import { parseProjectContract } from '../contract/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
+import { MAX_PACKAGES, MAX_CONFIGURATIONS, CONTRACT_BYTES, ATTRIBUTES_BYTES, PROJECT_NAME, CONFIGURATION_NAME } from './inspect-projects.constants.mjs';
 
-const MAX_PACKAGES = 32;
-const MAX_CONFIGURATIONS = 20;
-const CONTRACT_BYTES = 256 * 1024;
-const ATTRIBUTES_BYTES = 64 * 1024;
-const PROJECT_NAME = /^[A-Za-z0-9_.@/-]{1,120}$/;
-const CONFIGURATION_NAME = /^[A-Za-z0-9_.-]{1,60}$/;
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const verified = (found, otherwise = 'UNVERIFIED') => found ? 'STRUCTURE_VERIFIED' : otherwise;
 

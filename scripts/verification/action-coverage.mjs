@@ -5,11 +5,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TEST_DIRS, SHARED, FILE_LIKE } from './action-coverage.constants.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TEST_DIRS = ['tests/unit', 'tests/ui', 'tests/integration', 'tests/contracts'];
-const SHARED = new Set(['device.operate', 'device.act', 'device.observe', 'device.view']);
-const FILE_LIKE = /\.(?:tsx?|mjs|cjs|json|md)$/;
 
 /** @param {string} text @returns {{ id: string, screen: string, label: string, fires: string, platforms: string, at: string, effect: string }[]} */
 export function parseCatalog(text) {

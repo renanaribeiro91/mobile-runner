@@ -5,15 +5,12 @@ import path from 'node:path';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
-import { EXACT_VERSION } from '../../domain/node-version.mjs';
+import { EXACT_VERSION } from '../../domain/node-version.constants.mjs';
 import { GUI_PATH_DIRS } from '../environment/toolchains.mjs';
 import { nodeFiles } from './node-files.mjs';
+import { PROBE_LIMIT_MS, SYSTEM_PROBE_LIMIT_MS } from './installed-nodes.constants.mjs';
 
 const isWindows = process.platform === 'win32';
-// A runtime just copied is scanned on its first run (2.4 s measured with Gatekeeper, 0.02 s after): the limit is
-// only a guard against a hung binary, never the wait, so a slow scan cannot fall through to the host Node.
-const PROBE_LIMIT_MS = 30000;
-const SYSTEM_PROBE_LIMIT_MS = 5000;
 
 const versionOf = async (nodePath, env, timeout) => (await exec(nodePath, ['--version'], { timeout, env: { ...windowsChildEnv(), PATH: env.PATH ?? '' } })).stdout.trim();
 

@@ -1,8 +1,11 @@
-import { targetFor, type InstallTarget } from '../../requirements/components/install-tool';
-import { checkTitles, planCodes, type PrerequisiteLink } from '../../requirements/components/prerequisites';
+import { targetFor } from '../../requirements/components/install-tool';
+import type { InstallTarget } from '../../requirements/model/install-tool.types';
+import { checkTitles, planCodes } from '../../requirements/components/prerequisites';
+import type { PrerequisiteLink } from '../../requirements/model/prerequisites.types';
 import type { Preflight } from './session-choice.types';
+import { codePattern } from './plan-report.constants.ts';
+import type { Check } from './plan-report.types';
 
-const codePattern = /^[A-Z][A-Z0-9_]{2,100}$/;
 const statusLabels: Record<string, string> = { OK: 'Pronto', READY: 'Pronto', WARN: 'Atenção', BLOCKED: 'Falta', MISSING: 'Falta', ERROR: 'Falta', PENDING: '' };
 
 export function parseReport(value: unknown): Preflight | null {
@@ -25,8 +28,6 @@ export function installTarget(item: unknown, catalog: Map<string, PrerequisiteLi
 
 /** What Ajustes fixes: tools, the Node version and a refused registry; a registry that does not answer is the network's matter. */
 export const opensSettings = (code: string) => /^(TOOLCHAIN_|NODE_|REGISTRY_AUTH_MISSING)/.test(code);
-
-export type Check = { item: unknown; index: number; code: string; title: string; status: string; state: string; explanation: string; what: string; quiet: boolean };
 
 export function checkOf(item: unknown, index: number): Check {
   const fields = item && typeof item === 'object' ? item as { code?: unknown; id?: unknown; status?: unknown; message?: unknown; what?: unknown; quiet?: unknown } : null;

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
-import { problemOf, type TabProblem } from '../../workspace/components/TabNotice';
+import { problemOf } from '../../workspace/components/TabNotice';
+import type { TabProblem } from '../../workspace/model/tab-notice.types';
 import { useBackoffPoll } from '../../shared/hooks/use-backoff-poll';
 import type { Entry, Snapshot } from '../model/store.types';
-
-const KEPT_ACTIONS = 200;
+import { KEPT_ACTIONS } from '../model/use-store.constants.ts';
 
 /** The app's actions as they happen, and the state after the one chosen. */
 export function useStore(sessionId: string, live: boolean) {

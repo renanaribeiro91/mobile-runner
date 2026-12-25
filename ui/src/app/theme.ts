@@ -1,5 +1,6 @@
-export type Theme = 'dark' | 'light' | 'auto';
-const KEY = 'runner.theme';
+import { KEY } from './theme.constants.ts';
+import type { Theme } from './theme.types';
+
 export const read = (): Theme => {
   try { const value = localStorage.getItem(KEY); return value === 'light' || value === 'auto' ? value : 'dark'; } catch { return 'dark'; }
 };

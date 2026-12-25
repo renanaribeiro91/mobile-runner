@@ -3,12 +3,13 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
-import { EXACT_VERSION, matchesPartial, newestFirst, parseEngine, parseVersion, satisfiesRange, selectNodeVersion } from '../../domain/node-version.mjs';
+import { matchesPartial, newestFirst, parseEngine, parseVersion, satisfiesRange, selectNodeVersion } from '../../domain/node-version.mjs';
+import { EXACT_VERSION } from '../../domain/node-version.constants.mjs';
 import { caFile } from '../environment/corporate-ca.mjs';
 import { installedNodes } from './installed-nodes.mjs';
 import { cachedIndex } from './node-index.mjs';
+import { VERSION_FILES } from './resolve-node.constants.mjs';
 
-const VERSION_FILES = { 'node-version': '.node-version', engine: null, fixed: null };
 const readOptional = file => readFile(file, 'utf8').catch(error => { if (error.code !== 'ENOENT') throw error; });
 const missing = version => new RunnerError('NODE_RUNTIME_MISSING', { version });
 

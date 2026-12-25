@@ -1,8 +1,10 @@
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { deviceId, run } from '../connection/device-command.mjs';
+import { run } from '../connection/device-command.mjs';
+import { deviceId } from '../connection/device-command.constants.mjs';
 import { adbPhones, onDevice } from '../android/adb/adb-address.mjs';
+import { LONGEST } from './screen-stream.constants.mjs';
 
 /** Physical screen size in pixels; an override (`wm size 720x1600`) wins because it is what input uses. */
 export function parseWmSize(output) {
@@ -12,8 +14,6 @@ export function parseWmSize(output) {
   return { width: size.width, height: size.height };
 }
 
-/** The longest side to ask the phone's encoder for, best first: many phones refuse the full height of their own screen. */
-const LONGEST = [Infinity, 1920, 1280];
 /** @type {Map<string, number>} The step a phone accepted, so its next picture does not try the refused ones again. */
 const accepted = new Map();
 /** Encoders reject odd sizes; above 1080 px wide the stream costs more than the panel shows. */

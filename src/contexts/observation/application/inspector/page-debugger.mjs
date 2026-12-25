@@ -1,18 +1,11 @@
 // @ts-check
-import { NO_DEBUGGER } from '../../domain/inspector/inspector-text.mjs';
+import { NO_DEBUGGER } from '../../domain/inspector/inspector-text.constants.mjs';
 import { evaluate, failed, invalid, unavailable, whyOf } from './page-reading.mjs';
+import { SCRIPTS_ARRIVE_MS, PAUSE_MS, STEP_MS, RESUME_MS, MAX_SOURCE, STEPS } from './page-debugger.constants.mjs';
 
 /** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
 /** What the agent's debugger knows of a page: the scripts it parsed and whether it is paused. @typedef {{ link: PageLink, scripts: Map<string, { scriptId: string, url: string, lines: number }>, paused: boolean, stop: () => void }} DebuggedPage */
 /** @typedef {{ sessionId: string, action: string, url?: string, scriptId?: string, line?: number, condition?: string, breakpointId?: string, expression?: string }} SourcesRequest */
-
-/** The page announces the scripts it already has right after the debugger is enabled. */
-const SCRIPTS_ARRIVE_MS = 300;
-const PAUSE_MS = 3000;
-const STEP_MS = 2000;
-const RESUME_MS = 500;
-const MAX_SOURCE = 200_000;
-const STEPS = Object.freeze({ resume: 'Debugger.resume', step_over: 'Debugger.stepOver', step_into: 'Debugger.stepInto', step_out: 'Debugger.stepOut' });
 
 const command = async (/** @type {PageLink} */ link, /** @type {string} */ method, /** @type {object} */ params = {}) => {
   try { return await link.command(method, params); } catch (error) { throw failed(whyOf(error, 'O depurador não respondeu.')); }

@@ -5,9 +5,9 @@ import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
+import { LOCK, RUNNER_AVD } from './avd.constants.mjs';
 
 const run = async (file, args, timeout = 30000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
-const LOCK = 'hardware-qemu.ini.lock';
 const defaultAvdHome = () => process.env.ANDROID_AVD_HOME ?? path.join(process.env.ANDROID_USER_HOME ?? path.join(homedir(), '.android'), 'avd');
 
 /** One value of an Android `.ini` file: `key=value` as Android Studio writes it, or `key = value` as other tools do. @param {string} text @param {string} key */
@@ -64,7 +64,6 @@ export async function clearStaleAvdLock(name, { avdHome = defaultAvdHome(), isEm
   return true;
 }
 
-const RUNNER_AVD = /^mobile-runner-\d+$/;
 /** The virtual devices the Runner created, never the person's own: each one's folder and pointer file, and whether an emulator holds it now. */
 export async function runnerAvds({ avdHome = defaultAvdHome(), isEmulator = emulatorProcess, platform = process.platform } = {}) {
   const names = (await readdir(avdHome).catch(() => [])).filter(name => name.endsWith('.ini')).map(name => name.slice(0, -4)).filter(name => RUNNER_AVD.test(name));

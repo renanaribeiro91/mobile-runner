@@ -5,6 +5,7 @@ import os from 'node:os';
 import { iphoneReachable } from '../../src/contexts/devices/infrastructure/ios/device/devicectl.mjs';
 import { androidTool } from '../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { devicePaths } from '../../src/shared/domain/devices/device-paths.mjs';
+import { XIAOMI, XIAOMI_STEP, ANDROID_IDENTITY_COMMAND, IDENTITY_TIMEOUT_MS, IPHONE_DEVELOPER_MODE, MIRRORING_APP, SCREEN_RECORDING_SETTINGS, IPHONE_UI_AUTOMATION, DEVICECTL, DETAILS_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from './agent-access.constants.mjs';
 
 /** Links the access items offer; the window opens only addresses it knows. */
 export const accessUrls = Object.freeze({ usbRules: 'https://developer.android.com/studio/run/device' });
@@ -27,14 +28,7 @@ async function systemName(/** @type {NodeJS.Platform} */ platform, exec = run) {
   return /^PRETTY_NAME="?([^"\n]+)"?/m.exec(release)?.[1] ?? 'Linux';
 }
 
-// Labels as the phones show them in Portuguese (iOS 26 Settings strings; Android's stock Settings).
-const XIAOMI = /xiaomi|redmi|poco/i;
-const XIAOMI_STEP = 'Em Xiaomi, Redmi e POCO, ligue também Depuração USB (Configurações de segurança).';
 const hhmm = (/** @type {number} */ at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-/** One device shell line per property, each named, so the answer does not depend on which line came first: the maker as `m=` and the model as `n=`. */
-export const ANDROID_IDENTITY_COMMAND = 'echo m=$(getprop ro.product.manufacturer); echo n=$(getprop ro.product.model)';
-const IDENTITY_TIMEOUT_MS = 10_000;
 
 /** The phone's maker and model from what `ANDROID_IDENTITY_COMMAND` printed; the phone is then named by its model. @param {string | null} output */
 export function androidIdentity(output) {
@@ -43,11 +37,6 @@ export function androidIdentity(output) {
   const identity = { manufacturer: named('m'), model: named('n') };
   return identity.manufacturer || identity.model ? identity : null;
 }
-
-const IPHONE_DEVELOPER_MODE = [`Em ${devicePaths.iphoneDeveloperMode}, ligue e reinicie o iPhone; depois de reiniciar, toque em Ativar.`, 'Se a opção não aparecer, conecte o iPhone por cabo a este Mac uma vez e abra Ajustes de novo.'];
-const MIRRORING_APP = '/System/Applications/iPhone Mirroring.app';
-const SCREEN_RECORDING_SETTINGS = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture';
-const IPHONE_UI_AUTOMATION = [`Em ${devicePaths.iphoneUiAutomation}, deixe ligado.`, 'O menu Desenvolvedor só aparece com o Modo Desenvolvedor ligado.'];
 
 /**
  * One group per connected Android phone, named by its model, with what it needs allowed, always the USB debugging item: `device` is reachable and allowed (state ok), `unauthorized` waits for Permitir on the phone,
@@ -77,12 +66,8 @@ export function readIphones(json) {
   } catch { return null; }
 }
 
-const DEVICECTL = '/usr/bin/xcrun';
 const listArgs = ['devicectl', 'list', 'devices', '--quiet', '--json-output', '/dev/stdout'];
 const detailsArgs = (/** @type {string} */ id) => ['devicectl', 'device', 'info', 'details', '--device', id, '--quiet', '--json-output', '/dev/stdout'];
-const DETAILS_TIMEOUT_MS = 10_000;
-const RETRY_BASE_MS = 30_000;
-const RETRY_MAX_MS = 5 * 60_000;
 
 /**
  * Reads the paired iPhones, and at once: the list never waits for Developer Mode. A reachable phone whose mode the listing does not state (CoreDevice opens the connection only on demand)

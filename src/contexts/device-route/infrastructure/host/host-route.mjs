@@ -3,8 +3,8 @@ import http from 'node:http';
 import https from 'node:https';
 import tls from 'node:tls';
 import { resolveHost } from '../dns/resolving-proxy.mjs';
+import { HOP } from './host-route.constants.mjs';
 
-const HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'host']);
 let roots;
 // Corporate TLS inspection roots live in the OS store, not in Node's bundle.
 const trustedRoots = () => roots ??= [...tls.rootCertificates, ...(typeof tls.getCACertificates === 'function' ? tls.getCACertificates('system') : [])];

@@ -4,9 +4,9 @@ import { messageFor } from '../../../shared/runner/runner-error';
 import type { UpdateStatus, UpdateStep } from '../model/update.types';
 import { useSessionRunning } from '../hooks/use-session-running';
 import '../styles/updates.css';
+import { SHOWN_CHANGES } from '../model/update-banner.constants.ts';
+import type { Props } from '../model/update-banner.types';
 
-type Props = { status: UpdateStatus; onPrepare: () => void; onApply: () => void; onDismiss: () => void };
-const SHOWN_CHANGES = 8;
 const stepLabel: Record<UpdateStep, string> = {
   download: 'Baixando a nova versão…',
   dependencies: 'Preparando os arquivos necessários…',

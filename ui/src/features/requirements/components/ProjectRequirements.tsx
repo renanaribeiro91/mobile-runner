@@ -4,26 +4,24 @@ import { hostIsMac, hostPlatforms, platformLabels } from '../../../shared/model/
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { messageFor, explain } from '../../../shared/runner/runner-error';
-import { firstRunnable, orderedStages, stageLabel, type Cells } from '../../../shared/model/stages';
+import { firstRunnable, orderedStages, stageLabel } from '../../../shared/model/stages';
+import type { Cells } from '../../../shared/model/stages.types';
 import { CheckRow } from '../../../shared/components/check-row';
 import { Hint } from '../../../shared/components/hint';
 import { lastChoice } from '../../../shared/model/last-choice';
-import { InstallTool, targetFor, type InstallTarget, type Installer } from './install-tool';
-import { catalogCodeOf, checkTitles, useCatalog, type PrerequisiteLink, type RequirementsFocus } from './prerequisites';
-
-type Repository = { id: string; manifest: { stages: Record<string, unknown>; platforms: Record<string, object | null>; variants: string[] } };
-type Row = { key: string; title: string; what?: string; quiet?: boolean; settings?: boolean; status: 'ok' | 'warn' | 'missing'; detail: string; code?: string | null; action?: React.ReactNode; target?: InstallTarget | null };
-type PlanItem = { id: string; status: string; message?: string; code?: string; version?: string; waiting?: boolean; what?: string; quiet?: boolean; action?: { kind?: string; installId?: string; version?: string } };
+import { InstallTool, targetFor } from './install-tool';
+import type { Installer } from '../model/install-tool.types';
+import { catalogCodeOf, checkTitles, useCatalog } from './prerequisites';
+import type { PrerequisiteLink, RequirementsFocus } from '../model/prerequisites.types';
+import { internalCode } from '../model/project-requirements.constants.ts';
+import type { Repository, Row, PlanItem, Target, ConfigureTarget } from '../model/project-requirements.types';
 
 // Machine-wide checks (tools, package server, disk) live once, in Ajustes; this page only points there.
 const machineChecks = new Set(['registry', 'disk', 'toolchain']);
-const internalCode = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/;
 const call = <T,>(channel: string, payload: object = {}) => invoke(channel, payload) as Promise<T>;
 const statusOf = (value: string): Row['status'] => value === 'ok' ? 'ok' : value === 'warn' || value === 'pending' ? 'warn' : 'missing';
 const stateLabels = { ok: 'Pronto', warn: 'Atenção', missing: 'Falta' } as const;
 
-export type Target = 'config' | 'values';
-export type ConfigureTarget = { tab: Target; stage?: string; key?: string };
 const targetLabels: Record<Target, string> = { config: 'Abrir configuração', values: 'Configurar variáveis' };
 
 export function ProjectRequirements({ focus, installer, onConfigure, onOpenSettings, onHowTo, repository, availability, selection }: {

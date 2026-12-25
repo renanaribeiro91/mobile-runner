@@ -1,16 +1,11 @@
 import { AppWindow } from 'lucide-react';
 import { platformIcons } from '../../../shared/components/icons';
 import { hostIsMac, platformLabels, platformsForHost } from '../../../shared/model/platform-labels';
-import type { RequirementsFocus } from '../../requirements/components/prerequisites';
 import { Skeleton } from '../../../shared/components/skeleton';
 import { MissingPlatforms } from './MissingPlatforms';
 import { Segmented } from './Segmented';
-import type { Repository } from '../model/session-choice.types';
-import type { ProjectOptions } from '../hooks/use-project-options';
-import type { SessionChoice } from '../hooks/use-session-choice';
-
-const GUIDE = 'arquivo-do-projeto.md';
-type Props = { projects: { repositories: Repository[]; failure: string; loading: boolean }; choice: SessionChoice; version: ProjectOptions; onRequirements?: (focus: RequirementsFocus) => void; onOpenGuide?: (file: string) => void };
+import { GUIDE } from '../model/project-choice.constants.ts';
+import type { Props } from '../model/project-choice.types';
 
 /** Which project and on which platform, with the way out when the version chosen configures none. */
 export function ProjectChoice({ projects: { repositories, failure, loading }, choice: { selection, changeField, changeProject }, version, onRequirements, onOpenGuide }: Props) {

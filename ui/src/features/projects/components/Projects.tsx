@@ -3,14 +3,12 @@ import { invoke } from '../../../shared/runner/runner';
 import { explain } from '../../../shared/runner/runner-error';
 import { useFlash } from '../../../shared/components/busy';
 import { ConfirmDialog } from '../../../shared/components/confirm';
-import type { Installer } from '../../requirements/components/install-tool';
-import type { RequirementsFocus } from '../../requirements/components/prerequisites';
+import type { RequirementsFocus } from '../../requirements/model/prerequisites.types';
 import { ProjectDetail } from './ProjectDetail';
 import { ProjectList } from './ProjectList';
 import { useRepositories } from '../hooks/use-repositories';
 import '../styles/projects.css';
-
-type Props = { focus: RequirementsFocus | null; installer: Installer; onNewSession: (id: string) => void; onOpenSettings: () => void; onOpenGuide: (file: string) => void };
+import type { Props } from '../model/projects.types';
 
 export function Projects({ focus, installer, onNewSession, onOpenSettings, onOpenGuide }: Props) {
   const [id, setId] = useState('');

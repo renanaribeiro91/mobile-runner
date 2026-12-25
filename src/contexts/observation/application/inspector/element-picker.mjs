@@ -1,10 +1,7 @@
 // @ts-check
 import { evaluate, unavailable } from './page-reading.mjs';
+import { PICK_HIGHLIGHT, PICK_GROUP } from './element-picker.constants.mjs';
 
-/** How the element under the pointer is outlined on the page while picking. */
-const PICK_HIGHLIGHT = { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, paddingColor: { r: 147, g: 196, b: 125, a: 0.55 }, borderColor: { r: 255, g: 229, b: 153, a: 0.66 }, marginColor: { r: 246, g: 178, b: 107, a: 0.66 }, showInfo: true };
-
-const PICK_GROUP = 'runner-pick';
 /**
  * The injected agent of the iPhone (chobitsu) has no `DOM.getNodeForLocation` and its overlay takes an object, not a backend id: the page itself says which element is under the point
  * (`elementFromPoint`, in the points the screen already speaks) and the overlay outlines that object, released at once so moving the pointer keeps nothing in the page; picking runs the agent's own inspect mode at the point.

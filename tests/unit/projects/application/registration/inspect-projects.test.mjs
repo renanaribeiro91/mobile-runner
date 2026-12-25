@@ -14,7 +14,7 @@ import { listRepositories, removeRepository } from '../../../../../src/contexts/
 import { loadRepositoryManifest } from '../../../../../src/contexts/projects/infrastructure/config-contracts.mjs';
 import { planSession } from '../../../../../src/contexts/sessions/application/plan-session.mjs';
 import { createSessionCoordinator } from '../../../../../src/contexts/sessions/application/start-session.mjs';
-import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry.mjs';
+import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry.constants.mjs';
 
 const diskStat = async () => ({ bavail: 20 * 1024 ** 3, bsize: 1 });
 

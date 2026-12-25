@@ -1,7 +1,7 @@
 import { errorMessages } from '../../shared/domain/errors/error-messages.mjs';
 import { RunnerError } from '../../shared/domain/errors/errors.mjs';
+import { MARKS } from './report.constants.mjs';
 
-const MARKS = { ok: '✓', warn: '!', pending: '…' };
 /** Checklist text for the commands people read; every other result stays JSON. */
 export function humanReport(command, result) {
   const items = command === 'doctor' ? result?.prerequisites : command === 'session.plan' ? result?.items : null;

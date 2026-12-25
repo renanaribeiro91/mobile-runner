@@ -9,20 +9,7 @@ import { angularCliPath } from '../../../toolchain/infrastructure/web/angular-cl
 import { resolveCommand } from '../../../toolchain/infrastructure/environment/project-command.mjs';
 import { GUI_PATH_DIRS } from '../../../toolchain/infrastructure/environment/toolchains.mjs';
 import { argumentVariables, serverVariables } from '../../domain/server-variables.mjs';
-
-const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const ANGULAR_NAME = /^[A-Za-z0-9_.@/-]{1,120}$/;
-const TARGET_NAME = /^[A-Za-z0-9_-]{1,60}$/;
-const CONFIGURATION_NAME = /^[A-Za-z0-9_.-]{1,60}$/;
-const STAGE_NAME = /^[a-z][a-z0-9._-]{0,79}$/;
-const READY_PATH = /^\/[\w.~%/-]*$/;
-const REMOTE_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const REMOTE_ENTRIES = ['remoteEntry.js', 'remoteEntry.mjs'];
-const PACKAGE_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$/;
-// No dot-segments, so the announced address is the one the server normalizes it to.
-const OUTPUT_PATH = /^\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))(?!.*%2[eE])[A-Za-z0-9_.~%/-]{0,255}$/;
-/** What the Runner sets for the server's process; the project's variables never replace it. */
-const PROTECTED_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'XDG_CACHE_HOME', 'MR_MFE_GUARDIAN', 'ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'NODE_TLS_REJECT_UNAUTHORIZED']);
+import { VARIABLE_NAME, ANGULAR_NAME, TARGET_NAME, CONFIGURATION_NAME, STAGE_NAME, READY_PATH, REMOTE_NAME, REMOTE_ENTRIES, PACKAGE_VERSION, OUTPUT_PATH, PROTECTED_ENV } from './server-request.constants.mjs';
 
 /** A command the project declared: readiness is then plain HTTP. */
 function checkCommand({ manifest, stage, readyPath, outputPath }) {

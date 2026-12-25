@@ -4,11 +4,9 @@ import { RunnerError, requireCondition } from '../../../../shared/domain/errors/
 import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { validPattern, workspaceMatch, workspacePatterns } from '../../domain/workspace-patterns.mjs';
 import { gitText, gitTree } from './git.mjs';
+import { MAX_PACKAGES, LOCKFILES, PACKAGE_MANAGER } from './package-layout.constants.mjs';
 
 const { posix } = path;
-const MAX_PACKAGES = 32;
-const LOCKFILES = { 'package-lock.json': 'npm', 'npm-shrinkwrap.json': 'npm', 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun' };
-const PACKAGE_MANAGER = /^(npm|pnpm|yarn|bun)@\d+(?:\.\d+){0,2}(?:[-+][A-Za-z0-9.-]+)?$/;
 const at = (root, filename) => root === '.' ? filename : `${root}/${filename}`;
 const managerOfLock = name => LOCKFILES[posix.basename(name)];
 const declaredManager = value => typeof value === 'string' && PACKAGE_MANAGER.test(value) ? value.split('@')[0] : null;

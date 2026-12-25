@@ -3,10 +3,9 @@ import path from 'node:path';
 import { readHead } from './git-sources.mjs';
 import { gitFolders } from './project-watch.mjs';
 import { GIT_LOCK_STALE_MS, GIT_POLL_MS, GIT_SETTLE_MS } from './branch-guard.constants.mjs';
+import { HEAD_ELSEWHERE } from './branch-guard.constants.mjs';
 
 const touchedAt = file => stat(file).then(info => info.mtimeMs, () => 0);
-/** With the reftable format the HEAD file never changes, so only Git itself can tell the branch. */
-const HEAD_ELSEWHERE = /refs\/heads\/\.invalid/;
 
 /**
  * Whether the folder is still on the branch the session began with, cheap enough to ask at every file. A commit on the same branch is the same

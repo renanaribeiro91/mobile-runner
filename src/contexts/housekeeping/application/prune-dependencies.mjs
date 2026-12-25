@@ -1,7 +1,7 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { lstat, readdir, readlink, removeTree, rename, stat } from '../../../shared/files/raw-fs.mjs';

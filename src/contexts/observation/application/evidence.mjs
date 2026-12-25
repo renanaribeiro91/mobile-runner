@@ -8,8 +8,8 @@ import { createEvidenceFolder } from './evidence-folder.mjs';
 import { isPhysicalIos } from '../../devices/infrastructure/ios/device/devicectl.mjs';
 import { privateDirectory } from '../../../shared/files/owned-paths.mjs';
 import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { MIN_FREE_BYTES } from './evidence.constants.mjs';
 
-const MIN_FREE_BYTES = 5 * 1024 ** 3;
 const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g, '-');
 
 /**

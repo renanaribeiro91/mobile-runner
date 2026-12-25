@@ -1,14 +1,5 @@
 import { isBracketWarning } from '../../../../shared/text/build-diagnostics.mjs';
-
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
-const QUIET_TASK = /^> Task \S+\s+(?:UP-TO-DATE|NO-SOURCE|FROM-CACHE|SKIPPED)$/;
-const TASK = /^> Task (\S+)$/;
-const WARNING = /^(?:w: |warning: |⚠️|.*:\d+(?::\d+)?: warning: )/;
-const ERROR = /^(?:e: |error: |❌|FAILURE: |.*:\d+(?::\d+)?: error: )/;
-const DOWNLOAD = /^Download https?:/;
-const GRADLE_RESULT = /^BUILD (SUCCESSFUL|FAILED) in (.+)$/;
-const XCODE_RESULT = /^\*\* BUILD (SUCCEEDED|FAILED) \*\*$/;
-const MAX_DISTINCT_WARNINGS = 15;
+import { ANSI, QUIET_TASK, TASK, WARNING, ERROR, DOWNLOAD, GRADLE_RESULT, XCODE_RESULT, MAX_DISTINCT_WARNINGS } from './build-log.constants.mjs';
 
 /** "72s" -> "1m 12s": the same wording for every tool. */
 export function spokenDuration(ms) {

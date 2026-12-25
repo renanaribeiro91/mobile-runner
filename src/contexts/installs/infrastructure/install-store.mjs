@@ -3,9 +3,7 @@ import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
-
-const FILE = 'installs.json';
-const KEEP = 50;
+import { FILE, KEEP } from './install-store.constants.mjs';
 
 /**
  * The installs the Runner made or is making. Memory is the truth and every change is written whole, one write at a time, so installs running side by side never lose each other's entries.

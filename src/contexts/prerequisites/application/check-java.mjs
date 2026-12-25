@@ -3,7 +3,8 @@ import { access } from 'node:fs/promises';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { installableMajor, installedJdk, javaHomeMajor, servingJdk } from '../../toolchain/infrastructure/java/jdk.mjs';
 import { forgetToolProbes, javaProbe } from '../../toolchain/infrastructure/environment/tool-probes.mjs';
-import { JDK_MAJORS, javaBinary } from '../../toolchain/infrastructure/environment/toolchains.mjs';
+import { javaBinary } from '../../toolchain/infrastructure/environment/toolchains.mjs';
+import { JDK_MAJORS } from '../../toolchain/infrastructure/environment/toolchains.constants.mjs';
 import { macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** One criterion on every platform: the JDK the build would use (JAVA_HOME, else an installed or Runner-installed one, else `java` on PATH), checked by running it. */

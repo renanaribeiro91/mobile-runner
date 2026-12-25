@@ -1,5 +1,4 @@
-/** One decodable H.264 access unit in Annex B form (start codes kept), as WebCodecs expects without a description. */
-export type AccessUnit = { key: boolean; data: Uint8Array };
+import type { AccessUnit } from './annexb.types';
 
 const startCodeAt = (bytes: Uint8Array, i: number) => bytes[i] === 0 && bytes[i + 1] === 0 && (bytes[i + 2] === 1 || (bytes[i + 2] === 0 && bytes[i + 3] === 1));
 

@@ -1,10 +1,5 @@
 import { mapAddressOf, originalPosition, parseSourceMap } from '../../../domain/inspector/source-map.mjs';
-
-const TIMEOUT_MS = 2000;
-const BUDGET_MS = 1000;
-const MAX_BYTES = 50 * 1024 * 1024;
-const MISS_MS = 30_000;
-const MAX_SCRIPTS = 32;
+import { TIMEOUT_MS, BUDGET_MS, MAX_BYTES, MISS_MS, MAX_SCRIPTS } from './source-origin.constants.mjs';
 
 /** The body as text, read only up to the limit: a larger one is left unread. */
 async function readLimited(/** @type {Response} */ response) {

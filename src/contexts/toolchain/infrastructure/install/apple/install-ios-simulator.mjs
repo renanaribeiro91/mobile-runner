@@ -2,7 +2,8 @@ import { exec } from '../../../../../shared/process/execution/child.mjs';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { hasIosRuntime } from '../../environment/toolchains.mjs';
-import { XCODE_PROBLEMS, probeXcode, xcodeEnv } from '../../apple/xcode.mjs';
+import { probeXcode, xcodeEnv } from '../../apple/xcode.mjs';
+import { XCODE_PROBLEMS } from '../../apple/xcode.constants.mjs';
 import { done } from '../common/install-archive.mjs';
 import { runInstaller } from '../common/watched-installer.mjs';
 

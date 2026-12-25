@@ -1,10 +1,6 @@
 // @ts-check
 import http from 'node:http';
-
-const FF = 0xff, SOI_BYTE = 0xd8, EOI_BYTE = 0xd9;
-/** The agent sends frames even of a still screen: this long without a byte, the phone is gone although the connection still looks open. */
-const SILENT_MS = 8000;
-const MAX_FRAME_BYTES = 32 * 1024 * 1024;
+import { FF, SOI_BYTE, EOI_BYTE, SILENT_MS, MAX_FRAME_BYTES } from './mjpeg-stream.constants.mjs';
 
 /**
  * Splits a byte stream into whole JPEG images: entropy data never holds FF D9 (an FF there is followed by 00), so each SOI…EOI is one frame.

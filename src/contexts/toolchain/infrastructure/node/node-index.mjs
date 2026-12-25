@@ -4,11 +4,7 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { openDownload, readText } from '../../../../shared/process/downloads/http-download.mjs';
-
-const INDEX_URL = 'https://nodejs.org/dist/index.json';
-const FRESH_MS = 24 * 60 * 60 * 1000;
-const TIMEOUT_MS = 10000;
-const MAX_BYTES = 8 * 1024 * 1024;
+import { INDEX_URL, FRESH_MS, TIMEOUT_MS, MAX_BYTES } from './node-index.constants.mjs';
 
 async function savedIndex(filename) {
   try {

@@ -7,10 +7,8 @@ import { fileHash } from '../../../../shared/files/file-hash.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/files/owned-paths.mjs';
 import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { DERIVED_DATA } from '../native/projects/xcode-project.mjs';
-
-const KINDS = { android: ['.apk', '.aab'], ios: ['.app', '.ipa'] };
-const SKIP = new Set(['node_modules', '.git', 'Pods', 'intermediates', 'tmp', 'generated', 'SourcePackages']);
+import { DERIVED_DATA } from '../native/projects/xcode-project.constants.mjs';
+import { KINDS, SKIP, APP_ID } from './collect.constants.mjs';
 
 // Walks the build outputs only (bounded depth); never follows symlinks out of the workspace.
 async function walk(dir, kinds, depth, found) {
@@ -57,8 +55,6 @@ async function treeHash(root) {
 }
 
 export const artifactDigest = async (file, kind) => kind === 'app' ? treeHash(file) : { sha256: await fileHash(file), bytes: (await stat(file)).size };
-
-const APP_ID = /^[A-Za-z][\w]*(?:\.[A-Za-z][\w]*)+$/;
 
 /** The id Gradle itself recorded for the APK it wrote (flavor and applicationIdSuffix already applied), for when aapt2 cannot read the file. */
 async function builtAppId(source) {

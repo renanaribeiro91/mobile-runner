@@ -1,7 +1,6 @@
 // @ts-check
 import { lowBatteryText } from '../../domain/control/battery.mjs';
-
-const READ_MS = 3000;
+import { READ_MS } from './battery-notice.constants.mjs';
 
 /**
  * The battery of the phone a session uses: read for whoever asks, and told once in the session's log when it is about to run out. A phone that does not say is never a failure.

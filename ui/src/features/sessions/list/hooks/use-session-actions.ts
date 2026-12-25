@@ -5,8 +5,7 @@ import { removeInstalls } from '../../../installs/model/installs';
 import { terminalStates } from '../../shared/model/status';
 import type { SessionList } from './use-session-list';
 import { isRunning } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
-
-type Kept = { id: string; reason: 'LIVE' | 'UNCERTAIN' };
+import type { Kept } from '../model/use-session-actions.types';
 
 /** What the person does to a session, which one is being worked on and what went wrong with each. */
 export function useSessionActions({ sessions, selectedId, isInstall, pick, refresh, active }: Pick<SessionList, 'sessions' | 'selectedId' | 'isInstall' | 'pick' | 'refresh'> & { active: boolean }) {

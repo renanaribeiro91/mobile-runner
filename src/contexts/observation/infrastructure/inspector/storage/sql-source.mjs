@@ -1,10 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
+import { DB_FILE, SAFE_PATH, NOISE } from './sql-source.constants.mjs';
 
-const DB_FILE = /\.(db|sqlite3?|sqlitedb)$/i;
-const SAFE_PATH = /^[A-Za-z0-9._ @=+-]+(\/[A-Za-z0-9._ @=+-]+)*$/;
-// Browser caches and the system's own stores are not the app's data.
-const NOISE = /^(Library\/(Caches|WebKit|HTTPStorages)\/|Library\/Application Support\/(Google|DT))/;
 /** One word for the device's shell: names with spaces or quotes stay one argument. */
 const quoted = (/** @type {string} */ value) => `'${value.replace(/'/g, `'\\''`)}'`;
 const unreadable = (/** @type {string} */ reason) => new RunnerError('DATABASE_NOT_READABLE', { reason });

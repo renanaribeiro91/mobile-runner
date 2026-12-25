@@ -1,4 +1,4 @@
-const STEP_MS = 100;
+import { STEP_MS } from './wait-for.constants.ts';
 
 /** Waits until `ready` says yes; false when the time is over. */
 export async function waitFor(ready: () => boolean, limitMs: number) {

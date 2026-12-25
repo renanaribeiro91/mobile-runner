@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, Grid2X2, House, Minimize2, RotateCcw } from 'lucide-react';
-import type { Input } from '../model/device-input';
+import type { Input } from '../model/device-input.types';
 import { BRING_BACK_TIP, CLOSE_WINDOW_TIP, OPEN_EMULATOR_TIP, OPEN_SIMULATOR_TIP, START_OVER_TIP } from '../model/device-tips.constants';
 import { DeviceTooltip } from './DeviceTooltip';
 import type { DeviceWindowState } from '../hooks/use-device-window';

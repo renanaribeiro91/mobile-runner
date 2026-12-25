@@ -16,6 +16,7 @@ import { coreDeviceId, devicectl, isPhysicalIos, physicalAppProcess, xcrun } fro
 import { physicalAppStatus } from '../ios/device/iphone-app.mjs';
 import { simulatorAppRunning, simulatorBooted } from '../ios/simulator/simulator.mjs';
 import { adbPhones, onDevice, reconnectWireless } from '../android/adb/adb-address.mjs';
+import { SETTLE_MS, ANDROID_START_TRIES } from './app-launch.constants.mjs';
 
 /** Why the app just closed, as the platform recorded it; undefined when nothing was recorded (an iPhone keeps its crash reports on the device). */
 export async function crashCause(platform, device, appId, { since = Date.now() - 120000, reports = path.join(homedir(), 'Library/Logs/DiagnosticReports') } = {}) {
@@ -39,9 +40,6 @@ export async function crashCause(platform, device, appId, { since = Date.now() -
 
 const crashed = async (platform, device, appId) => new RunnerError('APP_CRASHED', { cause: await crashCause(platform, device, appId) });
 
-/** An app that opens and closes at once looks open for a moment: it only counts as open after this. */
-const SETTLE_MS = 3000;
-const ANDROID_START_TRIES = 15;
 const openFailure = error => { throw adbLost(error) ? new RunnerError('DEVICE_UNREACHABLE') : toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); };
 const firstPid = text => text.split(/\s+/)[0];
 

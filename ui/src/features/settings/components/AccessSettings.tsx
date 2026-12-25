@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Disclosure } from '../../../shared/components/disclosure';
 import { Hint } from '../../../shared/components/hint';
 import { explain } from '../../../shared/runner/runner-error';
+import type { Note } from '../model/access-settings.types';
 
-type Note = { text: string; failed: boolean };
 const none: Note = { text: '', failed: false };
 const Message = ({ note }: { note: Note }) => note.failed ? <p role="alert">{note.text}</p> : <p aria-live="polite" className="hint">{note.text}</p>;
 const tokenHint = <Hint label="token" text="O token fica guardado no cofre do sistema. Se o seu .npmrc já tem o token, não precisa informar." />;

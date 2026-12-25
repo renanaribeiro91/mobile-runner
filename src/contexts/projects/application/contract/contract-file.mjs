@@ -8,7 +8,8 @@ import { readHead, readRef } from '../../../source/infrastructure/git/git-source
 import { readProjectFile, writeProjectFile } from '../../infrastructure/project-file.mjs';
 import { findRepository, forSourceMode } from '../registration/catalog.mjs';
 import { readContractText, readRevisionFile } from './revision-files.mjs';
-import { PROJECT_CONTRACT_FILE, formatProjectContract, parseProjectContract } from './project-contract.mjs';
+import { formatProjectContract, parseProjectContract } from './project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
 import { contractProblemText } from '../../domain/contract-problems.mjs';
 import { draftProjectContract } from './draft-project-contract.mjs';
 

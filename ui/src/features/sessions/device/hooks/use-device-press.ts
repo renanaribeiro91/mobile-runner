@@ -1,15 +1,8 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
-import type { Input, Point, Timed } from '../model/device-input';
-
-type Press = { start: Point; last: Point; at: number; live: boolean; path: Timed[] };
-/** The path the person drew is replayed whole, as fast as they made it, up to this long and with this many samples. */
-const PATH_MAX_MS = 1500;
-const PATH_SAMPLES = 48;
-const PATH_STEP = 4;
-const TAP_SLOP = 12;
-const TRAIL_POINTS = 240;
-type Options = { sessionId: string; interactive: boolean; ios: boolean; toDevice: (event: { clientX: number; clientY: number }) => Point | null; send: (input: Input) => void };
+import type { Point } from '../model/device-input.types';
+import { PATH_MAX_MS, PATH_SAMPLES, PATH_STEP, TAP_SLOP, TRAIL_POINTS } from '../model/use-device-press.constants.ts';
+import type { Press, Options } from '../model/use-device-press.types';
 
 /** Pressing and dragging on the picture, on the device: followed live where it can be, sent whole when released where it cannot. */
 export function useDevicePress({ sessionId, interactive, ios, toDevice, send }: Options) {

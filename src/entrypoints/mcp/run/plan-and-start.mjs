@@ -1,10 +1,9 @@
 // @ts-check
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { Stop } from '../request/ask.mjs';
+import { PLAN_ROUNDS } from './plan-and-start.constants.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
-
-const PLAN_ROUNDS = 3;
 
 /** @param {any} item @returns {string} */
 function pendingText(item) {

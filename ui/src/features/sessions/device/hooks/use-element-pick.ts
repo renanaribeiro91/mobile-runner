@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { invoke } from '../../../../shared/runner/runner';
-import type { Point } from '../model/device-input';
+import type { Point } from '../model/device-input.types';
 
 /** Points at an element of the app's page instead of touching the device. */
 export function useElementPick({ sessionId, picking, onFail, onEnd }: { sessionId: string; picking: boolean; onFail: (error: unknown) => void; onEnd?: () => void }) {

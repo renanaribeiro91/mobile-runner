@@ -2,8 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { isRunnerEndpointUrl } from '../../../../shared/domain/network/network-endpoint.mjs';
-
-const CAPACITOR_RUNTIME_CONFIG = { android: 'android/app/src/main/assets/capacitor.config.json', ios: 'ios/App/App/capacitor.config.json' };
+import { CAPACITOR_RUNTIME_CONFIG } from './live-reload.constants.mjs';
 
 /** Points the packaged app at the session's dev server. Runs after `cap copy` and only touches the session workspace. */
 export async function pointAppAtDevServer({ work, platform, url }) {

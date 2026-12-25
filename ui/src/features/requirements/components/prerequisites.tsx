@@ -1,7 +1,6 @@
 import { invoke } from '../../../shared/runner/runner';
 import { useEffect, useState } from 'react';
-export type PrerequisiteLink = { code: string; title: string; url: string | null; instructions: string[]; installId?: string | null };
-type Action = { code: string; title: string; installUrl?: string; configureUrl?: string; instructions: string[]; installId?: string | null };
+import type { PrerequisiteLink, Action } from '../model/prerequisites.types';
 /** Plan checks that map to a catalog item. */
 export const planCodes: Record<string, string> = { node: 'NODE_REQUIRED', registry: 'REGISTRY_ACCESS_REQUIRED', disk: 'DISK_SPACE_REQUIRED' };
 /** The catalog entry that says what to do about a plan check: a registry that does not answer is the network's matter, only a refusal is the token's. */
@@ -38,7 +37,6 @@ export function useCatalog() {
   useEffect(() => { let active = true; void load().then(value => { if (active) setMap(value); }).catch(() => {}); return () => { active = false; }; }, []);
   return map;
 }
-export type RequirementsFocus = { kind: 'project'; repositoryId: string; stage?: string; platform?: string; variant?: string; tab?: 'config' | 'values'; key?: string };
 export function ReadinessBadge({ missing }: { missing: number | null }) {
   if (missing === null) return null;
   return <span className="badge" data-tone={missing ? 'danger' : 'ok'}>{missing ? `${missing === 1 ? 'Falta 1 item' : `Faltam ${missing} itens`}` : 'Pronto'}</span>;

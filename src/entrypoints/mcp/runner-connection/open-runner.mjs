@@ -4,14 +4,13 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { agentSocketPath } from '../../../contexts/agents/infrastructure/agent-socket.mjs';
-import { APP_PATH_FILE, dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths.mjs';
+import { APP_PATH_FILE } from '../../../shared/files/paths.constants.mjs';
 import { spawn } from '../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
 import { ToolError } from '../server/tool-error.mjs';
+import { LAUNCH_DEADLINE_MS, LAUNCH_POLL_MS, APP_NAME } from './open-runner.constants.mjs';
 
-const LAUNCH_DEADLINE_MS = 30000;
-const LAUNCH_POLL_MS = 250;
-const APP_NAME = 'Mobile Runner.app';
 /** The app opens with the same data folder the agent was configured with, so both talk through the same socket. */
 export const openArguments = (bundle, env = process.env) => ['-g', ...(env.MR_DATA_DIR ? ['--env', `MR_DATA_DIR=${env.MR_DATA_DIR}`] : []), bundle];
 /** Windows and Linux: the program the app wrote down when it configured the agent. Never opened there, or moved since, the person opens it. */

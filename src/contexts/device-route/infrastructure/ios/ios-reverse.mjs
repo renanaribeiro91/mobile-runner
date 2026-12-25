@@ -1,13 +1,7 @@
 // @ts-check
 import net from 'node:net';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-
-/** Pool connections kept waiting per port: a page opens about six at once, and each one used is replaced at once. */
-const IDLE = 4;
-const RETRY_MS = 250;
-const MAX_RETRY_MS = 5000;
-/** A port that does not open at once (the phone still closing an earlier session's, a connection that fell) is tried for this long before it counts as failed. */
-const OPEN_MS = 20000;
+import { IDLE, RETRY_MS, MAX_RETRY_MS, OPEN_MS } from './ios-reverse.constants.mjs';
 
 /**
  * The iPhone's `adb reverse`: the app on a physical iPhone opens 127.0.0.1:<port> of the phone and reaches 127.0.0.1:<port> of this Mac.

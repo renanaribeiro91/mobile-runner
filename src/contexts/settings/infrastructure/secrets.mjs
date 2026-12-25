@@ -1,4 +1,4 @@
-import { STAGE_SOURCE } from '../../../shared/domain/sessions/stage.mjs';
+import { STAGE_SOURCE } from '../../../shared/domain/sessions/stage.constants.mjs';
 import { readFile, mkdir, open, unlink } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
@@ -6,6 +6,7 @@ import { exec } from '../../../shared/process/execution/child.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
+import { KEYCHAIN, MAGIC } from './secrets.constants.mjs';
 
 function envKey(scope, key) {
   requireCondition(typeof scope === 'string' && new RegExp(`^[a-z0-9][a-z0-9._-]*\\/${STAGE_SOURCE}$`).test(scope), 'CONFIG_INVALID');
@@ -24,8 +25,6 @@ export async function resolveCliSecrets(scope, keys, { env = process.env } = {})
   }
   return result;
 }
-
-const KEYCHAIN = { service: 'mobile-runner.vault', account: 'mobile-runner' };
 
 /**
  * The vault key on macOS: a generic Keychain item created and read by Apple's own /usr/bin/security, whose signature never
@@ -52,7 +51,6 @@ export function createSecurityKeychain({ run = exec } = {}) {
 
 export const securityKeychain = createSecurityKeychain();
 
-const MAGIC = Buffer.from('MRV1');
 /** AES-256-GCM with a Keychain-held key: MRV1 | iv(12) | tag(16) | ciphertext. Anything else (a safeStorage file, garbage) fails to decrypt. */
 function keychainCipher(keychain) {
   let key = null;

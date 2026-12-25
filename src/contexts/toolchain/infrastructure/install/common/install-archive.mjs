@@ -11,10 +11,8 @@ import { openDownload, readText } from '../../../../../shared/process/downloads/
 import { extractArchive } from '../../../../../shared/process/downloads/safe-extract.mjs';
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
 import { caFile } from '../../environment/corporate-ca.mjs';
+import { MAX_ARCHIVE_BYTES, DOWNLOAD_FAILURES, EXTRACT_TIMEOUT_MS } from './install-archive.constants.mjs';
 
-const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
-const DOWNLOAD_FAILURES = { interrupted: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED', blocked: 'TOOLCHAIN_DOWNLOAD_BLOCKED', checksum: 'TOOLCHAIN_CHECKSUM_MISMATCH' };
-const EXTRACT_TIMEOUT_MS = 5 * 60 * 1000;
 export const requestContext = async options => ({ env: options.env ?? process.env, corporateCaFile: options.corporateCaFile ?? await caFile() ?? undefined, signal: options.signal, allowLoopbackHttp: options.allowLoopbackHttp === true });
 
 /** A folder the Runner may write: inside `within` (the data folder, or the SDK folder the person already uses and the Runner may change), never beyond it, links included. */

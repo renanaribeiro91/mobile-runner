@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ENVIRONMENT_FIELDS } from '../../../../../../src/contexts/devices/domain/control/environment-panel.mjs';
+import { ENVIRONMENT_FIELDS } from '../../../../../../src/contexts/devices/domain/control/environment-panel.constants.mjs';
 import { invoke } from '../../../../shared/runner/runner';
-import { lastPlace, type Place } from '../model/environment-memory';
+import { lastPlace } from '../model/environment-memory';
+import type { Place } from '../model/environment-memory.types';
 import type { Environment } from '../hooks/use-environment';
 
 /** A pasted "lat, long" pair (as maps copy it) fills both fields. */

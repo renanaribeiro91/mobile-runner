@@ -4,10 +4,8 @@ import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
+import { MAX_ROWS, MAX_CELL, READ } from './sqlite.constants.mjs';
 
-const MAX_ROWS = 500;
-const MAX_CELL = 2000;
-const READ = /^\s*(select|with)\b/i;
 const quote = (/** @type {string} */ name) => `"${name.replaceAll('"', '""')}"`;
 
 /** One cell as the panel shows it: bytes and big numbers do not fit JSON. @param {unknown} value */

@@ -4,13 +4,12 @@ import { releaseParkedAgents } from '../../../contexts/devices/infrastructure/io
 import { migrateDataDir } from '../../../contexts/housekeeping/infrastructure/data-migrations.mjs';
 import { closeLogStores, sessionLogStore } from '../../../contexts/observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { listSessions, readSession, reconcileOrphanSessions } from '../../../contexts/sessions/application/session.mjs';
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
 import { childRegistry } from '../../../shared/process/execution/child-registry.mjs';
 import { codeOf, failureOf } from '../requests/request-failure.mjs';
-
-const loopLagLimitMs = 1000;
+import { loopLagLimitMs } from './core-life.constants.mjs';
 
 /** The life of the core: the lock on the data folder, the door for agents and the watch over its own delays. */
 export function createCoreLife(core) {

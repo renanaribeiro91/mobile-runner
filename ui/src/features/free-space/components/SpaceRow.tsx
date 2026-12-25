@@ -1,9 +1,6 @@
 import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
-import type { CleanupItem } from '../../../../../src/shared/domain/values/disk-groups.mjs';
-import type { Kept, Measure } from '../model/free-space.types';
 import { sized, sum } from '../model/usage';
-
-type Row = { item: CleanupItem; usage: Record<string, Measure>; kept: Kept[]; names: Record<string, string>; chosen: boolean; busy: boolean; onChoose: (id: string, on: boolean) => void };
+import type { Row } from '../model/space-row.types';
 
 /** One thing the Runner holds: how much, what happens after it goes and what stays. Nothing shows when there is nothing to say. */
 export function SpaceRow({ item, usage, kept, names, chosen, busy, onChoose }: Row) {

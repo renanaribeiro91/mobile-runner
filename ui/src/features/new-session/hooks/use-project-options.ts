@@ -6,9 +6,7 @@ import type { Repository } from '../model/session-choice.types';
 import type { SessionChoice } from './use-session-choice';
 import { useVersionOptions } from './use-version-options';
 import { useVersionRefs } from './use-version-refs';
-
-const ALL_PLATFORMS = ['web', 'android', 'ios'];
-const NO_OPTIONS = { stages: [] as string[], platforms: [] as string[], variants: [] as string[] };
+import { ALL_PLATFORMS, NO_OPTIONS } from '../model/use-project-options.constants.ts';
 
 /** What can be chosen in the version selected: it comes from that version's contract (core `session.options`), not from what registration saw. */
 export function useProjectOptions({ active, choice, registered }: { active: boolean; choice: SessionChoice; registered?: Repository }) {

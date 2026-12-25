@@ -10,8 +10,7 @@ import { simctlRunner } from '../../../../devices/infrastructure/ios/simulator/s
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
 import { onDevice } from '../../../../devices/infrastructure/android/adb/adb-address.mjs';
-
-const MAX_BYTES = 200 * 1024 * 1024;
+import { MAX_BYTES } from './databases.constants.mjs';
 
 const tooBig = (/** @type {{ main: Buffer, wal?: Buffer }} */ copy) => {
   if (copy.main.length > MAX_BYTES) throw new RunnerError('DATABASE_NOT_READABLE', { reason: 'O banco tem mais de 200 MB: o Runner não o copia inteiro.' });

@@ -1,6 +1,4 @@
-import type { Editing } from '../model/storage.types';
-
-type Props = { editing: Editing; onChange: (next: Editing) => void; onSave: () => void; onCancel: () => void };
+import type { Props } from '../model/storage-edit-form.types';
 
 export function StorageEditForm({ editing, onChange, onSave, onCancel }: Props) {
   return <form className="storage-edit" aria-label={editing.original ? `Editar ${editing.original}` : 'Adicionar valor'} onSubmit={event => { event.preventDefault(); onSave(); }}>

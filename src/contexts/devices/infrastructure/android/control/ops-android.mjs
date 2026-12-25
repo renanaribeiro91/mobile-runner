@@ -1,10 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-
-const PHYSICAL = 'Só existe no emulador: um aparelho de verdade não aceita esse comando.';
-const NO_COMMAND = /Unknown command|unknown command|Can't find service|No shell command implementation|inaccessible or not found/;
-const PROBLEM = /(^|\n)\s*(Error\b|Exception\b|Failure\b|Failed\b|KO\b|Usage:|java\.lang\.\w+|Security exception|No activities found)/i;
-const ANDROID_DEPENDS = 'depende da versão do Android';
+import { PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
 
 /** One argument for the device's shell: adb joins its arguments into one command line, so anything the agent supplied goes in single quotes. */
 export const quoted = (/** @type {unknown} */ value) => `'${String(value).replace(/'/g, `'\\''`)}'`;

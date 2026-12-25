@@ -14,9 +14,7 @@ import { loadRepositoryManifest } from '../../infrastructure/config-contracts.mj
 import { listRepositories } from './catalog.mjs';
 import { describeProject } from '../execution/describe-project.mjs';
 import { inspectRepositoryPath } from './inspect-projects.mjs';
-
-const GIT_TIMEOUT_MS = 20000;
-const NEW_FILE = { flag: 'wx', mode: 0o600 };
+import { GIT_TIMEOUT_MS, NEW_FILE } from './register-project.constants.mjs';
 
 /** The folder the person chose, as the top of a Git checkout. */
 async function checkoutRoot(folder) {

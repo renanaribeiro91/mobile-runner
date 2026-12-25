@@ -1,9 +1,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { MANIFESTS } from './sync-copiloto.constants.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const MANIFESTS = ['copiloto/.claude-plugin/plugin.json', 'copiloto/.claude-plugin/marketplace.json'];
 
 /** The Runner's version in each plugin manifest (AD-2). Returns the files that differed; with `write` they are rewritten. */
 export function syncCopiloto({ write = false, base = root } = {}) {

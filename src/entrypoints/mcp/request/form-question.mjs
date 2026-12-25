@@ -15,4 +15,3 @@ export async function formQuestion(tool, error, call, given) {
   const reason = typeof error?.reason === 'string' ? ` ${error.reason}` : '';
   return question(tool, [`o pedido não bastou para ${tool.name}${reason}`]);
 }
-export const FORM_CODES = new Set(['ARGUMENT_INVALID', 'COMMAND_INVALID', 'DEVICE_SELECTION_REQUIRED', 'SESSION_NOT_FOUND']);

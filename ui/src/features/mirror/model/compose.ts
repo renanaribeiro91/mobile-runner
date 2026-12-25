@@ -1,10 +1,6 @@
 import { failure } from '../../../shared/runner/runner-error';
 import type { Tile } from './phone.types';
-
-const GAP = 48;
-const NAME = 64;
-const MAX_HEIGHT = 1600;
-const FRAME_MS = 33;
+import { GAP, NAME, MAX_HEIGHT, FRAME_MS } from './compose.constants.ts';
 
 /** Draws the phones side by side at the same height, each in its own proportion, with its name above. Returns nothing while no phone has a picture. */
 export function drawPhones(target: HTMLCanvasElement, tiles: Tile[], theme: { background: string; text: string }) {

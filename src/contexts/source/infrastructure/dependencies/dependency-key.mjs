@@ -6,9 +6,7 @@ import { inside } from '../../../../shared/files/owned-paths.mjs';
 import { checkedFile, optionalFile } from '../git/checked-files.mjs';
 import { localFingerprint, stagedPairs, swapSpecs } from './local-packages.mjs';
 import { parseNpmrc } from './registry.mjs';
-
-const INSTALL_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'peerDependenciesMeta', 'bundleDependencies', 'bundledDependencies', 'overrides', 'workspaces', 'engines', 'packageManager', 'os', 'cpu'];
-const INSTALL_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare'];
+import { INSTALL_FIELDS, INSTALL_SCRIPTS, MANAGER_CONFIGS, RUNNER_NPM_KEYS } from './dependency-key.constants.mjs';
 
 export function installManifest(bytes) {
   let pkg;
@@ -18,7 +16,6 @@ export function installManifest(bytes) {
   return Buffer.from(JSON.stringify({ ...Object.fromEntries(INSTALL_FIELDS.filter(field => field in pkg).map(field => [field, pkg[field]])), scripts }));
 }
 
-export const MANAGER_CONFIGS = ['.yarnrc.yml', 'pnpm-workspace.yaml'];
 export const lockfileOf = install => install.manager ? install.lockfile : 'package-lock.json';
 const usesNpmLock = install => !install.manager || install.manager === 'npm';
 
@@ -28,9 +25,6 @@ export function projectDirs(rootDir, base, install) {
   for (const dir of dirs) requireCondition(dir === rootDir || inside(rootDir, dir), 'PATH_ESCAPE');
   return [...dirs].sort();
 }
-
-// Where packages come from and how the installer authenticates stay with the Runner; everything else in the project's .npmrc applies as in its CI.
-const RUNNER_NPM_KEYS = /^(?:registry|@[^:]+:registry|\/\/.*|_auth.*|_password|username|email|always-auth|cafile|ca|cert|key|strict-ssl|proxy|https-proxy|noproxy|cache|cache-dir|store-dir|userconfig|globalconfig|prefix)$/i;
 
 /** The install settings of the project's own .npmrc at the install root; none when it has no .npmrc (npm defaults). */
 async function projectNpmConfig(rootDir) {

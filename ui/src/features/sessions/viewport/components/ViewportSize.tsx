@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { Size } from '../hooks/use-viewport';
+import type { Size } from '../model/use-viewport.types';
+import { MIN, MAX } from '../model/viewport-size.constants.ts';
+import type { Axis } from '../model/viewport-size.types';
 
-const MIN = 200, MAX = 10000;
 const clamp = (value: number) => Math.min(MAX, Math.max(MIN, Math.round(value) || MIN));
-type Axis = keyof Size;
 
 /** The page's width and height in numbers. A typed number is taken on Enter or on leaving the field, and only when it changes the size: passing through keeps the device. */
 export function ViewportSize({ size, onSize }: { size: Size; onSize: (size: Size) => void }) {

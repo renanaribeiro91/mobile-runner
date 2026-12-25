@@ -1,13 +1,8 @@
 // @ts-check
+import { TERMINAL_STATES, UNCERTAIN_REASONS } from './session-states.constants.mjs';
 
-/** A session this core still answers for: its processes may be running, or a stop failed and they may still be. */
-export const LIVE_STATES = Object.freeze(new Set(['READY', 'STARTING', 'RUNNING', 'APP_READY', 'STOPPING', 'STOP_FAILED']));
 /** A session whose app or server is up. @param {{ state?: string } | null | undefined} session */
 export const isRunning = session => session?.state === 'RUNNING' || session?.state === 'APP_READY';
-/** A session that changes no more. */
-export const TERMINAL_STATES = Object.freeze(new Set(['STOPPED', 'FAILED', 'NOT_RUN', 'SUCCEEDED']));
-/** Why a FAILED session may still own a live process. */
-export const UNCERTAIN_REASONS = Object.freeze(new Set(['PROCESS_OWNERSHIP_UNVERIFIED', 'PROCESS_STOP_FAILED', 'CLEANUP_FAILED', 'CLEANUP_UNVERIFIED']));
 
 /** The Runner could not confirm that the session's processes stopped. */
 export const isUncertain = (/** @type {{ state?: string, reason?: string, ownsProcesses?: boolean }} */ session) =>

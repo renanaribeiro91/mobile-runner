@@ -1,10 +1,7 @@
-import type { Control, Row } from '../../../../../../src/contexts/devices/domain/control/environment-panel.mjs';
-import type { Platform } from '../model/environment-memory';
-import type { Environment } from '../hooks/use-environment';
+import type { Platform } from '../model/environment-memory.types';
+import type { Props } from '../model/environment-row.types';
 
 const where: Record<Platform, string> = { web: 'no navegador', android: 'no Android', ios: 'no iPhone' };
-
-type Props = { row: Row; platform: Platform; environment: Environment; applied?: string; onPick: (control: Control, row: Row) => void };
 
 /** One setting: its options, or why this platform does not have it. */
 export function EnvironmentRow({ row, platform, environment: { available, busy, why }, applied, onPick }: Props) {

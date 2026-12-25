@@ -2,12 +2,13 @@ import { useCallback, useState } from 'react';
 import { Field, LogFlyout } from './LogFlyout';
 import { copyActionsOf } from '../model/log-copy';
 import { levelLabels, shortChannelLabels } from '../model/log-labels.constants';
-import { facetValue, httpParts, plain, preview, time, type Facet, type LogEvent } from '../model/log-model';
+import { facetValue, httpParts, plain, preview, time } from '../model/log-model';
+import type { Facet, LogEvent } from '../model/log-model.types';
 import { Cells, Highlight } from './LogLine';
-import { RequestDetail, type Detail } from './RequestDetail';
+import { RequestDetail } from './RequestDetail';
+import type { Detail } from '../model/request-detail.types';
 import { StackTrace, ValueTree, textArgs } from './ValueTree';
-
-const MAX_OCCURRENCES = 100;
+import { MAX_OCCURRENCES } from '../model/log-event-detail.constants.ts';
 
 /** The event picked in the list, whole: a request with its exchange, a message with its object, its stack and each time it happened. */
 export function LogEventDetail({ members, sessionId, needle, net, onClose, onFacet, onFail }: { members: LogEvent[]; sessionId: string; needle: string; net: boolean; onClose: () => void; onFacet: (facet: Facet) => void; onFail: () => void }) {

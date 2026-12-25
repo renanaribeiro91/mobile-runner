@@ -1,4 +1,6 @@
 // @ts-check
+import { STOPS } from './screen-text.constants.mjs';
+
 // How the screen tools speak: what an action, a wait and a set of steps answer to the agent, and the fields they share.
 const quoted = (/** @type {string[]} */ names) => names.map(name => `"${name}"`).join(', ');
 const text = (/** @type {string} */ description) => ({ type: 'string', description });
@@ -37,8 +39,6 @@ export const waitText = done => `${waited(done)}${noticeText(done)}`;
 
 const waited = (/** @type {any} */ done) => done.ok ? `Pronto.${done.achado ? ` Achado: ${done.achado}.` : ''}${done.qual ? ` Apareceu a alternativa "${done.qual}".` : ''}${headText(done)}`
   : `TIMEOUT.${done.naoLido ? ` Não dá para dizer se o elemento sumiu, porque a tela do app não foi lida por inteiro (${done.naoLido}).` : ''}${headText(done)}${done.parecido ? ` O mais parecido: ${done.parecido}.` : ''}${done.mexendo?.length ? ` A tela não parou; está mexendo: ${done.mexendo.join(', ')}.` : ''} Última leitura:\n${done.resumo}`;
-
-const STOPS = /** @type {Record<string, string>} */ ({ NOT_FOUND: 'o elemento não está na tela', AMBIGUOUS: 'mais de um elemento combina: use near, inside ou ref', EXPECT_NOT_MET: 'o texto esperado não apareceu', TIMEOUT: 'o tempo da espera acabou', FLOW_TIME_OVER: 'o tempo do lote acabou: mande os passos que faltaram em outra chamada', STEP_FAILED: 'o passo não funcionou' });
 
 /** What a saved path has to say besides its steps: where it began, that it was kept, or that it no longer matches the app. @param {any} path */
 function pathText(path) {

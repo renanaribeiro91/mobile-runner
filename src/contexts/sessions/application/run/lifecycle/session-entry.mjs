@@ -4,13 +4,9 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { isStageName } from '../../../../../shared/domain/sessions/stage.mjs';
 import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
 import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
-import { OWNER } from '../../session.mjs';
-import { digest } from './session-proof.mjs';
-
-const SESSION_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}$/;
-const PLATFORMS = ['web', 'android', 'ios'];
-const INTENT_FIELDS = ['repositoryId', 'stage', 'platform', 'variant', 'sourceMode', 'ref', 'branchSide', 'device', 'androidUser', 'links'];
-const MAX_LINKS = 16;
+import { OWNER } from '../../session.constants.mjs';
+import { digest } from './session-proof.constants.mjs';
+import { SESSION_NAME, PLATFORMS, INTENT_FIELDS, MAX_LINKS } from './session-entry.constants.mjs';
 
 const validLink = link => typeof link?.repositoryId === 'string' && (link.sourceMode === 'local' ? link.ref === undefined
   : link.sourceMode === 'ref' && typeof link.ref === 'string' && link.ref !== '');

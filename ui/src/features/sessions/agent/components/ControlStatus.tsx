@@ -1,17 +1,9 @@
 import { invoke } from '../../../../shared/runner/runner';
 import { useEffect, useState } from 'react';
 import { messageFor } from '../../../../shared/runner/runner-error';
-import { SessionNotice, type NoticeTone } from '../../workspace/components/SessionNotice';
-
-type Capabilities = { state?: string; code?: string; reason?: string; action?: 'retry' | 'recheck'; mode?: string; modeCode?: string; openOnNetwork?: boolean };
-const ACTIONS = { retry: 'Tentar de novo', recheck: 'Verificar de novo' };
-const LOCKED = new Set(['IOS_DEVICE_LOCKED', 'DEVICE_LOCKED']);
-const SOON_MS = 3000;
-const CALM_MS = 15000;
-
-const NETWORK_OPEN = 'Enquanto o controle do iPhone estiver ativo, o agente no aparelho aceita comandos de quem estiver na mesma rede Wi-Fi, sem senha. Use uma rede de confiança.';
-
-export type ControlNotice = { tone: NoticeTone; title: string; text: string; action?: 'retry' | 'recheck' };
+import { SessionNotice } from '../../workspace/components/SessionNotice';
+import { ACTIONS, LOCKED, SOON_MS, CALM_MS, NETWORK_OPEN } from '../model/control-status.constants.ts';
+import type { Capabilities, ControlNotice } from '../model/control-status.types';
 
 const reasonText = (caps: Capabilities) => `${messageFor(caps.code ?? 'WDA_UNAVAILABLE')}${caps.reason ? ` Motivo: ${caps.reason}.` : ''}`;
 

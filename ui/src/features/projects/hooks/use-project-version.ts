@@ -1,11 +1,8 @@
 import { invoke, onRunner } from '../../../shared/runner/runner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { explain } from '../../../shared/runner/runner-error';
-import type { RefInfo } from '../../new-session/model/git-refs.types';
-import type { ContractView } from '../model/contract-model';
-
-type GitRefs = { current: (RefInfo & { dirty: boolean }) | null; branches: RefInfo[]; tags: RefInfo[] };
-export type Selection = { sourceMode: 'local' | 'ref'; ref?: string };
+import type { ContractView } from '../model/contract-model.types';
+import type { GitRefs, Selection } from '../model/use-project-version.types';
 
 const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
 

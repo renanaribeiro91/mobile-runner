@@ -3,9 +3,7 @@ import { useState } from 'react';
 import { Hint } from '../../../shared/components/hint';
 import { explain } from '../../../shared/runner/runner-error';
 import { hostPlatforms, platformLabels } from '../../../shared/model/platform-labels';
-import type { StageMap } from '../../../shared/model/stages';
-
-type Overview = { id: string; checkoutPath: string; manifest: { displayName: string; stages: StageMap; platforms: Record<string, object | null> } };
+import type { Overview } from '../model/project-sections.types';
 
 const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 

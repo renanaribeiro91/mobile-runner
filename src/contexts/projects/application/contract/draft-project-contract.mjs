@@ -5,11 +5,11 @@ import { projectFiles } from '../../infrastructure/project-files.mjs';
 import { discoverNodeVersion } from '../execution/discover-node-version.mjs';
 import { draftFederation } from './draft-federation.mjs';
 import { inspectRepositoryPath } from '../registration/inspect-projects.mjs';
-import { PROJECT_CONTRACT_FILE, formatProjectContract, parseProjectContract, reservedProblem } from './project-contract.mjs';
+import { formatProjectContract, parseProjectContract, reservedProblem } from './project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
+import { MAX_VARIABLES, NODE_FILES } from './draft-project-contract.constants.mjs';
 
 const { posix } = path;
-const MAX_VARIABLES = 256;
-const NODE_FILES = ['.nvmrc', '.node-version'];
 
 async function packageScripts(files) {
   try { return JSON.parse(await files.packageText('package.json') ?? '{}').scripts ?? {}; }

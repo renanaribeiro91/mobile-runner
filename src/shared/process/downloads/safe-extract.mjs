@@ -2,10 +2,10 @@ import { exec } from '../execution/child.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../domain/errors/errors.mjs';
 import { resolveBinary } from '../execution/resolve-binary.mjs';
+import { MAX_ENTRIES } from './safe-extract.constants.mjs';
 
 /** @typedef {{ name: string, type: string, size: number, target?: string }} ArchiveEntry */
 
-const MAX_ENTRIES = 100000;
 const check = condition => requireCondition(condition, 'TOOLCHAIN_INSTALL_FAILED');
 const linesOf = text => text.split('\n').filter(Boolean);
 

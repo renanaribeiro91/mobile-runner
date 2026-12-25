@@ -1,13 +1,7 @@
 import net from 'node:net';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { portOwnership } from '../../../../shared/process/ports/port-listeners.mjs';
-
-const PROBE_TIMEOUT_MS = 800;
-const SAMPLE_CHARS = 1024;
-const ENOUGH_CHARS = 16;
-const HTML_PAGE = /^(?:<!doctype\s+html|<html\b)/i;
-// Dev servers may bind IPv4 or IPv6 loopback.
-const LOOPBACKS = ['127.0.0.1', '[::1]'];
+import { PROBE_TIMEOUT_MS, SAMPLE_CHARS, ENOUGH_CHARS, HTML_PAGE, LOOPBACKS } from './probes.constants.mjs';
 
 export async function assertPortOwner(port, processGroup) {
   const ownership = await portOwnership(port, processGroup).catch(() => { throw new RunnerError('PORT_OWNER_UNVERIFIED'); });
