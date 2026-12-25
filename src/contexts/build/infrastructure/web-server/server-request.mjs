@@ -9,7 +9,8 @@ import { angularCliPath } from '../../../toolchain/infrastructure/web/angular-cl
 import { resolveCommand } from '../../../toolchain/infrastructure/environment/project-command.mjs';
 import { GUI_PATH_DIRS } from '../../../toolchain/infrastructure/environment/toolchains.mjs';
 import { argumentVariables, serverVariables } from '../../domain/server-variables.mjs';
-import { VARIABLE_NAME, ANGULAR_NAME, TARGET_NAME, CONFIGURATION_NAME, STAGE_NAME, READY_PATH, REMOTE_NAME, REMOTE_ENTRIES, PACKAGE_VERSION, OUTPUT_PATH, PROTECTED_ENV } from './server-request.constants.mjs';
+import { ANGULAR_NAME, CONFIGURATION_NAME } from '../../../projects/domain/angular-names.constants.mjs';
+import { VARIABLE_NAME, TARGET_NAME, STAGE_NAME, READY_PATH, REMOTE_NAME, REMOTE_ENTRIES, PACKAGE_VERSION, OUTPUT_PATH, PROTECTED_ENV } from './server-request.constants.mjs';
 
 /** A command the project declared: readiness is then plain HTTP. */
 function checkCommand({ manifest, stage, readyPath, outputPath }) {

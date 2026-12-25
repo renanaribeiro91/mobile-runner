@@ -7,7 +7,8 @@ import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { caFile } from '../environment/corporate-ca.mjs';
-import { PASSWORD, BLOCK } from './java-truststore.constants.mjs';
+import { PASSWORD } from './java-truststore.constants.mjs';
+import { BLOCK } from '../environment/corporate-ca.constants.mjs';
 
 const publicFingerprints = new Set(rootCertificates.map(pem => new X509Certificate(pem).fingerprint256));
 const keytoolName = (/** @type {string} */ platform) => platform === 'win32' ? 'keytool.exe' : 'keytool';

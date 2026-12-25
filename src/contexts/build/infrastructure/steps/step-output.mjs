@@ -7,7 +7,8 @@ import { createOutputBlocks } from '../../../../shared/process/execution/output-
 import { createDiagnosticLineReader } from '../../../../shared/text/build-diagnostics.mjs';
 import { redactValues } from '../../../../shared/text/sanitize.mjs';
 import { createBuildPresenter } from '../../../observation/domain/logs/build-log.mjs';
-import { CAUSE_LINE, CLASSIFIED_CHARS, RAW_LOG_LIMIT_BYTES, BEAUTIFIER_EXIT_MS, ANSI } from './step-output.constants.mjs';
+import { CAUSE_LINE, CLASSIFIED_CHARS, RAW_LOG_LIMIT_BYTES, BEAUTIFIER_EXIT_MS } from './step-output.constants.mjs';
+import { ANSI } from '../../../observation/domain/logs/build-log.constants.mjs';
 
 function shareable(text, secretValues, workspaceRoot) {
   const clean = redactValues(text, secretValues);

@@ -13,7 +13,8 @@ import { createRevision, parseJson, readNative, readNodeVersion, readPackage } f
 import { inspectPackageLayout } from '../../infrastructure/inspection/package-layout.mjs';
 import { parseProjectContract } from '../contract/project-contract.mjs';
 import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
-import { MAX_PACKAGES, MAX_CONFIGURATIONS, CONTRACT_BYTES, ATTRIBUTES_BYTES, PROJECT_NAME, CONFIGURATION_NAME } from './inspect-projects.constants.mjs';
+import { MAX_PACKAGES, MAX_CONFIGURATIONS, CONTRACT_BYTES, ATTRIBUTES_BYTES } from './inspect-projects.constants.mjs';
+import { ANGULAR_NAME, CONFIGURATION_NAME } from '../../domain/angular-names.constants.mjs';
 
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const verified = (found, otherwise = 'UNVERIFIED') => found ? 'STRUCTURE_VERIFIED' : otherwise;
@@ -62,7 +63,7 @@ async function angularApps(revision, { root: packageRoot, at, files }, facts, is
   requireCondition(isRecord(angular?.projects), 'INSPECTION_INVALID');
   const apps = [];
   for (const [name, project] of Object.entries(angular.projects)) {
-    if (!PROJECT_NAME.test(name) || !project || typeof project !== 'object') { issues.push({ code: 'INSPECTION_INVALID', packageRoot }); continue; }
+    if (!ANGULAR_NAME.test(name) || !project || typeof project !== 'object') { issues.push({ code: 'INSPECTION_INVALID', packageRoot }); continue; }
     const serve = targetOf(project, 'serve'), build = targetOf(project, 'build');
     if (project.projectType === 'library' || (!serve && !build)) continue;
     const declared = project.root ?? '.';
