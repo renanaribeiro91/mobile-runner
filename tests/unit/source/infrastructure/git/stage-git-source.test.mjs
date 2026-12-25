@@ -32,3 +32,19 @@ test('extrai o commit selecionado com tudo o que o projeto versiona, sem dependÃ
   assert.equal(await readFile(path.join(destination, 'android/gradle.properties'), 'utf8'), GRADLE_PROPERTIES);
   await assert.rejects(stageGitSource({ root, sha: 'HEAD', destination }), { code: 'GIT_REF_INVALID' });
 });
+
+test('um tar que falha no meio devolve o erro em vez de derrubar o processo', async t => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'runner-archive-'));
+  const previous = process.env.PATH;
+  t.after(async () => { process.env.PATH = previous; await rm(temp, { recursive: true, force: true }); });
+  const root = path.join(temp, 'repo'), bin = path.join(temp, 'bin'); await mkdir(root); await mkdir(bin);
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  run('init'); run('config', 'user.name', 'Fixture'); run('config', 'user.email', 'fixture@example.invalid');
+  await writeFile(path.join(root, 'grande.bin'), Buffer.alloc(8 * 1024 * 1024, 1));
+  run('add', '.'); run('commit', '-m', 'fixture');
+  const sha = run('rev-parse', 'HEAD');
+  await writeFile(path.join(bin, 'tar'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  process.env.PATH = `${bin}${path.delimiter}${previous}`;
+  await assert.rejects(stageGitSource({ root, sha, destination: path.join(temp, 'workspace') }), { code: 'GIT_ARCHIVE_FAILED' });
+});

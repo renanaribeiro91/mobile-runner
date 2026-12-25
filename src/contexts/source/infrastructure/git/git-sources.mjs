@@ -3,6 +3,7 @@ import { mkdir, lstat, readdir } from 'node:fs/promises';
 import { freeBytesOf } from '../../../../shared/files/disk-free.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { requireCondition, RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
@@ -218,7 +219,8 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
   await mkdir(destination, { recursive: true, mode: 0o700 });
   const archive = spawn(await resolveBinary('git'), ['-C', gitRoot, 'archive', '--format=tar', sha], { shell: false, stdio: ['ignore', 'pipe', 'ignore'], env: gitEnv });
   const untar = spawn(await resolveBinary('tar'), ['-xf', '-', '-C', destination, ...(process.platform === 'win32' ? [] : ['--no-same-owner'])], { shell: false, stdio: ['pipe', 'ignore', 'ignore'], env: { ...windowsChildEnv(), PATH: process.env.PATH ?? '' } });
-  archive.stdout.pipe(untar.stdin);
+  // A tar that dies early closes the pipe: git has to stop with it instead of the write error taking the whole process down.
+  void pipeline(archive.stdout, untar.stdin).catch(() => {});
   const [a, b] = await Promise.all([
     new Promise((resolve, reject) => { archive.once('error', reject); archive.once('close', resolve); }),
     new Promise((resolve, reject) => { untar.once('error', reject); untar.once('close', resolve); }),
