@@ -1,0 +1,12 @@
+dialog { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--space-6); width: 440px; max-width: calc(100vw - var(--space-8)); overflow-wrap: anywhere; }
+dialog::backdrop { background: var(--backdrop); }
+dialog h3 { margin-bottom: var(--space-2); }
+dialog .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: var(--space-4); }
+dialog .actions button { max-width: 100%; height: auto; min-height: var(--control-h); white-space: normal; text-align: center; }
+dialog .hint, dialog .check-line { margin: var(--space-2) 0 0; }
+.stop-also { margin: var(--space-3) 0 0; padding: 0; border: 0; min-width: 0; }
+.stop-also legend { padding: 0; font-weight: 600; font-size: var(--font-md); }
+.stop-also-list { display: flex; flex-direction: column; max-height: calc(var(--control-h) * 4.5); overflow-y: auto; }
+.stop-also .check-line { display: flex; align-items: flex-start; gap: var(--space-2); min-height: 0; margin: 0; padding: var(--space-1) 0; line-height: 1.4; }
+.stop-also .check-line input { margin-top: calc((1lh - 16px) / 2); }
+.stop-also .check-line .hint { margin: 0; font-weight: 400; }

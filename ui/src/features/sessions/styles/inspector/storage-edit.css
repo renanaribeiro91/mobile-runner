@@ -1,0 +1,6 @@
+.storage-edit { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.storage-edit label { display: grid; gap: var(--space-1); font-size: var(--font-sm); color: var(--muted); }
+.storage-edit textarea { resize: vertical; font: var(--font-sm)/18px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.storage-edit-actions { display: flex; gap: var(--space-2); }
+.storage-row-actions { width: 1%; white-space: nowrap; }
+.storage-row-actions button { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }

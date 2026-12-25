@@ -6,7 +6,7 @@ import { TabNotice, problemOf } from '../../workspace/components/TabNotice';
 import type { TabProblem } from '../../workspace/model/tab-notice.types';
 import { SessionNotice } from '../../workspace/components/SessionNotice';
 import { useBackoffPoll } from '../../shared/hooks/use-backoff-poll';
-import { useSlow } from '../../shared/hooks/use-slow';
+import { useSlow } from '../../../../shared/hooks/use-slow';
 import { bytesText } from '../../../../../../src/shared/domain/values/bytes.mjs';
 import { HISTORY, NONE } from '../model/performance-panel.constants.ts';
 import type { Metrics } from '../model/performance-panel.types';

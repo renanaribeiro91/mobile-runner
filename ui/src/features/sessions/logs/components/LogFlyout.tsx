@@ -1,5 +1,6 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, Copy, EyeOff, ListFilter, X } from 'lucide-react';
+import { useBrief } from '../../../../shared/hooks/use-brief';
 import { CopyActions, textOf } from './CopyActions';
 import type { CopyAction } from '../model/copy-actions.types';
 import type { Facet, FacetKey } from '../model/log-model.types';
@@ -33,11 +34,10 @@ export function Field({ label, value, onFail, facet, children }: { label: string
 
 /** What copies the whole event (or the request as a command): text buttons at the end of the detail, "Copiado" on the one just used; `menu` is the "Copiar" list that opens in place, with the arrows, Home, End and Esc. */
 function Footer({ actions, menu = [], onFail }: { actions: CopyAction[]; menu?: CopyAction[]; onFail: () => void }) {
-  const [done, setDone] = useState('');
+  const [done, setDone] = useBrief('', 2000);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!done) return; const timer = setTimeout(() => setDone(''), 2000); return () => clearTimeout(timer); }, [done]);
   useEffect(() => { if (open) list.current?.querySelector('button')?.focus(); }, [open]);
   const copy = ({ id, ...action }: CopyAction) => { const text = textOf({ id, ...action }); if (text !== null) void navigator.clipboard.writeText(text).then(() => setDone(id), onFail); };
   function navigate(event: React.KeyboardEvent) {

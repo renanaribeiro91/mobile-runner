@@ -1,0 +1,33 @@
+/* ---------- Sessions ---------- */
+.page:has(> .sessions) { max-width: none; }
+/* List: one compact row per session; the open session's actions live in its own bar. */
+.session-list { margin-top: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.session-item { border-top: 1px solid var(--line); }
+.session-item:first-child { border-top: 0; }
+.session-item[aria-current="true"] { background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: inset 3px 0 var(--accent); }
+.session-item .session-row { display: grid; grid-template-columns: minmax(0, 1.3fr) 72px minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) 152px 112px 84px; gap: var(--space-3); align-items: center; width: 100%; height: auto; min-height: var(--control-h); padding: var(--space-3) var(--space-4); border: 0; border-radius: 0; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.session-item .session-row:hover { background: var(--surface-hover); }
+.session-head { display: grid; grid-template-columns: minmax(0, 1.3fr) 72px minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) 152px 112px 84px; gap: var(--space-3); margin-top: var(--space-2); padding: 0 var(--space-4); color: var(--muted); font: 600 11px/16px "Inter Variable", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.session-head[data-check] { padding-left: calc(var(--space-4) * 2 + 16px + 1px); }
+.session-head span:nth-last-child(-n+2) { text-align: right; }
+.session-head + .session-list { margin-top: var(--space-1); }
+.session-project { display: grid; gap: var(--space-half); min-width: 0; }
+.session-project strong, .session-env, .session-version, .session-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-env, .session-version, .session-code, .session-item time, .session-platform, .session-duration { color: var(--muted); font-size: var(--font-sm); }
+.session-env { display: grid; min-width: 0; }
+.session-env small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-project .badge { justify-self: start; max-width: 100%; height: 20px; padding: 0 var(--space-2); font-size: 11px; }
+.session-platform { display: flex; align-items: center; gap: var(--space-2); }
+.session-platform svg { flex: none; }
+.session-item time, .session-duration { min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.session-platform { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-status { display: grid; justify-items: start; min-width: 0; }
+.session-status .badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.session-history { margin-top: var(--space-4); }
+.session-history-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-2) 0; }
+.session-item[data-checkable] { display: flex; align-items: center; }
+.session-item[data-checkable] .session-row { flex: 1; min-width: 0; }
+.session-item .session-check { margin-left: var(--space-4); }
+.session-history-bar .check-line { padding-left: calc(var(--space-4) + 1px); }
+.artifact-line { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; color: var(--muted); font-size: var(--font-sm); }
+.session-pages { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-3); color: var(--muted); }

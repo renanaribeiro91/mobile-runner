@@ -1,0 +1,10 @@
+.perf-panel { display: grid; gap: var(--space-3); padding: var(--space-3); align-content: start; }
+.perf-head { display: flex; align-items: center; gap: var(--space-3); }
+.perf-curve { flex: 1; height: 40px; color: var(--accent); border-bottom: 1px solid var(--line); }
+.perf-spacer { flex: 1; }
+.perf-head button { height: 28px; min-height: 0; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--font-sm); }
+.perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-2); margin: 0; }
+.perf-grid > div { display: grid; align-content: space-between; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.perf-grid dt { color: var(--muted); font-size: var(--font-sm); }
+.perf-grid dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.env-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

@@ -1,0 +1,11 @@
+/* ---------- Logs ---------- */
+
+/* ---------- Misc shared ---------- */
+.card-link { display: flex; }
+.advanced-actions { margin-top: var(--space-3); }
+
+/* ---------- Theme switch (sidebar footer) ---------- */
+.theme-switch { min-width: 0; display: flex; gap: var(--space-1); margin: 0 var(--space-2); padding: var(--space-1); width: fit-content; border-radius: var(--radius-md); background: var(--surface-2); border: 1px solid var(--line); }
+.theme-switch button { width: var(--control-h); height: var(--control-h); padding: 0; border-radius: var(--radius-md); }
+.theme-switch button[aria-pressed="true"] { background: var(--surface-active); color: var(--accent); border-color: transparent; }
+.elapsed { display: block; color: var(--muted); font-size: var(--font-sm); }

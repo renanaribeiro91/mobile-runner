@@ -57,3 +57,16 @@ export async function readWholeSession(sessionId: string): Promise<LogEvent[]> {
     since = last;
   }
 }
+
+/**
+ * What the screen keeps after one more read. Events are time-ordered by id, so what came after the last one seen is appended and the view keeps its newest window.
+ * `first` is the quick read of a session's newest lines, when this is its first. `added` counts the lines that arrived since what was on screen.
+ */
+export async function readFurther(sessionId: string, previous: LogEvent[] | null, first: LogEvent[] | null, reading: () => boolean) {
+  const since = previous?.at(-1)?.id;
+  const received = first && isWhole(first) ? [] : await readLogs(since ? { sessionId, limit: READ_LIMIT, since } : { sessionId, limit: READ_LIMIT });
+  const logs = first ? (isWhole(first) ? first : received) : since ? keepNewest([...previous!, ...received], reading()) : received;
+  const changed = first ? logs !== first : since ? received.length > 0 : !previous || previous.length !== logs.length || previous.some((log, index) => !sameLog(log, logs[index]));
+  const added = !changed || first ? 0 : since ? received.length : countNew(previous, logs);
+  return { logs, changed, added };
+}

@@ -1,0 +1,33 @@
+/* The column labels of the log grid: outside the scroller, on the same grid template as the rows, so they never drift from the cells. */
+.log-head { display: grid; grid-template-columns: var(--log-cols); column-gap: var(--log-gap); align-items: center; flex: none; padding: var(--space-half) calc(var(--log-pad) + var(--log-scroll-w)) var(--space-half) var(--log-pad); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--log-text) 5%, var(--log-bg)); color: var(--muted); }
+.log-head > span { font: 600 10px/20px "Inter Variable", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.log-sort { display: inline-flex; align-items: center; gap: 2px; min-height: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.log-sort:hover { color: var(--text); }
+.log-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.log-line .col-ms, .log-line .col-size, .log-occurrence .col-ms, .log-occurrence .col-size { color: var(--muted); }
+.log-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log-head > .log-num { display: flex; justify-content: flex-end; }
+.log-method { color: var(--text); font-weight: 600; }
+.log-wide { grid-column: span 4; }
+.log-table[data-net="true"] .log-step-name { grid-column: span 2; }
+.log-table[data-net="true"] .log-step > .log-meta { grid-column: span 3; }
+@container (max-width: 700px) {
+  /* Method and size give way first, so the message keeps room beside the status and the duration. */
+  .log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-status-w) var(--log-ms-w); }
+  .log-table[data-net="true"] .col-method, .log-table[data-net="true"] .col-size { display: none; }
+  .log-table[data-net="true"] .log-wide { grid-column: span 3; }
+  .log-table[data-net="true"] .log-step > .log-meta { grid-column: span 2; }
+}
+@container (max-width: 520px) {
+  /* Level and origin are their icons only here (the chips above name them): the message keeps room for its label and its chevron. */
+  .log-table { --log-pad: var(--space-2); --log-gap: var(--space-2); --log-origin: 16px !important; --log-level-w: 16px; --log-status-w: 6ch; }
+  .log-table .log-origin { font-size: 0; }
+  .log-head > span:nth-child(2), .log-head > span:nth-child(3) { font-size: 0; }
+  .log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-status-w); }
+  .log-table .col-method, .log-table .col-ms, .log-table .col-size { display: none; }
+  .log-wide, .log-table[data-net="true"] .log-wide { grid-column: span 2; }
+  .log-step > .log-meta { display: none; }
+  /* The right column is only as wide as the count or the failure a line has. */
+  .log-table:not([data-net="true"]) .log-head > :last-child { display: none; }
+  .log-table:not([data-net="true"]) { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) auto; }
+}

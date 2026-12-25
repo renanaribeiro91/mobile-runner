@@ -1,5 +1,5 @@
 import { FolderOpen, X } from 'lucide-react';
-import { invoke } from '../../../../shared/runner/runner';
+import { revealFile } from '../../../../shared/components/saved-file';
 import { iconSize } from '../../../../shared/components/icons';
 import { SessionNotice } from './SessionNotice';
 import type { useTicket } from '../hooks/use-ticket';
@@ -14,7 +14,7 @@ export function TicketNotice({ ticket, busy, failure, close }: Pick<ReturnType<t
   if (failure) return <SessionNotice tone="danger" title="As evidências não foram juntadas" action={dismiss} alert>{failure}</SessionNotice>;
   if (!ticket) return null;
   return <SessionNotice tone="info" testId="ticket-notice" title={ticket.copied ? 'Texto do ticket copiado' : 'Evidências juntadas'}
-    action={<><button type="button" onClick={() => { void invoke('files.reveal', { path: ticket.file }).catch(() => {}); }}><FolderOpen size={iconSize.md} aria-hidden="true" />Mostrar na pasta</button>{dismiss}</>}>
+    action={<><button type="button" onClick={() => revealFile(ticket.file)}><FolderOpen size={iconSize.md} aria-hidden="true" />Mostrar na pasta</button>{dismiss}</>}>
     {ticket.copied ? 'Cole no ticket. ' : 'O texto está em ticket.md. '}Anexe {listOf(ticket.attach)}. Não anexe {listOf(ticket.internal)}: trazem as chamadas completas do app, com tokens e dados pessoais.
   </SessionNotice>;
 }

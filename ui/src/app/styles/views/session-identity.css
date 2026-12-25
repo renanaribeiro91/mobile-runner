@@ -1,0 +1,12 @@
+.session-platform { display: inline-flex; align-items: center; gap: var(--space-2); }
+.actions > button, .section-head > button, .check-action > button, .empty-state > button { display: inline-flex; align-items: center; gap: var(--space-2); }
+summary > svg.lucide { margin-right: var(--space-2); vertical-align: -3px; color: var(--muted); }
+.tabs [role="tab"] { display: inline-flex; align-items: center; gap: var(--space-2); }
+/* The identity of an open session or install: labelled fields side by side; a value that does not fit is cut with an ellipsis and carries its full text in the title. */
+.session-identity { flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), max-content)); gap: var(--space-2) var(--space-5); margin: 0; }
+.session-fact { display: grid; align-content: start; gap: var(--space-half); min-width: 0; max-width: 28rem; }
+.session-fact dt { color: var(--muted); font: 600 11px/16px "Inter Variable", system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.session-fact dd { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin: 0; font-size: var(--font-sm); }
+.session-fact dd > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-fact dd svg { flex: none; }
+.session-kind { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

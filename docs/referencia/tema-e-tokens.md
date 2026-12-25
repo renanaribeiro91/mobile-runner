@@ -1,6 +1,6 @@
 # Tema e tokens da interface
 
-Fonte única: `ui/src/app/styles.css` (tokens no topo). O tema é o atributo `data-theme` em `<html>`.
+Fonte única: `ui/src/app/styles/base/tokens.css` (as demais regras em `ui/src/app/styles/`, na ordem de `ui/src/app/styles.css`). O tema é o atributo `data-theme` em `<html>`.
 
 - Padrão: `dark` (paleta original: fundo `#09111f`, superfície `#111d30`, borda `#2d405b`, texto `#f3f7ff`, destaque `#65ddc5`). Sem preferência salva, o app abre escuro, independentemente do sistema.
 - `light`: tema claro (fundo `#f2f5f7`, superfície `#ffffff`, destaque `#0d6b56`).

@@ -31,13 +31,13 @@ async function open(extra = {}) {
     window.__calls = []; window.__listeners = [];
     window.runner = { on: listener => { window.__listeners.push(listener); return () => {}; }, invoke: async (channel, payload) => {
       window.__calls.push({ channel, payload });
-      if (channel === 'catalog.list') return [repository, ...(extra.providerRepo ? [{ id: 'carrinho', defaultBranch: 'main', manifest: { displayName: 'Carrinho', stages: { local: {} }, platforms: { web: {} }, variants: [] } }, ...(extra.second ? [{ id: 'pagamentos', defaultBranch: 'main', manifest: { displayName: 'Pagamentos', stages: { local: {} }, platforms: { web: {} }, variants: [] } }] : [])] : [])];
+      if (channel === 'catalog.list') return [repository, ...(extra.hosts ? [{ ...repository, id: 'loja', manifest: { ...repository.manifest, displayName: 'Loja' } }] : []), ...(extra.providerRepo ? [{ id: 'carrinho', defaultBranch: 'main', manifest: { displayName: 'Carrinho', stages: { local: {} }, platforms: { web: {} }, variants: [] } }, ...(extra.second ? [{ id: 'pagamentos', defaultBranch: 'main', manifest: { displayName: 'Pagamentos', stages: { local: {} }, platforms: { web: {} }, variants: [] } }] : [])] : [])];
       if (channel === 'git.branches') return payload.find ? { commit: { sha: 'abc1234def5678', subject: 'achado', author: 'Ana', committedAt: new Date().toISOString() } } : window.__refs ?? refs;
       if (channel === 'session.options' && extra.slow && payload.sourceMode === 'ref') await new Promise(resolve => setTimeout(resolve, 700));
       if (channel === 'session.options' && extra.unreadable) return { ...plain, unreadable: 'Linha 3, "environments": a propriedade não existe aqui.' };
       if (channel === 'session.options') return payload.repositoryId !== 'app' ? plain : payload.ref === 'develop' ? (extra.noConfig ? { stages: {}, platforms: {}, variants: [], noConfiguration: true } : plain) : withVariants;
       if (channel === 'session.stop') { window.__stopped = true; return { id: payload.sessionId, state: 'STOPPING' }; }
-      if (channel === 'session.linkable') return (extra.providerRepo || extra.none || extra.many) && payload.repositoryId === 'app' ? (window.__stopped ? rows.map(row => ({ ...row, providers: row.providers.map(item => ({ ...item, running: [] })) })) : rows) : [];
+      if (channel === 'session.linkable') return (extra.providerRepo || extra.none || extra.many) && (payload.repositoryId === 'app' || extra.hosts && payload.repositoryId === 'loja') ? (window.__stopped ? rows.map(row => ({ ...row, providers: row.providers.map(item => ({ ...item, running: [] })) })) : rows) : [];
       if (channel === 'contract.read') return { repositoryId: 'app', file: '.mobile-runner.json', version: { mode: 'local', branch: 'feat/mobile-runner', sha: 'a' }, folderBranch: 'feat/mobile-runner', editable: true, present: false, contract: null, scripts: [] };
       if (channel === 'session.plan') return { status: 'READY', planDigest: 'a'.repeat(64), commitSha: 'b'.repeat(40), items: [] };
       if (channel === 'session.start') return { id: 'd34db33f-0000-4000-8000-000000000000', state: 'STARTING' };
@@ -309,5 +309,21 @@ test('um SHA colado na versão do projeto ligado procura o commit nesse projeto;
     expect((await calls('git.branches')).filter(call => call.find)).toEqual([{ repositoryId: 'carrinho', find: 'abc1234def' }]);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('listbox', { name: 'Versões' })).toHaveCount(0);
+  } finally { await app.close(); await server.close(); }
+});
+
+test('a versão escolhida de um projeto ligado vale só para o projeto em que foi escolhida', async () => {
+  const { app, server, page, section } = await open({ providerRepo: true, hosts: true });
+  try {
+    const project = section.getByLabel('Projeto', { exact: true }), version = section.getByLabel('Versão de Carrinho');
+    await project.selectOption('app');
+    await version.click();
+    await page.getByRole('listbox', { name: 'Versões' }).getByRole('option', { name: 'develop' }).click();
+    await expect(version).toHaveValue('develop');
+    await project.selectOption('loja');
+    await expect(version).toHaveValue('main · local · 2 alterações');
+    await project.selectOption('app');
+    await source(section, 'Carrinho').selectOption('local');
+    await expect(version).toHaveValue('develop');
   } finally { await app.close(); await server.close(); }
 });

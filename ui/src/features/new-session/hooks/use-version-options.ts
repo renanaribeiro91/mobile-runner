@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSlow } from '../../../shared/hooks/use-slow';
 import { invoke, useRunner } from '../../../shared/runner/runner';
 import type { Repository } from '../model/session-choice.types';
 import { TYPING_MS, SHOW_WAIT_MS } from '../model/use-version-options.constants.ts';
@@ -15,7 +16,6 @@ function readOptions(key: string, registered: Repository, result: unknown): Vers
 /** What one version of the project offers (core `session.options`), remembered while the screen is in use. */
 export function useVersionOptions({ active, registered, sourceMode, ref, validRef, typed, onChanged }: Options) {
   const [version, setVersion] = useState<VersionOptions | null>(null);
-  const [slow, setSlow] = useState(false);
   const [projectTick, setProjectTick] = useState(0);
   const cache = useRef(new Map<string, VersionOptions>());
   const hasRef = sourceMode !== 'local';
@@ -48,13 +48,7 @@ export function useVersionOptions({ active, registered, sourceMode, ref, validRe
   });
   // The cache only lives while the screen is in use: leaving it, where a configuration may be saved, starts clean and coming back reads the version again.
   useEffect(() => { if (!active) cache.current.clear(); }, [active]);
-  // A short wait shows nothing; only a real one shows the placeholder, so quick answers do not flash.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: key é o gatilho: cada consulta nova reinicia a espera do indicador.
-  useEffect(() => {
-    setSlow(false);
-    if (!loading) return;
-    const timer = setTimeout(() => setSlow(true), SHOW_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [loading, key]);
+  // A short wait shows nothing; only a real one shows the placeholder, so quick answers do not flash. Each new read starts the wait over.
+  const slow = useSlow(loading, SHOW_WAIT_MS, key);
   return { resolved, loading, slow };
 }

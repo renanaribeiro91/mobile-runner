@@ -1,0 +1,53 @@
+/* Mobile Runner design system. Theme: data-theme on <html> = dark (default) | light | auto; see docs/referencia/tema-e-tokens.md. One token set; the desktop shell works fully offline.
+   Radius 4/8/12, spacing on a 4/8 grid, Inter, a single accent. Dark by default, light via prefers-color-scheme. */
+:root {
+  color-scheme: dark;
+  /* Dark is the default theme (original palette). Light: :root[data-theme="light"]; Auto: follows the system. */
+  --bg: #09111f; --surface: #111d30; --surface-2: #0d1828; --surface-hover: #182a43; --surface-active: #1d3250;
+  --line: #2d405b; --line-strong: #3e5879; --field-border: #5f7a9c;
+  --text: #f3f7ff; --muted: #a8bcd5; --placeholder: #93a8c2;
+  --accent: #65ddc5; --accent-hover: #86ead6; --on-accent: #062238;
+  --ok: #92eec5; --warn: #ffd18a; --danger: #ff9faa;
+  --focus: #8ab4f8;
+  --syn-key: #8ab4f8; --syn-bool: #d7a8ff;
+  --log-bg: #060d19; --log-text: #cfdbee;
+  --font-sm: 13px; --font-md: 14px; --font-heading-sm: 15px; --font-lg: 18px; --font-xl: 26px;
+  --space-half: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px;
+  --control-h: 36px;
+  /* The phone frame is imagery of hardware, the same in every theme. */
+  --device-screen: #000; --device-mark: #65ddc5; --device-bezel: #05080f; --device-scrim: rgba(9, 17, 31, .86); --device-text: #e5ecf6; --device-muted: #c3cedd;
+  --rec-bg: #28181d; --rec-text: #ffb4bb; --rec-dot: #ff6b78; --backdrop: rgba(0, 0, 0, .6);
+  --radius-device: 26px; --radius-pill: 99px;
+  --tint: 12%;
+  font: var(--font-md)/1.5 "Inter Variable", system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2f5f7; --surface: #ffffff; --surface-2: #f6f8fa; --surface-hover: #edf1f4; --surface-active: #e2eeea;
+  --line: #d7dee4; --line-strong: #aebac3; --field-border: #7f8b97;
+  --text: #17222a; --muted: #4a5a65; --placeholder: #5d6d78;
+  --accent: #0d6b56; --accent-hover: #0a5644; --on-accent: #ffffff;
+  --ok: #17664c; --warn: #7a4e0e; --danger: #a12b38;
+  --focus: #0d6b56;
+  --syn-key: #1d4f9c; --syn-bool: #6b3fa0;
+  --log-bg: #f1f4f6; --log-text: #22333c;
+  --tint: 9%;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="auto"] {
+    color-scheme: light;
+    --bg: #f2f5f7; --surface: #ffffff; --surface-2: #f6f8fa; --surface-hover: #edf1f4; --surface-active: #e2eeea;
+    --line: #d7dee4; --line-strong: #aebac3; --field-border: #7f8b97;
+    --text: #17222a; --muted: #4a5a65; --placeholder: #5d6d78;
+    --accent: #0d6b56; --accent-hover: #0a5644; --on-accent: #ffffff;
+    --ok: #17664c; --warn: #7a4e0e; --danger: #a12b38;
+    --focus: #0d6b56;
+    --syn-key: #1d4f9c; --syn-bool: #6b3fa0;
+    --log-bg: #f1f4f6; --log-text: #22333c;
+    --tint: 9%;
+  }
+}
+
+* { box-sizing: border-box; }

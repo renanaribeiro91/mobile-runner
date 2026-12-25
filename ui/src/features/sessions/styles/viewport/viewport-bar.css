@@ -1,0 +1,18 @@
+/* Browser size: one quiet row under the session bar, same controls at every width. */
+.viewport-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); font-size: var(--font-sm); }
+.viewport-bar button { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.viewport-field { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); }
+.viewport-field select { width: auto; min-width: 9rem; }
+.viewport-size { display: inline-flex; border: 0; align-items: center; gap: var(--space-2); color: var(--muted); }
+.viewport-size input { width: 5.5rem; font-variant-numeric: tabular-nums; text-align: right; }
+.viewport-dpr { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viewport-name { display: inline-flex; align-items: center; gap: var(--space-1); }
+.viewport-name input { width: 11rem; }
+.viewport-error { color: var(--danger); }
+.nav-bar { flex-wrap: nowrap; margin-top: 0; margin-bottom: var(--space-2); }
+@media (max-width: 520px) { .nav-bar { flex-wrap: wrap; } }
+.nav-bar .device-tools-group { padding-left: var(--space-3); border-left: 1px solid var(--line); }
+.nav-bar .device-tools-group button { height: var(--control-sm, 28px); }
+.nav-url { flex: 1 1 auto; min-width: 0; display: flex; margin: 0; }
+.nav-url input { width: 100%; min-width: 0; }
+.nav-bar .viewport-error { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

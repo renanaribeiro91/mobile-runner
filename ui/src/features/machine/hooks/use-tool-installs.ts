@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke, useRunner } from '../../../shared/runner/runner';
 import { INSTALLABLE_TOOLS } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
-import { explain, messageFor } from '../../../shared/runner/runner-error';
+import { explain } from '../../../shared/runner/runner-error';
+import { toolProgress, type InstallEvent } from '../model/tool-progress';
 import type { InstallTarget, Installer, ToolInstall } from '../../requirements/model/install-tool.types';
 
 /** Installs what is missing on this computer, one after the other when a tool needs another first. `check` looks at the machine again. */
@@ -26,9 +27,9 @@ export function useToolInstalls({ checking, check }: { checking: boolean; check:
   }
   useRunner('doctor.install', payload => {
     if (!payload?.id || !payload.status || !INSTALLABLE_TOOLS[payload.id]) return;
-    const { id, status, step, code } = payload as { id: string; status: string; step?: string; code?: string; percent?: number };
-    const percent = (payload as { percent?: number }).percent ?? (step === 'download' && payload.totalBytes && payload.receivedBytes !== undefined ? Math.min(100, Math.floor(payload.receivedBytes / payload.totalBytes * 100)) : undefined);
-    setToolInstalls(current => current[id]?.status === 'cancelling' && status === 'started' ? current : { ...current, [id]: { status, step, percent, receivedBytes: step === 'download' ? undefined : payload.receivedBytes, totalBytes: step === 'download' ? undefined : payload.totalBytes, message: status === 'failed' ? messageFor(code ?? 'TOOLCHAIN_INSTALL_FAILED') : undefined } });
+    const event = payload as InstallEvent;
+    const { id, status } = event;
+    setToolInstalls(current => current[id]?.status === 'cancelling' && status === 'started' ? current : { ...current, [id]: toolProgress(event) });
     const next = chainRef.current;
     if (next && next.before?.id === id && status !== 'started') { chainRef.current = null; setChained(null); if (status === 'installed') { void installTool(next); return; } }
     if (activeRef.current === id) settled(id, status);
@@ -42,16 +43,17 @@ export function useToolInstalls({ checking, check }: { checking: boolean; check:
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
   }, [toolInstalls]);
+  const markFailed = (id: string, error: unknown) => setToolInstalls(current => ({ ...current, [id]: { status: 'failed', message: explain(error) } }));
   async function installTool(target: InstallTarget) {
     setToolInstalls(current => ({ ...current, [target.id]: { status: 'started' } }));
     try { await invoke('doctor.install', target.payload); }
-    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); settled(target.id, 'failed'); }
+    catch (error) { markFailed(target.id, error); settled(target.id, 'failed'); }
   }
   async function cancelTool(target: InstallTarget) {
     const terminal = ['cancelled', 'failed', 'installed', 'waiting'];
     setToolInstalls(current => terminal.includes(current[target.id]?.status ?? '') ? current : { ...current, [target.id]: { ...current[target.id], status: 'cancelling' } });
     try { await invoke('doctor.install', { ...target.payload, action: 'cancel' }); }
-    catch (error) { setToolInstalls(current => ({ ...current, [target.id]: { status: 'failed', message: explain(error) } })); }
+    catch (error) { markFailed(target.id, error); }
   }
   return {
     blocked: checking || queue !== null,

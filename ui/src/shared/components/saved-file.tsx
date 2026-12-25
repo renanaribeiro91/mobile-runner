@@ -1,5 +1,5 @@
 import { invoke } from '../runner/runner';
-import { useEffect, useState } from 'react';
+import { useBrief } from '../hooks/use-brief';
 import { FolderOpen } from 'lucide-react';
 import { iconSize } from './icons';
 import { PIECE } from '../model/saved-file.constants.ts';
@@ -14,13 +14,14 @@ export async function saveFile(sessionId: string | undefined, extension: 'png' |
 
 /** What was saved lasts a few seconds on screen, like the other notices. */
 export function useSaved() {
-  const [saved, setSaved] = useState<Saved | null>(null);
-  useEffect(() => { if (!saved) return; const timer = setTimeout(() => setSaved(null), 10000); return () => clearTimeout(timer); }, [saved]);
-  return [saved, setSaved] as const;
+  return useBrief<Saved | null>(null, 10000);
 }
+
+/** Shows the file in the system's folder; a folder that cannot be opened has nothing to say. */
+export const revealFile = (path: string) => { void invoke('files.reveal', { path }).catch(() => {}); };
 
 /** "Salvo em <pasta>" with the action that shows the file there. */
 export function SavedNotice({ saved }: { saved: Saved }) {
   return <p className="hint saved-notice" role="status" data-testid="saved-notice">{saved.steps ? 'Vídeo e passo a passo salvos em ' : 'Salvo em '}{saved.folder}{' '}
-    <button type="button" className="link" onClick={() => { void invoke('files.reveal', { path: saved.file }).catch(() => {}); }}><FolderOpen size={iconSize.sm} aria-hidden="true" />Mostrar na pasta</button></p>;
+    <button type="button" className="link" onClick={() => revealFile(saved.file)}><FolderOpen size={iconSize.sm} aria-hidden="true" />Mostrar na pasta</button></p>;
 }

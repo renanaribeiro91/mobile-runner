@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { iconSize } from '../shared/components/icons';
 import { MachineSettings } from '../features/machine/components/MachineSettings';
 import { blockingCount, machineReport } from '../features/machine/model/machine-report';
 import { useMachineCheck } from '../features/machine/hooks/use-machine-check';
 import { useToolInstalls } from '../features/machine/hooks/use-tool-installs';
 import { NewSession } from '../features/new-session/components/NewSession';
-import type { RequirementsFocus } from '../features/requirements/model/prerequisites.types';
 import { useUsedPlatforms } from '../features/projects/hooks/use-used-platforms';
 import { ScreenBoundary } from '../shared/components/screen-boundary';
 import { AgentApproval } from '../features/sessions/agent/components/AgentApproval';
@@ -13,11 +12,10 @@ import { Sessions, prefetchSessions } from '../features/sessions/list/components
 import { Skeleton } from '../shared/components/skeleton';
 import { UpdateBanner } from '../features/updates/components/UpdateBanner';
 import { useUpdate } from '../features/updates/hooks/use-update';
-import { listenToTasks } from '../shared/model/window-tasks';
 import { isPage, pages, type PageId } from './pages.constants';
+import { useNavigation } from './use-navigation';
 import { invoke, useRunner } from '../shared/runner/runner';
 import { SideMenu } from './SideMenu';
-import type { Request } from './app.types';
 
 // Loaded on first use: the guides (with their Markdown renderer) and custom flows are not needed to start a session.
 const HelpCenter = lazy(() => import('../features/help/components/HelpCenter').then(module => ({ default: module.HelpCenter })));
@@ -28,7 +26,6 @@ const Agents = lazy(() => import('../features/agents/components/Agents').then(mo
 const warm = () => { void import('../features/projects/components/Projects'); prefetchSessions(); void import('../features/mirror/components/Mirror'); void import('../features/agents/components/Agents'); void import('../features/help/components/HelpCenter'); };
 if ('requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 3000 }); else setTimeout(warm, 1500);
 const loading = <Skeleton label="Carregando…" />;
-const asked = (id: string) => (current?: Request): Request => ({ id, request: (current?.request ?? 0) + 1 });
 
 function PageTitle({ page }: { page: PageId }) {
   const { icon: Icon, label } = pages.find(item => item.id === page)!;
@@ -36,14 +33,7 @@ function PageTitle({ page }: { page: PageId }) {
 }
 
 export function App() {
-  const [page, setPage] = useState<PageId>('new');
-  // A screen is loaded the first time it is opened, then stays mounted so its state survives navigation.
-  const [opened, setOpened] = useState<ReadonlySet<PageId>>(new Set());
-  useEffect(() => { setOpened(current => current.has(page) ? current : new Set(current).add(page)); }, [page]);
-  const [choose, setChoose] = useState<Request>();
-  const [openItem, setOpenItem] = useState<Request>();
-  const [helpGuide, setHelpGuide] = useState<Request>();
-  const [focus, setFocus] = useState<RequirementsFocus | null>(null);
+  const { page, setPage, opened, choose, openItem, helpGuide, focus, openSession, openGuide, openRequirements, newSessionFor } = useNavigation();
   // The core fell over too often to be restarted: every screen would fail on its own, so the app says it once and offers the way back.
   const [coreStopped, setCoreStopped] = useState(false);
   useRunner('core.stopped', () => setCoreStopped(true));
@@ -53,14 +43,6 @@ export function App() {
   const usedPlatforms = useUsedPlatforms(page === 'repos');
   const { update, versionCheck, checkUpdate, prepareUpdate, applyUpdate, dismissUpdate } = useUpdate();
 
-  const openSession = (id: string) => { setOpenItem(asked(id)); setPage('sessions'); };
-  const openGuide = (file: string) => { setHelpGuide(asked(file)); setPage('help'); };
-  const openRequirements = (next: RequirementsFocus) => { setFocus({ ...next }); setPage('repos'); };
-  // The agent asks for something only a screen here can do: that screen opens and answers.
-  useEffect(() => listenToTasks((task, payload) => {
-    if (task === 'mirror') setPage('mirror');
-    else if (typeof payload.sessionId === 'string') { setOpenItem(asked(payload.sessionId)); setPage('sessions'); }
-  }), []);
 
   return <div className="app">
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
@@ -73,7 +55,7 @@ export function App() {
       </div>
       <div className="page" hidden={page !== 'repos'}>
         <PageTitle page="repos" /><p className="page-description">Adicione projetos e edite o arquivo de configuração de cada um.</p>
-        {opened.has('repos') && <ScreenBoundary><Suspense fallback={loading}><Projects focus={focus} installer={installer} onNewSession={id => { setChoose(asked(id)); setPage('new'); }} onOpenSettings={() => setPage('doctor')} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}
+        {opened.has('repos') && <ScreenBoundary><Suspense fallback={loading}><Projects focus={focus} installer={installer} onNewSession={newSessionFor} onOpenSettings={() => setPage('doctor')} onOpenGuide={openGuide} /></Suspense></ScreenBoundary>}
       </div>
       <div className="page" hidden={page !== 'new'}>
         <PageTitle page="new" /><p className="page-description">Escolha o projeto e onde rodar.</p>

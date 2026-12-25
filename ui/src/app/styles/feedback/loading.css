@@ -1,0 +1,7 @@
+/* ---------- Loading: skeleton rows (motion is off under prefers-reduced-motion) ---------- */
+.skeleton { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.skeleton-row { display: block; height: 44px; border-radius: var(--radius-md); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-hover) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+.skeleton-row:nth-child(2) { width: 85%; }
+.skeleton-row:nth-child(3) { width: 70%; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.progress { display: block; width: 100%; max-width: 360px; height: 6px; margin-top: var(--space-2); accent-color: var(--accent); }

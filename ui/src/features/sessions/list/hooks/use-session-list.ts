@@ -5,7 +5,8 @@ import { forgetEnvironment } from '../../environment/model/environment-memory';
 import type { Session } from '../../shared/model/session.types';
 import { readSessions, unchanged } from '../model/session-reading';
 import { forgetShare } from '../../links/components/ShareSession';
-import { terminalStates } from '../../shared/model/status';
+import { useWindowVisible } from '../../../../shared/hooks/use-window-visible';
+import { nextSelection } from '../model/session-selection';
 import { usePollHealth } from '../../shared/hooks/use-poll-health';
 import { useProjectNames } from './use-project-names';
 
@@ -15,7 +16,7 @@ export function prefetchSessions() { prefetched ??= invoke('session.list', {}).c
 
 /** The sessions and installs of the Runner, kept current, and which one is open. */
 export function useSessionList({ active, open }: { active: boolean; open?: { id: string; request: number } }) {
-  const [visible, setVisible] = useState(() => document.visibilityState === 'visible');
+  const visible = useWindowVisible();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -41,12 +42,11 @@ export function useSessionList({ active, open }: { active: boolean; open?: { id:
       const items = readSessions(result);
       for (const id of known.current ?? []) if (!items.some(item => item.id === id)) { forgetEnvironment(id); forgetShare(id); }
       setSessions(prior => unchanged(prior, items) ? prior : items);
-      // A session that just appeared is the one the user started: show it. On first load, prefer a live one.
-      const fresh = known.current ? items.find(item => !known.current?.has(item.id)) : items.find(item => !terminalStates.has(item.state));
+      const before = known.current;
       known.current = new Set(items.map(item => item.id));
       const wanted = requested.current;
       if (wanted && (items.some(item => item.id === wanted) || installIds.current.has(wanted))) requested.current = '';
-      setSelectedId(selected => wanted || (fresh?.id ?? (items.some(item => item.id === selected) || installIds.current.has(selected) ? selected : items[0]?.id ?? '')));
+      setSelectedId(selected => nextSelection({ items, known: before, wanted, installIds: installIds.current, selected }));
       succeeded();
     } catch {
       if (mounted.current && current === request.current) failed(!known.current);
@@ -57,9 +57,7 @@ export function useSessionList({ active, open }: { active: boolean; open?: { id:
 
   useEffect(() => {
     mounted.current = true;
-    const visibilityChanged = () => setVisible(document.visibilityState === 'visible');
-    document.addEventListener('visibilitychange', visibilityChanged);
-    return () => { mounted.current = false; ++request.current; dropCatalog(); document.removeEventListener('visibilitychange', visibilityChanged); };
+    return () => { mounted.current = false; ++request.current; dropCatalog(); };
   }, [dropCatalog]);
 
   useEffect(() => {

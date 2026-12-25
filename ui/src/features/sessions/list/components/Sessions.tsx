@@ -4,7 +4,6 @@ import { iconSize } from '../../../../shared/components/icons';
 import { Skeleton } from '../../../../shared/components/skeleton';
 import { InstallWorkspace } from '../../workspace/components/InstallWorkspace';
 import { NoSessions } from './NoSessions';
-import { platformName } from '../../workspace/components/SessionFacts';
 import { SessionHistory } from './SessionHistory';
 import { SessionListNotes } from './SessionListNotes';
 import { SessionHead, SessionRow } from './SessionRow';
@@ -12,15 +11,14 @@ import { SessionWorkspace } from '../../workspace/components/SessionWorkspace';
 import type { Session } from '../../shared/model/session.types';
 import { linkReader } from '../../links/model/session-links';
 import { choiceOf, rowsOf, stageOf } from '../model/session-rows';
-import { isSharing } from '../../links/components/ShareSession';
 import { StopDialog } from '../../stop/components/StopDialog';
-import type { StopRequest } from '../../stop/model/stop-dialog.types';
 import { SwitchLinkDialog } from '../../stop/components/SwitchLinkDialog';
 import type { LinkSwitch } from '../../stop/model/switch-link-dialog.types';
 import { PollHealthSlot } from '../../shared/hooks/use-poll-health';
 import { pollStalledText } from '../../shared/model/use-poll-health.constants.ts';
 import { useSessionActions } from '../hooks/use-session-actions';
 import { useSessionList } from '../hooks/use-session-list';
+import { useStopRequest } from '../hooks/use-stop-request';
 import '../../styles/sessions.css';
 
 export { prefetchSessions } from '../hooks/use-session-list';
@@ -34,21 +32,10 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
   const reportPoll = useCallback((key: string, value: boolean) => setStalledPolls(current => current.has(key) === value ? current : value ? new Set(current).add(key) : new Set([...current].filter(item => item !== key))), []);
   const stalled = list.stalled || stalledPolls.size > 0;
   const [errorsRequest, setErrorsRequest] = useState('');
-  const [stopRequest, setStopRequest] = useState<StopRequest | null>(null);
   const [linkSwitch, setLinkSwitch] = useState<LinkSwitch | null>(null);
   const linksOf = useMemo(() => linkReader(sessions, nameOf), [sessions, nameOf]);
 
-  // Stopping asks only when there is a real choice: another session that uses it, a recording, a LAN share, a linked project still running. Otherwise it stops at once; the logs stay and "Iniciar novamente" brings it back.
-  function askStop(session: Session, { recording = false } = {}) {
-    const shared = isSharing(session.id);
-    if (session.usedBy?.length || recording || shared || linksOf(session).some(link => link.alive)) setStopRequest({ id: session.id, label: nameOf(session.repositoryId), recording, shared });
-    else void actions.stop(session.id);
-  }
-  const stopping = sessions.find(session => session.id === stopRequest?.id);
-  const stoppingUsers = (stopping?.usedBy ?? []).map(user => {
-    const host = sessions.find(session => session.id === user.id);
-    return { id: user.id, text: [nameOf(user.repositoryId), host ? platformName(host.platform ?? '') : '', host?.device].filter(Boolean).join(' · ') };
-  });
+  const stopRequest = useStopRequest({ sessions, nameOf, linksOf, stop: actions.stop });
   const showErrors = (session: Session) => {
     const id = session.reason === 'LINKED_PROVIDER_FAILED' ? session.links?.find(link => link.state === 'FAILED')?.sessionId ?? session.id : session.id;
     pick(id); setErrorsRequest(id);
@@ -70,7 +57,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       relink: (repositoryId: string) => { void actions.relink(id, repositoryId); }, isRelinking: (repositoryId: string) => actions.isRelinking(id, repositoryId) };
     return row && <SessionWorkspace key={id} {...space} row={row} session={session} label={nameOf(session.repositoryId)} stage={stageOf(session, projects)} errorsRequest={errorsRequest === id} onErrorsShown={() => setErrorsRequest('')}
       stopping={actions.isStopping(id) || session.state === 'STOPPING'} rerunning={actions.isRerunning(id)} revealing={actions.isRevealing(id)} relations={relations}
-      onAskStop={extra => askStop(session, extra)} onRetryStop={() => { void actions.stop(id); }} onRerun={() => { void actions.rerun(id); }} onReveal={() => { void actions.revealArtifact(id); }} showErrors={() => showErrors(session)} />;
+      onAskStop={extra => stopRequest.ask(session, extra)} onRetryStop={() => { void actions.stop(id); }} onRerun={() => { void actions.rerun(id); }} onReveal={() => { void actions.revealArtifact(id); }} showErrors={() => showErrors(session)} />;
   }
 
   return <PollHealthSlot value={reportPoll}><section aria-labelledby="sessions-title" className="sessions">
@@ -85,7 +72,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     {!listing && (session ? sessionSpace(session) : operation && <InstallWorkspace key={operation.id} operation={operation} row={row} {...space} />)}
     <SessionHistory visible={listing} rows={ended} selectedId={selectedId} pick={pick} isInstall={list.isInstall} removing={actions.removing} onRemove={actions.remove} />
     <SwitchLinkDialog change={linkSwitch} onCancel={() => setLinkSwitch(null)} onConfirm={({ sessionId, repositoryId, source }) => { setLinkSwitch(null); void actions.relink(sessionId, repositoryId, source); }} />
-    <StopDialog request={stopRequest} session={stopping} links={stopping ? linksOf(stopping) : []} users={stoppingUsers} onCancel={() => setStopRequest(null)}
-      onConfirm={choice => { setStopRequest(null); if (stopping) void actions.stopChosen(stopping.id, choice); }} />
+    <StopDialog request={stopRequest.request} session={stopRequest.session} links={stopRequest.session ? linksOf(stopRequest.session) : []} users={stopRequest.users} onCancel={stopRequest.clear}
+      onConfirm={choice => { stopRequest.clear(); if (stopRequest.session) void actions.stopChosen(stopRequest.session.id, choice); }} />
   </section></PollHealthSlot>;
 }

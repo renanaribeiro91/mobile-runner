@@ -1,0 +1,16 @@
+/* Inspector: one docked panel with one flat tab per tool; the DevTools frontend fills the area of the tabs it backs. */
+.inspector { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.inspector-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2); border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.inspector-tabs { display: flex; gap: var(--space-1); min-width: 0; overflow-x: auto; }
+.inspector-tabs button { transition: none; display: inline-flex; align-items: center; gap: var(--space-1); height: 32px; min-height: 0; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); font-size: var(--font-sm); font-weight: 500; white-space: nowrap; }
+.inspector-tabs button:hover { color: var(--text); background: transparent; }
+.inspector-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); background: transparent; }
+.inspector-bar > button { width: 28px; height: 28px; min-height: 0; padding: 0; }
+.device-frame canvas[data-picking] { cursor: crosshair; }
+.inspector-body { display: grid; flex: 1; min-height: 0; }
+.inspector-body > [role="tabpanel"] { min-height: 0; overflow: auto; }
+.inspector-body > [role="tabpanel"][hidden] { display: none; }
+.inspector-frame { position: relative; overflow: hidden !important; background: var(--surface-2); }
+.inspector-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.inspector-body .session-notice { margin: var(--space-3); }
+.inspector-loading { margin: 0; padding: var(--space-4); color: var(--muted); }
