@@ -24,3 +24,7 @@ test('a superfície pública (canais, schemas, prazos, ferramentas MCP e ajuda d
   if (process.env.MR_UPDATE_SURFACE === '1') await writeFile(SNAPSHOT, `${JSON.stringify(surface, null, 1)}\n`);
   assert.deepEqual(surface, JSON.parse(await readFile(SNAPSHOT, 'utf8')));
 });
+
+test('todo schema compila, mesmo compilado só no primeiro pedido', () => {
+  for (const group of [validators, agentValidators, controlValidators]) for (const [channel, validate] of Object.entries(group)) assert.equal(typeof validate({}), 'boolean', channel);
+});
