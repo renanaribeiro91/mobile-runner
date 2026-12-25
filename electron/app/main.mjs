@@ -36,9 +36,10 @@ import { createWebSessions } from '../web-sessions/web-sessions.mjs';
 import { createWindowCalls } from '../windows/window-calls.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from '../windows/window-state.mjs';
 import { isRunning } from '../../src/shared/domain/sessions/session-states.mjs';
-import { ANDROID_LICENSE_URL, PROBE_PARTITION, PROBE_TIMEOUT_MS, UPDATED_NOTICE_MS } from './main.constants.mjs';
+import { PROBE_PARTITION, PROBE_TIMEOUT_MS, UPDATED_NOTICE_MS } from './main.constants.mjs';
+import { ANDROID_TERMS_URL } from '../../src/shared/domain/devices/android-terms.constants.mjs';
 
-const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_LICENSE_URL]);
+const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_TERMS_URL]);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** @type {any} */
 let window;

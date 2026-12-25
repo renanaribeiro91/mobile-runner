@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { withSecretLines } from './secret-lines.mjs';
 import { redactValues, sanitizeLogEvent } from './sanitize.mjs';
 import { BRACKET_FAILURE, DIAGNOSTICS, LOOPBACK_URL, NETWORK_ADDRESS, RUNNER_PUBLIC_VARIABLES } from './build-diagnostics.constants.mjs';
 
@@ -8,10 +9,8 @@ export const isBracketWarning = line => /^\[!\] /.test(line) && !BRACKET_FAILURE
 /** Values hidden from logs: everything from the user's environment except the Runner's own public facts. Longest first, so a value never leaks around a shorter one it contains. */
 export function redactableValues(env) {
   // A loopback address (a linked session's output) or a bare host or port carries no secret; hiding it would only blur diagnostics.
-  return Object.entries(env).filter(([key, value]) => !RUNNER_PUBLIC_VARIABLES.has(key) && typeof value === 'string' && value.length >= 4 && !LOOPBACK_URL.test(value) && !NETWORK_ADDRESS.test(value))
-    .map(([, value]) => value)
-    // A value that spans lines (a certificate, a key) is also hidden line by line: its lines reach the output in separate reads.
-    .flatMap(value => value.includes('\n') ? [value, ...value.split(/\r?\n/).filter(piece => piece.trim().length >= 4)] : [value])
+  return withSecretLines(Object.entries(env).filter(([key, value]) => !RUNNER_PUBLIC_VARIABLES.has(key) && typeof value === 'string' && value.length >= 4 && !LOOPBACK_URL.test(value) && !NETWORK_ADDRESS.test(value))
+    .map(([, value]) => value))
     .sort((a, b) => b.length - a.length);
 }
 

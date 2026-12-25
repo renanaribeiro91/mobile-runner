@@ -9,6 +9,7 @@ import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { RUNNER_SOURCE_PATHS } from './runner-source.constants.mjs';
+import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
 
 const hash = (/** @type {import('node:crypto').BinaryLike} */ value) => createHash('sha256').update(value).digest('hex');
 const stale = () => Object.assign(new Error(), { code: 'PREFLIGHT_STALE' });
@@ -56,7 +57,7 @@ async function readProvenance(root, archive) {
   } catch (/** @type {any} */ error) {
     if (error.code !== 'ENOENT' && !(archive && !process.versions.electron && error.code === 'ENOTDIR')) throw stale();
   }
-  if (metadata && (metadata.schemaVersion !== 1 || metadata.distributionType !== 'mobile-runner' || !/^[a-f0-9]{64}$/.test(metadata.runnerSourceHash ?? ''))) throw stale();
+  if (metadata && (metadata.schemaVersion !== 1 || metadata.distributionType !== 'mobile-runner' || !DIGEST.test(metadata.runnerSourceHash ?? ''))) throw stale();
   return metadata;
 }
 

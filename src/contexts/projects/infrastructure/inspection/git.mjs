@@ -4,7 +4,8 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
-import { shaPattern, forbiddenSegment, BLOB_CACHE_LIMIT } from './git.constants.mjs';
+import { forbiddenSegment, BLOB_CACHE_LIMIT } from './git.constants.mjs';
+import { COMMIT_SHA } from '../../../../shared/domain/values/digests.constants.mjs';
 
 function validPath(name) {
   return name && !name.includes('\\') && !name.startsWith('/') &&
@@ -23,7 +24,7 @@ async function git(checkout, args, maxBuffer = 16 * 1024 * 1024) {
 
 /** Inventory only blobs from an exact commit. No checkout, hooks, or scripts run. */
 export async function gitTree(checkout, sha) {
-  requireCondition(path.isAbsolute(checkout) && shaPattern.test(sha), 'GIT_REF_INVALID');
+  requireCondition(path.isAbsolute(checkout) && COMMIT_SHA.test(sha), 'GIT_REF_INVALID');
   const output = await git(checkout, ['ls-tree', '-r', '-z', '--full-tree', sha]);
   const records = output.split('\0').filter(Boolean);
   requireCondition(records.length <= 100000, 'INSPECTION_LIMIT');
@@ -42,7 +43,7 @@ const blobCache = new Map();
 
 /** Reads only an inventoried regular blob and caps inspection input size. Blobs are content-addressed, so a read is reused. */
 export async function gitText(checkout, sha, tree, relativePath, { maxBytes = 512 * 1024 } = {}) {
-  requireCondition(path.isAbsolute(checkout) && shaPattern.test(sha) && validPath(relativePath) &&
+  requireCondition(path.isAbsolute(checkout) && COMMIT_SHA.test(sha) && validPath(relativePath) &&
     tree.files.has(relativePath), 'INSPECTION_INVALID');
   const { blobSha } = tree.files.get(relativePath);
   let content = blobCache.get(blobSha);

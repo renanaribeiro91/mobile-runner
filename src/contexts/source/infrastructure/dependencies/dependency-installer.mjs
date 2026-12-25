@@ -8,11 +8,11 @@ import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
 import { networkFailureOf } from '../../../../shared/process/failures/network-failure.mjs';
-import { killTree } from '../../../../shared/process/termination/kill-tree.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { sanitizeLogEvent } from '../../../../shared/text/sanitize.mjs';
 import { readUserNpmrc, registryTlsEnv } from './registry.mjs';
 import { INSTALLER_CACHES, INSTALL_MIN_FREE_BYTES, DISK_CHECK_MS, INSTALLER_POINTER } from './dependency-installer.constants.mjs';
+import { killOnAbort } from '../../../../shared/process/termination/kill-on-abort.mjs';
 
 export const cachesOf = install => install.manager === 'pnpm' ? ['pnpm-store', 'pnpm-cache'] : install.manager === 'yarn' ? [install.berry ? 'yarn-berry' : 'yarn-cache'] : ['npm-cache'];
 
@@ -39,17 +39,15 @@ export function runInstaller(file, args, { cwd, env, signal, freeBytes = freeByt
     let failure, diskFull = false, stderr = '';
     // yarn Berry reports its errors on stdout.
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-16384); });
-    const abort = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
+    const { kill, release } = killOnAbort(child, signal);
     const diskWatch = setInterval(() => {
-      freeBytes(cwd).then(free => { if (free < INSTALL_MIN_FREE_BYTES && !diskFull) { diskFull = true; abort(); } }, () => {});
+      freeBytes(cwd).then(free => { if (free < INSTALL_MIN_FREE_BYTES && !diskFull) { diskFull = true; kill(); } }, () => {});
     }, DISK_CHECK_MS);
     diskWatch.unref();
-    signal?.addEventListener('abort', abort, { once: true });
-    if (signal?.aborted) abort();
     child.once('error', error => { failure = error; });
     child.once('close', code => {
       clearInterval(diskWatch);
-      signal?.removeEventListener('abort', abort);
+      release();
       if (signal?.aborted) reject(signal.reason);
       else if (failure) reject(failure);
       else if (code === 0 && !diskFull) resolve();

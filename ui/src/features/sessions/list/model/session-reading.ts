@@ -1,6 +1,6 @@
 import { mainStatus } from '../../../../../../src/shared/domain/sessions/session-states.mjs';
 import type { Session } from '../../shared/model/session.types';
-import { sessionIdPattern } from './session-reading.constants.ts';
+import { SESSION_ID } from '../../../../../../src/shared/domain/sessions/session-id.constants.mjs';
 
 function validArtifact(artifact: Session['artifact']) {
   return artifact === undefined || (typeof artifact === 'object' && /^[^/\\\0]{1,200}$/.test(artifact.name) &&
@@ -11,7 +11,7 @@ function validArtifact(artifact: Session['artifact']) {
 export function isSession(value: unknown): value is Session {
   if (!value || typeof value !== 'object') return false;
   const item = value as Session;
-  return sessionIdPattern.test(item.id) && typeof item.state === 'string' &&
+  return SESSION_ID.test(item.id) && typeof item.state === 'string' &&
     Object.hasOwn(mainStatus, item.state) &&
     ['repositoryId', 'stage', 'stageName', 'platform', 'variant', 'createdAt', 'reason', 'commitSha', 'sourceMode', 'ref', 'readiness', 'appReady', 'appStatus', 'serverUrl', 'remoteUrl', 'device'].every(key => {
       const field = item[key as keyof Session];

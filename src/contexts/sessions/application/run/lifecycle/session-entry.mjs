@@ -5,8 +5,9 @@ import { isStageName } from '../../../../../shared/domain/sessions/stage.mjs';
 import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
 import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
 import { OWNER } from '../../session.constants.mjs';
-import { digest } from './session-proof.constants.mjs';
-import { SESSION_NAME, PLATFORMS, INTENT_FIELDS, MAX_LINKS } from './session-entry.constants.mjs';
+import { SESSION_NAME, INTENT_FIELDS, MAX_LINKS } from './session-entry.constants.mjs';
+import { DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
+import { PLATFORMS } from '../../../../../shared/domain/devices/platforms.constants.mjs';
 
 const validLink = link => typeof link?.repositoryId === 'string' && (link.sourceMode === 'local' ? link.ref === undefined
   : link.sourceMode === 'ref' && typeof link.ref === 'string' && link.ref !== '');
@@ -14,7 +15,7 @@ const validLink = link => typeof link?.repositoryId === 'string' && (link.source
 /** The request as Start accepts it, in a copy of its own: a caller changing its object meanwhile changes nothing here. */
 export function acceptedIntent(input, { id, planDigest }) {
   requireCondition(input && typeof input === 'object' && !Array.isArray(input) && typeof input.repositoryId === 'string' && isStageName(input.stage) &&
-    PLATFORMS.includes(input.platform) && SESSION_NAME.test(id) && digest.test(planDigest) && Object.keys(input).every(key => INTENT_FIELDS.includes(key)), 'COMMAND_INVALID');
+    PLATFORMS.includes(input.platform) && SESSION_NAME.test(id) && DIGEST.test(planDigest) && Object.keys(input).every(key => INTENT_FIELDS.includes(key)), 'COMMAND_INVALID');
   requireCondition(input.links === undefined || (Array.isArray(input.links) && input.links.length <= MAX_LINKS && input.links.every(validLink)), 'COMMAND_INVALID');
   return JSON.parse(JSON.stringify(input));
 }

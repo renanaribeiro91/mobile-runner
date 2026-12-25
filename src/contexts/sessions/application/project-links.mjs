@@ -11,6 +11,7 @@ import { readHead, readRef } from '../../source/infrastructure/git/git-checkout-
 import { listSessions } from './session-store.mjs';
 import { withLinkUsers } from './session-links.mjs';
 import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { COMMIT_SHA } from '../../../shared/domain/values/digests.constants.mjs';
 
 /** The live session of a project that serves an address in the given version (any version when none is given); never a stopped one. */
 export async function runningProvider(root, repositoryId, version) {
@@ -98,7 +99,7 @@ export async function contractOfSelection(repository, selection) {
   const mode = selection.sourceMode ?? 'local';
   // Only the commit and the contract text are needed here: no working-tree status and no branch reconciliation.
   const source = { mode, ...(mode === 'ref' ? await readRef(repository.checkoutPath, selection.ref) : await readHead(repository.checkoutPath)) };
-  if (!/^[a-f0-9]{40,64}$/.test(source.sha)) return null;
+  if (!COMMIT_SHA.test(source.sha)) return null;
   return parseProjectContract(await readContractText(source.root ?? repository.checkoutPath, source, repository.manifest.packageRoot ?? '.'));
 }
 

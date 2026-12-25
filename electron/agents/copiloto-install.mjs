@@ -6,7 +6,7 @@ import { resolveBinary } from '../../src/shared/process/execution/resolve-binary
 import { agentDirs, jointState, runAgent } from './agent-connections.mjs';
 import { MARKETPLACE, ID, ALREADY_GONE } from './copiloto-install.constants.mjs';
 import { stageCopiloto } from './copiloto-package.mjs';
-import { createSerialQueue } from './serial-queue.mjs';
+import { createWorkQueue } from '../../src/shared/process/execution/work-queue.mjs';
 
 /** The CLI's own words for a failure: its last non-empty line. @param {any} error */
 export const causeOf = error => String(error?.stderr || error?.stdout || error?.message || '').split('\n').map(item => item.trim()).filter(Boolean).at(-1)?.slice(0, 300) ?? '';
@@ -105,7 +105,7 @@ export function createCopilotoInstall({ source, dataDir, version, target, resolv
   }
 
   // The claude CLI edits one settings file: an update at startup and a click must not interleave.
-  const serial = createSerialQueue();
+  const { run: serial } = createWorkQueue();
 
   return { status, install: () => serial(install), remove: () => serial(remove), refresh: () => serial(refresh) };
 }

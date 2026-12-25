@@ -3,8 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
+import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
 
-const validEntry = value => /^[a-f0-9]{64}$/.test(value?.key) && typeof value.lockfileAbsent === 'boolean';
+const validEntry = value => DIGEST.test(value?.key) && typeof value.lockfileAbsent === 'boolean';
 
 /**
  * Memoizes the dependency key of an immutable commit. The identity carries the commit SHA, toolchain, registry

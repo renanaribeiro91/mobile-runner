@@ -7,6 +7,7 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors/err
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
 import { KEYCHAIN, MAGIC } from './secrets.constants.mjs';
+import { createWorkQueue } from '../../../shared/process/execution/work-queue.mjs';
 
 function envKey(scope, key) {
   requireCondition(typeof scope === 'string' && new RegExp(`^[a-z0-9][a-z0-9._-]*\\/${STAGE_SOURCE}$`).test(scope), 'CONFIG_INVALID');
@@ -93,7 +94,7 @@ function safeStorageCipher(safeStorage, platform) {
 
 export function createSecretStore({ root, safeStorage, platform = process.platform, keychain = securityKeychain }) {
   const cipher = platform === 'darwin' ? keychainCipher(keychain) : safeStorageCipher(safeStorage, platform);
-  let queue = Promise.resolve();
+  const { run: locked } = createWorkQueue();
   let unreadable = false;
   async function read() {
     let ciphertext;
@@ -109,11 +110,6 @@ export function createSecretStore({ root, safeStorage, platform = process.platfo
     return values;
   }
   const available = () => cipher.available();
-  function locked(action) {
-    const operation = queue.then(action);
-    queue = operation.catch(() => {});
-    return operation;
-  }
   return {
     set(scope, key, value) {
       envKey(scope, key);

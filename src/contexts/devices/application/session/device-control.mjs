@@ -14,7 +14,7 @@ import { createGesture } from '../control/gesture.mjs';
 import { createReachableTarget } from '../control/reachable-target.mjs';
 import { createScreenReader } from '../control/screen-reader.mjs';
 import { createSessionSources } from '../control/session-sources.mjs';
-import { createWorkQueue } from '../control/work-queue.mjs';
+import { createWorkQueue } from '../../../../shared/process/execution/work-queue.mjs';
 import { screenHead } from '../../domain/screen/screen-facts.mjs';
 import { createScreenWait, waitable } from './screen-wait.mjs';
 

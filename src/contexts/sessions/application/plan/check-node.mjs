@@ -7,7 +7,8 @@ import { readRevisionFile } from '../../../projects/application/contract/revisio
 import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { cachedIndex } from '../../../toolchain/infrastructure/node/node-index.mjs';
 import { issue, pending } from './plan-report.mjs';
-import { NEW_FILE, VERSION_FILES } from './check-node.constants.mjs';
+import { VERSION_FILES } from './check-node.constants.mjs';
+import { NEW_FILE } from '../../../../shared/files/owned-paths.constants.mjs';
 
 const versionFileOf = kind => Object.hasOwn(VERSION_FILES, kind ?? '') ? VERSION_FILES[kind] : '.nvmrc';
 

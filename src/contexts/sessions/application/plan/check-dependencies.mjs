@@ -13,6 +13,7 @@ import { registryFailure } from '../../../toolchain/domain/check-copy.mjs';
 import { caFile } from '../../../toolchain/infrastructure/environment/corporate-ca.mjs';
 import { diagnostic, issue, pending } from './plan-report.mjs';
 import { installFor } from './revision-facts.mjs';
+import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
 
 export async function checkRegistry(plan) {
   if (!plan.repository) return pending('Escolha um projeto para conferir o acesso aos pacotes npm.');
@@ -85,7 +86,7 @@ export async function checkWorkspace(plan) {
       await rm(temporary, { recursive: true, force: true });
     }
   });
-  if (!/^[a-f0-9]{64}$/.test(fingerprint?.key)) {
+  if (!DIGEST.test(fingerprint?.key)) {
     return issue('PREFLIGHT_STALE', 'Não foi possível conferir as dependências. Verifique de novo.');
   }
   plan.evidence.dependencyKey = fingerprint.key;

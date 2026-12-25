@@ -1,4 +1,5 @@
 import { planner } from '../../shared/planner.mjs';
+import { DIGEST } from '../../../shared/domain/values/digests.constants.mjs';
 
 /** The report of what a start would do, refused when the planner answers out of shape. */
 export function createSessionPlanning(core) {
@@ -6,8 +7,8 @@ export function createSessionPlanning(core) {
     const report = await planner(intent, { secretBridge: core.window.secretBridge, ...options });
     if (!report || !['READY', 'BLOCKED', 'INCOMPLETE'].includes(report.status) ||
         !Array.isArray(report.items) || (report.status === 'READY'
-          ? typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)
-          : report.planDigest !== null && (typeof report.planDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(report.planDigest)))) {
+          ? typeof report.planDigest !== 'string' || !DIGEST.test(report.planDigest)
+          : report.planDigest !== null && (typeof report.planDigest !== 'string' || !DIGEST.test(report.planDigest)))) {
       throw Object.assign(new Error(), { code: 'RUNNER_IO_FAILURE' });
     }
     const commitSha = report.evidence?.commitSha;

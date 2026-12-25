@@ -15,6 +15,7 @@ import { parseProjectContract } from '../contract/project-contract.mjs';
 import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
 import { MAX_PACKAGES, MAX_CONFIGURATIONS, CONTRACT_BYTES, ATTRIBUTES_BYTES } from './inspect-projects.constants.mjs';
 import { ANGULAR_NAME, CONFIGURATION_NAME } from '../../domain/angular-names.constants.mjs';
+import { COMMIT_SHA } from '../../../../shared/domain/values/digests.constants.mjs';
 
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const verified = (found, otherwise = 'UNVERIFIED') => found ? 'STRUCTURE_VERIFIED' : otherwise;
@@ -33,7 +34,7 @@ export async function inspectRepositoryPath(checkoutPath, ref = 'HEAD') {
     top = (await exec(git, ['-C', checkout, 'rev-parse', '--show-toplevel'], options)).stdout.trim();
     sha = (await exec(git, ['-C', checkout, 'rev-parse', '--verify', `${ref}^{commit}`], options)).stdout.trim();
   } catch { throw new RunnerError('GIT_REFERENCE_UNAVAILABLE'); }
-  requireCondition(await realpath(top) === checkout && /^[a-f0-9]{40,64}$/.test(sha), 'GIT_REFERENCE_UNAVAILABLE');
+  requireCondition(await realpath(top) === checkout && COMMIT_SHA.test(sha), 'GIT_REFERENCE_UNAVAILABLE');
   return inspectProjects({ checkout, sha });
 }
 

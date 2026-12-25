@@ -11,6 +11,7 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { planner } from '../../shared/planner.mjs';
 import { sessionIntent } from '../arguments.mjs';
 import { followLogs } from '../follow-logs.mjs';
+import { DIGEST } from '../../../shared/domain/values/digests.constants.mjs';
 
 /** The sessions: planned, started, followed and stopped. */
 export const sessionsCommands = {
@@ -18,7 +19,7 @@ export const sessionsCommands = {
   'session.stop': async options => { requireCondition(typeof options.session === 'string', 'ARGUMENT_INVALID'); return stopSession(dataDir, options.session); },
   'session.plan': async options => planner(await sessionIntent(options)),
   'session.start': async (options, { signal, onEvent }) => {
-    requireCondition(/^[a-f0-9]{64}$/.test(options['plan-digest'] ?? ''), 'ARGUMENT_INVALID');
+    requireCondition(DIGEST.test(options['plan-digest'] ?? ''), 'ARGUMENT_INVALID');
     const intent = await sessionIntent(options);
     // Dry-run checks only CLI inputs. Real preflight can materialize temporary state and
     // Start verifies the digest; neither operation may happen in a no-write dry-run.

@@ -2,10 +2,10 @@
 import { spawn } from '../../../../../shared/process/execution/child.mjs';
 import { createIdleDeadline } from '../../../../../shared/process/execution/idle-deadline.mjs';
 import { LONG_OPERATION_CEILING_MS } from '../../../../../shared/process/execution/idle-deadline.constants.mjs';
-import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
 import { spawnTarget } from '../../../../../shared/process/execution/resolve-binary.mjs';
 import { findSdkManager } from '../../../../toolchain/infrastructure/android/sdkmanager.mjs';
 import { SDKMANAGER_IDLE_MS } from './native-repair.constants.mjs';
+import { killOnAbort } from '../../../../../shared/process/termination/kill-on-abort.mjs';
 
 export const defaultInstallTools = async options => (await import('../../../../toolchain/infrastructure/install/android/install-android-sdk.mjs')).installCommandLineTools(options);
 
@@ -14,12 +14,10 @@ function runSdkmanager(sdkmanager, args, { childEnv, hostPlatform, signal }) {
   return new Promise(resolve => {
     const target = spawnTarget(sdkmanager, args, { env: childEnv });
     const child = spawn(target.file, target.args, { ...target.options, env: childEnv, shell: false, detached: hostPlatform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'] });
-    const kill = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
+    const { kill, release } = killOnAbort(child, signal);
     const idle = createIdleDeadline(SDKMANAGER_IDLE_MS, kill, { ceilingMs: LONG_OPERATION_CEILING_MS, onCeiling: kill });
-    signal?.addEventListener('abort', kill, { once: true });
-    if (signal?.aborted) kill();
     for (const stream of [child.stdout, child.stderr]) stream.on('data', () => idle.touch());
-    const finish = result => { idle.clear(); signal?.removeEventListener('abort', kill); resolve(result); };
+    const finish = result => { idle.clear(); release(); resolve(result); };
     child.stdin.on('error', () => {});
     child.stdin.end('y\n'.repeat(32)); child.once('error', () => finish(1)); child.once('close', finish);
   });

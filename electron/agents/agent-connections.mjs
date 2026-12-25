@@ -7,7 +7,7 @@ import { RunnerError } from '../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary, spawnTarget } from '../../src/shared/process/execution/resolve-binary.mjs';
 import { profileEnv } from '../../src/contexts/agents/infrastructure/claude-profiles.mjs';
 import { NAME, NOT_CONFIGURED } from './agent-connections.constants.mjs';
-import { createSerialQueue } from './serial-queue.mjs';
+import { createWorkQueue } from '../../src/shared/process/execution/work-queue.mjs';
 
 export const agents = ['claude'];
 export const agentInstallUrls = { claude: 'https://docs.claude.com/en/docs/claude-code/setup' };
@@ -101,7 +101,7 @@ export function createAgentConnections({ target: targetOrLoader, resolve = resol
   }
 
   // The claude CLI edits one config file: a startup refresh and a click on Conectar must not interleave remove/add.
-  const serial = createSerialQueue();
+  const { run: serial } = createWorkQueue();
 
   return { status, connect: (/** @type {'claude'} */ agent) => serial(() => connect(agent)), disconnect: (/** @type {'claude'} */ agent) => serial(() => disconnect(agent)), refresh: () => serial(refresh) };
 }

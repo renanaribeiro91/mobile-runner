@@ -1,4 +1,5 @@
-import { PLATFORM_NAMES, PLATFORMS } from './project-run.constants.mjs';
+import { PLATFORM_NAMES } from './project-run.constants.mjs';
+import { PLATFORMS } from '../../../shared/domain/devices/platforms.constants.mjs';
 
 /**
  * The one rule that turns the project's contract into what runs: project + version contract + environment

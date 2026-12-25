@@ -1,8 +1,9 @@
 import { buildDiagnostics } from '../../text/build-diagnostics.mjs';
+import { withSecretLines } from '../../text/secret-lines.mjs';
 import { RANK, MAX_BLOCK_LINES, TICK_MS } from './output-blocks.constants.mjs';
 
 /** A delivered value that spans lines (a certificate, a key) is also hidden line by line: its lines may reach the output in separate reads, even in separate blocks. */
-const redactable = (/** @type {string[]} */ values) => [...new Set(values.flatMap(value => value.includes('\n') ? [value, ...value.split(/\r?\n/).filter(piece => piece.trim().length >= 4)] : [value]))].sort((a, b) => b.length - a.length);
+const redactable = (/** @type {string[]} */ values) => [...new Set(withSecretLines(values))].sort((a, b) => b.length - a.length);
 
 /**
  * Groups what a process prints into blocks: consecutive lines of one stream that arrive close together are one event.

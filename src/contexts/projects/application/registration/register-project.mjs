@@ -14,7 +14,8 @@ import { loadRepositoryManifest } from '../../infrastructure/config-contracts.mj
 import { listRepositories } from './catalog.mjs';
 import { describeProject } from '../execution/describe-project.mjs';
 import { inspectRepositoryPath } from './inspect-projects.mjs';
-import { GIT_TIMEOUT_MS, NEW_FILE } from './register-project.constants.mjs';
+import { GIT_TIMEOUT_MS } from './register-project.constants.mjs';
+import { NEW_FILE } from '../../../../shared/files/owned-paths.constants.mjs';
 
 /** The folder the person chose, as the top of a Git checkout. */
 async function checkoutRoot(folder) {

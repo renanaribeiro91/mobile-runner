@@ -2,10 +2,10 @@
 import { freeze } from '../../../shared/domain/errors/errors.mjs';
 import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
 import { REVIEWED_AT } from './prerequisite-catalog.constants.mjs';
+import { HOST_SYSTEMS } from '../../../shared/domain/devices/platforms.constants.mjs';
 
 // Single source of install/docs links shown by doctor, plan errors, CLI and UI. Each entry is a PrerequisiteAction proposed/v1.
-const all = ['darwin', 'linux', 'win32'];
-const entry = (code, title, detectorId, actionKind, urls, instructions, hostOS = all) =>
+const entry = (code, title, detectorId, actionKind, urls, instructions, hostOS = HOST_SYSTEMS) =>
   ({ schemaVersion: 'proposed/v1', code, title, hostOS, detectorId, actionKind, ...urls, instructions, recheckUseCase: 'doctor.run', source: actionKind === 'organization-action' ? 'organization-approved' : 'official-curated', reviewedAt: REVIEWED_AT });
 
 export const prerequisiteCatalog = freeze([

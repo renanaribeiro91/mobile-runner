@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { ConfirmDialog } from '../../../shared/components/confirm';
 import { INSTALLABLE_TOOLS } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
 import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
-import { licenseUrl } from '../model/install-tool.constants.ts';
+import { ANDROID_TERMS_URL } from '../../../../../src/shared/domain/devices/android-terms.constants.mjs';
 import type { ToolInstall, InstallTarget, Installer } from '../model/install-tool.types';
 
 const steps: Record<string, string> = { download: 'Baixando…', verify: 'Verificando…', extract: 'Instalando…', licenses: 'Aplicando os termos…', packages: 'Instalando…', install: 'Instalando…', emulator: 'Instalando o emulador…', 'system-image': 'Baixando a imagem do sistema…', avd: 'Criando o aparelho virtual…', 'system-installer': 'Instalador do sistema aberto…', done: 'Finalizando…' };
@@ -23,7 +23,7 @@ export function targetFor(installId?: string | null, version?: string, jdkMissin
 export function LicenseDialog({ open, onCancel, onAccept }: { open: boolean; onCancel: () => void; onAccept: () => void }) {
   return <ConfirmDialog open={open} title="Termos do Android SDK" confirmLabel="Aceitar e instalar" confirmTone="primary" onCancel={onCancel} onConfirm={onAccept}>
     <p>O Android SDK e o Android Studio são do Google e só podem ser instalados depois que você aceita o Contrato de Licença do Android SDK.</p>
-    <p><a href={licenseUrl} target="_blank" rel="noreferrer">Ler os termos completos</a></p>
+    <p><a href={ANDROID_TERMS_URL} target="_blank" rel="noreferrer">Ler os termos completos</a></p>
   </ConfirmDialog>;
 }
 

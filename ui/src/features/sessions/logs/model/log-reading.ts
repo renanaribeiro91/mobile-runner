@@ -1,5 +1,6 @@
 import { invoke } from '../../../../shared/runner/runner';
-import { channels, severities } from './log-model';
+import { SEVERITY_ORDER } from '../../../../../../src/contexts/observation/domain/logs/severities.constants.mjs';
+import { channels } from './log-model';
 import type { LogEvent } from './log-model.types';
 import { QUICK_READ, READING_LIMIT, FOLLOW_LIMIT, TRIM_BLOCK, READ_LIMIT } from './log-reading.constants.ts';
 
@@ -10,7 +11,7 @@ function isLog(value: unknown, sessionId: string): value is LogEvent {
   if (!value || typeof value !== 'object') return false;
   const item = value as LogEvent;
   return item.sessionId === sessionId && typeof item.ts === 'string' &&
-    channels.includes(item.channel) && severities.includes(item.severity) &&
+    channels.includes(item.channel) && SEVERITY_ORDER.includes(item.severity) &&
     typeof item.message === 'string' && (item.id === undefined || typeof item.id === 'string') && (item.code === undefined || typeof item.code === 'string');
 }
 

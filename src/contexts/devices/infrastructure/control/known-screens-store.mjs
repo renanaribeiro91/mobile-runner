@@ -4,6 +4,7 @@ import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { mkdir, readFile, rename, writeFile } from '../../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { FILE } from './known-screens-store.constants.mjs';
+import { createWorkQueue } from '../../../../shared/process/execution/work-queue.mjs';
 
 /** @typedef {import('../../domain/known-screens/known-screen.d.mts').KnownScreens} KnownScreens */
 const missing = (/** @type {any} */ error) => error?.code === 'ENOENT';
@@ -12,8 +13,7 @@ const missing = (/** @type {any} */ error) => error?.code === 'ENOENT';
 export function createKnownScreensStore(root) {
   /** @type {Map<string, Promise<KnownScreens>>} */
   const held = new Map();
-  /** @type {Promise<any>} */
-  let turn = Promise.resolve();
+  const changes = createWorkQueue();
   const fileOf = (/** @type {string} */ project) => ownedPath(root, `projects/${project}/${FILE}`);
 
   /** @returns {Promise<KnownScreens>} */
@@ -33,7 +33,7 @@ export function createKnownScreensStore(root) {
   }
   /** One change at a time: `change` gets what is known and answers what it becomes. */
   function update(/** @type {string} */ project, /** @type {(known: KnownScreens) => KnownScreens} */ change) {
-    const done = turn.then(async () => {
+    return changes.run(async () => {
       const next = change(await read(project)), file = await fileOf(project), draft = `${file}.${randomUUID()}`;
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       await writeFile(draft, JSON.stringify(next, null, 2), { mode: 0o600 });
@@ -41,8 +41,6 @@ export function createKnownScreensStore(root) {
       held.set(project, Promise.resolve(next));
       return next;
     });
-    turn = done.catch(() => {});
-    return done;
   }
   return { read, update, forget: (/** @type {string} */ project) => { held.delete(project); } };
 }

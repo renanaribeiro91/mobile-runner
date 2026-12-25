@@ -6,6 +6,7 @@ import { spawn } from '../../../../../shared/process/execution/child.mjs';
 import { encodeTouch } from './touch-message.mjs';
 import { startTouchServer, vendoredServer } from './touch-server.mjs';
 import { REMOTE_JAR } from './touch-injector.constants.mjs';
+import { createWorkQueue } from '../../../../../shared/process/execution/work-queue.mjs';
 
 /**
  * Live touch for one Android device: scrcpy's server stays running on it (`app_process`, no root) and takes touch events over a socket, so a gesture costs
@@ -21,7 +22,7 @@ export function createTouchInjector({ adb, exec, device, server = vendoredServer
   /** @type {Promise<NonNullable<typeof current>> | null} */
   let starting = null;
   let closed = false;
-  let queue = Promise.resolve();
+  const touches = createWorkQueue();
 
   const start = () => startTouchServer({ adb, exec, device, server, spawnProcess, connect, newScid, sleep, closed: () => closed,
     onHeld: held => { current = held; }, onGone: held => { if (current === held) current = null; } });
@@ -65,9 +66,7 @@ export function createTouchInjector({ adb, exec, device, server = vendoredServer
     /** One touch event; events go to the device in the order they are asked. */
     touch(/** @type {'down' | 'move' | 'up' | 'cancel'} */ phase, /** @type {number} */ x, /** @type {number} */ y) {
       const message = encodeTouch(phase, x, y);
-      const run = queue.then(() => send(message), () => send(message));
-      queue = run.catch(() => {});
-      return run;
+      return touches.run(() => send(message));
     },
     /** Closes the connection, ends the server and takes its file and port back; safe to call twice. */
     async stop() {

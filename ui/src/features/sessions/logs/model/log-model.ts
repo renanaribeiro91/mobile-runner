@@ -5,7 +5,6 @@ import type { LogEvent, Level, Step, Line, Item, FacetKey, Facet, LogFilter, Htt
 export const occurrences = (members: LogEvent[]) => members.reduce((sum, log) => sum + (log.count ?? 1), 0);
 
 export const channels = ['runner', 'build', 'console', 'http', 'analytics', 'android', 'ios', 'activity'];
-export const severities = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 export const levels: readonly [Level, string, readonly string[]][] = [['error', 'Erros', ['error', 'fatal']], ['warn', 'Avisos', ['warn']], ['info', 'Info', ['info']], ['debug', 'Depuração', ['debug', 'trace']]];
 export const levelOf = (log: LogEvent): Level => levels.find(([, , members]) => members.includes(log.severity))![0];
 

@@ -4,7 +4,8 @@ import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { contractVariableNames } from '../../../../shared/domain/sessions/pipeline.mjs';
 import { escapePointer, jsonErrorLine, pointerLines, propertyPath, schemaProblem } from '../../domain/contract-problems.mjs';
 import { configuredCells, declaredPlatforms, variableCells } from '../../domain/project-run.mjs';
-import { PROJECT_CONTRACT_FILE, PLATFORMS, RUNNER_ARGUMENT_VARIABLES, SYSTEM_VARIABLES } from './project-contract.constants.mjs';
+import { PROJECT_CONTRACT_FILE, RUNNER_ARGUMENT_VARIABLES, SYSTEM_VARIABLES } from './project-contract.constants.mjs';
+import { PLATFORMS } from '../../../../shared/domain/devices/platforms.constants.mjs';
 
 const schema = JSON.parse(await readFile(new URL('../../../../contracts/mobile-runner-project.schema.json', import.meta.url), 'utf8'));
 

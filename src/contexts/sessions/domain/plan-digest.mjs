@@ -1,7 +1,7 @@
 // @ts-check
 import { createHash, createHmac } from 'node:crypto';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { sha, digest } from './plan-digest.constants.mjs';
+import { COMMIT_SHA, DIGEST } from '../../../shared/domain/values/digests.constants.mjs';
 
 export function canonical(value) {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
@@ -46,9 +46,9 @@ export function changedConfigParts(before, after) {
 
 /** Digest protocol for a fully verified plan. Never persist materialized values. */
 export function computeSessionPlanDigest(intent, { commitSha, dependencyKey: key, configDigest, sourceGraph, runnerSourceHash }) {
-  requireCondition(sha.test(commitSha) && digest.test(key) && digest.test(configDigest), 'PREFLIGHT_STALE');
+  requireCondition(COMMIT_SHA.test(commitSha) && DIGEST.test(key) && DIGEST.test(configDigest), 'PREFLIGHT_STALE');
   requireCondition((sourceGraph === undefined && runnerSourceHash === undefined) ||
-    (sourceGraph?.schemaVersion === 1 && Number.isInteger(sourceGraph.inspectorVersion) && digest.test(runnerSourceHash)), 'PREFLIGHT_STALE');
+    (sourceGraph?.schemaVersion === 1 && Number.isInteger(sourceGraph.inspectorVersion) && DIGEST.test(runnerSourceHash)), 'PREFLIGHT_STALE');
   return createHash('sha256').update(canonical({ intent, commitSha, dependencyKey: key, configDigest,
     ...(sourceGraph ? { sourceGraph, runnerSourceHash } : {}) })).digest('hex');
 }

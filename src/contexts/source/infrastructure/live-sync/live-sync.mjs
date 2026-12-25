@@ -6,6 +6,7 @@ import { createBranchGuard } from '../git/branch-guard.mjs';
 import { createLiveCopy } from './live-copy.mjs';
 import { excludedFrom, projectPath } from './live-sync-rules.mjs';
 import { WATCH_ATTACH_MS, MAX_QUEUED, SOURCE_MOVED } from './live-sync.constants.mjs';
+import { createWorkQueue } from '../../../../shared/process/execution/work-queue.mjs';
 
 const codeOf = value => typeof value === 'string' && /^[A-Z_]{3,64}$/.test(value) ? value : 'LIVE_SYNC_FAILED';
 
@@ -15,7 +16,9 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
   const source = await realpath(sourceRoot), excluded = excludedFrom(excludes);
   const state = { status: 'ACTIVE' };
   const pending = new Map();
-  let guard = null, stopped = false, stopping = false, quarantined = false, busy = Promise.resolve(), timer;
+  let guard = null, stopped = false, stopping = false, quarantined = false, timer;
+  /** One change to the session's copy at a time; one that failed is its caller's problem and never blocks the next. */
+  const { run: inTurn } = createWorkQueue();
 
   const copy = await createLiveCopy({ source, sessionRoot, workspaceDir, excluded, onChange,
     // What was read from the folder while Git worked in it may already be another branch's.
@@ -84,12 +87,6 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
   watcher.on('error', error => { void issue(error); });
   // FSEvents registration is asynchronous on macOS: the watcher needs a moment to attach before the sync can say it is active.
   await new Promise(resolve => setTimeout(resolve, WATCH_ATTACH_MS));
-
-  /** One change to the session's copy at a time; one that failed is its caller's problem and never blocks the next. */
-  function inTurn(work) {
-    busy = busy.catch(() => {}).then(work);
-    return busy;
-  }
 
   function flush() {
     clearTimeout(timer);

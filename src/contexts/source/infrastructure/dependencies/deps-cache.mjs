@@ -11,11 +11,12 @@ import { dependencyRequest } from './dependency-request.mjs';
 import { queueInstall } from './install-queue.mjs';
 import { placeModules } from './session-modules.mjs';
 import { installDependencies } from './staged-install.mjs';
+import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
 
 /** True when this exact dependency key was installed before: Start can reuse it without the registry. */
 export async function dependenciesCached(key, root = dataDir) {
   // Read-only existence check of a hex-named marker; installs still go through ownedPath.
-  if (!/^[a-f0-9]{64}$/.test(key)) return false;
+  if (!DIGEST.test(key)) return false;
   return access(path.join(root, 'deps', key, '.complete')).then(() => true, () => false);
 }
 

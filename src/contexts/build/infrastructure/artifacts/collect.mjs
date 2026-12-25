@@ -9,6 +9,7 @@ import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/fi
 import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { DERIVED_DATA } from '../native/projects/xcode-project.constants.mjs';
 import { KINDS, SKIP, APP_ID } from './collect.constants.mjs';
+import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
 
 // Walks the build outputs only (bounded depth); never follows symlinks out of the workspace.
 async function walk(dir, kinds, depth, found) {
@@ -139,7 +140,7 @@ export async function readReceipt(root, sessionId) {
   }
   requireCondition(receipt?.schemaVersion === 1 && receipt.sessionId === sessionId &&
     ['apk', 'aab', 'app', 'ipa'].includes(receipt.kind) && typeof receipt.file === 'string' &&
-    path.isAbsolute(receipt.file) && /^[a-f0-9]{64}$/.test(receipt.sha256) &&
+    path.isAbsolute(receipt.file) && DIGEST.test(receipt.sha256) &&
     Number.isSafeInteger(receipt.bytes) && receipt.bytes >= 0, 'ARTIFACT_RECEIPT_INVALID');
   const directory = await ownedPath(root, `artifacts/${sessionId}`, { existing: true });
   // Receipt contents are mutable local data: never send an arbitrary path to Electron/Finder.

@@ -3,17 +3,17 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { requiredFields } from '../../../../projects/infrastructure/config-contracts.mjs';
 import { changedConfigParts, computeConfigDigest, computeSessionPlanDigest, configDigestParts } from '../../../domain/plan-digest.mjs';
 import { getPlanDigestKey } from '../../../infrastructure/plan-digest-key.mjs';
-import { sha, digest } from './session-proof.constants.mjs';
+import { COMMIT_SHA, DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
 
 export function validatePlan(plan, intent, expected, previous) {
   // A plan that is no longer ready names the item that stopped it: the person sees that item's own reason, not a generic one.
   const stopped = Array.isArray(plan?.items) ? plan.items.find(item => !['ok', 'warn'].includes(item.status) && Object.hasOwn(errorMessages, item.code)) : undefined;
   if (stopped) throw new RunnerError(stopped.code, { item: stopped.id });
-  requireCondition(plan?.status === 'READY' && digest.test(plan.planDigest) &&
+  requireCondition(plan?.status === 'READY' && DIGEST.test(plan.planDigest) &&
     Array.isArray(plan.items) && plan.items.length > 0 &&
     plan.items.every(item => ['ok', 'warn'].includes(item.status)) &&
-    plan.evidence && sha.test(plan.evidence.commitSha) &&
-    digest.test(plan.evidence.dependencyKey) && digest.test(plan.evidence.configDigest), 'PREFLIGHT_NOT_READY');
+    plan.evidence && COMMIT_SHA.test(plan.evidence.commitSha) &&
+    DIGEST.test(plan.evidence.dependencyKey) && DIGEST.test(plan.evidence.configDigest), 'PREFLIGHT_NOT_READY');
   if (plan.planDigest !== expected || computeSessionPlanDigest(intent, plan.evidence) !== expected) {
     // Revalidation inside Start names what moved; the first check can only say the plan and the options disagree
     // (e.g. planning without --device and starting with it).

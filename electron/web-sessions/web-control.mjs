@@ -1,6 +1,7 @@
 // @ts-check
 import { pageSizeOf, showPageAt } from '../windows/page-size.mjs';
-import { INSPECTOR_DOMAINS, SESSION_ID, MAX_PARAMS_BYTES, PEEK_METHODS, CONTROL_WAIT_MS, CONTROL_POLL_MS, WEB_URL } from './web-control.constants.mjs';
+import { INSPECTOR_DOMAINS, MAX_PARAMS_BYTES, PEEK_METHODS, CONTROL_WAIT_MS, CONTROL_POLL_MS, WEB_URL } from './web-control.constants.mjs';
+import { SESSION_ID } from '../../src/shared/domain/sessions/session-id.constants.mjs';
 
 // The core drives a Web session's browser window through Electron main, which alone holds its debugger. Main forwards
 // only the protocol methods below; anything else is refused here, whatever the core asks.

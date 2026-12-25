@@ -10,7 +10,8 @@ import { hasUnsavedWork } from '../../source/infrastructure/git/git-checkout-sta
 import { sweepPrevious } from '../../updates/application/updates.mjs';
 import { pruneArtifacts } from './prune-artifacts.mjs';
 import { pruneDependencies } from './prune-dependencies.mjs';
-import { SESSION_OUTPUTS, DAY_MS, JUST_LEFT_MS } from './prune-groups.constants.mjs';
+import { SESSION_OUTPUTS, JUST_LEFT_MS } from './prune-groups.constants.mjs';
+import { DAY_MS } from './cache-prune.constants.mjs';
 
 /** @typedef {{ bytes: number, freed: number, blocked?: string }} GroupResult */
 /** @typedef {{ installing: boolean, sessionsPruned: number, dependencyCachesPruned: number, artifactsPruned: number, bytesFreed: number, skippedLive: number, skippedUncertain: number, groups: Record<string, GroupResult>,

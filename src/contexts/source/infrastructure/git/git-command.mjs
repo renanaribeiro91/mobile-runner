@@ -4,6 +4,7 @@ import { resolveBinary } from '../../../../shared/process/execution/resolve-bina
 import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { withLoginEnv } from '../../../toolchain/infrastructure/environment/login-env.mjs';
 import { NOT_ALLOWED, NETWORK_DOWN, ACCESS_DENIED, REMOTE_PASSTHROUGH } from './git-sources.constants.mjs';
+import { COMMIT_SHA } from '../../../../shared/domain/values/digests.constants.mjs';
 
 export const gitEnv = { ...windowsChildEnv(), PATH: process.env.PATH ?? '', GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', ...(process.env.SSH_AUTH_SOCK ? { SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } : {}) };
 /** Why Git could not use the remote, from its own words: 'not-allowed' (the server refuses this network), 'network' (it was not reached) or 'denied' (the login or permission); undefined when it says none. The allow list goes first: it answers 403 too. */
@@ -34,5 +35,5 @@ export async function git(cwd, args, timeout = 20000, extraEnv = {}) {
 export const safeRef = value => typeof value === 'string' && value.length <= 180 &&
   !value.startsWith('-') && !value.startsWith('/') && !value.includes('..') && !/[~^:?*[\]\\\s]/.test(value) &&
   value.split('/').every(part => part && !part.startsWith('.')) && !value.endsWith('.lock');
-export const shaValue = value => /^[a-f0-9]{40,64}$/.test(value);
+export const shaValue = value => COMMIT_SHA.test(value);
 export const revision = (root, ref) => git(root, ['rev-parse', '--verify', '--quiet', '--end-of-options', ref + '^{commit}']).catch(() => null);

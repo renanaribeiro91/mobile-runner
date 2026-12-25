@@ -15,7 +15,7 @@ test('sair de novo enquanto as sessões param espera a parada, em vez de fechar 
   const source = readFileSync(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('import.meta.url', "'file:///fake/electron/app/main.mjs'");
   const nothing = () => ({});
-  const constants = await import('../../../../electron/app/main.constants.mjs');
+  const constants = { ...await import('../../../../electron/app/main.constants.mjs'), ...await import('../../../../src/shared/domain/devices/android-terms.constants.mjs') };
   vm.runInNewContext(source, { ...constants, app, path, fileURLToPath, URL, process, console, setTimeout,
     dataDir: '/fake/data', userDataDir: '/fake/data', mkdirSync() {}, realpathSync: value => value,
     createStrayErrorLog: () => () => {}, onStrayError() {}, protocol: { registerSchemesAsPrivileged() {} }, ipcMain: { handle() {} }, channels: [],

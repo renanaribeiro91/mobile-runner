@@ -1,7 +1,7 @@
 // @ts-check
 import { access, appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { SESSION_ID } from './web-control.constants.mjs';
+import { SESSION_ID } from '../../src/shared/domain/sessions/session-id.constants.mjs';
 import { FPS, DRAIN_MS, MAX_WIDTH } from './web-recorder.constants.mjs';
 
 // Runs in a hidden window of our own: draws each frame on a canvas and records it with the browser's MediaRecorder, the same encoder the device screen uses.

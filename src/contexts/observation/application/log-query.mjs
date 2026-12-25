@@ -1,6 +1,6 @@
 // @ts-check
 import { eventId } from '../infrastructure/logs/reading/log-event.mjs';
-import { SEVERITY_ORDER } from './log-query.constants.mjs';
+import { SEVERITY_ORDER } from '../domain/logs/severities.constants.mjs';
 
 const isTime = (/** @type {string} */ mark) => !Number.isNaN(Date.parse(mark));
 

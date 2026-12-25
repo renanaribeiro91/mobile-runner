@@ -2,12 +2,12 @@ import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { spawn } from '../../../../shared/process/execution/child.mjs';
 import { createIdleDeadline } from '../../../../shared/process/execution/idle-deadline.mjs';
 import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.constants.mjs';
-import { killTree } from '../../../../shared/process/termination/kill-tree.mjs';
 import { spawnTarget } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { redactValues } from '../../../../shared/text/sanitize.mjs';
 import { stepActivity } from '../../../observation/infrastructure/logs/console/step-activity.mjs';
 import { createStepOutput } from './step-output.mjs';
 import { OUTPUT_SLICE_MS, OUTPUT_BACKLOG_BYTES, MINUTE_MS, STEP_QUIET_MS } from './run-step.constants.mjs';
+import { killOnAbort } from '../../../../shared/process/termination/kill-on-abort.mjs';
 
 /** A compiler can print hundreds of megabytes: what it prints is read in short slices between event loop turns, and its pipes pause while the backlog is large. */
 function createBacklog(child, read) {
@@ -57,12 +57,11 @@ export function runStep({ file, args, cwd, env, logStore, secretValues, workspac
     const output = createStepOutput({ append, beautifier, cwd, env, rawPath, secretValues, workspaceRoot });
     const backlog = createBacklog(child, output.read);
     const silence = watchSilence(child.pid, { quietMs, activity, say: message => append({ channel: 'runner', severity: 'info', code: 'NATIVE_STEP_WORKING', message: redactValues(message, secretValues) }) });
-    const kill = () => { if (child.pid) killTree(child.pid).catch(() => {}); };
+    const { kill, release } = killOnAbort(child, signal);
     // Compilers can run for a long time: silence for `idleMs` stops the step, and so does the generous total ceiling.
     const expire = () => { timedOut = true; kill(); };
     const idle = createIdleDeadline(idleMs, expire, { ceilingMs, onCeiling: expire });
-    signal?.addEventListener('abort', kill, { once: true });
-    const end = () => { silence.end(); idle.clear(); signal?.removeEventListener('abort', kill); };
+    const end = () => { silence.end(); idle.clear(); release(); };
     for (const stream of ['stdout', 'stderr']) child[stream].on('data', chunk => { idle.touch(); silence.heard(); backlog.add(stream, chunk); });
     child.once('error', error => { end(); if (!settled) { settled = true; reject(new RunnerError('COMMAND_NOT_STARTED', { reason: error.code })); } });
     child.once('close', async code => {

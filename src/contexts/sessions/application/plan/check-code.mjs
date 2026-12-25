@@ -13,7 +13,8 @@ import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../s
 import { runnerSourceHash } from '../../../source/infrastructure/evidence/runner-source.mjs';
 import { issue, pending } from './plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
-import { COMMIT_SHA, COMMIT_DATE, STALE_REASON } from './check-code.constants.mjs';
+import { COMMIT_DATE, STALE_REASON } from './check-code.constants.mjs';
+import { COMMIT_SHA } from '../../../../shared/domain/values/digests.constants.mjs';
 
 const commits = count => `${count} ${count === 1 ? 'commit' : 'commits'}`;
 /** The branch could not be refreshed from the server: says which version runs instead, so the person knows what they are testing. */

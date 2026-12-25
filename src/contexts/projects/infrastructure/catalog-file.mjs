@@ -6,10 +6,11 @@ import { RunnerError, requireCondition } from '../../../shared/domain/errors/err
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
+import { COMMIT_SHA, DIGEST } from '../../../shared/domain/values/digests.constants.mjs';
 
 const validSourceGraph = graph => graph === undefined || (
   graph?.connection?.kind === 'local-git' &&
-  /^[a-f0-9]{40,64}$/.test(graph.repository?.sha ?? '') &&
+  COMMIT_SHA.test(graph.repository?.sha ?? '') &&
   Array.isArray(graph.repository?.projects) && graph.repository.projects.length > 0 &&
   graph.repository.projects.length <= 32 && graph.repository.projects.every(project =>
     typeof project?.root === 'string' && Array.isArray(project.apps) &&
@@ -19,7 +20,7 @@ const validSourceGraph = graph => graph === undefined || (
         app.evidence.every(fact => typeof fact?.path === 'string' &&
           fact.path.length > 0 && !path.posix.isAbsolute(fact.path) &&
           fact.path.split('/').every(part => part && part !== '.' && part !== '..') &&
-          /^[a-f0-9]{64}$/.test(fact.sha256 ?? ''))))))
+          DIGEST.test(fact.sha256 ?? ''))))))
 );
 
 export async function readCatalog(root) {

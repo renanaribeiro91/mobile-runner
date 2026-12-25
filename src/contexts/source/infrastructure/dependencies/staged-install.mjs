@@ -11,7 +11,7 @@ import { dependencyKey, projectDirs } from './dependency-key.mjs';
 import { MANAGER_CONFIGS } from './dependency-key.constants.mjs';
 import { installerCommand } from './installer-command.mjs';
 import { localFingerprint, stagedPairs, swapSpecs } from './local-packages.mjs';
-import { NEW_FILE } from './staged-install.constants.mjs';
+import { NEW_FILE } from '../../../../shared/files/owned-paths.constants.mjs';
 
 /** A package.json and the local packages it names, copied to where the install runs. */
 async function stagePackage({ dir, target, relative, localPackages }) {

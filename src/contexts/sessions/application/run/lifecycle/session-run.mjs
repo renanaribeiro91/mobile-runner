@@ -5,10 +5,10 @@ import { runnerVariables } from '../../../domain/runner-variables.mjs';
 import { resolveLinks } from '../../project-links.mjs';
 import { createSessionDependencies } from '../source/session-dependencies.mjs';
 import { createSessionFailure } from './session-failure.mjs';
-import { digest } from './session-proof.constants.mjs';
 import { createSessionSource } from '../source/session-source.mjs';
 import { createWebLaunch } from '../web/web-launch.mjs';
 import { MAX_NAMES_SHOWN } from './session-run.constants.mjs';
+import { DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
 
 const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -41,7 +41,7 @@ export function createSessionRun(services) {
     const materialized = await materializer({ workspace, node, manifest: withContractPlatforms(repository.manifest, projectContract), intent, root, env, secretBridge,
       contractLoader: async id => withProjectFields(await contractLoader(id), projectContract, { owns: projectRun.declared }), configurationResolver,
       signal: entry.controller.signal, runProfile, expectedConfigDigest: proof.configDigest, expectedConfigParts: proof.configParts });
-    requireCondition(materialized && digest.test(materialized.configDigest) && materialized.configDigest === proof.configDigest && isRecord(materialized.env), 'PREFLIGHT_STALE');
+    requireCondition(materialized && DIGEST.test(materialized.configDigest) && materialized.configDigest === proof.configDigest && isRecord(materialized.env), 'PREFLIGHT_STALE');
     const { applied = [] } = materialized;
     if (applied.length) await phase(entry, 'VARIABLES_APPLIED', `${applied.length} ${applied.length === 1 ? 'variável do ambiente aplicada' : 'variáveis do ambiente aplicadas'} pelo Runner.\n${applied.slice(0, MAX_NAMES_SHOWN).join(', ')}`);
     await endPhase(entry);

@@ -9,6 +9,7 @@ import { javaBinary, managedJdkDir, managedJdkHome, toolchainRoot } from '../../
 import { JDK_MAJORS } from '../../environment/toolchains.constants.mjs';
 import { done, fetchText, installArchive, requestContext, swapInFolder } from './install-archive.mjs';
 import { ADOPTIUM_API, FAILED_FOR_MS } from './install-jdk.constants.mjs';
+import { DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
 
 function adoptiumTarget(platform, arch) {
   const os = { darwin: 'mac', linux: 'linux', win32: 'windows' }[platform], architecture = { x64: 'x64', arm64: 'aarch64' }[arch];
@@ -37,7 +38,7 @@ export async function installJdk(major, options = {}) {
   try { [asset] = JSON.parse(await fetchText(api.href, requestOptions)); } catch (error) { throw error instanceof RunnerError ? error : new RunnerError('TOOLCHAIN_INSTALL_FAILED'); }
   const { link, checksum, name } = asset?.binary?.package ?? {}, release = asset?.release_name;
   const official = typeof link === 'string' && (link.startsWith('https://github.com/adoptium/') || (options.allowLoopbackHttp && link.startsWith('http://127.0.0.1/')));
-  requireCondition(official && /^[a-f0-9]{64}$/.test(checksum) && /\.(?:tar\.gz|zip)$/.test(name) && /^jdk-[\w.+-]+$/.test(release), 'TOOLCHAIN_INSTALL_FAILED');
+  requireCondition(official && DIGEST.test(checksum) && /\.(?:tar\.gz|zip)$/.test(name) && /^jdk-[\w.+-]+$/.test(release), 'TOOLCHAIN_INSTALL_FAILED');
   await installArchive({ url: link, expectedHex: checksum, root, entry: release, lock: `jdk-${major}`, options,
     async place(extracted) {
       requireCondition(await javaMajorOf(platform === 'darwin' ? path.join(extracted, 'Contents/Home') : extracted, options.signal) === major, 'TOOLCHAIN_INSTALL_FAILED');
