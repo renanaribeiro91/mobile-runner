@@ -1,0 +1,8 @@
+/* ---------- Tabs ---------- */
+.tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: var(--space-1); border-bottom: 1px solid var(--line); margin: var(--space-4) 0; }
+.tabs [role="tab"] { height: 40px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); padding: 0 var(--space-4); margin: 0 0 -1px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs [role="tab"] { flex: none; }
+@media (max-width: 520px) { .tabs [role="tab"] { padding: 0 var(--space-3); font-size: var(--font-sm); } }
+.tabs [role="tab"]:hover:not(:disabled) { background: transparent; color: var(--text); border-bottom-color: var(--line-strong); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }

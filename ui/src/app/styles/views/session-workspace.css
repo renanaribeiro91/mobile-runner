@@ -1,0 +1,80 @@
+/* The open session: bar, preparation line, then device and logs side by side (stacked on narrow windows). */
+.session-space { display: grid; gap: var(--space-3); margin-top: var(--space-4); min-width: 0; }
+.session-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* The session's full name keeps its room: the actions drop to their own row before the name is cut. */
+.session-pick { flex: 1 1 26rem; min-width: 0; max-width: 640px; }
+.session-actions { flex: 0 1 auto; margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.session-actions button, .session-actions a.button { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.session-facts { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin: 0; min-height: 24px; color: var(--muted); font-size: var(--font-sm); }
+.session-facts li { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
+.session-facts li > span:not(.badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-facts li > span.session-note { white-space: normal; }
+.session-facts svg { flex: none; }
+.session-facts li:first-child > span:not(.badge) { max-width: 52ch; }
+.session-messages { display: grid; gap: var(--space-2); }
+.session-messages:empty { display: none; }
+.session-relations { margin: 0; font-size: var(--font-sm); }
+.session-links { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--font-sm); }
+.session-links-title { color: var(--muted); font-weight: 600; }
+.session-links .link-list { display: grid; margin: 0; border-top: 1px solid var(--line); }
+.session-links .link-list[data-scroll] { max-height: calc(3 * 2.5rem); overflow-y: auto; }
+.session-links .link-source { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 14rem); align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-1) 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.session-links .link-source > .link { justify-self: start; max-width: 100%; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.session-links .link-source select { height: var(--control-sm, 28px); font-size: var(--font-sm); }
+.session-links .link-source .hint { grid-column: 1 / -1; margin: 0; }
+.plan-details .stack { padding-top: var(--space-2); }
+.plan-details .stack > p { margin: 0; overflow-wrap: anywhere; }
+.plan-details .actions .ghost { padding-left: 0; }
+.steps { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--font-sm); }
+.steps li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.steps li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--field-border); }
+.steps li[data-state="done"]::before { background: var(--ok); border-color: var(--ok); }
+.steps li[data-state="active"] { color: var(--text); font-weight: 600; }
+.steps li[data-state="active"]::before { background: var(--accent); border-color: var(--accent); }
+.session-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+.session-work.with-device { grid-template-columns: minmax(340px, 34%) minmax(0, 1fr); }
+.session-work > * { min-width: 0; min-height: 0; }
+.session-device { display: grid; min-height: 0; }
+.session-observe { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--space-2); min-width: 0; min-height: 0; }
+.session-observe[data-single] { grid-template-rows: minmax(0, 1fr); }
+.session-observe > [role="tabpanel"] { min-width: 0; min-height: 0; overflow: auto; }
+.session-observe > [role="tabpanel"][hidden] { display: none; }
+.session-observe > [role="tabpanel"] > .logs-panel { height: 100%; }
+.session-tabs { margin: 0; min-height: 40px; }
+@media (max-width: 700px) { .session-tabs [role="tab"]:not([aria-selected="true"]) { font-size: 0; gap: 0; padding: 0 var(--space-3); } }
+/* The smallest window keeps the menu beside the page: names stay whole and what gives way is the space around them. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .page > section { padding-inline: var(--space-4); }
+  .session-tabs [role="tab"] { padding: 0 var(--space-2); }
+  :is(.session-actions, .mirror-actions) { gap: var(--space-1); }
+  :is(.session-actions, .mirror-actions) :is(button, a.button) { padding-inline: var(--space-3); }
+}
+/* Wide windows: the work area of the open session is as tall as the window. */
+@media (min-width: 1101px) {
+  main:has(.page:not([hidden]) .session-space) { display: flex; flex-direction: column; padding-block: var(--space-4) var(--space-4); }
+  .page:not([hidden]):has(.session-space) { flex: 1; display: flex; flex-direction: column; gap: var(--space-2); }
+  /* With an item open, the room goes to what it shows: its name and fields already say where you are. */
+  .page:has(.session-space) > .page-description { display: none; }
+  .page:has(.session-space) > section { flex: 1; display: flex; flex-direction: column; padding: var(--space-3) var(--space-4); }
+  /* The work area takes whatever the lines above it leave of the window, never less than it needs; its content scrolls inside it and never stretches it. */
+  .session-space { flex: 1; display: flex; flex-direction: column; margin-top: var(--space-1); }
+  .session-space > .session-work { flex: 1 0 420px; contain: size; }
+}
+@media (max-width: 1100px) {
+  .session-head { display: none; }
+  .session-work { height: auto; }
+  .session-item .session-row { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "main status" "version time" "code duration" "env platform"; gap: var(--space-1) var(--space-3); }
+  .session-project { grid-area: main; }
+  .session-env { grid-area: env; }
+  .session-version { grid-area: version; }
+  .session-code { grid-area: code; }
+  .session-duration { grid-area: duration; }
+  .session-status { grid-area: status; justify-items: end; }
+  .session-item .session-platform { grid-area: platform; }
+  .session-item time { grid-area: time; }
+  .session-work, .session-work.with-device { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .session-device { height: min(64vh, 560px); }
+  .session-work .logs-panel { height: min(60vh, 520px); min-height: 320px; }
+  .session-actions { margin-left: 0; justify-content: flex-start; }
+  .session-actions { justify-content: flex-start; }
+}

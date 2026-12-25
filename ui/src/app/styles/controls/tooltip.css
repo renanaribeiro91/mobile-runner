@@ -1,0 +1,5 @@
+/* ---------- Tooltip ---------- */
+.tooltip { background: var(--surface-2); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); font-size: var(--font-sm); font-weight: 400; max-width: 320px; z-index: 100; }
+.hint-trigger { margin-left: var(--space-2); padding: var(--space-1); min-width: 0; height: auto; vertical-align: middle; cursor: help; }
+code.wrap { overflow-wrap: anywhere; }
+.plan-action { display: inline-flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }

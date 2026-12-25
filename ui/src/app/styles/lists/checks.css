@@ -1,0 +1,21 @@
+/* ---------- Check lists (prerequisites, plan): rows separated by rules ---------- */
+ul.checks { margin: var(--space-2) 0 0; }
+ul.checks > li { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+ul.checks > li:first-child { border-top: 0; }
+ul.checks > li { overflow-wrap: anywhere; }
+.state { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--font-sm); font-weight: 600; white-space: nowrap; }
+.state[data-state="ok"] { color: var(--ok); }
+.state[data-state="warn"] { color: var(--warn); }
+.state[data-state="blocked"] { color: var(--danger); }
+.check-body { display: grid; gap: var(--space-1); min-width: 0; }
+.check-body strong { color: var(--text); font-weight: 600; }
+.check-body span { color: var(--muted); }
+.check-body .inline { margin-top: var(--space-1); }
+.check-action { align-self: center; }
+.install-tool { display: inline-grid; justify-items: start; gap: var(--space-2); max-width: 46ch; }
+.install-tool > [role="alert"] { margin: 0; }
+.check-action .install-tool { justify-items: end; }
+.check-group + .check-group { margin-top: var(--space-4); }
+.check-group > h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); margin: var(--space-4) 0 0; }
+.check-group > h2 small { color: var(--muted); font-size: var(--font-sm); font-weight: 500; }
+@media (max-width: 760px) { ul.checks > li { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } .check-action { justify-self: start; } }

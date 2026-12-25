@@ -1,0 +1,14 @@
+/* ---------- Typography ---------- */
+h2 { margin: 0 0 var(--space-2); font-size: var(--font-lg); font-weight: 650; letter-spacing: -.01em; line-height: 1.3; }
+h3 { margin: 0 0 var(--space-2); font-size: var(--font-heading-sm); font-weight: 650; }
+h4 { margin: 0 0 var(--space-2); font-size: var(--font-md); font-weight: 650; }
+p { margin: var(--space-2) 0; color: var(--muted); }
+p strong, li strong { color: var(--text); font-weight: 600; }
+a:link, a:visited { color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent-hover); }
+.hint { margin: 0; font-size: var(--font-sm); color: var(--muted); max-width: 72ch; }
+code { font: var(--font-sm)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--space-2); color: var(--text); white-space: nowrap; }
+pre { margin: 0; font: var(--font-sm)/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow: auto; color: var(--text); }
+pre code { padding: 0; border: 0; background: none; white-space: inherit; }
+ul { padding: 0; list-style: none; margin: var(--space-2) 0; }
+ul:empty { display: none; }

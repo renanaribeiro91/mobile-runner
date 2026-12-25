@@ -1,0 +1,6 @@
+/* ---------- Empty states ---------- */
+.empty-state { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-8) var(--space-4); text-align: center; }
+.empty-state svg.empty-icon { width: 32px; height: 32px; color: var(--muted); margin-bottom: var(--space-1); }
+.empty-state h3 { margin: 0; font-size: var(--font-lg); }
+.empty-state p { max-width: 56ch; margin: 0 0 var(--space-3); }
+.loading-placeholder { height: 96px; max-width: 640px; border-radius: var(--radius-md); background: var(--surface-2); }

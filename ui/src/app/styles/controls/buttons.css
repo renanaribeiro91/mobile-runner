@@ -1,0 +1,21 @@
+/* ---------- Buttons: primary / secondary (default) / ghost / danger. One height, one line. ---------- */
+button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); height: var(--control-h); padding: 0 var(--space-4); background: var(--surface-hover); color: var(--text); border: 1px solid var(--field-border); border-radius: var(--radius-md); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .12s ease, border-color .12s ease; }
+button svg { flex: none; }
+button:hover:not(:disabled) { background: var(--surface-active); border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.ghost:hover:not(:disabled) { background: var(--surface-hover); border-color: transparent; color: var(--text); }
+button[aria-pressed="true"] { background: var(--surface-active); color: var(--text); border-color: var(--accent); }
+button.link { height: auto; min-height: 0; padding: 0; background: none; border: 0; border-radius: var(--radius-sm, 4px); color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover:not(:disabled) { background: none; color: var(--accent-hover); }
+button.danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) var(--tint), transparent); border-color: var(--danger); }
+button:disabled { color: var(--muted); background: var(--surface-2); border-color: var(--line-strong); cursor: not-allowed; }
+button.primary:disabled { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+button.primary:disabled:not([aria-busy="true"]) { opacity: 0.5; }
+button[aria-busy="true"] { cursor: progress; }
+a.button { display: inline-flex; align-items: center; gap: var(--space-2); height: var(--control-h); padding: 0 var(--space-4); border: 1px solid var(--field-border); border-radius: var(--radius-md); background: var(--surface-hover); color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.button:hover { background: var(--surface-active); color: var(--text); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

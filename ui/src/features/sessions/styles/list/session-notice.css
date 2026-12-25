@@ -1,0 +1,11 @@
+/* One shape for every message of the Session screen: icon, what happened and what to do, an optional action. */
+.session-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); font-size: var(--font-sm); }
+.session-notice > svg { flex: none; margin-top: 2px; color: var(--muted); }
+.session-notice-body { display: grid; flex: 1 1 14rem; gap: var(--space-half); min-width: 0; overflow-wrap: anywhere; }
+.session-notice-body > span { color: var(--muted); }
+.session-notice > button { flex: none; align-self: center; }
+.session-notice[data-tone="warn"] { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); background: color-mix(in srgb, var(--warn) var(--tint), transparent); }
+.session-notice[data-tone="warn"] > svg { color: var(--warn); }
+.session-notice[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: color-mix(in srgb, var(--danger) var(--tint), transparent); }
+.session-notice[data-tone="danger"] > svg { color: var(--danger); }
+.device-panel > .session-notice { grid-area: note; margin-top: var(--space-2); }

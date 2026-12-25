@@ -1,0 +1,39 @@
+/* ---------- Shell ---------- */
+.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--surface); border-right: 1px solid var(--line); }
+/* The column fills the window; its content stays put while the page scrolls. */
+.side-inner { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-3); position: sticky; top: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; }
+.brand { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-1) var(--space-2) var(--space-4); border-bottom: 1px solid var(--line); }
+.brand-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--accent); color: var(--on-accent); }
+.brand b { display: block; font-size: var(--font-heading-sm); line-height: 1.2; }
+.brand small { display: block; color: var(--muted); font-size: var(--font-sm); }
+nav { display: grid; gap: var(--space-1); }
+nav button { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-3); width: 100%; height: 40px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); font-weight: 500; text-align: left; }
+nav button svg { flex: none; width: 18px; height: 18px; }
+nav button:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+nav button[aria-current="page"] { background: var(--surface-active); color: var(--text); font-weight: 600; }
+nav button[aria-current="page"] svg { color: var(--accent); }
+.nav-badge { margin-left: auto; min-width: 22px; padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--danger); color: var(--bg); font-size: var(--font-sm); font-weight: 700; line-height: 20px; text-align: center; }
+.local-note { margin: auto var(--space-2) 0; font-size: var(--font-sm); color: var(--muted); }
+.local-note button.link { display: flex; margin: var(--space-1) 0 0; font-size: inherit; }
+main { min-width: 0; padding: var(--space-6) clamp(var(--space-5), 2.5vw, var(--space-10)) var(--space-12); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); width: 100%; max-width: 1240px; margin-inline: auto; align-content: start; }
+.page[hidden] { display: none; }
+:is(.page, .mirror-head) > h1 { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--font-xl); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+.page-description { margin: calc(var(--space-2) * -1) 0 var(--space-2); max-width: 72ch; }
+.skip-link { position: fixed; top: var(--space-2); left: var(--space-4); z-index: 10; padding: var(--space-2) var(--space-4); background: var(--accent); color: var(--on-accent); border-radius: var(--radius-md); }
+.skip-link:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link:link, .skip-link:visited, .skip-link:hover, .skip-link:focus { color: var(--on-accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#new-session-title, #environments-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  /* Narrow windows: brand and theme share the first row and the six pages sit in two short rows. */
+  .side-inner { position: static; height: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand theme" "nav nav"; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); }
+  .brand { grid-area: brand; padding: 0; border-bottom: 0; min-width: 0; }
+  .side-inner .theme-switch { grid-area: theme; justify-self: end; margin: 0; }
+  .side-inner nav { grid-area: nav; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .local-note { display: none; }
+}
+@media (min-width: 561px) and (max-width: 760px) { .side-inner nav { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .brand small { display: none; } }

@@ -103,7 +103,7 @@ components:
 
 # DESIGN — Mobile Runner
 
-Como o produto se parece. Este documento **registra o que já existe** em `ui/src/app/styles.css` e `ui/src/app/theme.ts` e **fecha as lacunas**; não propõe paleta nova. O comportamento está em [EXPERIENCE.md](EXPERIENCE.md). Decisões novas estão marcadas **[SUPOSIÇÃO]** (S9 em diante, continuando a numeração do EXPERIENCE, que vai até S8).
+Como o produto se parece. Este documento **registra o que já existe** em `ui/src/app/styles.css` (e os arquivos que ele importa) e `ui/src/app/theme.ts` e **fecha as lacunas**; não propõe paleta nova. O comportamento está em [EXPERIENCE.md](EXPERIENCE.md). Decisões novas estão marcadas **[SUPOSIÇÃO]** (S9 em diante, continuando a numeração do EXPERIENCE, que vai até S8).
 
 ## Marca e estilo
 

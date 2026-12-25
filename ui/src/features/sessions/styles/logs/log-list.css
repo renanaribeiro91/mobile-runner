@@ -1,0 +1,65 @@
+.logs-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: inline-size; }
+.logs-bar { display: flex; align-items: center; gap: var(--space-2); }
+.logs-bar input[type="search"] { flex: 1 1 160px; min-width: 0; }
+.log-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); margin-top: var(--space-2); }
+.log-limit { margin: var(--space-2) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+fieldset { min-width: 0; margin: 0; padding: 0; }
+fieldset.chip-set, fieldset.log-actions { border: 0; }
+.chip-set { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+button.chip { height: auto; min-height: 0; gap: var(--space-1); padding: var(--space-half) var(--space-2); background: transparent; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--font-sm); font-weight: 400; }
+button.chip:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--line-strong); color: var(--text); }
+button.chip[aria-pressed="true"] { background: var(--surface-active); border-color: var(--line-strong); color: var(--text); }
+.chip .count { font-variant-numeric: tabular-nums; color: var(--muted); }
+.logs-save { margin-left: auto; }
+.log-notice { margin: var(--space-1) 0 0; }
+.log-notice:empty { margin: 0; }
+.log-table { --log-pad: var(--space-3); --log-gap: var(--space-3); --log-indent: var(--space-4); --log-time-w: 12ch; --log-level-w: 6ch; --log-meta-w: 18ch; --log-method-w: 7ch; --log-status-w: 6ch; --log-ms-w: 10ch; --log-size-w: 9ch; --log-row-h: 24px; --log-scroll-w: 0px;
+  --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) minmax(0, 1fr) var(--log-meta-w); --origin-block: calc(var(--log-origin) + var(--log-gap));
+  --log-gutter: calc(var(--log-pad) + var(--log-time-w) + var(--log-level-w) + 2 * var(--log-gap) + var(--origin-block));
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; background: var(--log-bg); border: 1px solid var(--line); border-radius: var(--radius-md); margin-top: var(--space-2); font: var(--font-sm)/20px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--log-text); }
+.log-table[data-net="true"] { --log-cols: var(--log-time-w) var(--log-level-w) var(--log-origin) var(--log-method-w) minmax(0, 1fr) var(--log-status-w) var(--log-ms-w) var(--log-size-w); }
+.log-view { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.log-view:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.log-empty { padding: var(--space-3) var(--log-pad); margin: 0; color: var(--muted); font-family: "Inter Variable", system-ui, sans-serif; }
+.log-row { position: absolute; top: 0; left: 0; width: 100%; }
+.log-row .log-line, .log-occurrence { display: grid; grid-template-columns: var(--log-cols); column-gap: var(--log-gap); align-items: baseline; width: 100%; padding: var(--space-half) var(--log-pad); }
+.log-row .log-line { height: var(--log-row-h); box-sizing: border-box; min-height: 0; justify-content: stretch; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+.log-row .log-line { user-select: text; -webkit-user-select: text; cursor: pointer; }
+.log-row .log-line:hover:not(:disabled) { background: var(--surface-hover); }
+.log-row .log-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.log-line time, .log-occurrence time, .log-origin, .log-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.log-origin > svg { margin-right: var(--space-1); vertical-align: -2px; }
+.log-origin { overflow: visible; white-space: nowrap; }
+.log-message { display: flex; gap: var(--space-2); min-width: 0; white-space: nowrap; }
+.log-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.log-more { flex: none; color: var(--muted); }
+.log-host { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.log-full { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--log-text); }
+.log-level { display: inline-flex; align-self: center; color: var(--muted); }
+.log-level[data-level="error"] { color: var(--danger); }
+.log-level[data-level="warn"] { color: var(--warn); }
+.log-meta { display: flex; justify-content: flex-end; gap: var(--space-3); overflow: hidden; white-space: nowrap; }
+/* A line with nothing for the right column gives it to the message. */
+.log-table:not([data-net="true"]) :is(.log-message, .log-step-name):last-child { grid-column: 4 / -1; }
+.log-count { color: var(--muted); }
+.log-query { color: var(--muted); }
+.log-status { color: var(--muted); }
+.log-status[data-tone="4xx"] { color: var(--warn); }
+.log-status[data-tone="5xx"], .log-status[data-tone="fail"] { color: var(--danger); }
+.log-view mark { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; border-radius: var(--radius-sm); }
+.log-step { cursor: pointer; }
+.log-step-name::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 var(--space-2) 2px 0; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .12s ease; }
+.log-step[aria-expanded="true"] .log-step-name::before { transform: rotate(45deg) translate(-2px, -2px); }
+.log-step:disabled { color: var(--text); cursor: default; }
+.log-step:disabled .log-step-name::before { visibility: hidden; }
+.log-row .log-line { --indent: calc(var(--depth, 0) * var(--space-4)); }
+.log-row .log-line:not(.log-step) .log-message { padding-left: var(--indent); }
+.log-group .log-step-name { padding-left: var(--indent); font-weight: 500; }
+.log-step-name { grid-column: 4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--text); }
+.log-actions { display: flex; gap: var(--space-half); }
+.log-code, .log-activity { color: var(--muted); }
+.log-code { font-variant-numeric: tabular-nums; }
+.log-actions button { width: 28px; height: 28px; padding: 0; }
+.log-occurrences { max-height: min(40vh, 320px); margin: 0; padding: 0; overflow: auto; list-style: none; }
+.log-occurrence { padding-right: var(--log-pad); color: var(--muted); }
+.log-occurrence .log-message { color: var(--log-text); }

@@ -1,0 +1,15 @@
+/* ---------- Disclosure ---------- */
+details > summary { cursor: pointer; color: var(--text); font-size: var(--font-md); font-weight: 600; min-height: var(--control-h); display: flex; align-items: center; gap: var(--space-2); list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+/* A flex summary loses the browser triangle, so the chevron is drawn here: one affordance for every disclosure. */
+details > summary::before { content: ""; flex: none; width: 7px; height: 7px; margin: 0 var(--space-1) 0 var(--space-1); border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .12s ease; }
+details[open] > summary::before { transform: rotate(45deg); }
+details > summary:hover::before { border-color: var(--text); }
+details[open] > summary { margin-bottom: var(--space-2); }
+details > summary h2 { display: inline; margin: 0; font-size: var(--font-md); }
+.disclosure-group { margin-top: var(--space-4); }
+.disclosure-group > details { border-top: 1px solid var(--line); padding: 0; }
+
+.disclosure-group > details[open] { padding-bottom: var(--space-3); }
+/* Settings sections sit side by side on one card, separated by rules. */
+.disclosure-group > details > summary { font-weight: 650; }

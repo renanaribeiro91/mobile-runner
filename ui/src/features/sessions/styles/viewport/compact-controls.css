@@ -1,0 +1,11 @@
+/* One compact control height across the size bar and the inspector's own panels. */
+
+.viewport-bar, .storage-panel, .store-panel { --control-sm: 28px; }
+.viewport-bar { padding: var(--space-1) var(--space-2); gap: var(--space-1) var(--space-2); }
+.viewport-bar select, .viewport-bar input, .viewport-bar button, .storage-query input, .storage-query button, .storage-pager button { height: var(--control-sm, 28px); min-height: 0; padding-top: 0; padding-bottom: 0; font-size: var(--font-sm); }
+.viewport-bar button.ghost { padding: 0 var(--space-2); }
+.viewport-size input { width: 5.25rem; }
+.viewport-field select { min-width: 8rem; }
+.storage-pager button { padding: 0 var(--space-3); }
+.store-actions button { height: 28px; min-height: 0; padding: 0 var(--space-2); font-size: var(--font-sm); }
+@media (max-width: 700px) { .inspector-tabs button:not([aria-selected="true"]) { font-size: 0; gap: 0; padding: 0 var(--space-2); } .inspector-frame { overflow-x: auto !important; } .inspector-frame iframe { right: auto; width: max(100%, 640px); } }
