@@ -90,3 +90,9 @@ test('withFileLock: chamadas do mesmo processo esperam a vez, trava de processo 
   await writeFile(file, JSON.stringify({ pid: process.ppid, startedAt: await processIdentity(process.ppid) }));
   await assert.rejects(withFileLock(file, async () => 'never'), { code: 'RUNNER_BUSY' });
 });
+
+test('trava que não pôde ser escrita não fica para trás segurando a próxima instalação', async t => {
+  const file = path.join(await fixture(t), 'node.lock');
+  await assert.rejects(takeToolchainLock(file, { identity: () => { throw new Error('disco'); } }), /disco/);
+  await (await takeToolchainLock(file)).close();
+});

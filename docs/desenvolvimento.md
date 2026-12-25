@@ -46,7 +46,7 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 | O que mais de um assunto usa | `src/shared/` |
 | Escolher o assunto | [Assuntos](arquitetura/visao-geral.md#assuntos) |
 | Entrada da CLI | `src/cli.mjs` |
-| Resposta a uma chamada do app ou do agente | `src/entrypoints/core/commands/<assunto>.commands.mjs` |
+| Resposta a uma chamada do app ou do agente | `src/entrypoints/core/commands/`, num arquivo `<assunto>.commands.mjs` |
 | O que o motor mantém vivo entre as chamadas | `src/entrypoints/core/` |
 | Allowlist e validação IPC | `electron/ipc/ipc-channels.mjs` e `electron/ipc/ipc-schemas.mjs` |
 | Componente de interface | `ui/src/` |

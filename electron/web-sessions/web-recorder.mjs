@@ -80,6 +80,8 @@ export function createWebRecorder({ BrowserWindow, dataDir }) {
 
     /** @type {any} */
     let latest = await contents.capturePage().catch(() => null);
+    // The session's window may have closed during the steps above: nothing is left to record.
+    if (contents.isDestroyed?.()) { hidden.destroy(); throw Object.assign(new Error(), { code: 'WEB_CONTROL_UNAVAILABLE' }); }
     let drawn = null;
     let writing = Promise.resolve();
     let stopped = false;

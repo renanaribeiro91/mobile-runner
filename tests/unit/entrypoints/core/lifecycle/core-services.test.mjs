@@ -38,3 +38,17 @@ test('parar uma sessão limpa o que era dela e avisa a janela', async t => {
   assert.deepEqual(told, [['session.changed', 'STOPPING']]);
   assert.equal(core.control.agentChoice.has('s1'), false);
 });
+
+test('um passo que falha no encerramento não impede os seguintes: as sessões param assim mesmo', async () => {
+  const { createCore } = await import('../../../../../src/entrypoints/core/lifecycle/create-core.mjs');
+  const core = createCore();
+  core.window.emit = () => {};
+  await core.life.lock;
+  const done = [];
+  const stopAll = core.sessions.coordinator.stopAll;
+  core.recordings.evidence.stopAll = async () => { throw new Error('gravação'); };
+  core.sessions.coordinator.stopAll = async () => { done.push('sessões'); return stopAll(); };
+  core.control.controls.dropAll = async () => { done.push('controles'); };
+  await assert.rejects(core.life.shutdown(), /gravação/);
+  assert.deepEqual(done, ['sessões', 'controles']);
+});

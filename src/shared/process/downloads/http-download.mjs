@@ -70,7 +70,7 @@ export async function openDownload(urlString, { env = process.env, corporateCaFi
         response.resume();
         // A Location that is not an address would throw inside this handler, where nothing catches it.
         if (!URL.canParse(response.headers.location, url)) { reject(new RunnerError('TOOLCHAIN_INSTALL_FAILED', { status: response.statusCode })); return; }
-        resolve(openDownload(new URL(response.headers.location, url).href, { env, corporateCaFile, signal, allowLoopbackHttp, rangeStart, redirects: redirects + 1 }).catch(reject));
+        resolve(openDownload(new URL(response.headers.location, url).href, { env, corporateCaFile, signal, allowLoopbackHttp, rangeStart, connectTimeoutMs, redirects: redirects + 1 }).catch(reject));
         return;
       }
       // A ranged request may be answered with 206 (resumed) or 200 (range ignored: the caller restarts); callers read statusCode.

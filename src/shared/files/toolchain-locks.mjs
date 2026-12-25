@@ -41,7 +41,8 @@ export async function takeToolchainLock(file, deps = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const handle = await open(file, 'wx', 0o600);
-      await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: await (deps.identity ? deps.identity(process.pid).catch(() => null) : ownIdentity()) }));
+      try { await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: await (deps.identity ? deps.identity(process.pid).catch(() => null) : ownIdentity()) })); }
+      catch (error) { await releaseToolchainLock(handle, file); throw error; }
       return handle;
     } catch (error) {
       if (/** @type {any} */ (error).code !== 'EEXIST') throw error;

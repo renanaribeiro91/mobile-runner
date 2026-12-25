@@ -9,7 +9,7 @@ const overlaps = (bounds, area) => bounds.x < area.x + area.width && bounds.x + 
 
 export function restoreWindowState(file, displays) {
   let saved;
-  try { saved = JSON.parse(readFileSync(file, 'utf8')); } catch { return { ...defaultSize, maximized: false, fullScreen: false }; }
+  try { saved = JSON.parse(readFileSync(file, 'utf8')) ?? {}; } catch { saved = {}; }
   const width = finite(saved.width) ? Math.max(minSize.minWidth, Math.round(saved.width)) : defaultSize.width;
   const height = finite(saved.height) ? Math.max(minSize.minHeight, Math.round(saved.height)) : defaultSize.height;
   const placed = finite(saved.x) && finite(saved.y) && displays.some(area => overlaps({ x: saved.x, y: saved.y, width, height }, area));

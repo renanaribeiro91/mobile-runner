@@ -35,20 +35,24 @@ export function createCoreLife(core) {
     }))).catch(() => {});
   }, 10000).unref();
 
-  /** Closes everything this core opened, in the order that loses nothing: agents first, the logs and the child processes last. */
+  /** Closes everything this core opened, in the order that loses nothing: agents first, the logs and the child processes last. A step that fails never keeps the next ones from running. */
   async function shutdown() {
-    await agentSocket?.close();
-    agentSocket = null;
-    await core.recordings.evidence.stopAll();
-    core.mirror.phoneMirror.stopAll();
-    for (const sessionId of [...core.screens.screens.keys()]) core.screens.stopScreen(sessionId);
-    for (const controller of core.sessions.starts.values()) controller.abort();
-    await core.sessions.shares.stopAll();
-    await core.sessions.coordinator.stopAll();
-    await core.control.controls.dropAll();
-    await releaseParkedAgents();
-    await closeLogStores();
-    await childRegistry.reap();
+    const steps = [
+      async () => { await agentSocket?.close(); agentSocket = null; },
+      () => core.recordings.evidence.stopAll(),
+      () => core.mirror.phoneMirror.stopAll(),
+      () => { for (const sessionId of [...core.screens.screens.keys()]) core.screens.stopScreen(sessionId); },
+      () => { for (const controller of core.sessions.starts.values()) controller.abort(); },
+      () => core.sessions.shares.stopAll(),
+      () => core.sessions.coordinator.stopAll(),
+      () => core.control.controls.dropAll(),
+      releaseParkedAgents,
+      closeLogStores,
+      () => childRegistry.reap(),
+    ];
+    const failures = [];
+    for (const step of steps) try { await step(); } catch (error) { failures.push(error); }
+    if (failures.length) throw failures[0];
   }
 
   return { lock, shutdown, agentActivity: () => agentSocket?.activity() ?? { active: false, sessions: [] } };
