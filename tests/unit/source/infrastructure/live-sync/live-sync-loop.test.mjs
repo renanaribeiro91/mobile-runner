@@ -91,6 +91,7 @@ test('pasta ios em symlink não impede o Live Reload de começar, e o config ger
   const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
   t.after(() => live.stop());
   await live.reconcile(nested);
+  await live.reconcile('ios');
   assert.deepEqual(issues, [], 'o conteúdo do começo da sessão é a linha de base');
   await writeFile(path.join(source, nested), '{"a":1}');
   await live.reconcile(nested);

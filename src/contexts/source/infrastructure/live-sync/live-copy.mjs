@@ -111,6 +111,8 @@ export async function createLiveCopy({ source, sessionRoot, workspaceDir, exclud
     const from = await sourceFile(source, relative);
     const info = await lstat(from).catch(missing);
     if (!info) return removeCopy(relative);
+    // The system may tell late of a link that was there before the session: nobody edited it.
+    if (info.isSymbolicLink() && info.ctimeMs < startedAt) return;
     if (info.isSymbolicLink() || (info.isFile() && info.nlink !== 1)) throw new RunnerError('LIVE_SOURCE_SYMLINK');
     if (info.isDirectory()) return copyFolder(relative, from);
     requireCondition(info.isFile(), 'LIVE_SOURCE_TYPE_UNSUPPORTED');
