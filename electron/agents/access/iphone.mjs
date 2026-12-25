@@ -4,8 +4,8 @@ import { devicePaths } from '../../../src/shared/domain/devices/device-paths.mjs
 import { IPHONE_DEVELOPER_MODE, IPHONE_UI_AUTOMATION, DEVICECTL, DETAILS_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from '../agent-access.constants.mjs';
 import { run } from './run-text.mjs';
 
-/** @typedef {import('./access.types.js').AccessItem} AccessItem */
-/** @typedef {import('./access.types.js').AccessGroup} AccessGroup */
+/** @typedef {import('./access.types.d.mts').AccessItem} AccessItem */
+/** @typedef {import('./access.types.d.mts').AccessGroup} AccessGroup */
 
 const hhmm = (/** @type {number} */ at) => new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 

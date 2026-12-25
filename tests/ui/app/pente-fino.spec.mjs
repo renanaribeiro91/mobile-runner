@@ -20,7 +20,7 @@ test('toda tela cabe na janela larga e na estreita, nos dois temas, com capturas
   try {
     const seed = `import { rm, writeFile } from 'node:fs/promises';
       import path from 'node:path';
-      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session.mjs')).href)};
+      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session-store.mjs')).href)};
       import { newEventId } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/observation/infrastructure/logs/reading/log-event.mjs')).href)};
       for (const [stage, platform] of [['dsv', 'web'], ['hml', 'android'], ['prd', 'ios']]) {
         const session = await createSession(process.env.MR_DATA_DIR);

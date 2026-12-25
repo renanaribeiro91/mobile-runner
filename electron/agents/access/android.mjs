@@ -1,8 +1,8 @@
 // @ts-check
 import { XIAOMI, XIAOMI_STEP } from '../agent-access.constants.mjs';
 
-/** @typedef {import('./access.types.js').AccessItem} AccessItem */
-/** @typedef {import('./access.types.js').AccessGroup} AccessGroup */
+/** @typedef {import('./access.types.d.mts').AccessItem} AccessItem */
+/** @typedef {import('./access.types.d.mts').AccessGroup} AccessGroup */
 
 /** Links the access items offer; the window opens only addresses it knows. */
 export const accessUrls = Object.freeze({ usbRules: 'https://developer.android.com/studio/run/device' });

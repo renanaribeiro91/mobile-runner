@@ -42,7 +42,7 @@ test('uma ação só tem teste quando um teste cita uma chave dela; sem chave, s
 });
 
 test('o catálogo real: toda ação tem teste e todo handler da janela tem linha', async () => {
-  const file = new URL('../../.godmode/runs/finalizar/acoes.md', import.meta.url);
+  const file = new URL('../../../../.godmode/runs/finalizar/acoes.md', import.meta.url);
   const text = await readFile(file, 'utf8').catch(() => null);
   if (text === null) return;
   const mapping = JSON.parse(await readFile(new URL('../../../support/action-coverage.json', import.meta.url), 'utf8'));

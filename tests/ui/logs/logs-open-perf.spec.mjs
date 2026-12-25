@@ -19,7 +19,7 @@ test('os logs abrem rápido e o filtro responde em menos de 100 ms, numa sessão
   try {
     const seed = `import { writeFile, rm } from 'node:fs/promises';
       import path from 'node:path';
-      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session.mjs')).href)};
+      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session-store.mjs')).href)};
       import { newEventId } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/observation/infrastructure/logs/reading/log-event.mjs')).href)};
       const made = [];
       for (const [stage, count] of [['small', ${SMALL}], ['big', ${BIG}]]) {

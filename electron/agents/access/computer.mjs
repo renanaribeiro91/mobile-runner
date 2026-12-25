@@ -4,8 +4,8 @@ import os from 'node:os';
 import { devicePaths } from '../../../src/shared/domain/devices/device-paths.mjs';
 import { run } from './run-text.mjs';
 
-/** @typedef {import('./access.types.js').AccessItem} AccessItem */
-/** @typedef {import('./access.types.js').AccessGroup} AccessGroup */
+/** @typedef {import('./access.types.d.mts').AccessItem} AccessItem */
+/** @typedef {import('./access.types.d.mts').AccessGroup} AccessGroup */
 
 /** Windows 11 still reports itself as Windows 10 in its product name; the build number tells them apart. */
 export const windowsName = (/** @type {string} */ release) => Number(release.split('.')[2]) >= 22000 ? 'Windows 11' : 'Windows 10';

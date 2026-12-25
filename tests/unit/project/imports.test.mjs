@@ -43,6 +43,12 @@ test('todo nome pedido a outro arquivo existe lá, também no que só carrega na
       for (const [, used] of text.matchAll(new RegExp(`(?<![./\\w])${name}\\.(?!mjs)(\\w+)`, 'g'))) if (!exported?.has(used)) missing.push(`${file}: ${used} de ${target}`);
     }
     for (const [, target] of text.matchAll(/import\('(\.[^']+\.mjs)'\)/g)) if (!await access(path.resolve(root, path.dirname(file), target)).then(() => true, () => false)) missing.push(`${file}: ${target} não existe`);
+    for (const [, target] of text.matchAll(/new URL\('(\.[^'$]+\.\w+)', import\.meta\.url\)/g)) if (!await access(path.resolve(root, path.dirname(file), target)).then(() => true, () => false)) missing.push(`${file}: ${target} não existe`);
+  }
+  for (const file of (await readdir(path.join(root, 'tests'), { recursive: true })).filter(name => name.endsWith('.mjs'))) {
+    const text = await readFile(path.join(root, 'tests', file), 'utf8');
+    for (const [, target] of text.matchAll(/new URL\('(\.[^'$]+\.mjs)', import\.meta\.url\)/g)) if (!await access(path.resolve(root, 'tests', path.dirname(file), target)).then(() => true, () => false)) missing.push(`tests/${file}: ${target} não existe`);
+    for (const [, target] of text.matchAll(/path\.resolve\('((?:src|electron|scripts)\/[^']+\.mjs)'\)/g)) if (!await access(path.join(root, target)).then(() => true, () => false)) missing.push(`tests/${file}: ${target} não existe`);
   }
   assert.ok(checked > 1500, `só ${checked} nomes conferidos: o teste deixou de ler o código`);
   assert.deepEqual([...new Set(missing)], []);

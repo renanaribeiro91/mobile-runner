@@ -17,7 +17,7 @@ test('Electron exibe, filtra e exporta eventos persistidos pelo Core real', asyn
     // O seed roda em processo separado: o Playwright já importou dataDir na configuração.
     const seed = `import { rm, writeFile } from 'node:fs/promises';
       import path from 'node:path';
-      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session.mjs')).href)};
+      import { createSession } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/sessions/application/session-store.mjs')).href)};
       import { createLogStore } from ${JSON.stringify(pathToFileURL(path.resolve('src/contexts/observation/infrastructure/logs/storage/log-store.mjs')).href)};
       const session = await createSession(process.env.MR_DATA_DIR);
       await rm(path.join(session.root, 'session.json'));

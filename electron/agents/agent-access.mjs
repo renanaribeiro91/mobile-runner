@@ -12,8 +12,8 @@ export { accessUrls, androidGroups, androidIdentity, createIphoneReader, iphoneG
 export { windowsName } from './access/computer.mjs';
 export { readIphones } from './access/iphone.mjs';
 
-/** @typedef {import('./access/access.types.js').AccessItem} AccessItem */
-/** @typedef {import('./access/access.types.js').AccessGroup} AccessGroup */
+/** @typedef {import('./access/access.types.d.mts').AccessItem} AccessItem */
+/** @typedef {import('./access/access.types.d.mts').AccessGroup} AccessGroup */
 
 /**
  * What the person allows once so the agent can drive browser, Android and iPhone without asking again,
