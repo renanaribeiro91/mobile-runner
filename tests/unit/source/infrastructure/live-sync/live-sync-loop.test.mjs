@@ -119,3 +119,13 @@ test('aviso atrasado do sistema sobre um link que já existia não vira problema
   await live.flush();
   assert.deepEqual(issues, [{ eventCode: 'LIVE_SOURCE_SYMLINK', relative: 'novo.txt' }]);
 });
+
+test('um arquivo que não pode ser aplicado não impede os seguintes', async t => {
+  const { source, session, live } = await setup(t);
+  await writeFile(path.join(source, 'alvo.ts'), 'alvo');
+  await symlink(path.join(source, 'alvo.ts'), path.join(source, 'atalho.ts'));
+  await writeFile(path.join(source, 'bom.ts'), 'bom');
+  await assert.rejects(live.reconcile('atalho.ts'), { code: 'LIVE_SOURCE_SYMLINK' });
+  await live.reconcile('bom.ts');
+  assert.equal(await readFile(path.join(session, 'workspace/bom.ts'), 'utf8'), 'bom');
+});
