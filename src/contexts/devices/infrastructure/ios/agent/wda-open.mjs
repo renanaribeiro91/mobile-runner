@@ -1,4 +1,5 @@
 // @ts-check
+import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { freePort } from '../../../../../shared/network/free-port.mjs';
 import { killTree } from '../../../../../shared/process/termination/kill-tree.mjs';
 import { RELAY_DEVICE_PORT } from '../../../../device-route/infrastructure/ios/wda-relay.constants.mjs';
@@ -7,7 +8,7 @@ import { anotherWay, createDirectLaunch } from './wda-direct.mjs';
 import { DIRECT_ENV_PREFIX } from './wda-direct.constants.mjs';
 import { waitAgentReady } from './wda-launch.mjs';
 import { runLogged } from './wda-output.mjs';
-import { takeParked } from './wda-parking.mjs';
+import { park, takeParked } from './wda-parking.mjs';
 import { DIRECT_TRIES, PERMISSION_LOST, RUNNER_BUNDLE_ID, DEVICE_PORT, DEVICE_MJPEG_PORT, GESTURE_SETTINGS, LOOPBACK } from './wda-manager.constants.mjs';
 
 /** @typedef {import('./wda-agent.d.mts').DeviceTarget} DeviceTarget */
@@ -15,10 +16,15 @@ import { DIRECT_TRIES, PERMISSION_LOST, RUNNER_BUNDLE_ID, DEVICE_PORT, DEVICE_MJ
 
 export const runnerApp = (/** @type {DeviceTarget} */ device) => `${device.bundleId}.xctrunner`;
 
+const ended = () => new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' });
+
 /** Takes over the agent a session left on this device, when it serves this build. */
 async function adopt(/** @type {WdaContext} */ wda, /** @type {string} */ xctestrun) {
   const { state } = wda;
-  const kept = await takeParked(state.device?.hardwareUdid ?? wda.udid, xctestrun);
+  const id = state.device?.hardwareUdid ?? wda.udid;
+  const kept = await takeParked(id, xctestrun);
+  // Stopped meanwhile: `stop` did not see it, so it goes back to wait for the next session.
+  if (state.stopped) { if (kept) park(id, kept); throw ended(); }
   if (!kept) return undefined;
   ({ forwarded: state.forwarded, forwardedScreen: state.forwardedScreen, screenPort: state.screenPort } = kept);
   if (kept.relayToken) state.relayToken = kept.relayToken;
@@ -95,6 +101,8 @@ async function launch(/** @type {WdaContext} */ wda, /** @type {{ program: strin
   // After each gesture WDA waits for the app to go idle and settle (up to 10 s and 2 s by default): measured on a Simulator, that is 0.1 to 0.9 s on top of every tap and swipe, and the next reading looks at the screen itself.
   await client.settings(GESTURE_SETTINGS).catch(() => {});
   await leaveFront(wda, client);
+  // Stopped during these last requests: `stop` did not have this agent yet, so it ends here.
+  if (state.stopped) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw ended(); }
   state.running = { ...agent, forwarded: state.forwarded, forwardedScreen: state.forwardedScreen, screenPort: state.screenPort, relayToken: state.relayToken };
   state.phase = 'ready'; up = true;
   // The control agent opened on a physical iPhone without stopping at its passcode prompt: UI Automation is on there.
