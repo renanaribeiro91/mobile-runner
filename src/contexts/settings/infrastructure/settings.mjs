@@ -6,6 +6,7 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
+import { createListeners } from '../../../shared/domain/events/listeners.mjs';
 
 const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null, agentMayAct: true };
 const keys = new Set(Object.keys(defaults));
@@ -60,16 +61,16 @@ export async function getSettings(root = dataDir) {
   }
   return value;
 }
-const listeners = new Set();
+const changed = createListeners();
 /** Tells `listener(value)` after every successful write of the settings, wherever it came from (the screen, an imported configuration); returns how to stop. @param {(value: any) => void} listener */
-export function onSettingsChanged(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+export const onSettingsChanged = changed.add;
 export async function setSettings(patch, root = dataDir) {
   requireCondition(patch && typeof patch === 'object' && !Array.isArray(patch) && Object.keys(patch).every(key => key !== 'schemaVersion' && keys.has(key)), 'CONFIG_INVALID');
   await mkdir(root, { recursive: true, mode: 0o700 });
   return withFileLock(await ownedPath(root, 'settings.lock'), async () => {
     const value = validate({ ...await getSettings(root), ...patch, schemaVersion: 1 });
     await persist(value, root);
-    for (const listener of listeners) try { listener(value); } catch { /* a listener never fails a save */ }
+    changed.tell(value);
     return value;
   });
 }

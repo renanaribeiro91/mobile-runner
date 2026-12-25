@@ -1,5 +1,6 @@
 // @ts-check
 import { COMMAND_TIMEOUT_MS, ALIVE_PROBE_MS, HEARD_FRESH_MS } from './agent-link.constants.mjs';
+import { createListeners } from '../../../../../shared/domain/events/listeners.mjs';
 
 /**
  * A page link over a WebSocket that carries raw protocol messages (the injected agent): commands get ids of their own and are answered by them,
@@ -11,7 +12,7 @@ import { COMMAND_TIMEOUT_MS, ALIVE_PROBE_MS, HEARD_FRESH_MS } from './agent-link
 export function linkFromSocket(socket, timeoutMs = COMMAND_TIMEOUT_MS) {
   /** @type {Map<number, { resolve: (value: any) => void, reject: (error: Error) => void }>} */
   const waiting = new Map();
-  const handlers = new Set();
+  const subscribers = createListeners();
   let next = 0;
   const closed = new Promise(resolve => socket.on('close', () => { for (const call of waiting.values()) call.reject(new Error('CDP_DISCONNECTED')); waiting.clear(); resolve(undefined); }));
   // A frame over the size limit raises 'error' on the socket: without a listener it would end the core, and the session with it.
@@ -24,7 +25,7 @@ export function linkFromSocket(socket, timeoutMs = COMMAND_TIMEOUT_MS) {
     if (typeof message?.id === 'number') {
       const call = waiting.get(message.id); waiting.delete(message.id);
       if (message.error) call?.reject(new Error(String(message.error.message ?? 'failed'))); else call?.resolve(message.result);
-    } else if (typeof message?.method === 'string') for (const handler of [...handlers]) { try { handler(message.method, message.params); } catch { /* one listener failing must not starve the others */ } }
+    } else if (typeof message?.method === 'string') subscribers.tell(message.method, message.params);
   });
   // A page that never answers (a method its agent does not know, a page that froze) ends the call instead of holding the window's request until its own timeout.
   const call = (/** @type {string} */ method, /** @type {object | undefined} */ params, /** @type {number} */ limit) => new Promise((resolve, reject) => {
@@ -39,7 +40,7 @@ export function linkFromSocket(socket, timeoutMs = COMMAND_TIMEOUT_MS) {
     /** Whether the page behind this socket still answers: a socket whose page was closed or suspended stays open on this side and answers nothing. */
     alive: () => Date.now() - heardAt < HEARD_FRESH_MS ? Promise.resolve(true) : call('Runtime.evaluate', { expression: '1' }, ALIVE_PROBE_MS).then(() => true, () => false),
     drop: () => socket.terminate(),
-    subscribe: handler => { handlers.add(handler); return () => { handlers.delete(handler); }; },
+    subscribe: subscribers.add,
   };
 }
 
@@ -57,11 +58,11 @@ export function createAgentRegistry({ source }) {
   const waiting = new Set();
   let wanted = false;
   /** @type {Set<(state: 'lost' | 'connected') => void>} */
-  const observers = new Set();
-  const tell = (/** @type {'lost' | 'connected'} */ state) => { for (const observer of [...observers]) { try { observer(state); } catch { /* one observer failing must not starve the others */ } } };
+  /** @type {ReturnType<typeof createListeners<['lost' | 'connected']>>} */
+  const observers = createListeners();
   return {
     /** Hears the page's agent connect and drop (an app restart or reload drops it): the window reopens the inspector when it is back. @param {(state: 'lost' | 'connected') => void} observer */
-    observe(observer) { observers.add(observer); return () => { observers.delete(observer); }; },
+    observe: observers.add,
     script: source,
     /** The page's long-lived signal request: rings at once if someone already wants the agent. @param {{ write(chunk: string): void, on(event: string, handler: () => void): void }} response */
     ring(response) {
@@ -76,8 +77,8 @@ export function createAgentRegistry({ source }) {
       link = current;
       previous?.drop();
       for (const done of waiting) done();
-      tell('connected');
-      void current.closed.then(() => { if (link === current) { link = undefined; tell('lost'); } });
+      observers.tell('connected');
+      void current.closed.then(() => { if (link === current) { link = undefined; observers.tell('lost'); } });
     },
     /** Rings the doorbell and waits for the agent to connect. @param {number} [timeoutMs] @returns {Promise<import('./hub.mjs').PageLink | undefined>} */
     async want(timeoutMs = 10000) {

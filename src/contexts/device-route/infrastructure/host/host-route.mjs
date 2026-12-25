@@ -5,6 +5,7 @@ import { pipeline } from 'node:stream';
 import { resolveHost } from '../dns/resolving-proxy.mjs';
 import { trustedRoots } from '../trusted-roots.mjs';
 import { HOP } from './host-route.constants.mjs';
+import { listenLocal } from '../../../../shared/network/listen-local.mjs';
 
 const pass = (/** @type {Record<string, any>} */ headers) => Object.fromEntries(Object.entries(headers).filter(([name]) => !HOP.has(name)));
 
@@ -34,8 +35,7 @@ export async function startHostRoute({ resolve = resolveHost, timeoutMs = 30000 
       req.pipe(upstream);
     } catch { if (!res.headersSent) res.writeHead(502); res.end(); }
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => resolve(undefined)); });
-  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  const port = await listenLocal(server);
   return {
     hosts,
     add: (/** @type {string} */ host) => { hosts.add(host.toLowerCase()); },

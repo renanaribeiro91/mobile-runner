@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { ownedPath, writePrivate } from '../../../../../shared/files/owned-paths.mjs';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
+import { listenLocal } from '../../../../../shared/network/listen-local.mjs';
 
 export async function startControl(session, onStop) {
   const token = randomBytes(32).toString('hex');
@@ -15,8 +16,8 @@ export async function startControl(session, onStop) {
     else res.writeHead(404).end();
   });
   server.requestTimeout = 5000; server.headersTimeout = 5000; server.maxHeadersCount = 16;
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  try { await writePrivate(session.root, 'control.json', JSON.stringify({ id: session.state.id, port: server.address().port, token })); }
+  const port = await listenLocal(server);
+  try { await writePrivate(session.root, 'control.json', JSON.stringify({ id: session.state.id, port, token })); }
   catch (error) { server.close(); throw error; }
   return { async stop() { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); } };
 }

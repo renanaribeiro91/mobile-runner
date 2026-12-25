@@ -6,12 +6,13 @@ import { createLogLoader } from './log-loader.mjs';
 import { longestLine } from '../reading/log-reading.mjs';
 import { createLogWriter } from './log-writer.mjs';
 import { DEFAULT_MAX_BYTES } from './log-store.constants.mjs';
+import { createListeners } from '../../../../../shared/domain/events/listeners.mjs';
 
 const positive = value => Number.isSafeInteger(value) && value > 0;
 
 /** Who is told that a session wrote a log (once per stored event, with the session id): the push that replaces readers asking again and again. */
-const appendListeners = new Set();
-export const onLogAppended = listener => { appendListeners.add(listener); return () => appendListeners.delete(listener); };
+const appended = createListeners();
+export const onLogAppended = appended.add;
 
 const eventFrom = (input, sessionId) => ({ id: input.id ?? newEventId(), sessionId, channel: input.channel, severity: input.severity,
   message: Array.isArray(input.lines) ? input.lines.join('\n') : String(input.message ?? ''), ts: input.ts, ...(Array.isArray(input.lines) ? { lines: input.lines } : {}),
@@ -61,7 +62,7 @@ export function createLogStore({ sessionRoot, sessionId, maxBytes = DEFAULT_MAX_
       requireCondition(!closed, 'LOG_STORE_CLOSED');
       return inOrder(async () => {
         const stored = await persist(event);
-        if (stored) for (const listener of appendListeners) listener(sessionId);
+        if (stored) appended.tell(sessionId);
         return stored;
       });
     },

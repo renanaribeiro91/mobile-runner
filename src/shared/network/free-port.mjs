@@ -1,9 +1,11 @@
 // @ts-check
 import { createServer } from 'node:net';
+import { listenLocal } from './listen-local.mjs';
 
 /** A port of this computer nobody uses now. @returns {Promise<number>} */
-export const freePort = () => new Promise((resolve, reject) => {
+export async function freePort() {
   const server = createServer();
-  server.once('error', reject);
-  server.listen(0, '127.0.0.1', () => { const { port } = /** @type {import('node:net').AddressInfo} */ (server.address()); server.close(() => resolve(port)); });
-});
+  const port = await listenLocal(server);
+  await new Promise(resolve => { server.close(resolve); });
+  return port;
+}

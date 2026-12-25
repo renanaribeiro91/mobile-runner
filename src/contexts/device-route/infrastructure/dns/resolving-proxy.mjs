@@ -2,6 +2,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { publicAddress } from './dns-failure.mjs';
 import { IDLE_MS, CONNECT_MS } from './resolving-proxy.constants.mjs';
+import { listenLocal } from '../../../../shared/network/listen-local.mjs';
 
 /** The address the system DNS gives; a public resolver answers only when the system one says the name does not exist. */
 export async function resolveHost(host, { system = name => dns.lookup(name).then(item => item.address), publicLookup = publicAddress } = {}) {
@@ -33,6 +34,6 @@ export async function startResolvingProxy(options = {}) {
       } catch { client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); }
     });
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  return { port: server.address().port, stop: () => new Promise(resolve => { server.close(resolve); for (const socket of sockets) socket.destroy(); }) };
+  const port = await listenLocal(server);
+  return { port, stop: () => new Promise(resolve => { server.close(resolve); for (const socket of sockets) socket.destroy(); }) };
 }

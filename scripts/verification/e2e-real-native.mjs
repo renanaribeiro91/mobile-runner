@@ -10,6 +10,7 @@ import { dataDir } from '../../src/shared/files/paths.mjs';
 import { labels as L } from '../videos/lib/labels.mjs';
 import { androidTool } from '../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { exec } from '../../src/shared/process/execution/child.mjs';
+import { callRunner } from './call-runner.mjs';
 
 const [hostId, platform, device, variant = '', remoteId = ''] = process.argv.slice(2);
 const stage = process.env.MR_E2E_STAGE;
@@ -28,7 +29,7 @@ try {
   page.on('pageerror', error => consoleErrors.push(String(error.message).slice(0, 300)));
   report.consoleErrors = consoleErrors;
   await page.evaluate(() => { window.__screenEvents = {}; window.__sessionEvents = []; window.runner.on(message => { if (message.event?.startsWith('session.')) window.__sessionEvents.push([Date.now(), message.event, message.payload?.state, message.payload?.appStatus]); if (message.event === 'device.screen') { const kind = message.payload?.kind; window.__screenEvents[kind] = (window.__screenEvents[kind] ?? 0) + 1; } }); });
-  const call = (channel, payload) => page.evaluate(([c, p]) => window.runner.invoke(c, p), [channel, payload]);
+  const call = callRunner(page);
   const session = async id => (await call('session.list', {})).find(item => item.id === id);
   async function run(intent, ready, timeoutMs) {
     const plan = await call('session.plan', intent);

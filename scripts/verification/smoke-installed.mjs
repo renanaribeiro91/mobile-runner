@@ -11,6 +11,7 @@ import { fileHash } from '../../src/shared/files/file-hash.mjs';
 import { labels as L } from '../videos/lib/labels.mjs';
 import { cloneDemoProject, makeTemp } from '../videos/lib/env.mjs';
 import { exec } from '../../src/shared/process/execution/child.mjs';
+import { callRunner } from './call-runner.mjs';
 
 const failure = code => Object.assign(new Error(code), { code });
 async function bounded(promise, ms, code) {
@@ -79,7 +80,7 @@ try {
   const page = browser.contexts()[0].pages()[0];
   await page.getByRole('heading', { name: L.nav.newSession, level: 1 }).waitFor({ timeout: 15000 });
   report.controlsReadyMs = Date.now() - launchStarted;
-  const call = (channel, payload) => page.evaluate(([name, input]) => window.runner.invoke(name, input), [channel, payload]);
+  const call = callRunner(page);
   if (await page.evaluate(() => typeof process) !== 'undefined') throw failure('SMOKE_RENDERER_NODE_ENABLED');
   const repositories = await call('catalog.list', {});
   if (!Array.isArray(repositories)) throw failure('SMOKE_CORE_INVALID');
