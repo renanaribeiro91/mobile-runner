@@ -33,7 +33,7 @@ Para escolher você mesmo, digite `/` no Claude Code e o nome com o prefixo, com
 
 - O Claude Code conectado ao Runner ([Usar com o Claude](claude.md)).
 - O Copiloto instalado: em **Agentes**, passo **Runner Copiloto (opcional)**, botão **Instalar**. Depois, abra uma conversa nova no Claude Code.
-- O projeto cadastrado ([Cadastrar projeto](cadastrar-projeto.md)).
+- O projeto cadastrado ([Cadastrar projeto](../projetos/cadastrar-projeto.md)).
 - Para o agente ler um card do Jira ou do Octane, o seu Claude precisa ter acesso a esse sistema. Sem acesso, cole o texto do card ou aponte um arquivo `.md`.
 
 ## Passos
@@ -214,4 +214,4 @@ O agente só anexa no Jira, no Octane ou em outro sistema quando você pede, e m
 | O Copiloto não aparece em **Agentes** como **Instalado** | Clique em **Instalar**. Se falhar, o cartão mostra o motivo. |
 | O agente não lê o card | O seu Claude não tem acesso ao sistema. Cole o texto do card. |
 | A validação saiu incompleta | Veja **Não verificado** na resposta: ele diz o que faltou, como um usuário de teste. |
-| O agente não consegue tocar na tela | Ligue a chave **Agente pode tocar e digitar** na sessão ([Gerenciar sessões](sessoes-e-aparelhos.md)). |
+| O agente não consegue tocar na tela | Ligue a chave **Agente pode tocar e digitar** na sessão ([Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md)). |

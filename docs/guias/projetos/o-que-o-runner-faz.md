@@ -62,7 +62,7 @@ Você não escreve comandos de build nativo nem instala o app: isso é do Runner
 | **Preparar** | Entrega as variáveis e roda os scripts um a um, na ordem escrita, parando no primeiro que falhar. Nas plataformas nativas, depois do último script, compila o app. |
 | **Iniciar** | No navegador, deixa o servidor no ar e abre a tela. Nas plataformas nativas, liga o emulador se preciso, instala o app e o abre. |
 
-3. Acompanhe os logs e as evidências em **Sessões**. Resultado esperado: logs, capturas e vídeos ficam guardados com a sessão ([Gerenciar sessões](sessoes-e-aparelhos.md)).
+3. Acompanhe os logs e as evidências em **Sessões**. Resultado esperado: logs, capturas e vídeos ficam guardados com a sessão ([Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md)).
 
 ### 3. Saber o que roda em cada plataforma
 
@@ -122,7 +122,7 @@ No iPhone, instalar o Xcode também é com você.
 
 Arquivos de segredo nunca são copiados para a sessão: `.env` e `.env.*`, `secrets.*`, `.npmrc` e arquivos `.pem`, `.p12`, `.keystore` e `.jks`.
 
-No Live Reload nativo, o app instalado carrega o servidor do Navegador do mesmo ambiente, e a atualização chega sem reinstalar. Se o ambiente não tiver servidor no Navegador, a verificação avisa. Mais em [Live Reload](live-reload.md).
+No Live Reload nativo, o app instalado carrega o servidor do Navegador do mesmo ambiente, e a atualização chega sem reinstalar. Se o ambiente não tiver servidor no Navegador, a verificação avisa. Mais em [Live Reload](../rodar/live-reload.md).
 
 ### 6. Saber de onde vêm as variáveis
 
@@ -146,12 +146,12 @@ A Loja é um app Ionic. Você escolhe **Desenvolver**, a plataforma **Android** 
 | Situação | O que o Runner faz |
 | --- | --- |
 | Falta o Node da versão pedida | Instala o Node para uso próprio. Para Java, Android SDK e emulador, oferece instalar em **Ajustes**. |
-| O download do Node é cortado pela rede da empresa | Retoma o download e aceita um espelho da empresa ([Ferramentas deste computador](pre-requisitos.md)). |
+| O download do Node é cortado pela rede da empresa | Retoma o download e aceita um espelho da empresa ([Ferramentas deste computador](../comecar/pre-requisitos.md)). |
 | Cache de dependências corrompido | Apaga o cache e repete a instalação uma vez. |
 | Sem acesso ao Git remoto, em **Testar uma branch** | Se a branch já foi baixada, avisa a causa e qual versão vai rodar (commit, data e hora) e roda essa, em vez de bloquear. Se nunca foi baixada, bloqueia com a causa e a ação (VPN ou login). |
 | Pendência de rede: registro npm, proxy ou certificado | Confere de novo quando a janela volta ou a rede volta e, com a janela à vista, a cada 20 segundos, com intervalos cada vez maiores (até 2 minutos) se nada mudar. A pendência some quando você liga a VPN ou informa o certificado em **Ajustes**. |
 | Porta fixa do servidor ocupada | Mostra quem a usa e oferece **Parar sessão** ou **Encerrar processo**. |
-| VPN ligada | Mantém o caminho do aparelho: `adb reverse` no Android, IPv4 da rede local ou, sem IPv4, o IPv6 ([Rede e VPN](rede-e-vpn.md)). |
+| VPN ligada | Mantém o caminho do aparelho: `adb reverse` no Android, IPv4 da rede local ou, sem IPv4, o IPv6 ([Rede e VPN](../rodar/rede-e-vpn.md)). |
 | Mudou de branch na pasta durante o Live Reload | Mantém o app na branch em que a sessão começou e avisa no log. |
 
 Falhas conhecidas da compilação nativa são reconhecidas pela saída da ferramenta. O Runner corrige e repete o passo uma vez; o log registra o que foi feito.
@@ -176,7 +176,7 @@ Tudo o que o Runner produz fica na pasta de dados dele, `~/.mobile-runner`, sepa
 
 - cópias de trabalho, estado das sessões, logs, evidências, apps gerados e ferramentas instaladas;
 - excluir uma sessão remove os arquivos dela;
-- **Liberar espaço**, em **Ajustes**, limpa o que dá para refazer ([Ferramentas deste computador](pre-requisitos.md)).
+- **Liberar espaço**, em **Ajustes**, limpa o que dá para refazer ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
 
 O Runner só lê a sua pasta de projeto. A exceção é o que você pede: **Salvar no projeto**, na aba **Configuração**, grava o `.mobile-runner.json`.
 

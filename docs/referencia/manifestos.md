@@ -27,4 +27,4 @@ O padrão dos nomes em `stages` é `^[a-z][a-z0-9-]{0,30}$`, exceto `web`, `andr
 
 Os scripts de cada plataforma (passos e comando de início), a instalação de dependências, as entradas e saídas e os nomes de segredos vêm do `.mobile-runner.json` do próprio projeto. O formato está em [Contrato do projeto](contrato-do-projeto.md); quando o projeto não tem o arquivo, o pipeline salvo no Runner e a detecção ocupam o lugar dele.
 
-Consulte [Cadastrar projeto](../guias/cadastrar-projeto.md) e [Escolher ambiente](../guias/ambientes.md).
+Consulte [Cadastrar projeto](../guias/projetos/cadastrar-projeto.md) e [Escolher ambiente](../guias/projetos/ambientes.md).

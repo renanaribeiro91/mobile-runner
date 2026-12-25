@@ -88,7 +88,7 @@ Para saber o que declarar, procure no projeto os nomes que os scripts leem do am
 
 - Com valor na aba **Variáveis**, o Runner sobrescreve o que o projeto já define (scripts do `package.json`, `.env` e `gradle.properties` dele, variáveis do seu terminal). Sem valor, o Runner não envia nada e não bloqueia: vale a definição do projeto. O Runner não avisa variável vazia: a saída dos scripts do projeto aparece como é. A pasta do seu computador não é lida: o `.env` dela só chega se estiver no Git.
 - A sessão recebe só as variáveis que o arquivo declara em `variables`. Uma variável com `environments` existe só nos ambientes listados.
-- As ferramentas do Claude ([Usar com o Claude](claude.md)) não leem nem gravam os valores.
+- As ferramentas do Claude ([Usar com o Claude](../claude/claude.md)) não leem nem gravam os valores.
 
 ### Exemplo real
 

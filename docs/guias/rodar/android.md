@@ -8,7 +8,7 @@
 
 O Runner prepara o código, compila o app, instala e abre. A compilação usa o Gradle, a ferramenta que monta apps Android, e a conversa com o aparelho usa o adb, a ferramenta do Android feita para isso. Você não digita nenhuma das duas.
 
-Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz](o-que-o-runner-faz.md).
+Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz](../projetos/o-que-o-runner-faz.md).
 
 ### Emulador ou aparelho de verdade
 
@@ -22,10 +22,10 @@ Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz]
 
 ## Antes de começar
 
-- Projeto cadastrado com **Android** configurado para o ambiente ([Configurar o projeto](arquivo-do-projeto.md)). Se o Gradle tiver mais de um flavor, a variante do app Android como `dsv` ou `prd`, o arquivo precisa dizer qual usar.
-- Em **Ajustes**, o grupo **Para rodar no Android** em ordem: Java, Android SDK, conexão com o aparelho e emulador. O Runner instala o que faltar ([Ferramentas deste computador](pre-requisitos.md)).
+- Projeto cadastrado com **Android** configurado para o ambiente ([Configurar o projeto](../projetos/arquivo-do-projeto.md)). Se o Gradle tiver mais de um flavor, a variante do app Android como `dsv` ou `prd`, o arquivo precisa dizer qual usar.
+- Em **Ajustes**, o grupo **Para rodar no Android** em ordem: Java, Android SDK, conexão com o aparelho e emulador. O Runner instala o que faltar ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
 - Para um aparelho de verdade: a depuração USB ligada, o cabo conectado e a conexão autorizada na tela do aparelho. Depuração USB é uma opção das Opções do desenvolvedor do Android que deixa o computador conversar com o celular.
-- Os valores das variáveis do ambiente ([Escolher ambiente](ambientes.md)).
+- Os valores das variáveis do ambiente ([Escolher ambiente](../projetos/ambientes.md)).
 - Para atualizar o app ao salvar arquivos, o **Navegador** configurado no ambiente ([Live Reload](live-reload.md)).
 
 ### Liberar o celular neste computador
@@ -36,7 +36,7 @@ Só na primeira vez. As telas variam por marca. Em geral:
 2. **Com cabo:** nas Opções do desenvolvedor, ligue **Depuração USB**. Conecte o celular direto no computador, sem adaptador, com um cabo que passe dados; quando ele perguntar, marque a caixinha **Sempre permitir** e só depois toque em **Permitir**. Sem a caixinha, a liberação vale só enquanto o cabo está ligado. Se a pergunta não aparecer com a caixinha, toque em **Revogar autorizações de depuração USB**, nas Opções do desenvolvedor, e conecte de novo. No Samsung, se a opção estiver cinza, desligue antes **Bloqueador automático**, em **Configurações › Segurança e privacidade**. Resultado esperado: o celular aparece na lista do Runner.
 3. **Para usar depois sem cabo, no Android 11 ou mais novo:** com **Sempre permitir** marcado, deixe o celular no mesmo Wi-Fi do computador, ligue **Depuração por Wi-Fi** (em alguns, **Depuração sem fio**) e tire o cabo. Resultado esperado: o celular volta à lista pelo Wi-Fi em alguns segundos.
 
-A página **Agentes** mostra o estado desse passo para cada Android conectado ([Usar com o Claude](claude.md)).
+A página **Agentes** mostra o estado desse passo para cada Android conectado ([Usar com o Claude](../claude/claude.md)).
 
 ## Passos
 
@@ -60,7 +60,7 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 1. Em **Ajustes**, instale o que falta no grupo **Para rodar no Android**. Resultado esperado: os itens saem das pendências e o aparelho virtual `mobile-runner-<api>` é criado, em que `<api>` é a versão do Android.
 2. Siga os passos da seção Escolher o aparelho, deste guia, com um emulador. Resultado esperado: em **Sessões**, o Runner liga o emulador, se estiver desligado, e espera ele terminar de iniciar, por até 4 minutos.
 3. Acompanhe os logs de **Build**. Resultado esperado: o Runner compila com o Gradle, e a primeira compilação demora mais. Na sessão seguinte do mesmo projeto, com o mesmo código nativo, o Runner reaproveita o app já compilado e escreve no log "App nativo igual ao da sessão anterior: reaproveitado"; se o código nativo mudou, escreve "Código nativo mudou: compilando". Depois instala o app e o abre, e o estado mostra **Aberto no** seguido do nome do aparelho.
-4. Veja o app no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs ([Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md)).
+4. Veja o app no painel do aparelho. Resultado esperado: a tela do emulador aparece ao lado dos logs ([Acompanhar o aparelho ao vivo](../acompanhar/ver-aparelho-no-runner.md)).
 
 O emulador não abre janela própria: a tela dele aparece no painel da sessão. Quando a sessão para, o Runner o desliga, se foi ele quem o ligou e nenhuma outra sessão o usa; um emulador que você já tinha ligado continua ligado. Para desligar um emulador a qualquer hora, use **Mais ações**, **Desligar o emulador**.
 
@@ -105,7 +105,7 @@ Projeto `loja-web`, ambiente `homologacao`, o Android configurado no arquivo com
 
 - Em **Nova sessão**, escolha **Android** em **Plataforma** e deixe **Aparelho** em **Automático**. Resultado esperado: se nenhum aparelho estiver ligado, o Runner liga o primeiro emulador da lista.
 - Clique em **Iniciar sessão**. Resultado esperado: em **Sessões**, o estado vai de **Iniciando** para **Aberto no** seguido do nome do emulador. A primeira compilação demora; as seguintes reaproveitam o app.
-- Acompanhe o painel do aparelho ao lado dos logs ([Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md)).
+- Acompanhe o painel do aparelho ao lado dos logs ([Acompanhar o aparelho ao vivo](../acompanhar/ver-aparelho-no-runner.md)).
 - Para repetir no celular de verdade, conecte o cabo, aceite a autorização e escolha o celular em **Aparelho**, pelo número de série.
 
 ## Se der errado
@@ -124,7 +124,7 @@ Selecione a sessão e procure a primeira falha nos logs de **Build**. As falhas 
 
 ### “Escolha o flavor deste ambiente no arquivo do projeto (.mobile-runner.json)”
 
-Declare o `flavor` do Android no ambiente, no [arquivo do projeto](arquivo-do-projeto.md).
+Declare o `flavor` do Android no ambiente, no [arquivo do projeto](../projetos/arquivo-do-projeto.md).
 
 ### “Falta uma ferramenta necessária.”
 
@@ -162,4 +162,4 @@ Ligue o emulador uma vez pelo Android Studio e tente de novo.
 
 - [Live Reload e Branch](live-reload.md): o que fica no aparelho em cada modo.
 - [Instalar o app no aparelho](instalar-no-aparelho.md): instalar sem abrir sessão.
-- [Resolver problemas](problemas.md): a tabela de mensagens e causas.
+- [Resolver problemas](../problemas/problemas.md): a tabela de mensagens e causas.

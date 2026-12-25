@@ -2,7 +2,7 @@
 
 Arquivo na raiz do app (ou da pasta do `package.json`, em monorepo) que diz ao Runner **o que rodar em cada ambiente e plataforma**. O que está escrito é o que roda: não há padrão escondido nem regra por nome.
 
-- Passo a passo: [Configurar o projeto](../guias/arquivo-do-projeto.md).
+- Passo a passo: [Configurar o projeto](../guias/projetos/arquivo-do-projeto.md).
 - Por que o arquivo é assim: [Contrato do projeto (AD-15)](../arquitetura/contrato-do-projeto.md).
 - Schema: `src/contracts/mobile-runner-project.schema.json`.
 
@@ -95,7 +95,7 @@ Um projeto declara o que oferece em `provides`; outro declara o que pode usar em
 - Parar o app não para o projeto ligado sem perguntar: a confirmação oferece parar junto só o que o app iniciou e que nenhum outro usa.
 - Num app nativo, o Runner abre uma ponte para cada ligação e as fecha ao parar a sessão.
 
-Passo a passo: [Projetos ligados](../guias/projetos-ligados.md).
+Passo a passo: [Projetos ligados](../guias/projetos/projetos-ligados.md).
 
 ## Variáveis
 

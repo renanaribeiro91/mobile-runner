@@ -13,7 +13,7 @@ Por baixo, o Runner faz quatro coisas, nesta ordem:
 - entrega as variáveis do ambiente (valores como o endereço da API);
 - roda os scripts do projeto. O último é o servidor do app, que fica no ar enquanto a sessão existir.
 
-A sua pasta do projeto não é alterada em nenhum momento. Os termos sessão, ambiente, script e variável estão em [Primeiros passos](primeiros-passos.md), e o que o Runner assume em cada etapa está em [O que o Runner faz](o-que-o-runner-faz.md).
+A sua pasta do projeto não é alterada em nenhum momento. Os termos sessão, ambiente, script e variável estão em [Primeiros passos](../comecar/primeiros-passos.md), e o que o Runner assume em cada etapa está em [O que o Runner faz](../projetos/o-que-o-runner-faz.md).
 
 ### Palavras deste guia
 
@@ -27,9 +27,9 @@ A sua pasta do projeto não é alterada em nenhum momento. Os termos sessão, am
 
 ## Antes de começar
 
-- Projeto cadastrado, com a plataforma **Navegador** configurada para o ambiente ([Cadastrar projeto](cadastrar-projeto.md) e [Configurar o projeto](arquivo-do-projeto.md)).
-- As ferramentas do grupo **Para rodar no navegador** em ordem, em **Ajustes** ([Ferramentas deste computador](pre-requisitos.md)).
-- Os valores das variáveis do ambiente, na aba **Variáveis** do projeto ([Escolher ambiente](ambientes.md)).
+- Projeto cadastrado, com a plataforma **Navegador** configurada para o ambiente ([Cadastrar projeto](../projetos/cadastrar-projeto.md) e [Configurar o projeto](../projetos/arquivo-do-projeto.md)).
+- As ferramentas do grupo **Para rodar no navegador** em ordem, em **Ajustes** ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
+- Os valores das variáveis do ambiente, na aba **Variáveis** do projeto ([Escolher ambiente](../projetos/ambientes.md)).
 - A VPN ligada, se a empresa a exige para o registro npm, de onde vêm as dependências ([Rede e VPN](rede-e-vpn.md)).
 
 O exemplo deste guia usa o projeto `loja-web`, um app Angular, no ambiente **Homologação** (`homologacao`).
@@ -42,7 +42,7 @@ O exemplo deste guia usa o projeto `loja-web`, um app Angular, no ambiente **Hom
 2. Em **O que você quer fazer**, escolha **Desenvolver** para rodar a sua pasta como ela está agora ([Live Reload](live-reload.md)), ou **Testar uma branch** para rodar um commit fixo. Resultado esperado: a linha **Última alteração** mostra a mensagem do último commit e há quanto tempo ele foi feito. Ela avisa "ainda não enviada" quando o commit ainda não foi enviado ao servidor Git.
 3. Com **Testar uma branch**, use o campo **Branch ou tag**. Clique nele e digite parte do nome. A lista tem os grupos **Branches** e **Tags**, e aceita um SHA colado, o código de 7 caracteres ou mais que identifica um commit, que aparece no grupo **Commit**. Resultado esperado: o campo abre já na branch da sua pasta, e cada branch ou tag traz o último commit e há quanto tempo. Se a branch foi enviada depois da última atualização e não está na lista, digite o nome inteiro e escolha **Usar a branch** com esse nome: o Runner busca a branch no servidor ao verificar e avisa se ela não existe.
 4. Escolha o **Ambiente**, a **Variante** e, em **Plataforma**, **Navegador**. O **Ambiente** só aparece quando o projeto tem mais de um. A **Variante** só aparece quando o projeto define alguma, e é a versão do app a gerar, como a marca ou o público. Resultado esperado: as opções ficam marcadas, e uma plataforma que o arquivo do projeto não configura fica desabilitada, com o link **Como configurar**.
-5. Se aparecer a seção **Projetos ligados**, ligue a chave dos projetos que o app deve rodar do seu código ([Projetos ligados](projetos-ligados.md)). Resultado esperado: o app recebe o endereço do outro projeto.
+5. Se aparecer a seção **Projetos ligados**, ligue a chave dos projetos que o app deve rodar do seu código ([Projetos ligados](../projetos/projetos-ligados.md)). Resultado esperado: o app recebe o endereço do outro projeto.
 
 Qual modo escolher:
 
@@ -61,8 +61,8 @@ Qual modo escolher:
 
 1. Em **Sessões**, acompanhe o estado e as etapas **Copiar código**, **Dependências**, **Preparar** e **Iniciar**. Resultado esperado: o estado passa de **Iniciando** para **Em execução**. Ao lado, **Abrindo a tela…** indica que o servidor respondeu e o Runner confere a tela, e **Pronto no navegador** indica que a tela carregou. A primeira preparação demora mais, porque as dependências ainda não foram baixadas.
 2. Clique em **Abrir**. Resultado esperado: o app abre numa janela do Runner chamada Mobile Runner, que registra o console, as requisições e os erros enquanto você usa o app.
-3. Nos logs, clique em **Rede**, entre os botões de origem. Resultado esperado: você vê as chamadas do app, cada uma com método, endereço, servidor, status, duração e tamanho. Clicar numa linha mostra os cabeçalhos e o conteúdo enviado e recebido ([Gerenciar sessões](sessoes-e-aparelhos.md)).
-4. Para mostrar o app a alguém na mesma rede, clique em **Compartilhar na rede local** ([Gerenciar sessões](sessoes-e-aparelhos.md)). Resultado esperado: aparecem um link, um QR code e o horário em que o link expira.
+3. Nos logs, clique em **Rede**, entre os botões de origem. Resultado esperado: você vê as chamadas do app, cada uma com método, endereço, servidor, status, duração e tamanho. Clicar numa linha mostra os cabeçalhos e o conteúdo enviado e recebido ([Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md)).
+4. Para mostrar o app a alguém na mesma rede, clique em **Compartilhar na rede local** ([Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md)). Resultado esperado: aparecem um link, um QR code e o horário em que o link expira.
 5. Ao terminar, clique em **Parar**; se a pergunta **Parar esta sessão?** aparecer, confirme em **Parar sessão**. Resultado esperado: o estado muda para **Parando** e depois **Parada**.
 
 Se você fechar a janela do app, o registro de console e rede para até você clicar em **Abrir** de novo. Em **Mais ações**, **Copiar endereço** copia o endereço para abrir o app em outro navegador, mas esse outro navegador não registra nada nos logs.
@@ -86,7 +86,7 @@ Na aba **Aparelho e rede** de uma sessão do navegador, o grupo **Tela** traz a 
 3. Para guardar as medidas, clique em **Salvar aparelho**, escreva um nome em **Nome do aparelho** e confirme. Resultado esperado: o aparelho entra em **Meus aparelhos**, com **Remover** ao lado para apagá-lo.
 4. Se aparecer o botão **Aplicar**, clique nele: a janela do navegador está fechada ou em outro tamanho. Resultado esperado: ela abre no tamanho escolhido.
 
-A escolha fica guardada por projeto: ao voltar para uma sessão do mesmo projeto, a barra mostra a escolha anterior. O tamanho vale para a janela do navegador da sessão: ao fechar essa janela, a emulação some. O Claude faz o mesmo com `device_environment` ([Usar com o Claude](claude.md)).
+A escolha fica guardada por projeto: ao voltar para uma sessão do mesmo projeto, a barra mostra a escolha anterior. O tamanho vale para a janela do navegador da sessão: ao fechar essa janela, a emulação some. O Claude faz o mesmo com `device_environment` ([Usar com o Claude](../claude/claude.md)).
 
 ### O que você vê
 
@@ -123,7 +123,7 @@ O estado mostra “A tela do app deu erro ao carregar.” com o botão **Ver err
 
 ### A porta está ocupada
 
-Outro programa, ou outra sessão, usa a porta fixa que o projeto pediu. A verificação **Porta do servidor** diz quem a usa e oferece **Parar sessão** ou **Encerrar processo**. Veja também [Configurar o projeto](arquivo-do-projeto.md).
+Outro programa, ou outra sessão, usa a porta fixa que o projeto pediu. A verificação **Porta do servidor** diz quem a usa e oferece **Parar sessão** ou **Encerrar processo**. Veja também [Configurar o projeto](../projetos/arquivo-do-projeto.md).
 
 ### O outro navegador não mostra nada nos logs
 
@@ -131,6 +131,6 @@ Só a janela aberta pelo botão **Abrir** registra console e rede. Um endereço 
 
 ### Relacionados
 
-- [Gerenciar sessões](sessoes-e-aparelhos.md): logs, rede, parar e compartilhar.
+- [Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md): logs, rede, parar e compartilhar.
 - [Live Reload e Branch](live-reload.md): o que muda entre **Desenvolver** e **Testar uma branch**.
-- [Resolver problemas](problemas.md): a tabela de mensagens e causas.
+- [Resolver problemas](../problemas/problemas.md): a tabela de mensagens e causas.

@@ -11,7 +11,7 @@ Você pede com as suas palavras. O nome da ferramenta está aqui só para você 
 ## Antes de começar
 
 - O Claude ligado ao Runner ([Usar com o Claude](claude.md)).
-- O projeto cadastrado ([Cadastrar projeto](cadastrar-projeto.md)).
+- O projeto cadastrado ([Cadastrar projeto](../projetos/cadastrar-projeto.md)).
 
 ## Passos
 

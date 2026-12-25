@@ -14,12 +14,12 @@ Leia só o arquivo da tarefa. Uma fonte por assunto; o resto é link.
 | Contrato do projeto: propriedades e erros | [docs/referencia/contrato-do-projeto.md](docs/referencia/contrato-do-projeto.md) (schema em `src/contracts/mobile-runner-project.schema.json`) |
 | Contrato do projeto: por que e quem faz o quê | [docs/arquitetura/contrato-do-projeto.md](docs/arquitetura/contrato-do-projeto.md) |
 | Sessões: plano, início, parar | [docs/arquitetura/fluxos.md](docs/arquitetura/fluxos.md) |
-| Projetos ligados (`provides`, `requires`, `links`) | [docs/guias/projetos-ligados.md](docs/guias/projetos-ligados.md) |
-| Android e iPhone: o que o Runner assume | [docs/guias/o-que-o-runner-faz.md](docs/guias/o-que-o-runner-faz.md) |
+| Projetos ligados (`provides`, `requires`, `links`) | [docs/guias/projetos/projetos-ligados.md](docs/guias/projetos/projetos-ligados.md) |
+| Android e iPhone: o que o Runner assume | [docs/guias/projetos/o-que-o-runner-faz.md](docs/guias/projetos/o-que-o-runner-faz.md) |
 | Logs, rede, segredos e dados | [docs/referencia/dados-e-seguranca.md](docs/referencia/dados-e-seguranca.md) |
 | IPC | [docs/referencia/ipc.md](docs/referencia/ipc.md) |
 | CLI | [docs/referencia/cli.md](docs/referencia/cli.md) |
-| MCP e agentes | [docs/guias/claude.md](docs/guias/claude.md) |
+| MCP e agentes | [docs/guias/claude/claude.md](docs/guias/claude/claude.md) |
 | MCP: ferramentas e canais | [docs/referencia/mcp.md](docs/referencia/mcp.md) |
 | Tema e tokens da interface | [docs/referencia/tema-e-tokens.md](docs/referencia/tema-e-tokens.md) |
 | Comportamento e telas | [docs/ux/EXPERIENCE.md](docs/ux/EXPERIENCE.md) |

@@ -1,4 +1,5 @@
 import { Marked } from 'marked';
+import { GUIDES_URL } from './guide-html.constants.ts';
 import { guides } from './guides.constants';
 import { headingSlug } from './heading-slug';
 import type { Place } from './help.types';
@@ -9,8 +10,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({ '&': 
 
 function guideFromHref(currentFile: string, href: string): Place | null {
   try {
-    const resolved = new URL(href, `https://help.invalid/docs/guias/${currentFile}`);
-    const file = resolved.pathname.replace('/docs/guias/', '');
+    const resolved = new URL(href, `${GUIDES_URL}grupo/${currentFile}`);
+    const file = resolved.pathname.split('/').pop()!;
     return resolved.origin === 'https://help.invalid' && resolved.pathname.startsWith('/docs/guias/') && guideNames.has(file) ? { file, anchor: resolved.hash.slice(1) } : null;
   } catch { return null; }
 }
@@ -38,7 +39,7 @@ export function markdownToHtml(source: string, currentFile: string): string {
       return `<span>${label}</span>`;
     },
     image({ href, text }: { href: string; text: string }) {
-      const path = new URL(href, `https://help.invalid/docs/guias/${currentFile}`).pathname;
+      const path = new URL(href, `${GUIDES_URL}grupo/${currentFile}`).pathname;
       const file = path.startsWith('/docs/guias/img/') ? path.split('/').pop() : undefined;
       const match = Object.entries(imageFiles).find(([key]) => file && key.endsWith(`/img/${file}`));
       return match ? `<img src="${escapeHtml(match[1])}" alt="${escapeHtml(text)}" loading="lazy" />` : `<span role="note">Imagem indisponível: ${escapeHtml(text)}</span>`;

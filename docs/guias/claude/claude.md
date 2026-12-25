@@ -22,16 +22,16 @@ Ele pode:
 | --- | --- |
 | **MCP** | Model Context Protocol: o jeito padrão de o Claude Code usar ferramentas de outros programas. |
 | **Ferramenta** | Uma ação que o agente pede ao Runner, como `session_run` ou `device_act`. |
-| **Sessão** | Uma execução do projeto no Runner ([Primeiros passos](primeiros-passos.md)). |
+| **Sessão** | Uma execução do projeto no Runner ([Primeiros passos](../comecar/primeiros-passos.md)). |
 | **Requisição** | Um pedido do app a um servidor. O Runner registra todas. |
 | **Evidência** | A pasta com resumo, logs, capturas e vídeos de uma sessão, pronta para o ticket. |
-| **Live Reload** | O app do aparelho atualiza a cada arquivo salvo ([Live Reload e Branch](live-reload.md)). Vale quando você não diz uma branch. Com uma branch, o app do aparelho também carrega as telas pelo Runner, mas sem recarga. |
+| **Live Reload** | O app do aparelho atualiza a cada arquivo salvo ([Live Reload e Branch](../rodar/live-reload.md)). Vale quando você não diz uma branch. Com uma branch, o app do aparelho também carrega as telas pelo Runner, mas sem recarga. |
 
 ### Como a conexão funciona
 
 O Runner traz um servidor MCP.
 
-![Como o agente usa o Runner pelo MCP: o agente fala com o servidor MCP, que fala com o núcleo](img/runner-claude-mcp.svg)
+![Como o agente usa o Runner pelo MCP: o agente fala com o servidor MCP, que fala com o núcleo](../img/runner-claude-mcp.svg)
 
 - Ao clicar em **Conectar**, o Runner registra no Claude Code um servidor chamado `mobile-runner`, no escopo do seu usuário, ou seja, para todas as suas conversas.
 - Quando o agente precisa, ele inicia esse servidor, e o servidor pede tudo ao Mobile Runner. O aplicativo continua sendo quem prepara, executa e guarda as sessões.
@@ -161,8 +161,8 @@ No Android, `device_observe` e `device_act` bastam para ver, tocar e digitar. Te
 
 - O Claude Code instalado no computador. Se não estiver, a página **Agentes** mostra **Não instalado** e o link **Ver como instalar**.
 - O Mobile Runner instalado pelo `scripts/install.sh`. Ele não precisa estar aberto: o agente o abre quando precisar, mas é bom deixá-lo aberto enquanto o agente trabalha.
-- Projetos cadastrados e variáveis preenchidas ([Cadastrar projeto](cadastrar-projeto.md) e [Escolher ambiente](ambientes.md)). O agente usa o que já está configurado.
-- Para aparelho de verdade, a depuração USB ligada e autorizada ([Executar no Android](android.md)).
+- Projetos cadastrados e variáveis preenchidas ([Cadastrar projeto](../projetos/cadastrar-projeto.md) e [Escolher ambiente](../projetos/ambientes.md)). O agente usa o que já está configurado.
+- Para aparelho de verdade, a depuração USB ligada e autorizada ([Executar no Android](../rodar/android.md)).
 
 ## Passos
 
@@ -215,7 +215,7 @@ Clique em **Desconectar** de novo.
 
 ### O agente diz que não achou o Runner
 
-- “O Mobile Runner não está instalado neste computador, então não foi possível abri-lo sozinho.” Instale o Runner com `scripts/install.sh` ([Instalar e atualizar](instalar-e-atualizar.md)) e peça de novo.
+- “O Mobile Runner não está instalado neste computador, então não foi possível abri-lo sozinho.” Instale o Runner com `scripts/install.sh` ([Instalar e atualizar](../comecar/instalar-e-atualizar.md)) e peça de novo.
 - “O Mobile Runner não abriu a tempo.” Abra o Mobile Runner à mão, espere a janela aparecer e peça de novo.
 - “O Mobile Runner não respondeu.” Abra o Mobile Runner e peça de novo.
 
@@ -233,7 +233,7 @@ A tela mudou entre a leitura e o toque. Peça "lê a tela de novo e tenta outra 
 
 ### O agente não consegue gravar nem capturar
 
-A sessão precisa estar em execução, no navegador ou no Android. A gravação também pede 5 GB livres em disco: libere espaço em **Ajustes**, em **Liberar espaço** ([Ferramentas deste computador](pre-requisitos.md)).
+A sessão precisa estar em execução, no navegador ou no Android. A gravação também pede 5 GB livres em disco: libere espaço em **Ajustes**, em **Liberar espaço** ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
 <!--mac-->
 No Mac, o Simulator do iPhone também grava e captura.
 <!--/mac-->
@@ -241,7 +241,7 @@ No Mac, o Simulator do iPhone também grava e captura.
 ### Relacionados
 
 - [O que pedir ao Claude](claude-ferramentas.md) e [Receitas com o Claude](claude-receitas.md): os pedidos, com exemplos.
-- [Executar no Android](android.md) e [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md): o que o agente vê e controla.
-- [Instalar o app no aparelho](instalar-no-aparelho.md): a instalação sem sessão que o agente também faz.
-- [Gerenciar sessões](sessoes-e-aparelhos.md): os logs que o agente lê.
-- [Exemplos de projetos](exemplos-de-projetos.md): os projetos que o agente pode rodar.
+- [Executar no Android](../rodar/android.md) e [Acompanhar o aparelho ao vivo](../acompanhar/ver-aparelho-no-runner.md): o que o agente vê e controla.
+- [Instalar o app no aparelho](../rodar/instalar-no-aparelho.md): a instalação sem sessão que o agente também faz.
+- [Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md): os logs que o agente lê.
+- [Exemplos de projetos](../projetos/exemplos-de-projetos.md): os projetos que o agente pode rodar.

@@ -222,4 +222,4 @@ O Runner só inicia sozinho um projeto com um único ambiente `web`. Deixe um am
 
 - [Exemplos de projetos](exemplos-de-projetos.md): o caso 5, os dois projetos completos.
 - [Configurar o projeto](arquivo-do-projeto.md): o `provides` e o `requires` campo a campo.
-- [Acompanhar o aparelho ao vivo](ver-aparelho-no-runner.md): a linha do projeto ligado em **Sessões**.
+- [Acompanhar o aparelho ao vivo](../acompanhar/ver-aparelho-no-runner.md): a linha do projeto ligado em **Sessões**.

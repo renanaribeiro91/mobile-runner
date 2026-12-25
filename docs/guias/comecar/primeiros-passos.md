@@ -26,15 +26,15 @@ Uma **sessão** é uma execução do projeto dentro do Runner. O Runner copia o 
 | **Commit** | Um conjunto de alterações salvo no Git. | O último commit da `develop` |
 | **Dependências** | As bibliotecas que o app usa, baixadas do registro npm, o servidor público de pacotes JavaScript. | Angular, Ionic |
 
-O exemplo deste guia usa um app chamado Loja, clonado em `~/Projetos/loja-app`, no ambiente de desenvolvimento. O que o Runner faz por você em cada etapa está em [O que o Runner faz](o-que-o-runner-faz.md).
+O exemplo deste guia usa um app chamado Loja, clonado em `~/Projetos/loja-app`, no ambiente de desenvolvimento. O que o Runner faz por você em cada etapa está em [O que o Runner faz](../projetos/o-que-o-runner-faz.md).
 
 ## Antes de começar
 
 - O Mobile Runner está instalado e aberto ([Instalar e atualizar](instalar-e-atualizar.md)).
 - Não é preciso rodar `npm install` no projeto: o Runner instala as dependências numa cópia, em cada sessão, e as reaproveita na próxima.
 - Você tem uma pasta local com um projeto Git de um app Angular ou Ionic. Para conferir, abra a pasta no Terminal e rode `git status`: se aparece a branch, a pasta é um projeto Git.
-- Se a empresa exige VPN (a conexão segura com a rede interna) para o registro npm, de onde vêm as dependências, e para o Git, ligue-a antes ([Rede e VPN](rede-e-vpn.md)).
-- O projeto tem um arquivo `.mobile-runner.json`, que diz ao Runner o que rodar. Se não tiver, a etapa 2 abre o editor com um modelo ([Configurar o projeto](arquivo-do-projeto.md)).
+- Se a empresa exige VPN (a conexão segura com a rede interna) para o registro npm, de onde vêm as dependências, e para o Git, ligue-a antes ([Rede e VPN](../rodar/rede-e-vpn.md)).
+- O projeto tem um arquivo `.mobile-runner.json`, que diz ao Runner o que rodar. Se não tiver, a etapa 2 abre o editor com um modelo ([Configurar o projeto](../projetos/arquivo-do-projeto.md)).
 
 O menu lateral do Runner tem seis telas, e este guia usa quatro delas:
 
@@ -45,7 +45,7 @@ O menu lateral do Runner tem seis telas, e este guia usa quatro delas:
 | **Nova sessão** | Escolher o que rodar e iniciar. |
 | **Sessões** | Acompanhar, abrir e parar o que está rodando. |
 
-As outras duas são **Agentes** (usar o agente, em [Usar com o agente](claude.md)) e **Ajuda** (estes guias).
+As outras duas são **Agentes** (usar o agente, em [Usar com o agente](../claude/claude.md)) e **Ajuda** (estes guias).
 
 ## Passos
 
@@ -66,7 +66,7 @@ Cadastrar é dizer ao Runner onde está a pasta do projeto. O Runner só lê a p
 1. Abra **Projetos**, clique em **Adicionar projeto** e escolha a pasta `loja-app`. Resultado esperado: o botão mostra **Analisando…**, aparece **Projeto adicionado.** e a página do projeto abre, com as abas **Visão geral**, **Configuração** e **Variáveis**.
 2. Se a pasta tiver mais de um app, escolha o certo em **Qual app?** e clique em **Adicionar**. Resultado esperado: a página do app abre.
 3. Na aba **Visão geral**, espere a verificação. Resultado esperado: o título mostra **Pronto para rodar** ou o que falta, e os itens que já estão certos ficam em **Itens verificados**.
-4. Se aparecer "Esta branch não tem configuração.", clique em **Criar configuração**, confira o modelo na aba **Configuração** e clique em **Criar configuração** de novo. Resultado esperado: o arquivo `.mobile-runner.json` é gravado na pasta do projeto ([Configurar o projeto](arquivo-do-projeto.md)).
+4. Se aparecer "Esta branch não tem configuração.", clique em **Criar configuração**, confira o modelo na aba **Configuração** e clique em **Criar configuração** de novo. Resultado esperado: o arquivo `.mobile-runner.json` é gravado na pasta do projeto ([Configurar o projeto](../projetos/arquivo-do-projeto.md)).
 
 Um modelo mínimo para um app Angular que sobe com `npm run start` tem este formato:
 
@@ -87,7 +87,7 @@ Um modelo mínimo para um app Angular que sobe com `npm run start` tem este form
 }
 ```
 
-Mais sobre o cadastro em [Cadastrar projeto](cadastrar-projeto.md).
+Mais sobre o cadastro em [Cadastrar projeto](../projetos/cadastrar-projeto.md).
 
 ### 3. Preencher as variáveis
 
@@ -95,7 +95,7 @@ A Loja declara duas variáveis, `API_URL` e `AUTH_CLIENT_ID`. Os valores ficam g
 
 1. Na aba **Variáveis**, escolha o **Ambiente** **Desenvolvimento**. Resultado esperado: cada variável aparece como **Vazia** ou **Preenchida**.
 2. Digite o valor de cada uma e clique em **Salvar**. Por exemplo, `https://api.exemplo.com.br` em `API_URL`. Resultado esperado: o estado muda para **Preenchida**.
-3. Se você já tem um arquivo `.env` com os valores, clique em **Importar de arquivo** e escolha o arquivo. Resultado esperado: as variáveis que estão no arquivo passam a **Preenchida**, e a tela lista os nomes importados. Mais em [Escolher ambiente](ambientes.md).
+3. Se você já tem um arquivo `.env` com os valores, clique em **Importar de arquivo** e escolha o arquivo. Resultado esperado: as variáveis que estão no arquivo passam a **Preenchida**, e a tela lista os nomes importados. Mais em [Escolher ambiente](../projetos/ambientes.md).
 
 Um arquivo `.env` é um texto simples com uma variável por linha:
 
@@ -135,12 +135,12 @@ O que cada etapa faz:
 
 ### Próximos passos
 
-- Rodar no celular: [Executar no Android](android.md).
+- Rodar no celular: [Executar no Android](../rodar/android.md).
 <!--mac-->
-- Rodar no simulador ou no iPhone: [Executar no iPhone e simulador](iphone-e-simulator.md).
+- Rodar no simulador ou no iPhone: [Executar no iPhone e simulador](../rodar/iphone-e-simulator.md).
 <!--/mac-->
-- Ver alterações de código na hora: [Live Reload](live-reload.md).
-- Entender os logs e as sessões antigas: [Gerenciar sessões](sessoes-e-aparelhos.md).
+- Ver alterações de código na hora: [Live Reload](../rodar/live-reload.md).
+- Entender os logs e as sessões antigas: [Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md).
 
 O tema do Runner muda pelos três ícones no rodapé do menu lateral: escuro, claro e automático, que segue o sistema.
 
@@ -159,7 +159,7 @@ Projeto `loja-web`, ambiente `dsv`, plataforma **Navegador**:
 - Em **Nova sessão**, escolhe **Desenvolver** e clica em **Iniciar sessão**.
 - Em **Sessões**, espera **Pronto no navegador** e clica em **Abrir**.
 
-Se algo falhar, a etapa e a causa aparecem em **Sessões**, como descrito em [Resolver problemas](problemas.md).
+Se algo falhar, a etapa e a causa aparecem em **Sessões**, como descrito em [Resolver problemas](../problemas/problemas.md).
 
 ## Se der errado
 
@@ -169,7 +169,7 @@ Alguma coisa do projeto mudou entre a verificação e o início, por exemplo o a
 
 ### “Não foi possível instalar as dependências”
 
-Selecione a sessão em **Sessões** e leia os logs da etapa **Dependências**. Confira a VPN e o acesso ao registro npm ([Rede e VPN](rede-e-vpn.md)).
+Selecione a sessão em **Sessões** e leia os logs da etapa **Dependências**. Confira a VPN e o acesso ao registro npm ([Rede e VPN](../rodar/rede-e-vpn.md)).
 
 ### “O Node que o projeto usa não está instalado.”
 
@@ -177,16 +177,16 @@ Abra **Ajustes**, clique em **Instalar Node** e depois em **Verificar de novo** 
 
 ### A plataforma que eu quero está desabilitada
 
-O arquivo do projeto não configura essa plataforma para o ambiente escolhido. Clique em **Como configurar** ([Configurar o projeto](arquivo-do-projeto.md)).
+O arquivo do projeto não configura essa plataforma para o ambiente escolhido. Clique em **Como configurar** ([Configurar o projeto](../projetos/arquivo-do-projeto.md)).
 
 ### O botão **Iniciar sessão** não avança
 
 Leia a lista **Verificações**: cada linha diz o que falta e traz o botão que resolve. Corrija e clique de novo.
 
-Para outros erros, veja [Resolver problemas](problemas.md).
+Para outros erros, veja [Resolver problemas](../problemas/problemas.md).
 
 ### Relacionados
 
-- [Resolver problemas](problemas.md): a tabela de mensagens e causas.
-- [Live Reload e Branch](live-reload.md): o que muda entre **Desenvolver** e **Testar uma branch**.
-- [Exemplos de projetos](exemplos-de-projetos.md): configurações completas para copiar.
+- [Resolver problemas](../problemas/problemas.md): a tabela de mensagens e causas.
+- [Live Reload e Branch](../rodar/live-reload.md): o que muda entre **Desenvolver** e **Testar uma branch**.
+- [Exemplos de projetos](../projetos/exemplos-de-projetos.md): configurações completas para copiar.

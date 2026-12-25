@@ -3,7 +3,7 @@ import { forHost } from './host-text';
 import type { Guide } from './help.types';
 
 // Keep the Markdown in docs/guias as the single source of help content.
-const markdownFiles = import.meta.glob('../../../../../docs/guias/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+const markdownFiles = import.meta.glob('../../../../../docs/guias/*/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 export const guideContent = Object.fromEntries(Object.entries(markdownFiles).map(([path, content]) => [path.split('/').pop()!, forHost(content, hostIsMac)])) as Record<string, string>;
 
 const searchable = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');

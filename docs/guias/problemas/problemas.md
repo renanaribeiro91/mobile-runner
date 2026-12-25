@@ -18,15 +18,15 @@ Abra o Mobile Runner e tenha a mensagem à mão. Se a falha foi numa sessão, en
 | A sessão ficou em **Falhou** | A mensagem em vermelho e os logs de **Build**, em **Sessões** |
 | O app abriu em branco | **Ver erros** |
 | O aparelho não aparece | **Aparelho** em **Nova sessão** e a página **Agentes** |
-| Nada baixa | **Ajustes** e [Rede e VPN](rede-e-vpn.md) |
-| O Claude não responde | A página **Agentes** ([Usar com o Claude](claude.md)) |
+| Nada baixa | **Ajustes** e [Rede e VPN](../rodar/rede-e-vpn.md) |
+| O Claude não responde | A página **Agentes** ([Usar com o Claude](../claude/claude.md)) |
 
 Uma mensagem de erro tem sempre a causa e o que fazer. Leia a frase inteira antes de procurar em outro lugar.
 
 ## Passos
 
 1. Abra **Ajustes** e clique em **Verificar de novo**. Resultado esperado: o Runner mostra o estado das ferramentas, com os itens pendentes primeiro em cada grupo.
-2. Leia os avisos do grupo da plataforma que você escolheu: **Para rodar no navegador**, **Para rodar no Android** ou **Rede e segurança**. Resultado esperado: você sabe o que instalar ou corrigir ([Ferramentas deste computador](pre-requisitos.md)).
+2. Leia os avisos do grupo da plataforma que você escolheu: **Para rodar no navegador**, **Para rodar no Android** ou **Rede e segurança**. Resultado esperado: você sabe o que instalar ou corrigir ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
 3. Em **Projetos**, abra o projeto e veja a aba **Visão geral**. Resultado esperado: o título diz **Pronto para rodar** ou o que falta.
 4. Em **Nova sessão**, clique em **Iniciar sessão**. Resultado esperado: a lista **Verificações** mostra o que impede a sessão e como corrigir.
 5. Se a sessão falhou, abra **Sessões**, selecione-a e leia a mensagem em vermelho. Resultado esperado: a primeira linha de erro nos logs de **Build** mostra a causa real; as seguintes costumam ser consequência.
@@ -52,7 +52,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "Não foi possível acessar o registro npm." | A internet, o proxy ou a rede privada do registro não chega ao registro de onde vêm as dependências. | Confira a conexão com a internet; se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela ([Rede e VPN](rede-e-vpn.md)). |
+| "Não foi possível acessar o registro npm." | A internet, o proxy ou a rede privada do registro não chega ao registro de onde vêm as dependências. | Confira a conexão com a internet; se o registro fica numa rede privada (da empresa, por VPN), conecte-se a ela ([Rede e VPN](../rodar/rede-e-vpn.md)). |
 | "O registro npm pede acesso. Informe o token em Ajustes." | O registro exige token. | Informe o token em **Ajustes**, em **Download das dependências (npm)**. |
 | "Não foi possível buscar esta versão no servidor do repositório." | O servidor não foi alcançado: sem internet, VPN desligada ou servidor fora do ar. | Confira a internet e, se o repositório só abre na rede da empresa, a VPN; depois clique em **Verificar**. Se a branch já foi baixada antes, o Runner avisa "Não foi possível atualizar a branch do servidor… Vai rodar a última versão baixada: commit, de data e hora" e roda essa; se nunca foi baixada, bloqueia. |
 | "O servidor do repositório recusou o login ou a permissão deste computador" | O servidor respondeu, mas recusou o login do Git deste computador. | Entre de novo no Git (ou peça acesso ao repositório) e clique em **Verificar**. |
@@ -94,7 +94,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "A porta do servidor está ocupada." | Outro programa ou outra sessão usa a porta fixa do projeto. | Na verificação **Porta do servidor**, use **Parar sessão** ou **Encerrar processo**. Veja [Configurar o projeto](arquivo-do-projeto.md). |
+| "A porta do servidor está ocupada." | Outro programa ou outra sessão usa a porta fixa do projeto. | Na verificação **Porta do servidor**, use **Parar sessão** ou **Encerrar processo**. Veja [Configurar o projeto](../projetos/arquivo-do-projeto.md). |
 | "A porta do servidor já está encaminhada neste aparelho." | Outra sessão já usa a porta no mesmo aparelho. | Pare a outra sessão e tente de novo. |
 
 ### Token e acesso
@@ -119,7 +119,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | --- | --- | --- |
 | "Abrindo a tela do celular…" não sai da tela | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
 | "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique no **X** ao lado do nome de um deles. |
-| "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](espelhamento.md). |
+| "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](../acompanhar/espelhamento.md). |
 
 ### Projeto e versão
 
@@ -130,7 +130,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "Não foi possível instalar as dependências." | A instalação falhou; a causa está no log. | Selecione a sessão e leia a primeira falha em **Build**. |
 | "O disco encheu durante a instalação das dependências e ela foi interrompida." | O espaço livre acabou no meio da instalação. | Em **Ajustes**, use **Liberar espaço** e rode de novo. |
 | "O projeto mudou depois da verificação." | O arquivo do projeto ou a versão mudou depois da verificação. | Clique em **Iniciar sessão** de novo. |
-| "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](arquivo-do-projeto.md)). |
+| "O arquivo do projeto (.mobile-runner.json) é inválido." | O arquivo tem uma propriedade ou valor que o Runner não aceita. | Corrija a linha indicada ([Configurar o projeto](../projetos/arquivo-do-projeto.md)). |
 | "Falta uma ferramenta necessária." | Uma ferramenta da plataforma não está instalada. | Instale o item indicado em **Ajustes**. |
 | "O servidor do repositório recusou o login ou a permissão deste computador." | O Runner busca as versões como o `git fetch` do seu terminal, com o seu Git (credenciais do sistema, SSH, proxy). O servidor recusou esse login. | Rode `git fetch` na pasta do projeto no terminal: se pedir login, entre de novo ou peça acesso ao repositório, e clique em **Verificar**. As versões que já estão no computador continuam na lista. |
 | "O servidor do repositório só aceita conexões de redes autorizadas" | O servidor respondeu que não aceita a rede deste computador. | Conecte-se à rede ou à VPN autorizada e clique em **Verificar**. As versões locais continuam na lista. |
@@ -158,10 +158,10 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 
 ### Relacionados
 
-- [Ferramentas deste computador](pre-requisitos.md): o que o Runner instala e o que você informa.
-- [Rede e VPN](rede-e-vpn.md): quando a rede da empresa importa.
-- [Gerenciar sessões](sessoes-e-aparelhos.md): logs, erros e como parar uma sessão.
-- [Usar com o Claude](claude.md): o que fazer quando o Claude não acha o Runner.
+- [Ferramentas deste computador](../comecar/pre-requisitos.md): o que o Runner instala e o que você informa.
+- [Rede e VPN](../rodar/rede-e-vpn.md): quando a rede da empresa importa.
+- [Gerenciar sessões](../acompanhar/sessoes-e-aparelhos.md): logs, erros e como parar uma sessão.
+- [Usar com o Claude](../claude/claude.md): o que fazer quando o Claude não acha o Runner.
 <!--mac-->
-- [Executar no iPhone e simulador](iphone-e-simulator.md): o passo a passo no Mac.
+- [Executar no iPhone e simulador](../rodar/iphone-e-simulator.md): o passo a passo no Mac.
 <!--/mac-->

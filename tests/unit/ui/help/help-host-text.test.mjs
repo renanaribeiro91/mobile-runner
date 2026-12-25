@@ -5,7 +5,7 @@ import path from 'node:path';
 import { forHost, markerProblems } from '../../../../ui/src/features/help/model/host-text.ts';
 
 const guides = path.resolve(import.meta.dirname, '../../../../docs/guias');
-const files = (await readdir(guides)).filter(name => name.endsWith('.md') && name !== 'iphone-e-simulator.md');
+const files = (await readdir(guides, { recursive: true })).filter(name => name.endsWith('.md') && !name.endsWith('iphone-e-simulator.md'));
 const iosWords = /iPhone|Simulator|Xcode|CocoaPods/i;
 
 test('marcador mal formado é apontado', () => {

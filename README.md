@@ -12,11 +12,11 @@ Para quem desenvolve apps Angular, Ionic e Capacitor e precisa testar uma branch
 - Live Reload: o app atualiza enquanto você edita os arquivos da sua pasta.
 - Roda vários projetos juntos. Por exemplo, um micro-frontend local dentro do app principal, quando o outro projeto compatível está rodando.
 - Mostra os logs da sessão: build, console do app e rede, como no DevTools. Você filtra por origem e nível.
-- Espelha até dois celulares de verdade lado a lado, sem projeto nem sessão, para apresentar, comparar e gravar num vídeo só. Veja [Espelhar celulares](docs/guias/espelhamento.md).
-- Aprende o caminho até as telas do seu app e fecha avisos conhecidos, para o agente chegar direto. Veja [Telas conhecidas](docs/guias/telas-conhecidas.md).
+- Espelha até dois celulares de verdade lado a lado, sem projeto nem sessão, para apresentar, comparar e gravar num vídeo só. Veja [Espelhar celulares](docs/guias/acompanhar/espelhamento.md).
+- Aprende o caminho até as telas do seu app e fecha avisos conhecidos, para o agente chegar direto. Veja [Telas conhecidas](docs/guias/claude/telas-conhecidas.md).
 - Instala o que falta quando consegue: Node do projeto, Android SDK, emulador, CocoaPods e runtime do Simulator.
 - Corrige sozinho as falhas conhecidas e registra o que fez no log da sessão.
-- Permite que o Claude inicie sessões, leia logs, abra requisições e valide uma história. Veja [Usar com o Claude](docs/guias/claude.md).
+- Permite que o Claude inicie sessões, leia logs, abra requisições e valide uma história. Veja [Usar com o Claude](docs/guias/claude/claude.md).
 
 Uma sessão, do código à primeira tela:
 
@@ -41,7 +41,7 @@ O que roda em cada sistema:
 
 A validação em máquina real foi feita só no macOS. Para Windows e Linux, os caminhos e comandos de cada sistema são conferidos por testes, sem execução em máquina real, e não há instalador para eles.
 
-Veja [Ferramentas deste computador](docs/guias/pre-requisitos.md).
+Veja [Ferramentas deste computador](docs/guias/comecar/pre-requisitos.md).
 
 ## Instalar
 
@@ -94,7 +94,7 @@ A versão anterior é apagada ao concluir a atualização; para ter outra versã
 3. Veja a configuração do projeto na aba **Configuração**.
 4. Abra **Nova sessão**, escolha o ambiente, a variante e a plataforma, e clique em **Iniciar**.
 
-Guias: [Primeiros passos](docs/guias/primeiros-passos.md), [Cadastrar projeto](docs/guias/cadastrar-projeto.md), [Escolher ambiente](docs/guias/ambientes.md), [Executar no navegador](docs/guias/navegador.md).
+Guias: [Primeiros passos](docs/guias/comecar/primeiros-passos.md), [Cadastrar projeto](docs/guias/projetos/cadastrar-projeto.md), [Escolher ambiente](docs/guias/projetos/ambientes.md), [Executar no navegador](docs/guias/rodar/navegador.md).
 
 ## Configurar um projeto
 
@@ -119,7 +119,7 @@ Exemplo mínimo:
 - `provides` e `requires` ligam projetos. **Rodar do seu código**, em **Nova sessão**, roda o projeto ligado junto, ou reaproveita o que já está rodando.
 - Propriedade desconhecida é erro. O Runner mostra a linha e a correção.
 
-Guia completo: [Configurar o projeto](docs/guias/arquivo-do-projeto.md). Todas as chaves: [Referência do arquivo do projeto](docs/referencia/contrato-do-projeto.md).
+Guia completo: [Configurar o projeto](docs/guias/projetos/arquivo-do-projeto.md). Todas as chaves: [Referência do arquivo do projeto](docs/referencia/contrato-do-projeto.md).
 
 ## Usar com o Claude
 
@@ -137,7 +137,7 @@ O Claude opera o Runner pelas ferramentas:
 - `session_screenshot`: tira um print da sessão.
 - `session_stop`: para a sessão.
 
-O Claude só opera o Runner enquanto o app está aberto. Guia: [Usar com o Claude](docs/guias/claude.md).
+O Claude só opera o Runner enquanto o app está aberto. Guia: [Usar com o Claude](docs/guias/claude/claude.md).
 
 ## Para quem mantém o Runner
 
@@ -178,18 +178,18 @@ Guias de desenvolvimento: [Desenvolvimento](docs/desenvolvimento.md). Regras par
 ## Documentação
 
 - [Índice da documentação](docs/README.md)
-- Começar: [Primeiros passos](docs/guias/primeiros-passos.md), [Instalar e atualizar](docs/guias/instalar-e-atualizar.md), [Ferramentas deste computador](docs/guias/pre-requisitos.md)
-- Projetos: [Cadastrar projeto](docs/guias/cadastrar-projeto.md), [Arquivo do projeto](docs/guias/arquivo-do-projeto.md), [Projetos ligados](docs/guias/projetos-ligados.md)
-- Rodar e acompanhar: [Live Reload](docs/guias/live-reload.md), [Navegador](docs/guias/navegador.md), [Android](docs/guias/android.md), [iPhone e simulador](docs/guias/iphone-e-simulator.md), [Sessões](docs/guias/sessoes-e-aparelhos.md)
+- Começar: [Primeiros passos](docs/guias/comecar/primeiros-passos.md), [Instalar e atualizar](docs/guias/comecar/instalar-e-atualizar.md), [Ferramentas deste computador](docs/guias/comecar/pre-requisitos.md)
+- Projetos: [Cadastrar projeto](docs/guias/projetos/cadastrar-projeto.md), [Arquivo do projeto](docs/guias/projetos/arquivo-do-projeto.md), [Projetos ligados](docs/guias/projetos/projetos-ligados.md)
+- Rodar e acompanhar: [Live Reload](docs/guias/rodar/live-reload.md), [Navegador](docs/guias/rodar/navegador.md), [Android](docs/guias/rodar/android.md), [iPhone e simulador](docs/guias/rodar/iphone-e-simulator.md), [Sessões](docs/guias/acompanhar/sessoes-e-aparelhos.md)
 - Referência: [Contrato do projeto](docs/referencia/contrato-do-projeto.md), [CLI](docs/referencia/cli.md)
 
 ## Problemas comuns
 
-- **"Falta uma ferramenta necessária."** Veja **Ajustes** e as [ferramentas deste computador](docs/guias/pre-requisitos.md). Verifique de novo depois de corrigir.
+- **"Falta uma ferramenta necessária."** Veja **Ajustes** e as [ferramentas deste computador](docs/guias/comecar/pre-requisitos.md). Verifique de novo depois de corrigir.
 - **"O Node que o projeto usa não está instalado."** Clique em **Instalar Node** em **Ajustes**.
 - **"Não foi possível acessar o registro npm."** Confira a internet e tente de novo. Se o registro do projeto fica numa rede privada, conecte-se a ela.
 - **"não foi possível verificar"** no rodapé do menu: o app não alcançou o GitHub. Confira a internet e clique em **Verificar**.
 - **"O registro npm pede acesso."** Informe o token em **Ajustes**, em **Download das dependências (npm)**.
 - **"O projeto mudou depois da verificação."** Volte a **Nova sessão** e clique em **Iniciar** de novo.
 
-Lista completa, com o que verificar em cada caso: [Resolver problemas](docs/guias/problemas.md).
+Lista completa, com o que verificar em cada caso: [Resolver problemas](docs/guias/problemas/problemas.md).

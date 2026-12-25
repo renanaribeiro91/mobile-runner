@@ -228,4 +228,4 @@ O `name` de `requires` difere do `provides` do outro projeto, ou esse projeto n�
 - [Exemplos de projetos](exemplos-de-projetos.md): cinco arquivos completos e comentados.
 - [Escolher ambiente](ambientes.md): os ambientes e as variáveis na aba **Variáveis**.
 - [Projetos ligados](projetos-ligados.md): o `provides` e o `requires`.
-- [Resolver problemas](problemas.md): as mensagens de erro do arquivo.
+- [Resolver problemas](../problemas/problemas.md): as mensagens de erro do arquivo.

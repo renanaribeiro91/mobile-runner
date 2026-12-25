@@ -13,7 +13,7 @@ import { publicSession } from '../../../contexts/sessions/application/public-ses
 import { checkedAlsoStop, stopSession } from '../../../contexts/sessions/application/session.mjs';
 import { createSessionCoordinator } from '../../../contexts/sessions/application/start-session.mjs';
 import { STOPPED_BY_YOU } from '../../../contexts/sessions/domain/stop-reason.constants.mjs';
-import { planner } from '../../planner.mjs';
+import { planner } from '../../shared/planner.mjs';
 import { isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';

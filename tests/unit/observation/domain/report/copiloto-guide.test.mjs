@@ -6,7 +6,7 @@ import { reportFacts, sessionReport } from '../../../../../src/contexts/observat
 import { splitFiles, ticketText } from '../../../../../src/contexts/observation/domain/report/ticket-text.mjs';
 import { root } from '../../../../support/helpers.mjs';
 
-const guide = await readFile(path.join(root, 'docs/guias/copiloto.md'), 'utf8');
+const guide = await readFile(path.join(root, 'docs/guias/claude/copiloto.md'), 'utf8');
 const skills = await readdir(path.join(root, 'copiloto/skills'));
 const SESSION = '3f2a9c1e-7b4d-4e21-9a6f-0c5d8e2b1a47';
 const http = (ts, message) => ({ channel: 'http', severity: 'info', ts, message });

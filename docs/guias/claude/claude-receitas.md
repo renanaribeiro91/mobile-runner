@@ -9,7 +9,7 @@
 ## Antes de começar
 
 - O Claude ligado ao Runner ([Usar com o Claude](claude.md)).
-- O projeto cadastrado, com as variáveis do ambiente preenchidas ([Escolher ambiente](ambientes.md)).
+- O projeto cadastrado, com as variáveis do ambiente preenchidas ([Escolher ambiente](../projetos/ambientes.md)).
 
 ## Passos
 

@@ -16,26 +16,26 @@ O Runner tem quatro partes:
 <!--mac-->
 - **iPhone:** o simulador ou o aparelho, no Mac.
 <!--/mac-->
-- **Claude:** pede ao núcleo as mesmas coisas que você pede pela janela. Veja [Usar com o Claude](claude.md).
+- **Claude:** pede ao núcleo as mesmas coisas que você pede pela janela. Veja [Usar com o Claude](../claude/claude.md).
 
 Um exemplo para fixar as partes. Você clica em **Iniciar sessão** na **janela**. A janela pede ao **núcleo** que prepare a Loja. O núcleo copia o código, instala as dependências e compila. Depois instala o app no **aparelho**, um emulador Android, e passa a ler o console e a rede dele. Você vê tudo na janela. Se o **Claude** estiver conectado, ele pede ao núcleo as mesmas coisas, e as sessões dele aparecem na mesma lista.
 
-![As partes do Runner: a janela e o Claude falam com o núcleo, que roda o navegador e os aparelhos](img/runner-partes.svg)
+![As partes do Runner: a janela e o Claude falam com o núcleo, que roda o navegador e os aparelhos](../img/runner-partes.svg)
 
 ## Antes de começar
 
-Tenha um projeto cadastrado e as ferramentas do computador prontas. Se faltar algo, veja [Cadastrar projeto](cadastrar-projeto.md) e [Ferramentas deste computador](pre-requisitos.md).
+Tenha um projeto cadastrado e as ferramentas do computador prontas. Se faltar algo, veja [Cadastrar projeto](cadastrar-projeto.md) e [Ferramentas deste computador](../comecar/pre-requisitos.md).
 
 ## Passos
 
 1. Escolha o projeto, o ambiente e a plataforma em **Nova sessão** e inicie. Resultado esperado: a sessão aparece em **Sessões**, com o estado e as etapas.
 2. Acompanhe o caminho da sessão: o Runner entrega o código numa pasta isolada, roda os passos que o projeto configurou, compila para a plataforma, instala e abre o app no aparelho e espera a primeira tela. Resultado esperado: a linha de estado mostra a etapa atual e, em **Logs**, cada etapa traz o tempo que levou.
 
-   ![O caminho de uma sessão: código, passos do projeto, build, aparelho e primeira tela](img/runner-caminho-da-sessao.svg)
+   ![O caminho de uma sessão: código, passos do projeto, build, aparelho e primeira tela](../img/runner-caminho-da-sessao.svg)
 
 3. Use a tela da sessão, onde cada assunto tem um lugar só. Resultado esperado: você encontra cada coisa abaixo sem procurar em dois lugares.
 
-   ![Onde fica cada coisa: cabeçalho, aparelho, Ambiente, Inspetor e Logs](img/runner-onde-fica-cada-coisa.svg)
+   ![Onde fica cada coisa: cabeçalho, aparelho, Ambiente, Inspetor e Logs](../img/runner-onde-fica-cada-coisa.svg)
 
    - **Cabeçalho:** projeto, ambiente, plataforma e estado numa linha, com as ações (capturar, gravar, inspecionar, parar).
    - **Aparelho:** a imagem ao vivo, com o nome, o tipo e uma única indicação de conexão.
@@ -64,4 +64,4 @@ Tenha um projeto cadastrado e as ferramentas do computador prontas. Se faltar al
 - O iPhone físico não mostra o log do sistema: ele só existe no Simulador e no Android; o console e a rede do app continuam aparecendo.
 <!--/mac-->
 
-Para os outros casos, veja [Resolver problemas](problemas.md).
+Para os outros casos, veja [Resolver problemas](../problemas/problemas.md).

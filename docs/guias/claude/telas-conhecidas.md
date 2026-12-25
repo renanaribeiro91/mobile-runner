@@ -15,7 +15,7 @@ Fica na pasta do Runner neste computador, separado por projeto. O código do app
 
 ## Antes de começar
 
-- O projeto cadastrado ([Cadastrar projeto](cadastrar-projeto.md)).
+- O projeto cadastrado ([Cadastrar projeto](../projetos/cadastrar-projeto.md)).
 - O Claude ligado ao Runner ([Usar com o Claude](claude.md)).
 - Uma sessão rodando, para salvar ou usar um caminho.
 
@@ -78,4 +78,4 @@ Pergunte "Quais avisos a Loja tem?" e confira se ele está ligado e se o nome do
 
 - [Usar com o Claude](claude.md)
 - [Habilidades do Copiloto](copiloto.md)
-- [Cadastrar projeto](cadastrar-projeto.md)
+- [Cadastrar projeto](../projetos/cadastrar-projeto.md)

@@ -20,4 +20,4 @@ Inviolável. Navegador, Android, iPhone, Simulador e Espelhamento funcionam com 
 8. **Bloqueio vira aviso com saída.** O que a pessoa libera no celular na primeira vez tem um texto só, `ui/src/features/phone-setup/`, em toda tela que escolhe aparelho. Tela bloqueada, permissão pendente ou aparelho fora diz o que fazer e segue sozinho quando se resolve. Erro que encerra só quando não há mais o que tentar. A espera de aparelho bloqueado mora em `src/contexts/devices/infrastructure/connection/device-lock.mjs`.
 9. **Prova com a VPN ligada** e com a rede local bloqueada, num aparelho de verdade. Sem VPN, o defeito não aparece.
 
-O que a pessoa precisa saber está no guia [Rede e VPN](../guias/rede-e-vpn.md).
+O que a pessoa precisa saber está no guia [Rede e VPN](../guias/rodar/rede-e-vpn.md).

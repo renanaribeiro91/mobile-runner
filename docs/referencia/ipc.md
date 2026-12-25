@@ -17,7 +17,7 @@ O renderer da janela se comunica com o processo Electron por `window.runner.invo
 
 ## Espaço em disco
 
-- `cache.estimate` `{ groups }` só mede: devolve `groups[id] = { bytes, freed }` (`bytes` é o que o grupo ocupa; `freed` é o que sairia, e `blocked: 'live-session'` quando uma sessão em andamento impede). Aceita os mesmos grupos de `cache.prune` (`REMOVABLE_GROUPS`, em `src/shared/domain/values/disk-groups.mjs`); `blocked: 'in-use'` diz que um emulador ligado segura o grupo. A tela chama um grupo por vez, em paralelo.
+- `cache.estimate` `{ groups }` só mede: devolve `groups[id] = { bytes, freed }` (`bytes` é o que o grupo ocupa; `freed` é o que sairia, e `blocked: 'live-session'` quando uma sessão em andamento impede). Aceita os mesmos grupos de `cache.prune` (`REMOVABLE_GROUPS`, em `src/shared/domain/values/disk-groups.constants.mjs`); `blocked: 'in-use'` diz que um emulador ligado segura o grupo. A tela chama um grupo por vez, em paralelo.
 - `cache.prune` `{ groups }` apaga só os grupos removíveis (`sessions`, `artifacts`, `dependencies`, `installerCaches`, `gitCache`, `nodeRuntimes`, `androidSdk`, `jdks`, `iosTools`, `oldVersions`), os mesmos da CLI (`cache prune --groups`); a tela envia a lista dos grupos de cada item escolhido (por exemplo, "Dependências dos projetos" envia `dependencies`, `installerCaches` e `gitCache`), e `sessions`, `artifacts` e `oldVersions` são limpos sozinhos pelo núcleo. Devolve `bytesFreed`, `groups[id].freed` e `failed: [{ group, name, code }]` com o que o sistema negou remover.
 
 ## Atualização do Runner

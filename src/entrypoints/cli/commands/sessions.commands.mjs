@@ -6,7 +6,7 @@ import { createSessionCoordinator } from '../../../contexts/sessions/application
 import { getSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-import { planner } from '../../planner.mjs';
+import { planner } from '../../shared/planner.mjs';
 import { sessionIntent } from '../arguments.mjs';
 import { followLogs } from '../follow-logs.mjs';
 

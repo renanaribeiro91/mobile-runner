@@ -109,7 +109,7 @@ Quando o Runner acha um endereço, a porta que ele abre para o aparelho escuta s
 
 ### 4. Informar o token e conferir o certificado da empresa
 
-1. Em **Ajustes**, informe o token em **Download das dependências (npm)**. Se a pendência disser que o computador não reconhece um certificado, ela diz qual: peça à TI para instalá-lo no computador. Resultado esperado: a pendência de rede some sozinha, porque **Ajustes** repete a conferência a cada 20 segundos enquanto ela existe. O passo a passo está em [Ferramentas deste computador](pre-requisitos.md).
+1. Em **Ajustes**, informe o token em **Download das dependências (npm)**. Se a pendência disser que o computador não reconhece um certificado, ela diz qual: peça à TI para instalá-lo no computador. Resultado esperado: a pendência de rede some sozinha, porque **Ajustes** repete a conferência a cada 20 segundos enquanto ela existe. O passo a passo está em [Ferramentas deste computador](../comecar/pre-requisitos.md).
 
 ### 5. Saber o que o Runner contorna sozinho
 

@@ -33,7 +33,8 @@ for (const match of helpSource.matchAll(/\{ title: '([^']+)', guides:|\{ file: '
   else helpGroups.at(-1).guides.push({ file: match[2], title: match[3] });
 }
 const helpGuides = helpGroups.flatMap(group => group.guides);
-const guideFiles = (await readdir(guidesDir)).filter(name => name.endsWith('.md')).sort();
+const guidePaths = new Map((await walk(guidesDir)).map(file => [path.basename(file), file]));
+const guideFiles = [...guidePaths.keys()].sort();
 
 test('os guias da Ajuda são exatamente os arquivos de docs/guias', () => {
   assert.ok(helpGuides.length > 10, 'a lista da Ajuda não foi lida');
@@ -45,7 +46,7 @@ test('o índice docs/README.md espelha grupos, títulos e ordem da Ajuda', async
   for (const line of (await read(path.join(docs, 'README.md'))).split('\n')) {
     const heading = /^## (.+)$/.exec(line);
     if (heading) { groups.push({ group: heading[1], guides: [] }); continue; }
-    const item = /^- \[([^\]]+)\]\(guias\/([^)]+)\)/.exec(line);
+    const item = /^- \[([^\]]+)\]\(guias\/[a-z]+\/([^)]+)\)/.exec(line);
     if (item) groups.at(-1).guides.push({ file: item[2], title: item[1] });
   }
   assert.deepEqual(groups.filter(group => group.guides.length), helpGroups);
@@ -55,14 +56,14 @@ const sections = ['Para que serve', 'Antes de começar', 'Passos', 'Se der errad
 
 for (const { file, title } of helpGuides) {
   test(`guia ${file} segue o padrão de títulos`, async () => {
-    const lines = outsideFences(await read(path.join(guidesDir, file)));
+    const lines = outsideFences(await read(guidePaths.get(file)));
     assert.deepEqual(lines.filter(line => /^# /.test(line)), [`# ${title}`]);
     assert.deepEqual(lines.filter(line => /^## /.test(line)).map(line => line.slice(3)), sections);
     assert.equal(lines.find(line => line.trim()), `# ${title}`);
   });
 
   test(`guia ${file}: cada passo numerado traz o resultado esperado`, async () => {
-    const lines = outsideFences(await read(path.join(guidesDir, file)));
+    const lines = outsideFences(await read(guidePaths.get(file)));
     const start = lines.indexOf('## Passos');
     const end = lines.indexOf('## Se der errado');
     const steps = lines.slice(start, end).filter(line => /^\d+\. /.test(line));
@@ -86,9 +87,9 @@ test('links relativos dos documentos apontam para arquivos que existem', async (
 });
 
 test('todo link para um trecho de um guia aponta para um título que existe', async () => {
-  const titles = new Map(await Promise.all(guideFiles.map(async name => [name, outsideFences(await read(path.join(guidesDir, name))).flatMap(line => /^#{1,6} (.+)$/.exec(line)?.[1] ?? []).map(headingSlug)])));
+  const titles = new Map(await Promise.all(guideFiles.map(async name => [name, outsideFences(await read(guidePaths.get(name))).flatMap(line => /^#{1,6} (.+)$/.exec(line)?.[1] ?? []).map(headingSlug)])));
   const broken = [];
-  for (const name of guideFiles) for (const [, file, anchor] of (await read(path.join(guidesDir, name))).matchAll(/\]\(([\w-]+\.md)?#([^)\s]+)\)/g)) {
+  for (const name of guideFiles) for (const [, file, anchor] of (await read(guidePaths.get(name))).matchAll(/\]\((?:\.\.\/[a-z]+\/)?([\w-]+\.md)?#([^)\s]+)\)/g)) {
     if (!titles.get(file ?? name)?.includes(anchor)) broken.push(`${name} -> ${file ?? ''}#${anchor}`);
   }
   assert.deepEqual(broken, []);
@@ -96,7 +97,7 @@ test('todo link para um trecho de um guia aponta para um título que existe', as
 
 test('guias e índice usam o vocabulário do produto', async () => {
   const banned = /registry|fluxo|recipe|corepack|registro de pacotes|verificar pré-requisitos/i;
-  for (const file of [path.join(docs, 'README.md'), ...guideFiles.map(name => path.join(guidesDir, name))]) {
+  for (const file of [path.join(docs, 'README.md'), ...guideFiles.map(name => guidePaths.get(name))]) {
     const text = await read(file);
     assert.doesNotMatch(text, banned, path.relative(docs, file));
     assert.doesNotMatch(path.basename(file), banned);
@@ -136,7 +137,7 @@ test('toda mensagem entre aspas nos guias existe no produto', async () => {
   const corpus = [...Object.values(errorMessages), ...await Promise.all(sources.map(read))].join('\n');
   const missing = [];
   for (const name of guideFiles) {
-    for (const match of (await read(path.join(guidesDir, name))).matchAll(/“([^”]{12,})”/g)) {
+    for (const match of (await read(guidePaths.get(name))).matchAll(/“([^”]{12,})”/g)) {
       const quoted = match[1].replace(/[.…]+$/, '');
       if (!corpus.includes(quoted)) missing.push(`${name}: ${quoted}`);
     }
@@ -144,7 +145,7 @@ test('toda mensagem entre aspas nos guias existe no produto', async () => {
   assert.deepEqual(missing, []);
 });
 
-const contractDocs = [path.join(guidesDir, 'arquivo-do-projeto.md'), path.join(guidesDir, 'propriedades-do-arquivo.md'), path.join(guidesDir, 'exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
+const contractDocs = [guidePaths.get('arquivo-do-projeto.md'), guidePaths.get('propriedades-do-arquivo.md'), guidePaths.get('exemplos-de-projetos.md'), path.join(docs, 'referencia/contrato-do-projeto.md'), path.join(docs, 'arquitetura/contrato-do-projeto.md')];
 
 for (const file of contractDocs) {
   test(`exemplos de contrato em ${path.relative(docs, file)} valem pelo contrato real`, async () => {

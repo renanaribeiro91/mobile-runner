@@ -32,7 +32,7 @@ Em **Nova sessão**, **O que você quer fazer** escolhe o modo, e cada opção d
 
 ## Antes de começar
 
-- Projeto cadastrado, com o **Navegador** configurado no ambiente ([Configurar o projeto](arquivo-do-projeto.md)). O último script do Navegador é o servidor do Live Reload, inclusive para apps que rodam no aparelho. Sem ele, o app de aparelho é instalado empacotado, sem Live Reload e sem depender do Runner.
+- Projeto cadastrado, com o **Navegador** configurado no ambiente ([Configurar o projeto](../projetos/arquivo-do-projeto.md)). O último script do Navegador é o servidor do Live Reload, inclusive para apps que rodam no aparelho. Sem ele, o app de aparelho é instalado empacotado, sem Live Reload e sem depender do Runner.
 - Para Android, ferramentas e aparelho prontos ([Executar no Android](android.md)).
 <!--mac-->
 - Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
@@ -139,8 +139,8 @@ A WebView do app fica depurável só na cópia que a sessão compila, em qualque
 | Salvei um arquivo e nada mudou | `package.json`, `package-lock.json`, `angular.json` e `capacitor.config` não são aplicados na sessão em andamento. | Inicie uma nova sessão depois de mexer nesses arquivos. |
 | Trocou de branch na pasta e o app não acompanhou | O app continua na branch em que a sessão começou, e o log avisa. | Inicie de novo para usar a nova branch. |
 | "O projeto tem um item que o Live Reload não sincroniza (link ou arquivo especial)" | Há um link simbólico, um atalho que aponta para outro arquivo. | Troque o link pelo arquivo de verdade e reinicie a sessão. |
-| "Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload" (ou "o app abre completo no aparelho e o Runner só o observa", em Testar uma branch) | O ambiente não tem o Navegador configurado. | Configure o **Navegador** do ambiente no [arquivo do projeto](arquivo-do-projeto.md) e inicie de novo. |
+| "Sem o servidor web configurado para este ambiente, o app é instalado empacotado, sem Live Reload" (ou "o app abre completo no aparelho e o Runner só o observa", em Testar uma branch) | O ambiente não tem o Navegador configurado. | Configure o **Navegador** do ambiente no [arquivo do projeto](../projetos/arquivo-do-projeto.md) e inicie de novo. |
 | A recarga da página se repete sem parar, com o aviso **Causa provável: …** | O Runner viu recargas seguidas. A causa provável (CSP, service worker, rede ou CORS, mesmo endereço, alternância entre endereços) vem do que ele observou; os endereços das recargas ficam nos logs. | Confira a causa indicada e os endereços nos logs. Se o app precisa abrir sem o Runner, use **Instalar o app**. |
 | O aviso diz que o servidor recusou a origem do Live Reload por CORS | O servidor do app não aceita o pedido do aparelho por ser de outra origem. | Use **Instalar o app**: o app roda sozinho, sem o Runner. |
 
-Para outros erros, veja [Resolver problemas](problemas.md). Para ligar o app a outro projeto que roda no seu computador, veja [Projetos ligados](projetos-ligados.md).
+Para outros erros, veja [Resolver problemas](../problemas/problemas.md). Para ligar o app a outro projeto que roda no seu computador, veja [Projetos ligados](../projetos/projetos-ligados.md).

@@ -52,6 +52,16 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 | Componente de interface | `ui/src/` |
 | Contratos de repositório e do projeto | [Manifestos](referencia/manifestos.md) |
 
+### Organização dos arquivos
+
+- Cada arquivo mora na pasta do seu assunto; nada fica solto na raiz de uma área. As exceções são endereços que outros programas usam: `scripts/install.sh`, `src/cli.mjs` e `src/mcp.mjs`.
+- Valor fixo fica em `<arquivo>.constants.*`, ao lado de quem usa. Tipo da interface fica em `<arquivo>.types.ts`; o do motor, em JSDoc ou `.d.mts`.
+- Na interface, cada tela separa `components/`, `hooks/`, `model/` e `styles/`. O que duas telas usam fica em `ui/src/shared/`.
+- Pasta com mais de 14 arquivos de código tem mais de um assunto: divida em subpastas.
+- `tests/unit/` repete as pastas do código. `scripts/` separa desenvolvimento, build, liberação, verificação, medição e vídeos.
+
+`tests/unit/project/code-organization.test.mjs` reprova o que sair disso.
+
 Para acrescentar um canal IPC, atualize allowlist, validação, tratamento no core e uso na interface. Preserve os dados do usuário e os checkouts cadastrados. Não fixe nomes de ambiente ou variantes no código.
 
 O [guia de distribuição](operacao/distribuicao.md) descreve o empacotamento. As decisões de arquitetura estão na [espinha](arquitetura/espinha.md).

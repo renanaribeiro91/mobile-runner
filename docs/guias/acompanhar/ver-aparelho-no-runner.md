@@ -20,9 +20,9 @@ Para mostrar um celular sem projeto nem sessão, ou dois lado a lado, use **Espe
 
 ## Antes de começar
 
-- Uma sessão em execução num aparelho, com o app já aberto ([Executar no Android](android.md)). Sessões do navegador não têm painel de aparelho.
+- Uma sessão em execução num aparelho, com o app já aberto ([Executar no Android](../rodar/android.md)). Sessões do navegador não têm painel de aparelho.
 <!--mac-->
-- Para iPhone e simulador, [Executar no iPhone e simulador](iphone-e-simulator.md).
+- Para iPhone e simulador, [Executar no iPhone e simulador](../rodar/iphone-e-simulator.md).
 <!--/mac-->
 - Para gravar vídeo, o disco precisa ter pelo menos 5 GB livres. O Runner confere quando você clica em **Gravar**, antes de começar. **Capturar** (imagem) e **Salvar logs** só precisam de espaço para o próprio arquivo.
 
@@ -108,9 +108,9 @@ O fim do arquivo diz quantas linhas de log ficaram de fora. O log completo conti
 O que o app abre fora da página (câmera, permissão, notificação) é lido quando ele usa os recursos nativos do Capacitor. No Android, o Runner também lê do próprio aparelho para onde a pessoa foi e a resposta à permissão.
 
 
-Só uma gravação por vez roda em cada sessão. Para reunir o resumo, os logs e as requisições da sessão numa pasta pronta para o ticket, peça ao Claude ([Usar com o Claude](claude.md)).
+Só uma gravação por vez roda em cada sessão. Para reunir o resumo, os logs e as requisições da sessão numa pasta pronta para o ticket, peça ao Claude ([Usar com o Claude](../claude/claude.md)).
 
-Na barra acima da tela, **Voltar**, **Avançar**, **Recarregar** e **Endereço do app** mexem na página do app, como num navegador ([Executar no navegador](navegador.md)).
+Na barra acima da tela, **Voltar**, **Avançar**, **Recarregar** e **Endereço do app** mexem na página do app, como num navegador ([Executar no navegador](../rodar/navegador.md)).
 
 ### Exemplo real
 
@@ -152,10 +152,10 @@ Confira se o aparelho continua conectado e grave de novo.
 
 ### O aparelho está bloqueado
 
-Desbloqueie a tela: a sessão espera e abre o app sozinha ([O que o Runner faz](o-que-o-runner-faz.md)).
+Desbloqueie a tela: a sessão espera e abre o app sozinha ([O que o Runner faz](../projetos/o-que-o-runner-faz.md)).
 <!--mac-->
 
 ### O painel do iPhone mostra um erro em vez da imagem
 
-Leia o motivo no painel e clique em **Reconectar** depois de resolver. Se o iPhone só está bloqueado, o painel pede para desbloquear e continua sozinho. Se ele pede o código, confirme no aparelho. Para o iPhone não pedir de novo, veja **Acessos no Mac e nos aparelhos** na página **Agentes** ([Usar com o Claude](claude.md)).
+Leia o motivo no painel e clique em **Reconectar** depois de resolver. Se o iPhone só está bloqueado, o painel pede para desbloquear e continua sozinho. Se ele pede o código, confirme no aparelho. Para o iPhone não pedir de novo, veja **Acessos no Mac e nos aparelhos** na página **Agentes** ([Usar com o Claude](../claude/claude.md)).
 <!--/mac-->

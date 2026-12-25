@@ -285,4 +285,4 @@ remotes: {
 | A sessão no celular não sai de uma etapa | Um dos scripts é um servidor e nunca termina | Deixe `start` só em `web`. |
 | O projeto ligado não aparece | O `name` é diferente nos dois arquivos, ou o outro projeto não está cadastrado | Use o mesmo texto e cadastre o projeto. |
 
-Para outros erros, veja [Resolver problemas](problemas.md).
+Para outros erros, veja [Resolver problemas](../problemas/problemas.md).

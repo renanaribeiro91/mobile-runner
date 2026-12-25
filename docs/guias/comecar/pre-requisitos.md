@@ -215,4 +215,4 @@ A pendência em **Ajustes** diz qual certificado falta. Peça à TI para instal�
 
 No grupo **Rede e segurança**, use **Ver instruções**.
 
-Veja também [Primeiros passos](primeiros-passos.md), [Rede e VPN](rede-e-vpn.md) e [Resolver problemas](problemas.md).
+Veja também [Primeiros passos](primeiros-passos.md), [Rede e VPN](../rodar/rede-e-vpn.md) e [Resolver problemas](../problemas/problemas.md).

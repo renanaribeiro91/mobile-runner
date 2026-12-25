@@ -1,6 +1,6 @@
 # MCP e canais do agente
 
-O servidor MCP (`src/entrypoints/mcp/`, com uma lista de ferramentas por assunto em `tools/`) fala com o núcleo pelo socket local `agent.sock`, que aceita só os canais abaixo (`src/contexts/agents/infrastructure/agent-socket.mjs`), validados pelos esquemas da janela (`electron/ipc/ipc-schemas.mjs`). Para o uso, veja [Usar com o agente](../guias/claude.md); para os canais da janela, o [IPC](ipc.md).
+O servidor MCP (`src/entrypoints/mcp/`, com uma lista de ferramentas por assunto em `tools/`) fala com o núcleo pelo socket local `agent.sock`, que aceita só os canais abaixo (`src/contexts/agents/infrastructure/agent-socket.mjs`), validados pelos esquemas da janela (`electron/ipc/ipc-schemas.mjs`). Para o uso, veja [Usar com o agente](../guias/claude/claude.md); para os canais da janela, o [IPC](ipc.md).
 
 O agente inicia o servidor por `<dataDir>/bin/mcp.mjs`, um iniciador de caminho fixo que o Runner reescreve a cada versão; as pastas de `<dataDir>/runtime` ficam só com a versão atual e a anterior. No `initialize`, o servidor devolve `instructions` curtas: qualquer pedido pode ir em `say`, `runner_ask` aceita tudo, e a pergunta com opções se responde chamando de novo; depois, `session_run` e as ferramentas de tela, captura e logs.
 
@@ -53,7 +53,7 @@ Antes de qualquer ferramenta rodar (`src/entrypoints/mcp/request/prepare.mjs`), 
 | `devices.boot` | Só do agente: liga um emulador ou simulador (a mesma função que o início da sessão usa) e devolve `{ id, name, state }`. |
 | `install.check`, `install.run`, `install.list`, `install.cancel` | Instalar sem sessão. `app_install` começa a instalar uma Branch (`project`, `environment`, `platform`, `ref`) ou um arquivo (`file` e `device`) e devolve na hora o id da instalação, sem esperar o fim; o app fica completo e independente do Runner (diferente de `session_start` com `ref`, em que o app carrega as telas pelo Runner e a sessão é acompanhada), e a compatibilidade com o aparelho é conferida antes. `app_install_status` consulta uma instalação (`operation`) ou todas e, com `cancel`, cancela a que ainda não chegou ao aparelho. A janela e o agente usam os mesmos canais. |
 | `logs.summary` | Só do agente: contagens e os eventos que decidem o próximo passo sobre todo o período filtrado (mesmos filtros de `logs.query`, sem `limit`). |
-| `cache.estimate`, `cache.prune` | Liberar espaço, os mesmos canais da tela. `cache_prune` leva `groups` das categorias (`CLEANUP_ITEMS` em `src/shared/domain/values/disk-groups.mjs`, as mesmas da janela) e pede aprovação (`op: cache_prune`). |
+| `cache.estimate`, `cache.prune` | Liberar espaço, os mesmos canais da tela. `cache_prune` leva `groups` das categorias (`CLEANUP_ITEMS` em `src/shared/domain/values/disk-groups.constants.mjs`, as mesmas da janela) e pede aprovação (`op: cache_prune`). |
 | `session.remove`, `process.stopPortOwner`, `catalog.remove`, `contract.save`, `session.share`, `update.apply` | Pedem aprovação da pessoa quando vêm do agente (`remove_sessions`, `stop_port`, `remove_project`, `save_contract`, `share_session`, `apply_update`). Do agente, `process.stopPortOwner` leva só `port`: o núcleo acha o programa, mostra o nome na janela e, se a porta é de uma sessão do Runner, devolve o id dela; a porta do próprio Runner, do programa que o abriu, do adb (5037) e dos emuladores (5554 a 5585) responde `PORT_OWNER_PROTECTED`. A aprovação de `remove_sessions` mostra os nomes das sessões. `session.share` só pede aprovação ao abrir. |
 | `catalog.add`, `contract.read`, `secrets.status`, `install.remove` | Cadastrar a pasta de um projeto, ler o contrato, ver os nomes das variáveis (nunca os valores) e tirar uma instalação da lista. |
 | `update.check`, `update.prepare`, `update.apply`, `update.status` | Atualizar o Runner. `update.status` só existe para o agente: devolve a etapa da preparação (`starting`, `download`, …, `ready` ou `failed` com `code`), a mesma que a janela recebe por `update.progress`. |
@@ -76,7 +76,7 @@ Canais da janela que o agente não alcança, e por quê:
 
 ## Lista das 59 ferramentas
 
-Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude.md).
+Todas as ferramentas do servidor, na ordem em que o agente as vê. As que mexem em algo do aparelho ou da sessão trazem as anotações do MCP descritas acima. Os guias de uso estão em [Usar com o agente](../guias/claude/claude.md).
 
 | Ferramenta | Para que serve |
 | --- | --- |

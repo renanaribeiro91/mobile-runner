@@ -1,11 +1,12 @@
 // @ts-check
 import { freeze } from '../../../shared/domain/errors/errors.mjs';
 import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
+import { REVIEWED_AT } from './prerequisite-catalog.constants.mjs';
 
 // Single source of install/docs links shown by doctor, plan errors, CLI and UI. Each entry is a PrerequisiteAction proposed/v1.
-const reviewedAt = '2026-11-06', all = ['darwin', 'linux', 'win32'];
+const all = ['darwin', 'linux', 'win32'];
 const entry = (code, title, detectorId, actionKind, urls, instructions, hostOS = all) =>
-  ({ schemaVersion: 'proposed/v1', code, title, hostOS, detectorId, actionKind, ...urls, instructions, recheckUseCase: 'doctor.run', source: actionKind === 'organization-action' ? 'organization-approved' : 'official-curated', reviewedAt });
+  ({ schemaVersion: 'proposed/v1', code, title, hostOS, detectorId, actionKind, ...urls, instructions, recheckUseCase: 'doctor.run', source: actionKind === 'organization-action' ? 'organization-approved' : 'official-curated', reviewedAt: REVIEWED_AT });
 
 export const prerequisiteCatalog = freeze([
   entry('NODE_REQUIRED', 'Node.js', 'node', 'official-download', { installUrl: 'https://nodejs.org/en/download', configureUrl: 'https://docs.npmjs.com/downloading-and-installing-node-js-and-npm', runnerInstall: 'node' }, ['Instale a versão do Node que o projeto usa.']),

@@ -46,7 +46,7 @@ mobile-runner session stop --session ID_DA_SESSAO --json
 
 `dev` é um exemplo; use o ambiente declarado no projeto. O comando `session start` requer o digest devolvido pelo plano.
 
-A variável `MR_DATA_DIR` determina a pasta de dados; sem ela, o padrão é `~/.mobile-runner`. Veja [Gerenciar sessões](../guias/sessoes-e-aparelhos.md) para o uso passo a passo na tela.
+A variável `MR_DATA_DIR` determina a pasta de dados; sem ela, o padrão é `~/.mobile-runner`. Veja [Gerenciar sessões](../guias/acompanhar/sessoes-e-aparelhos.md) para o uso passo a passo na tela.
 
 ## Opções de sessão
 
@@ -58,7 +58,7 @@ A variável `MR_DATA_DIR` determina a pasta de dados; sem ela, o padrão é `~/.
 - `--variant <v>`: a variante, quando o projeto tem variantes.
 - `--device <id>`: o aparelho. Sem ele, o Runner escolhe o primeiro conectado ou liga o primeiro emulador.
 - `--android-user work|personal|<id>`: o perfil Android que recebe o app. Padrão: trabalho, se o aparelho tiver.
-- `--link <projeto>[@<ref>]`: outro projeto cadastrado que oferece um item de `requires` deste app. Repita para cada item. Veja [Projetos ligados](../guias/projetos-ligados.md).
+- `--link <projeto>[@<ref>]`: outro projeto cadastrado que oferece um item de `requires` deste app. Repita para cada item. Veja [Projetos ligados](../guias/projetos/projetos-ligados.md).
 - `--share` (só em `session start`): compartilha a sessão web na rede local.
 
 `logs --session <id>` aceita `--channel` e `--severity` para filtrar, `--limit` para o tamanho da página e `--follow` para acompanhar.

@@ -96,7 +96,7 @@ Cada instalação começa do zero, em qualquer aparelho:
 
 ### Instalações
 
-Cada instalação aparece em **Sessões**, na mesma lista das sessões, com a tag **Instalação**, e numa linha com projeto (ou o nome do app), versão, código, ambiente, aparelho, estado e horário. Clique nela para abrir o detalhe, com os mesmos campos rotulados e a aba **Logs** com as etapas e a hora de cada uma; o erro de uma instalação que falhou aparece em destaque. Marque as encerradas e use **Excluir** (na lista ou no detalhe); a que está em andamento não pode ser excluída. A etapa anda sozinha (aguardando, preparando, gerando, instalando, validando) e termina em concluído, falhou ou cancelado; se o Runner for fechado no meio, fica como desconhecido. **Cancelar** vale até o app chegar ao aparelho; **Tentar de novo** repete o mesmo pedido. Ao começar uma instalação, o Runner abre o detalhe dela. Dois aparelhos instalam juntos; no mesmo aparelho, uma instalação espera a outra. Se o app instalar e depois fechar sozinho ao abrir, a instalação continua concluída, com o aviso. O Runner guarda as últimas 50 terminadas em `installs.json`, na pasta de dados; o canal `install.list` as devolve ([IPC](../referencia/ipc.md)).
+Cada instalação aparece em **Sessões**, na mesma lista das sessões, com a tag **Instalação**, e numa linha com projeto (ou o nome do app), versão, código, ambiente, aparelho, estado e horário. Clique nela para abrir o detalhe, com os mesmos campos rotulados e a aba **Logs** com as etapas e a hora de cada uma; o erro de uma instalação que falhou aparece em destaque. Marque as encerradas e use **Excluir** (na lista ou no detalhe); a que está em andamento não pode ser excluída. A etapa anda sozinha (aguardando, preparando, gerando, instalando, validando) e termina em concluído, falhou ou cancelado; se o Runner for fechado no meio, fica como desconhecido. **Cancelar** vale até o app chegar ao aparelho; **Tentar de novo** repete o mesmo pedido. Ao começar uma instalação, o Runner abre o detalhe dela. Dois aparelhos instalam juntos; no mesmo aparelho, uma instalação espera a outra. Se o app instalar e depois fechar sozinho ao abrir, a instalação continua concluída, com o aviso. O Runner guarda as últimas 50 terminadas em `installs.json`, na pasta de dados; o canal `install.list` as devolve ([IPC](../../referencia/ipc.md)).
 
 ### Exemplo real
 
@@ -124,4 +124,4 @@ Desligue a verificação de apps por USB nas **Opções do desenvolvedor** e ten
 
 ### O botão **Instalar no aparelho** está desabilitado
 
-Falta aparelho disponível ou alguma verificação de **Nova sessão** está pendente. Resolva a pendência ([Resolver problemas](problemas.md)).
+Falta aparelho disponível ou alguma verificação de **Nova sessão** está pendente. Resolva a pendência ([Resolver problemas](../problemas/problemas.md)).

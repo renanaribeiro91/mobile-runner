@@ -20,4 +20,4 @@ Abra o pacote gerado em uma máquina do sistema e arquitetura desejados. Confirm
 
 Instalação e smoke só valem para o sistema em que rodaram, hoje **macOS arm64** ([status](status.md)). Windows, Linux e outras arquiteturas precisam de execução independente, e o instalador assinado e notarizado também.
 
-As [instruções de instalação](../guias/instalar-e-atualizar.md) são voltadas a quem usa o produto. As etapas de build estão em [Desenvolvimento](../desenvolvimento.md).
+As [instruções de instalação](../guias/comecar/instalar-e-atualizar.md) são voltadas a quem usa o produto. As etapas de build estão em [Desenvolvimento](../desenvolvimento.md).
