@@ -38,3 +38,16 @@ test('um processo que não lidera grupo (daemon do Gradle) sobrevive ao sinal de
   assert.deepEqual(ended, [100, 200]);
   assert.deepEqual(signalled, [100]);
 });
+
+test('o que outro Runner vivo iniciou na mesma pasta de dados não é encerrado; quando ele sai, o próximo início encerra', async () => {
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'mr-children-')), 'runtime', 'children.json');
+  const identities = new Map([[100, 'a'], [200, 'b'], [1, 'app'], [2, 'terminal']]), ended = [];
+  const runner = owner => createChildRegistry({ file, owner, identity: async pid => identities.get(pid) ?? null, terminate: async pid => { ended.push(pid); }, signal: () => {} });
+  const app = runner(1), terminal = runner(2);
+  await app.remember(100); await terminal.remember(200);
+  await app.reap();
+  assert.deepEqual(ended, [100]);
+  identities.delete(2);
+  await app.reap();
+  assert.deepEqual(ended, [100, 200]);
+});
