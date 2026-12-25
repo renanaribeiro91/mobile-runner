@@ -10,7 +10,7 @@ import { listTargets } from '../../devices/infrastructure/inventory/device-targe
 import { resolveRunProfile } from '../../projects/application/execution/run-profile.mjs';
 import { resolveProjectRun } from '../../projects/domain/project-run.mjs';
 import { dependencyKey } from '../../source/infrastructure/dependencies/dependency-key.mjs';
-import { stageGitSource } from '../../source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../source/infrastructure/git/git-stage.mjs';
 import { pingRegistry } from '../../source/infrastructure/dependencies/registry.mjs';
 import { whatOf } from '../../toolchain/domain/check-copy.mjs';
 import { servingJdk } from '../../toolchain/infrastructure/java/jdk.mjs';

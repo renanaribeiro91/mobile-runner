@@ -366,3 +366,21 @@ test('Desenvolver: o pacote de fora é instalado sem rede a partir da cópia da 
   assert.equal(await readFile(path.join(project, 'package.json'), 'utf8'), manifest);
   assert.equal(installed.key, (await dependencyKey(workspace, node.version, 'https://registry.example/', {}, undefined, { from: project })).key);
 });
+
+test('dependências já instaladas são ligadas sem esperar a instalação de outra sessão', async t => {
+  const root = await fixture(t), script = path.join(root, 'fake.cjs'), started = path.join(root, 'started');
+  await writeFile(script, `const fs=require('node:fs');if(fs.readFileSync('package.json','utf8').includes('lento')){fs.writeFileSync(${JSON.stringify(started)},'yes');setInterval(()=>{},1000)}else fs.mkdirSync('node_modules/x',{recursive:true});`);
+  const node = { version: process.versions.node, nodePath: process.execPath, npmCliPath: script };
+  const project = async (folder, name) => { const workspace = path.join(root, folder); await mkdir(workspace); await writeFile(path.join(workspace, 'package.json'), JSON.stringify({ name: 'app', dependencies: { [name]: '1.0.0' } })); return workspace; };
+  await ensureDependencies(await project('um', 'pronto'), node, 'https://registry.example/', { root, mode: 'web' });
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const slow = ensureDependencies(await project('lento', 'lento'), node, 'https://registry.example/', { root, mode: 'web', signal: controller.signal });
+  while (!await access(started).then(() => true, () => false)) await delay(50);
+  const reused = await Promise.race([ensureDependencies(await project('dois', 'pronto'), node, 'https://registry.example/', { root, mode: 'web' }), delay(5000, null, { ref: false })]);
+  assert.ok(reused, 'o reaproveitamento esperou a instalação da outra sessão');
+  await access(path.join(root, 'deps/.lock'));
+  controller.abort();
+  await assert.rejects(slow, { name: 'AbortError' });
+  await assert.rejects(access(path.join(root, 'deps/.lock')), { code: 'ENOENT' });
+});

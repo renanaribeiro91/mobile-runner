@@ -3,7 +3,8 @@ import { startAgentSocket } from '../../../contexts/agents/infrastructure/agent-
 import { releaseParkedAgents } from '../../../contexts/devices/infrastructure/ios/agent/wda-parking.mjs';
 import { migrateDataDir } from '../../../contexts/housekeeping/infrastructure/data-migrations.mjs';
 import { closeLogStores, sessionLogStore } from '../../../contexts/observation/infrastructure/logs/storage/shared-log-stores.mjs';
-import { listSessions, readSession, reconcileOrphanSessions } from '../../../contexts/sessions/application/session.mjs';
+import { listSessions, readSession } from '../../../contexts/sessions/application/session-store.mjs';
+import { reconcileOrphanSessions } from '../../../contexts/sessions/application/session-recovery.mjs';
 import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';

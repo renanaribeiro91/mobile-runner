@@ -74,7 +74,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
       pending.set(relative, kind);
       requireCondition(pending.size < MAX_QUEUED, 'LIVE_QUEUE_OVERFLOW');
       clearTimeout(timer);
-      timer = setTimeout(() => { busy = busy.then(applyPending).catch(error => issue(error)); }, debounceMs);
+      timer = setTimeout(() => { inTurn(applyPending).catch(error => issue(error)); }, debounceMs);
     } catch (error) { void issue(error); }
   }
 
@@ -85,10 +85,15 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
   // FSEvents registration is asynchronous on macOS: the watcher needs a moment to attach before the sync can say it is active.
   await new Promise(resolve => setTimeout(resolve, WATCH_ATTACH_MS));
 
+  /** One change to the session's copy at a time; one that failed is its caller's problem and never blocks the next. */
+  function inTurn(work) {
+    busy = busy.catch(() => {}).then(work);
+    return busy;
+  }
+
   function flush() {
     clearTimeout(timer);
-    busy = busy.then(applyPending);
-    return busy;
+    return inTurn(applyPending);
   }
 
   return {
@@ -96,8 +101,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
     flush,
     async reconcile(relative) {
       requireCondition(!stopped, 'LIVE_WATCH_STOPPED');
-      busy = busy.then(() => applyFromBranch(relative));
-      return busy;
+      return inTurn(() => applyFromBranch(relative));
     },
     /** What was already saved is applied before the sync ends. */
     async stop() {

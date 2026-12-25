@@ -4,7 +4,7 @@ import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { availability, calledScripts } from '../../domain/project-run.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
-import { readHead, readRef } from '../../../source/infrastructure/git/git-sources.mjs';
+import { readHead, readRef } from '../../../source/infrastructure/git/git-checkout-state.mjs';
 import { readProjectFile, writeProjectFile } from '../../infrastructure/project-file.mjs';
 import { findRepository, forSourceMode } from '../registration/catalog.mjs';
 import { readContractText, readRevisionFile } from './revision-files.mjs';

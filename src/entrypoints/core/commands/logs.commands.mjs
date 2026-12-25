@@ -1,5 +1,5 @@
 import { exportBody, readRequest } from '../../../contexts/observation/infrastructure/logs/storage/request-store.mjs';
-import { readSession } from '../../../contexts/sessions/application/session.mjs';
+import { readSession } from '../../../contexts/sessions/application/session-store.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 /** What a session wrote: its log and its requests. */

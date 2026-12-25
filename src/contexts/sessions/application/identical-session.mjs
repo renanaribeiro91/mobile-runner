@@ -1,8 +1,8 @@
 import { chooseTarget, listTargets } from '../../devices/infrastructure/inventory/device-targets.mjs';
 import { findRepository, forSourceMode } from '../../projects/application/registration/catalog.mjs';
-import { readHead, readRef } from '../../source/infrastructure/git/git-sources.mjs';
+import { readHead, readRef } from '../../source/infrastructure/git/git-checkout-state.mjs';
 import { sameVersion, versionOf } from './project-links.mjs';
-import { listSessions } from './session.mjs';
+import { listSessions } from './session-store.mjs';
 import { RUNNING_STATES } from './identical-session.constants.mjs';
 
 const linksKey = links => JSON.stringify((links ?? []).map(link => [link.repositoryId, link.sourceMode, link.ref ?? '']).sort());

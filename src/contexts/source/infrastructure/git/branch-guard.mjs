@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { readHead } from './git-sources.mjs';
+import { readHead } from './git-checkout-state.mjs';
 import { gitFolders } from './project-watch.mjs';
 import { GIT_LOCK_STALE_MS, GIT_POLL_MS, GIT_SETTLE_MS } from './branch-guard.constants.mjs';
 import { HEAD_ELSEWHERE } from './branch-guard.constants.mjs';

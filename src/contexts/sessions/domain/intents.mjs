@@ -137,6 +137,9 @@ export const INTENTS = [
   { tool: 'project_variables', when: [/\b(variaveis|variables|segredos|secrets)\b/, /\b(faltam|falta|configuradas|preenchidas|status|quais|missing|estao)\b/], weight: 4 },
 ];
 
+/** Whether every word the intent needs is in the phrase, and none it refuses. @param {Intent} intent @param {string} said @param {string} text */
+const matches = (intent, said, text) => intent.when.every(part => typeof part === 'function' ? part(said, text) : part.test(said)) && !intent.not?.test(said);
+
 /**
  * The tool a phrase asks for: the most specific intent whose words are all there. Equal intents of different tools are an ambiguity, none is a phrase the tools do not know.
  * @param {string} text @param {{ projectWords?: Set<string> }} [vocabulary]
@@ -145,8 +148,7 @@ export const INTENTS = [
 export function route(text, { projectWords = new Set() } = {}) {
   const spoken = words(text);
   const said = spoken + (spoken.split(' ').some(word => projectWords.has(word)) ? PROJECT_TAG : '');
-  const hit = (/** @type {Intent} */ intent) => intent.when.every(part => typeof part === 'function' ? part(said, text) : part.test(said)) && !intent.not?.test(said);
-  const scored = INTENTS.filter(hit).map(intent => ({ tool: intent.tool, score: intent.tool === 'session_run' && said.endsWith(PROJECT_TAG) ? 9 : intent.weight }));
+  const scored = INTENTS.filter(intent => matches(intent, said, text)).map(intent => ({ tool: intent.tool, score: intent.tool === 'session_run' && said.endsWith(PROJECT_TAG) ? 9 : intent.weight }));
   const top = Math.max(0, ...scored.map(entry => entry.score));
   const tools = [...new Set(scored.filter(entry => entry.score === top).map(entry => entry.tool))];
   return tools.length === 1 ? { tool: tools[0] } : tools.length ? { many: tools } : { none: true };
@@ -158,7 +160,7 @@ export function hear(tool, text) {
   const slots = slotsOf(text);
   const entries = INTENTS.filter(intent => intent.tool === tool);
   // The intent the phrase matches says what it gives; one that does not match lends nothing (a plain "mostra os erros" is no timing search).
-  const intent = entries.filter(candidate => candidate.when.every(part => typeof part === 'function' ? part(said, text) : part.test(said)) && !candidate.not?.test(said)).sort((a, b) => b.weight - a.weight)[0] ?? entries.find(candidate => candidate.hears);
+  const intent = entries.filter(candidate => matches(candidate, said, text)).sort((a, b) => b.weight - a.weight)[0] ?? entries.find(candidate => candidate.hears);
   return { slots, fields: intent?.hears?.(said, text, slots) ?? {} };
 }
 

@@ -6,7 +6,9 @@ import { once } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture, holdFolder } from '../../../support/helpers.mjs';
-import { listSessions, readSession, reconcileOrphanSessions, stopSession } from '../../../../src/contexts/sessions/application/session.mjs';
+import { listSessions, readSession } from '../../../../src/contexts/sessions/application/session-store.mjs';
+import { reconcileOrphanSessions } from '../../../../src/contexts/sessions/application/session-recovery.mjs';
+import { stopSession } from '../../../../src/contexts/sessions/application/session-stop.mjs';
 import { processIdentity } from '../../../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../../../src/shared/process/termination/kill-tree.mjs';
 

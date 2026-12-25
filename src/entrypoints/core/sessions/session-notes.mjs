@@ -1,6 +1,6 @@
 import { sessionLogStore } from '../../../contexts/observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { startLine } from '../../../contexts/projects/domain/version-label.mjs';
-import { readSession } from '../../../contexts/sessions/application/session.mjs';
+import { readSession } from '../../../contexts/sessions/application/session-store.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 /** The lines the Runner and the agent write in a session's log. */

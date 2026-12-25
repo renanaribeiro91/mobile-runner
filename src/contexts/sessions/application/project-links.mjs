@@ -6,8 +6,10 @@ import { PROJECT_CONTRACT_FILE } from '../../projects/application/contract/proje
 import { readContractText } from '../../projects/application/contract/revision-files.mjs';
 import { configuredCells } from '../../projects/domain/project-run.mjs';
 import { readProjectFile } from '../../projects/infrastructure/project-file.mjs';
-import { listGitRefs, readHead, readRef } from '../../source/infrastructure/git/git-sources.mjs';
-import { listSessions, withLinkUsers } from './session.mjs';
+import { listGitRefs } from '../../source/infrastructure/git/git-refs.mjs';
+import { readHead, readRef } from '../../source/infrastructure/git/git-checkout-state.mjs';
+import { listSessions } from './session-store.mjs';
+import { withLinkUsers } from './session-links.mjs';
 import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
 
 /** The live session of a project that serves an address in the given version (any version when none is given); never a stopped one. */

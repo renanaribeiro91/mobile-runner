@@ -1,6 +1,6 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
-import { stateLinks } from './linked-projects.mjs';
+import { stateLinks } from './link-providers.mjs';
 import { ENDING, ANSWERING } from './web-launch.constants.mjs';
 
 /** Starts the app's server for the browser, on the linked projects that are still up. */

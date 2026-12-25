@@ -1,4 +1,4 @@
-import { listSessions } from '../../../contexts/sessions/application/session.mjs';
+import { listSessions } from '../../../contexts/sessions/application/session-store.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';

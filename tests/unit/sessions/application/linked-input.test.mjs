@@ -6,7 +6,8 @@ import path from 'node:path';
 import { fixture } from '../../../support/helpers.mjs';
 import { addRepository } from '../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { linkableProjects, resolveLinks, runningProvider } from '../../../../src/contexts/sessions/application/project-links.mjs';
-import { createSession, listSessions, checkedAlsoStop, withLinkUsers } from '../../../../src/contexts/sessions/application/session.mjs';
+import { createSession, listSessions } from '../../../../src/contexts/sessions/application/session-store.mjs';
+import { checkedAlsoStop, withLinkUsers } from '../../../../src/contexts/sessions/application/session-links.mjs';
 import { resolveBinary } from '../../../../src/shared/process/execution/resolve-binary.mjs';
 
 const web = { dev: { web: { scripts: ['start'] } } };

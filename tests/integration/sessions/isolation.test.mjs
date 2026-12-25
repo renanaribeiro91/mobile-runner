@@ -4,7 +4,8 @@ import { mkdir, writeFile, symlink, link } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../support/helpers.mjs';
 import { ownedPath } from '../../../src/shared/files/owned-paths.mjs';
-import { createSession, transition, readSession, cleanupSession, stopSession } from '../../../src/contexts/sessions/application/session.mjs';
+import { createSession, transition, readSession } from '../../../src/contexts/sessions/application/session-store.mjs';
+import { cleanupSession, stopSession } from '../../../src/contexts/sessions/application/session-stop.mjs';
 
 test('owned outputs reject traversal, symlink roots/parents and hardlinks', async t => {
   const base = await fixture(t); await mkdir(path.join(base, 'outside')); await symlink(path.join(base, 'outside'), path.join(base, 'escape'));

@@ -1,7 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { createShares } from '../../../contexts/device-route/application/share.mjs';
 import { createLogStore } from '../../../contexts/observation/infrastructure/logs/storage/log-store.mjs';
-import { listSessions, readSession, reconcileOrphanSessions, stopSession } from '../../../contexts/sessions/application/session.mjs';
+import { listSessions, readSession } from '../../../contexts/sessions/application/session-store.mjs';
+import { reconcileOrphanSessions } from '../../../contexts/sessions/application/session-recovery.mjs';
+import { stopSession } from '../../../contexts/sessions/application/session-stop.mjs';
 import { createSessionCoordinator } from '../../../contexts/sessions/application/start-session.mjs';
 import { getSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';

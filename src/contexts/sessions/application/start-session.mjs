@@ -24,7 +24,8 @@ import { resolveConfiguration } from '../../projects/application/configuration/c
 import { loadConfigurationContract } from '../../projects/infrastructure/config-contracts.mjs';
 import { dependencyKey } from '../../source/infrastructure/dependencies/dependency-key.mjs';
 import { ensureDependencies } from '../../source/infrastructure/dependencies/deps-cache.mjs';
-import { inspectGitSource, stageGitSource } from '../../source/infrastructure/git/git-sources.mjs';
+import { inspectGitSource } from '../../source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../source/infrastructure/git/git-stage.mjs';
 import { readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/dependencies/registry.mjs';
 import { installNodeRuntime } from '../../toolchain/infrastructure/node/node-install.mjs';
 import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mjs';
@@ -46,6 +47,7 @@ import { createDeviceRoutes } from './run/routing/device-routes.mjs';
 import { createTeardown } from './run/lifecycle/teardown.mjs';
 import { createSourceSync } from './run/source/source-sync.mjs';
 import { createDevServer } from './run/web/dev-server.mjs';
+import { createHostServer } from './run/web/host-server.mjs';
 import { createLinkedProjects } from './run/web/linked-projects.mjs';
 import { createBranchObserver } from './run/app/branch-observer.mjs';
 import { createLiveReloadRoute } from './run/routing/live-reload-route.mjs';
@@ -105,7 +107,8 @@ export function createSessionCoordinator({
   const { routeExpired, hostFor, deviceRoute, openRoutes, moveBridges, closeRoutes } = createDeviceRoutes({ deviceHost, inspectorAgentSource, openIosReverse, persistExtra, phase, reverse, routed, runnerNote, shareProxy });
   const { closeControl, release, finalizeStop, failRunning } = createTeardown({ closeRoutes, releaseDevices, removeInstalledApp, root, setState });
   const { startSourceSync } = createSourceSync();
-  const { restartDevServer, failOnExit, launchDevServer, hostProfile, startHostServer } = createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root, runProfileResolver, startSourceSync });
+  const { restartDevServer, failOnExit, launchDevServer } = createDevServer({ adapter, failRunning, persist, phase, portConflict, reservePort, root });
+  const { hostProfile, startHostServer } = createHostServer({ launchDevServer, runProfileResolver, startSourceSync });
   const { linkProviders, relink } = createLinkedProjects({ failRunning, launchLinked, persist, persistExtra, phase, restartDevServer, root, sessions });
   const { startBranchObserver } = createBranchObserver({ buildCache, deviceRoute, hostFor, moveBridges, openRoutes, routed, runnerNote });
   const { startNativeLiveReload } = createLiveReloadRoute({ buildCache, deviceRoute, hostFor, hostProfile, moveBridges, openRoutes, routeExpired, shareProxy, startHostServer, watchDeviceReach });
@@ -125,6 +128,9 @@ export function createSessionCoordinator({
     const entry = createEntry({ id, folder: await createSessionFolder(root, id), intent, install, planDigest, commitSha: proof.commitSha, onPhase });
     sessions.set(id, entry);
     const cancel = followCancel(entry, signal);
+    // A stop asked before the start has its run waits for it: ending a session still being written down is an invalid transition.
+    let opened;
+    entry.opening = new Promise(resolve => { opened = resolve; });
     try {
       await persist(entry);
       await setState(entry, 'STARTING');
@@ -133,8 +139,10 @@ export function createSessionCoordinator({
       entry.startPromise = run(entry, intent, proof).finally(async () => {
         if (['STOPPED', 'FAILED'].includes(entry.state.state)) await closeControl(entry);
       });
+      opened();
       return await entry.startPromise;
     } catch (error) {
+      opened();
       if (!entry.startPromise) {
         // The original error is what the user must see: cleanup failures and an invalid READY->FAILED must not replace it.
         try {
@@ -155,6 +163,7 @@ export function createSessionCoordinator({
     if (!restarting && !entry.stopRequested && !entry.install && !['STOPPING', 'STOPPED', 'FAILED'].includes(entry.state.state)) await phase(entry, 'SESSION_STOPPED_BY_USER', 'Sessão parada por você.').catch(() => {});
     entry.stopRequested = true;
     entry.controller.abort();
+    await entry.opening;
     if (entry.startPromise) await entry.startPromise.catch(() => {});
     if (entry.switching) await entry.switching.promise.catch(() => {});
     if (entry.exitCleanup) {

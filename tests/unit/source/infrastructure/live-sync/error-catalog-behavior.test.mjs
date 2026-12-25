@@ -9,7 +9,7 @@ import { errorMessages } from '../../../../../src/shared/domain/errors/error-mes
 import { endpointFor } from '../../../../../src/shared/domain/network/network-endpoint.mjs';
 import { shareTargetPort } from '../../../../../src/contexts/device-route/domain/share.mjs';
 import { transition } from '../../../../../src/contexts/sessions/domain/run-session.mjs';
-import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-stage.mjs';
 import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
 import { createLogStore } from '../../../../../src/contexts/observation/infrastructure/logs/storage/log-store.mjs';
 import { startLiveSync } from '../../../../../src/contexts/source/infrastructure/live-sync/live-sync.mjs';
@@ -18,7 +18,7 @@ import { reserveLoopbackPort } from '../../../../../src/shared/process/ports/por
 import { pointAppAtDevServer } from '../../../../../src/contexts/source/infrastructure/live-sync/live-reload.mjs';
 import { androidProfile } from '../../../../../src/contexts/devices/infrastructure/android/app/android-app.mjs';
 import { parseProjectContract } from '../../../../../src/contexts/projects/application/contract/project-contract.mjs';
-import { readSession } from '../../../../../src/contexts/sessions/application/session.mjs';
+import { readSession } from '../../../../../src/contexts/sessions/application/session-store.mjs';
 import { readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 
 // Cada linha exerce o código real que lança o erro e confere que o usuário recebe a frase própria do código.

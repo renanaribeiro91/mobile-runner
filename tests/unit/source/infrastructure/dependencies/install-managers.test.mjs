@@ -10,7 +10,7 @@ import { installCommand } from '../../../../../src/contexts/toolchain/domain/ins
 import { angularCliPath } from '../../../../../src/contexts/toolchain/infrastructure/web/angular-cli.mjs';
 import { nativeEnv } from '../../../../../src/contexts/build/infrastructure/native/compile/native-env.mjs';
 import { installFor } from '../../../../../src/contexts/sessions/application/plan/revision-facts.mjs';
-import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-stage.mjs';
 import { inspectProjects } from '../../../../../src/contexts/projects/application/registration/inspect-projects.mjs';
 import { installSpec, packageLayoutProblem } from '../../../../../src/contexts/projects/domain/package-layout.mjs';
 import { parseProjectContract, projectInstallCommand } from '../../../../../src/contexts/projects/application/contract/project-contract.mjs';

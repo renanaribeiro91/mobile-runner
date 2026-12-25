@@ -6,7 +6,7 @@ import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { lstat, readdir, readlink, removeTree, rename, stat } from '../../../shared/files/raw-fs.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../shared/files/toolchain-locks.mjs';
-import { listSessions } from '../../sessions/application/session.mjs';
+import { listSessions } from '../../sessions/application/session-store.mjs';
 import { shareIdenticalFiles } from '../../source/infrastructure/files/share-identical-files.mjs';
 
 /** Dependency cache keys a live session links into (workspace node_modules symlinks into dataDir/deps). */
@@ -54,31 +54,31 @@ async function unusedCaches(root, depsRoot, { includeDependencies, cutoff }) {
  * Complete caches go only under the same `deps/.lock` an install or a reuse holds while it links, so a cache is
  * never removed from under a session that is taking it. A busy lock skips the whole pass; sessions are read
  * after the lock is held, so one that linked a moment ago is seen. The lock is held only to pick and rename a victim
- * to `<key>.tmp-*`; the slow delete runs after it is released, so a starting session never waits on disk removal.
+ * to `<key>.tmp-*`; measuring and deleting, both slow, run after it is released, so a starting session never finds it busy because of them.
  */
 export async function pruneDependencies(root, result, { includeDependencies, cutoff, dryRun }) {
   const depsRoot = await ownedPath(root, 'deps', { existing: true }).catch(() => null);
   if (!depsRoot) return;
   let handle;
   const doomed = [];
+  const count = async targets => {
+    // Each cache is measured at once: one by one, a dozen of them took most of a minute.
+    for (const bytes of await Promise.all(targets.map(target => sizeOf(target)))) { result.bytesFreed += bytes; result.dependencyBytes += bytes; result.dependencyCachesPruned++; }
+  };
   if (!dryRun) {
     try { handle = await takeToolchainLock(await ownedPath(root, 'deps/.lock')); }
     catch (error) { if (error.code === 'RUNNER_BUSY') return; throw error; }
   }
   try {
     const chosen = await unusedCaches(root, depsRoot, { includeDependencies, cutoff });
-    // Each cache is measured at once: one by one, a dozen of them took most of a minute.
-    const sizes = await Promise.all(chosen.map(({ target }) => sizeOf(target)));
-    for (const [index, { interrupted, key, target }] of chosen.entries()) {
-      const bytes = sizes[index];
-      result.bytesFreed += bytes; result.dependencyBytes += bytes;
-      result.dependencyCachesPruned++;
-      if (dryRun) continue;
+    if (dryRun) return await count(chosen.map(({ target }) => target));
+    for (const { interrupted, key, target } of chosen) {
       const removed = interrupted ? target : await ownedPath(depsRoot, `${key}.tmp-${randomUUID()}`);
       if (!interrupted) await rename(target, removed);
       doomed.push(removed);
     }
   } finally { if (handle) await releaseToolchainLock(handle, await ownedPath(root, 'deps/.lock')); }
+  await count(doomed);
   for (const target of doomed) await removeTree(target);
 }
 

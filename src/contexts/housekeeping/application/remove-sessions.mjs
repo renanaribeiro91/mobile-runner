@@ -4,7 +4,8 @@ import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
 import { releaseLogStore } from '../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
-import { listSessions, verifySession } from '../../sessions/application/session.mjs';
+import { listSessions } from '../../sessions/application/session-store.mjs';
+import { verifySession } from '../../sessions/application/session-recovery.mjs';
 
 /**
  * Deletes ended sessions the person chose, folder and logs. A session the Runner could not confirm stopped is read again first; one that still may

@@ -18,12 +18,14 @@ import { chooseDeviceHost } from '../../../src/contexts/device-route/infrastruct
 import { IOS_REVERSE } from '../../../src/contexts/device-route/infrastructure/host/device-host.constants.mjs';
 import { isPackagedPhone } from '../../../src/contexts/installs/infrastructure/packaged-phones.mjs';
 import { RunnerError } from '../../../src/shared/domain/errors/errors.mjs';
-import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../../src/contexts/sessions/application/session.mjs';
+import { createSession, listSessions, readSession } from '../../../src/contexts/sessions/application/session-store.mjs';
+import { stopSession, cleanupSession } from '../../../src/contexts/sessions/application/session-stop.mjs';
+import { withLinkUsers, checkedAlsoStop } from '../../../src/contexts/sessions/application/session-links.mjs';
 import { resolveBinary } from '../../../src/shared/process/execution/resolve-binary.mjs';
 import { dependencyKey } from '../../../src/contexts/source/infrastructure/dependencies/dependency-key.mjs';
 import { addRepository } from '../../../src/contexts/projects/application/registration/register-project.mjs';
 import { loadRepositoryManifest } from '../../../src/contexts/projects/infrastructure/config-contracts.mjs';
-import { stageGitSource } from '../../../src/contexts/source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../../src/contexts/source/infrastructure/git/git-stage.mjs';
 import { setSettings } from '../../../src/contexts/settings/infrastructure/settings.mjs';
 import { acquireRunnerLock } from '../../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../../src/shared/process/termination/kill-tree.mjs';
@@ -2425,4 +2427,13 @@ test('sessão que falha na partida mantém o app que a pessoa não deixou apagar
   const { removed, logs } = await failedAfterInstall(t, 'failed-kept', { launched: { pid: 1, kept: 'store' } });
   assert.deepEqual(removed, []);
   assert.equal(logs.some(event => event.code === 'APP_REMOVED'), false);
+});
+
+test('parar no instante em que a sessão aparece termina parada, sem erro', async t => {
+  const { coordinator, planDigest } = await setup(t);
+  const starting = coordinator.start(intent, { planDigest, id: '11111111-1111-4111-8111-111111111111' });
+  starting.catch(() => {});
+  while (!coordinator.states().length) await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await coordinator.stop('11111111-1111-4111-8111-111111111111')).state, 'STOPPED');
+  await assert.rejects(starting, { name: 'AbortError' });
 });

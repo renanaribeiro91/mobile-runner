@@ -28,6 +28,27 @@ async function reuseInstalled(key, root) {
   } catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
+/** Lock file -> who holds it in this process now. */
+const holders = new Map();
+
+/** `deps/.lock` stays taken while anyone in this process installs or links, so cleaning (here or in another Runner) waits for the last one. */
+async function whileLocked(file, work) {
+  let holder = holders.get(file);
+  if (!holder?.users) {
+    const before = holder?.released;
+    holder = { users: 0, taken: Promise.resolve(before).then(() => takeToolchainLock(file)) };
+    holders.set(file, holder);
+  }
+  holder.users++;
+  let handle;
+  try {
+    handle = await holder.taken;
+    return await work();
+  } finally {
+    if (!--holder.users && handle) await (holder.released = releaseToolchainLock(handle, file));
+  }
+}
+
 /** The project's dependencies in the session: installed once for each set of versions and reused by every session that asks for the same. */
 export async function ensureDependencies(workspace, node, registry, { mode, token, scopes = {}, corporateCaFile, root = dataDir, chainError = null, allowRegistryTlsRelaxation = true, signal, install = {}, localPackages } = {}) {
   signal?.throwIfAborted();
@@ -35,17 +56,21 @@ export async function ensureDependencies(workspace, node, registry, { mode, toke
   const currentKey = () => dependencyKey(workspace, node.version, registry, install, undefined, localPackages);
   const { key, lockfileAbsent, npmConfig: flags } = await currentKey();
   await mkdir(await ownedPath(root, 'deps'), { recursive: true, mode: 0o700 });
-  return queueInstall(signal, async () => {
+  const lock = await ownedPath(root, 'deps/.lock');
+  async function place() {
     signal?.throwIfAborted();
-    const lock = await ownedPath(root, 'deps/.lock');
-    const handle = await takeToolchainLock(lock);
-    try {
+    requireCondition((await currentKey()).key === key, 'PREFLIGHT_STALE');
+    await placeModules({ key, root, mode, workspace, installRoot: request.installRoot, relativeRoot: request.relativeRoot, install });
+    return { key, nodeModulesPath: path.join(request.installRoot, 'node_modules'), lockfileAbsent };
+  }
+  // What is already installed is only linked: it does not wait behind another session's install.
+  const reused = await dependenciesCached(key, root) && await whileLocked(lock, async () => await reuseInstalled(key, root) ? place() : null);
+  return reused || queueInstall(signal, () => {
+    signal?.throwIfAborted();
+    return whileLocked(lock, async () => {
       if (!await reuseInstalled(key, root)) await installDependencies({ key, flags, node, registry, request: { ...request, workspace, lockfileAbsent },
         options: { root, install, localPackages, signal, token, scopes, corporateCaFile, chainError, allowRegistryTlsRelaxation } });
-      signal?.throwIfAborted();
-      requireCondition((await currentKey()).key === key, 'PREFLIGHT_STALE');
-      await placeModules({ key, root, mode, workspace, installRoot: request.installRoot, relativeRoot: request.relativeRoot, install });
-      return { key, nodeModulesPath: path.join(request.installRoot, 'node_modules'), lockfileAbsent };
-    } finally { await releaseToolchainLock(handle, lock); }
+      return place();
+    });
   });
 }

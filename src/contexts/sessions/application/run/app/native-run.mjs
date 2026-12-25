@@ -1,18 +1,15 @@
-import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { once } from '../../../../../shared/domain/values/once.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
 import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
 import { monitorApp } from '../../../../devices/infrastructure/app/app-monitor.mjs';
-import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
-import { assertInstallable } from '../../../../installs/domain/install-compat.mjs';
-import { isPackagedPhone } from '../../../../installs/infrastructure/packaged-phones.mjs';
 import { createAppConsole } from './app-console.mjs';
 import { createAppOnDevice } from './app-on-device.mjs';
 import { serverBeforeDevice } from '../web/dev-server.mjs';
 import { remoteRequests } from '../routing/device-routes.mjs';
 import { createNativeAppBuild } from './native-app-build.mjs';
 import { createNativeRecovery } from './native-recovery.mjs';
+import { createNativeDevice } from './native-device.mjs';
 
 /** Android and iPhone: build, install, open and follow the app. */
 export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, checkScreen, closeControl, closeRoutes, deviceBack, devices, emulatorDns, endPhase, failOnExit, firstScreenMs, hostFor, hostProfile, present, whileConnected, installOptions, nativeBuilder, networkPollMs, networkRecheckMs, noteInstall, notePage, observeApp, packageReader, persist, persistExtra, phase, prepareControl, recordObserved, reportAppStatus, restartDevServer, root, routeKnown, runnerNote, setState, startBranchObserver, startHostServer, startNativeLiveReload, stop, takeDevice, watchLateFirstScreen }) {
@@ -21,39 +18,11 @@ export function createNativeRun({ appMonitorMs, artifactCollector, buildCache, c
   const { followConsole } = createAppConsole({ devices, notePage, observeApp, phase, recordObserved, routeKnown });
   const { enableRecovery } = createNativeRecovery({ closeControl, closeRoutes, deviceBack, devices, emulatorDns, hostFor, networkPollMs, networkRecheckMs, phase, restartDevServer, root });
 
+  const { takeLiveDevice, targetFor } = createNativeDevice({ devices, packageReader, phase, prepareControl, root, runnerNote, takeDevice });
+
   const sessionOf = entry => ({ ...entry.state, stop: () => stop(entry.id) });
   const requireDevServer = entry => requireCondition(!entry.devServerExited, 'MFE_PROCESS_EXITED');
   const settle = (entry, extra) => { requireDevServer(entry); return entry.state.state === 'RUNNING' ? persistExtra(entry, extra) : setState(entry, 'RUNNING', extra); };
-
-  /** The device of a session that runs from the dev server, and whether its app must go packaged. */
-  async function takeLiveDevice(entry, intent, signal) {
-    // Live Reload compiles the dev server's address into the app, so the device must be known before the build.
-    const liveTarget = !entry.install ? await takeDevice(entry, intent, signal) : null;
-    if (!liveTarget) return { liveTarget, packaged: false };
-    prepareControl(entry.id, intent.platform, liveTarget.id);
-    // A phone where the app needs a secure address (an earlier session said so) runs it packaged: its own origin is secure, and the Runner only observes it.
-    const packaged = isPhysicalIos(liveTarget.id) && await isPackagedPhone(root, intent.repositoryId, liveTarget.id).catch(() => false);
-    if (packaged) await runnerNote(entry, 'info', 'APP_NEEDS_SECURE_ORIGIN', errorMessages.APP_NEEDS_SECURE_ORIGIN);
-    return { liveTarget, packaged };
-  }
-
-  /** The device to install on, ready; undefined when the build is all there is to deliver. */
-  async function targetFor({ entry, intent, signal, liveTarget }, receipt) {
-    const installable = ['apk', 'app'].includes(receipt.kind) && receipt.appId;
-    const targets = installable ? await devices.listTargets(intent.platform).catch(() => []) : [];
-    if (entry.install) {
-      requireCondition(installable, 'INSTALL_FILE_UNSUPPORTED');
-      requireCondition(targets.length, 'INSTALL_NO_DEVICE');
-    }
-    if (!installable || !targets.length) return undefined;
-    await phase(entry, 'PHASE_DEVICE', isPhysicalIos(intent.device) ? 'Conectando ao iPhone.'
-      : intent.platform === 'ios' ? 'Preparando o simulador (liga o aparelho virtual se estiver desligado).'
-        : 'Preparando o aparelho Android (liga o emulador se estiver desligado).');
-    const target = liveTarget ?? await takeDevice(entry, intent, signal);
-    if (entry.install) assertInstallable(await packageReader(receipt.file), await devices.deviceFacts(intent.platform, target.id));
-    else prepareControl(entry.id, intent.platform, target.id);
-    return target;
-  }
 
   /** What the session offers and watches while its app is open. */
   async function followApp(job, live, target, receipt, onLocked) {

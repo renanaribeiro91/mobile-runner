@@ -96,7 +96,7 @@ test('uma trava velha, de um Git que morreu, não segura o Live Reload, e parar 
 });
 
 test('dirtyPaths lista o que a pasta tem além do commit, sem os ignorados', async t => {
-  const { dirtyPaths } = await import('../../../../../src/contexts/source/infrastructure/git/git-sources.mjs');
+  const { dirtyPaths } = await import('../../../../../src/contexts/source/infrastructure/git/git-checkout-state.mjs');
   const root = await fixture(t), source = path.join(root, 'source');
   await mkdir(source, { recursive: true });
   const git = await resolveBinary('git');

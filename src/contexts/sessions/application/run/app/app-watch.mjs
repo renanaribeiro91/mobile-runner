@@ -5,6 +5,7 @@ import { LIVE_RELOAD_CODES } from '../../../../source/domain/live-reload.constan
 import { sessionLogStore } from '../../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { APP_STATUS_NOTICES } from '../../../domain/app-status.constants.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
+import { createAdbReverse } from '../routing/adb-reverse.mjs';
 
 // A WebView paints a blank frame first: wait for a frame that is not blank and holds steady between two captures.
 // shortcut: size heuristic (`isBlankPng`), not pixel analysis; upgrade if a splash is larger than 1/100 byte per pixel and the app takes long behind it.
@@ -23,6 +24,8 @@ export async function captureRendered(take, signal, { intervalMs = 3000, limitMs
 
 /** What happens to the app while the session runs: closed, page gone, late first screen, device back. */
 export function createAppWatch({ devices, firstScreenLimitMs, firstScreenWatchMs, onDeviceBack, pageStoppedMs, persistExtra, phase, renderCheck, reverseKeepMs = 5000 }) {
+  const { reverse, reapply } = createAdbReverse({ devices, reverseKeepMs });
+
   async function reportAppStatus(entry, status) {
     const [severity, code] = APP_STATUS_NOTICES[status];
     const back = status === 'OPEN' && entry.state.appStatus === 'DEVICE_LOST';
@@ -31,29 +34,8 @@ export function createAppWatch({ devices, firstScreenLimitMs, firstScreenWatchMs
     if (back) await deviceBack(entry);
   }
 
-  /** A route over `adb reverse` dies with the connection (cable, emulator restart, wireless debugging): each one the session holds is applied again, which is the only way the app reaches this Mac after a reconnect. */
-  async function reverse(entry, deviceId, port) {
-    const undo = await devices.reversePort(deviceId, port);
-    (entry.reversed ??= new Map()).set(port, deviceId);
-    entry.reverseKeeper ??= setInterval(() => void keepReversed(entry).catch(() => {}), reverseKeepMs).unref();
-    return async () => {
-      entry.reversed?.delete(port);
-      if (!entry.reversed?.size) { clearInterval(entry.reverseKeeper); entry.reverseKeeper = null; }
-      await undo();
-    };
-  }
-
-  /** A connection that blinked for less than the app's monitor sees drops the routes and tells nobody: the ones missing are put back. */
-  async function keepReversed(entry) {
-    for (const deviceId of new Set(entry.reversed.values())) {
-      const open = await devices.reversedPorts?.(deviceId);
-      if (!open) continue;
-      for (const [port, id] of entry.reversed) if (id === deviceId && !open.includes(port)) await devices.reversePort(deviceId, port);
-    }
-  }
-
   async function deviceBack(entry) {
-    for (const [port, deviceId] of entry.reversed ?? []) await devices.reversePort(deviceId, port).catch(() => {});
+    await reapply(entry);
     await Promise.resolve(onDeviceBack(entry.id)).catch(() => {});
   }
 

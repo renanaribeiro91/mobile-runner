@@ -36,7 +36,8 @@ export const projectsCommands = core => ({
   'git.branches': async payload => {
     const { checkoutPath } = await findRepository(dataDir, payload.repositoryId);
     await core.projects.watchProject(payload.repositoryId);
-    const { findCommit, listGitRefs, resolveBranchSource } = await import('../../../contexts/source/infrastructure/git/git-sources.mjs');
+    const { findCommit, listGitRefs } = await import('../../../contexts/source/infrastructure/git/git-refs.mjs');
+    const { resolveBranchSource } = await import('../../../contexts/source/infrastructure/git/git-sources.mjs');
     // The version a Branch session would run, resolved as the plan does (the remote is asked first), so the screen shows that commit and not a stale local reference.
     if (payload.resolve) {
       const { lastCommit, unpushed, offline } = await resolveBranchSource(payload.repositoryId, checkoutPath, payload.resolve, { fetch: true });

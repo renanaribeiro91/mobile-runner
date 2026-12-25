@@ -1,5 +1,6 @@
 import { publicSession } from '../../../contexts/sessions/application/public-session.mjs';
-import { checkedAlsoStop, stopSession } from '../../../contexts/sessions/application/session.mjs';
+import { checkedAlsoStop } from '../../../contexts/sessions/application/session-links.mjs';
+import { stopSession } from '../../../contexts/sessions/application/session-stop.mjs';
 import { STOPPED_BY_YOU } from '../../../contexts/sessions/domain/stop-reason.constants.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 

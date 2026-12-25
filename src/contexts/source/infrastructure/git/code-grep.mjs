@@ -4,7 +4,8 @@ import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { gitEnv, isSecretPath } from './git-sources.mjs';
+import { gitEnv } from './git-command.mjs';
+import { isSecretPath } from './git-sources.mjs';
 import { MAX_OUTPUT, MAX_LINE, TIMEOUT_MS, EXCLUDED } from './code-grep.constants.mjs';
 
 /**
