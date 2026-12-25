@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { freePort } from '../../../../../../src/shared/network/free-port.mjs';
 import { fixture } from '../../../../../support/helpers.mjs';
 import { createWdaManager } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-manager.mjs';
 import { SCREEN_SETTINGS } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-manager.constants.mjs';
@@ -14,6 +15,9 @@ import { createControlRegistry } from '../../../../../../src/contexts/devices/ap
 afterEach(() => releaseParkedAgents());
 
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/** Where the fake phone really listens: the 8100 of this computer may be in use, by another test or by the Runner itself. */
+const agentPort = await freePort();
+const reached = port => port === 8100 ? agentPort : port;
 const read = file => readFile(file, 'utf8').catch(() => '');
 const until = async (check, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await check()) return true; await new Promise(resolve => setTimeout(resolve, 25)); } return false; };
 
@@ -27,7 +31,7 @@ async function toolchain(t, { build = '17F42', failBuild = '', buildSeconds = 0,
   const log = path.join(root, 'xcodebuild.log'), listener = path.join(root, 'listener.txt'), pidFile = path.join(root, 'wda.pid');
   await writeFile(path.join(root, 'server.mjs'), `import http from 'node:http'; import { writeFileSync } from 'node:fs';
 const [port, host] = process.argv.slice(2); writeFileSync(${JSON.stringify(listener)}, host + ':' + port);
-http.createServer((request, response) => { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ value: { ready: ${ready}, build: { version: '17.2.1' } } })); }).listen(Number(port), host);`);
+http.createServer((request, response) => { response.setHeader('content-type', 'application/json'); response.end(JSON.stringify({ value: { ready: ${ready}, build: { version: '17.2.1' } } })); }).listen(port === '8100' ? ${agentPort} : Number(port), host);`);
   const script = `#!/bin/sh
 echo "$@" >> ${JSON.stringify(log)}
 if [ "$1" = "-version" ]; then ${versionFails ? 'echo "xcode-select: error: tool xcodebuild requires Xcode" >&2; exit 1' : `echo "Xcode 26.5"; echo "Build version ${build}"; exit 0`}; fi
@@ -150,7 +154,7 @@ test('parar fecha a sessão do WDA e o app do agente antes de derrubar o xcodebu
 test('parar um iPhone de verdade pede ao aparelho que feche o app do agente, com o pacote assinado do Runner', async t => {
   const tc = await toolchain(t);
   const asked = [];
-  const manager = tc.make({ device: { hardwareUdid: 'HW', arch: 'arm64', team: 'TEAM1', bundleId: 'dev.mobilerunner.wda.team1', forward: async port => ({ port, close: async () => {} }) }, terminateOnDevice: async bundleId => { asked.push(bundleId); } });
+  const manager = tc.make({ device: { hardwareUdid: 'HW', arch: 'arm64', team: 'TEAM1', bundleId: 'dev.mobilerunner.wda.team1', forward: async port => ({ port: reached(port), close: async () => {} }) }, terminateOnDevice: async bundleId => { asked.push(bundleId); } });
   await manager.ready();
   await manager.stop({ keep: false });
   assert.deepEqual(asked, ['dev.mobilerunner.wda.team1.xctrunner']);
@@ -396,7 +400,7 @@ test('a linha do erro sai sem o caminho da máquina', () => {
 });
 
 const phone = (closed = []) => ({ hardwareUdid: '00008101-001650DC0E00801E', arch: 'arm64e', team: 'TEAM123456', bundleId: 'dev.mobilerunner.wda.team123456',
-  forward: async port => ({ port, close: async () => { closed.push(port); } }) });
+  forward: async port => ({ port: reached(port), close: async () => { closed.push(port); } }) });
 
 test('iPhone de verdade: compila assinado com o time e o id próprio, em cache por Xcode, time, arquitetura e aparelho, e abre na 8100 sem restringir o IP', async t => {
   const tc = await toolchain(t);
@@ -409,7 +413,7 @@ test('iPhone de verdade: compila assinado com o time e o id próprio, em cache p
   const launch = (await read(tc.log)).split('\n').find(line => line.startsWith('test-without-building'));
   assert.match(launch, /-destination id=00008101-001650DC0E00801E$/);
   assert.equal(await read(tc.listener), ':8100', 'o aparelho escuta na 8100 e o Runner chega nela pelo encaminhamento, não pelo IP');
-  assert.equal(client.port, 8100);
+  assert.equal(client.port, agentPort);
   assert.equal((await client.status()).ready, true);
   const again = tc.make({ device: phone() }); t.after(() => again.stop());
   await manager.stop({ keep: false }); await again.ready();
@@ -456,7 +460,7 @@ test('o iPhone que tira a permissão do app no meio do uso: ele é fechado e rea
 
 test('a abertura que fica muda é encerrada em segundos e o app é instalado de novo na hora, sem repetir a mesma abertura', async t => {
   const tc = await toolchain(t, { silentFirst: true });
-  const manager = tc.make({ silentOpenMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
+  const manager = tc.make({ silentOpenMs: 3000, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
   assert.equal((await (await manager.ready()).status()).ready, true);
   assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device process launch')).length, 2);
   assert.equal((await sinceLines(tc.xcrunLog, 'devicectl device install')).length, 2);
@@ -541,7 +545,7 @@ test('quem só espelha tira da frente o app do agente, e nunca um app que a pess
 test('o iPhone que sumiu e voltou abre no pedido seguinte, sem repetir a falha guardada', async t => {
   const tc = await toolchain(t);
   let away = true;
-  const manager = tc.make({ retryAfterMs: 60000, device: { ...phone(), forward: async () => ({ port: away ? 1 : 8100, failure: () => away && existsSync(tc.pidFile) ? new Error('DEVICE_NOT_CONNECTED') : undefined, close: async () => {} }) } });
+  const manager = tc.make({ retryAfterMs: 60000, device: { ...phone(), forward: async () => ({ port: away ? 1 : agentPort, failure: () => away && existsSync(tc.pidFile) ? new Error('DEVICE_NOT_CONNECTED') : undefined, close: async () => {} }) } });
   await assert.rejects(manager.ready(), { code: 'IOS_DEVICE_USB_REQUIRED' });
   away = false;
   assert.ok(await manager.ready());
