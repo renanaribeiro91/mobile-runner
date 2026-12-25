@@ -1,24 +1,17 @@
 // @ts-check
-import { waitWhileLocked } from '../../connection/device-lock.mjs';
-import { AGENT_LOCK_WAIT_MS } from '../../connection/device-lock.constants.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { FINGER } from '../../../domain/screen/screen-geometry.constants.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/screen-geometry.mjs';
+import { centerOf } from '../../../domain/screen/screen-geometry.mjs';
 import { createFusedObserver } from '../../control/fused-observation.mjs';
-import { parseWdaSource, toPoints } from '../../../domain/screen/wda-tree.mjs';
+import { parseWdaSource } from '../../../domain/screen/wda-tree.mjs';
 import { problemState } from '../../../domain/identity/device-states.mjs';
 import { createBannerGuard } from './ios-banner.mjs';
 import { createIosTyping } from './ios-typing.mjs';
-import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, EDGE, EDGE_RISE, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
-import { GUARDED } from './ios-native.constants.mjs';
+import { alertNode } from './ios-alert.mjs';
+import { createIosGestures } from './ios-gestures.mjs';
+import { withUnlock } from './ios-unlock.mjs';
+import { ALERT_BUTTON, DRAG_HOLD_MS, DRAG_MOVE_MS, LONG_PRESS_S, NO_BUTTON, SWIPE_MS, TYPED_KEYS } from './ios-native.constants.mjs';
 
-/** The system alert is not in the app's tree: it is placed in the middle of the screen with its buttons stacked, and a button is pressed by its name (see `tap`). */
-function alertNode(/** @type {{ text: string, buttons: string[] }} */ alert, /** @type {{ w: number, h: number }} */ screen) {
-  const box = { x: Math.round(screen.w * 0.15), y: Math.round(screen.h * 0.35), w: Math.round(screen.w * 0.7), h: Math.round(screen.h * 0.3) };
-  const rows = Math.max(alert.buttons.length, 1), top = box.y + Math.round(box.h * 0.4), row = Math.round(box.h * 0.6 / rows);
-  const buttons = alert.buttons.map((name, at) => ({ role: 'button', name, rect: { x: box.x, y: top + at * row, w: box.w, h: row }, source: 'native', state: { system: true, dialog: true }, actions: ['tap'], cls: ALERT_BUTTON, children: [] }));
-  return { role: 'dialog', name: alert.text || 'Alerta do sistema', rect: box, source: 'native', state: {}, actions: [], cls: 'SystemAlert', children: buttons };
-}
 /** The refusal for a key the iPhone does not have (null when it has it): the Back button, for one. Raised without opening the automator. @param {string} key @param {boolean} physical */
 export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (key === 'volumeup' || key === 'volumedown')) || Object.hasOwn(TYPED_KEYS, key) ? null
   : new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_BUTTON[/** @type {keyof typeof NO_BUTTON} */ (key)] ?? 'O iOS só aperta início, enter e apagar.' });
@@ -32,8 +25,7 @@ export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (
  *   appId?: string, physical?: boolean, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
 export function createIosNative({ wda, web, capture, appId, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
-  /** @type {{ scale: number, w: number, h: number } | undefined} */
-  let screenInfo;
+  const { geometry, known, scaleOf, pointOf, pt, finger, glide } = createIosGestures();
 
   /** @type {any} */
   let aimed;
@@ -44,15 +36,10 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     return client;
   }
 
-  async function geometry(/** @type {any} */ client) {
-    screenInfo = await client.screen();
-    return screenInfo;
-  }
   /** @type {Promise<any> | undefined} */
   let alertRead;
   /** One alert request serves every reading that asks while it is on its way (the page-covered check and the tree read start together). */
   const readAlert = (/** @type {any} */ client) => alertRead ??= client.alert().catch(() => null).finally(() => { alertRead = undefined; });
-  const scaleOf = async (/** @type {any} */ client) => (screenInfo ?? await geometry(client)).scale;
 
   async function dump(/** @type {any} */ options) {
     const client = await agent();
@@ -63,38 +50,9 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     return alert ? { ...seen, nodes: [...seen.nodes, alertNode(alert, seen.screen)] } : seen;
   }
 
-  async function pointOf(/** @type {any} */ client, /** @type {any} */ entry, /** @type {any} */ args) {
-    if (entry) return centerOf(entry);
-    if (args.at) return { x: args.at.x, y: args.at.y };
-    const info = screenInfo ?? await geometry(client);
-    return { x: Math.round(info.w * info.scale / 2), y: Math.round(info.h * info.scale / 2) };
-  }
-  const pt = (/** @type {{ x: number, y: number }} */ point, /** @type {number} */ scale) => ({ x: toPoints(point.x, scale), y: toPoints(point.y, scale) });
-
-  /** One finger from `from` to `to` (screen pixels) in `moveMs`, after resting `holdMs`; `path` (`{ x, y, t }` in pixels) is the person's own path and replaces the straight line. A rise from the bottom edge is the Home gesture. */
-  async function finger(/** @type {any} */ client, /** @type {{ x: number, y: number }} */ from, /** @type {{ x: number, y: number }} */ to, /** @type {{ holdMs?: number, moveMs: number, path?: any }} */ { holdMs = 0, moveMs, path }) {
-    const scale = await scaleOf(client);
-    const info = screenInfo ?? await geometry(client);
-    const points = Array.isArray(path) && path.length > 1 ? path : [{ ...from, t: 0 }, ...(holdMs ? [{ ...from, t: holdMs }] : []), { ...to, t: holdMs + moveMs }];
-    const [first, last] = [points[0], points[points.length - 1]];
-    const height = info.h * scale;
-    const rise = first.y - last.y;
-    if (first.y >= height * (1 - EDGE) && rise >= height * EDGE_RISE && Math.abs(last.x - first.x) < rise) return client.pressButton('home');
-    return client.gesture(points.map((/** @type {any} */ point) => ({ ...pt(point, scale), t: point.t })));
-  }
-
-  async function glide(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger_) {
-    const client = await wda.ready();
-    const scale = await scaleOf(client);
-    const info = screenInfo ?? await geometry(client);
-    const size = entry ? { w: entry.rect.w, h: entry.rect.h } : { w: info.w * scale, h: info.h * scale };
-    const path = glidePoints({ size, middle: await pointOf(client, entry, args), finger: finger_, amount: args.amount, screen: { w: info.w * scale, h: info.h * scale } });
-    await client.gesture([{ ...pt({ x: path.x, y: path.y }, scale), t: 0 }, { ...pt({ x: path.x2, y: path.y2 }, scale), t: args.durationMs ?? SWIPE_MS }]);
-  }
-
   const placeOf = async (/** @type {any} */ client, /** @type {any} */ entry, /** @type {any} */ args = {}) => pt(await pointOf(client, entry, args), await scaleOf(client));
   const typing = createIosTyping({ placeOf, sleep });
-  const banner = createBannerGuard({ appId, placeOf, sleep, screenOf: async client => screenInfo ?? await geometry(client) });
+  const banner = createBannerGuard({ appId, placeOf, sleep, screenOf: known });
 
   const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, covered: async () => wda.state() === 'ready' && Boolean(await readAlert(await wda.ready())), unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
 
@@ -127,9 +85,9 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
       if (!entry) throw new RunnerError('ARGUMENT_INVALID');
       await typing.clear(await wda.ready(), entry);
     },
-    scroll: (/** @type {any} */ entry, /** @type {any} */ args) => glide(entry, args, FINGER[/** @type {keyof typeof FINGER} */ (args.direction)]),
+    scroll: async (/** @type {any} */ entry, /** @type {any} */ args) => glide(await wda.ready(), entry, args, FINGER[/** @type {keyof typeof FINGER} */ (args.direction)]),
     async swipe(/** @type {any} */ entry, /** @type {any} */ args) {
-      if (!args.to || typeof args.to !== 'object') return glide(entry, args, args.direction);
+      if (!args.to || typeof args.to !== 'object') return glide(await wda.ready(), entry, args, args.direction);
       const client = await wda.ready();
       await finger(client, await pointOf(client, entry, args), args.to, { moveMs: args.durationMs ?? SWIPE_MS, path: args.path });
     },
@@ -152,25 +110,6 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
     ...(capture ? { screenshot: capture } : {}),
   };
   return withUnlock(native, wda, note, sleep);
-}
-
-/** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it and the action waits. */
-function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => Promise<any> }} */ wda, /** @type {((text: string, severity?: string) => void) | undefined} */ note, /** @type {(ms: number) => Promise<any>} */ sleep) {
-  const locked = (/** @type {any} */ client) => client.locked().catch(() => false);
-  const guarded = (/** @type {Function} */ work) => async (/** @type {any[]} */ ...args) => {
-    try { return await work(...args); }
-    catch (error) {
-      if (['OPERATION_UNSUPPORTED', 'ARGUMENT_INVALID', 'STALE_REF'].includes(/** @type {any} */ (error)?.code)) throw error;
-      const client = await wda.ready().catch(() => undefined);
-      if (!client || !await locked(client)) throw error;
-      await client.unlock().catch(() => {});
-      if (await locked(client)) await waitWhileLocked(() => locked(client), { onLocked: () => note?.('O aparelho está bloqueado. Desbloqueie a tela: o agente continua sozinho.', 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
-      else note?.('Desbloqueou o aparelho');
-      return work(...args);
-    }
-  };
-  for (const op of GUARDED) if (typeof native[op] === 'function') native[op] = guarded(native[op]);
-  return native;
 }
 
 /**

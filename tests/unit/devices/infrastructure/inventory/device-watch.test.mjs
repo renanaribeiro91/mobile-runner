@@ -5,7 +5,9 @@ import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createDeviceWatch, createTrackParser, watchAdb, watchPhones, watchUsbmux } from '../../../../../src/contexts/devices/infrastructure/inventory/device-watch.mjs';
+import { createDeviceWatch } from '../../../../../src/contexts/devices/infrastructure/inventory/device-watch.mjs';
+import { createTrackParser, watchAdb, watchPhones } from '../../../../../src/contexts/devices/infrastructure/inventory/adb-watch.mjs';
+import { watchUsbmux } from '../../../../../src/contexts/devices/infrastructure/inventory/usbmux-watch.mjs';
 import { encodeXml } from '../../../../../src/shared/text/plist.mjs';
 
 const frame = text => `${text.length.toString(16).padStart(4, '0')}${text}`;

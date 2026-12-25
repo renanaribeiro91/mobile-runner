@@ -1,8 +1,9 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { safeUrl } from '../../domain/screen/safe-url.mjs';
-import { walkerSource } from './page-walker.mjs';
-import { KEYS, NOT_IN_A_BROWSER, NOT_ACTIONABLE, LONG_PRESS_MS, GESTURE_STEPS, GESTURE_PAUSE_MS, SETTLE_MS } from './cdp-page.constants.mjs';
+import { createCdpInput } from './cdp-input.mjs';
+import { createWalkerCall } from './cdp-walker-call.mjs';
+import { KEYS, NOT_IN_A_BROWSER, NOT_ACTIONABLE, LONG_PRESS_MS, SETTLE_MS } from './cdp-page.constants.mjs';
 
 /**
  * Controls one page over a DevTools-protocol `command(method, params)`. Chromium and WebKit pages take the same walker;
@@ -12,25 +13,9 @@ import { KEYS, NOT_IN_A_BROWSER, NOT_ACTIONABLE, LONG_PRESS_MS, GESTURE_STEPS, G
  * @param {{ command: (method: string, params?: object) => Promise<any>, sleep?: (ms: number) => Promise<void>, live?: boolean }} deps
  */
 export function createCdpPage({ command, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), live = false }) {
-  /** @type {string | undefined} */
-  let windowId;
   let scale = 1;
-
-  async function callPage(/** @type {object} */ request) {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        windowId ??= (await command('Runtime.evaluate', { expression: 'globalThis', objectGroup: 'mr-control' })).result.objectId;
-        let answer = await command('Runtime.callFunctionOn', { objectId: windowId, functionDeclaration: walkerSource, arguments: [{ value: request }], returnByValue: true, awaitPromise: true });
-        // WebKit answers callFunctionOn with the promise and says `wasThrown` where Chromium says `exceptionDetails`.
-        if (answer.result?.subtype === 'promise') answer = await command('Runtime.awaitPromise', { promiseObjectId: answer.result.objectId, returnByValue: true });
-        if (answer.exceptionDetails || answer.wasThrown) throw new RunnerError('WEB_COMMAND_FAILED');
-        return answer.result.value;
-      } catch (error) {
-        windowId = undefined;
-        if (attempt || /** @type {any} */ (error)?.code === 'WEB_COMMAND_DENIED') throw error;
-      }
-    }
-  }
+  const callPage = createWalkerCall(command);
+  const { mouse, follow, press, gesture } = createCdpInput({ command, sleep, onScale: value => { scale = value; } });
 
   async function observe(/** @type {{ scope?: string }} */ { scope = 'viewport' } = {}) {
     const seen = await callPage({ op: 'observe', scope });
@@ -58,44 +43,6 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
     const size = await viewport();
     const at = args.at ? { x: args.at.x / scale, y: args.at.y / scale } : { x: size.w / 2, y: size.h / 2 };
     return { ...at, viewport: size };
-  }
-
-  const mouse = (/** @type {string} */ type, /** @type {number} */ x, /** @type {number} */ y, /** @type {object} */ extra = {}) =>
-    command('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' || type === 'mouseWheel' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' || type === 'mouseWheel' ? 0 : 1, ...extra });
-
-  /** @type {{ touch: boolean, scale: number } | null} */
-  let held = null;
-  const TOUCH_TYPES = { down: 'touchStart', move: 'touchMove', up: 'touchEnd', cancel: 'touchCancel' };
-  async function follow(/** @type {'down' | 'move' | 'up' | 'cancel'} */ phase, /** @type {number} */ x, /** @type {number} */ y) {
-    if (phase === 'down') {
-      const { result } = await command('Runtime.evaluate', { expression: '({ dpr: devicePixelRatio, touch: matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0 })', returnByValue: true });
-      held = { touch: result.value.touch, scale: result.value.dpr };
-      scale = held.scale;
-    }
-    if (!held) throw new RunnerError('ARGUMENT_INVALID');
-    const { touch, scale: pixelRatio } = held;
-    const [left, top] = [x / pixelRatio, y / pixelRatio];
-    const lifting = phase === 'up' || phase === 'cancel';
-    if (lifting) held = null;
-    if (touch) { await command('Input.dispatchTouchEvent', { type: TOUCH_TYPES[phase], touchPoints: lifting ? [] : [{ x: left, y: top, id: 1 }] }); return; }
-    if (phase === 'down') { await mouse('mouseMoved', left, top); await mouse('mousePressed', left, top); return; }
-    await mouse(lifting ? 'mouseReleased' : 'mouseMoved', left, top, lifting ? {} : { button: 'left', buttons: 1 });
-  }
-
-  async function press(/** @type {any} */ key) {
-    await command('Input.dispatchKeyEvent', { type: 'keyDown', ...key });
-    await command('Input.dispatchKeyEvent', { type: 'keyUp', key: key.key, code: key.code, windowsVirtualKeyCode: key.windowsVirtualKeyCode });
-  }
-
-  async function gesture(/** @type {{ x: number, y: number }} */ from, /** @type {{ x: number, y: number }} */ to, /** @type {number} */ hold = 0) {
-    await mouse('mouseMoved', from.x, from.y);
-    await mouse('mousePressed', from.x, from.y);
-    if (hold) await sleep(hold);
-    for (let step = 1; step <= GESTURE_STEPS; step++) {
-      await mouse('mouseMoved', from.x + (to.x - from.x) * step / GESTURE_STEPS, from.y + (to.y - from.y) * step / GESTURE_STEPS, { buttons: 1 });
-      await sleep(GESTURE_PAUSE_MS);
-    }
-    await mouse('mouseReleased', to.x, to.y);
   }
 
   const toward = (/** @type {{ x: number, y: number }} */ from, /** @type {string} */ direction, /** @type {number} */ distance) =>

@@ -1,5 +1,4 @@
 // @ts-check
-export const USBMUXD = '/var/run/usbmuxd';
 /** The slow read of Simulators and Xcode devices waits at most this many times its base interval when nothing changes. */
 export const SLOW_BACKOFF_CAP = 2;
 export const RETRY_MIN_MS = 1000;
