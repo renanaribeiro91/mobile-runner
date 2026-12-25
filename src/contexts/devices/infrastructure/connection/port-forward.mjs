@@ -13,10 +13,13 @@ export function createPortForward({ open }) {
   let lastFailure;
   const server = createServer(local => {
     live.add(local);
+    // Whoever uses the phone keeps the process open, not the bridge: adb never hangs up by itself.
+    local.unref();
     local.once('close', () => live.delete(local));
     local.pause();
     open().then(remote => {
       live.add(remote);
+      remote.unref();
       remote.once('close', () => { live.delete(remote); local.destroy(); });
       local.once('close', () => remote.destroy());
       remote.on('error', () => local.destroy()); local.on('error', () => remote.destroy());
