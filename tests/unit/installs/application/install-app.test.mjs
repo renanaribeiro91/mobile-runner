@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { installProblem, platformOfFile } from '../../../../src/contexts/installs/domain/install-compat.mjs';
 import { advance, metBy, newOperation, openWarning } from '../../../../src/contexts/installs/domain/install-operation.mjs';
@@ -493,4 +493,15 @@ test('instalação limpa: app de desenvolvimento com o mesmo id é desinstalado;
     assert.equal((await removeDebugInstall('adb', 'R58M', 'br.com.exemplo.app.dsv', null, { exec: allowed.exec, confirm: async () => true })).reinstalled, true);
     assert.ok(allowed.calls.includes('uninstall br.com.exemplo.app.dsv'));
   }
+});
+
+test('instalação que termina com o disco sem aceitar gravação avisa a tela do fim, em vez de parecer andando para sempre', async t => {
+  let root;
+  const context = await setup(t, 'android', { devices: { installApp: async () => { await rm(path.join(root, 'installs.json')); await mkdir(path.join(root, 'installs.json', 'dentro'), { recursive: true }); } } });
+  root = context.root;
+  const created = await context.installer.create({ path: context.config.file, device: context.config.devices[0].id });
+  await context.installer.settled(created.id);
+  const last = states(context.events, created.id).at(-1);
+  assert.equal(last, (await context.installer.list()).find(item => item.id === created.id).state);
+  assert.ok(['DONE', 'FAILED'].includes(last), last);
 });

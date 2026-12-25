@@ -6,8 +6,13 @@ export function createSessionDevices({ devices, emulatorDns, phase, prepareContr
   const poweredByRunner = new Set();
 
   const ensureDevice = async (entry, intent, signal) => {
+    entry.preparing = { platform: intent.platform, device: intent.device };
+    try { return await prepareDevice(entry, intent, signal); } finally { entry.preparing = null; }
+  };
+
+  const prepareDevice = async (entry, intent, signal) => {
     const target = await whileConnected(entry, intent.platform, intent.device, async () => devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }));
-    (entry.deviceIds ??= new Map()).set(target.id, intent.platform);
+    (entry.deviceIds ??= new Map()).set(target.id, { platform: intent.platform, asked: intent.device });
     if (target.booted) poweredByRunner.add(target.id);
     if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão deste computador (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
     return target;
@@ -45,12 +50,15 @@ export function createSessionDevices({ devices, emulatorDns, phase, prepareContr
     await entry.deviceBoot?.catch(() => {});
   }
 
+  /** A device being prepared has no id of its own yet: it is known by what the session asked for, and one that asked for none may get this one. */
+  const isPreparing = (other, id, { platform, asked }) => other.preparing?.platform === platform && [undefined, '', id, asked].includes(other.preparing.device);
+
   /** A session ending turns off the virtual device the Runner turned on for it, unless another session still runs on it. */
   async function releaseDevices(entry) {
-    for (const [id, platform] of entry.deviceIds ?? []) {
-      const shared = [...sessions.values()].some(other => other !== entry && !['STOPPED', 'FAILED', 'STOPPING', 'STOP_FAILED'].includes(other.state.state) && other.deviceIds?.has(id));
+    for (const [id, use] of entry.deviceIds ?? []) {
+      const shared = [...sessions.values()].some(other => other !== entry && !['STOPPED', 'FAILED', 'STOPPING', 'STOP_FAILED'].includes(other.state.state) && (other.deviceIds?.has(id) || isPreparing(other, id, use)));
       if (shared || !poweredByRunner.delete(id)) continue;
-      await devices.shutdownTarget?.(platform, id).catch(() => {});
+      await devices.shutdownTarget?.(use.platform, id).catch(() => {});
     }
     entry.deviceIds = null;
   }

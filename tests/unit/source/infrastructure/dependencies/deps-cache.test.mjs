@@ -6,6 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fixture } from '../../../../support/helpers.mjs';
 import { dependencyKey } from '../../../../../src/contexts/source/infrastructure/dependencies/dependency-key.mjs';
+import { releaseToolchainLock, takeToolchainLock } from '../../../../../src/shared/files/toolchain-locks.mjs';
 import { ensureDependencies } from '../../../../../src/contexts/source/infrastructure/dependencies/deps-cache.mjs';
 import { installerFailure } from '../../../../../src/contexts/source/infrastructure/dependencies/dependency-installer.mjs';
 import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
@@ -383,4 +384,13 @@ test('dependências já instaladas são ligadas sem esperar a instalação de ou
   controller.abort();
   await assert.rejects(slow, { name: 'AbortError' });
   await assert.rejects(access(path.join(root, 'deps/.lock')), { code: 'ENOENT' });
+});
+
+test('sessão que começa durante a limpeza das dependências espera a vez, em vez de falhar como ocupada', async t => {
+  const root = await fixture(t), script = path.join(root, 'fake.cjs'), workspace = path.join(root, 'app'), lock = path.join(root, 'deps/.lock');
+  await writeFile(script, `require('node:fs').mkdirSync('node_modules')`);
+  await mkdir(workspace); await mkdir(path.dirname(lock)); await writeFile(path.join(workspace, 'package.json'), JSON.stringify({ name: 'app' }));
+  const handle = await takeToolchainLock(lock);
+  setTimeout(() => { void releaseToolchainLock(handle, lock); }, 300);
+  await ensureDependencies(workspace, { version: process.versions.node, nodePath: process.execPath, npmCliPath: script }, 'https://registry.example/', { root, mode: 'web' });
 });

@@ -1,10 +1,12 @@
 import { access, mkdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../../shared/files/toolchain-locks.mjs';
 import { dependencyKey } from './dependency-key.mjs';
+import { LOCK_POLL_MS, LOCK_WAIT_MS } from './deps-cache.constants.mjs';
 import { dependencyRequest } from './dependency-request.mjs';
 import { queueInstall } from './install-queue.mjs';
 import { placeModules } from './session-modules.mjs';
@@ -31,12 +33,22 @@ async function reuseInstalled(key, root) {
 /** Lock file -> who holds it in this process now. */
 const holders = new Map();
 
+/** The cleaning of this folder holds the lock for a moment: that is waited for. Another Runner installing holds it for long, and that is said. */
+async function takeSoon(file) {
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try { return await takeToolchainLock(file); }
+    catch (error) { if (error.code !== 'RUNNER_BUSY' || Date.now() >= deadline) throw error; }
+    await delay(LOCK_POLL_MS);
+  }
+}
+
 /** `deps/.lock` stays taken while anyone in this process installs or links, so cleaning (here or in another Runner) waits for the last one. */
 async function whileLocked(file, work) {
   let holder = holders.get(file);
   if (!holder?.users) {
     const before = holder?.released;
-    holder = { users: 0, taken: Promise.resolve(before).then(() => takeToolchainLock(file)) };
+    holder = { users: 0, taken: Promise.resolve(before).then(() => takeSoon(file)) };
     holders.set(file, holder);
   }
   holder.users++;

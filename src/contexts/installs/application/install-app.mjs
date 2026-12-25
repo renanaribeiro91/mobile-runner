@@ -25,8 +25,8 @@ export function createInstaller({ confirmReplace = async () => false, root, devi
     if (!current || !isActive(current)) return current;
     let operation = next && next !== current.state ? advance(current, next, stamp(), fields) : { ...current, ...fields };
     if (entry) operation = record(operation, entry, stamp());
-    await store.save(operation);
-    emit({ event: 'install.state', payload: operation });
+    // The screen hears it even when the disk refuses the history: the install did move on.
+    try { await store.save(operation); } finally { emit({ event: 'install.state', payload: operation }); }
     return operation;
   }
   const note = (id, message, severity = 'info', code) => change(id, null, { severity, message, ...(code ? { code } : {}) });
