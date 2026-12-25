@@ -1,6 +1,8 @@
 import { fixedPortConflict, protectedPortOwner, stopPortOwner } from '../../../contexts/sessions/application/port-conflict.mjs';
 import { publicSession } from '../../../contexts/sessions/application/public-session.mjs';
-import { listSessions, readSession, verifySession, withLinkUsers } from '../../../contexts/sessions/application/session.mjs';
+import { listSessions, readSession } from '../../../contexts/sessions/application/session-store.mjs';
+import { verifySession } from '../../../contexts/sessions/application/session-recovery.mjs';
+import { withLinkUsers } from '../../../contexts/sessions/application/session-links.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';

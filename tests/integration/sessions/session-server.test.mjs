@@ -110,7 +110,7 @@ test('core informa falha de início assíncrona', async t => {
   assert.deepEqual([accepted2?.sourceMode, accepted2?.ref], ['ref', 'main']);
   assert.equal((await call(33, 'session.list', {})).result.filter(session => session.sourceMode === 'ref').length, 1);
   // The list the screens read carries the app version a session recorded: no mock in between.
-  const { createSession } = await import('../../../src/contexts/sessions/application/session.mjs');
+  const { createSession } = await import('../../../src/contexts/sessions/application/session-store.mjs');
   const recorded = await createSession(root);
   await writeFile(path.join(recorded.root, 'session.json'), JSON.stringify({ ...recorded.state, state: 'STOPPED', repositoryId: repository.id, stage: 'prod', platform: 'web', appVersion: '3.4.5' }));
   assert.equal((await call(36, 'session.list', {})).result.find(session => session.id === recorded.state.id)?.appVersion, '3.4.5');

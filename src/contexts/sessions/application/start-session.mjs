@@ -24,7 +24,8 @@ import { resolveConfiguration } from '../../projects/application/configuration/c
 import { loadConfigurationContract } from '../../projects/infrastructure/config-contracts.mjs';
 import { dependencyKey } from '../../source/infrastructure/dependencies/dependency-key.mjs';
 import { ensureDependencies } from '../../source/infrastructure/dependencies/deps-cache.mjs';
-import { inspectGitSource, stageGitSource } from '../../source/infrastructure/git/git-sources.mjs';
+import { inspectGitSource } from '../../source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../source/infrastructure/git/git-stage.mjs';
 import { readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/dependencies/registry.mjs';
 import { installNodeRuntime } from '../../toolchain/infrastructure/node/node-install.mjs';
 import { resolveNode } from '../../toolchain/infrastructure/node/resolve-node.mjs';

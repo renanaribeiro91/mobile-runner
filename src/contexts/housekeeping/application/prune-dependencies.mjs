@@ -6,7 +6,7 @@ import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { lstat, readdir, readlink, removeTree, rename, stat } from '../../../shared/files/raw-fs.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../shared/files/toolchain-locks.mjs';
-import { listSessions } from '../../sessions/application/session.mjs';
+import { listSessions } from '../../sessions/application/session-store.mjs';
 import { shareIdenticalFiles } from '../../source/infrastructure/files/share-identical-files.mjs';
 
 /** Dependency cache keys a live session links into (workspace node_modules symlinks into dataDir/deps). */

@@ -6,7 +6,7 @@ import { eventId } from '../../../contexts/observation/infrastructure/logs/readi
 import { onLogAppended } from '../../../contexts/observation/infrastructure/logs/storage/log-store.mjs';
 import { sessionLogStore, setLogMaxBytes } from '../../../contexts/observation/infrastructure/logs/storage/shared-log-stores.mjs';
 import { watchSessionLogs } from '../../../contexts/observation/infrastructure/logs/reading/log-watch.mjs';
-import { readSession } from '../../../contexts/sessions/application/session.mjs';
+import { readSession } from '../../../contexts/sessions/application/session-store.mjs';
 import { getSettings, onSettingsChanged } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { LOGS_NOTICE_MS } from './session-logs.constants.mjs';

@@ -2,7 +2,8 @@
 import { holdsCleaning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { runnerAvds } from '../../devices/infrastructure/android/emulator/avd.mjs';
-import { listSessions, sessionIsGone, verifySession } from '../../sessions/application/session.mjs';
+import { listSessions } from '../../sessions/application/session-store.mjs';
+import { sessionIsGone, verifySession } from '../../sessions/application/session-recovery.mjs';
 import { pruneBuiltApps, pruneDependencyCaches, pruneEmulators, pruneFolders, pruneOldVersions, pruneSessionOutputs, pruneSessionRecords, pruneWorkingCopies } from './prune-groups.mjs';
 import { removeSessions } from './remove-sessions.mjs';
 import { FOLDER_GROUPS, DAY_MS } from './cache-prune.constants.mjs';

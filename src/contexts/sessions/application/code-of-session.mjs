@@ -6,7 +6,7 @@ import { MAX_NEIGHBOURS } from '../../source/domain/code-path.constants.mjs';
 import { hasGit, neighbourProjects } from '../../source/infrastructure/git/code-grep.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import path from 'node:path';
-import { readSession } from './session.mjs';
+import { readSession } from './session-store.mjs';
 
 /**
  * Where to search, the code that runs first: each project a session runs is read as it runs it (the folder, or the commit of a branch); the others, in their folders.

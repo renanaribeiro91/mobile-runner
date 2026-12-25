@@ -1,6 +1,6 @@
 import { errorMessages } from '../../../../shared/domain/errors/error-messages.mjs';
 import { forSourceMode } from '../../../projects/application/registration/catalog.mjs';
-import { readHead } from '../../../source/infrastructure/git/git-sources.mjs';
+import { readHead } from '../../../source/infrastructure/git/git-checkout-state.mjs';
 import { resolveLinks, versionOf, versionText } from '../project-links.mjs';
 import { issue, pending } from './plan-report.mjs';
 

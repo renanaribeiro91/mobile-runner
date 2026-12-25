@@ -1,4 +1,4 @@
-import { listSessions } from '../../../contexts/sessions/application/session.mjs';
+import { listSessions } from '../../../contexts/sessions/application/session-store.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 /** What the Runner keeps on disk: measured, shown and removed. */

@@ -6,7 +6,7 @@ import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
 import { listWorkingCopies, removeWorkingCopy } from '../../projects/application/registration/working-copies.mjs';
-import { hasUnsavedWork } from '../../source/infrastructure/git/git-sources.mjs';
+import { hasUnsavedWork } from '../../source/infrastructure/git/git-checkout-state.mjs';
 import { sweepPrevious } from '../../updates/application/updates.mjs';
 import { pruneArtifacts } from './prune-artifacts.mjs';
 import { pruneDependencies } from './prune-dependencies.mjs';

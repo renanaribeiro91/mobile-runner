@@ -18,12 +18,14 @@ import { chooseDeviceHost } from '../../../src/contexts/device-route/infrastruct
 import { IOS_REVERSE } from '../../../src/contexts/device-route/infrastructure/host/device-host.constants.mjs';
 import { isPackagedPhone } from '../../../src/contexts/installs/infrastructure/packaged-phones.mjs';
 import { RunnerError } from '../../../src/shared/domain/errors/errors.mjs';
-import { createSession, listSessions, readSession, stopSession, cleanupSession, withLinkUsers, checkedAlsoStop } from '../../../src/contexts/sessions/application/session.mjs';
+import { createSession, listSessions, readSession } from '../../../src/contexts/sessions/application/session-store.mjs';
+import { stopSession, cleanupSession } from '../../../src/contexts/sessions/application/session-stop.mjs';
+import { withLinkUsers, checkedAlsoStop } from '../../../src/contexts/sessions/application/session-links.mjs';
 import { resolveBinary } from '../../../src/shared/process/execution/resolve-binary.mjs';
 import { dependencyKey } from '../../../src/contexts/source/infrastructure/dependencies/dependency-key.mjs';
 import { addRepository } from '../../../src/contexts/projects/application/registration/register-project.mjs';
 import { loadRepositoryManifest } from '../../../src/contexts/projects/infrastructure/config-contracts.mjs';
-import { stageGitSource } from '../../../src/contexts/source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../../src/contexts/source/infrastructure/git/git-stage.mjs';
 import { setSettings } from '../../../src/contexts/settings/infrastructure/settings.mjs';
 import { acquireRunnerLock } from '../../../src/shared/files/runner-lock.mjs';
 import { killTree } from '../../../src/shared/process/termination/kill-tree.mjs';

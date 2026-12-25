@@ -7,7 +7,7 @@ import { saveRoomError } from '../../../contexts/housekeeping/domain/save-room.m
 import { createEvidence } from '../../../contexts/observation/application/evidence.mjs';
 import { createStepRecorder } from '../../../contexts/observation/application/step-recorder.mjs';
 import { readRequest } from '../../../contexts/observation/infrastructure/logs/storage/request-store.mjs';
-import { readSession } from '../../../contexts/sessions/application/session.mjs';
+import { readSession } from '../../../contexts/sessions/application/session-store.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';

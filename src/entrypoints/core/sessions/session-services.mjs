@@ -10,7 +10,8 @@ import { nativeDevices } from '../../../contexts/devices/infrastructure/inventor
 import { isPhysicalIos } from '../../../contexts/devices/infrastructure/ios/device/devicectl.mjs';
 import { createInstaller } from '../../../contexts/installs/application/install-app.mjs';
 import { publicSession } from '../../../contexts/sessions/application/public-session.mjs';
-import { checkedAlsoStop, stopSession } from '../../../contexts/sessions/application/session.mjs';
+import { checkedAlsoStop } from '../../../contexts/sessions/application/session-links.mjs';
+import { stopSession } from '../../../contexts/sessions/application/session-stop.mjs';
 import { createSessionCoordinator } from '../../../contexts/sessions/application/start-session.mjs';
 import { STOPPED_BY_YOU } from '../../../contexts/sessions/domain/stop-reason.constants.mjs';
 import { planner } from '../../planner.mjs';

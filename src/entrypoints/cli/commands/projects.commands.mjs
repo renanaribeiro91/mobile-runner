@@ -4,7 +4,7 @@ import { draftProjectContract } from '../../../contexts/projects/application/con
 import { inspectRepositoryPath } from '../../../contexts/projects/application/registration/inspect-projects.mjs';
 import { addRepository } from '../../../contexts/projects/application/registration/register-project.mjs';
 import { registerWorkingCopy } from '../../../contexts/projects/application/registration/working-copies.mjs';
-import { listGitBranches } from '../../../contexts/source/infrastructure/git/git-sources.mjs';
+import { listGitBranches } from '../../../contexts/source/infrastructure/git/git-refs.mjs';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';

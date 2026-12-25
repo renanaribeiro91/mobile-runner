@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-sources.mjs';
+import { stageGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-stage.mjs';
 import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
 
 const GRADLE_PROPERTIES = 'android.useAndroidX=true\nidwallUrl=https://idwall.example.invalid\nidwallUsername=usuario-literal\nidwallCred=cred-literal\n';

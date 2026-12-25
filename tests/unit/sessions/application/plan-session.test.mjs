@@ -16,7 +16,8 @@ import { linkableProjects } from '../../../../src/contexts/sessions/application/
 import { planSession } from '../../../../src/contexts/sessions/application/plan-session.mjs';
 import { reachesMacOverLan } from '../../../../src/contexts/sessions/application/plan/check-platform.mjs';
 import { fixedPortConflict } from '../../../../src/contexts/sessions/application/port-conflict.mjs';
-import { createSession, withLinkUsers } from '../../../../src/contexts/sessions/application/session.mjs';
+import { createSession } from '../../../../src/contexts/sessions/application/session-store.mjs';
+import { withLinkUsers } from '../../../../src/contexts/sessions/application/session-links.mjs';
 import { computeSessionPlanDigest } from '../../../../src/contexts/sessions/domain/plan-digest.mjs';
 import { runnerSourceHash } from '../../../../src/contexts/source/infrastructure/evidence/runner-source.mjs';
 import { setSettings } from '../../../../src/contexts/settings/infrastructure/settings.mjs';
@@ -205,7 +206,7 @@ test('chave de dependências vem do commit, cache é reutilizado e snapshot temp
   let calls = 0;
   const before = await planSession(intent, { ...options, stageSource: async args => {
     calls++;
-    const { stageGitSource } = await import('../../../../src/contexts/source/infrastructure/git/git-sources.mjs');
+    const { stageGitSource } = await import('../../../../src/contexts/source/infrastructure/git/git-stage.mjs');
     return stageGitSource(args);
   } });
   assert.equal(before.status, 'READY', JSON.stringify(before.items));

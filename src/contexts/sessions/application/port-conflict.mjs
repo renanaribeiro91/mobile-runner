@@ -1,6 +1,6 @@
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { findRepository } from '../../projects/application/registration/catalog.mjs';
-import { listSessions } from './session.mjs';
+import { listSessions } from './session-store.mjs';
 import { portOwner } from '../../../shared/process/ports/port-listeners.mjs';
 import { LIVE_STATES as LIVE } from '../../../shared/domain/sessions/session-states.constants.mjs';
 import { CLOSING_MS, UNSEEN_MS, RUNNER_OWN } from './port-conflict.constants.mjs';

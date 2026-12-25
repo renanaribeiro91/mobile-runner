@@ -1,6 +1,7 @@
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { sessionLogStore } from '../../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
-import { dirtyPaths, isSecretPath } from '../../../../source/infrastructure/git/git-sources.mjs';
+import { dirtyPaths } from '../../../../source/infrastructure/git/git-checkout-state.mjs';
+import { isSecretPath } from '../../../../source/infrastructure/git/git-sources.mjs';
 import { startLiveSync } from '../../../../source/infrastructure/live-sync/live-sync.mjs';
 
 /** What the log says when the folder sync cannot follow an edit: the change that needs a new start, the file it could not apply, the branch that changed. Nothing is dropped silently. */

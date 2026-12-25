@@ -6,7 +6,7 @@ import { parseProjectContract, withContractEnvironments } from '../../../../proj
 import { readContractText, readPackageText, readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
 import { resolveProjectRun } from '../../../../projects/domain/project-run.mjs';
 import { appVersionOf } from '../../../../projects/domain/version-label.mjs';
-import { findCommit } from '../../../../source/infrastructure/git/git-sources.mjs';
+import { findCommit } from '../../../../source/infrastructure/git/git-refs.mjs';
 
 /** The code of a start: which project, version and script it runs, and the copy the session works on. */
 export function createSessionSource({ catalog, inspectSource, phase, root, runProfileResolver, stageSource }) {

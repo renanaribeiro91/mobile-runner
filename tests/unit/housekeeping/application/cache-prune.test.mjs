@@ -463,7 +463,7 @@ test('hasUnsavedWork vê também o stash e o commit feito com o HEAD solto', asy
   const clone = path.join(root, 'clone');
   execFileSync('git', ['clone', origin, clone], { stdio: 'pipe' });
   const inClone = (...args) => git(clone, ...args);
-  const { hasUnsavedWork } = await import('../../../../src/contexts/source/infrastructure/git/git-sources.mjs');
+  const { hasUnsavedWork } = await import('../../../../src/contexts/source/infrastructure/git/git-checkout-state.mjs');
   assert.equal(await hasUnsavedWork(clone), false);
   await writeFile(path.join(clone, 'a.txt'), 'mudou'); inClone('stash');
   assert.equal(await hasUnsavedWork(clone), true, 'só o stash guarda o trabalho');
