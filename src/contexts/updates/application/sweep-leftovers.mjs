@@ -6,7 +6,7 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { readInstall } from '../infrastructure/install-record.mjs';
 import { isApplying } from './apply-update.mjs';
-import { LEFTOVER } from './updates.constants.mjs';
+import { LEFTOVER } from '../infrastructure/updates.constants.mjs';
 
 /** Tells which names in `previous/` an update left: bundles set aside (`.discard-*`, `.swap`) and the copy older versions kept under the app's own name. */
 export async function leftoverMatcher(root = dataDir) {

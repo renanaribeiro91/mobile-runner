@@ -7,7 +7,7 @@ import { parseVersion } from '../domain/versions.mjs';
 import { unlist } from '../infrastructure/app-bundle.mjs';
 import { buildApp } from '../infrastructure/build-app.mjs';
 import { defaultGit, sourceOf } from '../infrastructure/update-tools.mjs';
-import { DOWNLOAD_IDLE_MS } from './updates.constants.mjs';
+import { DOWNLOAD_IDLE_MS } from '../infrastructure/updates.constants.mjs';
 
 const preparing = new Set();
 

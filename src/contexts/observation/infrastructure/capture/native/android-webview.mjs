@@ -45,6 +45,7 @@ export function startAndroidObserver({ adb, serial, appId, run, record, log = ()
     const connection = connectCdp(page.webSocketDebuggerUrl.replace(/^ws:\/\/[^/]+/, `ws://127.0.0.1:${port}`), WebSocketImpl);
     const close = () => connection.close();
     stopped.signal.addEventListener('abort', close, { once: true });
+    void connection.closed.then(() => stopped.signal.removeEventListener('abort', close));
     if (stopped.signal.aborted) close();
     const attaching = setTimeout(close, ATTACH_MS);
     try {

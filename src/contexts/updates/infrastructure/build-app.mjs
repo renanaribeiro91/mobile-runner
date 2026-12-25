@@ -6,7 +6,7 @@ import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { signApp } from './code-signing.mjs';
 import { redact, tool, toolEnv } from './update-tools.mjs';
-import { NETWORK, AUTH, MINUTE } from '../application/updates.constants.mjs';
+import { NETWORK, AUTH, MINUTE } from './updates.constants.mjs';
 
 /**
  * Points every "resolved" tarball of a lockfile at `registry`. npm's --replace-registry-host swaps only the

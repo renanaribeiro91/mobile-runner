@@ -36,7 +36,7 @@ export function watchAdb({ adb, onList, connect = net.createConnection, spawnImp
   let socket;
   const { retry, reset, stop: end, stopped } = createRetry(open, timers);
   async function open() {
-    const file = await adb();
+    const file = await adb().catch(() => null);
     if (stopped()) return;
     if (!file) { onList([]); retry(); return; }
     const port = Number.parseInt(process.env.ANDROID_ADB_SERVER_PORT ?? '', 10) || 5037;
@@ -69,7 +69,7 @@ export function watchPhones({ adb, onList, phones = adbPhones, watch = watchAdb,
   let turn = 0;
   const watcher = watch({ ...options, adb, onList: async list => {
     const mine = ++turn;
-    const file = await adb();
+    const file = await adb().catch(() => null);
     const each = file ? await phones(file).catch(() => null) : null;
     if (mine === turn) onList(each?.map(({ id, state }) => ({ serial: id, state })) ?? list);
   } });

@@ -1,7 +1,7 @@
 // @ts-check
 // Versions are tags vX.Y.Z of the product's repository.
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { VERSION } from '../application/updates.constants.mjs';
+import { VERSION } from './versions.constants.mjs';
 
 /** Strict X.Y.Z comparison (numeric per part); throws on anything else. */
 export function compareVersions(a, b) {

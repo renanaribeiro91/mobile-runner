@@ -6,9 +6,10 @@ import { dataDir } from '../../../shared/files/paths.mjs';
 import { discard, move, unlist } from '../infrastructure/app-bundle.mjs';
 import { writeInstall } from '../infrastructure/install-record.mjs';
 
-let applying = false;
+/** @type {Promise<{ installedVersion: string, appPath: string }> | null} */
+let applying = null;
 /** Whether an update is swapping the installed app now. */
-export const isApplying = () => applying;
+export const isApplying = () => applying !== null;
 
 // Every step is a rename inside the app's own folder (one volume): the target is either the old or the new bundle, and
 // a failure on the last rename puts the old bundle back. Only bringing the prepared bundle in may copy across volumes.
@@ -27,16 +28,19 @@ async function swapIn({ install, incoming }) {
 
 const applyFailed = error => { throw error instanceof RunnerError ? error : new RunnerError('UPDATE_APPLY_FAILED', { reason: error?.code }); };
 
-/** Replaces the installed app with a prepared one; refuses while a session runs. */
-export async function applyUpdate({ preparedApp, install, running = false, root = dataDir }) {
+/** Replaces the installed app with a prepared one; refuses while a session runs. Asked again meanwhile (the window and the agent, a double click), it is the same swap. */
+export function applyUpdate(request) {
+  applying ??= replaceApp(request).finally(() => { applying = null; });
+  return applying;
+}
+
+async function replaceApp({ preparedApp, install, running = false, root = dataDir }) {
   if (running) throw new RunnerError('UPDATE_SESSION_RUNNING');
   if (!install?.appPath) throw new RunnerError('UPDATE_NOT_INSTALLED');
   if (!preparedApp) throw new RunnerError('UPDATE_NOT_PREPARED');
   const prepared = JSON.parse(await readFile(path.join(path.dirname(preparedApp), 'prepared.json'), 'utf8').catch(() => '{}'));
   if (prepared.app !== preparedApp || !(await stat(preparedApp).catch(() => null))?.isDirectory()) throw new RunnerError('UPDATE_NOT_PREPARED');
-  applying = true;
-  try { await swapIn({ install, incoming: preparedApp }).catch(applyFailed); }
-  finally { applying = false; }
+  await swapIn({ install, incoming: preparedApp }).catch(applyFailed);
   const { previousVersion: _kept, ...current } = install;
   const next = { ...current, installedVersion: prepared.version, installedAt: new Date().toISOString() };
   await writeInstall(root, next);

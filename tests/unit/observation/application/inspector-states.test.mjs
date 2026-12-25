@@ -36,3 +36,14 @@ test('o depurador que não ligou é ligado de novo no pedido seguinte', async ()
   assert.equal(await code(inspector.sources({ sessionId: 's', action: 'scripts' })), 'ok');
   assert.deepEqual(sent, ['Debugger.enable', 'Debugger.enable']);
 });
+
+test('dois pedidos juntos ao depurador esperam os dois os arquivos da página', async () => {
+  let tell;
+  const link = { subscribe: listener => { tell = listener; return () => {}; },
+    command: async method => { if (method === 'Debugger.enable') { await new Promise(resolve => setTimeout(resolve, 20)); tell('Debugger.scriptParsed', { scriptId: '1', url: 'http://localhost/main.js', startLine: 0, endLine: 9 }); } return {}; } };
+  const inspector = createInspector({ hub: {}, linkOf: async () => ({ link, via: 'web' }), databasesOf: async () => undefined, openCopy: async () => ({}) });
+  const ask = () => inspector.sources({ sessionId: 's', action: 'scripts' });
+  const [first, second] = await Promise.all([ask(), ask()]);
+  assert.match(JSON.stringify(first), /main\.js/);
+  assert.deepEqual(second, first);
+});

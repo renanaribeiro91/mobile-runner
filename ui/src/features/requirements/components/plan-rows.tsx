@@ -5,13 +5,12 @@ import type { Row, PlanItem, Target, ConfigureTarget } from '../model/project-re
 import type { PrerequisiteLink } from '../model/prerequisites.types';
 import { targetFor } from './install-tool';
 import { catalogCodeOf, checkTitles } from './prerequisites';
+import type { RowActions } from './plan-rows.types';
 
 // Machine-wide checks (tools, package server, disk) live once, in Ajustes; this page only points there.
 const machineChecks = new Set(['registry', 'disk', 'toolchain']);
 const statusOf = (value: string): Row['status'] => value === 'ok' ? 'ok' : value === 'warn' || value === 'pending' ? 'warn' : 'missing';
 const targetLabels: Record<Target, string> = { config: 'Abrir configuração', values: 'Configurar variáveis' };
-
-export type RowActions = { onConfigure: (target: ConfigureTarget) => void; onOpenSettings: () => void; onHowTo?: () => void; onVerifyAgain: () => void };
 
 /** "Abrir configuração" and, when there is a guide for it, "Como configurar". */
 export function ConfigureActions({ onConfigure, onHowTo }: Pick<RowActions, 'onConfigure' | 'onHowTo'>) {

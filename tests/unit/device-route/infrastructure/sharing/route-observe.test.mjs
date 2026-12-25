@@ -296,3 +296,15 @@ test('o canal de recarga que o aparelho derruba também fecha do lado do servido
   socket.resetAndDestroy();
   assert.equal(await Promise.race([closed.then(() => 'closed'), new Promise(resolve => setTimeout(resolve, 3000, 'left open').unref())]), 'closed');
 });
+
+test('aparelho que desiste antes da resposta encerra o pedido no servidor do app, sem registrar falha dele', async t => {
+  let ended;
+  const gone = new Promise(resolve => { ended = resolve; });
+  const { origin, events } = await route(t, (req, res) => { if (req.url === '/lento') res.once('close', () => ended('encerrado')); else res.end('ok'); });
+  const giveUp = new AbortController();
+  const asked = fetch(origin + '/lento', { signal: giveUp.signal }).catch(() => {});
+  await new Promise(resolve => setTimeout(resolve, 50));
+  giveUp.abort(); await asked;
+  assert.equal(await Promise.race([gone, new Promise(resolve => setTimeout(() => resolve('ainda aberto'), 500))]), 'encerrado');
+  assert.equal(events.some(event => event.failed), false);
+});

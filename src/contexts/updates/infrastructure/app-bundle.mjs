@@ -2,7 +2,7 @@
 // Moving and setting aside whole `.app` bundles, without macOS listing the copies as installed apps.
 import { exec } from '../../../shared/process/execution/child.mjs';
 import { cp, lstat, rename, rm } from '../../../shared/files/raw-fs.mjs';
-import { LSREGISTER } from '../application/updates.constants.mjs';
+import { LSREGISTER } from './updates.constants.mjs';
 
 export async function move(from, to) {
   try { await rename(from, to); }

@@ -1,6 +1,5 @@
 import { terminalStates } from '../../shared/model/status';
-
-type Listed = { id: string; state: string };
+import type { Listed } from './session-selection.types';
 
 /**
  * Which item is open after a new list. A session that just appeared is the one the person started: it is shown; on the first load a live one is preferred.

@@ -48,7 +48,10 @@ export function forwardRequest(req, res, { targetPort, observe, compress }) {
     pipeline(packed ? [response, fastGzip(), res] : [response, res], () => {});
     if (exchange) watchBody(response, exchange);
   });
+  // A device that gave up before the answer takes its request to the app's server with it; that is not a failure of the server.
+  res.once('close', () => { if (!res.writableFinished) upstream.destroy(); });
   upstream.on('error', () => {
+    if (res.destroyed) return;
     exchange?.failed();
     if (res.headersSent) res.destroy(); else res.writeHead(502).end();
   });

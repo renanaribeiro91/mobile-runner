@@ -1,7 +1,6 @@
 import { messageFor } from '../../../shared/runner/runner-error';
 import type { ToolInstall } from '../../requirements/model/install-tool.types';
-
-export type InstallEvent = { id: string; status: string; step?: string; code?: string; percent?: number; receivedBytes?: number; totalBytes?: number };
+import type { InstallEvent } from './tool-progress.types';
 
 /** What one tool's line shows for an event of its install: a download says how much of it came, the other steps only their own bytes. */
 export function toolProgress({ status, step, code, percent, receivedBytes, totalBytes }: InstallEvent): ToolInstall {

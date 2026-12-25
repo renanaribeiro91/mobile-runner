@@ -1,19 +1,8 @@
 import { intentOf } from '../model/session-choice';
 import type { StartState } from '../model/start-button.types';
-import type { useInstallFile } from '../install/hooks/use-install-file';
-import type { useTargetDevices } from '../devices/hooks/use-target-devices';
 import { useMatchingInstall, useMatchingSession } from './use-in-progress';
-import type { useLinkedProjects } from './use-linked-projects';
-import type { useProjectOptions } from './use-project-options';
-import type { useRegisteredProjects } from './use-registered-projects';
-import type { SessionChoice } from './use-session-choice';
 import { useSessionStart } from './use-session-start';
-
-type Deps = {
-  active: boolean; choice: SessionChoice; projects: ReturnType<typeof useRegisteredProjects>; version: ReturnType<typeof useProjectOptions>;
-  linked: ReturnType<typeof useLinkedProjects>; target: ReturnType<typeof useTargetDevices>; installFile: ReturnType<typeof useInstallFile>;
-  onOpen?: (id: string) => void; onStarted?: () => void;
-};
+import type { Deps } from './use-start-action.types';
 
 /** What the one button of the summary does with the choice: verify and start, install, or open what is already in progress. */
 export function useStartAction({ active, choice, projects, version, linked, target, installFile, onOpen, onStarted }: Deps) {

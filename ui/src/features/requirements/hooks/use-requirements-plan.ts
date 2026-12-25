@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke } from '../../../shared/runner/runner';
 import { explain } from '../../../shared/runner/runner-error';
 import type { PlanItem } from '../model/project-requirements.types';
-
-type Query = { repositoryId: string; stage: string; platform: string; variant: string; selection: { sourceMode: 'local' | 'ref'; ref?: string } };
+import type { Query } from './use-requirements-plan.types';
 
 /** What `session.plan` says about one combination, read again when it changes, when the screen is asked for (`focus`) and when the window or the network comes back. */
 export function useRequirementsPlan({ repositoryId, stage, platform, variant, selection }: Query, { skip, focus }: { skip: boolean; focus: unknown }) {

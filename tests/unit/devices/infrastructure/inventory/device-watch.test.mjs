@@ -313,3 +313,12 @@ test('o mesmo Android no cabo e no Wi-Fi chega uma vez só, e a resposta que atr
   void push(raw); await wait(5); watcher.stop(); answers[2]([]); await wait(5);
   assert.equal(lists.length, 1);
 });
+
+test('procurar o adb falhou: o vigia tenta de novo em vez de parar', async () => {
+  const scheduled = [], lists = [];
+  const watcher = watchAdb({ adb: async () => { throw new Error('sem permissão'); }, onList: list => lists.push(list), timers: { set: (fn, ms) => scheduled.push({ fn, ms }), clear: () => {} } });
+  await new Promise(resolve => setTimeout(resolve, 5));
+  watcher.stop();
+  assert.equal(scheduled.length, 1);
+  assert.deepEqual(lists, [[]]);
+});

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke, useRunner } from '../../../shared/runner/runner';
 import { INSTALLABLE_TOOLS } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
 import { explain } from '../../../shared/runner/runner-error';
-import { toolProgress, type InstallEvent } from '../model/tool-progress';
+import { toolProgress } from '../model/tool-progress';
+import type { InstallEvent } from '../model/tool-progress.types';
 import type { InstallTarget, Installer, ToolInstall } from '../../requirements/model/install-tool.types';
 
 /** Installs what is missing on this computer, one after the other when a tool needs another first. `check` looks at the machine again. */

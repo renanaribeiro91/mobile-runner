@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-
-type Entry = { file: string; title: string };
+import type { Entry } from './HelpPager.types';
 
 /** The guide before and the one after, among those listed. */
 export function HelpPager({ guides, index, onSelect }: { guides: Entry[]; index: number; onSelect: (file: string) => void }) {

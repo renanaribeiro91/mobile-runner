@@ -1,7 +1,6 @@
 // @ts-check
 import { productPackage } from '../../../shared/files/paths.mjs';
 
-export const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 export const NETWORK = /could not resolve|unable to access|connection (refused|reset|timed out)|timed out|network is unreachable|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|E407|UNABLE_TO_GET_ISSUER|SELF_SIGNED|certificate/i;
 export const AUTH = /authentication failed|could not read username|permission denied|E401|E403|403 forbidden|401 unauthorized/i;
 export const MINUTE = 60_000;

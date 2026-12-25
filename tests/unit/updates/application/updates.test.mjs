@@ -248,7 +248,7 @@ test('atualizar para a versão com outro nome interno e outro identificador de a
 });
 
 test('a atualização segue o repositório do produto, venha de onde vier o clone; um espelho pode ser nomeado na instalação', async () => {
-  const { UPDATE_SOURCE } = await import('../../../../src/contexts/updates/application/updates.constants.mjs');
+  const { UPDATE_SOURCE } = await import('../../../../src/contexts/updates/infrastructure/updates.constants.mjs');
   const { readFile } = await import('node:fs/promises');
   const pkg = JSON.parse(await readFile(new URL('../../../../package.json', import.meta.url), 'utf8'));
   assert.equal(UPDATE_SOURCE, pkg.repository.url);
@@ -258,4 +258,13 @@ test('a atualização segue o repositório do produto, venha de onde vier o clon
   await checkForUpdate({ install: { sourceDir: '/x', installedVersion: '0.1.0' }, git });
   await checkForUpdate({ install: { sourceDir: '/x', installedVersion: '0.1.0', updateSource: 'espelho' }, git });
   assert.deepEqual(calls.map(args => args[args.indexOf('--refs') + 1]), [UPDATE_SOURCE, 'espelho']);
+});
+
+test('pedir a troca duas vezes ao mesmo tempo faz uma troca só, e as duas recebem o mesmo resultado', async t => {
+  const { root, install, appPath, push, fakeBuild } = await fixture(t);
+  push('0.3.0', 'notas 0.3.0');
+  const { preparedApp } = await prepareUpdate({ install, version: '0.3.0', build: fakeBuild, root, onProgress: () => {} });
+  const results = await Promise.all([applyUpdate({ preparedApp, install, root }), applyUpdate({ preparedApp, install, root })]);
+  assert.deepEqual(results, [{ installedVersion: '0.3.0', appPath }, { installedVersion: '0.3.0', appPath }]);
+  assert.equal(await readFile(path.join(appPath, 'version'), 'utf8'), '0.3.0');
 });

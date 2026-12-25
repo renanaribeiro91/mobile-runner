@@ -34,7 +34,9 @@ export function startIosObserver({ openSocket, bundleId, record, log = () => {},
 
   async function attach() {
     const channel = wirChannel(await openSocket());
-    stopped.signal.addEventListener('abort', () => channel.close(), { once: true });
+    const close = () => channel.close();
+    stopped.signal.addEventListener('abort', close, { once: true });
+    void channel.closed.then(() => stopped.signal.removeEventListener('abort', close));
     const connection = randomUUID().toUpperCase(), sender = randomUUID().toUpperCase();
     const apps = new Map();
     let appId, pageId, resolveListing, collector;

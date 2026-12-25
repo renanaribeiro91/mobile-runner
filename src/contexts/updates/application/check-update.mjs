@@ -2,7 +2,7 @@
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { compareVersions } from '../domain/versions.mjs';
 import { defaultGit, sourceOf } from '../infrastructure/update-tools.mjs';
-import { VERSION } from './updates.constants.mjs';
+import { VERSION } from '../domain/versions.constants.mjs';
 
 /**
  * Latest vX.Y.Z tag on the product's repository, with its annotation as release notes.
