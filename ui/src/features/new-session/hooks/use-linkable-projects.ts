@@ -10,7 +10,10 @@ export function useLinkableProjects({ active, choice: { selection, preflight, di
   const { repositoryId, sourceMode, links } = selection;
   const [rows, setRows] = useState<LinkRow[]>([]);
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const [versions, setVersions] = useState<Record<string, string>>({});
+  // The version chosen is of the project it was chosen in: another project that links the same one has its own.
+  const [chosen, setChosen] = useState<Record<string, Record<string, string>>>({});
+  const versions = chosen[repositoryId] ?? {};
+  const setVersions = (update: (current: Record<string, string>) => Record<string, string>) => setChosen(all => ({ ...all, [repositoryId]: update(all[repositoryId] ?? {}) }));
   const decidedFor = useRef('');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: preflight.status refaz a busca; links e ref não devem rebuscar a cada mudança.
@@ -29,6 +32,7 @@ export function useLinkableProjects({ active, choice: { selection, preflight, di
       const defaults = found.filter(row => row.providers.length === 1 && runsIn(row.providers[0], versionOf(row.providers[0].repositoryId))).map(row => linkTo(row.providers[0].repositoryId, versionOf(row.providers[0].repositoryId)));
       if (defaults.length && !links.length && decidedFor.current !== repositoryId) dispatch({ type: 'links', value: defaults });
     }, () => { if (live) setRows([]); });
+    return () => { live = false; };
     return () => { live = false; };
   }, [allowed, repositoryId, sourceMode, selection.ref, preflight.status, active, refsTick]);
 
