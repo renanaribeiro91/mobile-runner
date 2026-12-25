@@ -48,3 +48,41 @@ export interface ProcessRegistry {
   remember: (pid: number | undefined) => Promise<void>;
   forget: (pid: number | undefined) => Promise<void>;
 }
+
+/** What the manager knows about its agent, shared by the pieces that open, watch and stop it. */
+export interface AgentState {
+  phase: 'idle' | 'building' | 'launching' | 'ready' | 'failed';
+  restarts: number;
+  starting?: Promise<any>;
+  failure?: any;
+  failedAt: number;
+  running?: Agent;
+  stopped: boolean;
+  device?: DeviceTarget;
+  forwarded?: Forward;
+  forwardedScreen?: Forward;
+  screenPort: number;
+  directMisses: number;
+  unheard: boolean;
+  silenced: boolean;
+  relayToken: string;
+}
+
+/** What opening an agent needs from its manager. */
+export interface WdaContext {
+  state: AgentState;
+  udid: string;
+  aside: boolean;
+  appInFront: () => string | undefined;
+  env: Record<string, string>;
+  xcrun?: string;
+  spawnImpl: typeof import('../../../../../shared/process/execution/child.mjs').spawn;
+  registry: ProcessRegistry;
+  clientOf: typeof import('./wda-client.mjs').createWdaClient;
+  launchTimeoutMs: number;
+  silentOpenMs: number;
+  now: () => number;
+  viaVpn: (address: string) => Promise<boolean | null>;
+  onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void;
+  watch: (agent: Agent, onExit?: () => void) => void;
+}
