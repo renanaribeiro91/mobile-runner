@@ -19,11 +19,13 @@ const pause = (/** @type {Mirror} */ mirror, /** @type {Shown} */ entry, /** @ty
 
 /** Waits for a phone that dropped to be there again, saying what it lacks meanwhile. @param {Mirror} mirror @param {Shown} entry */
 async function comeBack(mirror, entry) {
+  let reconnected = false;
   for (let looks = 0; !entry.stopped; looks++) {
     const found = (await look(mirror).catch(() => /** @type {Mirror['seen']} */ ([]))).find(phone => phone.id === entry.phone.id);
     if (found?.ready) { entry.phone = found; return; }
     mirror.post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
-    if (!found && entry.phone.platform === 'android' && await mirror.reach(entry.phone.id).catch(() => false)) continue;
+    // A Wi-Fi way that was opened again is looked at at once, one time: one that says it is back and never shows up must not spin.
+    if (!found && entry.phone.platform === 'android' && await mirror.reach(entry.phone.id).catch(() => false) && !reconnected) { reconnected = true; continue; }
     await pause(mirror, entry, retryIn(looks));
   }
 }

@@ -10,7 +10,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await turn(); } assert.fail('não aconteceu a tempo'); };
 
 /** The mirror with every stream in hand: `streams` holds what each phone opened, in order. */
-function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, reach, automatorAllowed, windowAnswer = async () => ({}) } = {}) {
+function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, reach, automatorAllowed, windowAnswer = async () => ({}), wait = () => turn() } = {}) {
   const state = { phones, looks: 0 }, streams = [], posted = [], agents = [], asked = [];
   const stream = (id, emit) => { const item = { id, emit, stopped: false, stop() { item.stopped = true; } }; streams.push(item); return item; };
   const subject = createPhoneMirror({
@@ -19,7 +19,7 @@ function mirror({ phones = [android('a'), android('b')], sessionAgent = () => un
     mirroringStream: emit => stream('mirroring', emit),
     agentStream: ({ emit }) => stream('agent', emit),
     cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach, automatorAllowed, sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async options => { agent.stopped = true; agent.stopOptions = options; } }; agents.push(agent); return agent; },
-    post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait: () => turn(),
+    post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait,
   });
   return { subject, state, streams, posted, agents, asked, kinds: id => posted.filter(frame => frame.id === id).map(frame => frame.kind) };
 }
@@ -255,5 +255,32 @@ test('com a chave de Agentes desligada, o Espelhamento não abre o automatizador
   allowed = false; subject.followSwitch();
   await until(() => streams.at(-1).id === 'mirroring');
   assert.ok(agents.every(agent => agent.stopped));
+  subject.stopAll();
+});
+
+test('tirar o celular (ou fechar a janela) enquanto ele ainda é procurado não o coloca na tela depois', async () => {
+  for (const takeOff of [subject => subject.stop('a'), subject => subject.stopAll()]) {
+    const { subject, streams } = mirror();
+    const starting = subject.start('a');
+    takeOff(subject);
+    await starting;
+    for (let i = 0; i < 20; i++) await turn();
+    assert.equal(subject.has('a'), false);
+    assert.equal(streams.length, 0);
+    subject.stopAll();
+  }
+});
+
+test('reconectar pelo Wi-Fi sem o celular voltar à lista tenta uma vez na hora e depois espera', async () => {
+  let reached = 0;
+  const { subject, state, streams } = mirror({ phones: [android('a', { connection: 'wifi' })], reach: async () => { await turn(); reached++; return true; }, wait: () => new Promise(() => {}) });
+  await subject.start('a');
+  await until(() => streams.length === 1);
+  state.phones = [];
+  streams[0].emit({ kind: 'end', reason: 'SCREEN_STREAM_ENDED' });
+  // The picture's end waits before looking again: asking for the phones wakes it.
+  await turn(); await subject.phones();
+  for (let i = 0; i < 30; i++) await turn();
+  assert.equal(reached, 2, 'a primeira reconexão é olhada na hora; a segunda já espera');
   subject.stopAll();
 });

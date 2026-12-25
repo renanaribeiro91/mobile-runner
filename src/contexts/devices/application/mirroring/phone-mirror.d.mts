@@ -23,6 +23,8 @@ export type Mirror = MirrorSources & {
   reach: (id: string) => Promise<boolean>,
   wait: (ms: number) => Promise<unknown>,
   shown: Map<string, Shown>,
+  /** Phones asked for and still being looked for: taking one off drops its request. */
+  asking: Map<string, object>,
   /** What the last look found: showing a phone the person has just seen in the list does not look again. */
   seen: Phone[],
   /** Every phone that was ready once: one that is away when its page comes back is waited for. */

@@ -17,7 +17,7 @@ import { mirrorRequest } from './mirror-request.mjs';
  */
 export function createPhoneMirror({ askWindow, reach = async () => false, automatorAllowed = () => true, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()), ...sources }) {
   /** @type {import('./phone-mirror.d.mts').Mirror} */
-  const mirror = { ...sources, reach, automatorAllowed, wait, shown: new Map(), seen: [], known: new Map() };
+  const mirror = { ...sources, reach, automatorAllowed, wait, shown: new Map(), asking: new Map(), seen: [], known: new Map() };
   const { shown } = mirror;
 
   return {
@@ -32,7 +32,11 @@ export function createPhoneMirror({ askWindow, reach = async () => false, automa
     },
     /** @param {string} id */
     async start(id) {
+      const request = {};
+      mirror.asking.set(id, request);
       const there = mirror.seen.find(item => item.id === id && item.ready) ?? (await look(mirror)).find(item => item.id === id);
+      if (mirror.asking.get(id) !== request) return;
+      mirror.asking.delete(id);
       const phone = there?.ready ? there : mirror.known.get(id) ?? there;
       if (!phone) throw new RunnerError('DEVICE_UNREACHABLE');
       if (!phone.ready) throw new RunnerError('VIEW_UNAVAILABLE', { reason: phone.missing });
@@ -45,8 +49,8 @@ export function createPhoneMirror({ askWindow, reach = async () => false, automa
       void keepShown(mirror, entry, !there?.ready);
     },
     /** @param {string} id */
-    stop(id) { const entry = shown.get(id); if (entry) release(mirror, entry); },
-    stopAll() { for (const entry of [...shown.values()]) release(mirror, entry); },
+    stop(id) { mirror.asking.delete(id); const entry = shown.get(id); if (entry) release(mirror, entry); },
+    stopAll() { mirror.asking.clear(); for (const entry of [...shown.values()]) release(mirror, entry); },
     /** @param {string} id */
     has: id => shown.has(id),
     /** A session is about to open its own agent on this phone. @param {string} id */
