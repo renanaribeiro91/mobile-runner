@@ -1,7 +1,7 @@
 // @ts-check
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { buildIntent, intent } from '../run-intent.mjs';
-import { compact, hints, string, text } from '../tool-kit.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { buildIntent, intent } from '../request/run-intent.mjs';
+import { compact, hints, string, text } from '../server/tool-kit.mjs';
 
 const installView = (/** @type {any} */ operation) => compact({ id: operation.id, state: operation.state, device: operation.device?.name, platform: operation.platform, source: operation.source, error: operation.error,
   message: [errorMessages[operation.error ?? operation.warning ?? ''], operation.cleanupFailed && errorMessages.INSTALL_CLEANUP_FAILED].filter(Boolean).join(' ') || undefined, warning: operation.warning, cleanupFailed: operation.cleanupFailed, appId: operation.installed?.appId, log: operation.log?.slice(-8).map((/** @type {any} */ entry) => entry.message), at: operation.updatedAt });

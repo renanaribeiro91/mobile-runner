@@ -1,5 +1,5 @@
 // @ts-check
-import { fold } from '../../../shared/domain/resolution.mjs';
+import { fold } from '../../../shared/domain/values/resolution.mjs';
 import { CLAMPED, ENUM_WORDS, FIELD_WORDS, NO, YES } from './spoken-words.constants.mjs';
 
 /** A value in the form the field takes, or why it cannot be read. @typedef {{ value: any } | { bad: string }} Read */

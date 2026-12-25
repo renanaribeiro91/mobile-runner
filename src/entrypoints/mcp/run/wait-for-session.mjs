@@ -1,7 +1,7 @@
 // @ts-check
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { TERMINAL_STATES } from '../../../shared/domain/session-states.mjs';
-import { sleep } from '../tool-kit.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { sleep } from '../server/tool-kit.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
 

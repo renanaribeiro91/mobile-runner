@@ -1,5 +1,5 @@
 // @ts-check
-import { label } from '../../../shared/domain/resolution.mjs';
+import { label } from '../../../shared/domain/values/resolution.mjs';
 import { Stop, orQuestion, pick } from '../request/ask.mjs';
 import { asChoice } from '../request/projects.mjs';
 

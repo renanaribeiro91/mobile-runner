@@ -1,7 +1,7 @@
 // @ts-check
 import { startLine } from '../../../contexts/projects/domain/version-label.mjs';
-import { label, optionList, resolveTerm, words } from '../../../shared/domain/resolution.mjs';
-import { variantsIn } from '../../../shared/domain/run-words.mjs';
+import { label, optionList, resolveTerm, words } from '../../../shared/domain/values/resolution.mjs';
+import { variantsIn } from '../../../shared/domain/sessions/run-words.mjs';
 import { Stop, pick } from '../request/ask.mjs';
 import { chooseDevice } from '../request/devices.mjs';
 import { asChoice, defaultEnvironment, findProject, offeredPlatforms } from '../request/projects.mjs';

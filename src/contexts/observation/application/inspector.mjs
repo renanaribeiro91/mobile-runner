@@ -1,5 +1,5 @@
 // @ts-check
-import { reduxHookScript } from '../infrastructure/inspector/redux-hook.mjs';
+import { reduxHookScript } from '../infrastructure/inspector/state/redux-hook.mjs';
 import { createElementPicker } from './inspector/element-picker.mjs';
 import { createElementQuery } from './inspector/elements.mjs';
 import { createPageDebugger } from './inspector/page-debugger.mjs';
@@ -12,7 +12,7 @@ import { createStoreReader } from './inspector/store.mjs';
 /**
  * Looks inside a session's page and storage: the inspector window, element and storage queries, the store and the app's databases. Everything attaches
  * only when asked; nothing here runs while the inspector is closed.
- * @param {Pick<StorageDeps, 'linkOf' | 'databasesOf' | 'openCopy'> & { hub: ReturnType<typeof import('../infrastructure/inspector/hub.mjs').createInspectorHub>,
+ * @param {Pick<StorageDeps, 'linkOf' | 'databasesOf' | 'openCopy'> & { hub: ReturnType<typeof import('../infrastructure/inspector/connection/hub.mjs').createInspectorHub>,
  *   webkitOf?: StorageDeps['webkitOf'], now?: () => number }} deps `webkitOf`: the WebKit Web Inspector connection of an iPhone or Simulator app, when attached.
  */
 export function createInspector({ hub, linkOf, databasesOf, openCopy, webkitOf = () => undefined, now = Date.now }) {

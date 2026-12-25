@@ -1,5 +1,5 @@
 // @ts-check
-import { exec } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/execution/child.mjs';
 
 const DAEMON = 'org.gradle.launcher.daemon.bootstrap.GradleDaemon';
 /** Only the java process itself: a shell or search whose command line merely mentions the daemon is not one. */

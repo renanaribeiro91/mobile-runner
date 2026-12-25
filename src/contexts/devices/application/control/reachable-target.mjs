@@ -1,8 +1,8 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { flatten } from '../../domain/device-tree.mjs';
-import { centreOf, distance, within } from '../../domain/screen-geometry.mjs';
-import { INERT_ROLES, KEYBOARD_SETTLE_MS } from '../device-control.constants.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { flatten } from '../../domain/screen/device-tree.mjs';
+import { centreOf, distance, within } from '../../domain/screen/screen-geometry.mjs';
+import { INERT_ROLES, KEYBOARD_SETTLE_MS } from '../session/device-control.constants.mjs';
 
 const keyboardOf = (/** @type {any[]} */ nodes) => flatten(nodes).find(node => node.role === 'keyboard' && node.rect);
 

@@ -1,13 +1,13 @@
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { findRepository, forSourceMode, listRepositories } from '../../projects/application/catalog.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract, requirements } from '../../projects/application/project-contract.mjs';
-import { readContractText } from '../../projects/application/revision-files.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { findRepository, forSourceMode, listRepositories } from '../../projects/application/registration/catalog.mjs';
+import { PROJECT_CONTRACT_FILE, parseProjectContract, requirements } from '../../projects/application/contract/project-contract.mjs';
+import { readContractText } from '../../projects/application/contract/revision-files.mjs';
 import { configuredCells } from '../../projects/domain/project-run.mjs';
 import { readProjectFile } from '../../projects/infrastructure/project-file.mjs';
-import { listGitRefs, readHead, readRef } from '../../source/infrastructure/git-sources.mjs';
+import { listGitRefs, readHead, readRef } from '../../source/infrastructure/git/git-sources.mjs';
 import { listSessions, withLinkUsers } from './session.mjs';
-import { isRunning } from '../../../shared/domain/session-states.mjs';
+import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
 
 /** The live session of a project that serves an address in the given version (any version when none is given); never a stopped one. */
 export async function runningProvider(root, repositoryId, version) {

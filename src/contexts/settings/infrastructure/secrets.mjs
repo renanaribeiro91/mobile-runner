@@ -1,9 +1,9 @@
-import { STAGE_SOURCE } from '../../../shared/domain/stage.mjs';
+import { STAGE_SOURCE } from '../../../shared/domain/sessions/stage.mjs';
 import { readFile, mkdir, open, unlink } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
-import { exec } from '../../../shared/process/child.mjs';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { exec } from '../../../shared/process/execution/child.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
 

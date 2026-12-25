@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 

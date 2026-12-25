@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { rename } from '../../../../shared/files/raw-fs.mjs';
-import { openDownload, readText } from '../../../../shared/process/http-download.mjs';
+import { openDownload, readText } from '../../../../shared/process/downloads/http-download.mjs';
 
 const INDEX_URL = 'https://nodejs.org/dist/index.json';
 const FRESH_MS = 24 * 60 * 60 * 1000;

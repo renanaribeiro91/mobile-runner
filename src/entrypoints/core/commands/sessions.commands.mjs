@@ -1,10 +1,10 @@
 import { fixedPortConflict, protectedPortOwner, stopPortOwner } from '../../../contexts/sessions/application/port-conflict.mjs';
 import { publicSession } from '../../../contexts/sessions/application/public-session.mjs';
 import { listSessions, readSession, verifySession, withLinkUsers } from '../../../contexts/sessions/application/session.mjs';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { isRunning, isUncertain } from '../../../shared/domain/session-states.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-import { portOwner } from '../../../shared/process/port-listeners.mjs';
+import { portOwner } from '../../../shared/process/ports/port-listeners.mjs';
 
 /** The sessions: planned, started, listed, shared and stopped. */
 export const sessionsCommands = core => ({

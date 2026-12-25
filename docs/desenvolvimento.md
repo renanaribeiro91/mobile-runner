@@ -17,16 +17,16 @@ Rode a verificação que a mudança alcança, não a suíte inteira a cada ediç
 
 | Você mudou | Rode |
 | --- | --- |
-| `ui/src/` | `npx biome check .`, `npm run typecheck`, `npm run test:ui`; toda tela em escuro, claro e janela pequena: `npm run screens -- <pasta> [cena]`, que aponta o que saiu cortado, espremido ou fora da janela (a liberação roda isso e página nova sem cena reprova), e olhe as fotos do que mudou; imagens da tela de sessão e custo dos logs: `npm run build && node tests/ui/capture-sessao.mjs [shots\|perf\|lista\|tamanho]`; aba Agentes e processos iniciados: `node tests/ui/capture-agentes.mjs` |
+| `ui/src/` | `npx biome check .`, `npm run typecheck`, `npm run test:ui`; toda tela em escuro, claro e janela pequena: `npm run screens -- <pasta> [cena]`, que aponta o que saiu cortado, espremido ou fora da janela (a liberação roda isso e página nova sem cena reprova), e olhe as fotos do que mudou; imagens da tela de sessão e custo dos logs: `npm run build && node tests/ui/capture/capture-sessao.mjs [shots\|perf\|lista\|tamanho]`; aba Agentes e processos iniciados: `node tests/ui/capture/capture-agentes.mjs` |
 | `domain/` de um assunto | `npm test` |
 | `application/` ou `infrastructure/` de um assunto, ou `src/shared/` | `npm test`, `npm run test:integration` |
 | `electron/` (canais, preload, schemas) | `npm test`, `npm run test:integration`, `npm run test:ui` |
 | `docs/guias/` | nenhuma suíte; confira que cada tópico da Ajuda continua apontando para um arquivo existente, porque a Ajuda lê esses `.md` no build |
 | `tests/` | só a suíte do arquivo que você mexeu |
-| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado) |
+| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/verification/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado) |
 | `.gitignore`, documentação fora de `docs/guias/`, arquivo que não entra no build | nenhuma |
 
-Durante o trabalho, teste focado: `node scripts/run-tests.mjs tests/unit/<arquivo>`. Rodar o arquivo direto com `node --test` exige `MR_DATA_DIR` apontando para uma pasta temporária: sem ela o teste falha ao carregar, porque nenhum teste escreve na pasta de dados da pessoa (`~/.mobile-runner`). O gate completo roda uma vez, depois da última edição.
+Durante o trabalho, teste focado: `node scripts/development/run-tests.mjs tests/unit/<arquivo>`. Rodar o arquivo direto com `node --test` exige `MR_DATA_DIR` apontando para uma pasta temporária: sem ela o teste falha ao carregar, porque nenhum teste escreve na pasta de dados da pessoa (`~/.mobile-runner`). O gate completo roda uma vez, depois da última edição.
 
 Três casos em que a tabela engana — nesses, rode a linha mais ampla:
 
@@ -48,7 +48,7 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 | Entrada da CLI | `src/cli.mjs` |
 | Resposta a uma chamada do app ou do agente | `src/entrypoints/core/commands/<assunto>.commands.mjs` |
 | O que o motor mantém vivo entre as chamadas | `src/entrypoints/core/` |
-| Allowlist e validação IPC | `electron/ipc-channels.mjs` e `electron/ipc-schemas.mjs` |
+| Allowlist e validação IPC | `electron/ipc/ipc-channels.mjs` e `electron/ipc/ipc-schemas.mjs` |
 | Componente de interface | `ui/src/` |
 | Contratos de repositório e do projeto | [Manifestos](referencia/manifestos.md) |
 

@@ -1,5 +1,5 @@
-import { hasFixedPort } from '../../../../shared/domain/pipeline.mjs';
-import { portReleased } from '../../../../shared/process/port-wait.mjs';
+import { hasFixedPort } from '../../../../shared/domain/sessions/pipeline.mjs';
+import { portReleased } from '../../../../shared/process/ports/port-wait.mjs';
 import { argumentVariables } from '../../../build/domain/server-variables.mjs';
 import { GIB, diskVerdict, gibText } from '../../../toolchain/domain/check-copy.mjs';
 import { issue, pending } from './plan-report.mjs';

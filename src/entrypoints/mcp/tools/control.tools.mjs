@@ -1,13 +1,13 @@
 // @ts-check
-import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from '../../../contexts/devices/domain/device-ops.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { interpretEnvironment, optionsText } from '../../../shared/domain/phrases.mjs';
-import { optionList } from '../../../shared/domain/resolution.mjs';
-import { agentMessages } from '../agent-messages.constants.mjs';
-import { capabilitiesText, operationText } from '../device-text.mjs';
-import { actText, actionFields, elementRef, flowText, waitFields, waitText } from '../screen-text.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { compact, hints, png, string, text } from '../tool-kit.mjs';
+import { DEVICE_OPS, ENVIRONMENT_KINDS, paramsSchema } from '../../../contexts/devices/domain/control/device-ops.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { interpretEnvironment, optionsText } from '../../../shared/domain/values/phrases.mjs';
+import { optionList } from '../../../shared/domain/values/resolution.mjs';
+import { agentMessages } from '../server/agent-messages.constants.mjs';
+import { capabilitiesText, operationText } from '../presentation/device-text.mjs';
+import { actText, actionFields, elementRef, flowText, waitFields, waitText } from '../presentation/screen-text.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { compact, hints, png, string, text } from '../server/tool-kit.mjs';
 
 /** What is read and done on the screen and on the device. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const controlTools = [

@@ -1,7 +1,7 @@
 // @ts-check
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { folderNeeds } from '../../build/application/native-needs.mjs';
-import { listRepositories } from '../../projects/application/catalog.mjs';
+import { listRepositories } from '../../projects/application/registration/catalog.mjs';
 
 /** @typedef {{ name: string } & import('../../build/application/native-needs.mjs').NativeNeeds} ProjectNeeds */
 

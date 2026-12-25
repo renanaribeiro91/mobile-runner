@@ -1,17 +1,17 @@
 // @ts-check
 import { access } from 'node:fs/promises';
 import path from 'node:path';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { avdImageSdk, compatibleAvd } from '../../devices/infrastructure/android/avd.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
+import { avdImageSdk, compatibleAvd } from '../../devices/infrastructure/android/emulator/avd.mjs';
 import { xcodeServes } from '../../build/domain/capacitor-needs.mjs';
-import { checkAcceleration } from '../../toolchain/infrastructure/acceleration.mjs';
-import { findAndroidStudio } from '../../toolchain/infrastructure/android-studio.mjs';
-import { androidSdks, hostAvdArchitecture } from '../../toolchain/infrastructure/android-sdk.mjs';
-import { withLoginEnv } from '../../toolchain/infrastructure/login-env.mjs';
-import { findSdkManager } from '../../toolchain/infrastructure/sdkmanager.mjs';
-import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
-import { XCODE_PROBLEMS, probeXcode } from '../../toolchain/infrastructure/xcode.mjs';
+import { checkAcceleration } from '../../toolchain/infrastructure/android/acceleration.mjs';
+import { findAndroidStudio } from '../../toolchain/infrastructure/android/android-studio.mjs';
+import { androidSdks, hostAvdArchitecture } from '../../toolchain/infrastructure/android/android-sdk.mjs';
+import { withLoginEnv } from '../../toolchain/infrastructure/environment/login-env.mjs';
+import { findSdkManager } from '../../toolchain/infrastructure/android/sdkmanager.mjs';
+import { toolSearchDirs } from '../../toolchain/infrastructure/environment/toolchains.mjs';
+import { XCODE_PROBLEMS, probeXcode } from '../../toolchain/infrastructure/apple/xcode.mjs';
 import { fix, fixes, macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** Hardware acceleration, as the emulator itself answers (`-accel-check`, exit 0 = usable: KVM, WHPX, AEHD, HAXM); on Linux, without an emulator to ask, /dev/kvm. */

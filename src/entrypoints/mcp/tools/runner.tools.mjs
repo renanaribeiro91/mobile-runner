@@ -1,7 +1,7 @@
 // @ts-check
-import { LIVE_STATES } from '../../../shared/domain/session-states.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { CONFIRM, compact, hints, sleep, string, text } from '../tool-kit.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { CONFIRM, compact, hints, sleep, string, text } from '../server/tool-kit.mjs';
 
 const UPDATE_POLL_MS = 2000;
 

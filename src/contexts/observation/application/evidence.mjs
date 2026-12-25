@@ -3,11 +3,11 @@ import { constants } from 'node:fs';
 import { chmod, copyFile, link, writeFile } from 'node:fs/promises';
 import { freeBytesOf } from '../../../shared/files/disk-free.mjs';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { createEvidenceFolder } from './evidence-folder.mjs';
-import { isPhysicalIos } from '../../devices/infrastructure/ios/devicectl.mjs';
+import { isPhysicalIos } from '../../devices/infrastructure/ios/device/devicectl.mjs';
 import { privateDirectory } from '../../../shared/files/owned-paths.mjs';
-import { isRunning } from '../../../shared/domain/session-states.mjs';
+import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
 
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
 const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g, '-');

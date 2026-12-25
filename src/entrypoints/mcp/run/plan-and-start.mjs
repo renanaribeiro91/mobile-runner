@@ -1,5 +1,5 @@
 // @ts-check
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { Stop } from '../request/ask.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */

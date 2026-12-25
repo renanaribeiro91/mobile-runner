@@ -22,7 +22,7 @@ agentdb.rvf.lock
 
 # Estado local de ferramentas de agente (só da máquina do dev)
 .omc/
-release/
+/release/
 
 # Claude/ruflo tooling auto-updated by hooks
 .claude/helpers/

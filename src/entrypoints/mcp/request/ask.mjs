@@ -1,7 +1,7 @@
 // @ts-check
-import { optionList, resolveTerm } from '../../../shared/domain/resolution.mjs';
+import { optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
 
-/** @typedef {import('../../../shared/domain/resolution.mjs').Named} Named */
+/** @typedef {import('../../../shared/domain/values/resolution.mjs').Named} Named */
 /** @typedef {{ field: string, options: Named[] }} Ask */
 
 /** The person or the agent must act before the run can go on; `message` says what, `ask` names the field and the real options when one choice is enough. */

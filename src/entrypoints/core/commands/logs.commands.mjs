@@ -1,4 +1,4 @@
-import { exportBody, readRequest } from '../../../contexts/observation/infrastructure/logs/request-store.mjs';
+import { exportBody, readRequest } from '../../../contexts/observation/infrastructure/logs/storage/request-store.mjs';
 import { readSession } from '../../../contexts/sessions/application/session.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 

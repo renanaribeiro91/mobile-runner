@@ -1,13 +1,13 @@
-import { exec } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/execution/child.mjs';
 import { createHash } from 'node:crypto';
 import { cp, lstat, readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { fileHash } from '../../../../shared/files/file-hash.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/files/owned-paths.mjs';
-import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android-sdk.mjs';
-import { DERIVED_DATA } from '../xcode-project.mjs';
+import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
+import { DERIVED_DATA } from '../native/projects/xcode-project.mjs';
 
 const KINDS = { android: ['.apk', '.aab'], ios: ['.app', '.ipa'] };
 const SKIP = new Set(['node_modules', '.git', 'Pods', 'intermediates', 'tmp', 'generated', 'SourcePackages']);

@@ -1,7 +1,7 @@
 // @ts-check
-import { interpretSources, interpretStorage, optionsText } from '../../../shared/domain/phrases.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { compact, hints, string, text } from '../tool-kit.mjs';
+import { interpretSources, interpretStorage, optionsText } from '../../../shared/domain/values/phrases.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { compact, hints, string, text } from '../server/tool-kit.mjs';
 
 /** The page of the app: elements, storage, sources, performance and store. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const inspectorTools = [

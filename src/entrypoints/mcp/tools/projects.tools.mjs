@@ -1,9 +1,9 @@
 // @ts-check
 import os from 'node:os';
-import { intent } from '../run-intent.mjs';
+import { intent } from '../request/run-intent.mjs';
 import { runnablePlatforms } from '../request/projects.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { CONFIRM, compact, hints, string, text } from '../server/tool-kit.mjs';
 
 /** @param {{ paths: any[], notices: any[] }} known */
 const knownText = ({ paths, notices }) => [

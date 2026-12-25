@@ -1,5 +1,5 @@
-import { errorMessages } from '../../shared/domain/error-messages.mjs';
-import { RunnerError } from '../../shared/domain/errors.mjs';
+import { errorMessages } from '../../shared/domain/errors/error-messages.mjs';
+import { RunnerError } from '../../shared/domain/errors/errors.mjs';
 
 const MARKS = { ok: '✓', warn: '!', pending: '…' };
 /** Checklist text for the commands people read; every other result stays JSON. */

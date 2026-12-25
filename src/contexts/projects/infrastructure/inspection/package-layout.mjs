@@ -1,7 +1,7 @@
 import path from 'node:path';
 import yaml from 'js-yaml';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
-import { gitBlobFact } from '../../../source/infrastructure/source-evidence.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { validPattern, workspaceMatch, workspacePatterns } from '../../domain/workspace-patterns.mjs';
 import { gitText, gitTree } from './git.mjs';
 

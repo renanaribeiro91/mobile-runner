@@ -1,6 +1,6 @@
 // @ts-check
-import { bestMatch, resolveTerm } from '../../../shared/domain/resolution.mjs';
-import { LIVE_STATES } from '../../../shared/domain/session-states.mjs';
+import { bestMatch, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
 import { isObject, targetField } from './coerce.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */

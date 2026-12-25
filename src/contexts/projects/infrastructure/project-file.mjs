@@ -2,7 +2,7 @@ import { lstat, open, readFile, realpath, unlink } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../shared/files/owned-paths.mjs';
 
 const MAX_BYTES = 256 * 1024;

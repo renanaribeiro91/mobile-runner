@@ -1,4 +1,4 @@
-import { requireCondition, RunnerError } from '../../shared/domain/errors.mjs';
+import { requireCondition, RunnerError } from '../../shared/domain/errors/errors.mjs';
 import { configurationCommands } from './commands/configuration.commands.mjs';
 import { machineCommands } from './commands/machine.commands.mjs';
 import { projectsCommands } from './commands/projects.commands.mjs';

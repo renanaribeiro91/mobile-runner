@@ -1,12 +1,12 @@
 // @ts-check
-import { exec } from '../process/child.mjs';
+import { exec } from '../process/execution/child.mjs';
 import { randomUUID } from 'node:crypto';
 import { link, lstat, mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir } from './paths.mjs';
 import { ownedPath } from './owned-paths.mjs';
-import { resolveBinary } from '../process/resolve-binary.mjs';
-import { RunnerError } from '../domain/errors.mjs';
+import { resolveBinary } from '../process/execution/resolve-binary.mjs';
+import { RunnerError } from '../domain/errors/errors.mjs';
 
 const run = async (name, args, options) => exec(await resolveBinary(name), args, options);
 // A cold PowerShell on a slow corporate machine takes well over 3 s to start.

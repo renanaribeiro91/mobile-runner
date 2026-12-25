@@ -15,5 +15,5 @@ export const diskCommands = core => ({
     if (by === 'agent') core.window.actionApprovals.require(`cache_prune:${core.disk.sortedKey(payload.groups)}`, payload.confirm, { op: 'cache_prune', groups: payload.groups });
     core.disk.estimates.clear(); return (await import('../../../contexts/housekeeping/application/cache-prune.mjs')).pruneCache({ groups: payload.groups, working: core.disk.installWorking, removeRecords: core.sessions.removeSessionRecords }); },
   'cache.estimate': payload => core.disk.estimateCache(payload.groups),
-  'files.reveal': async payload => ({ path: await (await import('../../../contexts/projects/application/reveal-path.mjs')).revealablePath(payload.path) }),
+  'files.reveal': async payload => ({ path: await (await import('../../../contexts/projects/application/execution/reveal-path.mjs')).revealablePath(payload.path) }),
 });

@@ -1,12 +1,12 @@
 import path from 'node:path';
-import { findRepository, listRepositories, removeRepository } from '../../../contexts/projects/application/catalog.mjs';
-import { draftProjectContract } from '../../../contexts/projects/application/draft-project-contract.mjs';
-import { inspectRepositoryPath } from '../../../contexts/projects/application/inspect-projects.mjs';
-import { addRepository } from '../../../contexts/projects/application/register-project.mjs';
-import { registerWorkingCopy } from '../../../contexts/projects/application/working-copies.mjs';
-import { listGitBranches } from '../../../contexts/source/infrastructure/git-sources.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { findRepository, listRepositories, removeRepository } from '../../../contexts/projects/application/registration/catalog.mjs';
+import { draftProjectContract } from '../../../contexts/projects/application/contract/draft-project-contract.mjs';
+import { inspectRepositoryPath } from '../../../contexts/projects/application/registration/inspect-projects.mjs';
+import { addRepository } from '../../../contexts/projects/application/registration/register-project.mjs';
+import { registerWorkingCopy } from '../../../contexts/projects/application/registration/working-copies.mjs';
+import { listGitBranches } from '../../../contexts/source/infrastructure/git/git-sources.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { sourceRoots } from '../arguments.mjs';
 
@@ -24,7 +24,7 @@ export const projectsCommands = {
     const local = options.source === 'local';
     requireCondition(!local || options.ref === undefined, 'ARGUMENT_INVALID');
     const ref = local ? undefined : options.ref ?? (await findRepository(dataDir, options.repo))?.defaultBranch;
-    return (await import('../../../contexts/projects/application/contract-file.mjs')).readProjectContract({ repositoryId: options.repo, sourceMode: local ? 'local' : 'ref', ...(ref ? { ref } : {}) });
+    return (await import('../../../contexts/projects/application/contract/contract-file.mjs')).readProjectContract({ repositoryId: options.repo, sourceMode: local ? 'local' : 'ref', ...(ref ? { ref } : {}) });
   },
   'projects.inspect': options => inspectRepositoryPath(options.path, options.branch ?? 'HEAD'),
   'projects.draft': async options => { needs(options.path); return draftProjectContract(path.resolve(options.path)); },

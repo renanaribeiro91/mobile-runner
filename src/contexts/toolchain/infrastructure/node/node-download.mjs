@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { inside, ownedPath } from '../../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
-import { downloadFailure, downloadVerified } from '../../../../shared/process/download-verified.mjs';
-import { openDownload, readText } from '../../../../shared/process/http-download.mjs';
+import { downloadFailure, downloadVerified } from '../../../../shared/process/downloads/download-verified.mjs';
+import { openDownload, readText } from '../../../../shared/process/downloads/http-download.mjs';
 import { releaseName } from './node-files.mjs';
 
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024;

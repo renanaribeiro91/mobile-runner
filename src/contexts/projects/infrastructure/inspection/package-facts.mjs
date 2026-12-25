@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
-import { gitBlobFact } from '../../../source/infrastructure/source-evidence.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { gitText } from './git.mjs';
 import { androidFacts, androidTasks, capacitorConfigFacts, capacitorPackageFacts, iosFacts } from './native.mjs';
 

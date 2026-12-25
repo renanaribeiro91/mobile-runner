@@ -26,13 +26,12 @@ files:
   - "!node_modules/typescript/{bin,lib/{_*.js,tsc.js,tsserver.js,tsserverlibrary.js,typingsInstaller.js,watchGuard.js,typesMap.json,cs,de,es,fr,it,ja,ko,pl,pt-br,ru,tr,zh-cn,zh-tw}}"
   - "!node_modules/typescript/**/*.d.ts"
   - "!**/*.map"
-  - "!**/*.test.mjs"
 mac:
   target:
     - target: dmg
       arch: [arm64, x64]
-  entitlements: electron/entitlements.mac.plist
-  entitlementsInherit: electron/entitlements.mac.plist
+  entitlements: electron/packaging/entitlements.mac.plist
+  entitlementsInherit: electron/packaging/entitlements.mac.plist
   # macOS asks Camera once, with this text, the first time an iPhone on the cable is shown: that is what it calls the phone's picture.
   # macOS asks Local Network once, with this text, the first time the app reaches a device on the Wi-Fi (the iPhone's screen and taps).
   extendInfo:

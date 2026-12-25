@@ -1,7 +1,7 @@
-import { inspectProjects, inspectRepositoryPath } from '../../../projects/application/inspect-projects.mjs';
+import { inspectProjects, inspectRepositoryPath } from '../../../projects/application/registration/inspect-projects.mjs';
 import { installSpec } from '../../../projects/domain/package-layout.mjs';
-import { projectInstallCommand } from '../../../projects/application/project-contract.mjs';
-import { readPackageText } from '../../../projects/application/revision-files.mjs';
+import { projectInstallCommand } from '../../../projects/application/contract/project-contract.mjs';
+import { readPackageText } from '../../../projects/application/contract/revision-files.mjs';
 import { appVersionOf } from '../../../projects/domain/version-label.mjs';
 
 // An inspection reads blobs of one exact commit, so its result never changes for that commit: repeated plans reuse it.

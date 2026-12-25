@@ -1,7 +1,7 @@
 // @ts-check
-import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/disk-groups.mjs';
-import { interpretEnvironment, words } from '../../../shared/domain/phrases.mjs';
-import { interpretRun } from '../../../shared/domain/run-words.mjs';
+import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/values/disk-groups.mjs';
+import { interpretEnvironment, words } from '../../../shared/domain/values/phrases.mjs';
+import { interpretRun } from '../../../shared/domain/sessions/run-words.mjs';
 
 /**
  * The one home for what a person may say to the Runner: which tool a phrase asks for (`route`) and what the phrase gives that tool (`hear`).

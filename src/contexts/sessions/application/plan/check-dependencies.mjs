@@ -1,16 +1,16 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { readRevisionFile } from '../../../projects/application/revision-files.mjs';
+import { readRevisionFile } from '../../../projects/application/contract/revision-files.mjs';
 import { resolveCliSecrets } from '../../../settings/infrastructure/secrets.mjs';
 import { getSettings } from '../../../settings/infrastructure/settings.mjs';
-import { withDependencyKeyCache } from '../../../source/infrastructure/dependency-key-cache.mjs';
-import { dependenciesCached } from '../../../source/infrastructure/deps-cache.mjs';
-import { projectRegistryConfig, readUserNpmrc, resolveRegistryUrl, tokenKeyFor, vaultTokenApplies } from '../../../source/infrastructure/registry.mjs';
-import { gitBlobFact } from '../../../source/infrastructure/source-evidence.mjs';
+import { withDependencyKeyCache } from '../../../source/infrastructure/dependencies/dependency-key-cache.mjs';
+import { dependenciesCached } from '../../../source/infrastructure/dependencies/deps-cache.mjs';
+import { projectRegistryConfig, readUserNpmrc, resolveRegistryUrl, tokenKeyFor, vaultTokenApplies } from '../../../source/infrastructure/dependencies/registry.mjs';
+import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { registryFailure } from '../../../toolchain/domain/check-copy.mjs';
-import { caFile } from '../../../toolchain/infrastructure/corporate-ca.mjs';
+import { caFile } from '../../../toolchain/infrastructure/environment/corporate-ca.mjs';
 import { diagnostic, issue, pending } from './plan-report.mjs';
 import { installFor } from './revision-facts.mjs';
 

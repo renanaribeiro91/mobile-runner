@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, open, readFile, readdir, rm, unlink, lstat } from 'node:fs/promises';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';

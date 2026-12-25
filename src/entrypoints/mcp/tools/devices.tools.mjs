@@ -1,5 +1,5 @@
 // @ts-check
-import { hints, string, text } from '../tool-kit.mjs';
+import { hints, string, text } from '../server/tool-kit.mjs';
 
 /** The devices: listed, created, opened and mirrored. @type {import('./tool.d.mts').ToolDefinition[]} */
 /** The person's next step for an Android that is not in the list. */

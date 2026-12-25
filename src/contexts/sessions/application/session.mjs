@@ -1,15 +1,15 @@
 // @ts-check
-import { contactSession } from '../../observation/infrastructure/logs/control.mjs';
+import { contactSession } from '../../observation/infrastructure/logs/console/control.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { ownerIdentified, probeFolder, recordedPidAlive, probeProcesses, stopProcesses } from '../infrastructure/session-processes.mjs';
-import { LIVE_STATES, TERMINAL_STATES, isUncertain } from '../../../shared/domain/session-states.mjs';
+import { LIVE_STATES, TERMINAL_STATES, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { ownedPath, privateDirectory, writePrivate } from '../../../shared/files/owned-paths.mjs';
-import { releaseLogStore, sessionLogStore } from '../../observation/infrastructure/logs/shared-log-stores.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
+import { releaseLogStore, sessionLogStore } from '../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { removeTree, rename } from '../../../shared/files/raw-fs.mjs';
 
 export const OWNER = 'mobile-runner';

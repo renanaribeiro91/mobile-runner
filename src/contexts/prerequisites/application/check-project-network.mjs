@@ -4,13 +4,13 @@ import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { detectVpnClient } from '../../../shared/network/corporate-network.mjs';
 import { proxyCredentialsIgnored } from '../../../shared/network/system-proxy.mjs';
-import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { listRepositories } from '../../projects/application/catalog.mjs';
-import { readRevisionFile } from '../../projects/application/revision-files.mjs';
+import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
+import { listRepositories } from '../../projects/application/registration/catalog.mjs';
+import { readRevisionFile } from '../../projects/application/contract/revision-files.mjs';
 import { getSettings } from '../../settings/infrastructure/settings.mjs';
-import { pingRegistry, projectRegistryConfig, readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/registry.mjs';
+import { pingRegistry, projectRegistryConfig, readUserNpmrc, resolveRegistryUrl } from '../../source/infrastructure/dependencies/registry.mjs';
 import { isPublicRegistryHost, registryFailure, registryWhat } from '../../toolchain/domain/check-copy.mjs';
-import { caFile, missingAuthority } from '../../toolchain/infrastructure/corporate-ca.mjs';
+import { caFile, missingAuthority } from '../../toolchain/infrastructure/environment/corporate-ca.mjs';
 
 /** @param {{ pings: { url: string, result: any }[], vpn: any, authority?: { name: string, expiredAt?: string } | null }} input */
 export function registryNetworkItem({ pings, vpn, authority = null }) {

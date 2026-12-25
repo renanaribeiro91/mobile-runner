@@ -1,6 +1,6 @@
 // @ts-check
-import { exec } from '../../../shared/process/child.mjs';
-import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
+import { exec } from '../../../shared/process/execution/child.mjs';
+import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
 import { macFix, macFixes } from '../domain/prerequisite-fixes.mjs';
 
 export function firewallItem({ state, blockAll = '', apps = '', execPath }) {

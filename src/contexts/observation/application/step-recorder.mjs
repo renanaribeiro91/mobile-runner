@@ -2,8 +2,8 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
-import { happenedAt } from '../domain/event-time.mjs';
-import { buildSteps, stepsDocument } from '../domain/step-by-step.mjs';
+import { happenedAt } from '../domain/logs/event-time.mjs';
+import { buildSteps, stepsDocument } from '../domain/report/step-by-step.mjs';
 
 /** The page and the log hand over what happened a moment after it did. */
 const SETTLE_MS = 900;

@@ -2,10 +2,10 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { dataDir } from '../../../shared/files/paths.mjs';
-import { exec } from '../../../shared/process/child.mjs';
-import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
+import { exec } from '../../../shared/process/execution/child.mjs';
+import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
 import { nodeMirror } from '../../toolchain/infrastructure/node/node-download.mjs';
-import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
+import { toolSearchDirs } from '../../toolchain/infrastructure/environment/toolchains.mjs';
 import { macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** Node as the Runner uses it for projects: the ones it installed (runtimes/) and the one on this computer's PATH, never the Node bundled in the app. */

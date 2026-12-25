@@ -12,4 +12,4 @@ Inviolável. Rápido e fluido é requisito do produto, igual a funcionar. Se dem
 
 **Percebeu lentidão durante qualquer trabalho?** Meça, ache a etapa que gasta o tempo e corrija na origem. Se a causa estiver fora do Runner, registre a medida em [status.md](../operacao/status.md).
 
-**Exemplo.** A imagem do iPhone por Wi-Fi era lenta porque cada quadro saía com qualidade mínima de 90%. O ajuste ficou onde a imagem nasce (`src/contexts/devices/infrastructure/ios/wda-source.mjs`), e não num intervalo maior na tela.
+**Exemplo.** A imagem do iPhone por Wi-Fi era lenta porque cada quadro saía com qualidade mínima de 90%. O ajuste ficou onde a imagem nasce (`src/contexts/devices/infrastructure/ios/agent/wda-source.mjs`), e não num intervalo maior na tela.

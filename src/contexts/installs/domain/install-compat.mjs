@@ -1,5 +1,5 @@
 // @ts-check
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 const KIND_PLATFORM = { apk: 'android', ipa: 'ios', app: 'ios' };
 

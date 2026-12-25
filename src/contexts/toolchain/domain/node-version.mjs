@@ -1,4 +1,4 @@
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 
 const NUMERIC = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/;
 const RANGE = /^(>=|\^|~)?\s*(\d+(?:\.\d+){0,2})$/;

@@ -1,11 +1,11 @@
 // @ts-check
 import path from 'node:path';
-import { TERMINAL_STATES, hasEnded, isUncertain } from '../../../shared/domain/session-states.mjs';
+import { TERMINAL_STATES, hasEnded, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
-import { listWorkingCopies, removeWorkingCopy } from '../../projects/application/working-copies.mjs';
-import { hasUnsavedWork } from '../../source/infrastructure/git-sources.mjs';
+import { listWorkingCopies, removeWorkingCopy } from '../../projects/application/registration/working-copies.mjs';
+import { hasUnsavedWork } from '../../source/infrastructure/git/git-sources.mjs';
 import { sweepPrevious } from '../../updates/application/updates.mjs';
 import { pruneArtifacts } from './prune-artifacts.mjs';
 import { pruneDependencies } from './prune-dependencies.mjs';

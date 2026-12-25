@@ -1,6 +1,6 @@
 // @ts-check
 import { createHash, createHmac } from 'node:crypto';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 
 const sha = /^[a-f0-9]{40,64}$/;
 const digest = /^[a-f0-9]{64}$/;

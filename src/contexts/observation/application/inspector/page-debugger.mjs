@@ -1,8 +1,8 @@
 // @ts-check
-import { NO_DEBUGGER } from '../../domain/inspector-text.mjs';
+import { NO_DEBUGGER } from '../../domain/inspector/inspector-text.mjs';
 import { evaluate, failed, invalid, unavailable, whyOf } from './page-reading.mjs';
 
-/** @typedef {import('../../infrastructure/inspector/hub.mjs').PageLink} PageLink */
+/** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
 /** What the agent's debugger knows of a page: the scripts it parsed and whether it is paused. @typedef {{ link: PageLink, scripts: Map<string, { scriptId: string, url: string, lines: number }>, paused: boolean, stop: () => void }} DebuggedPage */
 /** @typedef {{ sessionId: string, action: string, url?: string, scriptId?: string, line?: number, condition?: string, breakpointId?: string, expression?: string }} SourcesRequest */
 

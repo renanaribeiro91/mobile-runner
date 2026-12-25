@@ -1,8 +1,8 @@
 // @ts-check
 import { lstat, readdir } from './raw-fs.mjs';
-import { exec } from '../process/child.mjs';
+import { exec } from '../process/execution/child.mjs';
 import path from 'node:path';
-import { resolveBinary } from '../process/resolve-binary.mjs';
+import { resolveBinary } from '../process/execution/resolve-binary.mjs';
 
 /** Space a file or folder takes on disk, in bytes (0 when it does not exist). */
 export async function sizeOf(/** @type {string} */ target) {

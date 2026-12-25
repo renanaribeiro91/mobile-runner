@@ -1,13 +1,13 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { TERMINAL_STATES } from '../../../shared/domain/session-states.mjs';
+import { TERMINAL_STATES } from '../../../shared/domain/sessions/session-states.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { inside, ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { lstat, readdir, readlink, removeTree, rename, stat } from '../../../shared/files/raw-fs.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../shared/files/toolchain-locks.mjs';
 import { listSessions } from '../../sessions/application/session.mjs';
-import { shareIdenticalFiles } from '../../source/infrastructure/share-identical-files.mjs';
+import { shareIdenticalFiles } from '../../source/infrastructure/files/share-identical-files.mjs';
 
 /** Dependency cache keys a live session links into (workspace node_modules symlinks into dataDir/deps). */
 async function referencedDependencyKeys(root, sessionRoot) {

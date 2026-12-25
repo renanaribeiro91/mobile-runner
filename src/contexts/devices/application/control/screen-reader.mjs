@@ -1,7 +1,7 @@
 // @ts-check
-import { contentSignature, flatten } from '../../domain/device-tree.mjs';
-import { nameFromInside } from '../../domain/screen-facts.mjs';
-import { FRESH_MS, SESSION_SOURCES, SETTLED_MS, SIGNATURE_SCOPE, SLOW_READING_MS } from '../device-control.constants.mjs';
+import { contentSignature, flatten } from '../../domain/screen/device-tree.mjs';
+import { nameFromInside } from '../../domain/screen/screen-facts.mjs';
+import { FRESH_MS, SESSION_SOURCES, SETTLED_MS, SIGNATURE_SCOPE, SLOW_READING_MS } from '../session/device-control.constants.mjs';
 import { unsupported } from './session-sources.mjs';
 
 // The page of the app not being debuggable is a missing part of the tree, not a control that is down.

@@ -1,6 +1,6 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { safeUrl } from '../../domain/device-tree.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { safeUrl } from '../../domain/screen/device-tree.mjs';
 import { walkerSource } from './page-walker.mjs';
 
 const KEYS = {

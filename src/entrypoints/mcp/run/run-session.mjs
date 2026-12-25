@@ -1,6 +1,6 @@
 // @ts-check
-import { label } from '../../../shared/domain/resolution.mjs';
-import { interpretRun } from '../../../shared/domain/run-words.mjs';
+import { label } from '../../../shared/domain/values/resolution.mjs';
+import { interpretRun } from '../../../shared/domain/sessions/run-words.mjs';
 import { Stop } from '../request/ask.mjs';
 import { planAndStart } from './plan-and-start.mjs';
 import { chooseEnvironment, chooseLinks, choosePlatform, chooseProject, chooseRef, chooseRunDevice, chooseVariant, startedLine } from './run-choices.mjs';

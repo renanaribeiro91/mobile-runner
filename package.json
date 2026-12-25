@@ -10,20 +10,20 @@
     "mobile-runner": "src/cli.mjs"
   },
   "scripts": {
-    "test": "node scripts/run-tests.mjs tests/unit electron",
-    "check": "node scripts/check.mjs",
+    "test": "node scripts/development/run-tests.mjs tests/unit",
+    "check": "node scripts/development/check.mjs",
     "doctor": "node src/cli.mjs doctor --json",
-    "dev": "node scripts/dev.mjs",
-    "build": "vite build && node scripts/vendor-inspector.mjs && node scripts/distribution-provenance.mjs",
+    "dev": "node scripts/development/dev.mjs",
+    "build": "vite build && node scripts/build/vendor-inspector.mjs && node scripts/build/distribution-provenance.mjs",
     "start": "electron .",
     "dist": "npm run build && electron-builder --publish never",
-    "test:integration": "node scripts/run-tests.mjs --serial tests/contracts tests/integration",
-    "screens": "npm run build && node tests/ui/capture-visual.mjs",
+    "test:integration": "node scripts/development/run-tests.mjs --serial tests/contracts tests/integration",
+    "screens": "npm run build && node tests/ui/capture/capture-visual.mjs",
     "test:ui": "npm run build && playwright test tests/ui",
     "typecheck": "tsc -p ui/tsconfig.json --noEmit && tsc -p tsconfig.core.json",
     "lint": "biome lint --diagnostic-level=error --max-diagnostics=50",
-    "release": "node scripts/release.mjs",
-    "release:skip-tests": "node scripts/release.mjs --skip-tests"
+    "release": "node scripts/release/release.mjs",
+    "release:skip-tests": "node scripts/release/release.mjs --skip-tests"
   },
   "dependencies": {
     "ajv": "8.20.0",
@@ -54,7 +54,7 @@
     "react-dom": "19.3.1",
     "vite": "8.3.7"
   },
-  "main": "electron/main.mjs",
+  "main": "electron/app/main.mjs",
   "repository": {
     "type": "git",
     "url": "https://github.com/renanaribeiro91/mobile-runner.git"

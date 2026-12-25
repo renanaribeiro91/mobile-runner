@@ -1,12 +1,12 @@
 // @ts-check
 import { plainText } from '../../../../shared/text/plain-text.mjs';
-import { assignRefs, resolveRef } from '../../domain/device-tree.mjs';
-import { closerOf } from '../../domain/known-screens.mjs';
-import { FIRST_LOOK_MS } from '../device-control.constants.mjs';
+import { assignRefs, resolveRef } from '../../domain/screen/device-tree.mjs';
+import { closerOf } from '../../domain/known-screens/known-screens.mjs';
+import { FIRST_LOOK_MS } from '../session/device-control.constants.mjs';
 
 /**
  * Closes, for the agent, the notices the person turned on for this app when one is over the screen. With none turned on it costs nothing. Each is closed at most once in a request, told in the activity and in the answer; one that could not be closed is left as it is.
- * @param {{ notices?: () => Promise<import('../../domain/known-screen.d.mts').KnownNotice[]>, table: any, sources: any, reader: any, log?: (event: any) => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
+ * @param {{ notices?: () => Promise<import('../../domain/known-screens/known-screen.d.mts').KnownNotice[]>, table: any, sources: any, reader: any, log?: (event: any) => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
  */
 export function createKnownNotices({ notices, table, sources, reader, log, now, sleep }) {
   /** For one request: `clear(seen, wanted)` answers the screen without the notices; what the request itself asks for (`wanted`) is never closed under it. */

@@ -1,11 +1,11 @@
-import { viewOf } from '../../../contexts/devices/domain/device-view.mjs';
-import { pairAndroid } from '../../../contexts/devices/infrastructure/android/adb-pairing.mjs';
-import { wirelessStep } from '../../../contexts/devices/infrastructure/android/adb-wireless.mjs';
-import { listTargets } from '../../../contexts/devices/infrastructure/device-targets.mjs';
-import { captureScreen } from '../../../contexts/devices/infrastructure/screen-capture.mjs';
-import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../contexts/devices/infrastructure/virtual-devices.mjs';
-import { androidTool } from '../../../contexts/toolchain/infrastructure/android-sdk.mjs';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { viewOf } from '../../../contexts/devices/domain/identity/device-view.mjs';
+import { pairAndroid } from '../../../contexts/devices/infrastructure/android/wireless/adb-pairing.mjs';
+import { wirelessStep } from '../../../contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
+import { listTargets } from '../../../contexts/devices/infrastructure/inventory/device-targets.mjs';
+import { captureScreen } from '../../../contexts/devices/infrastructure/screen/screen-capture.mjs';
+import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../contexts/devices/infrastructure/inventory/virtual-devices.mjs';
+import { androidTool } from '../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 /** The devices of this machine, and the phones on the Mirroring tab. */
 export const devicesCommands = core => ({

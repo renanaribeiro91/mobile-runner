@@ -1,16 +1,16 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { signingTeams } from '../../../contexts/devices/infrastructure/ios/signing-team.mjs';
-import { exportEnvText, importEnvFile, resolveConfiguration } from '../../../contexts/projects/application/configuration.mjs';
-import { withProjectFields } from '../../../contexts/projects/application/project-contract.mjs';
+import { signingTeams } from '../../../contexts/devices/infrastructure/ios/device/signing-team.mjs';
+import { exportEnvText, importEnvFile, resolveConfiguration } from '../../../contexts/projects/application/configuration/configuration.mjs';
+import { withProjectFields } from '../../../contexts/projects/application/contract/project-contract.mjs';
 import { loadConfigurationContract, loadRepositoryManifest } from '../../../contexts/projects/infrastructure/config-contracts.mjs';
 import { getSettings, setSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 
 /** The variables of the version on screen, exactly as a session of that version would see them. */
 async function shownContract({ repositoryId, stage: _stage, path: _path, ...selection }) {
-  const { readProjectContract } = await import('../../../contexts/projects/application/contract-file.mjs');
+  const { readProjectContract } = await import('../../../contexts/projects/application/contract/contract-file.mjs');
   const { contract, version } = await readProjectContract({ repositoryId, ...selection });
   requireCondition(contract, 'CONFIG_INVALID');
   return { contract: withProjectFields(await loadConfigurationContract(repositoryId), contract, { owns: true }), version };

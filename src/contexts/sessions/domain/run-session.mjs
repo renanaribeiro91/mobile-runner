@@ -1,5 +1,5 @@
 // @ts-check
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 const transitions = Object.freeze({
   DRAFT: ['CHECKING'],

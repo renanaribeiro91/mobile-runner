@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { commandText } from '../../../shared/domain/pipeline.mjs';
+import { commandText } from '../../../shared/domain/sessions/pipeline.mjs';
 import { PACKAGE_MANAGER_VERSIONS, installCommand } from '../../toolchain/domain/install-command.mjs';
 
 const { posix } = path;

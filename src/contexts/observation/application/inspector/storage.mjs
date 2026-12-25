@@ -1,6 +1,6 @@
 // @ts-check
-import { NO_HTTPONLY } from '../../domain/inspector-text.mjs';
-import { indexedDbListing, indexedDbRows } from '../../infrastructure/inspector/indexed-db.mjs';
+import { NO_HTTPONLY } from '../../domain/inspector/inspector-text.mjs';
+import { indexedDbListing, indexedDbRows } from '../../infrastructure/inspector/storage/indexed-db.mjs';
 import { createDatabaseCopies } from './database-copies.mjs';
 import { evaluate, invalid, read } from './page-reading.mjs';
 
@@ -10,7 +10,7 @@ const MAX_ITEMS = 200;
 const MAX_VALUE = 500;
 const ONLY_READABLE = 'Aqui aparecem só os cookies que a própria página consegue ler; os protegidos, que ela não lê, não aparecem por este caminho.';
 
-/** @typedef {import('../../infrastructure/inspector/hub.mjs').PageLink} PageLink */
+/** @typedef {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} PageLink */
 /** @typedef {{ sessionId: string, kind: string, action?: string, key?: string, value?: string, database?: string, table?: string, sql?: string, limit?: number, offset?: number }} StorageRequest */
 
 const pageStore = (/** @type {string} */ kind) => kind === 'local' ? 'localStorage' : 'sessionStorage';

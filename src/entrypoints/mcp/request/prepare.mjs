@@ -1,6 +1,6 @@
 // @ts-check
 import { hear, slotsOf } from '../../../contexts/sessions/domain/intents.mjs';
-import { fold, label, optionList, resolveTerm } from '../../../shared/domain/resolution.mjs';
+import { fold, label, optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
 import { coerce, isObject, targetField } from './coerce.mjs';
 import { deviceNamedIn, isPhysical, resolveDevice } from './devices.mjs';
 import { optionsFor } from './field-options.mjs';

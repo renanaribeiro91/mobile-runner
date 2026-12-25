@@ -1,6 +1,6 @@
 // @ts-check
-import { appleAccountVerdict } from '../../devices/domain/apple-account.mjs';
-import { macTeams } from '../../devices/infrastructure/ios/signing-team.mjs';
+import { appleAccountVerdict } from '../../devices/domain/identity/apple-account.mjs';
+import { macTeams } from '../../devices/infrastructure/ios/device/signing-team.mjs';
 import { macFix } from '../domain/prerequisite-fixes.mjs';
 
 /** The person's Apple account in Xcode, against the teams the projects sign with. Without Xcode there is nowhere to put one, so nothing is said yet. @param {Promise<{ status: string }>} xcode @param {Promise<{ ios: { name: string, teams?: string[] }[] }>} needs */

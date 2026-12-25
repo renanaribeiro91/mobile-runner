@@ -2,11 +2,11 @@ import { constants } from 'node:fs';
 import { access, readdir, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { exec } from '../../../../shared/process/child.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
+import { exec } from '../../../../shared/process/execution/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { EXACT_VERSION } from '../../domain/node-version.mjs';
-import { GUI_PATH_DIRS } from '../toolchains.mjs';
+import { GUI_PATH_DIRS } from '../environment/toolchains.mjs';
 import { nodeFiles } from './node-files.mjs';
 
 const isWindows = process.platform === 'win32';

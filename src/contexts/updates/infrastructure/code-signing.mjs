@@ -5,7 +5,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from '../../../shared/process/child.mjs';
+import { execFile } from '../../../shared/process/execution/child.mjs';
 import { removeTree } from '../../../shared/files/raw-fs.mjs';
 
 export const IDENTITY_NAME = 'Mobile Runner (local)';

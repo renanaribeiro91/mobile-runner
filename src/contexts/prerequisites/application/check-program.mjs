@@ -1,8 +1,8 @@
 // @ts-check
-import { exec } from '../../../shared/process/child.mjs';
-import { resolveBinary, spawnTarget } from '../../../shared/process/resolve-binary.mjs';
-import { windowsChildEnv } from '../../../shared/process/windows-env.mjs';
-import { toolSearchDirs } from '../../toolchain/infrastructure/toolchains.mjs';
+import { exec } from '../../../shared/process/execution/child.mjs';
+import { resolveBinary, spawnTarget } from '../../../shared/process/execution/resolve-binary.mjs';
+import { windowsChildEnv } from '../../../shared/process/execution/windows-env.mjs';
+import { toolSearchDirs } from '../../toolchain/infrastructure/environment/toolchains.mjs';
 import { fix, fixes } from '../domain/prerequisite-fixes.mjs';
 
 /** Environment of a version probe: what the tool needs to start, nothing from the user's secrets. */

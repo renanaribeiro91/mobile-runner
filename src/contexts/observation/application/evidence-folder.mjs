@@ -4,8 +4,8 @@ import { chmod, copyFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ownedPath, privateDirectory } from '../../../shared/files/owned-paths.mjs';
 import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
-import { reportFacts, sessionReport } from '../domain/session-report.mjs';
-import { splitFiles, ticketText } from '../domain/ticket-text.mjs';
+import { reportFacts, sessionReport } from '../domain/report/session-report.mjs';
+import { splitFiles, ticketText } from '../domain/report/ticket-text.mjs';
 
 const SAVED = [['captures', 'capturas'], ['videos', 'videos']];
 

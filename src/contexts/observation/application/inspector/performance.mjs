@@ -1,8 +1,8 @@
 // @ts-check
-import { metricsFromPage, pagePerformanceExpression } from '../../infrastructure/inspector/page-performance.mjs';
+import { metricsFromPage, pagePerformanceExpression } from '../../infrastructure/inspector/performance/page-performance.mjs';
 import { evaluate, failed, read, whyOf } from './page-reading.mjs';
 
-/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }>, now: () => number }} deps */
+/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }>, now: () => number }} deps */
 export function createPagePerformance({ linkOf, now }) {
   /** How the page is doing now, with the same fields in every mode: the protocol's own metrics where it has them (browser, Android), always completed by what the page itself reports; what no engine exposes stays out. `gc` collects garbage first so the memory is what the page really holds (the agent has no collector). @param {{ sessionId: string, gc?: boolean }} request */
   async function performance({ sessionId, gc = false }) {

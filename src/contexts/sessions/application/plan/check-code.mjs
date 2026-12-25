@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { productRoot } from '../../../../shared/files/paths.mjs';
-import { findRepository, forSourceMode } from '../../../projects/application/catalog.mjs';
-import { PROJECT_CONTRACT_FILE, parseProjectContract, withContractEnvironments, withContractPlatforms } from '../../../projects/application/project-contract.mjs';
-import { readContractText, readRevisionFile } from '../../../projects/application/revision-files.mjs';
-import { resolveRunProfile } from '../../../projects/application/run-profile.mjs';
+import { findRepository, forSourceMode } from '../../../projects/application/registration/catalog.mjs';
+import { PROJECT_CONTRACT_FILE, parseProjectContract, withContractEnvironments, withContractPlatforms } from '../../../projects/application/contract/project-contract.mjs';
+import { readContractText, readRevisionFile } from '../../../projects/application/contract/revision-files.mjs';
+import { resolveRunProfile } from '../../../projects/application/execution/run-profile.mjs';
 import { packageLayoutProblem } from '../../../projects/domain/package-layout.mjs';
 import { resolveProjectRun } from '../../../projects/domain/project-run.mjs';
-import { inspectGitSource, REMOTE_PROBLEMS } from '../../../source/infrastructure/git-sources.mjs';
-import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../source/infrastructure/source-evidence.mjs';
-import { runnerSourceHash } from '../../../source/infrastructure/runner-source.mjs';
+import { inspectGitSource, REMOTE_PROBLEMS } from '../../../source/infrastructure/git/git-sources.mjs';
+import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../source/infrastructure/evidence/source-evidence.mjs';
+import { runnerSourceHash } from '../../../source/infrastructure/evidence/runner-source.mjs';
 import { issue, pending } from './plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
 

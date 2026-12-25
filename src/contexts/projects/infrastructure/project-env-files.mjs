@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 // dotenv's own pattern: a quoted value may span lines when its closing quote exists, a trailing `# comment` is cut, an unclosed quote is plain text of its line.
 const ENTRY = /^[ \t]*(?:export[ \t]+)?([\w.-]+)[ \t]*=[ \t]*('(?:\\'|[^'])*'|"(?:\\"|[^"])*"|`(?:\\`|[^`])*`|[^#\r\n]*)[^\r\n]*$/gm;

@@ -1,14 +1,14 @@
 // @ts-check
-import { bestMatch, optionList, resolveTerm } from '../../../shared/domain/resolution.mjs';
-import { hasEnded, isRunning, isUncertain } from '../../../shared/domain/session-states.mjs';
-import { filterPayload, logFilters } from '../log-text.mjs';
-import { buildIntent, intent } from '../run-intent.mjs';
+import { bestMatch, optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
+import { hasEnded, isRunning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
+import { filterPayload, logFilters } from '../presentation/log-text.mjs';
+import { buildIntent, intent } from '../request/run-intent.mjs';
 import { linkSource } from '../run/link-source.mjs';
 import { runSession } from '../run/run-session.mjs';
-import { LIVE_THEN_ENDED, codeLines, sessionView, summaryText } from '../session-view.mjs';
+import { LIVE_THEN_ENDED, codeLines, sessionView, summaryText } from '../presentation/session-view.mjs';
 import { isEnded, isLive } from '../request/sessions.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { CONFIRM, compact, hints, string, text } from '../server/tool-kit.mjs';
 
 /** The sessions: run, followed, linked and stopped. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const sessionsTools = [

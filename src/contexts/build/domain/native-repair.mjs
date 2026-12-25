@@ -1,5 +1,5 @@
 // @ts-check
-import { freeze } from '../../../shared/domain/errors.mjs';
+import { freeze } from '../../../shared/domain/errors/errors.mjs';
 
 /**
  * Recoverable native toolchain states. `repairable: false` causes are reported with an exact user action;

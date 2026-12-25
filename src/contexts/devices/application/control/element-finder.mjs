@@ -1,8 +1,8 @@
 // @ts-check
-import { assignRefs, flatten, resolveRef } from '../../domain/device-tree.mjs';
-import { namedNodes, whereabouts } from '../../domain/named-nodes.mjs';
-import { centreOf, distance } from '../../domain/screen-geometry.mjs';
-import { FIRST_LOOK_MS, OFFERED, OPENING_LOOKS, OPENING_MS } from '../device-control.constants.mjs';
+import { assignRefs, flatten, resolveRef } from '../../domain/screen/device-tree.mjs';
+import { namedNodes, whereabouts } from '../../domain/screen/named-nodes.mjs';
+import { centreOf, distance } from '../../domain/screen/screen-geometry.mjs';
+import { FIRST_LOOK_MS, OFFERED, OPENING_LOOKS, OPENING_MS } from '../session/device-control.constants.mjs';
 
 const labelled = (/** @type {any[]} */ nodes) => nodes.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value ?? ''}"` }));
 /** What can be acted on now, offered when what was asked is not there. */

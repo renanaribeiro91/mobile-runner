@@ -1,12 +1,12 @@
 // @ts-check
-import { diffState } from '../../../../shared/domain/state-diff.mjs';
-import { reduxHookScript } from '../../infrastructure/inspector/redux-hook.mjs';
+import { diffState } from '../../../../shared/domain/values/state-diff.mjs';
+import { reduxHookScript } from '../../infrastructure/inspector/state/redux-hook.mjs';
 import { evaluate } from './page-reading.mjs';
 
 const NO_HOOK = 'O Runner acabou de preparar a leitura do store nesta página. Recarregue o app para ele se conectar.';
 const NO_STORE = 'O Runner não encontrou um store neste app: ele lê NgRx e Redux sozinhos, sem mudar o app. Se o app já tinha aberto, as ações aparecem assim que o store fizer a primeira; se usa outro tipo de estado, ele não aparece aqui.';
 
-/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
+/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
 export function createStoreReader({ linkOf }) {
   /** Actions and states of the app's store, read from the hook the Runner placed in the page. @param {{ sessionId: string, since?: number, state?: number, previous?: number }} request */
   async function store({ sessionId, since = 0, state, previous }) {

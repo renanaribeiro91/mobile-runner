@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { line, dataDirOf, workDirOf, projetoDe, isMain } from './lib.mjs';
+import { line, dataDirOf, workDirOf, projetoDe, isMain } from './shared/lib.mjs';
 import { TIPOS, verificar } from './evidence.mjs';
 
 const FILE = 'plano.json';

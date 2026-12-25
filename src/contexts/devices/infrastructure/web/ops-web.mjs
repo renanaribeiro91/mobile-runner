@@ -1,7 +1,7 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { safeUrl } from '../../domain/device-tree.mjs';
-import { viewportOf } from '../../domain/device-presets.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { safeUrl } from '../../domain/screen/device-tree.mjs';
+import { viewportOf } from '../../domain/identity/device-presets.mjs';
 
 const NO_APPS = 'Uma sessão web não tem apps: o navegador é o app. Use device_act com navigate.';
 const NATIVE_ONLY = 'Só existe em aparelho Android.';

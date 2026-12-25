@@ -1,6 +1,6 @@
 // @ts-check
-import { requireCondition } from '../../../shared/domain/errors.mjs';
-import { isRunning } from '../../../shared/domain/session-states.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
 
 /** A LAN link is a temporary pass: it stops working when the time runs out or the owner revokes it. */
 export const SHARE_TTL_MS = 30 * 60 * 1000;

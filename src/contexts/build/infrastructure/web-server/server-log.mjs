@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { createOutputBlocks } from '../../../../shared/process/output-blocks.mjs';
+import { createOutputBlocks } from '../../../../shared/process/execution/output-blocks.mjs';
 import { buildDiagnostics, redactableValues } from '../../../../shared/text/build-diagnostics.mjs';
-import { sessionLogStore } from '../../../observation/infrastructure/logs/shared-log-stores.mjs';
-import { sessionWorkspace } from '../../../toolchain/infrastructure/project-command.mjs';
+import { sessionLogStore } from '../../../observation/infrastructure/logs/storage/shared-log-stores.mjs';
+import { sessionWorkspace } from '../../../toolchain/infrastructure/environment/project-command.mjs';
 
 const MAX_LINES = 1000;
 const MAX_LINE_BYTES = 16384;

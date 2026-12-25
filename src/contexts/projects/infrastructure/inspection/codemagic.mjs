@@ -1,7 +1,7 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import yaml from 'js-yaml';
-import { requireCondition } from '../../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const safeId = /^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/;

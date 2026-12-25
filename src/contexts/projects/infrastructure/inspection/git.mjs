@@ -1,9 +1,9 @@
 // @ts-check
-import { exec } from '../../../../shared/process/child.mjs';
+import { exec } from '../../../../shared/process/execution/child.mjs';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
-import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 
 const shaPattern = /^[a-f0-9]{40,64}$/;
 const forbiddenSegment = /^(?:\.git|node_modules|dist|\.angular|\.next|vendor)$/;

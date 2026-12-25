@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { rename } from '../../../shared/files/raw-fs.mjs';
 import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';

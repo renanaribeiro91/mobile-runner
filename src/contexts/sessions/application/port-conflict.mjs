@@ -1,8 +1,8 @@
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
-import { findRepository } from '../../projects/application/catalog.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
+import { findRepository } from '../../projects/application/registration/catalog.mjs';
 import { listSessions } from './session.mjs';
-import { portOwner } from '../../../shared/process/port-listeners.mjs';
-import { LIVE_STATES as LIVE } from '../../../shared/domain/session-states.mjs';
+import { portOwner } from '../../../shared/process/ports/port-listeners.mjs';
+import { LIVE_STATES as LIVE } from '../../../shared/domain/sessions/session-states.mjs';
 
 /** A session that is ending takes seconds to close its server; a port nobody is seen on is let go at once or belongs to a program this account cannot see. */
 const CLOSING_MS = 8000;

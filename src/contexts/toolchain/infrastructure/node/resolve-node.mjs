@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
 import { EXACT_VERSION, matchesPartial, newestFirst, parseEngine, parseVersion, satisfiesRange, selectNodeVersion } from '../../domain/node-version.mjs';
-import { caFile } from '../corporate-ca.mjs';
+import { caFile } from '../environment/corporate-ca.mjs';
 import { installedNodes } from './installed-nodes.mjs';
 import { cachedIndex } from './node-index.mjs';
 

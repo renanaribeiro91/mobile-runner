@@ -1,6 +1,6 @@
-import { devicePaths } from '../../../shared/domain/device-paths.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { devicePaths } from '../../../shared/domain/devices/device-paths.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { registryFailure } from '../../toolchain/domain/check-copy.mjs';
 
 const configPartNames = { plan: 'opções da sessão (ambiente, plataforma, aparelho, Live Reload) ou a versão do código', commitSha: 'versão do código',

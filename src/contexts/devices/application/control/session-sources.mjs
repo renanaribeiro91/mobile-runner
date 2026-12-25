@@ -1,8 +1,8 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { allOpKeys } from '../../domain/device-ops.mjs';
-import { PROBLEM_STATES, controlAction } from '../../domain/device-states.mjs';
-import { OPS, SESSION_SOURCES } from '../device-control.constants.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { allOpKeys } from '../../domain/control/device-ops.mjs';
+import { PROBLEM_STATES, controlAction } from '../../domain/identity/device-states.mjs';
+import { OPS, SESSION_SOURCES } from '../session/device-control.constants.mjs';
 
 const NO_SOURCE = 'Nenhuma das fontes desta sessão implementa esta operação.';
 export const unsupported = (/** @type {string} */ reason) => new RunnerError('OPERATION_UNSUPPORTED', { reason });

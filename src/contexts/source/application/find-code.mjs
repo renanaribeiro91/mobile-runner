@@ -1,8 +1,8 @@
 // @ts-check
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { MAX_TERMS, MAX_TERM_CHARS } from '../domain/code-search.constants.mjs';
 import { bestPlaces, foldText, judge, looseAccents, readTerm, snippet, strongWords, translationKey } from '../domain/code-search.mjs';
-import { grepCode, hasCode, readCode } from '../infrastructure/code-grep.mjs';
+import { grepCode, hasCode, readCode } from '../infrastructure/git/code-grep.mjs';
 
 /** @typedef {{ project: string, root: string, sha?: string }} Place */
 /** @typedef {import('../domain/code-search.mjs').Term} Term */

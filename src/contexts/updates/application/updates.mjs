@@ -1,14 +1,14 @@
 // @ts-check
 // Updates come from version tags (vX.Y.Z) of the product's repository; the app is rebuilt locally.
-import { exec } from '../../../shared/process/child.mjs';
+import { exec } from '../../../shared/process/execution/child.mjs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from '../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
 import { signApp } from '../infrastructure/code-signing.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
-import { resolveBinary } from '../../../shared/process/resolve-binary.mjs';
-import { runIdle } from '../../../shared/process/run-idle.mjs';
+import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
+import { runIdle } from '../../../shared/process/execution/run-idle.mjs';
 
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const NETWORK = /could not resolve|unable to access|connection (refused|reset|timed out)|timed out|network is unreachable|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|E407|UNABLE_TO_GET_ISSUER|SELF_SIGNED|certificate/i;

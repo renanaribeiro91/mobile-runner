@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 
 // Per-installation secret: plans remain stable across core restarts without revealing their inputs.
 // Windows reports every file as 0o666 and has no uid: the profile's ACL is what keeps the key private there.

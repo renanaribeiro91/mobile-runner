@@ -1,14 +1,14 @@
 // @ts-check
 import path from 'node:path';
-import { holdsCleaning } from '../../../shared/domain/session-states.mjs';
+import { holdsCleaning } from '../../../shared/domain/sessions/session-states.mjs';
 import { sizeOf } from '../../../shared/files/disk-size.mjs';
 import { ownedPath } from '../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
 import { lstat, readdir, removeTree, stat } from '../../../shared/files/raw-fs.mjs';
 import { sweepToolchainLeftovers } from '../../../shared/files/toolchain-locks.mjs';
-import { listRegisteredIds, listWorkingCopies } from '../../projects/application/working-copies.mjs';
+import { listRegisteredIds, listWorkingCopies } from '../../projects/application/registration/working-copies.mjs';
 import { listSessions } from '../../sessions/application/session.mjs';
-import { hasUnsavedWork } from '../../source/infrastructure/git-sources.mjs';
+import { hasUnsavedWork } from '../../source/infrastructure/git/git-sources.mjs';
 import { pruneCache } from './cache-prune.mjs';
 import { pruneDependencies, shareDependencyFiles } from './prune-dependencies.mjs';
 

@@ -1,10 +1,10 @@
 // @ts-check
-import { componentProbe } from '../../infrastructure/inspector/component-probe.mjs';
+import { componentProbe } from '../../infrastructure/inspector/elements/component-probe.mjs';
 import { invalid, read } from './page-reading.mjs';
 
 const DEFAULT_PROPS = ['display', 'color', 'background-color', 'font-size', 'font-family', 'font-weight', 'width', 'height', 'margin', 'padding', 'position'];
 
-/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
+/** @param {{ linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
 export function createElementQuery({ linkOf }) {
   /** Elements that match, with the computed value of the properties asked for. @param {{ sessionId: string, selector: string, properties?: string[], limit?: number, component?: boolean }} request */
   async function dom({ sessionId, selector, properties = DEFAULT_PROPS, limit = 5, component = false }) {

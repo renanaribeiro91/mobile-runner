@@ -1,5 +1,5 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 
 /** Neutral state: this page or device does not offer the reading (no debugger, no Live Reload route). */
 export const unavailable = (/** @type {string} */ reason) => new RunnerError('INSPECTOR_UNAVAILABLE', { reason });
@@ -16,7 +16,7 @@ const PAGE_WHY = {
 /** What a page that did not answer says, in the person's words: a protocol code never reaches the screen. @param {unknown} error @param {string} fallback */
 export const whyOf = (error, fallback) => { const message = String(/** @type {Error} */ (error)?.message ?? ''); return /** @type {Record<string, string>} */ (PAGE_WHY)[message] ?? (message.slice(0, 200) || fallback); };
 
-/** Runs an expression in the page and returns its value: a thrown error becomes the reason. @param {import('../../infrastructure/inspector/hub.mjs').PageLink} link @param {string} expression */
+/** Runs an expression in the page and returns its value: a thrown error becomes the reason. @param {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} link @param {string} expression */
 export async function evaluate(link, expression) {
   let answer;
   try { answer = await link.command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, timeout: 5000 }); }
@@ -31,7 +31,7 @@ export async function evaluate(link, expression) {
   try { return typeof text?.result?.value === 'string' ? JSON.parse(text.result.value) : undefined; } catch { return undefined; }
 }
 
-/** A reading the page must answer: silence is a failure to try again, never an empty result. @param {import('../../infrastructure/inspector/hub.mjs').PageLink} link @param {string} expression */
+/** A reading the page must answer: silence is a failure to try again, never an empty result. @param {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} link @param {string} expression */
 export async function read(link, expression) {
   const value = await evaluate(link, expression);
   if (value === undefined) throw failed('A página não devolveu a leitura.');

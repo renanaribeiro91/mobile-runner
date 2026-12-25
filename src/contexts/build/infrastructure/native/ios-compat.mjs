@@ -1,7 +1,7 @@
 // @ts-check
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../../shared/domain/errors.mjs';
+import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 
 // Xcode 26 disallows the private Darwin header netinet6/in6.h as a modular
 // import. The public netinet/in.h already supplies the IPv6 definitions.

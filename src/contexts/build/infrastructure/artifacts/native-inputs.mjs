@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileHash } from '../../../../shared/files/file-hash.mjs';
-import { exec } from '../../../../shared/process/child.mjs';
-import { resolveBinary } from '../../../../shared/process/resolve-binary.mjs';
+import { exec } from '../../../../shared/process/execution/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 
 const NATIVE_DIR = { android: 'android', ios: 'ios' };
 const ROOT_FILES = /^(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|capacitor\.config\.\w+|ionic\.config\.json|config\.xml|build\.json)$/;

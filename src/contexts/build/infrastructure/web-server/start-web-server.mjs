@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
-import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/idle-deadline.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.mjs';
 import { artifactResponds, assertPortFree, assertPortOwner, httpResponds } from './probes.mjs';
 import { createServerProcess } from './server-process.mjs';
 import { checkServerRequest, serverCommand, serverEnvironment, serverFolders } from './server-request.mjs';

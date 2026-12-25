@@ -1,8 +1,8 @@
 // @ts-check
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
-import { activityText, assignRefs, flatten, safeUrl } from '../../domain/device-tree.mjs';
-import { atPoint, screenDiff, screenHead } from '../../domain/screen-facts.mjs';
-import { CHANGING, EARLY_LOOK_MS, EXPECT_MS, TEXT_OPS, TOUCHES } from '../device-control.constants.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { activityText, assignRefs, flatten, safeUrl } from '../../domain/screen/device-tree.mjs';
+import { atPoint, screenDiff, screenHead } from '../../domain/screen/screen-facts.mjs';
+import { CHANGING, EARLY_LOOK_MS, EXPECT_MS, TEXT_OPS, TOUCHES } from '../session/device-control.constants.mjs';
 import { actionable } from './element-finder.mjs';
 import { readingsAgree } from './screen-reader.mjs';
 import { scrollUntil } from './scroll-until.mjs';
@@ -14,7 +14,7 @@ const expectation = (/** @type {any} */ met) => ({ esperado: met.ok, ...(met.ok 
  * One gesture from start to end: finds the element, makes sure it can be reached, acts, looks at the screen again and says what changed.
  * @param {{ clearing: ReturnType<typeof import('./known-notices.mjs').createKnownNotices>, sources: ReturnType<typeof import('./session-sources.mjs').createSessionSources>, reader: ReturnType<typeof import('./screen-reader.mjs').createScreenReader>,
  *   finder: ReturnType<typeof import('./element-finder.mjs').createElementFinder>, reachable: ReturnType<typeof import('./reachable-target.mjs').createReachableTarget>,
- *   look: ReturnType<typeof import('../screen-wait.mjs').createScreenWait>, table: any, native?: any, web?: any, log?: (event: any) => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
+ *   look: ReturnType<typeof import('../session/screen-wait.mjs').createScreenWait>, table: any, native?: any, web?: any, log?: (event: any) => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
  */
 export function createGesture({ clearing, sources, reader, finder, reachable, look, table, native, web, log, now, sleep }) {
   let actedAt = -Infinity;

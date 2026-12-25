@@ -1,6 +1,6 @@
 // @ts-check
-import { flatten } from '../../domain/device-tree.mjs';
-import { MAX_SCROLLS } from '../device-control.constants.mjs';
+import { flatten } from '../../domain/screen/device-tree.mjs';
+import { MAX_SCROLLS } from '../session/device-control.constants.mjs';
 
 /** Scrolls until the text is there (or gone), the content ends or the limit is reached. */
 export async function scrollUntil(/** @type {() => Promise<any>} */ glance, /** @type {any} */ adapter, /** @type {any} */ entry, /** @type {any} */ args) {

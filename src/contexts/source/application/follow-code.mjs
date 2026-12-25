@@ -3,7 +3,7 @@ import path from 'node:path';
 import { EFFECT_FILE, MAX_CALLS, MAX_DEPTH, MAX_FILES, ROUTE_LINE } from '../domain/code-path.constants.mjs';
 import { addressOf, baseClass, handlersNear, httpCalls, listenersOf, methodAt, methodRoute, namesToFind, piecesFor, routeTarget, usedNames, writtenText } from '../domain/code-path.mjs';
 import { readTerm } from '../domain/code-search.mjs';
-import { grepCode, hasCode, readCode } from '../infrastructure/code-grep.mjs';
+import { grepCode, hasCode, readCode } from '../infrastructure/git/code-grep.mjs';
 
 /** @typedef {import('./find-code.mjs').Place} Place */
 /** @typedef {{ kind: 'tela' | 'código' | 'chamada' | 'servidor', project: string, file: string, line: number, name?: string }} Step */

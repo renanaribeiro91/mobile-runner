@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors.mjs';
+import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { assertInstallable, installProblem, platformOfFile } from '../domain/install-compat.mjs';
 import { CANCELLABLE_STATES, advance, isActive, newOperation, openWarning, record, sameRequest } from '../domain/install-operation.mjs';
-import { once } from '../../../shared/domain/once.mjs';
-import { errorMessages } from '../../../shared/domain/error-messages.mjs';
+import { once } from '../../../shared/domain/values/once.mjs';
+import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { createInstallStore } from '../infrastructure/install-store.mjs';
 import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';
 

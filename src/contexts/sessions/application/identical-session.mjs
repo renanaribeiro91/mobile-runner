@@ -1,7 +1,7 @@
-import { LIVE_STATES } from '../../../shared/domain/session-states.mjs';
-import { chooseTarget, listTargets } from '../../devices/infrastructure/device-targets.mjs';
-import { findRepository, forSourceMode } from '../../projects/application/catalog.mjs';
-import { readHead, readRef } from '../../source/infrastructure/git-sources.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.mjs';
+import { chooseTarget, listTargets } from '../../devices/infrastructure/inventory/device-targets.mjs';
+import { findRepository, forSourceMode } from '../../projects/application/registration/catalog.mjs';
+import { readHead, readRef } from '../../source/infrastructure/git/git-sources.mjs';
 import { sameVersion, versionOf } from './project-links.mjs';
 import { listSessions } from './session.mjs';
 

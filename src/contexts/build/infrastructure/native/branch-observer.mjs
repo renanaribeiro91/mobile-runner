@@ -1,9 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../../shared/domain/errors.mjs';
-import { isRunnerEndpointUrl } from '../../../../shared/domain/network-endpoint.mjs';
-import { beaconScript } from '../../../observation/infrastructure/capture/page-bootstrap.mjs';
-import { allowDevServerAccess, enableWebViewDebugging } from '../../../source/infrastructure/live-reload.mjs';
+import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { isRunnerEndpointUrl } from '../../../../shared/domain/network/network-endpoint.mjs';
+import { beaconScript } from '../../../observation/infrastructure/capture/page/page-bootstrap.mjs';
+import { allowDevServerAccess, enableWebViewDebugging } from '../../../source/infrastructure/live-sync/live-reload.mjs';
 
 const PUBLIC_INDEX = { android: 'android/app/src/main/assets/public/index.html', ios: 'ios/App/App/public/index.html' };
 const RUNTIME_CONFIG = { android: 'android/app/src/main/assets/capacitor.config.json' };

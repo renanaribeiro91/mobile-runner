@@ -1,7 +1,7 @@
 // @ts-check
 import { lstat, realpath, mkdir, mkdtemp, open } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../domain/errors.mjs';
+import { requireCondition } from '../domain/errors/errors.mjs';
 import { dataDir, productRoot } from './paths.mjs';
 
 export function inside(root, target) {

@@ -1,6 +1,6 @@
 import net from 'node:net';
-import { RunnerError, requireCondition } from '../../../../shared/domain/errors.mjs';
-import { portOwnership } from '../../../../shared/process/port-listeners.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { portOwnership } from '../../../../shared/process/ports/port-listeners.mjs';
 
 const PROBE_TIMEOUT_MS = 800;
 const SAMPLE_CHARS = 1024;

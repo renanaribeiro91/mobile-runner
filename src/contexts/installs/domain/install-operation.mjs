@@ -1,5 +1,5 @@
 // @ts-check
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 /** The steps an install goes through, in order; a file skips BUILDING. */
 export const ACTIVE_ORDER = Object.freeze(['QUEUED', 'PREPARING', 'BUILDING', 'INSTALLING', 'VALIDATING']);

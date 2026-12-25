@@ -1,5 +1,5 @@
 // @ts-check
-import { bestMatch, fold, optionList, resolveTerm } from '../../../shared/domain/resolution.mjs';
+import { bestMatch, fold, optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
 import { Stop, orQuestion } from './ask.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */

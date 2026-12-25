@@ -1,13 +1,13 @@
 import { access, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../../shared/domain/errors.mjs';
-import { expandForSpawn } from '../../../../shared/domain/pipeline.mjs';
+import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { expandForSpawn } from '../../../../shared/domain/sessions/pipeline.mjs';
 import { inside, privateDirectory } from '../../../../shared/files/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths.mjs';
-import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
-import { angularCliPath } from '../../../toolchain/infrastructure/angular-cli.mjs';
-import { resolveCommand } from '../../../toolchain/infrastructure/project-command.mjs';
-import { GUI_PATH_DIRS } from '../../../toolchain/infrastructure/toolchains.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
+import { angularCliPath } from '../../../toolchain/infrastructure/web/angular-cli.mjs';
+import { resolveCommand } from '../../../toolchain/infrastructure/environment/project-command.mjs';
+import { GUI_PATH_DIRS } from '../../../toolchain/infrastructure/environment/toolchains.mjs';
 import { argumentVariables, serverVariables } from '../../domain/server-variables.mjs';
 
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

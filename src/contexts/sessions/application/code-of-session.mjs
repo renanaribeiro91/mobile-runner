@@ -1,10 +1,10 @@
 // @ts-check
-import { findRepository, forSourceMode, listRepositories } from '../../projects/application/catalog.mjs';
+import { findRepository, forSourceMode, listRepositories } from '../../projects/application/registration/catalog.mjs';
 import { findCode } from '../../source/application/find-code.mjs';
 import { followCode } from '../../source/application/follow-code.mjs';
 import { MAX_NEIGHBOURS } from '../../source/domain/code-path.constants.mjs';
-import { hasGit, neighbourProjects } from '../../source/infrastructure/code-grep.mjs';
-import { requireCondition } from '../../../shared/domain/errors.mjs';
+import { hasGit, neighbourProjects } from '../../source/infrastructure/git/code-grep.mjs';
+import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import path from 'node:path';
 import { readSession } from './session.mjs';
 

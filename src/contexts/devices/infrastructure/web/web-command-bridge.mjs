@@ -1,6 +1,6 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 
 /**
  * Request and answer between the core (utility process) and Electron main, which owns the session's browser window.

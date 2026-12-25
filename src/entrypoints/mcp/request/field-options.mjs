@@ -1,5 +1,5 @@
 // @ts-check
-import { optionList } from '../../../shared/domain/resolution.mjs';
+import { optionList } from '../../../shared/domain/values/resolution.mjs';
 
 /** @typedef {import('../tools/tool.d.mts').Call} Call */
 

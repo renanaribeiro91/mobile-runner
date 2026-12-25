@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { withContractNode } from '../../../projects/application/project-contract.mjs';
-import { readRevisionFile } from '../../../projects/application/revision-files.mjs';
-import { gitBlobFact } from '../../../source/infrastructure/source-evidence.mjs';
+import { withContractNode } from '../../../projects/application/contract/project-contract.mjs';
+import { readRevisionFile } from '../../../projects/application/contract/revision-files.mjs';
+import { gitBlobFact } from '../../../source/infrastructure/evidence/source-evidence.mjs';
 import { cachedIndex } from '../../../toolchain/infrastructure/node/node-index.mjs';
 import { issue, pending } from './plan-report.mjs';
 

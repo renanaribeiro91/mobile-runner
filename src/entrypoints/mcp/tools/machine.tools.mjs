@@ -1,9 +1,9 @@
 // @ts-check
-import { bytesText } from '../../../shared/domain/bytes.mjs';
-import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/disk-groups.mjs';
-import { installableIds } from '../../../shared/domain/installable-tools.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { CONFIRM, compact, hints, string, text } from '../tool-kit.mjs';
+import { bytesText } from '../../../shared/domain/values/bytes.mjs';
+import { CLEANUP_ITEMS, OLD_ITEM } from '../../../shared/domain/values/disk-groups.mjs';
+import { installableIds } from '../../../shared/domain/devices/installable-tools.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { CONFIRM, compact, hints, string, text } from '../server/tool-kit.mjs';
 
 const cleanupItems = process.platform === 'darwin' ? [...CLEANUP_ITEMS, OLD_ITEM] : [...CLEANUP_ITEMS.filter(item => item.id !== 'iphone'), OLD_ITEM];
 const itemsField = { type: 'array', items: { enum: cleanupItems.map(item => item.id) }, description: `O que limpar: ${cleanupItems.map(item => `${item.id} (${item.name})`).join('; ')}. Sem itens, vale tudo no estimate e é preciso escolher no cache_prune.` };

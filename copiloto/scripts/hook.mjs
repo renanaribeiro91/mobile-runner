@@ -1,8 +1,8 @@
 import { readFile, open } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerEstado, projetoDe, workDirOf } from './lib.mjs';
+import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerEstado, projetoDe, workDirOf } from './shared/lib.mjs';
 import { ativo, carregar, resumo } from './state.mjs';
-import { decidir } from './regua.mjs';
+import { decidir } from './shared/regua.mjs';
 
 const TAIL_BYTES = 256 * 1024;
 const AVISO = { fechado: 'fechado (chame runner_status, que abre o Runner, e tente de novo; só peça à pessoa se ainda não abrir)', lento: 'não respondeu a tempo (chame runner_status e tente de novo)' };

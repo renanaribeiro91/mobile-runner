@@ -1,6 +1,6 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { RunnerError } from '../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 
 // Only the utility process can call this bridge; it is never exposed to renderer IPC.
 export function createSecretBridge(port, { timeoutMs = 30000 } = {}) {

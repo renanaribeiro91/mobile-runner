@@ -1,6 +1,6 @@
 // @ts-check
-import { freeze } from '../../../shared/domain/errors.mjs';
-import { INSTALLABLE_TOOLS } from '../../../shared/domain/installable-tools.mjs';
+import { freeze } from '../../../shared/domain/errors/errors.mjs';
+import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
 
 // Single source of install/docs links shown by doctor, plan errors, CLI and UI. Each entry is a PrerequisiteAction proposed/v1.
 const reviewedAt = '2026-11-06', all = ['darwin', 'linux', 'win32'];

@@ -1,8 +1,8 @@
-import { RunnerError } from '../../../../shared/domain/errors.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { processIdentity } from '../../../../shared/files/runner-lock.mjs';
-import { killOwnedGroup } from '../../../../shared/process/owned-group.mjs';
-import { spawnGuardian } from '../../../../shared/process/spawn-guardian.mjs';
-import { windowsChildEnv } from '../../../../shared/process/windows-env.mjs';
+import { killOwnedGroup } from '../../../../shared/process/termination/owned-group.mjs';
+import { spawnGuardian } from '../../../../shared/process/termination/spawn-guardian.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
 import { createServerLog } from './server-log.mjs';
 
 /**

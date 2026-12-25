@@ -1,9 +1,9 @@
 // @ts-check
-import { interpretLogs, optionsText } from '../../../shared/domain/phrases.mjs';
-import { filterPayload, logFilters, logsText, requestText } from '../log-text.mjs';
-import { LIVE_THEN_ENDED } from '../session-view.mjs';
-import { ToolError } from '../tool-error.mjs';
-import { compact, hints, string, text } from '../tool-kit.mjs';
+import { interpretLogs, optionsText } from '../../../shared/domain/values/phrases.mjs';
+import { filterPayload, logFilters, logsText, requestText } from '../presentation/log-text.mjs';
+import { LIVE_THEN_ENDED } from '../presentation/session-view.mjs';
+import { ToolError } from '../server/tool-error.mjs';
+import { compact, hints, string, text } from '../server/tool-kit.mjs';
 
 /** What a session wrote: its log and its requests. @type {import('./tool.d.mts').ToolDefinition[]} */
 export const logsTools = [

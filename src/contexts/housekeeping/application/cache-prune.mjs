@@ -1,9 +1,9 @@
 // @ts-check
-import { holdsCleaning, isUncertain } from '../../../shared/domain/session-states.mjs';
+import { holdsCleaning, isUncertain } from '../../../shared/domain/sessions/session-states.mjs';
 import { dataDir } from '../../../shared/files/paths.mjs';
-import { runnerAvds } from '../../devices/infrastructure/android/avd.mjs';
+import { runnerAvds } from '../../devices/infrastructure/android/emulator/avd.mjs';
 import { listSessions, sessionIsGone, verifySession } from '../../sessions/application/session.mjs';
-import { JDK_MAJORS } from '../../toolchain/infrastructure/toolchains.mjs';
+import { JDK_MAJORS } from '../../toolchain/infrastructure/environment/toolchains.mjs';
 import { pruneBuiltApps, pruneDependencyCaches, pruneEmulators, pruneFolders, pruneOldVersions, pruneSessionOutputs, pruneSessionRecords, pruneWorkingCopies } from './prune-groups.mjs';
 import { removeSessions } from './remove-sessions.mjs';
 

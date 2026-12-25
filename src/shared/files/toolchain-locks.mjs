@@ -1,7 +1,7 @@
 // @ts-check
 import { open, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { RunnerError } from '../domain/errors.mjs';
+import { RunnerError } from '../domain/errors/errors.mjs';
 import { processIdentity } from './runner-lock.mjs';
 
 const UNREADABLE_LOCK_MS = 15 * 60 * 1000;

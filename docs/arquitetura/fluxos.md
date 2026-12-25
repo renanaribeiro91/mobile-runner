@@ -48,7 +48,7 @@ O servidor do projeto pode mandar a página abrir o canal de recarga em `localho
 
 ## Janela minimizada
 
-Enquanto alguma sessão está iniciando, rodando ou parando, a janela segura um bloqueio de suspensão do macOS (`powerSaveBlocker`, `prevent-app-suspension`, `electron/wake-lock.mjs`) e o libera quando nenhuma sessão trabalha. Sem ele, minimizar ou esconder a janela põe o app e o processo do núcleo (e as ferramentas de compilação que ele inicia) em baixa prioridade, e a compilação fica várias vezes mais lenta. Confira com `pmset -g assertions`: aparece `NoIdleSleepAssertion named: "Electron"` enquanto uma sessão trabalha.
+Enquanto alguma sessão está iniciando, rodando ou parando, a janela segura um bloqueio de suspensão do macOS (`powerSaveBlocker`, `prevent-app-suspension`, `electron/app/wake-lock.mjs`) e o libera quando nenhuma sessão trabalha. Sem ele, minimizar ou esconder a janela põe o app e o processo do núcleo (e as ferramentas de compilação que ele inicia) em baixa prioridade, e a compilação fica várias vezes mais lenta. Confira com `pmset -g assertions`: aparece `NoIdleSleepAssertion named: "Electron"` enquanto uma sessão trabalha.
 
 ## Duração dos passos
 

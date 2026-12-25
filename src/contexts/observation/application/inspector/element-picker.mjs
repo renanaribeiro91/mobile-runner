@@ -8,7 +8,7 @@ const PICK_GROUP = 'runner-pick';
 /**
  * The injected agent of the iPhone (chobitsu) has no `DOM.getNodeForLocation` and its overlay takes an object, not a backend id: the page itself says which element is under the point
  * (`elementFromPoint`, in the points the screen already speaks) and the overlay outlines that object, released at once so moving the pointer keeps nothing in the page; picking runs the agent's own inspect mode at the point.
- * @param {import('../../infrastructure/inspector/hub.mjs').PageLink} link
+ * @param {import('../../infrastructure/inspector/connection/hub.mjs').PageLink} link
  * @param {'hover' | 'select'} action
  */
 async function pickByObject(link, action, x, y) {
@@ -32,7 +32,7 @@ async function pickByObject(link, action, x, y) {
 }
 
 /** Picking an element on the mirrored screen.
- * @param {{ hub: ReturnType<typeof import('../../infrastructure/inspector/hub.mjs').createInspectorHub>, linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
+ * @param {{ hub: ReturnType<typeof import('../../infrastructure/inspector/connection/hub.mjs').createInspectorHub>, linkOf: (sessionId: string) => Promise<{ link: import('../../infrastructure/inspector/connection/hub.mjs').PageLink, via: 'web' | 'cdp' | 'agent' }> }} deps */
 export function createElementPicker({ hub, linkOf }) {
   /** The links being picked on, with the screen density each answered once: moving the pointer then costs two page commands, not four. @type {WeakMap<object, Promise<number>>} */
   const picking = new WeakMap();
