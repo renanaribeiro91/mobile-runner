@@ -597,3 +597,29 @@ test('linhas internas de diagnóstico do Xcode ([MT]) nunca viram motivo', () =>
 test('a tela ao vivo do iPhone vai em metade do tamanho e qualidade 50, não em JPEG cheio a 30 quadros', () => {
   assert.deepEqual(SCREEN_SETTINGS, { mjpegServerScreenshotQuality: 50, mjpegServerFramerate: 30, mjpegScalingFactor: 50 });
 });
+
+/** A client whose first settings call happens while the person stops the session: the last thing the opening does with a ready agent. */
+const stoppingWhileOpening = (stop) => options => { const client = createWdaClient(options); const settings = client.settings; let once = false; client.settings = async value => { if (!once) { once = true; await stop(); } return settings(value); }; return client; };
+
+test('parar enquanto o agente recém-aberto ainda é ajustado não deixa o xcodebuild vivo sem dono', async t => {
+  const tc = await toolchain(t);
+  let manager;
+  manager = tc.make({ clientOf: stoppingWhileOpening(() => manager.stop()) });
+  await assert.rejects(manager.ready(), { code: 'WDA_UNAVAILABLE' });
+  const pid = Number(await read(tc.pidFile));
+  assert.ok(await until(() => !alive(pid), 10000), 'o processo do agente foi encerrado');
+});
+
+test('parar enquanto o agente guardado é retomado o devolve à espera, sem deixá-lo órfão', async t => {
+  const tc = await toolchain(t);
+  let second, stopping = false;
+  // The kept agent answers `status` while the second session takes it over: the person stops right then.
+  const first = tc.make({ clientOf: options => { const client = createWdaClient(options); const status = client.status; client.status = async () => { if (stopping) { stopping = false; await second.stop(); } return status(); }; return client; } });
+  await first.ready(); await first.stop();
+  const pid = Number(await read(tc.pidFile));
+  second = tc.make();
+  stopping = true;
+  await assert.rejects(second.ready(), { code: 'WDA_UNAVAILABLE' });
+  await releaseParkedAgents();
+  assert.ok(await until(() => !alive(pid), 10000), 'continuou na fila, então o fim do Runner o encerra');
+});

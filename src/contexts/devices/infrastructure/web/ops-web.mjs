@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { safeUrl } from '../../domain/screen/device-tree.mjs';
+import { safeUrl } from '../../domain/screen/safe-url.mjs';
 import { viewportOf } from '../../domain/identity/device-presets.mjs';
 import { NO_APPS, NATIVE_ONLY, PERMISSIONS, NO_LIMITS, PROFILES } from './ops-web.constants.mjs';
 

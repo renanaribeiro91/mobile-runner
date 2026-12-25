@@ -1,4 +1,5 @@
 // @ts-check
+import { needApp } from '../../../domain/control/device-ops.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../connection/device-failures.mjs';
 import { NO_SANDBOX, NETWORK } from './ops-devicectl.constants.mjs';
@@ -22,7 +23,6 @@ export function createDevicectlOps({ devicectl, deviceId, appId, terminate, runn
   async function call(/** @type {string[]} */ args, timeoutMs = 30000) {
     try { return await devicectl(args, timeoutMs); } catch (error) { throw devicectlFailure(error); }
   }
-  const needApp = (/** @type {any} */ app) => { if (!app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' }); return app; };
   const no = (/** @type {string} */ reason) => ({ unsupported: reason });
   return {
     via: 'ios-device',

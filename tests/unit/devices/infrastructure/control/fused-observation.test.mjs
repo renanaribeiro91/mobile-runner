@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createFusedObserver } from '../../../../../src/contexts/devices/infrastructure/control/fused-observation.mjs';
-import { flatten } from '../../../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { flatten } from '../../../../../src/contexts/devices/domain/screen/tree/nodes.mjs';
 
 const screen = { w: 400, h: 800, scale: 2, orientation: 'portrait' };
 const native = () => ({ screen, nodes: [{ role: 'window', rect: { x: 0, y: 0, w: 400, h: 800 }, children: [

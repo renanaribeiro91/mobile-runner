@@ -1,5 +1,5 @@
 // @ts-check
-import { createRefTable } from '../../domain/screen/device-tree.mjs';
+import { createRefTable } from '../../domain/screen/tree/refs.mjs';
 import { RETRIED } from './device-controls.constants.mjs';
 
 /** What a control that lost its agent answers with: the session has not ended, the agent is gone (a `pending` one is still opening and is asked again, not restarted). */

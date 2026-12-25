@@ -1,5 +1,5 @@
 // @ts-check
-import { contentSignature, flatten } from '../../domain/screen/device-tree.mjs';
+import { contentSignature, flatten } from '../../domain/screen/tree/nodes.mjs';
 import { nameFromInside } from '../../domain/screen/screen-facts.mjs';
 import { FRESH_MS, SESSION_SOURCES, SETTLED_MS, SIGNATURE_SCOPE, SLOW_READING_MS } from '../session/device-control.constants.mjs';
 import { unsupported } from './session-sources.mjs';

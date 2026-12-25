@@ -1,7 +1,10 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { plainText } from '../../../../shared/text/plain-text.mjs';
-import { assignRefs, compactText, flatten, pruneTree } from '../../domain/screen/device-tree.mjs';
+import { assignRefs } from '../../domain/screen/tree/refs.mjs';
+import { compactText } from '../../domain/screen/tree/text.mjs';
+import { flatten } from '../../domain/screen/tree/nodes.mjs';
+import { pruneTree } from '../../domain/screen/tree/prune.mjs';
 import { closestTo, screenDiff, screenHead } from '../../domain/screen/screen-facts.mjs';
 import { FIRST_LOOK_MS, LOST_READINGS, TIMEOUT_NODES } from './device-control.constants.mjs';
 

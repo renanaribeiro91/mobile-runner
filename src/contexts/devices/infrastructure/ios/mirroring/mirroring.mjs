@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/device-tree.mjs';
+import { createMirroringGestures } from './mirroring-gestures.mjs';
 import { createMirroringWindow, pngSize } from './mirroring-window.mjs';
 import { KEYS, KEY_REASON, SAME, LOCKED } from './mirroring.constants.mjs';
 
@@ -24,28 +24,9 @@ export function ocrNodes(read) {
  */
 export function createMirroring(deps = {}) {
   const screen = createMirroringWindow(deps);
-  const { window, shot, capture, toScreen, tell: helperRun } = screen;
+  const { window, shot, capture, tell: helperRun } = screen;
 
-  async function pointOf(/** @type {any} */ entry, /** @type {any} */ args, /** @type {any} */ map) {
-    if (entry) return centerOf(entry);
-    if (args.at) return { x: args.at.x, y: args.at.y };
-    return { x: Math.round(map.size.width / 2), y: Math.round(map.size.height / 2) };
-  }
-
-  async function gesture(/** @type {any} */ entry, /** @type {any} */ args, /** @type {string} */ finger, /** @type {number} */ ms) {
-    const view = await window();
-    const map = await toScreen(view);
-    const path_ = glidePoints({ size: entry ? { w: entry.rect.w, h: entry.rect.h } : { w: map.size.width, h: map.size.height }, middle: await pointOf(entry, args, map), finger, amount: args.amount, screen: { w: map.size.width, h: map.size.height } });
-    const from = map.point({ x: path_.x, y: path_.y }), to = map.point({ x: path_.x2, y: path_.y2 });
-    await helperRun(['drag', String(from.x), String(from.y), String(to.x), String(to.y), String(ms)]);
-  }
-
-  async function click(/** @type {any} */ entry, /** @type {any} */ args, hold = 0) {
-    const view = await window();
-    const map = await toScreen(view);
-    const at = map.point(await pointOf(entry, args, map));
-    await helperRun(['click', String(at.x), String(at.y), String(hold)]);
-  }
+  const { click, scroll, swipe, drag } = createMirroringGestures(screen);
 
   const key = async (/** @type {string} */ name) => { await window(); await helperRun(['key', name]); };
 
@@ -89,32 +70,9 @@ export function createMirroring(deps = {}) {
       await click(entry, {});
       await helperRun(['key', 'selectall']); await helperRun(['key', 'delete']);
     },
-    async scroll(/** @type {any} */ entry, /** @type {any} */ args) {
-      const view = await window();
-      const map = await toScreen(view);
-      const at = map.point(await pointOf(entry, args, map));
-      const span = (entry ? entry.rect.h / map.fy : view.h) * (args.amount ?? 0.5);
-      const spanX = (entry ? entry.rect.w / map.fx : view.w) * (args.amount ?? 0.5);
-      const [dy, dx] = { down: [-span, 0], up: [span, 0], right: [0, -spanX], left: [0, spanX] }[/** @type {'down' | 'up' | 'left' | 'right'} */ (args.direction)] ?? [0, 0];
-      await helperRun(['scroll', String(at.x), String(at.y), String(Math.round(dy)), String(Math.round(dx))]);
-    },
-    async swipe(/** @type {any} */ entry, /** @type {any} */ args) {
-      if (args.to && typeof args.to === 'object') {
-        const view = await window();
-        const map = await toScreen(view);
-        const from = map.point(await pointOf(entry, args, map)), to = map.point(args.to);
-        return helperRun(['drag', String(from.x), String(from.y), String(to.x), String(to.y), '250']);
-      }
-      return gesture(entry, args, args.direction, 250);
-    },
-    async drag(/** @type {any} */ entry, /** @type {any} */ args) {
-      const to = args.toEntry ? centerOf(args.toEntry) : args.to && typeof args.to === 'object' ? args.to : null;
-      if (!to) throw new RunnerError('ARGUMENT_INVALID');
-      const view = await window();
-      const map = await toScreen(view);
-      const from = map.point(await pointOf(entry, args, map)), end = map.point(to);
-      await helperRun(['drag', String(from.x), String(from.y), String(end.x), String(end.y), String(args.durationMs ?? 800)]);
-    },
+    scroll,
+    swipe,
+    drag,
     async press(/** @type {any} */ _entry, /** @type {any} */ args) {
       const name = /** @type {Record<string, string>} */ (KEYS)[args.key];
       if (!name) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: KEY_REASON });

@@ -1,4 +1,5 @@
 // @ts-check
+import { needApp } from '../../../domain/control/device-ops.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
 
@@ -21,8 +22,6 @@ export function createAndroidOps({ adb, emulator, appId }) {
   }
   const shell = (/** @type {string[]} */ args, timeoutMs) => call(['shell', ...args], timeoutMs);
   const console_ = (/** @type {string[]} */ args) => call(['emu', ...args]);
-  /** The app an op acts on: the one asked for, else the session's; with neither there is nothing to act on. */
-  const needApp = (/** @type {any} */ app) => { if (!app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' }); return app; };
   const onlyEmulator = (/** @type {(params: any) => Promise<any>} */ run) => emulator ? { run } : { unsupported: PHYSICAL };
 
   const operations = {

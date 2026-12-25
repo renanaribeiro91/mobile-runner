@@ -1,6 +1,9 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { activityText, assignRefs, flatten, safeUrl } from '../../domain/screen/device-tree.mjs';
+import { activityText } from '../../domain/screen/activity-text.mjs';
+import { assignRefs } from '../../domain/screen/tree/refs.mjs';
+import { flatten } from '../../domain/screen/tree/nodes.mjs';
+import { safeUrl } from '../../domain/screen/safe-url.mjs';
 import { atPoint, screenDiff, screenHead } from '../../domain/screen/screen-facts.mjs';
 import { CHANGING, EARLY_LOOK_MS, EXPECT_MS, TEXT_OPS, TOUCHES } from '../session/device-control.constants.mjs';
 import { actionable } from './element-finder.mjs';

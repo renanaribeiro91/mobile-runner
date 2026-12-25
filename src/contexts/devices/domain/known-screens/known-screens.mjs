@@ -2,7 +2,7 @@
 // What the Runner remembers of an app's screens: the paths that worked and the notices that may be closed on the way. Pure: no IO, no clock.
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { plainText } from '../../../../shared/text/plain-text.mjs';
-import { flatten } from '../screen/device-tree.mjs';
+import { flatten } from '../screen/tree/nodes.mjs';
 import { MAX_NOTICES, MAX_PATHS, PATH_ACTIONS, PATH_FIELDS, PATH_KEYS, PERSONAL, WRITES } from './known-screens.constants.mjs';
 import { namedNodes } from '../screen/named-nodes.mjs';
 

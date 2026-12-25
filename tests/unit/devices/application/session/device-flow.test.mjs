@@ -4,7 +4,8 @@ import { namedNodes } from '../../../../../src/contexts/devices/domain/screen/na
 import { nameFromInside } from '../../../../../src/contexts/devices/domain/screen/screen-facts.mjs';
 import { createDeviceControl } from '../../../../../src/contexts/devices/application/session/device-control.mjs';
 import { runFlow } from '../../../../../src/contexts/devices/application/session/device-flow.mjs';
-import { flatten, pruneTree } from '../../../../../src/contexts/devices/domain/screen/device-tree.mjs';
+import { flatten } from '../../../../../src/contexts/devices/domain/screen/tree/nodes.mjs';
+import { pruneTree } from '../../../../../src/contexts/devices/domain/screen/tree/prune.mjs';
 import { parseWdaSource } from '../../../../../src/contexts/devices/domain/screen/wda-tree.mjs';
 
 const rect = (x, y, w = 100, h = 40) => ({ x, y, w, h });

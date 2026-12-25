@@ -5,13 +5,18 @@ import { USBMUXD, LOCKDOWN_PORT, SERVICE } from './ios-device-socket.constants.m
 
 const htons = port => ((port & 255) << 8) | (port >> 8);
 
+/** One message to usbmuxd: a plist after its own 16-byte header. @param {Record<string, unknown>} message */
+export function muxPacket(message) {
+  const body = Buffer.from(encodeXml({ ClientVersionString: 'mobile-runner', ProgName: 'mobile-runner', ...message }));
+  const head = Buffer.alloc(16);
+  head.writeUInt32LE(16 + body.length, 0); head.writeUInt32LE(1, 4); head.writeUInt32LE(8, 8); head.writeUInt32LE(1, 12);
+  return Buffer.concat([head, body]);
+}
+
 /** One request to usbmuxd (plist over its own 16-byte header); resolves with the reply and the still-open socket. */
 function muxRequest(socketPath, message, { keep = false } = {}) {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(socketPath);
-    const body = Buffer.from(encodeXml({ ClientVersionString: 'mobile-runner', ProgName: 'mobile-runner', ...message }));
-    const head = Buffer.alloc(16);
-    head.writeUInt32LE(16 + body.length, 0); head.writeUInt32LE(1, 4); head.writeUInt32LE(8, 8); head.writeUInt32LE(1, 12);
     let pending = Buffer.alloc(0);
     const onData = chunk => {
       pending = Buffer.concat([pending, chunk]);
@@ -27,7 +32,7 @@ function muxRequest(socketPath, message, { keep = false } = {}) {
     };
     socket.on('data', onData);
     socket.once('error', reject);
-    socket.once('connect', () => socket.write(Buffer.concat([head, body])));
+    socket.once('connect', () => socket.write(muxPacket(message)));
   });
 }
 

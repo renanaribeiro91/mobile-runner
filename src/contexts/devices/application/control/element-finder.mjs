@@ -1,5 +1,6 @@
 // @ts-check
-import { assignRefs, flatten, resolveRef } from '../../domain/screen/device-tree.mjs';
+import { assignRefs, resolveRef } from '../../domain/screen/tree/refs.mjs';
+import { flatten } from '../../domain/screen/tree/nodes.mjs';
 import { namedNodes, whereabouts } from '../../domain/screen/named-nodes.mjs';
 import { centreOf, distance } from '../../domain/screen/screen-geometry.mjs';
 import { FIRST_LOOK_MS, OFFERED, OPENING_LOOKS, OPENING_MS } from '../session/device-control.constants.mjs';
