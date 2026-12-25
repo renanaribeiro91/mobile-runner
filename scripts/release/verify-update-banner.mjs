@@ -2,13 +2,11 @@
 // node scripts/release/verify-update-banner.mjs [pasta-de-saída]
 // Cria uma origem git temporária com uma tag maior; nada é instalado e nada sai da pasta temporária.
 import { _electron as electron } from '@playwright/test';
-import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
+import { exec } from '../../src/shared/process/execution/child.mjs';
 
-const exec = promisify(execFile);
 const work = await mkdtemp(path.join(os.tmpdir(), 'mr-update-'));
 const out = process.argv[2] ?? path.join(work, 'cap');
 await mkdir(out, { recursive: true });
