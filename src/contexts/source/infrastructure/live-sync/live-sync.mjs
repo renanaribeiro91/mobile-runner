@@ -13,7 +13,7 @@ const SOURCE_MOVED = new Error('source moved');
 const codeOf = value => typeof value === 'string' && /^[A-Z_]{3,64}$/.test(value) ? value : 'LIVE_SYNC_FAILED';
 
 /** Edits in the person's folder reach the session's copy, for as long as the folder stays on the branch the session began with. */
-export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, excludes = [], debounceMs = 150, expectedGit = null, onChange = async () => {}, onIssue = async () => {}, guardFor = createBranchGuard }) {
+export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, excludes = [], debounceMs = 150, expectedGit = null, onChange = async () => {}, onIssue = async () => {}, guardFor = createBranchGuard, watchFolder = watch }) {
   requireCondition(Number.isInteger(debounceMs) && debounceMs >= 40 && debounceMs <= 5000, 'LIVE_DEBOUNCE_INVALID');
   const source = await realpath(sourceRoot), excluded = excludedFrom(excludes);
   const state = { status: 'ACTIVE' };
@@ -52,14 +52,19 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
     }
   }
 
+  /** The system may tell late of a link older than the session; only one made or changed during it is a problem. */
+  async function applyNoticed(relative) {
+    if (!await copy.linkedBefore(relative)) await applyFromBranch(relative);
+  }
+
   async function applyPending() {
     if (stopped || !await onSessionBranch()) return;
     const changed = [...pending];
     pending.clear();
-    for (const [relative] of changed) await applyFromBranch(relative).catch(error => issue(error, relative));
+    for (const [relative] of changed) await applyNoticed(relative).catch(error => issue(error, relative));
     const folders = new Set(changed.filter(([, kind]) => kind === 'rename').map(([relative]) => path.posix.dirname(relative)));
     for (const folder of folders) {
-      try { for (const relative of await copy.changedIn(folder)) await applyFromBranch(relative); }
+      try { for (const relative of await copy.changedIn(folder)) await applyNoticed(relative); }
       catch (error) { await issue(error, folder); }
     }
   }
@@ -77,7 +82,7 @@ export async function startLiveSync({ sourceRoot, sessionRoot, workspaceDir, exc
   }
 
   let watcher;
-  try { watcher = watch(source, { recursive: true, persistent: false }, noticed); }
+  try { watcher = watchFolder(source, { recursive: true, persistent: false }, noticed); }
   catch { throw new RunnerError('LIVE_WATCH_NOT_ATTACHED'); }
   watcher.on('error', error => { void issue(error); });
   // FSEvents registration is asynchronous on macOS: the watcher needs a moment to attach before the sync can say it is active.

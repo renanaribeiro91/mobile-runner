@@ -111,12 +111,16 @@ export async function createLiveCopy({ source, sessionRoot, workspaceDir, exclud
     const from = await sourceFile(source, relative);
     const info = await lstat(from).catch(missing);
     if (!info) return removeCopy(relative);
-    // The system may tell late of a link that was there before the session: nobody edited it.
-    if (info.isSymbolicLink() && info.ctimeMs < startedAt) return;
     if (info.isSymbolicLink() || (info.isFile() && info.nlink !== 1)) throw new RunnerError('LIVE_SOURCE_SYMLINK');
     if (info.isDirectory()) return copyFolder(relative, from);
     requireCondition(info.isFile(), 'LIVE_SOURCE_TYPE_UNSUPPORTED');
     return copyOne(relative, from);
+  }
+
+  /** A link that was there before the session began: nobody edited it. */
+  async function linkedBefore(relative) {
+    const info = await lstat(await sourceFile(source, relative)).catch(missing);
+    return Boolean(info?.isSymbolicLink() && info.ctimeMs < startedAt);
   }
 
   /** What entered or left a folder since it was last looked at. */
@@ -127,5 +131,5 @@ export async function createLiveCopy({ source, sessionRoot, workspaceDir, exclud
     return [...[...known].filter(name => !names.has(name)), ...[...names].filter(name => !known.has(name))].map(name => `${folder}/${name}`);
   }
 
-  return { apply, changedIn };
+  return { apply, linkedBefore, changedIn };
 }

@@ -91,7 +91,6 @@ test('pasta ios em symlink não impede o Live Reload de começar, e o config ger
   const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); } });
   t.after(() => live.stop());
   await live.reconcile(nested);
-  await live.reconcile('ios');
   assert.deepEqual(issues, [], 'o conteúdo do começo da sessão é a linha de base');
   await writeFile(path.join(source, nested), '{"a":1}');
   await live.reconcile(nested);
@@ -99,4 +98,24 @@ test('pasta ios em symlink não impede o Live Reload de começar, e o config ger
   await writeFile(path.join(source, nested), '{"a":2}');
   await live.reconcile(nested);
   assert.deepEqual(issues.map(item => [item.eventCode, item.relative]), [['LIVE_RESTART_REQUIRED', nested]]);
+});
+
+test('aviso atrasado do sistema sobre um link que já existia não vira problema; link criado durante a sessão é avisado', async t => {
+  const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
+  await mkdir(source, { recursive: true }); await mkdir(path.join(session, 'workspace'), { recursive: true });
+  await writeFile(path.join(source, 'real.txt'), 'real');
+  await symlink('real.txt', path.join(source, 'antigo.txt'));
+  await wait(20);
+  const issues = [];
+  let notice;
+  const live = await startLiveSync({ sourceRoot: source, sessionRoot: session, workspaceDir: 'workspace', debounceMs: 40, onIssue: async event => { issues.push(event); },
+    watchFolder: (_folder, _options, noticed) => { notice = noticed; return { on() {}, close() {} }; } });
+  t.after(() => live.stop());
+  notice('rename', 'antigo.txt');
+  await live.flush();
+  assert.deepEqual(issues, []);
+  await symlink('real.txt', path.join(source, 'novo.txt'));
+  notice('rename', 'novo.txt');
+  await live.flush();
+  assert.deepEqual(issues, [{ eventCode: 'LIVE_SOURCE_SYMLINK', relative: 'novo.txt' }]);
 });
