@@ -5,7 +5,11 @@ import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
 import { runningProvider } from '../../project-links.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
 
-const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))]);
+// A signal that already aborted never fires again: it is read first.
+const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => {
+  if (signal.aborted) reject(signal.reason);
+  else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+})]);
 export const stateLinks = links => links.map(({ repositoryId, sessionId, startedHere, version, source = 'local', fallbackReason }) => ({ repositoryId, sessionId, startedHere, source, ...(fallbackReason ? { fallbackReason } : {}), ...version }));
 
 /** The other projects this app uses: started with it, reused, or switched to the published address. */
