@@ -5,7 +5,8 @@ import { needApp } from '../../../domain/control/device-ops.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../../../shared/files/paths.mjs';
 import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
-import { WDA_RUNNER, SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
+import { SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
+import { RUNNER_BUNDLE_ID } from '../agent/wda-manager.constants.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */
 export function simctlFailure(/** @type {any} */ error) {
@@ -21,7 +22,7 @@ export function userApps(listing) {
   for (const line of listing.split(/\r?\n/)) {
     const top = /^ {4}"?([A-Za-z0-9._-]+)"? =\s+\{$/.exec(line);
     if (top) current = top[1];
-    else if (/^ {8}ApplicationType = User;$/.test(line) && current && current !== WDA_RUNNER) apps.push(current);
+    else if (/^ {8}ApplicationType = User;$/.test(line) && current && current !== RUNNER_BUNDLE_ID) apps.push(current);
   }
   return apps.sort();
 }

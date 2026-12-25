@@ -1,8 +1,8 @@
 // @ts-check
 import { watchPhones } from './adb-watch.mjs';
 import { createDeviceNames } from './device-names.mjs';
+import { createIphoneReader } from './iphone-reader.mjs';
 import { watchUsbmux } from './usbmux-watch.mjs';
-import { SLOW_BACKOFF_CAP } from './device-watch.constants.mjs';
 
 /**
  * One shared view of the physical phones plugged into or reachable from this computer. It runs only while someone subscribes:
@@ -22,8 +22,8 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
   /** @type {{ serial: string, state: string }[] | null} */ let android = null;
   /** @type {any[] | null} */ let ios = null;
   /** @type {string[] | null} */ let booted = null;
-  let adbWatch; let muxWatch; let slowTimer; /** @type {ReturnType<typeof setTimeout> | undefined} */ let wirelessTimer; let slowDelay = slowMs; let settleTimer; let reading = false; let again = false; let generation = 0;
-  const stats = { iphoneReads: 0, adbStreams: 0 };
+  let adbWatch; let muxWatch; /** @type {ReturnType<typeof setTimeout> | undefined} */ let wirelessTimer; let generation = 0;
+  let adbStreams = 0;
   const names = createDeviceNames({ identity, retryMs: identityRetryMs, connected: serial => Boolean(android?.some(item => item.serial === serial && item.state === 'device')), onName: () => emit() });
   const snapshot = () => ({
     android: android?.filter(item => !item.serial.startsWith('emulator-')).map(item => ({ ...item, manufacturer: names.of(item.serial)?.manufacturer ?? null, model: names.of(item.serial)?.model ?? null })) ?? null,
@@ -37,21 +37,8 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
     last = text;
     for (const listener of listeners.keys()) listener(now);
   };
-  let inflight = Promise.resolve();
-  /** One read at a time; asking while one runs waits for it and, if something changed meanwhile, reads once more. A result that arrives after stop() is dropped. */
-  function readIphones() {
-    if (platform !== 'darwin' || !wanted().has('ios')) return Promise.resolve();
-    if (reading) { again = true; return inflight; }
-    reading = true;
-    const mine = generation;
-    inflight = (async () => {
-      try { stats.iphoneReads++; const [found, running] = await Promise.all([iphones(), simulators().catch(() => null)]); if (mine === generation) { ios = found; booted = running; emit(); } }
-      catch { /* An unreadable devicectl leaves the last known phones. */ }
-      finally { if (mine === generation) { reading = false; if (again) { again = false; void readIphones(); } } }
-    })();
-    return inflight;
-  }
-  const settle = () => { if (!listeners.size) return; clearTimeout(settleTimer); settleTimer = setTimeout(() => { void readIphones(); }, settleMs); };
+  const phones = createIphoneReader({ iphones, simulators, slowMs, settleMs, allowed: () => platform === 'darwin' && wanted().has('ios'), watched: () => listeners.size > 0,
+    onRead: (found, running) => { ios = found; booted = running; emit(); }, changed: () => last });
   function start() {
     generation++; last = '';
     const needs = wanted();
@@ -61,34 +48,21 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
       const look = () => { void wireless().catch(() => {}).then(() => { if (mine === generation) wirelessTimer = setTimeout(look, wirelessMs); }); };
       look();
     }
-    if (needs.has('android')) { stats.adbStreams++; adbWatch = androidWatch({ adb, onList: list => {
+    if (needs.has('android')) { adbStreams++; adbWatch = androidWatch({ adb, onList: list => {
       android = list;
       names.follow(list);
       emit();
     } }); }
     if (platform === 'darwin' && needs.has('ios')) {
-      muxWatch = usbmuxWatch({ onChange: settle });
-      void readIphones();
-      // Simulators and Xcode devices give no event: they are asked again, less often each time nothing changed (back to `slowMs` once something did).
-      slowDelay = slowMs;
-      const mine = generation;
-      const slow = () => {
-        slowTimer = setTimeout(async () => {
-          const before = last;
-          await readIphones();
-          slowDelay = last !== before ? slowMs : Math.min(slowDelay * 2, slowMs * SLOW_BACKOFF_CAP);
-          // A stop (and maybe a new start) during the read: this chain is over, the new one belongs to the new generation.
-          if (mine === generation) slow();
-        }, slowDelay);
-      };
-      slow();
+      muxWatch = usbmuxWatch({ onChange: phones.settle });
+      phones.start();
     }
   }
   function stop() {
-    generation++; reading = false; again = false;
-    adbWatch?.stop(); muxWatch?.stop(); clearTimeout(slowTimer); clearTimeout(wirelessTimer); clearTimeout(settleTimer);
+    generation++;
+    adbWatch?.stop(); muxWatch?.stop(); phones.stop(); clearTimeout(wirelessTimer);
     names.clear();
-    adbWatch = muxWatch = slowTimer = settleTimer = undefined;
+    adbWatch = muxWatch = undefined;
     android = null; ios = null; booted = null; last = ''; running = '';
   }
   return {
@@ -106,8 +80,8 @@ export function createDeviceWatch({ platform = process.platform, adb, iphones, s
       };
     },
     snapshot,
-    refresh: readIphones,
+    refresh: () => phones.read(),
     watching: () => listeners.size > 0,
-    stats: () => ({ ...stats }),
+    stats: () => ({ iphoneReads: phones.reads(), adbStreams }),
   };
 }
