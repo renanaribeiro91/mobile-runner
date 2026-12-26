@@ -19,6 +19,27 @@ Por decisão do owner, o que o app em teste imprime e requisita na Web é gravad
 
 Saída completa dos passos nativos: `native-step-N.raw.log`, na pasta da sessão, com os segredos do Runner redigidos.
 
+## Passo a passo do vídeo, com dado pessoal coberto
+
+O `.md` que sai ao lado do vídeo é o único arquivo com tráfego do app feito para sair do computador. Ele conta cada toque com o que ele causou:
+
+- **Chamada HTTP:** método, caminho, status, tempo e a resposta como objeto, dando certo ou errado. Chamada repetida no mesmo passo aparece uma vez, com o total e a primeira resposta. Resposta que não é JSON sai como texto, até 500 letras.
+- **Evento de analytics:** o nome e o objeto que o app mandou. Vale para o evento pedido pela ponte do Capacitor (`logEvent`, `track` e parecidos) e para a chamada a um serviço de analytics, com o evento no endereço (Google) ou no corpo (lista ou objeto JSON). Endereço do próprio app terminado em `/collect`, `/track` ou `/analytics` conta quando traz um evento.
+- **Coberto com `•••`:** todo campo cujo nome fala de senha, token, nome de pessoa, documento, contato, endereço ou nascimento, e todo valor com formato de documento, telefone ou e-mail. Nome de coisa (`nome_tela`, `nomeProduto`), data ISO e valor decimal ficam visíveis.
+- **Corte:** o objeto de uma resposta ou chamada para em 4.000 letras e diz isso; o inteiro está nos Logs. O evento que veio pela ponte não está nos Logs, por isso sai inteiro (a página só o entrega até 20.000 letras; acima disso vai só o nome).
+
+Onde mudar, em `src/contexts/observation/`:
+
+| Assunto | Arquivo |
+| --- | --- |
+| O que a página conta (toque, tela, evento da ponte) | `infrastructure/capture/page/page-steps.mjs` |
+| Juntar os passos, os logs e o conteúdo das requisições de uma gravação | `application/step-recorder.mjs` |
+| A que passo cada chamada pertence | `domain/report/step-by-step.mjs` |
+| Ler um evento de analytics; serviço ou campo novo entra nas constantes ao lado | `domain/report/analytics-events.mjs` |
+| A linha e o objeto de cada chamada ou evento | `domain/report/step-notes.mjs` |
+| O texto do arquivo | `domain/report/steps-document.mjs` |
+| O que é coberto; campo novo entra nas constantes ao lado | `domain/logs/private-text.mjs` |
+
 ## Atividade na tela
 
 **Saída dos scripts do projeto.** Toda linha que o servidor, os passos e a compilação do projeto imprimem entra no log da sessão, em ordem, como o log de uma esteira: linhas da mesma saída (padrão ou de erro) que chegam juntas formam um evento só (`lines[]`, com `source`, por exemplo "Passo 2 de 3: npm run ..."), a severidade do evento é a mais alta que uma regra genérica deu a uma de suas linhas, e um bloco idêntico logo em seguida vira `count`. O Runner não interpreta o texto. Os valores que ele mesmo entregou ao projeto (variáveis do contrato, segredos conhecidos) saem como `[redigido]`; um segredo que o projeto gere ou leia por conta própria e imprima só é coberto pelos padrões genéricos de credencial, então trate o log como dado sensível.

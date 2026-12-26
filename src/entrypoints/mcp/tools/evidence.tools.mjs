@@ -16,7 +16,7 @@ export const evidenceTools = [
       const { file, dataUrl } = await call('session.capture', { sessionId: args.session });
       return { content: [{ type: 'image', data: String(dataUrl).replace(/^data:image\/png;base64,/, ''), mimeType: 'image/png' }, { type: 'text', text: file }] };
     } },
-  { name: 'session_record_start', annotations: hints('Começar gravação', false, false, false), description: 'Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão. Junto do vídeo sai o passo a passo em .md: cada toque com o minuto, as chamadas, as respostas de erro e o que mudou na tela.',
+  { name: 'session_record_start', annotations: hints('Começar gravação', false, false, false), description: 'Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão. Junto do vídeo sai o passo a passo em .md: cada toque com o minuto, as chamadas com a resposta, os eventos de analytics com o objeto e o que mudou na tela.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), steps: { type: 'boolean', description: 'false grava só o vídeo, sem o passo a passo.' } }, required: ['session'], additionalProperties: false },
     async run(args, call) { await call('session.record', { sessionId: args.session, action: 'start', steps: args.steps !== false }); return text('Gravando.'); } },
   { name: 'session_record_stop', annotations: hints('Parar gravação', false, false, false), description: 'Para a gravação de vídeo da sessão e devolve o caminho do vídeo (file) e do passo a passo (steps), para anexar os dois ao ticket. Use depois de session_record_start.',

@@ -8,6 +8,19 @@ Inviolável. Vale para qualquer código do Runner. As decisões por trás dela e
 4. **Feito para crescer.** Uma responsabilidade por arquivo, nomes do domínio, tipos em `*.types.ts` ou `.d.mts` e limites em `*.constants.*`. Caso novo entra pelo contrato ou por um adapter, sem mexer em quem já funciona. Não crie abstração sem uso agora.
 5. **Correção com teste.** Toda correção leva o teste que falhava antes dela.
 
+**Quem já trata.** Procure aqui antes de escrever de novo:
+
+| Preciso de | Já existe em |
+| --- | --- |
+| Último nome de um caminho, no Mac, no Linux e no Windows | `src/shared/domain/values/path-name.mjs` |
+| Tamanho em KB, MB ou GB | `src/shared/domain/values/bytes.mjs` |
+| Achar um projeto, aparelho ou ambiente pelo que a pessoa escreveu | `src/shared/domain/values/resolution.mjs` |
+| Bloco de código, recuo e plural num relatório em Markdown | `src/contexts/observation/domain/report/markdown-blocks.mjs` |
+| Ler JSON de um texto e separar a linha de uma requisição | `src/contexts/observation/domain/report/session-report.mjs` |
+| Cobrir dado pessoal em arquivo que sai do computador | `src/contexts/observation/domain/logs/private-text.mjs` |
+| Tirar segredo de uma linha de log | `src/shared/text/sanitize.mjs` |
+| Saber se uma requisição falhou | `failedRequest`, em `src/contexts/observation/application/log-query.mjs` |
+
 **Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A permissão do agente aparece em Agentes e em cada sessão, no navegador, no Android e no iPhone, e a regra é uma só: `src/contexts/devices/domain/control/control-switch.mjs`.
 
 **Como conferir.** `tests/unit/project/context-boundaries.test.mjs` recusa importação fora da ordem dos contextos e das camadas.

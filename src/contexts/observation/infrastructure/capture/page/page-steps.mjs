@@ -67,6 +67,8 @@ export const stepsScript = report => `(function () {
  */
 export const bridgeStepsScript = `
   function step(event) { try { event.kind = 'step'; push(event); } catch (e) {} }
+  // The event as the app sent it; one too big, or that is not plain data, goes by its name alone.
+  function inside(options) { try { var text = JSON.stringify(options); return text.length > 20000 ? undefined : JSON.parse(text); } catch (e) { return undefined; } }
   function bridgeStep(plugin, method, options, promise) {
     var place = plugin === 'Camera' ? (/pick|gallery/i.test(method) || options && options.source === 'PHOTOS' ? 'gallery' : /getPhoto|take/i.test(method) ? 'camera' : '') : plugin === 'BarcodeScanner' && /scan/i.test(method) ? 'camera' : plugin === 'Browser' && method === 'open' ? 'browser' : /FilePicker/.test(plugin) && /pick/i.test(method) ? 'files' : '';
     if (place) { step({ action: 'away', place: place }); if (place !== 'browser') { var back = function () { step({ action: 'back' }); }; promise.then(back, back); } }
@@ -74,7 +76,7 @@ export const bridgeStepsScript = `
       var values = answer && typeof answer === 'object' ? Object.keys(answer).map(function (key) { return String(answer[key]); }) : [];
       step({ action: 'permission', name: plugin, answer: values.indexOf('granted') >= 0 || values.indexOf('limited') >= 0 ? 'granted' : values.indexOf('denied') >= 0 ? 'denied' : '' });
     }, function () {});
-    else if (/analytics/i.test(plugin) && /^(logEvent|track|trackEvent|setCurrentScreen|setScreenName)$/i.test(method)) step({ action: 'analytics', name: String(options && (options.name || options.event || options.eventName || options.screenName) || method) });
+    else if (/analytics/i.test(plugin) && /^(logEvent|track|trackEvent|setCurrentScreen|setScreenName)$/i.test(method)) step({ action: 'analytics', name: String(options && (options.name || options.event || options.eventName || options.screenName) || method), data: inside(options) });
   }
   function bridgeListener(plugin, method, options, callback) {
     if (method !== 'addListener' || typeof callback !== 'function' || !/notification|messaging/i.test(plugin) || !/received/i.test(String(options && options.eventName))) return callback;

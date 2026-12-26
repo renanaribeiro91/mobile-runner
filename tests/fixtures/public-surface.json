@@ -8587,7 +8587,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão. Junto do vídeo sai o passo a passo em .md: cada toque com o minuto, as chamadas, as respostas de erro e o que mudou na tela.",
+   "description": "Começa a gravar o vídeo da tela (navegador, Android e Simulator; o iPhone físico grava pela janela do Runner). Uma gravação por sessão. Junto do vídeo sai o passo a passo em .md: cada toque com o minuto, as chamadas com a resposta, os eventos de analytics com o objeto e o que mudou na tela.",
    "inputSchema": {
     "type": "object",
     "properties": {

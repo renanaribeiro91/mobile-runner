@@ -80,6 +80,23 @@ Exemplo do arquivo, num app de loja:
 > **00:04 · 1. Tocou em “Entrar”**
 >
 > - POST /login 200, 340 ms
+> - Resposta:
+>
+>   ```json
+>   {
+>     "perfil": "cliente",
+>     "token": "•••"
+>   }
+>   ```
+>
+> - Analytics: login_sucesso
+>
+>   ```json
+>   {
+>     "origem": "tela de entrada"
+>   }
+>   ```
+>
 > - Abriu a tela “Início”
 >
 > **00:12 · 2. Abriu a câmera**
@@ -89,7 +106,14 @@ Exemplo do arquivo, num app de loja:
 > **00:23 · 3. Tocou em “Pedidos”** · falhou
 >
 > - GET /pedidos 500, 1,2 s (3 vezes)
-> - Resposta: {"erro":"Serviço indisponível"}
+> - Resposta:
+>
+>   ```json
+>   {
+>     "erro": "Serviço indisponível"
+>   }
+>   ```
+>
 > - Na tela: “Algo falhou”
 
 | O que entra | O que fica de fora |
@@ -98,10 +122,12 @@ Exemplo do arquivo, num app de loja:
 | Campo preenchido, só o nome do campo | O texto digitado |
 | Teclado de senha mostrado pelo app, como um passo só | Quais teclas foram tocadas |
 | Chamada que o passo causou; a repetida aparece uma vez, com o total | Imagens, fontes e arquivos do próprio app |
-| Resposta da chamada que falhou, com senha, token, CPF e e-mail cobertos | Resposta da que deu certo, cabeçalhos e tokens |
+| Resposta da chamada, como objeto, com senha, token, nome, CPF, telefone e e-mail cobertos; a repetida mostra a primeira | Cabeçalhos e tokens |
 | Tela que abriu, aviso que apareceu, erro do app, app que fechou | Bateria, sinal e outras mensagens do aparelho |
 | Câmera, galeria, navegador e ajustes; permissão pedida e a resposta | Notificações dos seus outros apps |
-| Evento de analytics | |
+| Evento de analytics, com o objeto que o app mandou dentro dele | O que passa de 4.000 letras numa resposta: ela é cortada, e a inteira fica nos **Logs** |
+
+Confira o arquivo antes de anexar: o Runner cobre o que reconhece pelo nome do campo ou pelo formato, e um dado pessoal num campo com outro nome pode aparecer.
 
 O fim do arquivo diz quantas linhas de log ficaram de fora. O log completo continua em **Salvar logs**.
 
@@ -157,5 +183,5 @@ Desbloqueie a tela: a sessão espera e abre o app sozinha ([O que o Runner faz](
 
 ### O painel do iPhone mostra um erro em vez da imagem
 
-Leia o motivo no painel e clique em **Reconectar** depois de resolver. Se o iPhone só está bloqueado, o painel pede para desbloquear e continua sozinho. Se ele pede o código, confirme no aparelho. Para o iPhone não pedir de novo, veja **Acessos no Mac e nos aparelhos** na página **Agentes** ([Usar com o Claude](../claude/claude.md)).
+Leia o motivo no painel e clique em **Reconectar** depois de resolver. Se o iPhone só está bloqueado, o painel pede para desbloquear e continua sozinho. Se ele pede o código, confirme no aparelho. Para o iPhone não pedir de novo, veja **Acessos no computador e nos aparelhos** na página **Agentes** ([Usar com o Claude](../claude/claude.md)).
 <!--/mac-->

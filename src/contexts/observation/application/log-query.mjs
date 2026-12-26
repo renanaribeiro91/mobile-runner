@@ -47,7 +47,7 @@ export function filterLogs(events, { channel, channels, minSeverity, search, sin
 /** Whether the query narrows the stored events, so a limit has to apply to what matches and not to what is stored. */
 export const isFiltered = (/** @type {any} */ query) => Boolean(query.search?.trim() || query.since || query.until || query.minSeverity || query.channels?.length > 1 || requestFilter(query));
 
-const failedRequest = (/** @type {any} */ event) => { const request = requestOf(event); return Boolean(request && (request.failed || request.status >= 400)); };
+export const failedRequest = (/** @type {any} */ event) => { const request = requestOf(event); return Boolean(request && (request.failed || request.status >= 400)); };
 
 /**
  * Counts and the few events that decide the next step, over everything the filters leave (the whole window, not a sample).

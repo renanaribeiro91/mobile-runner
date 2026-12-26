@@ -1,9 +1,12 @@
 // @ts-check
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { sanitizeLogEvent } from '../../../shared/text/sanitize.mjs';
 import { happenedAt } from '../domain/logs/event-time.mjs';
-import { buildSteps, stepsDocument } from '../domain/report/step-by-step.mjs';
+import { buildSteps } from '../domain/report/step-by-step.mjs';
+import { stepsDocument } from '../domain/report/steps-document.mjs';
+import { failedRequest } from './log-query.mjs';
+import { ASSET } from '../domain/report/step-by-step.constants.mjs';
+import { parseHttp } from '../domain/report/session-report.mjs';
 import { SETTLE_MS, BODIES_READ, MAX_STEPS } from './step-recorder.constants.mjs';
 
 /**
@@ -38,6 +41,18 @@ export function createStepRecorder({ read, logs, readBody, projectName, watchPho
   /** The video stopped: nothing after this moment counts, whenever the file is ready. @param {string} sessionId */
   function end(sessionId) { const entry = active.get(sessionId); if (entry) entry.to ??= now(); }
 
+  /** What each request of the recording sent and received, by id, one file at a time; the ones that failed come first, so the limit never leaves them out. @param {string} root @param {any[]} events */
+  async function exchangesOf(root, events) {
+    const told = events.filter(event => event.channel === 'http' && !ASSET.test(parseHttp(event.message)?.path ?? '')).sort((a, b) => Number(failedRequest(b)) - Number(failedRequest(a))).slice(0, BODIES_READ);
+    /** @type {Record<string, { url?: string, request?: string, response?: string }>} */
+    const exchanges = {};
+    for (const event of told) {
+      const record = await readBody(root, event.id).catch(() => null);
+      if (record) exchanges[event.id] = { url: record.url, request: record.request?.text, response: record.response?.text };
+    }
+    return exchanges;
+  }
+
   /** Saves the steps beside `video`, with its name; undefined when this recording did not ask for them. @param {string} sessionId @param {string} video @returns {Promise<string | undefined>} */
   async function save(sessionId, video) {
     const entry = active.get(sessionId);
@@ -49,13 +64,8 @@ export function createStepRecorder({ read, logs, readBody, projectName, watchPho
     const { from, to = now(), steps } = entry;
     const { root, state } = await read(sessionId);
     const events = await logs({ sessionId, since: new Date(from).toISOString(), until: new Date(to).toISOString() }).catch(() => []);
-    const failed = events.filter(event => event.channel === 'http' && (event.detail?.failed || event.detail?.status >= 400)).slice(0, BODIES_READ);
-    const bodies = Object.fromEntries(await Promise.all(failed.map(async event => {
-      const text = (await readBody(root, event.id).catch(() => null))?.response?.text ?? '';
-      let short = text; try { short = JSON.stringify(JSON.parse(text)); } catch { /* not JSON: as it came */ }
-      return [event.id, sanitizeLogEvent({ message: short }).message];
-    })));
-    const built = buildSteps({ steps, logs: events, from, to, platform: state.platform, bodies });
+    const exchanges = await exchangesOf(root, events);
+    const built = buildSteps({ steps, logs: events, from, to, platform: state.platform, exchanges });
     const file = path.join(path.dirname(video), `${path.basename(video, path.extname(video))}.md`);
     const session = { ...state, stage: state.stageName ?? state.stage, device: state.device?.name, sourceMode: state.intent?.sourceMode, ref: state.intent?.ref, branch: state.commit?.branch };
     await writeFile(file, stepsDocument({ session, project: state.repositoryId ? await projectName(state.repositoryId) : '', video: path.basename(video), ...built, lengthMs: to - from }), { mode: 0o600 });

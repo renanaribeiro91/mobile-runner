@@ -1,4 +1,5 @@
 // @ts-check
+import { count, fence, indent } from './markdown-blocks.mjs';
 import { hasEnded, stateLabel } from '../../../../shared/domain/sessions/session-states.mjs';
 import { ANSI, JSON_TEXT_MAX, HTTP, FAILED, PLATFORM_NAMES } from './session-report.constants.mjs';
 // The one Markdown a session leaves in a file: Salvar logs and the evidence folder both come from here. Nothing is masked or cut.
@@ -49,13 +50,7 @@ export function reportFacts(session, { project = '' } = {}) {
     ['Estado', session.state ? stateLabel(session.state) : '']];
 }
 
-const fence = (/** @type {string} */ text, lang = '') => {
-  const ticks = '`'.repeat(Math.max(3, ...(text.match(/`+/g) ?? []).map(run => run.length + 1)));
-  return `${ticks}${lang}\n${text}\n${ticks}`;
-};
-const indent = (/** @type {string} */ text) => text.split('\n').map(line => `  ${line}`).join('\n');
 const cell = (/** @type {string} */ text) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
-const count = (/** @type {number} */ total, /** @type {string} */ one, /** @type {string} */ many) => `${total} ${total === 1 ? one : many}`;
 const section = (/** @type {string} */ title, /** @type {string[]} */ body) => body.length ? [`## ${title}`, '', ...body, ''] : [];
 
 /** One log line: a bullet, with what does not fit on a line (several lines, JSON, console values, stack) in blocks below. @param {any} log */

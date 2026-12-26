@@ -20,7 +20,7 @@ O PACOTE MOSTRA SÓ O PROVADO E DIZ O QUE NÃO FOI
 ## Resposta
 - **Pasta:** o caminho completo e o que há nela.
 - **Texto para o ticket:** o `ticket` devolvido, inteiro, num bloco para copiar. Faltou algo, chame de novo com `notes` completas.
-- **Antes de anexar:** `attach` é o anexo: `resumo.md`, `capturas/` e `videos/`, com o passo a passo de cada vídeo; o passo a passo mostra a resposta das chamadas que falharam, com senha, token, CPF e e-mail cobertos; mesmo assim, confira se ela não traz dado pessoal; `internal` (`logs.md` e `requisicoes/`) traz o tráfego completo do app, com tokens e dados pessoais.
+- **Antes de anexar:** `attach` é o anexo: `resumo.md`, `capturas/` e `videos/`, com o passo a passo de cada vídeo; o passo a passo mostra a resposta de cada chamada e o objeto de cada evento de analytics, com senha, token, nome, CPF, telefone e e-mail cobertos; mesmo assim, confira se não trazem dado pessoal; `internal` (`logs.md` e `requisicoes/`) traz o tráfego completo do app, com tokens e dados pessoais.
 ## Pare e pergunte quando
 - Anexar em Jira, Octane ou outro sistema: só se a pessoa pedir; mostre antes o texto e os arquivos.
 - `logs.md` ou `requisicoes/` iriam no anexo: diga o que eles contêm e espere o sim.
