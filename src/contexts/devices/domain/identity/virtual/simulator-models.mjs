@@ -1,6 +1,9 @@
 import { SIMULATOR_PREFIX } from './virtual-devices.constants.mjs';
 import { familyRank, natural } from './model-order.mjs';
 
+/** @typedef {import('./model-order.mjs').DeviceModel} DeviceModel */
+/** @typedef {import('./model-order.mjs').DeviceSystem} DeviceSystem */
+
 export const isCreatedSimulator = (/** @type {unknown} */ name) => typeof name === 'string' && name.startsWith(SIMULATOR_PREFIX);
 
 /**

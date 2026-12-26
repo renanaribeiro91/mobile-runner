@@ -8,6 +8,7 @@ import { scratchDirectory } from '../../../../../shared/files/paths/owned-paths.
 import { SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
 import { RUNNER_BUNDLE_ID } from '../agent/lifecycle/wda-manager.constants.mjs';
 import { simulatorAppRunning } from './simulator.mjs';
+import { WEB_WINDOW_ONLY } from '../../../domain/control/environment/device-answers.constants.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */
 export function simctlFailure(/** @type {any} */ error) {
@@ -82,8 +83,8 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
     'environment.content_size': { run: async (/** @type {any} */ { size }) => { await call('ui', ['content_size', size]); } },
     'environment.display': no('O Simulador tem o tamanho do modelo que foi criado; crie outro Simulador para outro tamanho.'),
     'environment.display_reset': no('O Simulador tem o tamanho do modelo que foi criado; crie outro Simulador para outro tamanho.'),
-    'environment.viewport': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
-    'environment.viewport_reset': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
+    'environment.viewport': no(WEB_WINDOW_ONLY),
+    'environment.viewport_reset': no(WEB_WINDOW_ONLY),
 
     'system.notification': { run: async (/** @type {any} */ { app, title, text }) => {
       await installed(needApp(app));

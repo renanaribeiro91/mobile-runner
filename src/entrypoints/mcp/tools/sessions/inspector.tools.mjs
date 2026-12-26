@@ -1,5 +1,6 @@
 // @ts-check
-import { interpretSources, interpretStorage, optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
+import { interpretSources, interpretStorage } from '../../../../shared/domain/values/text/inspector-phrases.mjs';
+import { optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, string, text } from '../../server/kit/tool-kit.mjs';
 

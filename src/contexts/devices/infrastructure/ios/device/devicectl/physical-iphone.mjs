@@ -2,7 +2,7 @@ import { RunnerError, requireCondition } from '../../../../../../shared/domain/e
 import { deviceId } from '../../../connection/command/device-command.constants.mjs';
 import { iosDeviceFailure } from '../../../connection/failures/device-failures.mjs';
 import { localHostnameOf, tunnelAddressOf } from '../../../connection/network/device-network.mjs';
-import { PHYSICAL_IOS_PREFIX, IPHONE_CONNECTION } from './devicectl.constants.mjs';
+import { PHYSICAL_IOS_PREFIX, IPHONE_CONNECTION } from './physical-iphone.constants.mjs';
 import { devicectl } from './devicectl.mjs';
 
 /** Physical iPhones are told apart from Simulators by id, because both use UUIDs. */

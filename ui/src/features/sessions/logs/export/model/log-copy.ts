@@ -6,7 +6,7 @@ import { plain, time } from '../../reading/model/log-model';
 import type { LogEvent } from '../../reading/types/log-model.types';
 import { requestAsText, requestCopyText, responseCopyText } from '../../request/detail/model/request-text';
 import type { Detail } from '../../request/detail/types/request-detail.types';
-import { argsAsJson, detailAsText } from '../../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { argsAsJson, detailAsText } from '../../../../../../../src/contexts/observation/domain/report/session/report-values.mjs';
 import { textArgs } from '../../values/tree/model/value-node';
 
 function line(log: LogEvent) {

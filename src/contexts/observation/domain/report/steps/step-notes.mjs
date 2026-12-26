@@ -1,6 +1,6 @@
 // @ts-check
 import { safe, safeBody, safeValue } from '../../logs/privacy/private-text.mjs';
-import { jsonValue } from '../session/session-report.mjs';
+import { jsonValue } from '../session/report-values.mjs';
 import { BODY_CHARS, OBJECT_CHARS } from './step-by-step.constants.mjs';
 
 /** A line under a step; `object` is what came inside it, written below the line. @typedef {string | { text: string, object: string }} Note */

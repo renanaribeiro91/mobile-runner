@@ -1,5 +1,5 @@
 // @ts-check
-import { allowed, atomicWrite, createBackup, resolveLock, snapshot } from '../../settings/infrastructure/config-backup.mjs';
+import { allowed, atomicWrite, createBackup, resolveLock, snapshot } from '../../settings/infrastructure/preferences/config-backup.mjs';
 import { readFile, unlink, } from 'node:fs/promises';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir, productPackage } from '../../../shared/files/paths/paths.mjs';

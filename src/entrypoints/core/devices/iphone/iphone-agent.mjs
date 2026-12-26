@@ -7,7 +7,7 @@ import { chooseTeam } from '../../../../contexts/devices/infrastructure/ios/devi
 import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { createPortForward } from '../../../../contexts/devices/infrastructure/connection/command/port-forward.mjs';
 import { createWdaManager } from '../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
-import { getSettings } from '../../../../contexts/settings/infrastructure/settings.mjs';
+import { getSettings } from '../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { MIRROR_PARKED_MS } from './iphone-agent.constants.mjs';
 

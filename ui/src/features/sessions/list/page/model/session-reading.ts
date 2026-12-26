@@ -8,7 +8,7 @@ function validArtifact(artifact: Session['artifact']) {
 }
 
 /** What the core sent is a session this screen can show; anything else is left out. */
-export function isSession(value: unknown): value is Session {
+function isSession(value: unknown): value is Session {
   if (!value || typeof value !== 'object') return false;
   const item = value as Session;
   return SESSION_ID.test(item.id) && typeof item.state === 'string' &&

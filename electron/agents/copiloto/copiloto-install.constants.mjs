@@ -1,5 +1,5 @@
 // @ts-check
-export const PLUGIN = 'runner-copiloto';
+const PLUGIN = 'runner-copiloto';
 export const MARKETPLACE = 'mobile-runner';
 export const ID = `${PLUGIN}@${MARKETPLACE}`;
 export const KEEP = 'work';

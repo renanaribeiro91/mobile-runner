@@ -1,7 +1,7 @@
 // @ts-check
 export const START = /\b(roda|rode|rodar|sobe|subir|inicia|iniciar|executa|executar|testa|testar|run|start|launch|open|abre|abrir)\b/;
 /** "meu android não aparece", "não reconhece o celular", "como pareio o telefone": the list says what each phone lacks. */
-export const PHONE = '(?:celular|telefone|iphone|android)';
+const PHONE = '(?:celular|telefone|iphone|android)';
 export const LOST = '(?:nao|n) (?:ta |esta )?(?:aparece|aparecendo|acha|achando|encontra|encontrando|conecta|conectando|reconhece|reconhecendo)';
 export const PHONE_MISSING = new RegExp(`\\b${PHONE}\\b.*\\b${LOST}\\b|\\b${LOST}\\b.*\\b${PHONE}\\b|\\b(?:parear|pareia|pareio|pareamento|preparar|preparo)\\b.*\\b${PHONE}\\b`);
 export const VIRTUAL = /\b(emulador|simulador|aparelho virtual|emulator|simulator|avd)\b/;

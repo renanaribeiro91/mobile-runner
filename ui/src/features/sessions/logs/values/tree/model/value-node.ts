@@ -1,4 +1,4 @@
-import { jsonValue } from '../../../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { jsonValue } from '../../../../../../../../src/contexts/observation/domain/report/session/report-values.mjs';
 import { jsonParts } from '../../../request/body/model/format';
 import { PREVIEW_KEYS } from '../constants/value-tree.constants.ts';
 import type { Node, Structure } from '../types/value-tree.types';

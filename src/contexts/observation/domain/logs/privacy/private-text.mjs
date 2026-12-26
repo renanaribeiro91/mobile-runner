@@ -1,6 +1,6 @@
 // @ts-check
 import { sanitizeLogEvent } from '../../../../../shared/text/secrets/sanitize.mjs';
-import { plain } from '../../report/session/session-report.mjs';
+import { plain } from '../../report/session/report-values.mjs';
 import { DOCUMENT_DIGITS, EMAIL, HARMLESS_DIGITS, LONG_DIGITS, MOMENTS, PRIVATE_NAME } from './private-text.constants.mjs';
 // What goes to a ticket is read by people outside the team: it never identifies or authenticates someone.
 

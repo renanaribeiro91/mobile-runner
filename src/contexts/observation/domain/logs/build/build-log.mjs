@@ -2,7 +2,7 @@ import { isBracketWarning } from '../../../../../shared/text/diagnostics/build-d
 import { ANSI, QUIET_TASK, TASK, WARNING, ERROR, DOWNLOAD, GRADLE_RESULT, XCODE_RESULT, MAX_DISTINCT_WARNINGS } from './build-log.constants.mjs';
 
 /** "72s" -> "1m 12s": the same wording for every tool. */
-export function spokenDuration(ms) {
+function spokenDuration(ms) {
   const seconds = Math.max(0, Math.round(ms / 1000));
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }

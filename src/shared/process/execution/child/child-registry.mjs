@@ -2,7 +2,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { rename } from '../../../files/content/raw-fs.mjs';
 import path from 'node:path';
-import { processIdentity } from '../../../files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../files/locks/process-identity.mjs';
 import { killTree } from '../../termination/kill-tree.mjs';
 import { dataDir } from '../../../files/paths/paths.mjs';
 

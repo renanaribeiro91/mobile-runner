@@ -1,5 +1,6 @@
 import { sanitizeLogEvent } from '../../../src/shared/text/secrets/sanitize.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { PROBE_PARTITION } from './app-ready.constants.mjs';
 
 // Rendered = the page painted visible content: text a person can read and more than a handful of elements with a size on screen.
 // Any framework passes; an empty shell, or a page only a spinner has drawn, does not. The script runs in the probed page.
@@ -33,7 +34,7 @@ export async function probeAppReady({ url, timeoutMs }, { BrowserWindow, proxy }
       (async () => {
         // Own in-memory partition: the Runner UI's CSP (defaultSession) must not block the probed app's network.
         // Hidden windows throttle requestAnimationFrame; Ionic only reveals components after a frame.
-        window = new BrowserWindow({ show: false, webPreferences: { partition: 'mr-app-probe', backgroundThrottling: false,
+        window = new BrowserWindow({ show: false, webPreferences: { partition: PROBE_PARTITION, backgroundThrottling: false,
           contextIsolation: true, nodeIntegration: false, sandbox: true } });
         window.webContents.on('console-message', onConsole);
         // Same name resolution as the session window: without it a VPN-denied host (an MFE remote) leaves the probe blank.

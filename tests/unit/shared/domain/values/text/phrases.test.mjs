@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { interpretEnvironment, interpretLogs, interpretStorage, words, interpretSources } from '../../../../../../src/shared/domain/values/text/phrases.mjs';
+import { interpretEnvironment } from '../../../../../../src/shared/domain/values/text/environment-phrases.mjs';
+import { interpretLogs } from '../../../../../../src/shared/domain/values/text/log-phrases.mjs';
+import { interpretStorage, interpretSources } from '../../../../../../src/shared/domain/values/text/inspector-phrases.mjs';
+import { words } from '../../../../../../src/shared/domain/values/text/phrases.mjs';
 
 const steps = text => interpretEnvironment(text).steps?.map(step => `${step.kind}.${step.op}${step.params ? ` ${JSON.stringify(step.params)}` : ''}`);
 

@@ -14,13 +14,13 @@ import { addRepository } from '../../../../../src/contexts/projects/application/
 import { findIdenticalSession } from '../../../../../src/contexts/sessions/application/start/identical-session.mjs';
 import { linkableProjects } from '../../../../../src/contexts/sessions/application/links/linkable-projects.mjs';
 import { planSession } from '../../../../../src/contexts/sessions/application/start/plan-session.mjs';
-import { reachesMacOverLan } from '../../../../../src/contexts/sessions/application/plan/machine/check-platform.mjs';
+import { reachesMacOverLan } from '../../../../../src/contexts/sessions/application/plan/machine/check-device.mjs';
 import { fixedPortConflict } from '../../../../../src/contexts/sessions/application/stop/port-conflict.mjs';
 import { createSession } from '../../../../../src/contexts/sessions/application/store/session-store.mjs';
 import { withLinkUsers } from '../../../../../src/contexts/sessions/application/links/session-links.mjs';
 import { computeSessionPlanDigest } from '../../../../../src/contexts/sessions/domain/plan/plan-digest.mjs';
 import { runnerSourceHash } from '../../../../../src/contexts/source/infrastructure/evidence/runner-source.mjs';
-import { setSettings } from '../../../../../src/contexts/settings/infrastructure/settings.mjs';
+import { setSettings } from '../../../../../src/contexts/settings/infrastructure/preferences/settings.mjs';
 import { errorMessages } from '../../../../../src/shared/domain/errors/error-messages.mjs';
 
 const GROUPS = ['branch', 'node', 'registry', 'config', 'stage', 'workspace', 'remote', 'platform', 'disk', 'port'];

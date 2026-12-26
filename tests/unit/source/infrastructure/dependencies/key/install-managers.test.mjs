@@ -17,7 +17,7 @@ import { parseProjectContract } from '../../../../../../src/contexts/projects/ap
 import { projectInstallCommand } from '../../../../../../src/contexts/projects/application/contract/reading/contract-fields.mjs';
 import { dependencyKey } from '../../../../../../src/contexts/source/infrastructure/dependencies/key/dependency-key.mjs';
 import { ensureDependencies } from '../../../../../../src/contexts/source/infrastructure/dependencies/cache/deps-cache.mjs';
-import { npmFailureCode, runInstaller } from '../../../../../../src/contexts/source/infrastructure/dependencies/install/dependency-installer.mjs';
+import { npmFailureCode, runInstaller } from '../../../../../../src/contexts/source/infrastructure/dependencies/install/run-installer.mjs';
 
 test('o comando padrão de instalação vem do gerenciador, do Berry e do lockfile', () => {
   assert.deepEqual(installCommand({ manager: 'npm' }), ['npm', 'ci', '--ignore-scripts']);

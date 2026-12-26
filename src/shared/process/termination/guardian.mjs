@@ -1,4 +1,4 @@
-import { processIdentity } from '../../files/locks/runner-lock.mjs';
+import { processIdentity } from '../../files/locks/process-identity.mjs';
 import { createDiagnosticLineReader } from '../../text/diagnostics/build-diagnostics.mjs';
 import { spawn } from '../execution/child/child.mjs';
 import { killTree } from './kill-tree.mjs';

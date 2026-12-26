@@ -3,7 +3,7 @@
  * A discovered Web app with no contract runs its own `npm start` (usually `ng serve`/`ionic serve`).
  * Plan and Start share this rule, so both bind the same profile into the plan digest.
  */
-export function defaultWebProfile(repository, selection, packageText) {
+function defaultWebProfile(repository, selection, packageText) {
   const manifest = repository?.manifest;
   if (selection.platform !== 'web' || !manifest || (manifest.kind === 'mfe' && manifest.adapterId === 'angular-mfe-web')) return undefined;
   try { return Object.hasOwn(JSON.parse(packageText ?? 'null')?.scripts ?? {}, 'start') ? { command: ['npm', 'run', 'start'] } : undefined; }

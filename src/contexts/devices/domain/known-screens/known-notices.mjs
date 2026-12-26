@@ -1,9 +1,12 @@
+// @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { plainText } from '../../../../shared/text/plain/plain-text.mjs';
 import { flatten } from '../screen/tree/nodes/nodes.mjs';
 import { MAX_NOTICES } from './known-screens.constants.mjs';
 import { namedNodes } from '../screen/tree/sources/named-nodes.mjs';
 import { writes, personal, sentence, full, same } from './known-screens.mjs';
+
+/** @typedef {import('./known-screen.d.mts').KnownNotice} KnownNotice @typedef {import('./known-screen.d.mts').KnownScreens} KnownScreens */
 
 const notClosed = (/** @type {string} */ reason) => new RunnerError('NOTICE_REFUSED', sentence(reason));
 

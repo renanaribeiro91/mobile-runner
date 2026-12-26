@@ -3,7 +3,8 @@ import { pairAndroid } from '../../../../contexts/devices/infrastructure/android
 import { wirelessStep } from '../../../../contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
 import { listTargets } from '../../../../contexts/devices/infrastructure/inventory/list/device-targets.mjs';
 import { captureScreen } from '../../../../contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
-import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../../contexts/devices/infrastructure/inventory/virtual/virtual-devices.mjs';
+import { createVirtualDevice, deleteVirtualDevice } from '../../../../contexts/devices/infrastructure/inventory/virtual/virtual-devices.mjs';
+import { virtualDeviceChoices } from '../../../../contexts/devices/infrastructure/inventory/virtual/virtual-device-choices.mjs';
 import { androidTool } from '../../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 

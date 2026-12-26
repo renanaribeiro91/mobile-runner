@@ -4,7 +4,8 @@ import { namesText, stopEffect } from '../../../shared/state/model/session-text'
 import { StopAlso } from './StopAlso';
 import { stopLabel } from '../model/stop-label';
 import type { Props, StopAsked } from '../types/stop-dialog.types';
-import { NONE, withItem } from '../model/stop-selection';
+import { NONE } from '../model/stop-selection';
+import { withItem } from '../../../../../shared/choice/model/marked-items';
 
 /** One confirmation for both directions: the apps that use the session and the projects it uses, each stopped only when chosen. */
 export function StopDialog({ request, session, links, users, onCancel, onConfirm }: Props) {

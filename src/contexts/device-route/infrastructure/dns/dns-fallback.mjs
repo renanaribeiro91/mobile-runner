@@ -4,6 +4,7 @@ import dns from 'node:dns';
 import https from 'node:https';
 import { NXDOMAIN, PUBLIC_DOH } from './dns-fallback.constants.mjs';
 import { trustedRoots } from '../certificates/trusted-roots.mjs';
+import { encodedLabels } from './dns-name.mjs';
 
 const rcodeOf = packet => packet.length > 3 ? packet[3] & 0x0f : -1;
 
@@ -58,7 +59,7 @@ export async function askPublic(query, { dohServers = PUBLIC_DOH, publicServers 
 
 /** A recursive A question for one name. */
 export const questionFor = host => Buffer.concat([Buffer.from([Math.random() * 256, Math.random() * 256, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
-  ...host.split('.').filter(Boolean).map(label => Buffer.concat([Buffer.from([label.length]), Buffer.from(label)])), Buffer.from([0, 0, 1, 0, 1])]);
+  encodedLabels(host), Buffer.from([0, 0, 1, 0, 1])]);
 
 /** First IPv4 among the answers (CNAMEs before it are skipped); undefined when there is none. */
 export function firstAddress(packet) {

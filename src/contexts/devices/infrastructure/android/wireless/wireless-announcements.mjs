@@ -2,11 +2,12 @@
 import { createSocket } from 'node:dgram';
 import { lanInterface } from '../../../../device-route/infrastructure/dns/endpoint-resolver.mjs';
 import { MDNS, SERVICES, ASK_AT_MS, LISTEN_MS, OTHERS_MS, SRV } from './wireless-announcements.constants.mjs';
+import { encodedLabels } from '../../../../device-route/infrastructure/dns/dns-name.mjs';
 
 /** @typedef {{ name: string, address: string }} Heard */
 /** @typedef {{ connect: Heard[], pairing: Heard[] }} Announced */
 
-const labels = (/** @type {string} */ name) => Buffer.concat([...name.split('.').map(label => Buffer.concat([Buffer.from([label.length]), Buffer.from(label)])), Buffer.from([0])]);
+const labels = (/** @type {string} */ name) => Buffer.concat([encodedLabels(name), Buffer.from([0])]);
 /** One question per service, answered straight to whoever asked. */
 const question = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]), ...Object.values(SERVICES).flatMap(service => [labels(`${service}._tcp.local`), Buffer.from([0, 12, 0x80, 1])])]);
 

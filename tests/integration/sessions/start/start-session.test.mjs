@@ -26,12 +26,12 @@ import { dependencyKey } from '../../../../src/contexts/source/infrastructure/de
 import { addRepository } from '../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { loadRepositoryManifest } from '../../../../src/contexts/projects/infrastructure/contracts/config-contracts.mjs';
 import { stageGitSource } from '../../../../src/contexts/source/infrastructure/git/sources/git-stage.mjs';
-import { setSettings } from '../../../../src/contexts/settings/infrastructure/settings.mjs';
+import { setSettings } from '../../../../src/contexts/settings/infrastructure/preferences/settings.mjs';
 import { acquireRunnerLock } from '../../../../src/shared/files/locks/runner-lock.mjs';
 import { killTree } from '../../../../src/shared/process/termination/kill-tree.mjs';
 import { sessionLogStore } from '../../../../src/contexts/observation/infrastructure/logs/storage/store/shared-log-stores.mjs';
 import { liveReloadOf } from '../../../../src/contexts/source/domain/live-reload/live-reload.mjs';
-import { artifactDigest } from '../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { artifactDigest } from '../../../../src/contexts/build/infrastructure/artifacts/artifact-identity.mjs';
 import { startShareProxy } from '../../../../src/contexts/device-route/infrastructure/sharing/proxy/share-proxy.mjs';
 
 const REGISTRY = 'https://registry.example.invalid/';

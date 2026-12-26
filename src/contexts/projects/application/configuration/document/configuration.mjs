@@ -1,5 +1,5 @@
 import { requiredFields } from '../../../infrastructure/contracts/config-contracts.mjs';
-import { resolveCliSecrets } from '../../../../settings/infrastructure/secrets.mjs';
+import { resolveCliSecrets } from '../../../../settings/infrastructure/secrets/cli-secrets.mjs';
 import { envLine, readEnvFile } from '../../../infrastructure/files/project-env-files.mjs';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 
@@ -17,12 +17,6 @@ export async function resolveConfiguration({ manifest, contract, selection, secr
   }
   const status = fields.map(field => ({ ...field, present: Object.hasOwn(values, field.key) }));
   return { values, status };
-}
-
-const present = value => (typeof value === 'string' && value.length > 0) ||
-  typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean';
-export function missingRunProfileFields({ fields, values }) {
-  return fields.filter(field => !field.optional && !present(values[field.key])).map(field => field.key);
 }
 
 const stageNames = (contract, stage) => {

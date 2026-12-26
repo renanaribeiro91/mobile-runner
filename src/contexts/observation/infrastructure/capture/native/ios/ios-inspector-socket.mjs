@@ -7,7 +7,7 @@ export const simulatorSocketPaths = (listing, pid) => [...new Set(listing.split(
   .flatMap(line => [...line.matchAll(/(\/private\/(?:var\/)?tmp\/com\.apple\.launchd\.[^\s]+\/com\.apple\.webinspectord_sim\.socket)/g)].map(match => match[1])))];
 
 /** The launchd_sim process of one Simulator: every booted Simulator has its own, and its command line names the device folder. */
-export const simulatorLaunchdPid = (processes, udid) => processes.split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
+const simulatorLaunchdPid = (processes, udid) => processes.split('\n').map(line => /^\s*(\d+)\s+(.*)$/.exec(line))
   .find(found => found && /\blaunchd_sim\b/.test(found[2]) && found[2].includes(`/Devices/${udid}/`))?.[1];
 
 /** Opens the inspector socket of the Simulator `udid` (`lsof -aUc launchd_sim` names the sockets of all of them); without `udid`, the first one. Another Simulator's socket is never used. */

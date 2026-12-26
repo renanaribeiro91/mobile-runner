@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { monitorApp } from '../../../../../src/contexts/devices/infrastructure/app/app-monitor.mjs';
-import { appStatus } from '../../../../../src/contexts/devices/infrastructure/app/app-launch.mjs';
+import { appStatus } from '../../../../../src/contexts/devices/infrastructure/app/app-status.mjs';
 
 const wait = () => new Promise(resolve => setImmediate(resolve));
 

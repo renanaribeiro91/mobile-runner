@@ -1,5 +1,5 @@
 import { listRepositories } from '../../registration/catalog.mjs';
-import { getSettings } from '../../../../settings/infrastructure/settings.mjs';
+import { getSettings } from '../../../../settings/infrastructure/preferences/settings.mjs';
 import { loadConfigurationContract } from '../../../infrastructure/contracts/config-contracts.mjs';
 import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';

@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
 import { createBuildCache, nativeBuildKey } from '../../../../../src/contexts/build/infrastructure/artifacts/build-cache.mjs';
-import { artifactDigest } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { artifactDigest } from '../../../../../src/contexts/build/infrastructure/artifacts/artifact-identity.mjs';
 
 test('o build reaproveitado só vale para o mesmo endereço de Live Reload embutido', async t => {
   const root = await fixture(t);

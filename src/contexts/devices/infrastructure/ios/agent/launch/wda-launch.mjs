@@ -6,6 +6,8 @@ import { deviceAvailability, iosDeviceFailure, iosServiceInterrupted } from '../
 import { announcedAddress, deviceFailure, reasonOf } from '../build/wda-output.mjs';
 import { LAUNCH_CEILING_MS, POLL_MS, UNREACHABLE_MS, MISSING_MS } from './wda-launch.constants.mjs';
 
+export const sessionEnded = () => new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' });
+
 /** Why a phone whose agent is open does not answer this Mac: a VPN that takes the local network away, or two different networks. @param {string} address @param {(address: string) => Promise<boolean | null>} viaVpn */
 const unreachableReason = async (address, viaVpn) => await viaVpn(address) === true
   ? `o controle abriu no aparelho (${address}), mas a VPN deste Mac está levando esse endereço para fora da rede local. Ligue o cabo USB, ou peça a quem cuida da VPN para liberar a rede local`
@@ -46,7 +48,7 @@ export async function waitAgentReady({ run, client, device, launchTimeoutMs, now
   let heard = run.output(), quietSince = now();
   let missingSince = 0;
   for (;;) {
-    if (stopped()) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw new RunnerError('WDA_UNAVAILABLE', { reason: 'a sessão terminou antes do agente do iOS abrir' }); }
+    if (stopped()) { await killTree(/** @type {number} */ (run.child.pid)).catch(() => {}); throw sessionEnded(); }
     if (exited()) throw closedFailure(run.tail(), device, onUiAutomationOff);
     const status = await client.status().catch(() => undefined);
     if (status?.ready === true) break;

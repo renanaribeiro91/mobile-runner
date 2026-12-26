@@ -1,6 +1,6 @@
 // @ts-check
 import { waitWhileLocked } from '../../../connection/lock/device-lock.mjs';
-import { AGENT_LOCK_WAIT_MS } from '../../../connection/lock/device-lock.constants.mjs';
+import { AGENT_LOCK_WAIT_MS, AGENT_LOCKED_NOTE } from '../../../connection/lock/device-lock.constants.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { keyboardNode, parseUiDump } from '../../../../domain/screen/tree/sources/ui-dump.mjs';
 import { DUMP_TIMEOUT_MS, DUMP_TARGETS, RETRY_AFTER_IDLE_MS, FACTS_MS, REASONS, WAKES, SYSTEM_DIALOG } from './android-tree.constants.mjs';
@@ -33,7 +33,7 @@ export function createAndroidTree({ adb, now, sleep, note }) {
     const covered = async () => /\b(?:mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing|isStatusBarKeyguard)=true\b/.test(await adb(['shell', 'dumpsys', 'window']).catch(() => ''));
     if (!await covered()) return asleep;
     await adb(['shell', 'wm', 'dismiss-keyguard']).catch(() => {});
-    if (await covered()) await waitWhileLocked(covered, { onLocked: () => note?.('O aparelho está bloqueado. Desbloqueie a tela: o agente continua sozinho.', 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
+    if (await covered()) await waitWhileLocked(covered, { onLocked: () => note?.(AGENT_LOCKED_NOTE, 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
     else note?.('Desbloqueou o aparelho');
     return true;
   }

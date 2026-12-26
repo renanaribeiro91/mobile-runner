@@ -1,5 +1,6 @@
 // @ts-check
-import { interpretLogs, optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
+import { interpretLogs } from '../../../../shared/domain/values/text/log-phrases.mjs';
+import { optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
 import { filterPayload, logFilters, logsText, requestText } from '../../presentation/log-text.mjs';
 import { LIVE_THEN_ENDED } from '../../presentation/session-view.constants.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';

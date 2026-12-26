@@ -1,13 +1,13 @@
 // @ts-check
 import { count, fence, indent } from '../markdown/markdown-blocks.mjs';
 import { reportFacts } from '../session/session-report.mjs';
-import { moment } from './step-by-step.mjs';
+import { moment } from './step-entries.mjs';
 
 const inline = (/** @type {string} */ text) => text.replace(/\s*\n\s*/g, ' ').replace(/([<*_`])/g, '\\$1');
 /** An object goes in a block of its own, inside the line it belongs to. @param {import('./step-notes.mjs').Note} line */
 const noteLines = line => typeof line === 'string' ? [`- ${inline(line)}`] : [`- ${inline(line.text)}`, '', indent(fence(line.object, 'json')), ''];
 
-/** The file saved beside the video. @param {{ session: any, project: string, video: string, entries: import('./step-by-step.mjs').Entry[], leftOut: number, lengthMs: number }} input */
+/** The file saved beside the video. @param {{ session: any, project: string, video: string, entries: import('./step-entries.mjs').Entry[], leftOut: number, lengthMs: number }} input */
 export function stepsDocument({ session, project, video, entries, leftOut, lengthMs }) {
   const failures = entries.flatMap((entry, index) => entry.failed ? [index + 1] : []);
   return [

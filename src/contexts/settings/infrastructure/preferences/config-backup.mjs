@@ -1,12 +1,12 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, open, readFile, readdir, rm, unlink, lstat } from 'node:fs/promises';
-import { rename } from '../../../shared/files/content/raw-fs.mjs';
+import { rename } from '../../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
-import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../shared/files/paths/paths.mjs';
-import { acquireRunnerLock } from '../../../shared/files/locks/runner-lock.mjs';
-import { ownedPath } from '../../../shared/files/paths/owned-paths.mjs';
+import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { acquireRunnerLock } from '../../../../shared/files/locks/runner-lock.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
 
 /** The files that hold what the person configured. */
 export const allowed = name => name === 'settings.json' || name === 'catalog.json' ||

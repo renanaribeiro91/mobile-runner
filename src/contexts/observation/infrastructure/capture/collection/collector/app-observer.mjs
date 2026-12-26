@@ -1,4 +1,3 @@
-import { exec } from '../../../../../../shared/process/execution/child/child.mjs';
 import { isPhysicalIos, physicalUdid } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { androidTool } from '../../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { startAndroidObserver } from '../../native/android/android-webview.mjs';
@@ -6,8 +5,9 @@ import { startIosObserver } from '../../native/ios/ios-inspector.mjs';
 import { openSimulatorSocket } from '../../native/ios/ios-inspector-socket.mjs';
 import { openDeviceSocket } from '../../../../../devices/infrastructure/ios/device/socket/ios-device-socket.mjs';
 import { startNativeLog } from '../../native/log/native-log.mjs';
+import { run as runTool } from '../../../../../devices/infrastructure/connection/command/device-command.mjs';
 
-const run = async (file, args, timeout = 10000) => (await exec(file, args, { timeout, maxBuffer: 8 * 1024 * 1024 })).stdout;
+const run = (file, args, timeout = 10000) => runTool(file, args, timeout);
 
 /**
  * Starts recording the console and the network of the app a native session launched, with the transport its platform

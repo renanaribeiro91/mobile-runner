@@ -1,3 +1,4 @@
+// @ts-check
 // How one file leads to the next, read from its text: what a method calls, which import that is, which address a call goes to. Pure: no IO.
 
 export const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

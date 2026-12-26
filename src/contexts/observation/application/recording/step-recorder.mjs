@@ -6,7 +6,7 @@ import { buildSteps } from '../../domain/report/steps/step-by-step.mjs';
 import { stepsDocument } from '../../domain/report/steps/steps-document.mjs';
 import { failedRequest } from '../logs/log-query.mjs';
 import { ASSET } from '../../domain/report/steps/step-by-step.constants.mjs';
-import { parseHttp } from '../../domain/report/session/session-report.mjs';
+import { parseHttp } from '../../domain/report/session/report-values.mjs';
 import { SETTLE_MS, BODIES_READ, MAX_STEPS } from './step-recorder.constants.mjs';
 
 /**

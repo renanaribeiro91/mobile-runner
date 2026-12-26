@@ -8,7 +8,8 @@ import { gradleTask } from '../../../../../../../src/contexts/build/infrastructu
 import { nativeEnv } from '../../../../../../../src/contexts/build/infrastructure/native/compile/build/native-env.mjs';
 import { nativeSteps } from '../../../../../../../src/contexts/build/infrastructure/native/compile/steps/native-steps.mjs';
 import { repairNativeCause } from '../../../../../../../src/contexts/build/infrastructure/native/compile/repair/native-repair.mjs';
-import { findArtifact, safeArtifactName } from '../../../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { findArtifact } from '../../../../../../../src/contexts/build/infrastructure/artifacts/find-artifact.mjs';
+import { safeArtifactName } from '../../../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 import { avdImageSdk, compatibleAvd } from '../../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';
 import { javaBinary } from '../../../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 import { captureRendered } from '../../../../../../../src/contexts/sessions/application/run/app/watch/app-watch.mjs';

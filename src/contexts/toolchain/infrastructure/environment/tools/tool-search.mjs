@@ -1,3 +1,4 @@
+// @ts-check
 import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';

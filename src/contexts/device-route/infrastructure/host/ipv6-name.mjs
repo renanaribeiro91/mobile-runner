@@ -1,3 +1,4 @@
+// @ts-check
 import { Resolver } from 'node:dns/promises';
 import { exec } from '../../../../shared/process/execution/child/child.mjs';
 

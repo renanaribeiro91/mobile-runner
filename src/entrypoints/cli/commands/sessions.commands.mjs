@@ -5,7 +5,7 @@ import { listSessions, readSession } from '../../../contexts/sessions/applicatio
 import { reconcileOrphanSessions } from '../../../contexts/sessions/application/store/session-recovery.mjs';
 import { stopSession } from '../../../contexts/sessions/application/stop/session-stop.mjs';
 import { createSessionCoordinator } from '../../../contexts/sessions/application/start/start-session.mjs';
-import { getSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
+import { getSettings } from '../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { planner } from '../../shared/planner.mjs';

@@ -17,7 +17,7 @@ async function cloneInto(/** @type {string[]} */ sources, /** @type {string} */ 
  * Whether this disk clones files. Node's own copy never clones on macOS (it copies the bytes), so the system's `cp`, which fails instead of copying, answers once for the folder and does the work. Windows has no such copy: nothing is shared there.
  * @param {string} directory
  */
-export async function canClone(directory) {
+async function canClone(directory) {
   if (!CLONE_FLAGS) return false;
   const from = path.join(directory, `.mr-clone-probe-${process.pid}`), to = `${from}.copy`;
   try {

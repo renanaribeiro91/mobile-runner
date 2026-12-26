@@ -3,6 +3,7 @@ import { freeze } from '../../../../shared/domain/errors/errors.mjs';
 import { INSTALLABLE_TOOLS } from '../../../../shared/domain/devices/installable-tools.mjs';
 import { REVIEWED_AT } from './prerequisite-catalog.constants.mjs';
 import { HOST_SYSTEMS } from '../../../../shared/domain/devices/platforms.constants.mjs';
+import { DEPENDENCY_DOWNLOAD } from '../../../toolchain/domain/check-copy.constants.mjs';
 
 // Single source of install/docs links shown by doctor, plan errors, CLI and UI. Each entry is a PrerequisiteAction proposed/v1.
 const entry = (code, title, detectorId, actionKind, urls, instructions, hostOS = HOST_SYSTEMS) =>
@@ -26,7 +27,7 @@ export const prerequisiteCatalog = freeze([
   entry('CAPACITOR_ENVIRONMENT_REQUIRED', 'Ambiente do app', 'capacitor', 'official-setup', { configureUrl: 'https://capacitorjs.com/docs/getting-started/environment-setup' }, ['As ferramentas do app vêm das dependências do projeto; não instale globalmente.']),
   entry('IONIC_CLI_REQUIRED', 'Ferramentas do Ionic', 'ionic', 'official-setup', { configureUrl: 'https://ionicframework.com/docs/intro/cli' }, ['Use a versão declarada nas dependências do projeto.']),
   entry('UNZIP_REQUIRED', 'unzip', 'unzip', 'official-download', { installUrl: 'https://infozip.sourceforge.net/UnZip.html', runnerInstall: 'unzip' }, ['Instale unzip pelo gerenciador de pacotes da distribuição.'], ['linux']),
-  entry('REGISTRY_ACCESS_REQUIRED', 'Download das dependências (npm)', 'registry', 'organization-action', {}, ['Peça acesso ao time responsável e informe o token em Ajustes.']),
+  entry('REGISTRY_ACCESS_REQUIRED', DEPENDENCY_DOWNLOAD, 'registry', 'organization-action', {}, ['Peça acesso ao time responsável e informe o token em Ajustes.']),
   entry('PROJECT_NETWORK_REQUIRED', 'Rede do projeto', 'project-network', 'organization-action', {}, ['Confira a conexão com a internet. Se o registro npm do projeto fica numa rede privada (da empresa, por VPN), conecte-se a ela.']),
   entry('CORPORATE_CA_REQUIRED', 'Certificado corporativo', 'corporate-ca', 'organization-action', {}, ['Instale neste computador o certificado usado pelo servidor; numa empresa, quem fornece é a TI.']),
   entry('FIREWALL_INCOMING_REQUIRED', 'Firewall do macOS', 'firewall', 'official-setup', { configureUrl: 'https://support.apple.com/guide/mac-help/change-firewall-settings-on-mac-mh11783/mac' }, ['Permita conexões de entrada para o Mobile Runner em Ajustes do Sistema > Rede > Firewall > Opções.'], ['darwin']),

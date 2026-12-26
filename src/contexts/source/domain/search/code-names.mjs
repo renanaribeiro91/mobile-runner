@@ -1,8 +1,11 @@
+// @ts-check
 import { CHAIN } from './code-path.constants.mjs';
 import { escaped } from './code-brackets.mjs';
 
+/** @typedef {import('./code-methods.mjs').Piece} Piece */
+
 /** The names a file brings from others. @param {string} source */
-export function importedNames(source) {
+function importedNames(source) {
   const names = new Set();
   for (const [, clause] of source.matchAll(/\bimport\s+(?!type\b)([^'";]+?)\s+from\s*['"]/g)) {
     for (const part of clause.replace(/[{}]/g, ',').split(',')) { const name = /([\w$]+)\s*$/.exec(part.replace(/\btype\s+/, ''))?.[1]; if (name) names.add(name); }

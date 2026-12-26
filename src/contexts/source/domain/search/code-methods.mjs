@@ -1,10 +1,11 @@
+// @ts-check
 import { NOT_METHODS } from './code-path.constants.mjs';
 import { lineAt, closing } from './code-brackets.mjs';
 
 /** @typedef {{ name?: string, from: number, to: number }} Piece a part of a file, by position */
 
 /** The methods and functions of a file, each with where its body starts and ends. @param {string} source @returns {(Piece & { name: string })[]} */
-export function methodsOf(source) {
+function methodsOf(source) {
   const found = [];
   const head = /(?:^|[\n;{}])[ \t]*(?:export\s+)?(?:default\s+)?(?:(?:public|private|protected|static|override|async|readonly|get|set)\s+)*(?:function\s*\*?\s+)?(?:(?:const|let)\s+)?([\w$]+)\s*(?:=\s*(?:async\s*)?)?(?:<[^>\n]*>\s*)?\(/g;
   for (let match = head.exec(source); match; match = head.exec(source)) {

@@ -1,9 +1,9 @@
 import { useEffect, useReducer } from 'react';
-import { shares, watchers, setShare } from '../model/share-store';
+import { shares, watchShares, setShare } from '../model/share-store';
 
 export function useShare(sessionId: string) {
   const [, redraw] = useReducer((count: number) => count + 1, 0);
-  useEffect(() => { watchers.add(redraw); return () => { watchers.delete(redraw); }; }, []);
+  useEffect(() => watchShares(redraw), []);
   const share = shares.get(sessionId) ?? { enabled: false };
   useEffect(() => {
     if (!share.expiresAt) return;

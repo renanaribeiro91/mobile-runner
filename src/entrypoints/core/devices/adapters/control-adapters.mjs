@@ -5,7 +5,8 @@ import { sendInput } from '../../../../contexts/devices/infrastructure/android/a
 import { createAndroidInput } from '../../../../contexts/devices/infrastructure/android/control/input/android-input.mjs';
 import { createAndroidNative } from '../../../../contexts/devices/infrastructure/android/control/native/android-native.mjs';
 import { createAndroidOps } from '../../../../contexts/devices/infrastructure/android/control/operations/ops-android.mjs';
-import { stillRunning, terminateApp } from '../../../../contexts/devices/infrastructure/app/app-launch.mjs';
+import { stillRunning } from '../../../../contexts/devices/infrastructure/app/app-status.mjs';
+import { terminateApp } from '../../../../contexts/devices/infrastructure/app/app-launch.mjs';
 import { coreDeviceId } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { devicectl } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
 import { createIosDevice } from '../../../../contexts/devices/infrastructure/ios/control/device/ios-device.mjs';

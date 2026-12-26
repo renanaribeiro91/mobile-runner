@@ -1,3 +1,4 @@
+// @ts-check
 import { errorMessages } from '../../../../shared/domain/errors/error-messages.mjs';
 import { xcodeServes } from '../../../build/domain/capacitor-needs.mjs';
 import { probeXcode } from '../../../toolchain/infrastructure/apple/xcode.mjs';

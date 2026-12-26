@@ -1,5 +1,5 @@
 // @ts-check
-import { jsonValue } from '../session/session-report.mjs';
+import { jsonValue } from '../session/report-values.mjs';
 import { EVENT_DATA, EVENT_LISTS, EVENT_NAMES, PRODUCT_FIELDS } from './analytics-events.constants.mjs';
 
 /** An event the app told an analytics service: its name and what goes inside it. @typedef {{ name: string, data?: Record<string, unknown> }} AnalyticsEvent */

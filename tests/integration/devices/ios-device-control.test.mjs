@@ -12,7 +12,8 @@ import { openDevicePort } from '../../../src/contexts/devices/infrastructure/ios
 import { createDeviceControl } from '../../../src/contexts/devices/application/session/control/device-control.mjs';
 import { coreDeviceId, physicalHardware } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { devicectl } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
-import { stillRunning, terminateApp } from '../../../src/contexts/devices/infrastructure/app/app-launch.mjs';
+import { stillRunning } from '../../../src/contexts/devices/infrastructure/app/app-status.mjs';
+import { terminateApp } from '../../../src/contexts/devices/infrastructure/app/app-launch.mjs';
 
 const SAFARI = 'com.apple.mobilesafari';
 const until = async (check, ms = 20000) => { const end = Date.now() + ms; for (;;) { const value = await check(); if (value) return value; if (Date.now() > end) return value; await new Promise(resolve => setTimeout(resolve, 500)); } };

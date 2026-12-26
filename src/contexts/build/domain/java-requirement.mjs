@@ -56,6 +56,3 @@ export function javaRequirement(files, override) {
   const max = gradle ? javaCeiling(gradle) : Math.max(base, 11);
   return { major: Math.min(Math.max(base, ...declaredMajors(files)), max), max };
 }
-
-/** @param {number | null | undefined} major @param {{ major: number, max: number }} need */
-export const servesProject = (major, need) => typeof major === 'number' && major >= need.major && major <= need.max;

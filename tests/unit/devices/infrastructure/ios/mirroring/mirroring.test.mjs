@@ -7,7 +7,8 @@ import { fixture } from '../../../../../support/core/helpers.mjs';
 import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
 import { createMirroring, ocrNodes, visionToPixels } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirroring.mjs';
 import { pngSize } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirroring-window.mjs';
-import { MIRROR_SOURCE, ensureHelper, runHelper } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirroring-helper.mjs';
+import { MIRROR_SOURCE } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirror-source.constants.mjs';
+import { ensureHelper, runHelper } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirroring-helper.mjs';
 
 const SETTINGS = fileURLToPath(new URL('../../../../../fixtures/mirroring/settings.png', import.meta.url));
 const WINDOW = { windowId: 77, x: 100, y: 50, w: 390, h: 844 };

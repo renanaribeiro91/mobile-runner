@@ -9,14 +9,14 @@ const after = (/** @type {string} */ since) => isTime(since) ? (/** @type {any} 
 const upTo = (/** @type {string} */ until) => isTime(until) ? (/** @type {any} */ event) => Date.parse(event.ts) <= Date.parse(until) : (/** @type {any} */ event) => eventId(event) <= until;
 
 /** The request fields a filter reads: the event's own detail, written where the request was observed. */
-export const requestOf = (/** @type {any} */ event) => event.channel === 'http' && !event.code ? event.detail ?? {} : null;
+const requestOf = (/** @type {any} */ event) => event.channel === 'http' && !event.code ? event.detail ?? {} : null;
 
 /**
  * Predicate for the request filters, or null when none was asked. Filters apply to the app's requests only: with one set,
  * every other kind of event is left out.
  * @param {{ method?: string, host?: string, statusMin?: number, statusMax?: number, failed?: boolean }} filters
  */
-export function requestFilter({ method, host, statusMin, statusMax, failed }) {
+function requestFilter({ method, host, statusMin, statusMax, failed }) {
   if (method === undefined && !host && statusMin === undefined && statusMax === undefined && failed === undefined) return null;
   const hostNeedle = host?.toLowerCase();
   return (/** @type {any} */ event) => {

@@ -34,7 +34,7 @@ const injectScriptFile = (html, file) => {
 };
 
 /** Adds the report address to `connect-src` of the page's CSP meta (taking the `default-src` sources when the page has no `connect-src`). Pages without CSP are left as they are. */
-export function allowReportAddress(html, origin) {
+function allowReportAddress(html, origin) {
   return html.replace(/(<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*content=)(["'])((?:(?!\2)[\s\S])*)\2/i, (whole, before, quote, policy) => {
     const directives = policy.split(';').map(item => item.trim()).filter(Boolean);
     const sources = name => directives.find(item => item.split(/\s+/)[0].toLowerCase() === name)?.split(/\s+/).slice(1);

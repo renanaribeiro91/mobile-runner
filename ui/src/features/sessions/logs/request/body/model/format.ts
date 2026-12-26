@@ -70,7 +70,7 @@ export function beautifyCode(text: string, css: boolean) {
 }
 
 /** Already readable code has many short lines: only text that is mostly one long line is worth indenting. */
-export const looksMinified = (text: string) => text.length / (text.split('\n').length) > 160;
+const looksMinified = (text: string) => text.length / (text.split('\n').length) > 160;
 
 export function base64Info(text: string): { bytes: number; decoded: string | null } {
   const clean = text.trim().replace(/-/g, '+').replace(/_/g, '/');

@@ -4,6 +4,7 @@ import { safeUrl } from '../../../domain/screen/activity/safe-url.mjs';
 import { createCdpInput } from './cdp-input.mjs';
 import { createWalkerCall } from '../walker/cdp-walker-call.mjs';
 import { KEYS, NOT_IN_A_BROWSER, NOT_ACTIONABLE, LONG_PRESS_MS, SETTLE_MS } from './cdp-page.constants.mjs';
+import { NO_PAGE_BEFORE, NO_PAGE_AFTER } from '../../../domain/control/environment/device-answers.constants.mjs';
 
 /**
  * Controls one page over a DevTools-protocol `command(method, params)`. Chromium and WebKit pages take the same walker;
@@ -103,7 +104,7 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
       if (args.key === 'back' || args.key === 'forward') {
         const { currentIndex, entries } = await command('Page.getNavigationHistory');
         const target = entries[currentIndex + (args.key === 'back' ? -1 : 1)];
-        if (!target) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: args.key === 'back' ? 'Não há página anterior no histórico.' : 'Não há página seguinte no histórico.' });
+        if (!target) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: args.key === 'back' ? NO_PAGE_BEFORE : NO_PAGE_AFTER });
         await command('Page.navigateToHistoryEntry', { entryId: target.id });
         return;
       }

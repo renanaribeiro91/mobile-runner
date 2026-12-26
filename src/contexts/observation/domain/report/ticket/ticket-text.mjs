@@ -1,6 +1,7 @@
 // @ts-check
 import { safe } from '../../logs/privacy/private-text.mjs';
-import { clock, failuresOf, parseHttp } from '../session/session-report.mjs';
+import { clock, parseHttp } from '../session/report-values.mjs';
+import { failuresOf } from '../session/session-report.mjs';
 import { LINES_SHOWN, LINE_CHARS, INTERNAL } from './ticket-text.constants.mjs';
 // The text of a ticket: short, ready to paste, and with nothing that identifies someone. The details stay in the files beside it.
 

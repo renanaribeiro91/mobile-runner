@@ -13,7 +13,7 @@ export function failureMessage(error) {
     const changed = (error.details?.changed ?? []).map(part => configPartNames[part] ?? part.replace(/^value:/, 'valor ').replace(/^file:/, 'arquivo local '));
     if (error.details?.changed?.includes('plan')) return `O projeto mudou depois da verificação: mudaram as ${configPartNames.plan}. Inicie de novo.`;
     return changed.length ? `Mudou depois da verificação: ${changed.join(', ')}. Inicie de novo.`
-      : 'O projeto mudou depois da verificação. Inicie de novo.';
+      : errorMessages.PREFLIGHT_STALE;
   }
   const known = failureHints[error?.code];
   if (known) return known(error.details ?? {});
@@ -38,7 +38,7 @@ export const failureHints = {
   },
   PORT_IN_USE: d => typeof d.conflict === 'string' ? d.conflict : `A porta${safe(String(d.port ?? '')) ? ` ${d.port}` : ''} está ocupada. Encerre o programa que a usa e inicie de novo.`,
   DEVICE_UNREACHABLE: () => 'Nenhum aparelho disponível. Ligue um emulador ou simulador, ou conecte o aparelho, e escolha-o em Nova sessão.',
-  AVD_IMAGE_MISSING: () => 'O aparelho virtual não tem o sistema instalado. Instale o emulador Android.',
+  AVD_IMAGE_MISSING: () => errorMessages.AVD_IMAGE_MISSING,
   DEVICE_BOOT_TIMEOUT: d => `O emulador ou simulador parou ${({ start: 'ao ser iniciado, antes de aparecer para o Runner', listed: 'depois de aparecer, antes de começar a ligar o sistema', boot: 'ao ligar o sistema Android', animation: 'na animação de abertura do Android', simulator: 'ao ligar o sistema do iPhone' })[d.stage] ?? 'ao ligar'} e não avançou por alguns minutos. Feche-o, abra-o uma vez pelo Android Studio ou Xcode e tente de novo.`,
   DEVICE_BOOT_FAILED: () => 'O emulador ou simulador não ligou. Abra-o uma vez pelo Android Studio ou Xcode e tente de novo.',
   APP_INSTALL_FAILED: () => 'O aparelho recusou a instalação. Confira espaço no aparelho e, no iPhone, o Modo Desenvolvedor e a confiança no computador.',
@@ -50,9 +50,9 @@ export const failureHints = {
   ANDROID_PROFILE_NOT_RUNNING: d => `O ${d.profile === 'work' ? 'perfil de trabalho' : 'perfil escolhido'} não iniciou ou está bloqueado. Desbloqueie o aparelho, ative o perfil de trabalho e tente de novo.`,
   ANDROID_INSTALL_RESTRICTED: () => errorMessages.ANDROID_INSTALL_RESTRICTED,
   ANDROID_INSTALL_VERIFICATION: () => errorMessages.ANDROID_INSTALL_VERIFICATION,
-  ANDROID_INSTALL_SIGNATURE_MISMATCH: () => 'O aparelho já tem este app instalado com outra assinatura. Desinstale o app no aparelho e tente de novo.',
-  ANDROID_INSTALL_DOWNGRADE: () => 'O aparelho tem uma versão mais nova deste app e o Android não aceita voltar para a anterior. Desinstale o app no aparelho ou escolha uma versão mais nova do código.',
-  ANDROID_INSTALL_NO_COMPATIBLE_ABI: () => 'Este app não tem versão para o processador do aparelho. Escolha uma compilação compatível (arm64 para aparelhos, x86_64 para emuladores).',
+  ANDROID_INSTALL_SIGNATURE_MISMATCH: () => errorMessages.ANDROID_INSTALL_SIGNATURE_MISMATCH,
+  ANDROID_INSTALL_DOWNGRADE: () => errorMessages.ANDROID_INSTALL_DOWNGRADE,
+  ANDROID_INSTALL_NO_COMPATIBLE_ABI: () => errorMessages.ANDROID_INSTALL_NO_COMPATIBLE_ABI,
   IOS_DEVELOPER_MODE_OFF: () => `O Modo Desenvolvedor está desligado no iPhone. Ative em ${devicePaths.iphoneDeveloperMode}, reinicie o aparelho e tente de novo. Se a opção não aparece, o MDM da empresa pode bloqueá-la: fale com a TI.`,
   IOS_DEVELOPER_APP_UNTRUSTED: () => `O iPhone não confia no desenvolvedor deste app. Abra ${devicePaths.iphoneTrustApp}, toque no seu perfil de desenvolvedor e escolha Confiar. Se a empresa bloqueia isso, fale com a TI.`,
   IOS_DEVICE_NOT_TRUSTED: () => `O iPhone não confia neste computador. ${devicePaths.iphoneTrustComputer}; depois tente de novo.`,
@@ -63,7 +63,7 @@ export const failureHints = {
   STAGE_UNSUPPORTED: () => 'Nenhuma variante do Android corresponde a este ambiente. Escolha o flavor deste ambiente no .mobile-runner.json.',
   PROJECT_CONTRACT_INVALID: d => `O arquivo do projeto (.mobile-runner.json) é inválido${Number.isInteger(d.line) ? ` na linha ${d.line}` : ''}${/^[\w.[\]-]{1,120}$/.test(d.field) ? ` (${d.field})` : ''}. Corrija-o no repositório do app.`,
   REMOTE_LINK_UNVERIFIED: () => 'Não foi possível confirmar a ligação com o outro projeto. Confira o projeto e tente de novo.',
-  REMOTE_LINK_DUPLICATE: () => 'Dois projetos ligados atendem o mesmo item de requires do app. Deixe só um para cada.',
+  REMOTE_LINK_DUPLICATE: () => errorMessages.REMOTE_LINK_DUPLICATE,
   REMOTE_LINK_PROVIDER_ENVIRONMENT: d => `${d.provider} tem mais de um ambiente Web, ou nenhum. Deixe só um no arquivo dele para o Runner saber qual iniciar.`,
   // provider and reason are the Runner's own sentences (a display name and a failureMessage), never project output.
   LINKED_PROVIDER_FAILED: d => `Não foi possível iniciar ${d.provider}, que este app usa: ${d.reason}`,

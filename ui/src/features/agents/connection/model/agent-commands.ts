@@ -1,7 +1,5 @@
 import type { AgentName, AgentState, Shown, Platform } from '../types/agent-commands.types';
 
-export const agentLabels: Record<AgentName, string> = { claude: 'Claude Code' };
-
 export const stateLabels: Record<AgentState['state'], Shown> = {
   'not-installed': { text: 'Não instalado' },
   'not-connected': { text: 'Não conectado' },

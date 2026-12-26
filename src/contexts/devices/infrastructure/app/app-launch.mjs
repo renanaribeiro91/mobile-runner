@@ -1,45 +1,19 @@
-import { readFile, readdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { once } from '../../../../shared/domain/values/state/once.mjs';
 import { toolFailure } from '../../../../shared/process/failures/tool-failure.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidLauncher, androidLocked, androidProfile, appPid } from '../android/app/android-app.mjs';
-import { androidCrashCause } from '../android/adb/android.mjs';
 import { installApp } from './app-install.mjs';
 import { checkedApp, run } from '../connection/command/device-command.mjs';
 import { adbLost } from '../connection/failures/device-failures.mjs';
 import { retryWhileLocked, waitWhileLocked } from '../connection/lock/device-lock.mjs';
 import { coreDeviceId, isPhysicalIos, physicalAppProcess } from '../ios/device/devicectl/physical-iphone.mjs';
 import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
-import { physicalAppStatus } from '../ios/device/app/iphone-app.mjs';
-import { simulatorAppRunning, simulatorBooted } from '../ios/simulator/simulator.mjs';
-import { adbPhones, onDevice, reconnectWireless } from '../android/adb/adb-address.mjs';
+import { onDevice } from '../android/adb/adb-address.mjs';
 import { SETTLE_MS, ANDROID_START_TRIES } from './app-launch.constants.mjs';
-
-/** Why the app just closed, as the platform recorded it; undefined when nothing was recorded (an iPhone keeps its crash reports on the device). */
-export async function crashCause(platform, device, appId, { since = Date.now() - 120000, reports = path.join(homedir(), 'Library/Logs/DiagnosticReports') } = {}) {
-  try {
-    if (platform === 'android') return androidCrashCause(await run(await androidTool('adb'), [...onDevice(device), 'logcat', '-b', 'crash', '-d', '-t', '400'], 10000), appId);
-    if (isPhysicalIos(device)) return undefined;
-    const recent = [];
-    for (const name of (await readdir(reports)).filter(name => name.endsWith('.ips'))) {
-      const [header, ...body] = (await readFile(path.join(reports, name), 'utf8')).split('\n');
-      if (JSON.parse(header).bundleID !== appId) continue;
-      const report = JSON.parse(body.join('\n'));
-      const at = Date.parse(String(report.captureTime ?? '').replace(' ', 'T').replace(/ ([+-]\d{2})(\d{2})$/, '$1:$2'));
-      if (at >= since) recent.push({ at, report });
-    }
-    const report = recent.sort((a, b) => b.at - a.at)[0]?.report;
-    if (!report) return undefined;
-    const said = Object.values(report.asi ?? {}).flat().filter(line => typeof line === 'string');
-    return (said.join(' ') || [report.exception?.type, report.exception?.signal, report.termination?.indicator].filter(Boolean).join(' ')).slice(0, 200) || undefined;
-  } catch { return undefined; }
-}
-
-const crashed = async (platform, device, appId) => new RunnerError('APP_CRASHED', { cause: await crashCause(platform, device, appId) });
+import { crashed } from './crash-cause.mjs';
+import { stillRunning } from './app-status.mjs';
 
 const openFailure = error => { throw adbLost(error) ? new RunnerError('DEVICE_UNREACHABLE') : toolFailure('APP_LAUNCH_FAILED', error, 'Abrir o app'); };
 const firstPid = text => text.split(/\s+/)[0];
@@ -102,38 +76,6 @@ export async function installAndLaunch(platform, device, artifact, appId, { sign
   const onLocked = once(notify);
   const installed = await installApp(platform, device, artifact, appId, { signal, androidUser, onLocked, onProgress, confirm });
   return { ...await launchApp(platform, device, appId, { signal, androidUser, onLocked }), ...(installed?.reinstalled ? { reinstalled: true } : {}), ...(installed?.kept ? { kept: installed.kept } : {}) };
-}
-
-/** Whether the app runs: `true` or `false` when detected, `undefined` when the device could not be asked (an iPhone whose devicectl failed), which never counts as "closed". */
-export async function stillRunning(platform, device, appId, ctl = devicectl) {
-  if (platform === 'android') return /^\d+/.test(await appPid(await androidTool('adb'), device, appId));
-  if (isPhysicalIos(device)) return physicalAppProcess(device, appId, ctl).then(Boolean, () => undefined);
-  const listing = await run(await xcrun(), ['simctl', 'spawn', device, 'launchctl', 'list'], 10000).catch(() => '');
-  return simulatorAppRunning(listing, appId);
-}
-
-/**
- * What the device says about the app right now, with the same rule on every platform: 'DEVICE_LOST' when the device is not reachable (adb does not list it as ready,
- * the Simulator is not booted, the iPhone is not listed or devicectl calls it unavailable), else 'OPEN' or 'CLOSED' from `stillRunning`.
- * `undefined` when the device or its tools could not be asked, which is never a change.
- * @param {'android' | 'ios'} platform
- */
-export async function appStatus(platform, device, appId, { ctl = devicectl, read = run, running = stillRunning } = {}) {
-  let reachable;
-  if (platform === 'android') {
-    const adb = await androidTool('adb');
-    const phones = await adbPhones(adb, read).catch(() => null);
-    if (phones === null) return undefined;
-    reachable = phones.some(item => item.id === device && item.state === 'device') || await reconnectWireless(adb, device, read);
-  } else if (isPhysicalIos(device)) {
-    return physicalAppStatus(device, appId, ctl);
-  } else {
-    reachable = await simulatorBooted(device, { read });
-    if (reachable === undefined) return undefined;
-  }
-  if (!reachable) return 'DEVICE_LOST';
-  const open = await running(platform, device, appId, ctl);
-  return open === undefined ? undefined : open ? 'OPEN' : 'CLOSED';
 }
 
 export async function terminateApp(platform, device, appId) {

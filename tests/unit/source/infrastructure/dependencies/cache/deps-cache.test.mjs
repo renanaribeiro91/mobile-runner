@@ -8,7 +8,7 @@ import { fixture } from '../../../../../support/core/helpers.mjs';
 import { dependencyKey } from '../../../../../../src/contexts/source/infrastructure/dependencies/key/dependency-key.mjs';
 import { releaseToolchainLock, takeToolchainLock } from '../../../../../../src/shared/files/locks/toolchain-locks.mjs';
 import { ensureDependencies } from '../../../../../../src/contexts/source/infrastructure/dependencies/cache/deps-cache.mjs';
-import { installerFailure } from '../../../../../../src/contexts/source/infrastructure/dependencies/install/dependency-installer.mjs';
+import { installerFailure } from '../../../../../../src/contexts/source/infrastructure/dependencies/install/run-installer.mjs';
 import { resolveBinary } from '../../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
 
 test('cache instala sem scripts, remove npmrc, reutiliza e isola cópia nativa', async t => {

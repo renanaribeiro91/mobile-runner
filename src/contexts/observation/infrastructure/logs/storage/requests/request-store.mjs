@@ -6,7 +6,7 @@ import { ID, TEXT_TYPE, FORMAT_LIMIT } from './request-store.constants.mjs';
 const bodyFile = (id, part) => `requests/${id}.${part}.body`;
 
 /** How a body is shown: JSON formatted, other text as is, anything else by type and size only. */
-export function bodyKind(contentType, size) {
+function bodyKind(contentType, size) {
   if (!size) return 'empty';
   if (/json/i.test(contentType ?? '')) return 'json';
   return TEXT_TYPE.test(contentType ?? '') ? 'text' : 'binary';

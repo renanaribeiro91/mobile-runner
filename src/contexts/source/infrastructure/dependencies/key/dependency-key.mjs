@@ -8,7 +8,7 @@ import { localFingerprint, stagedPairs, swapSpecs } from '../packages/local-pack
 import { parseNpmrc } from '../registry/registry.mjs';
 import { INSTALL_FIELDS, INSTALL_SCRIPTS, MANAGER_CONFIGS, RUNNER_NPM_KEYS } from './dependency-key.constants.mjs';
 
-export function installManifest(bytes) {
+function installManifest(bytes) {
   let pkg;
   try { pkg = JSON.parse(bytes.toString('utf8')); } catch { return bytes; }
   if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) return bytes;

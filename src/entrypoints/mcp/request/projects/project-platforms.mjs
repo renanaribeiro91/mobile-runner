@@ -1,5 +1,9 @@
+// @ts-check
 import { fold } from '../../../../shared/domain/values/choice/resolution.mjs';
-import { DEV_NAMES } from './projects.constants.mjs';
+import { DEV_NAMES } from './project-platforms.constants.mjs';
+
+/** @typedef {import('../../tools/catalog/tool.d.mts').Call} Call */
+/** @typedef {import('../question/ask.mjs').Named} Named */
 
 /** The platforms the project folder's .mobile-runner.json offers: the source a run uses. @param {string} project @param {Call} call @returns {Promise<string[]>} */
 export async function offeredPlatforms(project, call) {

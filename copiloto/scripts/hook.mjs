@@ -17,7 +17,7 @@ export async function contextoDeInicio({ cwd, dataDir = dataDirOf(), agente, abe
 }
 
 /** The last thing the person wrote, from the end of the session transcript; empty when it cannot be read. */
-export async function ultimaMensagemDaPessoa(transcript) {
+async function ultimaMensagemDaPessoa(transcript) {
   if (!transcript) return '';
   let handle;
   try {

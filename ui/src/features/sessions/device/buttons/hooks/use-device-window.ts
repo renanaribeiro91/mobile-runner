@@ -4,6 +4,7 @@ import { useRunner } from '../../../../../shared/runner/hooks/use-runner';
 import { errorOf, explain, messageFor } from '../../../../../shared/runner/model/runner-error';
 import { FOCUS_READ_MS } from '../constants/use-device-window.constants.ts';
 import type { DeviceWindow, Options } from '../types/use-device-window.types';
+import { STARTED_OVER, STARTED_OVER_KEEPING } from '../../../../../../../src/contexts/installs/domain/install-notes.constants.mjs';
 
 /**
  * The device's own window, outside the Runner, and starting the app over.
@@ -55,7 +56,7 @@ export function useDeviceWindow({ sessionId, canOpenOutside, live, setNotice, on
     setNotice('Começando do zero…');
     try {
       const done = await ask<{ kept?: string }>('device.startOver', { sessionId });
-      setNotice(done.kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
+      setNotice(done.kept ? STARTED_OVER_KEEPING : STARTED_OVER);
     }
     catch (error) { setNotice(explain(error)); }
     finally { busy.current = false; setWorking(false); }

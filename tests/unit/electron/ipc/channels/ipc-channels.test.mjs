@@ -64,12 +64,12 @@ test('main rejects pending work on exit, limits restarts and restricts security 
   const dialog = { showErrorBox: (title, text) => boxes.push([title, text]) }; let running = 0;
   // The pieces are the real ones: only Electron, the disk and the network are stand-ins.
   const pieces = Object.assign({}, ...await Promise.all(['sharing/active-shares', 'core/core-calls', 'core/core-process', 'ipc/channels/ipc-error', 'windows/guard/page-guard', 'web-sessions/sessions/web-sessions', 'windows/calls/window-calls'].map(name => import(`../../../../../electron/${name}.mjs`))));
-  const ctx = { ...await import('../../../../../electron/app/main.constants.mjs'), ...await import('../../../../../src/shared/domain/devices/android-terms.constants.mjs'), STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+  const ctx = { ...await import('../../../../../electron/app/main.constants.mjs'), PROBE_PARTITION: 'mr-app-probe', ...await import('../../../../../src/shared/domain/devices/android-terms.constants.mjs'), STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
-    path: (await import('node:path')).default, mkdirSync() {}, realpathSync: x => x, fileURLToPath: (await import('node:url')).fileURLToPath,
+    path: (await import('node:path')).default, prepareDataFolder: dir => ({ electronData: `${dir}/electron`, sessionData: `${dir}/electron/sessions` }), createAppReadyCheck: () => ({ note() {}, clear() {} }), fileURLToPath: (await import('node:url')).fileURLToPath,
     dataDir: '/fake/data', userDataDir: '/fake/data', timeouts: (await import('../../../../../src/shared/domain/timing/ipc-timeouts.mjs')).timeouts, channels, validators: Object.fromEntries(channels.map(channel => [channel, () => true])),
-    createSecretStore: () => ({}), handleCoreSecrets: () => false, handleLanConnect: () => false, probeAppReady() {},
+    createSecretStore: () => ({}), handleCoreSecrets: () => false, handleLanConnect: () => false,
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
     prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createWebRecorder: () => ({ stopAll: async () => {} }), process, URL, setTimeout, clearTimeout, console,

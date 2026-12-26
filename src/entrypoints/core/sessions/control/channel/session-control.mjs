@@ -4,7 +4,7 @@ import { onDevice } from '../../../../../contexts/devices/domain/screen/picture/
 import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { iosKeyRefusal } from '../../../../../contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
 import { releaseIdleAgents } from '../../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-parking.mjs';
-import { getSettings, onSettingsChanged } from '../../../../../contexts/settings/infrastructure/settings.mjs';
+import { getSettings, onSettingsChanged } from '../../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { createControlOpenings } from '../choices/control-openings.mjs';

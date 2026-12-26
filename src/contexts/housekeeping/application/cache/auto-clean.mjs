@@ -63,7 +63,7 @@ async function sweepStray(root) {
  * @param {string} root
  * @param {Set<string>} [inUse] project ids with a session that still holds cleaning
  */
-export async function sweepOrphanMirrors(root, inUse = new Set()) {
+async function sweepOrphanMirrors(root, inUse = new Set()) {
   const catalogFound = await stat(path.join(root, 'catalog.json')).then(() => true, () => false);
   if (!catalogFound) return { removed: [], bytesFreed: 0 };
   const registered = new Set(await listRegisteredIds(root));

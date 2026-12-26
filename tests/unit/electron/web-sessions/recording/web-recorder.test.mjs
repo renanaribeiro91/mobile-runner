@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
-import { allowedFile, createWebRecorder, extensionOf } from '../../../../../electron/web-sessions/recording/web-recorder.mjs';
+import { allowedFile, extensionOf } from '../../../../../electron/web-sessions/recording/recording-file.mjs';
+import { createWebRecorder } from '../../../../../electron/web-sessions/recording/web-recorder.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 test('o vídeo da web só é escrito na pasta de vídeos da própria sessão, com extensão de vídeo', () => {

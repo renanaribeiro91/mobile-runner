@@ -1,3 +1,4 @@
+// @ts-check
 const toInt = address => address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0) >>> 0;
 const toIpv4 = value => [24, 16, 8, 0].map(shift => (value >>> shift) & 255).join('.');
 const groups = address => { const [head, tail = ''] = address.split('::'); const left = head ? head.split(':') : [], right = tail ? tail.split(':') : []; return [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]; };

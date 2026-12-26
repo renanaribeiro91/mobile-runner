@@ -1,12 +1,12 @@
 // @ts-check
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
-import { rename } from '../../../shared/files/content/raw-fs.mjs';
+import { rename } from '../../../../shared/files/content/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
-import { dataDir } from '../../../shared/files/paths/paths.mjs';
-import { ownedPath } from '../../../shared/files/paths/owned-paths.mjs';
-import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { withFileLock } from '../../../shared/files/locks/toolchain-locks.mjs';
-import { createListeners } from '../../../shared/domain/events/listeners.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { withFileLock } from '../../../../shared/files/locks/toolchain-locks.mjs';
+import { createListeners } from '../../../../shared/domain/events/listeners.mjs';
 
 const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null, agentMayAct: true };
 const keys = new Set(Object.keys(defaults));

@@ -5,7 +5,7 @@ import { androidToolchain } from '../../../../../build/infrastructure/native/pro
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
 import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { buildSigningTeam } from '../../../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
-import { getSettings } from '../../../../../settings/infrastructure/settings.mjs';
+import { getSettings } from '../../../../../settings/infrastructure/preferences/settings.mjs';
 import { pointAppAtDevServer } from '../../../../../source/infrastructure/live-sync/live-reload.mjs';
 import { installMissingJdk } from '../../../../../toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { expandedSteps } from '../../web/dev-server.mjs';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../support/core/helpers.mjs';
-import { getSettings, setSettings } from '../../../../src/contexts/settings/infrastructure/settings.mjs';
+import { getSettings, setSettings } from '../../../../src/contexts/settings/infrastructure/preferences/settings.mjs';
 
 test('settings guarda só o que o Runner usa e recusa chaves desconhecidas, inclusive o antigo vínculo de arquivo de variáveis', async t => {
   const root = await fixture(t);
@@ -43,7 +43,7 @@ test('a equipe de assinatura do iPhone é só um id de equipe ou nada, e a escol
 });
 
 test('quem acompanha os ajustes é avisado a cada gravação, e um ouvinte que falha não impede salvar', async t => {
-  const { onSettingsChanged } = await import('../../../../src/contexts/settings/infrastructure/settings.mjs');
+  const { onSettingsChanged } = await import('../../../../src/contexts/settings/infrastructure/preferences/settings.mjs');
   const root = await fixture(t), seen = [];
   const stopFailing = onSettingsChanged(() => { throw new Error('ouvinte ruim'); });
   const stop = onSettingsChanged(value => seen.push(value.logMaxBytes));

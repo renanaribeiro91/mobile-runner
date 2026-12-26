@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { createApprovals } from '../../../../../shared/domain/sessions/approvals/approvals.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { DEVICE_OPS, opKey, validateParams } from '../../../domain/control/environment/device-ops.mjs';
+import { DEVICE_OPS, needApp, opKey, validateParams } from '../../../domain/control/environment/device-ops.mjs';
 import { assignRefs, createRefTable } from '../../../domain/screen/tree/nodes/refs.mjs';
 import { compactText, observationHeader } from '../../../domain/screen/tree/nodes/text.mjs';
 import { filterNodes, findSubtree, flatten } from '../../../domain/screen/tree/nodes/nodes.mjs';
@@ -63,7 +63,7 @@ export function createDeviceControl({ native, web, operations, notices, log, ask
     return agentWork.run(async () => {
       const entry = sources.operation(key);
       const app = spec.props.app ? params.app ?? operations.appId : undefined;
-      if (spec.guard && spec.props.app && !app) throw new RunnerError('ARGUMENT_INVALID', { reason: 'Diga o app: esta sessão não tem um app conhecido.' });
+      if (spec.guard && spec.props.app) needApp(app);
       if (spec.guard && !confirmed) approvals.require(`${spec.guard}|${app ?? ''}`, args.confirm, { op: spec.guard, ...(app ? { app } : {}) });
       const started = now();
       const note = async (/** @type {boolean} */ ok) => by === 'person' ? undefined : log?.({ channel: 'activity', severity: ok ? 'info' : 'warn', message: spec.label, ts: new Date(now()).toISOString(),

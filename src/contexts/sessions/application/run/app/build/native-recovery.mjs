@@ -6,6 +6,7 @@ import { forgetInstalledBuild } from '../../../../../installs/infrastructure/ins
 import { failureMessage } from '../../../../domain/end/failure-message.mjs';
 import { exclusive } from '../../device/device-work.mjs';
 import { DEVICE_RESTARTS } from './native-recovery.constants.mjs';
+import { STARTED_OVER, STARTED_OVER_KEEPING } from '../../../../../installs/domain/install-notes.constants.mjs';
 
 /** What brings a running app back: the device restarted, the app started over, or the Mac on another network. Each one ends in `launch`, the same build and open of a start. */
 export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, devices, emulatorDns, hostFor, networkPollMs, networkRecheckMs, phase, restartDevServer, root }) {
@@ -47,7 +48,7 @@ export function createNativeRecovery({ closeControl, closeRoutes, deviceBack, de
     await launch(live);
     await deviceReturned(entry);
     const kept = entry.keptOnDevice;
-    await phase(entry, 'APP_START_OVER', kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
+    await phase(entry, 'APP_START_OVER', kept ? STARTED_OVER_KEEPING : STARTED_OVER);
     return { kept: kept ?? false };
   }
 

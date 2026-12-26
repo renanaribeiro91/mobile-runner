@@ -29,8 +29,3 @@ export function explain(error: unknown): string {
   const { code, reason, cause } = errorOf(error);
   return `${reason ?? messageFor(code)}${cause ? ` Causa: ${cause}` : ''}`;
 }
-
-/** The text for a code plus the fix the core offered for it, so the screen shows one message with one button. */
-export function noticeFor(code: string, action?: PlanItemAction): Notice {
-  return action ? { text: messageFor(code), action } : { text: messageFor(code) };
-}

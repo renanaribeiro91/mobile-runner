@@ -5,7 +5,7 @@
 // `opaque` nodes) and keeps each element behind an id in `window.__mr`. `prepare` and `focus` act on an element by that id.
 
 /** @param {{ op: 'observe', scope: 'viewport' | 'all' } | { op: 'prepare', key: string } | { op: 'focus', key: string, select?: boolean } | { op: 'active' }} request */
-export function pageWalker(request) {
+function pageWalker(request) {
   const host = /** @type {any} */ (window);
   const registry = host.__mr || (host.__mr = { next: 1, byId: new Map(), ids: new WeakMap() });
   const TEXT_NAME_ROLES = { button: 1, link: 1, heading: 1, tab: 1, menuitem: 1, option: 1, checkbox: 1, radio: 1, switch: 1 };

@@ -1,6 +1,7 @@
 import type { PlatformId, Platforms, Variable, Contract } from '../types/contract-model.types';
+import { PLATFORMS } from '../../../../../../src/shared/domain/devices/platforms.constants.mjs';
 
-export const platformIds: PlatformId[] = ['web', 'android', 'ios'];
+export const platformIds = PLATFORMS as PlatformId[];
 
 const tables = (contract: Contract) => contract.variants ? Object.values(contract.variants).map(variant => variant.environments) : [contract.environments];
 

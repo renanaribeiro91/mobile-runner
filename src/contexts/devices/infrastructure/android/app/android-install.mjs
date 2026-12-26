@@ -4,7 +4,7 @@ import { androidTool } from '../../../../toolchain/infrastructure/android/androi
 import { checkedApp, run } from '../../connection/command/device-command.mjs';
 import { androidInstallFailure } from '../../connection/failures/device-failures.mjs';
 import { adbPhones, onDevice } from '../adb/adb-address.mjs';
-import { STORE_INSTALLERS, ADB_INSTALL_IDLE_MS } from './android-app.constants.mjs';
+import { STORE_INSTALLERS, ADB_INSTALL_IDLE_MS } from './android-install.constants.mjs';
 
 /**
  * Every install starts clean: the app already on the device with this exact id is uninstalled first, so no old data or cache survives. Another environment's app has another

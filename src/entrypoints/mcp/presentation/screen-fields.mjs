@@ -1,3 +1,4 @@
+// @ts-check
 const text = (/** @type {string} */ description) => ({ type: 'string', description });
 
 export const elementRef = text('Referência do elemento (ex.: e12), de device_observe.');

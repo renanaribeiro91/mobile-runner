@@ -1,11 +1,9 @@
 // @ts-check
 import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, protocol, safeStorage, screen, session, shell, systemPreferences, utilityProcess } from 'electron';
 import path from 'node:path';
-import { mkdirSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { startResolvingProxy } from '../../src/contexts/device-route/infrastructure/dns/resolving-proxy.mjs';
 import { prerequisiteCatalog } from '../../src/contexts/prerequisites/application/catalog/prerequisite-catalog.mjs';
-import { createSecretStore } from '../../src/contexts/settings/infrastructure/secrets.mjs';
+import { createSecretStore } from '../../src/contexts/settings/infrastructure/secrets/secrets.mjs';
 import { timeouts } from '../../src/shared/domain/timing/ipc-timeouts.mjs';
 import { dataDir, userDataDir } from '../../src/shared/files/paths/paths.mjs';
 import { createStrayErrorLog, onStrayError } from '../../src/shared/process/failures/stray-errors.mjs';
@@ -26,7 +24,8 @@ import { handleLanConnect } from '../sharing/lan-relay.mjs';
 import { createAppProtocolHandler } from '../protocol/local-app-protocol.mjs';
 import { APP_CSP } from '../protocol/local-app-protocol.constants.mjs';
 import { createPageGuard } from '../windows/guard/page-guard.mjs';
-import { probeAppReady } from '../web-sessions/probe/probe.mjs';
+import { createAppReadyCheck } from '../web-sessions/probe/app-ready.mjs';
+import { prepareDataFolder } from './data-folder.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
 import { openSessionBrowser } from '../web-sessions/browser/session-browser.mjs';
 import { createWakeLock } from '../power/wake-lock.mjs';
@@ -36,8 +35,9 @@ import { createWebSessions } from '../web-sessions/sessions/web-sessions.mjs';
 import { createWindowCalls } from '../windows/calls/window-calls.mjs';
 import { minSize, restoreWindowState, trackWindowState, windowStateFile } from '../windows/size/window-state.mjs';
 import { isRunning } from '../../src/shared/domain/sessions/states/session-states.mjs';
-import { PROBE_PARTITION, PROBE_TIMEOUT_MS, UPDATED_NOTICE_MS } from './main.constants.mjs';
+import { UPDATED_NOTICE_MS } from './main.constants.mjs';
 import { ANDROID_TERMS_URL } from '../../src/shared/domain/devices/android-terms.constants.mjs';
+import { PROBE_PARTITION } from '../web-sessions/probe/app-ready.constants.mjs';
 
 const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_TERMS_URL]);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -57,14 +57,7 @@ onStrayError(error => {
   app.exit(1);
 });
 
-// Chromium profiles/cache follow the same owner-controlled data root as sessions and secrets.
-if (!path.isAbsolute(dataDir)) throw new Error('DATA_DIR_INVALID');
-const electronData = path.join(dataDir, 'electron');
-const sessionData = path.join(electronData, 'sessions');
-for (const directory of [dataDir, electronData, sessionData]) {
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
-  if (realpathSync(directory) !== path.resolve(directory)) throw new Error('DATA_DIR_INVALID');
-}
+const { electronData, sessionData } = prepareDataFolder(dataDir);
 app.setPath('userData', electronData);
 app.setPath('sessionData', sessionData);
 protocol.registerSchemesAsPrivileged([{ scheme: 'runner', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
@@ -80,10 +73,10 @@ const wakeLock = createWakeLock(powerSaveBlocker);
 const displayLock = createWakeLock(powerSaveBlocker, 'prevent-display-sleep');
 const shares = createActiveShares();
 const webRecorder = createWebRecorder({ BrowserWindow, dataDir });
-const probed = new Set();
+const appReady = createAppReadyCheck({ BrowserWindow, answer: (child, message) => core.tell(child, message) });
 const core = createCoreProcess({ timeouts, emit, onMessage: fromCore,
   fork: () => utilityProcess.fork(runtime.coreEntry, [], { serviceName: 'mobile-runner-core', env: { ...process.env, MR_DATA_DIR: dataDir } }),
-  onExit: () => { for (const kept of [wakeLock, displayLock, webSessions, shares, probed]) kept.clear(); } });
+  onExit: () => { for (const kept of [wakeLock, displayLock, webSessions, shares, appReady]) kept.clear(); } });
 const webSessions = createWebSessions({ open: (/** @type {string} */ id, /** @type {string} */ url) => {
   const child = core.current();
   return openSessionBrowser({ sessionId: id, url, BrowserWindow,
@@ -99,24 +92,11 @@ const guard = createPageGuard({ appBase, mainContents: () => window?.webContents
 const secrets = createSecretStore({ root: dataDir, safeStorage });
 const windowCalls = createWindowCalls({ window: () => window, dialog, secrets, core, agents, emit, relaunch });
 const callCore = createCoreCalls({ window: () => window, shell, core, shares, displayLock });
-// One tunnel serves every probe: they share a partition, so its proxy setting is shared too.
-/** @type {ReturnType<typeof startResolvingProxy> | undefined} */
-let probeTunnel;
-const probeProxy = () => probeTunnel ??= startResolvingProxy().catch(error => { probeTunnel = undefined; throw error; });
-
-/** APP_READY needs a real browser: only the window's process can open one, so the check runs here once per session. */
-function checkAppReady(/** @type {any} */ live, /** @type {any} */ child) {
-  if (live.state !== 'RUNNING' || live.readiness !== 'HTTP_READY' || !live.serverUrl || probed.has(live.id)) return;
-  probed.add(live.id);
-  void probeAppReady({ url: live.serverUrl, timeoutMs: PROBE_TIMEOUT_MS }, { BrowserWindow, proxy: probeProxy })
-    .then(result => core.tell(child, { id: `probe-${live.id}`, channel: 'session.appReady', payload: { sessionId: live.id, ...result } }));
-}
-
 function sessionChanged(/** @type {any} */ live, /** @type {any} */ child) {
   wakeLock.note(live);
   if (!isRunning(live)) shares.revoke(live.id);
   webSessions.note(live);
-  checkAppReady(live, child);
+  appReady.note(live, child);
 }
 
 /** What the core says on its own: requests for what only this process can do, and the news of the sessions. */

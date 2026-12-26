@@ -15,9 +15,9 @@ test('sair de novo enquanto as sessões param espera a parada, em vez de fechar 
   const source = readFileSync(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')
     .replace(/^import .*;\n/gm, '').replace('import.meta.url', "'file:///fake/electron/app/main.mjs'");
   const nothing = () => ({});
-  const constants = { ...await import('../../../../electron/app/main.constants.mjs'), ...await import('../../../../src/shared/domain/devices/android-terms.constants.mjs') };
+  const constants = { ...await import('../../../../electron/app/main.constants.mjs'), PROBE_PARTITION: 'mr-app-probe', ...await import('../../../../src/shared/domain/devices/android-terms.constants.mjs') };
   vm.runInNewContext(source, { ...constants, app, path, fileURLToPath, URL, process, console, setTimeout,
-    dataDir: '/fake/data', userDataDir: '/fake/data', mkdirSync() {}, realpathSync: value => value,
+    dataDir: '/fake/data', userDataDir: '/fake/data', prepareDataFolder: dir => ({ electronData: `${dir}/electron`, sessionData: `${dir}/electron/sessions` }), createAppReadyCheck: () => ({ note() {}, clear() {} }),
     createStrayErrorLog: () => () => {}, onStrayError() {}, protocol: { registerSchemesAsPrivileged() {} }, ipcMain: { handle() {} }, channels: [],
     BrowserWindow: { getAllWindows: () => [] }, prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, runtimeOptions: nothing,
     powerSaveBlocker: {}, safeStorage: {}, session: {}, shell: {}, systemPreferences: {}, utilityProcess: {}, dialog: {}, screen: {}, timeouts: {}, createWakeLock: () => ({ count: () => 0 }), createActiveShares: nothing, createWebRecorder: () => ({ stopAll: async () => {} }),

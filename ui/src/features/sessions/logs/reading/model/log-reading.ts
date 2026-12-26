@@ -5,7 +5,7 @@ import type { LogEvent } from '../types/log-model.types';
 import { QUICK_READ, READING_LIMIT, FOLLOW_LIMIT, TRIM_BLOCK, READ_LIMIT } from '../constants/log-reading.constants.ts';
 
 export const trimmed = (logs: LogEvent[]) => logs.length > FOLLOW_LIMIT + TRIM_BLOCK ? logs.slice(-FOLLOW_LIMIT) : logs;
-export const keepNewest = (logs: LogEvent[], reading: boolean) => reading ? logs.slice(-READING_LIMIT) : trimmed(logs);
+const keepNewest = (logs: LogEvent[], reading: boolean) => reading ? logs.slice(-READING_LIMIT) : trimmed(logs);
 
 function isLog(value: unknown, sessionId: string): value is LogEvent {
   if (!value || typeof value !== 'object') return false;
@@ -15,19 +15,19 @@ function isLog(value: unknown, sessionId: string): value is LogEvent {
     typeof item.message === 'string' && (item.id === undefined || typeof item.id === 'string') && (item.code === undefined || typeof item.code === 'string');
 }
 
-export async function readLogs(query: object): Promise<LogEvent[]> {
+async function readLogs(query: object): Promise<LogEvent[]> {
   const result = await invoke('logs.query', query);
   if (!Array.isArray(result) || !result.every((item: unknown) => isLog(item, (query as { sessionId: string }).sessionId))) throw new Error('Invalid logs');
   return result as LogEvent[];
 }
 
-export function sameLog(a: LogEvent, b: LogEvent) {
+function sameLog(a: LogEvent, b: LogEvent) {
   return a.ts === b.ts && a.message === b.message && a.channel === b.channel &&
     a.severity === b.severity && a.code === b.code && a.sessionId === b.sessionId;
 }
 
 /** How many lines of `next` came after the ones already seen. */
-export function countNew(previous: LogEvent[] | null, next: LogEvent[]) {
+function countNew(previous: LogEvent[] | null, next: LogEvent[]) {
   if (!previous?.length) return previous ? next.length : 0;
   const prefix = new Array<number>(next.length).fill(0);
   for (let i = 1, matched = 0; i < next.length; i++) {
@@ -45,7 +45,7 @@ export function countNew(previous: LogEvent[] | null, next: LogEvent[]) {
 
 /** The newest lines first, so the list is on screen in a few tens of milliseconds, then the whole window. */
 export const readNewest = (sessionId: string) => readLogs({ sessionId, limit: QUICK_READ });
-export const isWhole = (first: LogEvent[]) => first.length < QUICK_READ;
+const isWhole = (first: LogEvent[]) => first.length < QUICK_READ;
 
 /** The whole session, oldest first, a page at a time: the saved file never stops at the lines on screen. */
 export async function readWholeSession(sessionId: string): Promise<LogEvent[]> {

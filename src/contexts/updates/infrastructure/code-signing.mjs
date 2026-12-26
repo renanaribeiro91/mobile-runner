@@ -46,7 +46,7 @@ async function createIdentity(run) {
 }
 
 /** The identity to sign with: ours, created on first use; undefined when this Mac cannot have one. @param {typeof runPlain} run */
-export async function ensureIdentity(run = runPlain) {
+async function ensureIdentity(run = runPlain) {
   const listed = () => run(SECURITY, ['find-identity', '-p', 'codesigning', loginKeychain()]).then(findIdentity, () => undefined);
   return await listed() ?? (await createIdentity(run).then(() => true, () => false) ? await listed() : undefined);
 }

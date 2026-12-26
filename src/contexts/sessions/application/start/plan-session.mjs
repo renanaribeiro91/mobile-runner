@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { commandText, expandArguments } from '../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { freeBytesOf } from '../../../../shared/files/disk/disk-free.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
@@ -12,18 +11,15 @@ import { resolveProjectRun } from '../../../projects/domain/run/project-run.mjs'
 import { dependencyKey } from '../../../source/infrastructure/dependencies/key/dependency-key.mjs';
 import { stageGitSource } from '../../../source/infrastructure/git/sources/git-stage.mjs';
 import { pingRegistry } from '../../../source/infrastructure/dependencies/registry/registry-ping.mjs';
-import { whatOf } from '../../../toolchain/domain/check-copy.mjs';
 import { servingJdk } from '../../../toolchain/infrastructure/java/jdk.mjs';
 import { resolveNode } from '../../../toolchain/infrastructure/node/resolve/resolve-node.mjs';
 import { forgetToolProbes, javaProbe, xcodeProbe } from '../../../toolchain/infrastructure/environment/tools/tool-probes.mjs';
-import { computeSessionPlanDigest } from '../../domain/plan/plan-digest.mjs';
-import { findIdenticalSession } from './identical-session.mjs';
 import { settleRegistry } from '../plan/machine/check-dependencies.mjs';
 import { diagnostic } from '../plan/report/plan-report.mjs';
 import { planSelection } from '../plan/selection/plan-selection.mjs';
-import { shownVersionOf } from '../plan/code/revision-facts.mjs';
 import { fixedPortConflict } from '../stop/port-conflict.mjs';
-import { SHOWN_PLAN_MS, MAX_SHOWN_PLANS, IN_ORDER, TOGETHER, PROOFS } from './plan-session.constants.mjs';
+import { SHOWN_PLAN_MS, MAX_SHOWN_PLANS, IN_ORDER, TOGETHER } from './plan-session.constants.mjs';
+import { planReport } from './plan-report.mjs';
 
 /** The last READY plan of each choice, in this process: Start reuses it instead of asking git, the registry and the devices again. */
 const shownPlans = new Map();
@@ -59,33 +55,6 @@ async function runCheck(plan, id, action) {
   try { Object.assign(item, await action(plan)); }
   catch (error) { Object.assign(item, diagnostic(id, error)); }
   finally { plan.timings[id] = Math.round(performance.now() - started); }
-}
-
-function provenBy(evidence) {
-  const proven = Object.fromEntries(PROOFS.filter(name => evidence[name]).map(name => [name, evidence[name]]));
-  if (evidence.configDigest && evidence.configParts) proven.configParts = evidence.configParts;
-  if (evidence.sourceGraph) Object.assign(proven, { sourceGraph: evidence.sourceGraph, runnerSourceHash: evidence.runnerSourceHash });
-  return proven;
-}
-
-function fingerprintOf(items, evidence) {
-  // The free space in the disk's message moves with every file written: the fingerprint names the diagnostic, not the figure.
-  const stable = items.map(item => item.id === 'disk' ? { id: item.id, status: item.status, code: item.code } : item);
-  const sorted = Object.fromEntries(Object.entries(evidence).sort(([a], [b]) => a.localeCompare(b)));
-  return createHash('sha256').update(JSON.stringify({ evidence: sorted, items: stable })).digest('hex');
-}
-
-/** What the screens and the agent receive. Only a report whose every check is ok/warn and whose proofs exist may authorize Start. */
-async function planReport({ root, items, evidence, timings, npmHost, chosenDevice, deviceList, selection, sourceRoot, gitSource, repository }, input) {
-  const preflightFingerprint = fingerprintOf(items, evidence), proven = provenBy(evidence);
-  const ready = items.every(item => ['ok', 'warn'].includes(item.status)) && PROOFS.every(name => proven[name]);
-  // Beside the branch; neither this nor the session already open is evidence, so they are not part of the digest.
-  const shownVersion = await shownVersionOf(sourceRoot, gitSource, repository?.manifest?.packageRoot);
-  // The screens and the agent open this session instead of starting a second one.
-  const running = (await findIdenticalSession(root, input, { commitSha: evidence.commitSha, deviceList: async () => chosenDevice ? [chosenDevice] : deviceList(selection.platform) }).catch(() => null)) ?? null;
-  return { status: ready ? 'READY' : items.some(item => item.status === 'blocked') ? 'BLOCKED' : 'INCOMPLETE',
-    items: items.map(item => ({ ...item, what: whatOf(item.id, npmHost) })), planDigest: ready ? computeSessionPlanDigest(input, proven) : null,
-    evidence: proven, ...shownVersion, running, pipeline: evidence.pipeline ?? null, preflightFingerprint, timings };
 }
 
 function rememberPlan(key, report) {

@@ -19,7 +19,7 @@ import { pointAppAtDevServer } from '../../../../../src/contexts/source/infrastr
 import { androidProfile } from '../../../../../src/contexts/devices/infrastructure/android/app/android-app.mjs';
 import { parseProjectContract } from '../../../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
 import { readSession } from '../../../../../src/contexts/sessions/application/store/session-store.mjs';
-import { readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/artifact-receipt.mjs';
 
 // Cada linha exerce o código real que lança o erro e confere que o usuário recebe a frase própria do código.
 const cases = [

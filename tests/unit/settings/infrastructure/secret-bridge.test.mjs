@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSecretBridge } from '../../../../src/contexts/settings/infrastructure/secret-bridge.mjs';
+import { createSecretBridge } from '../../../../src/contexts/settings/infrastructure/secrets/secret-bridge.mjs';
 import { handleCoreSecrets } from '../../../../electron/core/core-secrets.mjs';
 
 test('correlaciona resposta interna sem enviar valores ao renderer', async () => {

@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
-import { collectArtifact, readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { collectArtifact } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/artifact-receipt.mjs';
 
 async function setup(t) {
   const root = await fixture(t), id = 'receipt-session';

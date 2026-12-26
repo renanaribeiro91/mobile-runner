@@ -1,5 +1,8 @@
+// @ts-check
 import { CALL, CLIENT } from './code-path.constants.mjs';
 import { escaped, lineAt, closing } from './code-brackets.mjs';
+
+/** @typedef {import('./code-methods.mjs').Piece} Piece */
 
 /** What a local name of the same method was given before the call: `const url = …`. @param {string} expression @param {string} before */
 function spelledOut(expression, before) {

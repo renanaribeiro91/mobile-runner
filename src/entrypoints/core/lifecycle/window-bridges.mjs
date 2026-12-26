@@ -2,7 +2,7 @@ import { createWindowTasks } from '../../../contexts/agents/application/window-t
 import { createLanBridge } from '../../../contexts/device-route/infrastructure/lan/lan-bridge.mjs';
 import { leaveThrough } from '../../../contexts/devices/infrastructure/android/wireless/wifi-way.mjs';
 import { createWebCommandBridge } from '../../../contexts/devices/infrastructure/web/operations/web-command-bridge.mjs';
-import { createSecretBridge } from '../../../contexts/settings/infrastructure/secret-bridge.mjs';
+import { createSecretBridge } from '../../../contexts/settings/infrastructure/secrets/secret-bridge.mjs';
 import { createApprovals } from '../../../shared/domain/sessions/approvals/approvals.mjs';
 
 /** What the core asks of the window: secrets, the session's browser, the local network, background tasks and the person's yes. */

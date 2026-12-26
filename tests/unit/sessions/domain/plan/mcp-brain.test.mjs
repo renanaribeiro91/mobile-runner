@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { slotsOf } from '../../../../../src/contexts/sessions/domain/plan/intents.mjs';
+import { slotsOf } from '../../../../../src/contexts/sessions/domain/plan/phrase-parts.mjs';
 import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import { prepare } from '../../../../../src/entrypoints/mcp/request/prepare/prepare.mjs';

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
-import { argsAsJson, detailAsText } from '../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { argsAsJson, detailAsText } from '../../../../../src/contexts/observation/domain/report/session/report-values.mjs';
 
 const sessions = path.resolve('ui/src/features/sessions/logs');
 let dir, tree, detail, render;

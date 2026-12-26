@@ -12,9 +12,6 @@ const { read: readKnown, update } = createRecentRecord({ file: FILE, keep: KEEP,
 export const rememberPackagedPhone = (root, repositoryId, device) => update(root, known => { known[keyOf(repositoryId, device)] = Date.now(); });
 
 /** @param {string} root @param {string} repositoryId @param {string} device */
-export const forgetPackagedPhone = (root, repositoryId, device) => update(root, known => { delete known[keyOf(repositoryId, device)]; });
-
-/** @param {string} root @param {string} repositoryId @param {string} device */
 export async function isPackagedPhone(root, repositoryId, device) {
   return keyOf(repositoryId, device) in await readKnown(root);
 }

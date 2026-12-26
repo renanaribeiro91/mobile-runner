@@ -1,5 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
-import { readReceipt } from '../../../../contexts/build/infrastructure/artifacts/collect.mjs';
+import { readReceipt } from '../../../../contexts/build/infrastructure/artifacts/artifact-receipt.mjs';
 import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 

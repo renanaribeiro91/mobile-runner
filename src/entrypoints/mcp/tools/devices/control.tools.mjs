@@ -2,7 +2,8 @@
 import { DEVICE_OPS, paramsSchema } from '../../../../contexts/devices/domain/control/environment/device-ops.mjs';
 import { ENVIRONMENT_KINDS } from '../../../../contexts/devices/domain/control/environment/device-ops.constants.mjs';
 import { errorMessages } from '../../../../shared/domain/errors/error-messages.mjs';
-import { interpretEnvironment, optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
+import { interpretEnvironment } from '../../../../shared/domain/values/text/environment-phrases.mjs';
+import { optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
 import { optionList } from '../../../../shared/domain/values/choice/resolution.mjs';
 import { agentMessages } from '../../server/connection/agent-messages.constants.mjs';
 import { capabilitiesText, operationText } from '../../presentation/device-text.mjs';

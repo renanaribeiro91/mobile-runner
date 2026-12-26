@@ -9,7 +9,7 @@ import { fixture, holdFolder } from '../../../../support/core/helpers.mjs';
 import { listSessions, readSession } from '../../../../../src/contexts/sessions/application/store/session-store.mjs';
 import { reconcileOrphanSessions } from '../../../../../src/contexts/sessions/application/store/session-recovery.mjs';
 import { stopSession } from '../../../../../src/contexts/sessions/application/stop/session-stop.mjs';
-import { processIdentity } from '../../../../../src/shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../../../src/shared/files/locks/process-identity.mjs';
 import { killTree } from '../../../../../src/shared/process/termination/kill-tree.mjs';
 
 test('v2 orphan recovery preserves processes and workspace without identity proof', async t => {

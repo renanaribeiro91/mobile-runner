@@ -1,3 +1,4 @@
+// @ts-check
 import os from 'node:os';
 import { hostKey } from './device-host.mjs';
 

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { freeBytesOf } from '../../../../shared/files/disk/disk-free.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { detectSystemProxy } from '../../../../shared/network/system-proxy.mjs';
-import { getSettings } from '../../../settings/infrastructure/settings.mjs';
+import { getSettings } from '../../../settings/infrastructure/preferences/settings.mjs';
 import { readUserNpmrc, registryAuthStatus, resolveRegistryUrl, vaultTokenApplies } from '../../../source/infrastructure/dependencies/registry/registry.mjs';
 import { diskVerdict, registryWhat, whatOf } from '../../../toolchain/domain/check-copy.mjs';
 import { androidSdks } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
@@ -18,7 +18,8 @@ import { accelerationItem, androidStudioItem, detectAcceleration, emulatorVerdic
 import { detectXcode } from '../tools/check-xcode.mjs';
 import { detectNode } from '../tools/check-node.mjs';
 import { executable } from '../tools/check-program.mjs';
-import { corporateProxyItem, projectNetworkCheckBounded } from '../network/check-project-network.mjs';
+import { corporateProxyItem } from '../network/corporate-proxy.mjs';
+import { projectNetworkCheckBounded } from '../network/check-project-network.mjs';
 import { projectNeeds } from './project-needs.mjs';
 import { prerequisiteFor, prerequisiteLink } from '../catalog/prerequisite-catalog.mjs';
 

@@ -3,7 +3,7 @@ import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/de
 import { exportEnvText, importEnvFile, resolveConfiguration } from '../../../../contexts/projects/application/configuration/document/configuration.mjs';
 import { withProjectFields } from '../../../../contexts/projects/application/contract/reading/contract-fields.mjs';
 import { loadConfigurationContract, loadRepositoryManifest } from '../../../../contexts/projects/infrastructure/contracts/config-contracts.mjs';
-import { getSettings, setSettings } from '../../../../contexts/settings/infrastructure/settings.mjs';
+import { getSettings, setSettings } from '../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';

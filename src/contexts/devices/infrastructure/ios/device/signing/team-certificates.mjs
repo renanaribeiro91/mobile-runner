@@ -1,7 +1,8 @@
+// @ts-check
 import { execFile } from '../../../../../../shared/process/execution/child/child.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
-import { IDENTITY, TEAM, TEAM_NAME } from './signing-team.constants.mjs';
+import { IDENTITY, TEAM, TEAM_NAME } from './team-certificates.constants.mjs';
 
 /** The development identities of `security find-identity -v -p codesigning`: only those whose private key is in this Mac's keychain and that have not expired. @param {string} listing */
 export function parseIdentities(listing) {

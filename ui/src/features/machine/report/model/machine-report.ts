@@ -3,8 +3,9 @@ import { targetFor } from '../../../requirements/tools/model/install-target';
 import type { InstallTarget } from '../../../requirements/tools/types/install-tool.types';
 import { hostIsMac, iosToolIds } from '../../../../shared/platforms/model/platform-labels';
 import type { Prerequisite } from '../types/machine.types';
+import { DEPENDENCY_DOWNLOAD } from '../../../../../../src/contexts/toolchain/domain/check-copy.constants.mjs';
 
-const toolNames: Record<string, string> = { git: 'Git', node: 'Node.js', npm: 'npm', android: 'Android SDK', sdk: 'Android SDK', adb: 'Conexão com o aparelho Android', emulator: 'Emulador Android', 'android-studio': 'Android Studio', xcode: 'Xcode', 'apple-account': 'Conta Apple no Xcode', cocoapods: 'CocoaPods', simctl: 'Simulador do iPhone', registry: 'Download das dependências (npm)', disk: 'Espaço em disco', java: 'Java', jdk: 'Java', acceleration: 'Aceleração do emulador', unzip: 'unzip' };
+const toolNames: Record<string, string> = { git: 'Git', node: 'Node.js', npm: 'npm', android: 'Android SDK', sdk: 'Android SDK', adb: 'Conexão com o aparelho Android', emulator: 'Emulador Android', 'android-studio': 'Android Studio', xcode: 'Xcode', 'apple-account': 'Conta Apple no Xcode', cocoapods: 'CocoaPods', simctl: 'Simulador do iPhone', registry: DEPENDENCY_DOWNLOAD, disk: 'Espaço em disco', java: 'Java', jdk: 'Java', acceleration: 'Aceleração do emulador', unzip: 'unzip' };
 // Web is required to run anything; Android and iPhone only matter for the platforms the person uses.
 const toolGroups = [
   { id: 'web', title: 'Para rodar no navegador', ids: ['git', 'node', 'npm', 'registry', 'disk'] },

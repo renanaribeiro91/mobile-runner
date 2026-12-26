@@ -5,7 +5,7 @@ import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
 
 /** The names of the flavors declared in `productFlavors { ... }` (brace-balanced, whatever the indentation); null when the file declares none. */
-export function flavorNames(source) {
+function flavorNames(source) {
   const open = source.search(/productFlavors\s*\{/);
   if (open < 0) return null;
   const names = [];

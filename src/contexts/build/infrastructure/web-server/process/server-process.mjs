@@ -1,5 +1,5 @@
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { processIdentity } from '../../../../../shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../../../shared/files/locks/process-identity.mjs';
 import { killOwnedGroup } from '../../../../../shared/process/termination/owned-group.mjs';
 import { spawnGuardian } from '../../../../../shared/process/termination/spawn-guardian.mjs';
 import { windowsChildEnv } from '../../../../../shared/process/execution/binary/windows-env.mjs';

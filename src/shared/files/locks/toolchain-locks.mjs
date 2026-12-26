@@ -2,7 +2,7 @@
 import { open, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../domain/errors/errors.mjs';
-import { processIdentity } from './runner-lock.mjs';
+import { processIdentity } from './process-identity.mjs';
 import { UNREADABLE_LOCK_MS, LOCK_CEILING_MS, LEFTOVER_MS } from './toolchain-locks.constants.mjs';
 
 /**

@@ -87,7 +87,7 @@ test('plano corresponde por remoto e não escreve; valida aninhamento e paths de
 
 
 test('ajuste importado chega a quem acompanha os ajustes (como o limite de log do núcleo), sem reiniciar', async t => {
-  const { onSettingsChanged } = await import('../../../../../../src/contexts/settings/infrastructure/settings.mjs');
+  const { onSettingsChanged } = await import('../../../../../../src/contexts/settings/infrastructure/preferences/settings.mjs');
   const { root } = await setup(t);
   const document = await exportConfiguration({ root });
   document.settings.remoteHostAllowlist = ['example.invalid'];

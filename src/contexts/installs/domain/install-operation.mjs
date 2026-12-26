@@ -6,7 +6,7 @@ import { ACTIVE_ORDER, ACTIVE_STATES, FINAL_STATES, LOG_LIMIT } from './install-
 /** @typedef {{ id: string, key: string, kind: 'branch' | 'file', platform: 'android' | 'ios', device: { id: string, name: string }, source: Record<string, any>, request: Record<string, any>, state: string, error?: string, errorDetail?: string, warning?: string, cleanupFailed?: boolean, installed?: Record<string, any>, log: InstallLog[], createdAt: string, updatedAt: string }} InstallOperation */
 
 /** One device takes one install at a time: the same key waits, another one runs along. The key is the device's stable identity, so an emulator off (`avd:name`) and on (`emulator-5554`) is one device. */
-export const operationKey = (/** @type {string} */ platform, /** @type {string} */ deviceId) => `${platform}:${deviceId}`;
+const operationKey = (/** @type {string} */ platform, /** @type {string} */ deviceId) => `${platform}:${deviceId}`;
 export const isActive = (/** @type {{ state: string }} */ operation) => ACTIVE_STATES.has(operation.state);
 
 const canonical = (/** @type {any} */ value) => JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item);

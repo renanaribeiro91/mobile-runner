@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const defaultSize = { width: 1280, height: 800 };
+const defaultSize = { width: 1280, height: 800 };
 export const minSize = { minWidth: 800, minHeight: 560 };
 
 const finite = value => Number.isFinite(value);

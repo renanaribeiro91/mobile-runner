@@ -1,4 +1,4 @@
-import { clock, parseHttp, plain, tidy } from '../../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { clock, parseHttp, plain, tidy } from '../../../../../../../src/contexts/observation/domain/report/session/report-values.mjs';
 import { BRIDGE, timing } from '../constants/log-model.constants.ts';
 import type { LogEvent, Level, Step, Line, Item, FacetKey, Facet, LogFilter, Http } from '../types/log-model.types';
 

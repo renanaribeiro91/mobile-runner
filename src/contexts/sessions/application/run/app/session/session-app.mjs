@@ -1,4 +1,5 @@
 import { dropInstalledApp, swapInstalledApp } from '../../../../../installs/infrastructure/installed-apps.mjs';
+import { APP_REINSTALLED, appKept } from '../../../../../installs/domain/install-notes.constants.mjs';
 
 /** The app a session puts on the device, and its way out. */
 export function createSessionApp({ confirmReplace, devices, phase, root, sessions }) {
@@ -8,8 +9,8 @@ export function createSessionApp({ confirmReplace, devices, phase, root, session
 
   /** What the clean install did, told once: the app reinstalled from scratch, or kept because the person did not allow erasing a store app, or an environment's app replaced by another's with the same id. */
   async function noteInstall(entry, intent, target, receipt, put) {
-    if (put?.reinstalled) await phase(entry, 'APP_REINSTALLED', 'App reinstalado do zero (dados do app no aparelho apagados).');
-    if (put?.kept) await phase(entry, 'APP_KEPT', `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn');
+    if (put?.reinstalled) await phase(entry, 'APP_REINSTALLED', APP_REINSTALLED);
+    if (put?.kept) await phase(entry, 'APP_KEPT', appKept(target.name, put.kept), 'warn');
     entry.keptOnDevice = put?.kept;
     const stamp = await devices.installStamp?.(intent.platform, target.id, receipt.appId);
     const previous = await swapInstalledApp(root, target.id, receipt.appId, intent.stage, receipt.sha256, { user: intent.androidUser, stamp });

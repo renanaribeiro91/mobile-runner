@@ -1,5 +1,5 @@
 import { RunnerError } from '../../errors/errors.mjs';
-import { VARIABLE, PORT_VARIABLES } from './pipeline.constants.mjs';
+import { VARIABLE, PORT_VARIABLES } from './command-arguments.constants.mjs';
 
 /** Replaces each ${NAME} the Runner knows; a name it does not know stays as written. */
 export const expandArguments = (argv, variables = {}) =>

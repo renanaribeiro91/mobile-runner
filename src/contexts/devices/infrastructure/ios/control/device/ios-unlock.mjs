@@ -1,6 +1,6 @@
 // @ts-check
 import { waitWhileLocked } from '../../../connection/lock/device-lock.mjs';
-import { AGENT_LOCK_WAIT_MS } from '../../../connection/lock/device-lock.constants.mjs';
+import { AGENT_LOCK_WAIT_MS, AGENT_LOCKED_NOTE } from '../../../connection/lock/device-lock.constants.mjs';
 import { GUARDED } from '../native/ios-native.constants.mjs';
 
 /** A locked phone refuses every gesture: a failure is looked at once, the phone is unlocked when it has no passcode, and the action goes again; otherwise the person is told to unlock it and the action waits. */
@@ -13,7 +13,7 @@ export function withUnlock(/** @type {any} */ native, /** @type {{ ready: () => 
       const client = await wda.ready().catch(() => undefined);
       if (!client || !await locked(client)) throw error;
       await client.unlock().catch(() => {});
-      if (await locked(client)) await waitWhileLocked(() => locked(client), { onLocked: () => note?.('O aparelho está bloqueado. Desbloqueie a tela: o agente continua sozinho.', 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
+      if (await locked(client)) await waitWhileLocked(() => locked(client), { onLocked: () => note?.(AGENT_LOCKED_NOTE, 'warn'), limitMs: AGENT_LOCK_WAIT_MS, sleep });
       else note?.('Desbloqueou o aparelho');
       return work(...args);
     }

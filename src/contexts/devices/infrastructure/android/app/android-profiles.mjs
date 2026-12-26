@@ -12,7 +12,7 @@ export function parseAndroidUsers(output) {
 }
 
 const labels = { work: 'Perfil de trabalho', personal: 'Perfil pessoal' };
-export const androidProfileLabel = (kind, id) => labels[kind] ?? `Usuário ${id}`;
+const androidProfileLabel = (kind, id) => labels[kind] ?? `Usuário ${id}`;
 
 /**
  * Picks where the app goes. Without a choice it is the personal profile (user 0), as Android Studio does: the work profile

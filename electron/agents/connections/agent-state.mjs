@@ -1,3 +1,4 @@
+// @ts-check
 /** One state for every profile: all agree, or the one that needs action wins (`unknown` when a check ran out of time). @param {string[]} states */
 export const jointState = states => states.every(state => state === states[0]) ? states[0]
   : states.includes('unknown') ? 'unknown' : states.includes('not-installed') ? 'not-installed' : 'outdated';

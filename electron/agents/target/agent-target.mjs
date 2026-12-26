@@ -44,7 +44,7 @@ async function pruneRuntimes(dataDir, keep) {
 }
 
 /** The newest Node the Runner itself downloaded: a computer with no Node of its own still has one for the agent. */
-export async function managedNode(dataDir, platform = process.platform) {
+async function managedNode(dataDir, platform = process.platform) {
   const versions = (await readdir(path.join(dataDir, 'runtimes')).catch(() => [])).filter(name => /^v\d+\.\d+\.\d+$/.test(name))
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
   for (const version of versions) {

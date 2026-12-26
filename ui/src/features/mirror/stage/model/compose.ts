@@ -3,7 +3,7 @@ import type { Tile } from '../../phones/types/phone.types';
 import { GAP, NAME, MAX_HEIGHT, FRAME_MS } from '../constants/compose.constants.ts';
 
 /** Draws the phones side by side at the same height, each in its own proportion, with its name above. Returns nothing while no phone has a picture. */
-export function drawPhones(target: HTMLCanvasElement, tiles: Tile[], theme: { background: string; text: string }) {
+function drawPhones(target: HTMLCanvasElement, tiles: Tile[], theme: { background: string; text: string }) {
   const ready = tiles.filter(tile => tile.width > 0 && tile.height > 0);
   const context = target.getContext('2d');
   if (!ready.length || !context) return false;

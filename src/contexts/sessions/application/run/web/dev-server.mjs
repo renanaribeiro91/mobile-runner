@@ -1,6 +1,6 @@
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
-import { processIdentity } from '../../../../../shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../../../shared/files/locks/process-identity.mjs';
 import { portReleased } from '../../../../../shared/process/ports/port-wait.mjs';
 import { argumentVariables, serverVariables } from '../../../../build/domain/server-variables.mjs';
 import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';

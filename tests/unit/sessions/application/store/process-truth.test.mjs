@@ -11,7 +11,7 @@ import { stopSession } from '../../../../../src/contexts/sessions/application/st
 import { verifySession } from '../../../../../src/contexts/sessions/application/store/session-recovery.mjs';
 import { removeSessions } from '../../../../../src/contexts/housekeeping/application/sessions/remove-sessions.mjs';
 import { probeProcesses, processesGone } from '../../../../../src/contexts/sessions/infrastructure/session-processes.mjs';
-import { processIdentity } from '../../../../../src/shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../../../src/shared/files/locks/process-identity.mjs';
 import { killTree } from '../../../../../src/shared/process/termination/kill-tree.mjs';
 import { hasEnded, holdsCleaning, isUncertain } from '../../../../../src/shared/domain/sessions/states/session-states.mjs';
 import { LIVE_STATES, TERMINAL_STATES } from '../../../../../src/shared/domain/sessions/states/session-states.constants.mjs';

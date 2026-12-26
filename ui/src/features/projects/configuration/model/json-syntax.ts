@@ -1,5 +1,5 @@
 /** "Linha N, coluna M" of a JSON.parse failure, from the position the engine reports. */
-export function syntaxPosition(text: string, error: unknown) {
+function syntaxPosition(text: string, error: unknown) {
   const message = error instanceof Error ? error.message : '';
   const explicit = /line (\d+) column (\d+)/.exec(message);
   if (explicit) return { line: Number(explicit[1]), column: Number(explicit[2]) };

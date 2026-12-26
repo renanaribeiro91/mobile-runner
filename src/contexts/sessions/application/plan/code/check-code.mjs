@@ -9,18 +9,12 @@ import { resolveRunProfile } from '../../../../projects/application/execution/ru
 import { packageLayoutProblem } from '../../../../projects/domain/layout/package-layout.mjs';
 import { resolveProjectRun } from '../../../../projects/domain/run/project-run.mjs';
 import { inspectGitSource } from '../../../../source/infrastructure/git/sources/git-sources.mjs';
-import { REMOTE_PROBLEMS } from '../../../../source/infrastructure/git/sources/git-sources.constants.mjs';
 import { gitBlobFact, packageEvidence, runnerManifestEvidence } from '../../../../source/infrastructure/evidence/source-evidence.mjs';
 import { runnerSourceHash } from '../../../../source/infrastructure/evidence/runner-source.mjs';
 import { issue, pending } from '../report/plan-report.mjs';
 import { inspectedRevision } from './revision-facts.mjs';
-import { COMMIT_DATE, STALE_REASON } from './check-code.constants.mjs';
 import { COMMIT_SHA } from '../../../../../shared/domain/values/state/digests.constants.mjs';
-
-const commits = count => `${count} ${count === 1 ? 'commit' : 'commits'}`;
-/** The branch could not be refreshed from the server: says which version runs instead, so the person knows what they are testing. */
-const staleBranchMessage = (branch, source) => `Não foi possível atualizar a ${branch} do servidor (${STALE_REASON[source.remoteProblem]}). Vai rodar a última versão baixada: ${source.sha.slice(0, 7)}, de ${new Date(source.lastCommit.committedAt).toLocaleString('pt-BR', COMMIT_DATE).replace(',', ' às')}. Para tentar a mais recente, clique em Verificar.`;
-const divergedMessage = split => `A branch local está${split ? ` ${commits(split.ahead)} à frente e ${commits(split.behind)} atrás do remoto` : ' em outro caminho que o remoto'}; vou usar a local. Para usar o remoto, atualize a branch na pasta do projeto.`;
+import { branchReport } from './branch-report.mjs';
 
 const inPackage = (plan, name) => path.posix.join(plan.repository.manifest.packageRoot ?? '.', name);
 
@@ -99,15 +93,6 @@ async function noteSources(plan) {
   plan.evidence.runnerSourceHash = await runnerSourceHash(productRoot);
   plan.evidence.sourceGraph = { schemaVersion: 1, inspectorVersion: 2, fileSha256,
     runnerFiles: await runnerManifestEvidence(productRoot, plan.repository.manifest, plan.root), facts };
-}
-
-function branchReport({ gitSource, selection }) {
-  const warnings = [
-    ...(gitSource.offline ? [staleBranchMessage(selection.ref ?? gitSource.branch, gitSource)] : []),
-    ...(gitSource.resolution === 'diverged' ? [divergedMessage(gitSource.split)] : []),
-  ];
-  if (!warnings.length) return { status: 'ok', quiet: true, message: 'Código encontrado.' };
-  return { status: 'warn', ...(gitSource.offline ? { code: REMOTE_PROBLEMS[gitSource.remoteProblem] } : {}), message: warnings.join(' ') };
 }
 
 /** The chosen version of the code: found, of this project, and with a way to run here. Each step stops the check with what the person must fix. */

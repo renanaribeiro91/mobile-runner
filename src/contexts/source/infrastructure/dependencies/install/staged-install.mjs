@@ -6,7 +6,9 @@ import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs
 import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { rename } from '../../../../../shared/files/content/raw-fs.mjs';
 import { checkedFile, optionalFile } from '../../git/working-copy/checked-files.mjs';
-import { cachesOf, installerConfig, runInstaller } from './dependency-installer.mjs';
+import { cachesOf } from './dependency-installer.mjs';
+import { installerConfig } from './installer-config.mjs';
+import { runInstaller } from './run-installer.mjs';
 import { dependencyKey, projectDirs } from '../key/dependency-key.mjs';
 import { MANAGER_CONFIGS } from '../key/dependency-key.constants.mjs';
 import { installerCommand } from './installer-command.mjs';

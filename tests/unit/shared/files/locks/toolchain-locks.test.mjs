@@ -86,7 +86,7 @@ test('withFileLock: chamadas do mesmo processo esperam a vez, trava de processo 
   await assert.rejects(readFile(file), { code: 'ENOENT' }, 'a trava some ao terminar');
   await writeFile(file, JSON.stringify({ pid: 2 ** 22 + 1, startedAt: 'x' }));
   assert.equal(await withFileLock(file, async () => 'ok'), 'ok');
-  const { processIdentity } = await import('../../../../../src/shared/files/locks/runner-lock.mjs');
+  const { processIdentity } = await import('../../../../../src/shared/files/locks/process-identity.mjs');
   await writeFile(file, JSON.stringify({ pid: process.ppid, startedAt: await processIdentity(process.ppid) }));
   await assert.rejects(withFileLock(file, async () => 'never'), { code: 'RUNNER_BUSY' });
 });

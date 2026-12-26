@@ -3,15 +3,14 @@ import assert from 'node:assert/strict';
 import { writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../support/core/helpers.mjs';
-import { createSecretStore, resolveCliSecrets, cliSecretStatus, createSecurityKeychain } from '../../../../src/contexts/settings/infrastructure/secrets.mjs';
+import { createSecretStore } from '../../../../src/contexts/settings/infrastructure/secrets/secrets.mjs';
+import { resolveCliSecrets } from '../../../../src/contexts/settings/infrastructure/secrets/cli-secrets.mjs';
+import { createSecurityKeychain } from '../../../../src/contexts/settings/infrastructure/secrets/security-keychain.mjs';
 
-test('segredos CLI são isolados por repositório e stage, status não retorna valores', async t => {
+test('segredos CLI são isolados por repositório e stage', async t => {
   await fixture(t);
   const env = { MR_SECRET_EXAMPLE_APP_DSV_PASSWORD: 'ENV_SENTINEL', MR_SECRET_EXAMPLE_APP_PROD_TOKEN: 'OTHER_SENTINEL' };
   assert.deepEqual({ ...await resolveCliSecrets('example.app/dsv', ['PASSWORD', 'TOKEN'], { env }) }, { PASSWORD: 'ENV_SENTINEL' });
-  const status = await cliSecretStatus('example.app/dsv', ['PASSWORD', 'TOKEN'], { env });
-  assert.deepEqual(status, { PASSWORD: true, TOKEN: false });
-  assert(!JSON.stringify(status).includes('SENTINEL'));
   assert.deepEqual({ ...await resolveCliSecrets('example.app/prod', ['TOKEN'], { env }) }, { TOKEN: 'OTHER_SENTINEL' });
   // Any project environment name is a valid scope; malformed ones are not.
   for (const scope of ['example.app/Prod', 'example.app/../x', 'example.app/']) await assert.rejects(resolveCliSecrets(scope, ['TOKEN'], { env }), { code: 'CONFIG_INVALID' });
@@ -114,9 +113,9 @@ test('macOS: Keychain indisponível falha com código próprio', async t => {
 });
 
 test('o cofre não depende do nome do app: chave do Keychain com nome fixo e dados do Electron dentro da pasta de dados', async () => {
-  const [vault, main] = await Promise.all([readFile(new URL('../../../../src/contexts/settings/infrastructure/secrets.constants.mjs', import.meta.url), 'utf8'), readFile(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')]);
+  const [vault, folder, main] = await Promise.all([readFile(new URL('../../../../src/contexts/settings/infrastructure/secrets/secrets.constants.mjs', import.meta.url), 'utf8'), readFile(new URL('../../../../electron/app/data-folder.mjs', import.meta.url), 'utf8'), readFile(new URL('../../../../electron/app/main.mjs', import.meta.url), 'utf8')]);
   assert.match(vault, /service: 'mobile-runner\.vault', account: 'mobile-runner'/);
-  assert.match(main, /const electronData = path\.join\(dataDir, 'electron'\);/);
+  assert.match(folder, /const electronData = path\.join\(dataDir, 'electron'\);/);
   assert.match(main, /app\.setPath\('userData', electronData\);/);
   assert.doesNotMatch(main, /app\.(setName|getName)|app\.name/);
 });

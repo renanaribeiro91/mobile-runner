@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../../../support/core/helpers.mjs';
-import { artifactDigest } from '../../../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
+import { artifactDigest } from '../../../../../../../src/contexts/build/infrastructure/artifacts/artifact-identity.mjs';
 import { createBuildCache } from '../../../../../../../src/contexts/build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest } from '../../../../../../../src/contexts/build/infrastructure/artifacts/native-inputs.mjs';
 import { createNativeAppBuild } from '../../../../../../../src/contexts/sessions/application/run/app/build/native-app-build.mjs';

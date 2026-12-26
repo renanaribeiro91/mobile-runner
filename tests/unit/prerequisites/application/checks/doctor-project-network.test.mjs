@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diskItem, presentItem } from '../../../../../src/contexts/prerequisites/application/checks/doctor.mjs';
-import { registryNetworkItem } from '../../../../../src/contexts/prerequisites/application/network/check-project-network.mjs';
+import { registryNetworkItem } from '../../../../../src/contexts/prerequisites/application/network/registry-item.mjs';
 
 const registry = 'https://internal.example.test/npm/';
 const ping = (status, code, extra = {}) => ({ url: registry, result: { status, code, ...extra } });

@@ -4,7 +4,7 @@ import { createIdleDeadline } from '../../../../../../shared/process/execution/i
 import { LONG_OPERATION_CEILING_MS } from '../../../../../../shared/process/execution/idle/idle-deadline.constants.mjs';
 import { spawnTarget } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { findSdkManager } from '../../../../../toolchain/infrastructure/android/sdkmanager.mjs';
-import { SDKMANAGER_IDLE_MS } from './native-repair.constants.mjs';
+import { SDKMANAGER_IDLE_MS } from './sdk-repair.constants.mjs';
 import { killOnAbort } from '../../../../../../shared/process/termination/kill-on-abort.mjs';
 
 export const defaultInstallTools = async options => (await import('../../../../../toolchain/infrastructure/install/android/command-line-tools.mjs')).installCommandLineTools(options);

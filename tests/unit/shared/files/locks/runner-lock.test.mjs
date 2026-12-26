@@ -6,7 +6,8 @@ import { readFile, rename, stat, symlink, unlink, writeFile } from 'node:fs/prom
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fixture } from '../../../../support/core/helpers.mjs';
-import { acquireRunnerLock, processIdentity } from '../../../../../src/shared/files/locks/runner-lock.mjs';
+import { acquireRunnerLock } from '../../../../../src/shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../../../src/shared/files/locks/process-identity.mjs';
 
 test('disputa simultânea deixa apenas um dono, release é idempotente', async t => {
   const root = await fixture(t);

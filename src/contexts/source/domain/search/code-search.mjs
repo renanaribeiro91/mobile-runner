@@ -1,4 +1,5 @@
 // @ts-check
+import { escaped } from './code-brackets.mjs';
 import { MAX_PLACES, SNIPPET_CHARS } from './code-search.constants.mjs';
 import { VARIABLE, HTTP_CALL, COMMENT } from './code-search.constants.mjs';
 
@@ -6,7 +7,6 @@ import { VARIABLE, HTTP_CALL, COMMENT } from './code-search.constants.mjs';
 /** @typedef {{ kind: 'path' | 'text', said: string, tries: string[] }} Term */
 
 export const foldText = (/** @type {string} */ text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const escaped = (/** @type {string} */ text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** What to look for, from the most exact to the loosest: a screen text as it is, a route or an endpoint by the pieces that do not change. @param {string} said @returns {Term} */
 export function readTerm(said) {

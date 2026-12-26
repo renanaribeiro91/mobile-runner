@@ -1,11 +1,10 @@
 // @ts-check
-import { randomUUID } from 'node:crypto';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
+import { createPendingCalls } from '../../../../../shared/process/calls/pending-calls.mjs';
 import { PASSED_CODES } from './web-command-bridge.constants.mjs';
 
 export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
-  /** @type {Map<string, { resolve: (value: any) => void, reject: (error: Error) => void, timer: ReturnType<typeof setTimeout> }>} */
-  const pending = new Map();
+  const calls = createPendingCalls(port, { timeoutMs });
   /** @type {Map<string, Set<(method: string, params: any) => void>>} */
   const listeners = new Map();
   return {
@@ -16,11 +15,7 @@ export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
         return true;
       }
       if (message?.channel !== 'web.result' || typeof message.id !== 'string') return false;
-      const call = pending.get(message.id);
-      if (!call) return true;
-      pending.delete(message.id); clearTimeout(call.timer);
-      if (message.ok) call.resolve(message.value);
-      else call.reject(new RunnerError(PASSED_CODES.has(message.error?.code) ? message.error.code : 'WEB_COMMAND_FAILED', { reason: message.error?.message }));
+      calls.settle(message, error => new RunnerError(PASSED_CODES.has(error?.code) ? error.code : 'WEB_COMMAND_FAILED', { reason: error?.message }));
       return true;
     },
     /** The page's protocol events, forwarded by main only while someone listens (the inspector). @param {string} sessionId @param {(method: string, params: any) => void} handler */
@@ -36,13 +31,7 @@ export function createWebCommandBridge(port, { timeoutMs = 30000 } = {}) {
     },
     /** `inspector` lets the DevTools frontend's own domains through, which the agent's closed list does not; `peek` reads the window only if it is already open, never opening one. @param {string} sessionId @param {string} method @param {object} [params] @param {boolean} [inspector] @param {boolean} [peek] */
     command(sessionId, method, params, inspector = false, peek = false) {
-      return new Promise((resolve, reject) => {
-        const id = randomUUID();
-        const timer = setTimeout(() => { pending.delete(id); reject(new RunnerError('CORE_TIMEOUT')); }, timeoutMs);
-        pending.set(id, { resolve, reject, timer });
-        try { port.postMessage({ id, channel: 'web.command', payload: { sessionId, method, ...(params ? { params } : {}), ...(inspector ? { inspector } : {}), ...(peek ? { peek } : {}) } }); }
-        catch (error) { clearTimeout(timer); pending.delete(id); reject(/** @type {Error} */ (error)); }
-      });
+      return calls.ask('web.command', { sessionId, method, ...(params ? { params } : {}), ...(inspector ? { inspector } : {}), ...(peek ? { peek } : {}) });
     },
   };
 }

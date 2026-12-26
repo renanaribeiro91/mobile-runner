@@ -1,3 +1,4 @@
+// @ts-check
 import path from 'node:path';
 import { sizeOf } from '../../../../shared/files/disk/disk-size.mjs';
 import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';

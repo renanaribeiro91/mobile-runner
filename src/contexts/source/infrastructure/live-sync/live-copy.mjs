@@ -15,7 +15,7 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 const missing = error => { if (error.code !== 'ENOENT') throw error; };
 
 /** A file of the person's folder. Nothing is opened when a folder on the way is a symlink; one that no longer exists means the file is gone too. */
-export async function sourceFile(root, relative) {
+async function sourceFile(root, relative) {
   const file = path.resolve(root, relative);
   requireCondition(inside(root, file), 'LIVE_PATH_INVALID');
   for (let parent = path.dirname(file); parent !== root; parent = path.dirname(parent)) {

@@ -1,3 +1,4 @@
+// @ts-check
 import path from 'node:path';
 import { hasEnded, isUncertain } from '../../../../shared/domain/sessions/states/session-states.mjs';
 import { TERMINAL_STATES } from '../../../../shared/domain/sessions/states/session-states.constants.mjs';
@@ -6,6 +7,8 @@ import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
 import { removeTree } from '../../../../shared/files/content/raw-fs.mjs';
 import { SESSION_OUTPUTS } from './prune-groups.constants.mjs';
 import { sum } from './prune-items.mjs';
+
+/** @typedef {import('./prune-items.mjs').Cleaning} Cleaning */
 
 /** The copies of code of the sessions that ended; how much each session had, by id. @param {Cleaning} cleaning */
 export async function pruneSessionOutputs({ root, dryRun, sessions, result }) {

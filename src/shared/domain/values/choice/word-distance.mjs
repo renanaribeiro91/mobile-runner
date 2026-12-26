@@ -1,3 +1,4 @@
+// @ts-check
 /** Edits (insert, delete, replace, swap of neighbours) between two words, to tell a typo from another name. @param {string} a @param {string} b */
 export function distance(a, b) {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));

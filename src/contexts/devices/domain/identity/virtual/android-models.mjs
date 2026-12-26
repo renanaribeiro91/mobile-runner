@@ -1,6 +1,9 @@
 import { CREATED_AVD, RELEASES, IMAGE_TAGS } from './virtual-devices.constants.mjs';
 import { familyRank, natural } from './model-order.mjs';
 
+/** @typedef {import('./model-order.mjs').DeviceModel} DeviceModel */
+/** @typedef {import('./model-order.mjs').DeviceSystem} DeviceSystem */
+
 export const isCreatedAvd = (/** @type {unknown} */ name) => typeof name === 'string' && CREATED_AVD.test(name);
 
 /** @param {string} text */

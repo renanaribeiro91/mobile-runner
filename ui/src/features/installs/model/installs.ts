@@ -1,14 +1,15 @@
 import { ask, onRunner } from '../../../shared/runner/model/runner';
 import { type InstallOperation } from '../../../../../src/contexts/installs/domain/install-operation.mjs';
 import type { Snapshot, InstallAsk } from '../types/installs.types';
+import { createListeners } from '../../../../../src/shared/domain/events/listeners.mjs';
 
 let snapshot: Snapshot = { operations: [], error: false, ready: false };
-const listeners = new Set<() => void>();
+const changed = createListeners();
 let subscribed = false;
 /** Installs the person deleted: a list that was already on its way when they went must not bring them back. */
 const deleted = new Set<string>();
 
-const publish = (next: Partial<Snapshot>) => { snapshot = { ...snapshot, ...next }; for (const listener of listeners) listener(); };
+const publish = (next: Partial<Snapshot>) => { snapshot = { ...snapshot, ...next }; changed.tell(); };
 const upsert = (operation: InstallOperation) => publish({ operations: [operation, ...snapshot.operations.filter(item => item.id !== operation.id)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
 const isOperation = (value: unknown): value is InstallOperation => Boolean(value) && typeof (value as InstallOperation).id === 'string' && typeof (value as InstallOperation).state === 'string';
 
@@ -44,7 +45,7 @@ export async function cancelInstall(operationId: string) {
 }
 
 export const currentInstalls = () => snapshot;
-export const watchInstalls = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const watchInstalls = changed.add;
 
 export async function askInstall(request: object): Promise<InstallAsk> {
   const found = await ask<Partial<InstallAsk> | null>('install.match', request);

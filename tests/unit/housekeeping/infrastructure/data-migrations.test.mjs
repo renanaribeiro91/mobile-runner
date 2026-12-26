@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fixture } from '../../../support/core/helpers.mjs';
 import { acquireRunnerLock } from '../../../../src/shared/files/locks/runner-lock.mjs';
 import { migrateDataDir } from '../../../../src/contexts/housekeeping/infrastructure/data-migrations.mjs';
-import { backupConfiguration } from '../../../../src/contexts/settings/infrastructure/config-backup.mjs';
+import { backupConfiguration } from '../../../../src/contexts/settings/infrastructure/preferences/config-backup.mjs';
 
 async function put(root, name, contents) {
   const file = path.join(root, name);

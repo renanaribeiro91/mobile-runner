@@ -3,6 +3,7 @@ import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../../connection/failures/device-failures.mjs';
 import { NO_SANDBOX, NETWORK } from './ops-devicectl.constants.mjs';
+import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
 
 /** What `devicectl` printed that says what went wrong, as a code that names the action (locked, Developer Mode, trust) or the line it printed. @param {any} error */
 export function devicectlFailure(error) {
@@ -58,8 +59,8 @@ export function createDevicectlOps({ devicectl, deviceId, appId, terminate, runn
     'environment.content_size': no('O tamanho do texto do iPhone muda em Ajustes; o Runner não tem comando para isso.'),
     'environment.display': no('A tela de um iPhone de verdade tem o tamanho do modelo.'),
     'environment.display_reset': no('A tela de um iPhone de verdade tem o tamanho do modelo.'),
-    'environment.viewport': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
-    'environment.viewport_reset': no('Só existe no navegador da sessão web; no aparelho use environment.display.'),
+    'environment.viewport': no(WEB_WINDOW_ONLY),
+    'environment.viewport_reset': no(WEB_WINDOW_ONLY),
 
     'system.notification': no('O iPhone não recebe uma notificação de teste por comando: só o Simulador recebe.'),
     'system.status_bar': no('A barra de status de um iPhone de verdade não pode ser alterada.'),

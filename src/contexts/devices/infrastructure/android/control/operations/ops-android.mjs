@@ -2,6 +2,7 @@
 import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
+import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
 
 /** One argument for the device's shell: adb joins its arguments into one command line, so anything the agent supplied goes in single quotes. */
 export const quoted = (/** @type {unknown} */ value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
@@ -66,8 +67,8 @@ export function createAndroidOps({ adb, emulator, appId }) {
       if (density !== undefined) await shell(['wm', 'density', String(density)]);
     } },
     'environment.display_reset': { run: async () => { await shell(['wm', 'size', 'reset']); await shell(['wm', 'density', 'reset']); } },
-    'environment.viewport': { unsupported: 'Só existe no navegador da sessão web; no aparelho use environment.display.' },
-    'environment.viewport_reset': { unsupported: 'Só existe no navegador da sessão web; no aparelho use environment.display.' },
+    'environment.viewport': { unsupported: WEB_WINDOW_ONLY },
+    'environment.viewport_reset': { unsupported: WEB_WINDOW_ONLY },
 
     'system.notification': { run: async (/** @type {any} */ { title, text }) => {
       await shell(['cmd', 'notification', 'post', ...(title ? ['-t', quoted(title)] : []), 'mobile-runner', quoted(text)]);

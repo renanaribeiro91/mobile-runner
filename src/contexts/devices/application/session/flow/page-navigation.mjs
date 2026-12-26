@@ -1,9 +1,10 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { HTTP_ADDRESS, DEEP_LINK } from './page-navigation.constants.mjs';
+import { NO_PAGE_BEFORE, NO_PAGE_AFTER } from '../../../domain/control/environment/device-answers.constants.mjs';
 
 /** The page's history: the protocol's own list when it has one, otherwise what the page itself says (location and how many entries the history holds). @param {(method: string, params?: object) => Promise<any>} run */
-export async function historyOf(run) {
+async function historyOf(run) {
   try { const { currentIndex, entries } = await run('Page.getNavigationHistory'); if (Array.isArray(entries)) return { currentIndex, entries }; } catch { /* a protocol without the history list */ }
   try {
     const { result } = await run('Runtime.evaluate', { expression: 'JSON.stringify({ u: location.href, n: history.length })', returnByValue: true });
@@ -50,7 +51,7 @@ export async function navigatePage({ run, platform, control, action, url }) {
       const target = history?.entries?.[history.currentIndex + (action === 'back' ? -1 : 1)];
       if (target) await run('Page.navigateToHistoryEntry', { entryId: target.id });
       else if (action === 'back' && platform !== 'web') await back();
-      else throw new RunnerError('OPERATION_UNSUPPORTED', { reason: action === 'back' ? 'Não há página anterior no histórico.' : 'Não há página seguinte no histórico.' });
+      else throw new RunnerError('OPERATION_UNSUPPORTED', { reason: action === 'back' ? NO_PAGE_BEFORE : NO_PAGE_AFTER });
     }
   } else if (action === 'back') await back();
   else throw new RunnerError('OPERATION_UNSUPPORTED', { reason: 'Esta tela não é uma página: só o botão Voltar vale aqui.' });

@@ -3,8 +3,9 @@ import { once } from '../../../shared/domain/values/state/once.mjs';
 import { assertInstallable } from '../domain/install-compat.mjs';
 import { openWarning } from '../domain/install-operation.mjs';
 import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';
-import { PHASE_STAGES } from './install-app.constants.mjs';
+import { PHASE_STAGES } from './install-work.constants.mjs';
 import { codeOf } from './install-failure.mjs';
+import { APP_REINSTALLED, appKept } from '../domain/install-notes.constants.mjs';
 
 /** Carries one recorded install to the device: a file that is already built, or a Branch built by the session engine. */
 export function createInstallWork({ change, confirmReplace, coordinator, devices, note, plan, readPackage, root, stamp }) {
@@ -21,8 +22,8 @@ export function createInstallWork({ change, confirmReplace, coordinator, devices
     const put = await devices.installApp(platform, target.id, file, app.appId, { signal, androidUser, onLocked,
       onProgress: message => note(operation.id, message), confirm: request => confirmReplace({ ...request, deviceName: target.name }, signal) });
     await forgetInstalledBuild(root, target.id, app.appId, androidUser);
-    if (put?.reinstalled) await note(operation.id, 'App reinstalado do zero (dados do app no aparelho apagados).');
-    if (put?.kept) await note(operation.id, `O app que já estava em ${target.name} ${put.kept === 'store' ? 'veio da loja' : 'não é uma versão de desenvolvimento'} e você não permitiu apagá-lo: o Runner instalou por cima e os dados dele foram mantidos.`, 'warn', 'APP_KEPT');
+    if (put?.reinstalled) await note(operation.id, APP_REINSTALLED);
+    if (put?.kept) await note(operation.id, appKept(target.name, put.kept), 'warn', 'APP_KEPT');
     await change(operation.id, 'VALIDATING', { severity: 'info', message: `Abrindo ${app.appId} para conferir.` });
     const warning = await devices.launchApp(platform, target.id, app.appId, { signal, androidUser, onLocked }).then(() => undefined, error => signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code));
     // The app is on the device: a cancel now only stops opening it, and the result says so.

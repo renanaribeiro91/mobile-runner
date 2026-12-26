@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveBinary } from '../../../src/shared/process/execution/binary/resolve-binary.mjs';
-import { processIdentity } from '../../../src/shared/files/locks/runner-lock.mjs';
+import { processIdentity } from '../../../src/shared/files/locks/process-identity.mjs';
 import { killTree } from '../../../src/shared/process/termination/kill-tree.mjs';
 
 const serverUrl = new URL('../../../src/entrypoints/core/lifecycle/server.mjs', import.meta.url).href;

@@ -9,7 +9,7 @@ const exec = promisify(execFile);
 const read = async (file, fallback = null) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; } };
 
 /** Runner open, MCP connected to Claude, plugin version equal to the Runner's. Each check says what to do when it fails. */
-export async function diagnosticar({ dataDir = dataDirOf(), config = runnerConfig(), manifest, run = (file, args) => exec(file, args, { timeout: 20000, shell: false }), aberto = runnerOpen } = {}) {
+async function diagnosticar({ dataDir = dataDirOf(), config = runnerConfig(), manifest, run = (file, args) => exec(file, args, { timeout: 20000, shell: false }), aberto = runnerOpen } = {}) {
   const checks = [];
   checks.push(await aberto(dataDir) ? { ok: true, texto: 'Mobile Runner aberto.' } : { ok: false, texto: 'O Mobile Runner está fechado.', acao: 'Abra o Mobile Runner.' });
   try {

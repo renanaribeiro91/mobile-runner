@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 import { writePrivate } from '../../../../shared/files/paths/owned-paths.mjs';
 import path from 'node:path';
-import { artifactDigest } from './collect.mjs';
+import { artifactDigest } from './artifact-identity.mjs';
 import { INJECTION_VERSION, KEPT_PER_SCOPE } from './build-cache.constants.mjs';
 
 /** Same native inputs (native-inputs.mjs) and same dev-server address produce the same binary, so the key is exactly those. */
