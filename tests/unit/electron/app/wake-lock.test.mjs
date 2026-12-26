@@ -32,3 +32,16 @@ test('espelhar celulares também mantém a tela do computador acesa', () => {
   createWakeLock(blocker, 'prevent-display-sleep').note({ id: 'celular', state: 'RUNNING' });
   assert.deepEqual(blocker.calls, [['start', 'prevent-display-sleep']]);
 });
+
+test('fechar o Runner não pergunta por sessão que a pessoa já mandou parar, mas o Mac segue acordado até ela parar', () => {
+  const blocker = recorder();
+  const lock = createWakeLock(blocker);
+  lock.note({ id: 'a', state: 'RUNNING' });
+  lock.note({ id: 'b', state: 'STARTING' });
+  assert.equal(lock.count(), 2);
+  lock.note({ id: 'a', state: 'STOPPING' });
+  assert.equal(lock.count(), 1);
+  lock.note({ id: 'b', state: 'STOPPING' });
+  assert.equal(lock.count(), 0);
+  assert.equal(blocker.calls.length, 1);
+});

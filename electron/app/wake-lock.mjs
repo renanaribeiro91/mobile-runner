@@ -8,15 +8,17 @@ import { WORKING } from './wake-lock.constants.mjs';
  * @param {{ start: (kind: 'prevent-app-suspension' | 'prevent-display-sleep') => number, stop: (id: number) => void }} blocker @param {'prevent-app-suspension' | 'prevent-display-sleep'} [kind]
  */
 export function createWakeLock(blocker, kind = 'prevent-app-suspension') {
-  const sessions = new Set();
+  /** @type {Map<string, string>} */
+  const sessions = new Map();
   let lock = null;
   const sync = () => {
     if (sessions.size && lock === null) lock = blocker.start(kind);
     else if (!sessions.size && lock !== null) { blocker.stop(lock); lock = null; }
   };
   return {
-    note: ({ id, state }) => { if (WORKING.has(state)) sessions.add(id); else sessions.delete(id); sync(); },
+    note: ({ id, state }) => { if (WORKING.has(state)) sessions.set(id, state); else sessions.delete(id); sync(); },
     clear: () => { sessions.clear(); sync(); },
-    count: () => sessions.size,
+    /** Those that closing the app would interrupt: one already stopping was asked to stop. */
+    count: () => [...sessions.values()].filter(state => state !== 'STOPPING').length,
   };
 }
