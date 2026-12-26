@@ -1,46 +1,11 @@
-import { invoke } from '../../../../shared/runner/model/runner';
 import { PenLine } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Disclosure } from '../../../../shared/text/components/disclosure';
-import { explain } from '../../../../shared/runner/model/runner-error';
-import type { Team } from '../types/signing-team.types';
-
-const labelOf = (team: Team) => team.name ? `${team.name} (${team.id})` : team.id;
-const isTeam = (item: unknown): item is Team => !!item && typeof (item as Team).id === 'string' && ((item as Team).name === undefined || typeof (item as Team).name === 'string');
+import { Disclosure } from '../../../../shared/text/components/Disclosure';
+import { useSigningTeam } from '../hooks/use-signing-team';
+import { labelOf } from '../model/team';
 
 /** Which Apple team signs the agent that drives a real iPhone; offered only when this Mac has more than one. */
 export function SigningTeam() {
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [chosen, setChosen] = useState('');
-  const [vanished, setVanished] = useState('');
-  const [unreadable, setUnreadable] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<{ text: string; failed: boolean }>({ text: '', failed: false });
-
-  useEffect(() => {
-    let active = true;
-    void invoke('settings.get', { signingTeams: true }).then(value => {
-      const found = value as { signingTeams?: unknown; iosSigningTeam?: string | null };
-      if (!active || !Array.isArray(found.signingTeams)) return;
-      const list = found.signingTeams.filter(isTeam);
-      const preferred = found.iosSigningTeam ?? '';
-      setTeams(list);
-      setChosen(list.some(team => team.id === preferred) ? preferred : '');
-      setVanished(preferred && list.length && !list.some(team => team.id === preferred) ? preferred : '');
-    }).catch(() => { if (active) setUnreadable(true); });
-    return () => { active = false; };
-  }, []);
-
-  async function save(team: string) {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await invoke('settings.set', { iosSigningTeam: team || null });
-      setChosen(team); setVanished(''); setNote({ text: 'Equipe salva. Vale para as próximas sessões em iPhone.', failed: false });
-    } catch (error) { setNote({ text: explain(error), failed: true }); }
-    finally { setSaving(false); }
-  }
-
+  const { teams, chosen, vanished, unreadable, saving, note, save } = useSigningTeam();
   if (unreadable) return <p role="status" className="hint">Não foi possível ler as equipes de assinatura agora. Abra Ajustes de novo mais tarde.</p>;
   if (teams.length < 2 && !vanished) return null;
   return <Disclosure icon={PenLine} summaryId="signing-team-title" summary="Equipe de assinatura do iPhone">

@@ -2,9 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { shortChannelLabels } from '../../reading/constants/log-labels.constants';
 import { channels, chipCounts, levelOf, levels, passesFilter } from '../../reading/model/log-model';
 import type { Facet, LogEvent } from '../../reading/types/log-model.types';
-
-const NONE: ReadonlySet<string> = new Set();
-const toggled = (set: ReadonlySet<string>, value: string) => { const next = new Set(set); if (!next.delete(value)) next.add(value); return next; };
+import { NONE, toggled } from '../model/filter-toggle';
 
 /** What the person asked to see of the lines read: search, level, origin and details, with how many lines each one would show. */
 export function useLogFilters({ events, sessionId, errorsRequest, onErrorsShown }: { events: LogEvent[]; sessionId: string; errorsRequest: boolean; onErrorsShown?: () => void }) {

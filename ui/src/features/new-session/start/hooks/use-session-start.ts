@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke, useRunner } from '../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../shared/runner/hooks/use-runner';
 import { errorOf, explain, messageFor } from '../../../../shared/runner/model/runner-error';
 import { startInstall } from '../../../installs/model/installs';
 import { parseReport } from '../../plan/model/plan-report';
@@ -29,7 +30,7 @@ export function useSessionStart({ choice: { selection, dispatch, requestId, pres
     setStarting(true);
     setMessage('');
     try {
-      const accepted = await invoke('session.start', { intent, planDigest }) as { id?: unknown; existing?: unknown } | null;
+      const accepted = await ask<{ id?: unknown; existing?: unknown } | null>('session.start', { intent, planDigest });
       if (typeof accepted?.id !== 'string') throw new Error('Invalid session');
       startedId.current = accepted.id;
       if (accepted.existing === true) onOpen?.(accepted.id); else onStarted?.();

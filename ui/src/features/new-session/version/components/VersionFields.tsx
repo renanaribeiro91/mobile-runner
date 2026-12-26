@@ -1,6 +1,6 @@
-import { Hint } from '../../../../shared/text/components/hint';
+import { Hint } from '../../../../shared/text/components/Hint';
 import { findCommit } from '../model/git-refs';
-import { RefPicker } from './ref-picker';
+import { RefPicker } from './RefPicker';
 import type { ProjectOptions } from '../../project/hooks/use-project-options';
 import type { SessionChoice } from '../../choice/hooks/use-session-choice';
 

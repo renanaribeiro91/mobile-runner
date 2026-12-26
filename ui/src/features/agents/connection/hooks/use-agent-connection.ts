@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../shared/runner/model/runner';
 import { explain } from '../../../../shared/runner/model/runner-error';
-import { useBusy } from '../../../../shared/feedback/components/busy';
+import { useBusy } from '../../../../shared/feedback/hooks/use-busy';
 import { REFRESH_MS } from '../../overview/constants/agents.constants';
 import type { AgentState } from '../types/agent-commands.types';
 import type { CopilotoState } from '../../copiloto/types/copiloto.types';
@@ -35,7 +35,7 @@ export function useAgentConnection() {
   const change = (agent: AgentState['agent'], channel: 'agents.connect' | 'agents.disconnect') => run(async () => {
     setStepFailure('');
     try {
-      const updated = await invoke(channel, { agent }) as AgentState;
+      const updated = await ask<AgentState>(channel, { agent });
       setAgents(previous => previous?.map(item => item.agent === agent ? updated : item) ?? null);
     } catch (error) { setStepFailure(explain(error)); }
   });

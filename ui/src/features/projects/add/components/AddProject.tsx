@@ -1,17 +1,12 @@
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../shared/runner/model/runner';
 import { FolderOpen } from 'lucide-react';
 import { useState } from 'react';
-import { BusyText, useBusy } from '../../../../shared/feedback/components/busy';
-import { Hint } from '../../../../shared/text/components/hint';
-import { platformLabels, platformsForHost } from '../../../../shared/platforms/model/platform-labels';
-import { errorOf, messageFor } from '../../../../shared/runner/model/runner-error';
-import { noCommitFolder } from '../constants/add-project.constants.ts';
-import type { FoundApp, Found, Pending } from '../types/add-project.types';
-
-const runsOn = (app: FoundApp) => platformsForHost(Object.entries(app.capabilities).filter(([, status]) => status === 'STRUCTURE_VERIFIED').map(([name]) => name)).map(name => platformLabels[name] ?? name);
-
-// The version-list message of this code is about refreshing refs, which a folder with no commit never reaches.
-const failureOf = (error: unknown) => { const { code, reason } = errorOf(error); return reason ?? (code === 'GIT_REFERENCE_UNAVAILABLE' ? noCommitFolder : messageFor(code)); };
+import { BusyText } from '../../../../shared/feedback/components/BusyText';
+import { useBusy } from '../../../../shared/feedback/hooks/use-busy';
+import { Hint } from '../../../../shared/text/components/Hint';
+import { messageFor } from '../../../../shared/runner/model/runner-error';
+import type { Found, Pending } from '../types/add-project.types';
+import { runsOn, failureOf } from '../model/found-project';
 
 /** Registers a project: the native folder picker, then straight to the project; a choice only when the folder holds several apps. */
 export function AddProject({ label = 'Adicionar projeto', replaces, compact = false, onAdded }: { label?: string; replaces?: string; compact?: boolean; onAdded: (id: string) => void }) {
@@ -23,16 +18,16 @@ export function AddProject({ label = 'Adicionar projeto', replaces, compact = fa
   async function register(path: string, chosen?: string) {
     setFailure('');
     try {
-      const found = await invoke('projects.inspect', { path, ref: 'HEAD' }) as Found;
+      const found = await ask<Found>('projects.inspect', { path, ref: 'HEAD' });
       if (found.apps.length > 1 && !chosen) { setPending({ folder: path, found }); setApp(''); return; }
-      const added = await invoke('catalog.add', { path, ...(chosen ? { app: chosen } : {}) }) as { id: string };
+      const added = await ask<{ id: string }>('catalog.add', { path, ...(chosen ? { app: chosen } : {}) });
       if (replaces) await invoke('catalog.remove', { id: replaces });
       setPending(null); onAdded(added.id);
     } catch (error) { setPending(null); setFailure(failureOf(error)); }
   }
   async function choose() {
     try {
-      const picked = await invoke('files.pick', { kind: 'directory' }) as { paths: string[] };
+      const picked = await ask<{ paths: string[] }>('files.pick', { kind: 'directory' });
       if (picked.paths[0]) await register(picked.paths[0]);
     } catch (error) { setFailure(failureOf(error)); }
   }

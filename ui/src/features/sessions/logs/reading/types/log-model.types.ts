@@ -1,4 +1,4 @@
-import type { LogDetail } from '../../detail/types/value-tree.types';
+import type { LogDetail } from '../../values/tree/types/value-tree.types';
 
 export type LogEvent = { id?: string; sessionId: string; ts: string; channel: string; severity: string; message: string; code?: string; detail?: LogDetail; lines?: string[]; count?: number; source?: string };
 export type Level = 'error' | 'warn' | 'info' | 'debug';

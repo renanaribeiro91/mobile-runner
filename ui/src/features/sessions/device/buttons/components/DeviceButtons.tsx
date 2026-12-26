@@ -1,13 +1,10 @@
-import { ArrowLeft, ExternalLink, Grid2X2, House, Minimize2, RotateCcw } from 'lucide-react';
+import { ExternalLink, Minimize2, RotateCcw } from 'lucide-react';
 import type { Input } from '../../touch/types/device-input.types';
 import { BRING_BACK_TIP, CLOSE_WINDOW_TIP, OPEN_EMULATOR_TIP, OPEN_SIMULATOR_TIP, START_OVER_TIP } from '../constants/device-tips.constants';
 import { DeviceTooltip } from './DeviceTooltip';
 import type { DeviceWindowState } from '../hooks/use-device-window';
+import { DeviceToolIcon } from './DeviceToolIcon';
 
-function DeviceToolIcon({ kind }: { kind: 'back' | 'home' | 'apps' }) {
-  const Icon = { back: ArrowLeft, home: House, apps: Grid2X2 }[kind];
-  return <Icon size={18} strokeWidth={1.7} aria-hidden="true" />;
-}
 /** The device's own keys, its window and starting the app over. */
 export function DeviceButtons({ ios, emulator, canOpenOutside, canStartOver, device, send }: { ios: boolean; emulator?: boolean; canOpenOutside: boolean; canStartOver: boolean; device: DeviceWindowState; send: (input: Input) => void }) {
   return <fieldset className="device-tools-group"><legend className="sr-only">Teclas do aparelho</legend>

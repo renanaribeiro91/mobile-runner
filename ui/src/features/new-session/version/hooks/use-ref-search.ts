@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-import { since } from '../model/commit-age';
 import type { CommitInfo, RefInfo } from '../types/git-refs.types';
 import { shaPattern } from '../constants/use-ref-search.constants.ts';
 import { refPattern } from '../../choice/constants/session-choice.constants.ts';
 import type { RefOption, Search } from '../types/use-ref-search.types';
-
-const optionOf = (item: RefInfo): RefOption => ({ value: item.name, label: item.name, detail: `${item.subject} · ${since(item.committedAt)}` });
+import { optionOf } from '../model/ref-option';
 
 /** What the typed text finds: branches, tags, a branch not listed yet or the commit of a pasted SHA. */
 export function useRefSearch({ query, branches, tags, findCommit, local }: Search) {

@@ -1,8 +1,8 @@
-import { invoke } from '../../../../../shared/runner/model/runner';
+import { ask } from '../../../../../shared/runner/model/runner';
 import { useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Power } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { explain, messageFor } from '../../../../../shared/runner/model/runner-error';
 import { SessionNotice } from '../../../workspace/notices/components/SessionNotice';
 import { DeviceTooltip } from '../../buttons/components/DeviceTooltip';
@@ -16,7 +16,7 @@ export function DeviceLostNotice({ sessionId, virtual }: { sessionId: string; vi
     if (reviving) return;
     setReviving(true); setNote('');
     try {
-      const done = await invoke('device.restartDevice', { sessionId }) as { running?: boolean };
+      const done = await ask<{ running?: boolean }>('device.restartDevice', { sessionId });
       if (done.running) setNote('O aparelho já está ligado; ele volta em instantes.');
     } catch (error) { setNote(explain(error)); }
     finally { setReviving(false); }

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { Hint } from '../../../../../shared/text/components/hint';
+import { Hint } from '../../../../../shared/text/components/Hint';
 import { useLiveScreen } from '../../../../live-screen/stream/hooks/use-live-screen';
-import { SavedNotice } from '../../../../../shared/saved-file/components/saved-file';
-import { AgentMark, useAgentMark } from '../../../agent/mark/components/AgentMark';
+import { SavedNotice } from '../../../../../shared/saved-file/components/SavedNotice';
+import { AgentMark } from '../../../agent/mark/components/AgentMark';
+import { useAgentMark } from '../../../agent/mark/hooks/use-agent-mark';
 import { DeviceButtons } from '../../buttons/components/DeviceButtons';
 import { DeviceDialogs } from '../../buttons/components/DeviceDialogs';
 import { DeviceHead } from './DeviceHead';
@@ -14,8 +15,7 @@ import { useDeviceWindow } from '../../buttons/hooks/use-device-window';
 import { useScreenCapture } from '../../capture/hooks/use-screen-capture';
 import { useScreenTouch } from '../../touch/hooks/use-screen-touch';
 import type { Props } from '../types/device-screen.types';
-
-const pictureLabels: Record<string, string> = { live: 'Ao vivo', connecting: 'Conectando…', lost: 'Reconectando', unsupported: 'Sem vídeo' };
+import { pictureLabels } from '../constants/picture-labels.constants';
 
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: Props) {

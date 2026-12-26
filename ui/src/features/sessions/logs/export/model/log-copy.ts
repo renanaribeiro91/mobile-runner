@@ -1,12 +1,13 @@
 import { Braces, Copy, FileDown, FileUp, Link, Terminal } from 'lucide-react';
 import { hostIsWindows } from '../../../../../shared/platforms/model/platform-labels';
-import type { CopyAction } from '../../request/types/copy-actions.types';
-import { curlCommand, curlWindows, fetchCode } from '../../request/model/curl';
+import type { CopyAction } from '../../values/copy/types/copy-actions.types';
+import { curlCommand, curlWindows, fetchCode } from '../../request/curl/model/curl';
 import { plain, time } from '../../reading/model/log-model';
 import type { LogEvent } from '../../reading/types/log-model.types';
-import { requestAsText, requestCopyText, responseCopyText } from '../../request/components/RequestDetail';
-import type { Detail } from '../../request/types/request-detail.types';
-import { argsAsJson, detailAsText, textArgs } from '../../detail/components/ValueTree';
+import { requestAsText, requestCopyText, responseCopyText } from '../../request/detail/model/request-text';
+import type { Detail } from '../../request/detail/types/request-detail.types';
+import { argsAsJson, detailAsText } from '../../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { textArgs } from '../../values/tree/model/value-node';
 
 function line(log: LogEvent) {
   const origin = detailAsText(log.detail);

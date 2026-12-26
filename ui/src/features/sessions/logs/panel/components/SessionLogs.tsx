@@ -1,20 +1,20 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ArrowDownToLine, FileDown } from 'lucide-react';
-import { SavedNotice } from '../../../../../shared/saved-file/components/saved-file';
-import { Skeleton } from '../../../../../shared/feedback/components/skeleton';
-import { LogEventDetail } from '../../detail/components/LogEventDetail';
+import { SavedNotice } from '../../../../../shared/saved-file/components/SavedNotice';
+import { Skeleton } from '../../../../../shared/feedback/components/Skeleton';
+import { LogEventDetail } from '../../detail/event/components/LogEventDetail';
 import { LogFilterBar } from '../../filters/components/LogFilterBar';
-import { LogTable } from '../../table/components/LogTable';
+import { LogTable } from '../../table/list/components/LogTable';
 import { buildItems, deriveSteps, groupLines, isTiming } from '../../reading/model/log-model';
 import { READ_LIMIT } from '../../reading/constants/log-reading.constants.ts';
-import { byArrival, sortedItems } from '../../table/model/log-sort';
-import type { Sort } from '../../table/types/log-sort.types';
+import { byArrival, sortedItems } from '../../table/sort/model/log-sort';
+import type { Sort } from '../../table/sort/types/log-sort.types';
 import { terminalStates } from '../../../shared/state/model/status';
 import { useLogExport } from '../../export/hooks/use-log-export';
 import { useLogFilters } from '../../filters/hooks/use-log-filters';
 import { useLogRows } from '../../reading/hooks/use-log-rows';
-import { useLogScroll } from '../../table/hooks/use-log-scroll';
-import { useLogSelection } from '../../table/hooks/use-log-selection';
+import { useLogScroll } from '../../table/list/hooks/use-log-scroll';
+import { useLogSelection } from '../../table/list/hooks/use-log-selection';
 import { pollStalledText } from '../../../shared/polling/constants/use-poll-health.constants.ts';
 import type { Props } from '../types/session-logs.types';
 

@@ -4,12 +4,22 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
+import { argsAsJson, detailAsText } from '../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
 
 const sessions = path.resolve('ui/src/features/sessions/logs');
 let dir, tree, detail, render;
 
-async function load(name, out) {
-  const bundle = await rolldown({ input: path.join(sessions, name), platform: 'node', logLevel: 'silent', external: [/^react(\/|$)/, /^react-dom(\/|$)/] });
+// Each piece lives in its own file; one entry gathers what this test draws, so React and the shared modules are the same.
+const pieces = {
+  'tree.mjs': [['values/tree/components/ValueTree.tsx', 'ValueTree'], ['values/tree/components/JsonTree.tsx', 'JsonTree'], ['values/tree/model/value-node.ts', 'parseJsonNode, holdsData'], ['values/stack/components/StackTrace.tsx', 'StackTrace']],
+  'detail.mjs': [['request/body/components/BodyView.tsx', 'BodyView'], ['request/detail/model/request-text.ts', 'requestAsText, responseCopyText, requestCopyText']],
+};
+
+async function load(out) {
+  const entry = 'virtual:entry';
+  const source = pieces[out].map(([file, names]) => `export { ${names} } from ${JSON.stringify(path.join(sessions, file))};`).join('\n');
+  const plugin = { name: 'entry', resolveId: id => id === entry ? id : null, load: id => id === entry ? source : null };
+  const bundle = await rolldown({ input: entry, plugins: [plugin], platform: 'node', logLevel: 'silent', external: [/^react(\/|$)/, /^react-dom(\/|$)/] });
   const file = path.join(dir, out);
   await bundle.write({ file, format: 'esm' });
   return import(pathToFileURL(file).href);
@@ -19,7 +29,7 @@ before(async () => {
   // Inside node_modules so the bundles resolve the same React the renderer below uses.
   await mkdir('node_modules/.tmp', { recursive: true });
   dir = await mkdtemp(path.resolve('node_modules/.tmp/mr-tsx-'));
-  [tree, detail] = await Promise.all([load('detail/components/ValueTree.tsx', 'tree.mjs'), load('request/components/RequestDetail.tsx', 'detail.mjs')]);
+  [tree, detail] = await Promise.all([load('tree.mjs'), load('detail.mjs')]);
   const server = await import('react-dom/server');
   const { createElement } = await import('react');
   render = (Component, props) => server.renderToStaticMarkup(createElement(Component, props));
@@ -43,8 +53,8 @@ test('ValueTree: parseJsonNode, holdsData e argsAsJson concordam sobre o que é 
   assert.deepEqual(tree.parseJsonNode('[1,2]'), { $a: 'Array', n: 2, p: [1, 2] });
   assert.equal(tree.holdsData('{"a":1}'), true);
   assert.equal(tree.holdsData('texto'), false);
-  assert.equal(tree.argsAsJson(['{"a":1}']), '{\n  "a": 1\n}');
-  assert.equal(tree.argsAsJson(['x', 2]), '[\n  "x",\n  2\n]');
+  assert.equal(argsAsJson(['{"a":1}']), '{\n  "a": 1\n}');
+  assert.equal(argsAsJson(['x', 2]), '[\n  "x",\n  2\n]');
 });
 
 test('ValueTree: estrutura grande começa fechada (como no DevTools)', () => {
@@ -59,7 +69,7 @@ test('ValueTree: pilha com uma linha por frame e arquivo:linha em destaque', () 
   assert.equal(html.match(/<li>/g).length, 2);
   assert.match(html, /main\.js:10/);
   assert.match(html, /\(anônima\)/);
-  assert.equal(tree.detailAsText({ stack }).split('\n').length, 2);
+  assert.equal(detailAsText({ stack }).split('\n').length, 2);
 });
 
 test('BodyView: JSON abre formatado como árvore e Original só aparece onde há o que formatar', () => {

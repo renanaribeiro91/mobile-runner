@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
 import type { LinkSwitch } from '../types/switch-link-dialog.types';
 
 /** Changing where the app gets a linked project from reloads it: said before, never after. */

@@ -1,4 +1,5 @@
-const neither = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} nem ${names.at(-1)}`;
+import { neither } from '../model/platform-text';
+
 /** Platforms missing for the same reason read as one sentence ("não configura Android nem iPhone"), never the same line once per platform. */
 export function MissingPlatforms({ items, iosNeedsMac, onHowTo }: { items: { name: string; reason?: string }[]; iosNeedsMac: boolean; onHowTo?: () => void }) {
   if (!items.length && !iosNeedsMac) return null;

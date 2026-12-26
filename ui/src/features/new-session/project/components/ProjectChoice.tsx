@@ -1,7 +1,7 @@
 import { AppWindow } from 'lucide-react';
-import { platformIcons } from '../../../../shared/icons/components/icons';
+import { platformIcons } from '../../../../shared/icons/constants/icons.constants';
 import { hostIsMac, platformLabels, platformsForHost } from '../../../../shared/platforms/model/platform-labels';
-import { Skeleton } from '../../../../shared/feedback/components/skeleton';
+import { Skeleton } from '../../../../shared/feedback/components/Skeleton';
 import { MissingPlatforms } from './MissingPlatforms';
 import { Segmented } from '../../choice/components/Segmented';
 import { GUIDE } from '../constants/project-choice.constants.ts';

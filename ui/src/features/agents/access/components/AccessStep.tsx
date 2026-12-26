@@ -2,8 +2,7 @@ import { AccessGroupView } from './AccessGroupView';
 import { NO_PHONE, UNREAD } from '../../overview/constants/agents.constants';
 import { Step } from '../../overview/components/Step';
 import type { Props } from '../types/access-step.types';
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+import { plural } from '../model/access-text';
 
 export function AccessStep({ groups, missing, accessUnread, granting, grantFailure, onGrant }: Props) {
   const accessDone = !accessUnread && missing === 0;

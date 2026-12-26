@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRunning } from '../../../../../../src/shared/domain/sessions/states/session-states.mjs';
-import { invoke, onRunner } from '../../../../shared/runner/model/runner';
+import { ask, invoke, onRunner } from '../../../../shared/runner/model/runner';
 import type { BrokenRepository, Repository } from '../types/repository.types';
 import type { RunningSession } from '../types/use-repositories.types';
 
@@ -11,7 +11,7 @@ export function useRepositories(onFailure: (error: unknown) => void) {
   const [running, setRunning] = useState<Set<string>>(new Set());
   const alive = useRef(true);
   const refresh = useCallback(async () => {
-    const all = await invoke('catalog.list', {}) as (Repository | (BrokenRepository & { manifest?: undefined }))[];
+    const all = await ask<(Repository | (BrokenRepository & { manifest?: undefined }))[]>('catalog.list');
     if (!alive.current) return;
     setRepositories(all.filter((item): item is Repository => !('problem' in item)));
     setBroken(all.filter((item): item is BrokenRepository => 'problem' in item));

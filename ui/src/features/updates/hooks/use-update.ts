@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { invoke, useRunner } from '../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../shared/runner/model/runner';
+import { useRunner } from '../../../shared/runner/hooks/use-runner';
 import { errorOf, explain, messageFor } from '../../../shared/runner/model/runner-error';
 import type { UpdateStatus, UpdateStep } from '../types/update.types';
 import { DAY } from '../constants/use-update.constants.ts';
@@ -13,7 +14,7 @@ export function useUpdate() {
   async function checkUpdate() {
     setVersionCheck({ text: 'verificando…' });
     try {
-      const found = await invoke('update.check', {}) as UpdateCheck;
+      const found = await ask<UpdateCheck>('update.check');
       setUpdate(current => current.phase !== 'idle' && current.phase !== 'available' ? current : {
         phase: found.available ? 'available' : 'idle', current: found.current, latest: found.latest, notes: found.notes });
       setVersionCheck({ text: found.available ? `nova versão ${found.latest}` : 'mais recente' });

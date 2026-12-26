@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { misplacedDeclarations } from '../../../support/scan/code-organization.mjs';
+import { interfacePieces } from '../../../support/scan/interface-pieces.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../../..');
 const CODE = /\.(mjs|cjs|ts|tsx)$/;
@@ -11,6 +12,8 @@ const COMPANION = /\.(constants|types)\.|\.d\.m?ts$/;
 const MAX_SUBJECTS = 6;
 /** Folders that may keep files beside subfolders: the addresses other programs, other versions of the Runner and the build tools use. */
 const ENTRY_FOLDERS = ['src', 'scripts', 'ui/src', 'copiloto/scripts'];
+/** A component or hook past this keeps more than one thing: values that change together are one state, and the rest is another hook. */
+const MAX_STATES = 4;
 /** In the interface, what a file is says the folder it lives in. */
 const KIND_FOLDERS = { components: /\.tsx$/, hooks: /^use-[^.]+\.ts$/, model: /\.ts$/, types: /\.types\.ts$/, constants: /\.constants\.ts$/, styles: /\.css$/ };
 const kindOf = name => Object.keys(KIND_FOLDERS).toSorted((a, b) => ['types', 'constants'].includes(b) - ['types', 'constants'].includes(a)).find(kind => KIND_FOLDERS[kind].test(name));
@@ -67,6 +70,22 @@ test('valor fixo mora em *.constants, e tipo da interface em *.types', async () 
     if (types.length) misplaced.push(`${file}: tipo ${types.join(', ')}`);
   }
   assert.deepEqual(misplaced, []);
+});
+
+test(`na interface, cada componente e cada hook tem o seu arquivo, com o nome dele, sem regra junto e com até ${MAX_STATES} estados`, async () => {
+  const mixed = [];
+  for (const file of organized.filter(file => /^ui\/src\/.*\/(components|hooks)\//.test(file))) {
+    const { functions, states } = interfacePieces(await readFile(path.join(root, file), 'utf8'), file);
+    const name = path.basename(file).split('.')[0], expected = name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+    if (functions.length !== 1 || functions[0] !== expected) mixed.push(`${file}: ${functions.join(', ')}`);
+    if (states > MAX_STATES) mixed.push(`${file}: ${states} estados`);
+  }
+  assert.deepEqual(mixed, []);
+});
+
+test('a conferência conta as peças e os estados de um arquivo da interface', () => {
+  const found = interfacePieces("const label = text => text;\nexport function Row() { const [a, b] = useState(0); const [c, d] = useState<string>(''); return a + c; }\nconst LIMIT = 3;", 'Row.tsx');
+  assert.deepEqual(found, { functions: ['label', 'Row'], states: 2 });
 });
 
 test('a conferência reconhece valor e tipo fora do lugar, e não confunde com código', () => {

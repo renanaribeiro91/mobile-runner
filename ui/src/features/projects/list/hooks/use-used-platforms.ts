@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { invoke, useRunner } from '../../../../shared/runner/model/runner';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../shared/runner/hooks/use-runner';
 
 // Platforms some registered project runs on, as the contract of the version in its folder declares them: the others do not count as pending in the menu.
 // Read again when a project changes and when the projects screen is left (where projects are added, removed and edited), never on plain navigation.

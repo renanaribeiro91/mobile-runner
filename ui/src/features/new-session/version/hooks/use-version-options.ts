@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSlow } from '../../../../shared/timing/hooks/use-slow';
-import { invoke, useRunner } from '../../../../shared/runner/model/runner';
-import type { Repository } from '../../choice/types/session-choice.types';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../shared/runner/hooks/use-runner';
 import { TYPING_MS, SHOW_WAIT_MS } from '../constants/use-version-options.constants.ts';
-import type { VersionManifest, VersionOptions, Options } from '../types/use-version-options.types';
-
-/** An answer without environments says nothing about this version: what registration saw stands. */
-function readOptions(key: string, registered: Repository, result: unknown): VersionOptions {
-  const found = result as (VersionManifest & Omit<VersionOptions, 'key' | 'manifest'>) | null;
-  if (!found?.stages) return { key, manifest: registered.manifest };
-  const { contract, noConfiguration, unreadable } = found;
-  return { key, manifest: found, ...(contract ? { contract } : {}), ...(noConfiguration ? { noConfiguration } : {}), ...(unreadable ? { unreadable } : {}) };
-}
+import type { VersionOptions, Options } from '../types/use-version-options.types';
+import { readOptions } from '../model/read-options';
 
 /** What one version of the project offers (core `session.options`), remembered while the screen is in use. */
 export function useVersionOptions({ active, registered, sourceMode, ref, validRef, typed, onChanged }: Options) {

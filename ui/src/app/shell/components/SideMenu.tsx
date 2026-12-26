@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { AppWindow, Monitor, Moon, Sun } from 'lucide-react';
+import { AppWindow } from 'lucide-react';
 import { version as appVersion } from '../../../../../package.json';
 import { pages, type PageId } from '../../navigation/constants/pages.constants';
 import { read as readTheme, save as saveTheme } from '../../theme/model/theme';
 import type { Theme } from '../../theme/types/theme.types';
-
-const themes = [['dark', 'Tema escuro', Moon], ['light', 'Tema claro', Sun], ['auto', 'Tema automático (segue o sistema)', Monitor]] as const;
+import { themes } from '../constants/themes.constants';
 
 /** The menu: the screens, the theme and the version. `pending` is how much is missing on this computer. */
 export function SideMenu({ page, pending, version, onOpen, onCheckVersion }: { page: PageId; pending: number; version: { text: string; detail?: string }; onOpen: (page: PageId) => void; onCheckVersion: () => void }) {

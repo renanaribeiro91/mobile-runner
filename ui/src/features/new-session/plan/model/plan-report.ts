@@ -1,6 +1,6 @@
-import { targetFor } from '../../../requirements/tools/components/install-tool';
+import { targetFor } from '../../../requirements/tools/model/install-target';
 import type { InstallTarget } from '../../../requirements/tools/types/install-tool.types';
-import { checkTitles, planCodes } from '../../../requirements/tools/components/prerequisites';
+import { checkTitles, planCodes } from '../../../requirements/tools/constants/plan-checks.constants';
 import type { PrerequisiteLink } from '../../../requirements/tools/types/prerequisites.types';
 import type { Preflight } from '../../choice/types/session-choice.types';
 import { codePattern } from '../constants/plan-report.constants.ts';

@@ -1,4 +1,4 @@
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../shared/runner/model/runner';
 import { since } from './commit-age';
 import type { CommitInfo } from '../types/git-refs.types';
 import type { GitRefs, ResolvedCommit } from '../types/git-refs.types';
@@ -9,7 +9,7 @@ export const readRefs = (repositoryId: string): Promise<GitRefs | null> => invok
   return Array.isArray(found?.branches) && Array.isArray(found?.tags) ? found as GitRefs : null;
 }, () => null);
 
-export const findCommit = async (repositoryId: string, sha: string) => (await invoke('git.branches', { repositoryId, find: sha }) as { commit: CommitInfo | null }).commit;
+export const findCommit = async (repositoryId: string, sha: string) => (await ask<{ commit: CommitInfo | null }>('git.branches', { repositoryId, find: sha })).commit;
 
 /** The commit a Branch session would run, resolved as the plan does: local references may predate the remote. */
 export const resolveCommit = (repositoryId: string, ref: string): Promise<ResolvedCommit | null> => invoke('git.branches', { repositoryId, resolve: ref }).then(result => {

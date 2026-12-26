@@ -1,5 +1,5 @@
 import type { AppWindow } from 'lucide-react';
-import { Hint } from '../../../../shared/text/components/hint';
+import { Hint } from '../../../../shared/text/components/Hint';
 
 export function Segmented({ name, label, hint, note, options, value, onChange }: {
   name: string; label: string; hint?: string; note?: string; options: { value: string; label: string; icon?: typeof AppWindow; disabled?: boolean; reason?: string }[]; value: string; onChange(value: string): void;

@@ -4,3 +4,5 @@ export type ScreenTarget = { sessionId: string } | { deviceId: string };
 export type ScreenStatus = 'connecting' | 'live' | 'lost' | 'ended' | 'unsupported';
 export type ScreenEvent = { sessionId?: string; deviceId?: string; kind: 'meta' | 'h264' | 'image' | 'wait' | 'lost' | 'end'; width?: number; height?: number; interactive?: boolean; data?: Uint8Array; reason?: string; detail?: string; text?: string };
 export type Size = { width: number; height: number };
+/** What the device says about its picture, beside the picture's own state. */
+export type StreamState = { problem: string; waiting: string; interactive: boolean; dimensions: Size | null };

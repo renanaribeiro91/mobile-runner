@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { invoke } from '../../../../../shared/runner/model/runner';
+import { ask } from '../../../../../shared/runner/model/runner';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import type { SessionList } from '../../page/hooks/use-session-list';
 
@@ -11,7 +11,7 @@ export function useSessionRerun({ pick, refresh }: Pick<SessionList, 'pick' | 'r
     if (rerunningId) return;
     setRerunningId(sessionId); setRerunNote({ id: sessionId, text: 'Verificando as mesmas escolhas…' });
     try {
-      const result = await invoke('session.rerun', { sessionId }) as { started: { id: string; existing?: boolean } | null; blockers?: string[] };
+      const result = await ask<{ started: { id: string; existing?: boolean } | null; blockers?: string[] }>('session.rerun', { sessionId });
       // An identical session was already running: the answer is that one, and the screen says it opened it.
       if (result.started?.existing) { pick(result.started.id); setRerunNote({ id: result.started.id, existing: true, text: 'Já havia uma sessão igual em andamento: abri ela em vez de começar outra.' }); await refresh(); }
       else if (result.started) { setRerunNote(null); await refresh(); }

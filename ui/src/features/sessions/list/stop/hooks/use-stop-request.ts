@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { isSharing } from '../../../links/share/components/ShareSession';
+import { isSharing } from '../../../links/share/model/share-store';
 import type { linkReader } from '../../../links/projects/model/session-links';
 import type { Session } from '../../../shared/state/types/session.types';
 import type { StopRequest } from '../../../stop/dialog/types/stop-dialog.types';
-import { platformName } from '../../../workspace/facts/components/SessionFacts';
+import { platformName } from '../../../workspace/facts/model/fact-text';
 import type { SessionActions } from '../../actions/hooks/use-session-actions';
 
 /**

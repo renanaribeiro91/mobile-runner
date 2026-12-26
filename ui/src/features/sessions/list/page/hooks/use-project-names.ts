@@ -1,9 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { invoke } from '../../../../../shared/runner/model/runner';
 import type { StageMap } from '../../../../../shared/stages/types/stages.types';
-import type { Entry } from '../types/use-project-names.types';
-
-const isEntry = (item: unknown): item is Entry => Boolean(item) && typeof (item as Entry).id === 'string';
+import { isEntry } from '../model/catalog-name';
 
 /** What each registered project is called and its environments, to name what the sessions point to. */
 export function useProjectNames() {

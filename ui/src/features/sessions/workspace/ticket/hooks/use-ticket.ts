@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { invoke } from '../../../../../shared/runner/model/runner';
+import { ask } from '../../../../../shared/runner/model/runner';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import type { Ticket } from '../types/use-ticket.types';
 
@@ -12,7 +12,7 @@ export function useTicket(sessionId: string) {
     if (busy) return;
     setBusy(true); setFailure(''); setTicket(null);
     try {
-      const { dir, ticket: text, attach, internal } = await invoke('session.evidence', { sessionId }) as { dir: string; ticket: string; attach: string[]; internal: string[] };
+      const { dir, ticket: text, attach, internal } = await ask<{ dir: string; ticket: string; attach: string[]; internal: string[] }>('session.evidence', { sessionId });
       const copied = await navigator.clipboard.writeText(text).then(() => true, () => false);
       setTicket({ folder: dir, file: `${dir}/ticket.md`, attach, internal, copied });
     } catch (error) { setFailure(explain(error)); }

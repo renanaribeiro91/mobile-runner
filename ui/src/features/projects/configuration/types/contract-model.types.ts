@@ -15,3 +15,5 @@ export type ContractView = {
   contract: Contract | null; text?: string; invalid?: { message: string }; scripts: string[]; draft?: { contract: Contract; notes: string[] };
   availability?: Record<string, Record<string, Record<string, { available: boolean }>>>;
 };
+/** What is said about the file, while the branch it was said about is shown. */
+export type ContractNote = { branch: string; text: string; failed: boolean };

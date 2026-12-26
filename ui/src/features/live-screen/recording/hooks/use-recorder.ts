@@ -4,8 +4,7 @@ import { explain, failure as failed } from '../../../../shared/runner/model/runn
 import type { Saved } from '../../../../shared/saved-file/types/saved-file.types';
 import { stepsWanted } from '../../../sessions/device/capture/model/record-steps';
 import { recordStream } from '../model/record-stream';
-
-const recorderType = () => ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported(type)) ?? '';
+import { recorderType } from '../model/recorder-type';
 
 /** Records any live picture (canvas or captured window) and saves it through the core into dataDir/recordings. */
 export function useRecorder({ sessionId, name, source, setNotice, setSaved }: { sessionId?: string; name: string; source: () => MediaStream | null; setNotice: (text: string) => void; setSaved: (saved: Saved) => void }) {

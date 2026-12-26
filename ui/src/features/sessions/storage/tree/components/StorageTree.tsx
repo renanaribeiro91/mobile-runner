@@ -1,12 +1,9 @@
-import { ChevronRight, Cookie, Database, HardDrive, Table2, Timer } from 'lucide-react';
+import { ChevronRight, Table2 } from 'lucide-react';
 import { inspectorLimits } from '../../../../../../../src/contexts/observation/domain/inspector/inspector-text.mjs';
-import { iconSize } from '../../../../../shared/icons/components/icons';
-import type { Kind } from '../../table/types/storage.types';
-import { keyOf } from '../hooks/use-storage-tree';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
+import { keyOf } from '../model/tree-key';
 import type { Props } from '../types/storage-tree.types';
-
-const flat: [Kind, string, typeof HardDrive][] = [['local', 'localStorage', HardDrive], ['session', 'sessionStorage', Timer], ['cookies', 'Cookies', Cookie]];
-const groups: [Kind, string, typeof HardDrive][] = [['indexeddb', 'IndexedDB', Database], ['sqlite', 'SQLite', Database]];
+import { flat, groups } from '../constants/storage-tree.constants';
 
 export function StorageTree({ platform, databases, open, selection, onToggle, onChoose }: Props) {
   const limits = inspectorLimits(platform);

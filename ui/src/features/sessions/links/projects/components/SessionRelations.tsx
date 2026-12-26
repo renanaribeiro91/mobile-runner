@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { RotateCcw, ScrollText } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { LinkedProjects } from './LinkedProjects';
 import { SessionNotice } from '../../../workspace/notices/components/SessionNotice';
 import type { Session } from '../../../shared/state/types/session.types';

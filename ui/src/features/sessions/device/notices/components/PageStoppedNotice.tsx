@@ -2,7 +2,7 @@ import { invoke } from '../../../../../shared/runner/model/runner';
 import { useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import { SessionNotice } from '../../../workspace/notices/components/SessionNotice';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { messageFor, explain } from '../../../../../shared/runner/model/runner-error';
 import type { Op } from '../types/page-stopped-notice.types';
 

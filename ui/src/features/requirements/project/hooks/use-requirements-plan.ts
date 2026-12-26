@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask } from '../../../../shared/runner/model/runner';
 import { explain } from '../../../../shared/runner/model/runner-error';
 import type { PlanItem } from '../types/project-requirements.types';
 import type { Query } from '../types/use-requirements-plan.types';
@@ -12,7 +12,7 @@ export function useRequirementsPlan({ repositoryId, stage, platform, variant, se
     const request = ++latest.current;
     setFailure('');
     try {
-      const plan = await invoke('session.plan', { repositoryId, stage, platform, variant, ...selection, ...(fresh ? { fresh: true } : {}) }) as { items?: PlanItem[] };
+      const plan = await ask<{ items?: PlanItem[] }>('session.plan', { repositoryId, stage, platform, variant, ...selection, ...(fresh ? { fresh: true } : {}) });
       if (request === latest.current) setItems(plan.items ?? []);
     } catch (error) { if (request === latest.current) setFailure(explain(error)); }
   }

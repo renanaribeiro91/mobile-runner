@@ -1,6 +1,6 @@
 import { DeviceField } from '../../devices/components/DeviceField';
 import type { useTargetDevices } from '../../devices/hooks/use-target-devices';
-import { InstallFile } from '../../install/components/install-file';
+import { InstallFile } from '../../install/components/InstallFile';
 import type { useInstallFile } from '../../install/hooks/use-install-file';
 import type { useLinkedProjects } from '../../linked/hooks/use-linked-projects';
 import type { useProjectOptions } from '../../project/hooks/use-project-options';

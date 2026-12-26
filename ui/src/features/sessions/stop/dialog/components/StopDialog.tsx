@@ -1,20 +1,18 @@
-import { useEffect, useState } from 'react';
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
+import { useState } from 'react';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
 import { namesText, stopEffect } from '../../../shared/state/model/session-text';
-import { StopAlso, stopLabel } from './StopAlso';
-import type { Props } from '../types/stop-dialog.types';
-
-const NONE: ReadonlySet<string> = new Set();
-const withItem = (current: ReadonlySet<string>, id: string, on: boolean) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; };
+import { StopAlso } from './StopAlso';
+import { stopLabel } from '../model/stop-label';
+import type { Props, StopAsked } from '../types/stop-dialog.types';
+import { NONE, withItem } from '../model/stop-selection';
 
 /** One confirmation for both directions: the apps that use the session and the projects it uses, each stopped only when chosen. */
 export function StopDialog({ request, session, links, users, onCancel, onConfirm }: Props) {
-  const [providers, setProviders] = useState(NONE);
-  const [hosts, setHosts] = useState(NONE);
   const alive = links.filter(link => link.alive);
-  // The linked projects only this session started come checked.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a escolha recomeça a cada pedido de parar, não a cada releitura da lista.
-  useEffect(() => { setHosts(NONE); setProviders(new Set(alive.filter(link => link.startedHere && !link.others.length).map(link => link.sessionId))); }, [request]);
+  const [choice, setChoice] = useState<StopAsked>({ request: null, providers: NONE, hosts: NONE });
+  // The choice starts over at each request to stop, not at each new reading of the list: the linked projects only this session started come checked.
+  if (choice.request !== request) setChoice({ request, hosts: NONE, providers: new Set(alive.filter(link => link.startedHere && !link.others.length).map(link => link.sessionId)) });
+  const { providers, hosts } = choice;
   const chosen = alive.filter(link => providers.has(link.sessionId));
   const label = request?.label ?? '';
   const many = users.length > 1;
@@ -23,10 +21,10 @@ export function StopDialog({ request, session, links, users, onCancel, onConfirm
     <p>{label}: {stopEffect(session)}</p>
     {users.length > 0 && <>
       <p>Usado por {users.length} {many ? 'apps' : 'app'}. {many ? 'Eles seguem rodando' : 'Ele segue rodando'} com o endereço publicado.</p>
-      <StopAlso legend="Parar também" testId="stop-hosts" items={users} checked={hosts} onToggle={(id, on) => setHosts(current => withItem(current, id, on))} /></>}
+      <StopAlso legend="Parar também" testId="stop-hosts" items={users} checked={hosts} onToggle={(id, on) => setChoice(current => ({ ...current, hosts: withItem(current.hosts, id, on) }))} /></>}
     {request?.recording && <p className="hint">A gravação em andamento termina e é salva.</p>}
     {request?.shared && <p className="hint">O compartilhamento na rede local é encerrado.</p>}
-    <StopAlso legend="Parar também" testId="stop-providers" checked={providers} onToggle={(id, on) => setProviders(current => withItem(current, id, on))}
+    <StopAlso legend="Parar também" testId="stop-providers" checked={providers} onToggle={(id, on) => setChoice(current => ({ ...current, providers: withItem(current.providers, id, on) }))}
       items={alive.map(link => ({ id: link.sessionId, text: link.label, ...(link.others.length ? { note: `Também usado por ${link.others.join(', ')}` } : {}) }))} />
     {chosen.filter(link => link.others.length).map(link => <p key={link.sessionId} className="hint">{namesText(link.others)} {link.others.length > 1 ? 'passam' : 'passa'} a usar o endereço publicado de {link.label}.</p>)}
   </ConfirmDialog>;

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { EnvironmentPanel } from '../../../environment/panel/components/EnvironmentPanel';
 import { Inspector } from '../../../inspector/frame/components/Inspector';
 import { PerformancePanel } from '../../../inspector/performance/components/PerformancePanel';
@@ -10,7 +10,7 @@ import type { Props } from '../types/observe-tabs.types';
 /** What to watch in the open session. The logs keep one place whether it runs or has ended: they never reload, and the filters and the search stay, when it stops. */
 export function ObserveTabs({ session, running, active, observe, onObserve, children }: Props) {
   const [inspectorOpened, setInspectorOpened] = useState('');
-  useEffect(() => { if (observe === 'inspector') setInspectorOpened(session.id); }, [observe, session.id]);
+  if (observe === 'inspector' && inspectorOpened !== session.id) setInspectorOpened(session.id);
   return <Tabs.Root className="session-observe" data-single={!running || undefined} value={observe} onValueChange={value => onObserve(value as Observe)}>
     {running && <Tabs.List className="tabs session-tabs" aria-label="O que observar na sessão">{observeTabs.map(([id, text, Icon]) =>
       <Tabs.Trigger key={id} value={id}><Icon size={iconSize.md} aria-hidden="true" />{text}</Tabs.Trigger>)}</Tabs.List>}

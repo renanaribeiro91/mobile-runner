@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { invoke } from '../../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../../shared/runner/model/runner';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import { removeInstalls } from '../../../../installs/model/installs';
 import type { SessionList } from '../../page/hooks/use-session-list';
@@ -18,7 +18,7 @@ export function useSessionRemoval({ isInstall, refresh, clearNotes }: Pick<Sessi
     const installIdsChosen = ids.filter(id => isInstall(id)), sessionIds = ids.filter(id => !isInstall(id));
     try {
       if (installIdsChosen.length) await removeInstalls(installIdsChosen);
-      const result = sessionIds.length ? await invoke('session.remove', { sessionIds }) as { kept: Kept[] } : { kept: [] };
+      const result = sessionIds.length ? await ask<{ kept: Kept[] }>('session.remove', { sessionIds }) : { kept: [] };
       setKept(result.kept);
       await refresh();
       return true;

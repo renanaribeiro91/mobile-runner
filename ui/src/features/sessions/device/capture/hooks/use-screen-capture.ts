@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { explain, failure } from '../../../../../shared/runner/model/runner-error';
 import { useRecorder } from '../../../../live-screen/recording/hooks/use-recorder';
-import { saveFile, useSaved } from '../../../../../shared/saved-file/components/saved-file';
+import { saveFile } from '../../../../../shared/saved-file/model/save-file';
+import { useSaved } from '../../../../../shared/saved-file/hooks/use-saved';
 import { waitFor } from '../../../../../shared/timing/model/wait-for';
-import { useWindowTask } from '../../../../../shared/window/model/window-tasks';
+import { useWindowTask } from '../../../../../shared/window/hooks/use-window-task';
 import { LIVE_WAIT_MS } from '../constants/use-screen-capture.constants.ts';
 import type { Options } from '../types/use-screen-capture.types';
 

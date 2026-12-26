@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { messageFor } from '../../../../shared/runner/model/runner-error';
-import { CheckRow } from '../../../../shared/text/components/check-row';
-import { InstallTool } from '../../../requirements/tools/components/install-tool';
-import { LongText } from '../../../../shared/text/components/long-text';
-import { PlanAction, planActionsOf } from '../../../requirements/plan/components/plan-action';
-import { useCatalog } from '../../../requirements/tools/components/prerequisites';
+import { CheckRow } from '../../../../shared/text/components/CheckRow';
+import { InstallTool } from '../../../requirements/tools/components/InstallTool';
+import { LongText } from '../../../../shared/text/components/LongText';
+import { PlanAction } from '../../../requirements/plan/components/PlanAction';
+import { planActionsOf } from '../../../requirements/plan/model/plan-actions';
+import { useCatalog } from '../../../requirements/tools/hooks/use-catalog';
 import { checkOf, installTarget, opensSettings } from '../model/plan-report';
 import type { Check } from '../types/plan-report.types';
 import type { Props } from '../types/plan-results.types';

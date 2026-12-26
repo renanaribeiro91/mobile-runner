@@ -1,11 +1,9 @@
 import { FolderOpen, X } from 'lucide-react';
-import { revealFile } from '../../../../../shared/saved-file/components/saved-file';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { revealFile } from '../../../../../shared/saved-file/model/save-file';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { SessionNotice } from '../../notices/components/SessionNotice';
 import type { useTicket } from '../hooks/use-ticket';
-
-const kindOf = (name: string) => name.includes('/') ? name.slice(0, name.indexOf('/') + 1) : name;
-const listOf = (names: string[]) => new Intl.ListFormat('pt-BR').format([...new Set(names.map(kindOf))]);
+import { listOf } from '../model/ticket-text';
 
 /** The folder for the ticket is ready: what to attach, what stays in the team, and where it is. */
 export function TicketNotice({ ticket, busy, failure, close }: Pick<ReturnType<typeof useTicket>, 'ticket' | 'busy' | 'failure' | 'close'>) {

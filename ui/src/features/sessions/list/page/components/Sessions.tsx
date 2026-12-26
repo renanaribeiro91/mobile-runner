@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
-import { Skeleton } from '../../../../../shared/feedback/components/skeleton';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
+import { Skeleton } from '../../../../../shared/feedback/components/Skeleton';
 import { InstallWorkspace } from '../../../workspace/install/components/InstallWorkspace';
 import { NoSessions } from './NoSessions';
 import { SessionHistory } from '../../history/components/SessionHistory';
 import { SessionListNotes } from './SessionListNotes';
-import { SessionHead, SessionRow } from '../../history/components/SessionRow';
+import { SessionHead } from '../../history/components/SessionHead';
+import { SessionRow } from '../../history/components/SessionRow';
 import { SessionWorkspace } from '../../../workspace/page/components/SessionWorkspace';
 import type { Session } from '../../../shared/state/types/session.types';
 import { linkReader } from '../../../links/projects/model/session-links';
@@ -14,14 +15,12 @@ import { choiceOf, rowsOf, stageOf } from '../../history/model/session-rows';
 import { StopDialog } from '../../../stop/dialog/components/StopDialog';
 import { SwitchLinkDialog } from '../../../stop/switch/components/SwitchLinkDialog';
 import type { LinkSwitch } from '../../../stop/switch/types/switch-link-dialog.types';
-import { PollHealthSlot } from '../../../shared/polling/hooks/use-poll-health';
+import { PollHealthContext } from '../../../shared/polling/model/poll-health-context';
 import { pollStalledText } from '../../../shared/polling/constants/use-poll-health.constants.ts';
 import { useSessionActions } from '../../actions/hooks/use-session-actions';
 import { useSessionList } from '../hooks/use-session-list';
 import { useStopRequest } from '../../stop/hooks/use-stop-request';
 import '../styles/sessions.css';
-
-export { prefetchSessions } from '../hooks/use-session-list';
 
 export function Sessions({ onNewSession, onConfigureRepositories, active = false, open }: { onNewSession?: () => void; onConfigureRepositories?: () => void; active?: boolean; open?: { id: string; request: number } } = {}) {
   const list = useSessionList({ active, open });
@@ -60,7 +59,7 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
       onAskStop={extra => stopRequest.ask(session, extra)} onRetryStop={() => { void actions.stop(id); }} onRerun={() => { void actions.rerun(id); }} onReveal={() => { void actions.revealArtifact(id); }} showErrors={() => showErrors(session)} />;
   }
 
-  return <PollHealthSlot value={reportPoll}><section aria-labelledby="sessions-title" className="sessions">
+  return <PollHealthContext value={reportPoll}><section aria-labelledby="sessions-title" className="sessions">
     <span id="sessions-title" className="sr-only">Sessões</span>
     {stalled && <div className="section-head"><div /><button type="button" onClick={list.retry}><RefreshCw size={iconSize.md} aria-hidden="true" />Tentar de novo</button></div>}
     {loading && <Skeleton label="Carregando sessões…" />}
@@ -74,5 +73,5 @@ export function Sessions({ onNewSession, onConfigureRepositories, active = false
     <SwitchLinkDialog change={linkSwitch} onCancel={() => setLinkSwitch(null)} onConfirm={({ sessionId, repositoryId, source }) => { setLinkSwitch(null); void actions.relink(sessionId, repositoryId, source); }} />
     <StopDialog request={stopRequest.request} session={stopRequest.session} links={stopRequest.session ? linksOf(stopRequest.session) : []} users={stopRequest.users} onCancel={stopRequest.clear}
       onConfirm={choice => { stopRequest.clear(); if (stopRequest.session) void actions.stopChosen(stopRequest.session.id, choice); }} />
-  </section></PollHealthSlot>;
+  </section></PollHealthContext>;
 }

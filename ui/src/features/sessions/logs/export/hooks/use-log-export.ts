@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { sessionReport } from '../../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
 import { invoke } from '../../../../../shared/runner/model/runner';
 import { explain } from '../../../../../shared/runner/model/runner-error';
-import { saveFile, useSaved } from '../../../../../shared/saved-file/components/saved-file';
+import { saveFile } from '../../../../../shared/saved-file/model/save-file';
+import { useSaved } from '../../../../../shared/saved-file/hooks/use-saved';
 import { isTiming, passesFilter } from '../../reading/model/log-model';
 import { readWholeSession } from '../../reading/model/log-reading';
 import { READ_LIMIT } from '../../reading/constants/log-reading.constants.ts';
-import type { Detail } from '../../request/types/request-detail.types';
+import type { Detail } from '../../request/detail/types/request-detail.types';
 import { DETAILS_AT_ONCE, NOTICE_MS } from '../constants/use-log-export.constants.ts';
 import type { Options } from '../types/use-log-export.types';
 

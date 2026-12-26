@@ -1,18 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoke, onRunner } from '../../../../../shared/runner/model/runner';
-import { reloadInstalls, useInstalls } from '../../../../installs/model/installs';
+import { useInstalls } from '../../../../installs/hooks/use-installs';
+import { reloadInstalls } from '../../../../installs/model/installs';
 import { forgetEnvironment } from '../../../environment/panel/model/environment-memory';
 import type { Session } from '../../../shared/state/types/session.types';
+import { takePrefetched } from '../model/session-prefetch';
 import { readSessions, unchanged } from '../model/session-reading';
-import { forgetShare } from '../../../links/share/components/ShareSession';
+import { forgetShare } from '../../../links/share/model/share-store';
 import { useWindowVisible } from '../../../../../shared/window/hooks/use-window-visible';
 import { nextSelection } from '../../history/model/session-selection';
 import { usePollHealth } from '../../../shared/polling/hooks/use-poll-health';
 import { useProjectNames } from './use-project-names';
-
-let prefetched: Promise<unknown> | null = null;
-/** Reads the session list once the app is idle, so opening Sessões does not wait on the core. */
-export function prefetchSessions() { prefetched ??= invoke('session.list', {}).catch(() => null); }
 
 /** The sessions and installs of the Runner, kept current, and which one is open. */
 export function useSessionList({ active, open }: { active: boolean; open?: { id: string; request: number } }) {
@@ -63,7 +61,7 @@ export function useSessionList({ active, open }: { active: boolean; open?: { id:
   useEffect(() => {
     if (!active || !visible) return;
     // The list read at startup shows at once; the live read right after keeps it true.
-    const warm = prefetched; prefetched = null;
+    const warm = takePrefetched();
     void (warm ? warm.then(found => found ? refresh(Promise.resolve(found)) : undefined).then(() => refresh()) : refresh());
     void refreshCatalog();
     // The events below keep the list current; this slow clock only covers one that never arrived, and rests while the window is hidden.

@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 
 /** The same bar above every list the person can clear: select all, and Excluir with the count once something is chosen. */
 export function SelectionBar({ total, chosen, removing, onToggleAll, onRemove }: { total: number; chosen: number; removing: boolean; onToggleAll: () => void; onRemove: () => void }) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke, useRunner } from '../../../../../shared/runner/model/runner';
-import { problemOf } from '../../../workspace/tabs/components/TabNotice';
+import { invoke } from '../../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../../shared/runner/hooks/use-runner';
+import { problemOf } from '../../../workspace/tabs/model/tab-problem';
 import type { TabProblem } from '../../../workspace/tabs/types/tab-notice.types';
 
 /** The address of the session's inspector while it is open: asked on opening and again when the app's page comes back; paused while it is not in front. */

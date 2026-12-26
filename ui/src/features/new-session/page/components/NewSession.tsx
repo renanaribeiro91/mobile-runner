@@ -1,9 +1,9 @@
 import { FolderGit2 } from 'lucide-react';
-import { LongText } from '../../../../shared/text/components/long-text';
+import { LongText } from '../../../../shared/text/components/LongText';
 import { AddProject } from '../../../projects/add/components/AddProject';
-import { Skeleton } from '../../../../shared/feedback/components/skeleton';
+import { Skeleton } from '../../../../shared/feedback/components/Skeleton';
 import { useInstallFile } from '../../install/hooks/use-install-file';
-import { InstallResult } from '../../install/components/install-result';
+import { InstallResult } from '../../install/components/InstallResult';
 import { ObjectiveCards } from '../../objective/components/ObjectiveCards';
 import { PlanResults } from '../../plan/components/PlanResults';
 import { ProjectChoice } from '../../project/components/ProjectChoice';

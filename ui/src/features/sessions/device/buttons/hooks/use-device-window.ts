@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { invoke, useRunner } from '../../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../../shared/runner/hooks/use-runner';
 import { errorOf, explain, messageFor } from '../../../../../shared/runner/model/runner-error';
 import { FOCUS_READ_MS } from '../constants/use-device-window.constants.ts';
 import type { DeviceWindow, Options } from '../types/use-device-window.types';
@@ -38,7 +39,7 @@ export function useDeviceWindow({ sessionId, canOpenOutside, live, setNotice, on
     busy.current = true; setAsking(null); setWorking(true);
     if (restart) setNotice(kind === 'open' ? 'Reiniciando o emulador com janela…' : 'Reiniciando o emulador sem janela…');
     try {
-      const done = await invoke(kind === 'open' ? 'device.openOutside' : 'device.closeOutside', { sessionId, ...(restart ? { restart: true } : {}) }) as { alreadyOpen?: boolean; alreadyClosed?: boolean; restarted?: boolean };
+      const done = await ask<{ alreadyOpen?: boolean; alreadyClosed?: boolean; restarted?: boolean }>(kind === 'open' ? 'device.openOutside' : 'device.closeOutside', { sessionId, ...(restart ? { restart: true } : {}) });
       if (done.restarted) { setNotice(''); onRestarted(); }
       else if (done.alreadyOpen) setNotice('O emulador já tem uma janela própria.');
       else if (done.alreadyClosed) setNotice('O emulador já está dentro do Runner.');
@@ -53,7 +54,7 @@ export function useDeviceWindow({ sessionId, canOpenOutside, live, setNotice, on
     busy.current = true; setAsking(null); setWorking(true);
     setNotice('Começando do zero…');
     try {
-      const done = await invoke('device.startOver', { sessionId }) as { kept?: string };
+      const done = await ask<{ kept?: string }>('device.startOver', { sessionId });
       setNotice(done.kept ? 'O app foi instalado por cima e abriu: você não permitiu apagar o que já estava no aparelho, e os dados dele ficaram.' : 'O app foi instalado de novo e abriu.');
     }
     catch (error) { setNotice(explain(error)); }

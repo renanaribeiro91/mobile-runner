@@ -1,5 +1,5 @@
 import { hostIsMac } from '../../../../shared/platforms/model/platform-labels';
-import type { Group, Page } from '../../center/types/help.types';
+import type { Group, Page } from '../types/guides.types';
 
 const allGroups: Group[] = [
   { title: 'Começar', guides: [

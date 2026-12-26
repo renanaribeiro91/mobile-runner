@@ -1,26 +1,13 @@
 import { invoke, onRunner } from '../../../../shared/runner/model/runner';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWindowVisible } from '../../../../shared/window/hooks/use-window-visible';
 import { errorOf, messageFor } from '../../../../shared/runner/model/runner-error';
 import type { MirrorIn } from '../types/screen-worker.types';
-import { MAX_PIXELS, STALE_MS } from '../constants/use-live-screen.constants.ts';
-import type { ScreenTarget, ScreenEvent, Size } from '../types/use-live-screen.types';
+import { STALE_MS } from '../constants/use-live-screen.constants.ts';
+import type { ScreenTarget, ScreenEvent, Size, StreamState } from '../types/use-live-screen.types';
 import { useScreenPainter } from './use-screen-painter';
-
-const validSize = (event: ScreenEvent): event is ScreenEvent & Size => [event.width, event.height].every(value => typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= MAX_PIXELS);
-const endReason = (event: ScreenEvent) => event.reason ? `${messageFor(event.reason)}${event.detail ? ` Motivo: ${event.detail}.` : ''}` : 'A transmissão da tela terminou. Selecione Reconectar para continuar.';
-
-/** True once the element has any part of it in view. */
-function useInView(node: RefObject<HTMLElement | null>) {
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    if (!node.current) return;
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
-    observer.observe(node.current);
-    return () => observer.disconnect();
-  }, [node]);
-  return inView;
-}
+import { validSize, endReason } from '../model/screen-event';
+import { useInView } from './use-in-view';
 
 /** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */
 export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: boolean } = {}) {
@@ -28,10 +15,8 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
   const id = 'sessionId' in target ? target.sessionId : target.deviceId;
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<(Size & { interactive: boolean }) | null>(null);
-  const [problem, setProblem] = useState('');
-  const [waiting, setWaiting] = useState('');
-  const [interactive, setInteractive] = useState(false);
-  const [dimensions, setDimensions] = useState<Size | null>(null);
+  const [stream, setStream] = useState<StreamState>({ problem: '', waiting: '', interactive: false, dimensions: null });
+  const note = (found: Partial<StreamState>) => setStream(current => ({ ...current, ...found }));
   const [attempt, setAttempt] = useState(0);
   const shown = useWindowVisible();
   const visible = useInView(holder);
@@ -40,7 +25,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
   const { canvas, worker, picture, stale, status, setStatus, painted, shot } = useScreenPainter(id);
 
   // `attempt` re-opens the stream when the user clicks Reconectar.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refs e setters de useScreenPainter são os mesmos em todo render.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs e setters são os mesmos em todo render.
   useEffect(() => {
     if (!streaming) return;
     const painter = worker.current; if (!painter) return;
@@ -50,26 +35,26 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       const event = payload as unknown as ScreenEvent;
       if (event?.[field] !== id) return;
       if (event.kind === 'meta' && validSize(event)) {
-        meta.current = { width: event.width, height: event.height, interactive: event.interactive === true };
-        setDimensions({ width: event.width, height: event.height });
-        setInteractive(event.interactive === true);
+        const dimensions = { width: event.width, height: event.height }, interactive = event.interactive === true;
+        meta.current = { ...dimensions, interactive };
+        note({ dimensions, interactive });
       } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
         const data = event.data;
         painter.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
       } else if (event.kind === 'wait' && event.text) {
-        setWaiting(event.text); setStatus(current => current === 'lost' ? 'connecting' : current);
+        note({ waiting: event.text }); setStatus(current => current === 'lost' ? 'connecting' : current);
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);
-        setStatus('lost'); setWaiting(event.text ?? '');
+        setStatus('lost'); note({ waiting: event.text ?? '' });
       } else if (event.kind === 'end') {
-        setStatus('ended'); setProblem(endReason(event));
+        setStatus('ended'); note({ problem: endReason(event) });
       }
     });
-    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); setProblem(''); setWaiting('');
+    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); note({ problem: '', waiting: '' });
     stale.current = setTimeout(() => setStatus(current => current === 'live' ? 'lost' : current), STALE_MS);
     invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
-      setStatus('ended'); setProblem(reason ?? messageFor(code));
+      setStatus('ended'); note({ problem: reason ?? messageFor(code) });
     });
     return () => {
       clearTimeout(stale.current); unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
@@ -77,5 +62,5 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
     };
   }, [field, id, streaming, attempt]);
 
-  return { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, interactive, dimensions, painted, setAttempt, shot };
+  return { canvas, holder, meta, status, setStatus, ...stream, setProblem: (problem: string) => note({ problem }), painted, setAttempt, shot };
 }

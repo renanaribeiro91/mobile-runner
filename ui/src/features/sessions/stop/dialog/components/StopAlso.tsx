@@ -1,8 +1,5 @@
 import type { StopAlsoItem } from '../types/stop-also.types';
 
-/** The confirm button says what it will stop: the session alone, or how many together. */
-export const stopLabel = (label: string, count: number) => count > 1 ? `Parar ${count} sessões` : `Parar ${label}`;
-
 export function StopAlso({ legend, items, checked, onToggle, testId }: { legend: string; items: StopAlsoItem[]; checked: ReadonlySet<string>; onToggle: (id: string, on: boolean) => void; testId: string }) {
   if (!items.length) return null;
   return <fieldset className="stop-also" data-testid={testId}><legend>{legend}</legend>

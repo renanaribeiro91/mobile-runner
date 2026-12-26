@@ -7,3 +7,11 @@ export function syntaxPosition(text: string, error: unknown) {
   const before = text.slice(0, position).split('\n');
   return { line: before.length, column: before[before.length - 1].length + 1 };
 }
+/** The contract written in the text, or where the text stops being JSON. */
+export function parseContract(text: string): { contract: unknown; problem?: string } {
+  try { return { contract: JSON.parse(text) }; }
+  catch (error) {
+    const { line, column } = syntaxPosition(text, error);
+    return { contract: undefined, problem: `Linha ${line}, coluna ${column}: o arquivo não é um JSON válido.` };
+  }
+}

@@ -1,16 +1,14 @@
-import { InstallTool, targetFor } from '../../../requirements/tools/components/install-tool';
+import { InstallTool } from '../../../requirements/tools/components/InstallTool';
+import { targetFor } from '../../../requirements/tools/model/install-target';
 import type { Installer } from '../../../requirements/tools/types/install-tool.types';
-import { MissingPhone } from '../../../phone-setup/components/PhoneSetup';
+import { MissingPhone } from '../../../phone-setup/components/MissingPhone';
 import { deviceUsable } from '../../install/model/device-label';
 import { DeviceOptions } from './DeviceOptions';
 import { DeviceTools } from './DeviceTools';
 import { Segmented } from '../../choice/components/Segmented';
-import type { Objective } from '../../choice/types/session-choice.types';
 import type { SessionChoice } from '../../choice/hooks/use-session-choice';
 import type { TargetDevices } from '../hooks/use-target-devices';
-
-const nothingListed = (objective: Objective, platform: 'android' | 'ios') => objective === 'branch' ? 'Nenhum aparelho conectado. O Runner só vai gerar o app.'
-  : `Nenhum aparelho disponível. ${platform === 'ios' ? 'Abra um Simulador ou conecte um iPhone' : 'Ligue um emulador ou conecte um aparelho'}${objective === 'dev' ? ' para usar o Live Reload' : ''}.`;
+import { nothingListed } from '../model/device-text';
 
 /** The device the app goes to: the list, what to do when it is empty or could not be read, and the Android profile when there is a choice. */
 export function DeviceField({ platform, target, choice: { selection, objective, changeField }, installer }: { platform: 'android' | 'ios'; target: TargetDevices; choice: SessionChoice; installer?: Installer }) {

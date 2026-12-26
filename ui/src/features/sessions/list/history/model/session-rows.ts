@@ -1,7 +1,8 @@
 import { installCodeParts, kindLabel, sessionCodeParts } from '../../../../../../../src/contexts/projects/domain/version/version-label.mjs';
-import { installStatus, isActive, type InstallOperation } from '../../../../installs/model/installs';
+import { installStatus } from '../../../../installs/model/install-status';
+import { isActive, type InstallOperation } from '../../../../../../../src/contexts/installs/domain/install-operation.mjs';
 import { stageLabel } from '../../../../../shared/stages/model/stages';
-import { platformName } from '../../../workspace/facts/components/SessionFacts';
+import { platformName } from '../../../workspace/facts/model/fact-text';
 import type { RowView } from '../../../workspace/facts/types/session-facts.types';
 import type { Session } from '../../../shared/state/types/session.types';
 import { statusOf, terminalStates } from '../../../shared/state/model/status';

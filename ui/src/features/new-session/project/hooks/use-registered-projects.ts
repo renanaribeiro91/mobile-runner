@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke, useRunner } from '../../../../shared/runner/model/runner';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../shared/runner/hooks/use-runner';
 import { explain } from '../../../../shared/runner/model/runner-error';
 import { recall } from '../../../../shared/memory/model/last-choice';
 import { draft, projectChosen } from '../../choice/model/session-choice';
 import type { Repository } from '../../choice/types/session-choice.types';
 import type { SessionChoice } from '../../choice/hooks/use-session-choice';
-
-const isRepository = (item: unknown): item is Repository => {
-  const { id, manifest } = (item ?? {}) as Partial<Repository>;
-  return typeof id === 'string' && Boolean(manifest) && typeof manifest?.displayName === 'string' &&
-    typeof manifest.stages === 'object' && typeof manifest.platforms === 'object' && Array.isArray(manifest.variants);
-};
-const isBroken = (item: unknown) => Boolean(item && typeof item === 'object' && 'problem' in item);
+import { isRepository, isBroken } from '../model/catalog-entry';
 
 /** The registered projects, read again whenever the screen opens or one is added or removed elsewhere (another window, an agent). `wanted` is the project another screen asked for. */
 export function useRegisteredProjects({ active, choice: { dispatch, requestId, pressed }, wanted }: { active: boolean; choice: SessionChoice; wanted?: { id: string; request: number } }) {

@@ -16,6 +16,3 @@ export function SpaceBar({ choices, id, pick, showAll, actionsLabel, actions, id
     {facts.length > 0 && <ul className="session-facts" aria-label="Estado">{facts}</ul>}
   </header>;
 }
-
-/** The one tag every row and every open item carries: what it is, in the words of Nova sessão. */
-export const KindTag = ({ kind, testId = true }: { kind: string; testId?: boolean }) => <span className="badge session-kind" data-testid={testId ? 'session-kind' : undefined}>{kind}</span>;

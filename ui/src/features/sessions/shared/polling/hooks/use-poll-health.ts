@@ -1,11 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
-
-const Slot = createContext<((key: string, stalled: boolean) => void) | null>(null);
-/** One notice per screen: polls inside the provider report to it instead of showing their own. */
-export const PollHealthSlot = Slot.Provider;
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { PollHealthContext } from '../model/poll-health-context';
 
 export function usePollHealth(threshold = 3) {
-  const report = useContext(Slot);
+  const report = useContext(PollHealthContext);
   const key = useId();
   const failures = useRef(0);
   const [stalled, setStalled] = useState(false);

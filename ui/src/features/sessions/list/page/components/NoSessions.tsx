@@ -1,6 +1,6 @@
 import { Play, Plus, Terminal } from 'lucide-react';
 import { messageFor } from '../../../../../shared/runner/model/runner-error';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import type { ProjectNames } from '../hooks/use-project-names';
 
 /** No session yet: the way to the first one. */

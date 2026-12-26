@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { ENVIRONMENT_FIELDS, ENVIRONMENT_PANEL, type Control, type Row } from '../../../../../../../src/contexts/devices/domain/control/environment/environment-panel.constants.mjs';
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { ViewportBar } from '../../../viewport/bar/components/ViewportBar';
 import { EnvironmentRow } from './EnvironmentRow';
 import { lastApplied } from '../model/environment-memory';
@@ -10,10 +10,7 @@ import type { Platform } from '../types/environment-memory.types';
 import { PermissionField } from '../../forms/components/PermissionField';
 import { PlaceForm } from '../../forms/components/PlaceForm';
 import { useEnvironment } from '../hooks/use-environment';
-
-const warningOf = (control: Control | null) => control?.ops[0].kind === 'permissions' ? 'Todas as permissões do app voltam ao estado de fábrica.'
-  : control?.ops[0].op === 'uninstall' ? 'Isto remove o app deste aparelho, com os dados dele, e não dá para desfazer.'
-    : 'Isto apaga dados do app neste aparelho e não dá para desfazer.';
+import { warningOf } from '../model/environment-warning';
 
 /** The device's own state as a settings pane, like Xcode's Environment Overrides and Android Studio's Extended Controls: one row per setting, only what the session's platform really does (the rest says why). */
 export function EnvironmentPanel({ sessionId, platform, screenOf }: { sessionId: string; platform: Platform; screenOf?: string }) {

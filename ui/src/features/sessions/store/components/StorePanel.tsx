@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { iconSize } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
 import { SessionNotice } from '../../workspace/notices/components/SessionNotice';
 import { TabNotice } from '../../workspace/tabs/components/TabNotice';
 import { useSlow } from '../../../../shared/timing/hooks/use-slow';
 import { StoreDetail } from './StoreDetail';
-import type { Entry } from '../types/store.types';
-import { useStore } from '../hooks/use-store';
+import { useStoreActions } from '../hooks/use-store-actions';
+import { useStoreDetail } from '../hooks/use-store-detail';
 import { STORE_SLOW } from '../constants/store-panel.constants.ts';
-
-const label = (entry: Entry) => entry.type === 'INIT' ? 'INIT' : (entry.action as { type?: string } | null)?.type ?? entry.type;
+import { label } from '../model/store-text';
 
 /** The actions of the app's store (NgRx or Redux: found in the page by the Runner, or through the Redux DevTools protocol the app speaks), each with the state after it and what it changed. */
 export function StorePanel({ sessionId, live }: { sessionId: string; live: boolean }) {
-  const { entries, info, problem, readNow, chosen, choose, detail, detailProblem, retryDetail } = useStore(sessionId, live);
+  const { run, entries, info, problem, readNow, last } = useStoreActions(sessionId, live);
+  const { chosen, choose, detail, detailProblem, retryDetail } = useStoreDetail(sessionId, run, last);
   // The format stays as chosen from one action to the next.
   const [raw, setRaw] = useState(false);
   const [rawDiff, setRawDiff] = useState(false);

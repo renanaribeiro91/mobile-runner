@@ -1,4 +1,4 @@
-import { Skeleton } from '../../../../shared/feedback/components/skeleton';
+import { Skeleton } from '../../../../shared/feedback/components/Skeleton';
 import { AccessStep } from '../../access/components/AccessStep';
 import type { AgentState } from '../../connection/types/agent-commands.types';
 import { AgentSummary } from './AgentSummary';

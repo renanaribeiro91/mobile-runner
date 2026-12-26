@@ -1,8 +1,7 @@
 import { ExternalLink, ShieldCheck } from 'lucide-react';
-import { BusyText } from '../../../../shared/feedback/components/busy';
+import { BusyText } from '../../../../shared/feedback/components/BusyText';
 import type { AccessGroup, GrantFailure } from '../types/access.types';
-
-const accessBadge = { ok: { text: 'Liberado', tone: 'ok' }, missing: { text: 'Falta liberar', tone: 'warn' }, unknown: { text: 'Não conferido', tone: undefined } } as const;
+import { accessBadge } from '../model/access-text';
 
 /** The accesses of one place (this computer or a phone): what each is for, its state and how to allow it. */
 export function AccessGroupView({ group, granting, grantFailure, onGrant }: { group: AccessGroup; granting: string; grantFailure: GrantFailure | null; onGrant(id: string): void }) {

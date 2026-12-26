@@ -1,35 +1,16 @@
-import { useState, type ReactNode } from 'react';
-import { Download, LoaderCircle, RefreshCw } from 'lucide-react';
+import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { messageFor } from '../../../../shared/runner/model/runner-error';
-import { CheckRow } from '../../../../shared/text/components/check-row';
 import { FreeSpace } from '../../../free-space/components/FreeSpace';
-import { InstallTool, LicenseDialog, targetFor } from '../../../requirements/tools/components/install-tool';
-import type { InstallTarget, Installer } from '../../../requirements/tools/types/install-tool.types';
+import { InstallTool } from '../../../requirements/tools/components/InstallTool';
+import { targetFor } from '../../../requirements/tools/model/install-target';
 import { reveal } from '../../../../shared/window/model/reveal';
 import { AccessSettings } from '../../../settings/access/components/AccessSettings';
 import { SigningTeam } from '../../../settings/signing/components/SigningTeam';
 import type { Prerequisite } from '../types/machine.types';
-import { missingTools, titleOf } from '../model/machine-report';
+import { missingTools } from '../model/machine-report';
 import type { Props } from '../types/machine-settings.types';
-
-const states: Record<string, { state: string; label: string }> = { ok: { state: 'ok', label: 'Pronto' }, warn: { state: 'warn', label: 'Atenção' } };
-
-function PrerequisiteRow({ item, action }: { item: Prerequisite; action: ReactNode }) {
-  const { state, label } = item.optional ? { state: 'pending', label: 'Opcional' } : states[item.status] ?? { state: 'blocked', label: 'Falta' };
-  return <CheckRow state={state} label={label} title={titleOf(item)} action={action}>
-    {item.what && <span>{item.what}</span>}
-    {item.status !== 'ok' && <><span>{item.message}</span>{!action && item.action && item.action !== item.message && <span>{item.action}</span>}</>}
-  </CheckRow>;
-}
-
-/** One click for whoever starts on a new computer: everything missing, in the right order. */
-function InstallEverything({ targets, installer }: { targets: InstallTarget[]; installer: Installer }) {
-  const [asking, setAsking] = useState(false);
-  if (installer.queue) return <span role="status" className="hint"><LoaderCircle size={16} className="spin" aria-hidden="true" /> Instalando {installer.queue.done + 1} de {installer.queue.total}</span>;
-  if (targets.length < 2) return null;
-  return <><button type="button" className="primary" disabled={installer.blocked} onClick={() => targets.some(target => target.needsLicense) ? setAsking(true) : installer.startAll(targets)}><Download size={16} aria-hidden="true" />Instalar tudo que falta ({targets.length})</button>
-    <LicenseDialog open={asking} onCancel={() => setAsking(false)} onAccept={() => { setAsking(false); installer.startAll(targets); }} /></>;
-}
+import { PrerequisiteRow } from './PrerequisiteRow';
+import { InstallEverything } from './InstallEverything';
 
 /** Ajustes: the tools of this computer, access to the dependencies, signing and disk space. */
 export function MachineSettings({ title, machine: { prerequisites, checking, failure, check }, report, usedPlatforms, installer, active, onOpenSessions }: Props) {

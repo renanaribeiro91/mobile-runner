@@ -1,7 +1,5 @@
-import type { Platform } from '../types/environment-memory.types';
 import type { Props } from '../types/environment-row.types';
-
-const where: Record<Platform, string> = { web: 'no navegador', android: 'no Android', ios: 'no iPhone' };
+import { where } from '../constants/environment-where.constants';
 
 /** One setting: its options, or why this platform does not have it. */
 export function EnvironmentRow({ row, platform, environment: { available, busy, why }, applied, onPick }: Props) {

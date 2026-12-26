@@ -1,17 +1,11 @@
 import { memo } from 'react';
-import { PlatformIcon } from '../../../../../shared/icons/components/icons';
-import { platformName, spoken } from '../../../workspace/facts/components/SessionFacts';
+import { PlatformIcon } from '../../../../../shared/icons/components/PlatformIcon';
+import { platformName, spoken } from '../../../workspace/facts/model/fact-text';
 import type { RowView } from '../../../workspace/facts/types/session-facts.types';
 import { when, whenFull } from '../../../shared/state/model/session-text';
-import { KindTag } from '../../space/components/SpaceBar';
-import { useDuration } from '../../../shared/time/hooks/use-duration';
+import { KindTag } from '../../space/components/KindTag';
+import { Duration } from './Duration';
 
-export const SessionHead = ({ check = false }: { check?: boolean }) => <div className="session-head" data-check={check || undefined} aria-hidden="true"><span>Projeto</span><span>Versão</span><span>Código</span><span>Ambiente</span><span>Aparelho</span><span>Estado</span><span>Horário</span><span>Duração</span></div>;
-
-/** The only part of a row the 1 s clock redraws. */
-function Duration({ row, live }: { row: Pick<RowView, 'createdAt' | 'updatedAt' | 'ended'>; live: boolean }) {
-  return <span className="session-duration">{useDuration(row, live)}</span>;
-}
 export const SessionRow = memo(function SessionRow({ row, live = false, selectedId, setSelectedId, checked, toggle }: { row: RowView; live?: boolean; selectedId: string; setSelectedId: (id: string) => void; checked?: boolean; toggle?: () => void }) {
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');
   return <article data-testid="session-card" className="session-item" data-state={row.state} data-kind={row.kind} aria-label={identity} aria-current={selectedId === row.id ? 'true' : undefined} data-checkable={toggle ? 'true' : undefined}>

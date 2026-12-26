@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Camera, Circle, MonitorPlay } from 'lucide-react';
-import { iconSize } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
 import { clock } from '../../../sessions/shared/time/model/elapsed';
 import type { Props } from '../types/mirror-actions.types';
 

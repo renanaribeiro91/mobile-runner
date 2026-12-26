@@ -1,12 +1,12 @@
-import { invoke } from '../../../../../shared/runner/model/runner';
+import { ask, invoke } from '../../../../../shared/runner/model/runner';
 import { useEffect, useRef, useState } from 'react';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import { controlAbout, permissionStates } from '../../../../agents/connection/model/agent-commands';
 import { AGENT_MAY_ACT } from '../../../../agents/connection/constants/agent-commands.constants.ts';
 import type { Platform } from '../../../../agents/connection/types/agent-commands.types';
 import { useAgentActivity } from '../../../../agents/control/hooks/use-agent-activity';
-import { Hint } from '../../../../../shared/text/components/hint';
-import { Switch } from '../../../../../shared/choice/components/switch';
+import { Hint } from '../../../../../shared/text/components/Hint';
+import { Switch } from '../../../../../shared/choice/components/Switch';
 import { READ_MS } from '../constants/agent-control.constants.ts';
 import type { Permission } from '../types/agent-control.types';
 
@@ -31,7 +31,7 @@ export function AgentControl({ sessionId, active, platform }: { sessionId: strin
   async function change(wanted: boolean) {
     turn.current += 1;
     setBusy(true); setFailure(''); setAllowed(wanted);
-    try { setAllowed((await invoke('device.agentControl', { sessionId, allowed: wanted }) as Permission).allowed); }
+    try { setAllowed((await ask<Permission>('device.agentControl', { sessionId, allowed: wanted })).allowed); }
     catch (error) { setAllowed(!wanted); setFailure(explain(error)); } finally { setBusy(false); }
   }
   return <div className="agent-session" data-testid="agent-control">

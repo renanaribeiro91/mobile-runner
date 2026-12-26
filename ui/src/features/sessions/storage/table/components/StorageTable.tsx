@@ -1,10 +1,10 @@
 import { Pencil, Trash2 } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
-import { DataTree, holdsData } from '../../../logs/detail/components/ValueTree';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
+import { DataTree } from '../../../logs/values/tree/components/DataTree';
+import { holdsData } from '../../../logs/values/tree/model/value-node';
 import { PAGE } from '../constants/storage-page.constants.ts';
 import type { Props } from '../types/storage-table.types';
-
-const cell = (value: unknown) => value === null ? 'NULL' : typeof value === 'object' ? JSON.stringify(value) : String(value);
+import { cell } from '../model/cell-text';
 
 export function StorageTable({ page, offset, editable, onOffset, onEdit, onRemove }: Props) {
   return <>

@@ -1,7 +1,8 @@
 import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { iconSize, PlatformIcon } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
+import { PlatformIcon } from '../../../../shared/icons/components/PlatformIcon';
 import { PhoneSetup } from '../../../phone-setup/components/PhoneSetup';
-import { connectionOf } from './PhoneTile';
+import { connectionOf } from '../model/phone-connection';
 import type { Phone } from '../types/phone.types';
 
 /** The free place on the stage: the phones that can go there, and what to do when none shows up. */

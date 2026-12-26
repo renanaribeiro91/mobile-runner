@@ -1,36 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Database, Layers, SquareMousePointer } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { useState } from 'react';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { INSPECTOR_TABS } from '../../../../../../../src/contexts/observation/domain/inspector/inspector-text.constants.mjs';
 import { SessionNotice } from '../../../workspace/notices/components/SessionNotice';
 import { TabNotice } from '../../../workspace/tabs/components/TabNotice';
 import { StoragePanel } from '../../../storage/table/components/StoragePanel';
 import { StorePanel } from '../../../store/components/StorePanel';
-import { FRAME_DEADLINE_MS, FRAME_TIMEOUT } from '../constants/inspector.constants.ts';
 import type { Tab } from '../types/inspector.types';
 import { useInspectorAddress } from '../hooks/use-inspector-address';
 import { useRunnerTheme } from '../hooks/use-runner-theme';
 import { runnerTokens } from '../model/runner-look';
-
-/** Console and network live in the Logs and the page's measures in Desempenho; the inspector only holds what they do not show. */
-const tabs: [Tab, string, typeof Database][] = [['elements', INSPECTOR_TABS.elements.label, SquareMousePointer], ['storage', INSPECTOR_TABS.storage.label, Database], ['store', INSPECTOR_TABS.store.label, Layers]];
-
-/** One DevTools panel: loading until the frame answers, failed (with a retry) when it errors or does not load within the deadline. */
-function InspectorFrame({ title, src }: { title: string; src: string }) {
-  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading');
-  const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new address or a retry starts the deadline again.
-  useEffect(() => {
-    setState('loading');
-    const timer = setTimeout(() => setState(current => current === 'loading' ? 'failed' : current), FRAME_DEADLINE_MS);
-    return () => clearTimeout(timer);
-  }, [src, attempt]);
-  return <>
-    {state === 'loading' && <p className="inspector-loading" role="status">Abrindo {INSPECTOR_TABS.elements.label}…</p>}
-    {state === 'failed' && <TabNotice tab="elements" problem={FRAME_TIMEOUT} onRetry={() => setAttempt(count => count + 1)} />}
-    {state !== 'failed' && <iframe key={attempt} title={title} src={src} onLoad={() => setState('loaded')} onError={() => setState('failed')} />}
-  </>;
-}
+import { tabs } from '../constants/inspector-tabs.constants';
+import { InspectorFrame } from './InspectorFrame';
 
 /** The session's inspector: the packaged DevTools frontend (Elements with CSS) plus the Runner's own Storage and Store panels. The frontend loads only on the first open. */
 export function Inspector({ sessionId, live, platform, active = true }: { sessionId: string; live: boolean; platform?: string; /** False while another tab or page is in front: the page's events stop reaching the frontend and the store stops being read. */ active?: boolean; }) {

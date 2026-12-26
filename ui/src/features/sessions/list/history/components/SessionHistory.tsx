@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { History } from 'lucide-react';
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
 import { SelectionBar } from './SelectionBar';
-import { SessionHead, SessionRow } from './SessionRow';
+import { SessionHead } from './SessionHead';
+import { SessionRow } from './SessionRow';
 import { searchRows } from '../model/session-rows';
 import { HISTORY_PAGE } from '../constants/session-history.constants.ts';
 import type { Props } from '../types/session-history.types';
-
-const removeTitle = (sessions: number, installs: number) => sessions && installs ? `Excluir ${sessions + installs} itens?`
-  : installs ? (installs > 1 ? `Excluir ${installs} instalações?` : 'Excluir esta instalação?') : sessions > 1 ? `Excluir ${sessions} sessões?` : 'Excluir esta sessão?';
+import { removeTitle } from '../model/remove-title';
 
 /** What ended, to find again, open or delete. Out of sight while an item is open, it keeps the search and what was chosen. */
 export function SessionHistory({ visible, rows, selectedId, pick, isInstall, removing, onRemove }: Props) {

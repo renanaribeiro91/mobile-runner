@@ -1,9 +1,9 @@
 import { ClipboardList, Copy, ExternalLink, FolderOpen, Play, Power, Square } from 'lucide-react';
 import { isUncertain } from '../../../../../../../src/shared/domain/sessions/states/session-states.mjs';
-import { iconSize } from '../../../../../shared/icons/components/icons';
-import { MoreMenu } from '../../../../../shared/menu/components/more-menu';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
+import { MoreMenu } from '../../../../../shared/menu/components/MoreMenu';
 import { failureOf } from '../../../shared/state/model/session-text';
-import { ShareButton } from '../../../links/share/components/ShareSession';
+import { ShareButton } from '../../../links/share/components/ShareButton';
 import { terminalStates } from '../../../shared/state/model/status';
 import type { Props } from '../types/session-actions-bar.types';
 

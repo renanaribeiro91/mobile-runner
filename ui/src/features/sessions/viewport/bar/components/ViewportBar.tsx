@@ -1,13 +1,13 @@
 import { Monitor, RotateCwSquare, Trash2 } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
-import { deviceOf, useViewport } from '../hooks/use-viewport';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
+import { deviceOf } from '../model/viewport-size';
+import { useViewport } from '../hooks/use-viewport';
 import { catalog, zooms } from '../../saved/model/viewport-memory';
 import { FREE, RESPONSIVE } from '../../saved/constants/viewport-memory.constants.ts';
 import type { CustomDevice, Zoom } from '../../saved/types/viewport-memory.types';
 import { ViewportName } from '../../saved/components/ViewportName';
 import { ViewportSize } from './ViewportSize';
-
-const groups = [...new Set(catalog.map(item => item.group))];
+import { groups } from '../constants/viewport-groups.constants';
 
 /** Browser size like Chrome's device mode: a device from the catalog (or numbers of one's own), turned or not, at a zoom, switched on the open page without reloading it. */
 export function ViewportBar({ sessionId, project }: { sessionId: string; project: string }) {

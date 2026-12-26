@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
 import type { DeviceWindowState } from '../hooks/use-device-window';
 
 /** What restarts the device or erases the app asks first. */

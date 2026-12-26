@@ -1,4 +1,4 @@
-import { platformName } from '../../../workspace/facts/components/SessionFacts';
+import { platformName } from '../../../workspace/facts/model/fact-text';
 import type { Session } from '../../../shared/state/types/session.types';
 import { terminalStates } from '../../../shared/state/model/status';
 import type { LinkedView } from '../types/session-links.types';

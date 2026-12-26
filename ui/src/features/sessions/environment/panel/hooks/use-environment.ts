@@ -6,8 +6,7 @@ import { lastRead } from '../model/environment-memory';
 import type { Changes } from '../types/environment-memory.types';
 import { READ_DEADLINE_MS, DEADLINE, SLOW_DEVICE } from '../constants/use-environment.constants.ts';
 import type { RunControl } from '../types/use-environment.types';
-
-const keyOf = ({ kind, op }: { kind: string; op: string }) => `${kind}.${op}`;
+import { keyOf } from '../model/environment-key';
 
 /** What the session's device accepts, and the way to change it, one change at a time. */
 export function useEnvironment(sessionId: string) {

@@ -1,4 +1,4 @@
-import { Switch } from '../../../../shared/choice/components/switch';
+import { Switch } from '../../../../shared/choice/components/Switch';
 import { permissionLabel, permissionStates, platformControl } from '../../connection/model/agent-commands';
 import { AGENT_MAY_ACT } from '../../connection/constants/agent-commands.constants.ts';
 import { CONTROL_ABOUT, PLATFORMS } from '../../overview/constants/agents.constants';

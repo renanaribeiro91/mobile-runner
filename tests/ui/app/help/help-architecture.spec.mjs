@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../../support/page/renderer.mjs';
@@ -91,5 +91,43 @@ test('Ajuda: a busca filtra os guias, o rodapé vai ao guia seguinte e ao anteri
         }
       }
     }
+  } finally { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); }
+});
+
+const fakeCore = `
+process.parentPort.on('message', ({ data: { id, channel } }) => {
+  const lists = ['catalog.list', 'session.list', 'logs.query'];
+  process.parentPort.postMessage({ id, ok: true, result: lists.includes(channel) ? [] : channel === 'mirror.phones' ? { limit: 2, phones: [] } : {} });
+});`;
+
+test('Ajuda: o guia pedido por outra tela abre mesmo com uma busca escrita, e depois dele a escolha da pessoa fica quando o app se redesenha', async () => {
+  test.setTimeout(60000);
+  const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-help-asked-')));
+  const core = path.join(dataDir, 'core.mjs');
+  await writeFile(core, fakeCore);
+  const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
+  await server.listen();
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: core, VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const index = page.getByRole('navigation', { name: 'Índice da documentação' }), search = page.getByPlaceholder('Buscar nos guias');
+    const reading = title => expect(index.getByRole('button', { name: title })).toHaveAttribute('aria-current', 'page');
+    const askFromMirror = async () => {
+      await page.getByRole('button', { name: 'Espelhamento', exact: true }).click();
+      await page.getByRole('button', { name: 'Ver o guia' }).click();
+    };
+    await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
+    await search.fill('zzzz-sem-resultado');
+    await askFromMirror();
+    await expect(search).toHaveValue('');
+    await reading('Espelhar celulares');
+    await index.getByRole('button', { name: 'Primeiros passos' }).click();
+    await page.getByRole('button', { name: 'Tema escuro' }).click();
+    await page.getByRole('button', { name: 'Projetos', exact: true }).click();
+    await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
+    await reading('Primeiros passos');
+    await askFromMirror();
+    await reading('Espelhar celulares');
   } finally { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); }
 });

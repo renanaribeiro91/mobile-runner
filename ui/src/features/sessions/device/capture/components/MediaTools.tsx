@@ -2,7 +2,7 @@ import { Camera, Circle, ListChecks } from 'lucide-react';
 import { STEPS_OFF_TIP, STEPS_ON_TIP } from '../../buttons/constants/device-tips.constants';
 import { DeviceTooltip } from '../../buttons/components/DeviceTooltip';
 import { clock } from '../../../shared/time/model/elapsed';
-import { useRecordSteps } from '../model/record-steps';
+import { useRecordSteps } from '../hooks/use-record-steps';
 
 /** Capturar and Gravar as icons with a tip: the same pair on the device bar and on the browser bar. Recording shows a red dot and the time in the button itself. */
 export function MediaTools({ canCapture, onCapture, canRecord, recording, elapsed, onToggle }: { canCapture: boolean; onCapture: () => void; canRecord: boolean; recording: boolean; elapsed: number; onToggle: () => void }) {

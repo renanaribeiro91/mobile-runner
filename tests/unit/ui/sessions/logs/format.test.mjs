@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { base64Info, beautifyCode, beautifyMarkup, formattedText, jsonParts, pairs, queryOf, shapeOf } from '../../../../../ui/src/features/sessions/logs/request/model/format.ts';
+import { base64Info, beautifyCode, beautifyMarkup, formattedText, jsonParts, pairs, queryOf, shapeOf } from '../../../../../ui/src/features/sessions/logs/request/body/model/format.ts';
 
 test('o tipo vem do Content-Type e, sem ele, do próprio conteúdo', () => {
   assert.equal(shapeOf('x', 'application/ld+json; charset=utf-8'), 'json');

@@ -1,5 +1,4 @@
 import { invoke, onRunner } from '../../runner/model/runner';
-import { useEffect, useRef } from 'react';
 import { errorOf, failure } from '../../runner/model/runner-error';
 import { WAIT_MS } from '../constants/window-tasks.constants.ts';
 import type { Payload, Task, Handler } from '../types/window-tasks.types';
@@ -27,16 +26,11 @@ export function listenToTasks(open: (task: string, payload: Payload) => void) {
   });
 }
 
-/** This screen answers the task `key` while it is mounted, always with the handler of its last render. */
-export function useWindowTask(key: string, handler: Handler) {
-  const latest = useRef(handler);
-  latest.current = handler;
-  useEffect(() => {
-    const answer: Handler = payload => latest.current(payload);
-    handlers.set(key, answer);
-    const mine = waiting.filter(item => keyOf(item) === key);
-    waiting = waiting.filter(item => keyOf(item) !== key);
-    for (const item of mine) void run(item, answer);
-    return () => { if (handlers.get(key) === answer) handlers.delete(key); };
-  }, [key]);
+/** From now on `answer` does the task `key`, starting with what was already waiting for it. @returns the way to stop answering */
+export function answerTasks(key: string, answer: Handler) {
+  handlers.set(key, answer);
+  const mine = waiting.filter(item => keyOf(item) === key);
+  waiting = waiting.filter(item => keyOf(item) !== key);
+  for (const item of mine) void run(item, answer);
+  return () => { if (handlers.get(key) === answer) handlers.delete(key); };
 }

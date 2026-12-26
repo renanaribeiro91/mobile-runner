@@ -1,15 +1,8 @@
-import { Plug, RefreshCw, Unplug, type LucideIcon } from 'lucide-react';
-import { BusyText } from '../../../../shared/feedback/components/busy';
+import { BusyText } from '../../../../shared/feedback/components/BusyText';
 import { stateLabels } from '../model/agent-commands';
-import type { AgentState } from '../types/agent-commands.types';
 import { Step } from '../../overview/components/Step';
-import type { Channel, Props } from '../types/connection-step.types';
-
-const actions: Partial<Record<AgentState['state'], { channel: Channel; text: string; working: string; Icon: LucideIcon; primary?: boolean }>> = {
-  'not-connected': { channel: 'agents.connect', text: 'Conectar', working: 'Conectando…', Icon: Plug, primary: true },
-  outdated: { channel: 'agents.connect', text: 'Atualizar conexão', working: 'Atualizando…', Icon: RefreshCw, primary: true },
-  connected: { channel: 'agents.disconnect', text: 'Desconectar', working: 'Desconectando…', Icon: Unplug },
-};
+import type { Props } from '../types/connection-step.types';
+import { actions } from '../constants/connection-actions.constants';
 
 export function ConnectionStep({ item, inUse, working, failure, onChange }: Props) {
   const connected = item.state === 'connected', label = stateLabels[item.state], action = actions[item.state];

@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import type { Databases, Kind, StorageCall, Table } from '../../table/types/storage.types';
 import { DATABASE_KINDS } from '../constants/use-storage-tree.constants.ts';
-
-export const keyOf = (kind: Kind, database: string) => `${kind}\n${database}`;
+import { keyOf } from '../model/tree-key';
 
 /** The app's databases and, for each one opened, its tables. */
 export function useStorageTree(call: StorageCall, reads: number, onFail: (failure: unknown) => void) {

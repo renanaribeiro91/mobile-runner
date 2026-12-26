@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import { iconSize } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
 import { LOOKS } from '../constants/start-button.constants.ts';
 import type { StartState } from '../types/start-button.types';
 

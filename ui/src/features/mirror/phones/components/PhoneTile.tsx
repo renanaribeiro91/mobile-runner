@@ -1,12 +1,12 @@
 import { useEffect, type CSSProperties } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
-import { iconSize, PlatformIcon } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
+import { PlatformIcon } from '../../../../shared/icons/components/PlatformIcon';
 import { asSentence } from '../../../live-screen/stream/model/as-sentence';
 import { useLiveScreen } from '../../../live-screen/stream/hooks/use-live-screen';
 import type { Phone, Tile } from '../types/phone.types';
 import { LABELS } from '../constants/phone-tile.constants.ts';
-
-export const connectionOf = (phone: Phone) => phone.connection === 'usb' ? 'USB' : phone.connection === 'wifi' ? 'Wi-Fi' : '';
+import { connectionOf } from '../model/phone-connection';
 
 /** One mirrored phone: its name, how it is connected and its live picture. It opens, drops and comes back without touching the one beside it. */
 export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; keep: boolean; onTile: (id: string, tile: Tile | null) => void; onRemove: () => void }) {

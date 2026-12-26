@@ -1,22 +1,9 @@
-import { useRef, type PointerEvent, type RefObject } from 'react';
-import type { Point } from '../types/device-input.types';
+import { useRef, type PointerEvent } from 'react';
 import { releaseGesture } from '../model/release-gesture';
-import { PATH_STEP, TAP_SLOP, TRAIL_POINTS } from '../constants/use-device-press.constants.ts';
+import { PATH_STEP, TAP_SLOP } from '../constants/use-device-press.constants.ts';
 import type { Press, Options } from '../types/use-device-press.types';
 import { useLiveTouch } from './use-live-touch';
-
-/** The line drawn over the picture while a swipe is under way. */
-function useDragTrail() {
-  const line = useRef<SVGPolylineElement>(null);
-  const points = useRef<Point[]>([]);
-  const show = () => line.current?.setAttribute('points', points.current.map(point => `${point.x},${point.y}`).join(' '));
-  return {
-    line: line as RefObject<SVGPolylineElement | null>,
-    start: (point: Point) => { points.current = [point]; },
-    add: (point: Point) => { points.current = [...points.current.slice(-TRAIL_POINTS), point]; show(); },
-    end: () => { points.current = []; show(); },
-  };
-}
+import { useDragTrail } from './use-drag-trail';
 
 /** Pressing and dragging on the picture, on the device: followed live where it can be, sent whole when released where it cannot. */
 export function useDevicePress({ sessionId, interactive, ios, toDevice, send }: Options) {

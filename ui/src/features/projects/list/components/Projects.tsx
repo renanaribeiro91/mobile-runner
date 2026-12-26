@@ -1,40 +1,33 @@
 import { useEffect, useState } from 'react';
 import { invoke } from '../../../../shared/runner/model/runner';
-import { explain } from '../../../../shared/runner/model/runner-error';
-import { useFlash } from '../../../../shared/feedback/components/busy';
-import { ConfirmDialog } from '../../../../shared/choice/components/confirm';
+import { ConfirmDialog } from '../../../../shared/choice/components/ConfirmDialog';
 import type { RequirementsFocus } from '../../../requirements/tools/types/prerequisites.types';
 import { ProjectDetail } from '../../detail/components/ProjectDetail';
 import { ProjectList } from './ProjectList';
+import { useProjectChange } from '../hooks/use-project-change';
 import { useRepositories } from '../hooks/use-repositories';
 import '../styles/projects.css';
 import type { Props } from '../types/projects.types';
 
 export function Projects({ focus, installer, onNewSession, onOpenSettings, onOpenGuide }: Props) {
-  const [id, setId] = useState('');
+  const [picked, setPicked] = useState('');
   // What another screen asked for stops counting once the person picks a project here: reopening one never jumps back to an old request.
   const [answered, setAnswered] = useState<RequirementsFocus | null>(null);
   const asked = focus === answered ? null : focus;
   const [removing, setRemoving] = useState('');
-  const [done, setDone] = useState('');
-  const [failure, setFailure] = useState('');
-  useFlash(done, setDone);
-  const { repositories, broken, running, refresh, loadRunning } = useRepositories(error => setFailure(explain(error)));
+  const { done, failure, change, fail } = useProjectChange();
+  const { repositories, broken, running, refresh, loadRunning } = useRepositories(fail);
+  const requested = asked?.kind === 'project' && repositories.some(item => item.id === asked.repositoryId) ? asked.repositoryId : undefined;
+  const id = requested ?? picked;
   const selected = repositories.find(item => item.id === id);
   const listed = !selected;
   useEffect(() => { if (listed) loadRunning(); }, [listed, loadRunning]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reage a um novo foco ou à chegada da lista, não a cada render.
-  useEffect(() => { if (asked?.kind === 'project' && repositories.some(item => item.id === asked.repositoryId)) setId(asked.repositoryId); }, [asked, repositories.length]);
-  async function change(work: () => Promise<unknown>, message: string) {
-    setFailure('');
-    try { await work(); setDone(message); } catch (error) { setFailure(explain(error)); }
-  }
-  const open = (next: string) => { setAnswered(focus); setId(next); };
-  const registered = (added: string) => { setAnswered(focus); void change(async () => { await refresh(); setId(added); }, 'Projeto adicionado.'); };
+  const open = (next: string) => { setAnswered(focus); setPicked(next); };
+  const registered = (added: string) => { setAnswered(focus); void change(async () => { await refresh(); setPicked(added); }, 'Projeto adicionado.'); };
   const remove = () => {
     const target = removing;
     setRemoving('');
-    void change(async () => { await invoke('catalog.remove', { id: target }); setId(''); await refresh(); }, 'Projeto removido.');
+    void change(async () => { await invoke('catalog.remove', { id: target }); open(''); await refresh(); }, 'Projeto removido.');
   };
   return <section aria-labelledby={selected ? 'project-title' : undefined} aria-label={selected ? undefined : 'Projetos'}>
     {selected

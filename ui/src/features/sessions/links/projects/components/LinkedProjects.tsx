@@ -1,6 +1,5 @@
 import type { LinkView, Source } from '../types/linked-projects.types';
-
-const sources: [Source, string][] = [['local', 'Seu código'], ['published', 'Endereço publicado']];
+import { sources } from '../constants/link-sources.constants';
 
 /** One line per linked project: its name (opens its session) and where the app gets it from. The selector always shows what the core is using, never the last click. */
 export function LinkedProjects({ links, open, choose, busy }: { links: LinkView[]; open: (sessionId: string) => void; choose: (repositoryId: string, source: Source) => void; busy: (repositoryId: string) => boolean }) {

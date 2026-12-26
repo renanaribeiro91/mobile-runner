@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke, useRunner } from '../../../../shared/runner/model/runner';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { useRunner } from '../../../../shared/runner/hooks/use-runner';
 import { INSTALLABLE_TOOLS } from '../../../../../../src/shared/domain/devices/installable-tools.mjs';
 import { explain } from '../../../../shared/runner/model/runner-error';
 import { toolProgress } from '../model/tool-progress';

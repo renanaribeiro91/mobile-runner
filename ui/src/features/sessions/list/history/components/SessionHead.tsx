@@ -1,0 +1,1 @@
+export const SessionHead = ({ check = false }: { check?: boolean }) => <div className="session-head" data-check={check || undefined} aria-hidden="true"><span>Projeto</span><span>Versão</span><span>Código</span><span>Ambiente</span><span>Aparelho</span><span>Estado</span><span>Horário</span><span>Duração</span></div>;

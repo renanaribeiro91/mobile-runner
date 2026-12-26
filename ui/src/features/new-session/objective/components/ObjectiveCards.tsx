@@ -1,4 +1,4 @@
-import { iconSize } from '../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../shared/icons/constants/icons.constants';
 import { hostIsMac } from '../../../../shared/platforms/model/platform-labels';
 import { objectives } from '../model/objectives';
 import type { Objective } from '../../choice/types/session-choice.types';

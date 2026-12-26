@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { MAX_NAME } from '../constants/viewport-name.constants.ts';
 
 /** Keeps the current size as one of the person's own devices, with a name. */

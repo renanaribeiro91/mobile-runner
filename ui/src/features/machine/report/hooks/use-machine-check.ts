@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask } from '../../../../shared/runner/model/runner';
 import { errorOf } from '../../../../shared/runner/model/runner-error';
 import type { Prerequisite } from '../types/machine.types';
-import { isNetworkPending, owesReading } from '../model/machine-report';
-import { PREREQUISITES_KEY, NETWORK_RECHECK_MIN_MS, NETWORK_RECHECK_MAX_MS } from '../constants/use-machine-check.constants.ts';
+import { PREREQUISITES_KEY } from '../constants/use-machine-check.constants.ts';
+import { useMachineRecheck } from './use-machine-recheck';
+import { lastPrerequisites } from '../model/last-prerequisites';
 
-/** The last reading of the machine: the first screen shows it at once and the fresh check, run once the screen is idle, replaces it. */
-const lastPrerequisites = (): Prerequisite[] => {
-  try { const value = JSON.parse(localStorage.getItem(PREREQUISITES_KEY) ?? '[]'); return Array.isArray(value) ? value.filter(item => item && typeof item.id === 'string' && typeof item.status === 'string' && typeof item.message === 'string') : []; } catch { return []; }
-};
 /** What this computer has ready. `shown` is Ajustes on screen. */
 export function useMachineCheck(shown: boolean) {
   const [prerequisites, setPrerequisites] = useState<Prerequisite[]>(lastPrerequisites);
@@ -22,7 +19,7 @@ export function useMachineCheck(shown: boolean) {
     setChecking(true);
     setFailure('');
     try {
-      const report = await invoke('doctor.run', {}) as { prerequisites?: Prerequisite[] };
+      const report = await ask<{ prerequisites?: Prerequisite[] }>('doctor.run');
       setPrerequisites(report.prerequisites ?? []);
       try { localStorage.setItem(PREREQUISITES_KEY, JSON.stringify(report.prerequisites ?? [])); } catch { /* storage unavailable: the next open checks from nothing */ }
     } catch (error) { setFailure(errorOf(error).code); }
@@ -36,36 +33,7 @@ export function useMachineCheck(shown: boolean) {
     const id = setTimeout(run, 1500);
     return () => clearTimeout(id);
   }, []);
-  // Network states change outside the app (VPN, proxy, Wi-Fi): while one is pending, look again when the window returns or the network comes back,
-  // and on a clock that waits longer each time nothing changed (20 s, up to 2 min) and stops while the window is hidden (it resumes when the window shows again), so a fixed one clears itself without a check running all day.
-  // The reading starts tools on the machine, so it never runs more often than this.
-  const networkPending = prerequisites.some(isNetworkPending);
-// biome-ignore lint/correctness/useExhaustiveDependencies: check usa refs para não sobrepor verificações.
-  useEffect(() => {
-    if (!networkPending) return;
-    let delay = NETWORK_RECHECK_MIN_MS;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = () => { timer = setTimeout(() => { if (document.hidden) return; void check(); delay = Math.min(delay * 2, NETWORK_RECHECK_MAX_MS); wait(); }, delay); };
-    const back = () => { if (document.hidden) return; clearTimeout(timer); delay = NETWORK_RECHECK_MIN_MS; void check(); wait(); };
-    wait();
-    window.addEventListener('focus', back);
-    window.addEventListener('online', back);
-    document.addEventListener('visibilitychange', back);
-    return () => { clearTimeout(timer); window.removeEventListener('focus', back); window.removeEventListener('online', back); document.removeEventListener('visibilitychange', back); };
-  }, [networkPending]);
-  // Ajustes shows what the machine is now: look on entering the screen and, while something is pending, again when the window regains focus or the network comes back.
-  // With everything ready nothing runs on its own: the reading starts tools on the machine.
-  const pending = owesReading(prerequisites);
-// biome-ignore lint/correctness/useExhaustiveDependencies: check usa refs para não sobrepor verificações.
-  useEffect(() => { if (shown) void check(); }, [shown]);
-// biome-ignore lint/correctness/useExhaustiveDependencies: check usa refs para não sobrepor verificações.
-  useEffect(() => {
-    if (!shown || !pending) return;
-    const back = () => { void check(); };
-    window.addEventListener('focus', back);
-    window.addEventListener('online', back);
-    return () => { window.removeEventListener('focus', back); window.removeEventListener('online', back); };
-  }, [shown, pending]);
+  useMachineRecheck({ prerequisites, shown, check });
   return { prerequisites, checking, failure, check };
 }
 export type MachineCheck = ReturnType<typeof useMachineCheck>;

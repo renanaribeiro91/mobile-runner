@@ -63,7 +63,7 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 - Cada arquivo mora na pasta do seu assunto. Uma pasta tem arquivos **ou** subpastas, nunca os dois. As exceções são endereços que outros programas usam: `scripts/install.sh`, `src/cli.mjs`, `src/mcp.mjs`, a entrada da interface em `ui/src/` e os comandos do plugin em `copiloto/scripts/`.
 - Uma pasta guarda no máximo 6 assuntos. Passou disso, divida em subpastas com o nome do assunto (`detail/`, `request/`, `export/`), nunca com nome genérico (`utils/`, `misc/`).
 - Valor fixo fica em `<arquivo>.constants.*`, ao lado de quem usa. Tipo da interface fica em `<arquivo>.types.ts`; o do motor, em JSDoc ou `.d.mts`.
-- Na interface, o caminho é tela, assunto e tipo de arquivo: `ui/src/features/sessions/logs/detail/components/LogFlyout.tsx`. Dentro do assunto só existem `components/`, `hooks/`, `model/`, `types/`, `constants/` e `styles/`. O que duas telas usam fica em `ui/src/shared/<assunto>/`, com as mesmas pastas.
+- Na interface, o caminho é tela, assunto e tipo de arquivo: `ui/src/features/sessions/logs/detail/flyout/components/LogFlyout.tsx`. Dentro do assunto só existem `components/`, `hooks/`, `model/`, `types/`, `constants/` e `styles/`. O que duas telas usam fica em `ui/src/shared/<assunto>/`, com as mesmas pastas.
 - `tests/unit/` repete as pastas do código. `scripts/` separa desenvolvimento, build, liberação, verificação, medição e vídeos.
 
 `tests/unit/project/structure/code-organization.test.mjs` reprova o que sair disso.

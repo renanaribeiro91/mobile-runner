@@ -1,27 +1,20 @@
 import { useMemo, useState } from 'react';
 import { Play, RotateCcw, Trash2, X } from 'lucide-react';
-import { iconSize } from '../../../../../shared/icons/components/icons';
+import { iconSize } from '../../../../../shared/icons/constants/icons.constants';
 import { messageFor, explain } from '../../../../../shared/runner/model/runner-error';
-import { CANCELLABLE_STATES, cancelInstall, installNote, removeInstalls, startInstall, type InstallOperation } from '../../../../installs/model/installs';
-import { ConfirmDialog } from '../../../../../shared/choice/components/confirm';
+import { CANCELLABLE_STATES } from '../../../../../../../src/contexts/installs/domain/install-operation.constants.mjs';
+import { cancelInstall, removeInstalls, startInstall } from '../../../../installs/model/installs';
+import { installNote } from '../../../../installs/model/install-status';
+import { type InstallOperation } from '../../../../../../../src/contexts/installs/domain/install-operation.mjs';
+import { ConfirmDialog } from '../../../../../shared/choice/components/ConfirmDialog';
 import { SessionLogs } from '../../../logs/panel/components/SessionLogs';
 import { SessionNotice } from '../../notices/components/SessionNotice';
-import { SessionFacts, platformName, spoken } from '../../facts/components/SessionFacts';
+import { SessionFacts } from '../../facts/components/SessionFacts';
+import { spoken } from '../../facts/model/fact-text';
 import type { RowView } from '../../facts/types/session-facts.types';
 import { SpaceBar } from '../../../list/space/components/SpaceBar';
-import { formatDuration } from '../../../shared/time/model/elapsed';
 import type { LogEvent } from '../../../logs/reading/types/log-model.types';
-
-const when = (at: string) => new Date(at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
-
-/** What is known of an install, for the saved logs: the same fields the screen shows, plus where it came from, when it began and how long it took. */
-function aboutOf(operation: InstallOperation, row: RowView): [string, string][] {
-  const { source } = operation;
-  const end = ['DONE', 'FAILED', 'CANCELLED', 'UNKNOWN'].includes(operation.state) ? new Date(operation.updatedAt).getTime() - new Date(operation.createdAt).getTime() : NaN;
-  return ([['Projeto', row.label], ['Versão', row.version], ['Plataforma', platformName(row.platform)], ['Aparelho', row.device],
-    ['Origem', source.kind === 'branch' ? `Branch ${source.ref ?? ''}`.trim() : `Arquivo ${source.name ?? ''}`.trim()], ['Commit', source.commit ?? ''],
-    ['Início', when(operation.createdAt)], ['Duração', Number.isNaN(end) ? '' : formatDuration(end)], ['Identificador da instalação', operation.id]] as [string, string][]).filter(([, value]) => value);
-}
+import { aboutOf } from '../model/install-facts';
 
 /** The open install: the same header as a session (name and fields, state, the actions that fit) and its steps as logs, live while it runs. The app on the device does not depend on the Runner, so there is nothing else to watch. */
 export function InstallWorkspace({ operation, row, choices, pick, showAll, active }: { operation: InstallOperation; row: RowView; choices: { id: string; text: string }[]; pick: (id: string) => void; showAll: () => void; active: boolean }) {

@@ -1,6 +1,7 @@
 import { intentOf } from '../../choice/model/session-choice';
 import type { StartState } from '../types/start-button.types';
-import { useMatchingInstall, useMatchingSession } from './use-in-progress';
+import { useMatchingInstall } from './use-matching-install';
+import { useMatchingSession } from './use-matching-session';
 import { useSessionStart } from './use-session-start';
 import type { Deps } from '../types/use-start-action.types';
 

@@ -7,3 +7,5 @@ export type Props = {
   selected: Repository; focus: RequirementsFocus | null; installer: Installer;
   onBack: () => void; onRemove: () => void; onNewSession: (id: string) => void; onOpenSettings: () => void; onOpenGuide: (file: string) => void;
 };
+export type Place = { section: Section; stage: string; key?: string };
+export type Environment = { id: string; label: string };

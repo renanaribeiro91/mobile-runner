@@ -1,6 +1,6 @@
 import { hostIsMac } from '../../../../shared/platforms/model/platform-labels';
 import { forHost } from './host-text';
-import type { Guide } from '../../center/types/help.types';
+import type { Guide } from '../types/guides.types';
 
 // Keep the Markdown in docs/guias as the single source of help content.
 const markdownFiles = import.meta.glob('../../../../../../docs/guias/*/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;

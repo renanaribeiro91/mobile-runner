@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { invoke } from '../../../../shared/runner/model/runner';
+import { ask } from '../../../../shared/runner/model/runner';
 import { explain } from '../../../../shared/runner/model/runner-error';
 import { watchDevices } from '../../../../shared/devices/model/device-watch';
 import { hostIsMac } from '../../../../shared/platforms/model/platform-labels';
@@ -11,7 +11,7 @@ export function usePhones(active: boolean, setNotice: (text: string) => void) {
   const [looking, setLooking] = useState(false);
   const read = useCallback(async () => {
     setLooking(true);
-    try { const next = await invoke('mirror.phones', {}) as Found; setFound(next); setNotice(''); return next; }
+    try { const next = await ask<Found>('mirror.phones'); setFound(next); setNotice(''); return next; }
     catch (error) { setNotice(explain(error)); return null; }
     finally { setLooking(false); }
   }, [setNotice]);

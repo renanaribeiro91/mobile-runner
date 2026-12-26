@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { curlCommand, curlWindows, fetchCode, shellQuote } from '../../../../../ui/src/features/sessions/logs/request/model/curl.ts';
+import { curlCommand, curlWindows, fetchCode, shellQuote } from '../../../../../ui/src/features/sessions/logs/request/curl/model/curl.ts';
 
 const base = { method: 'GET', url: 'https://api.exemplo.com/itens?a=1&b=2', requestHeaders: {}, request: { kind: 'empty', size: 0 } };
 

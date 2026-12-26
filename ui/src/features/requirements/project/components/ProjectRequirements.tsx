@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { Hint } from '../../../../shared/text/components/hint';
+import { Hint } from '../../../../shared/text/components/Hint';
 import { hostIsMac, platformLabels } from '../../../../shared/platforms/model/platform-labels';
 import { stageLabel } from '../../../../shared/stages/model/stages';
 import type { Cells } from '../../../../shared/stages/types/stages.types';
@@ -8,29 +7,13 @@ import type { Installer } from '../../tools/types/install-tool.types';
 import type { RequirementsFocus } from '../../tools/types/prerequisites.types';
 import type { Repository, Row, ConfigureTarget } from '../types/project-requirements.types';
 import { requirementsTarget } from '../model/requirements-target';
-import { ConfigureActions, planRows } from '../../plan/components/plan-rows';
-import { useCatalog } from '../../tools/components/prerequisites';
+import { ConfigureActions } from '../../plan/components/ConfigureActions';
+import { planRows } from '../../plan/model/plan-rows';
+import { RowFixButton } from '../../plan/components/RowFixButton';
+import { useCatalog } from '../../tools/hooks/use-catalog';
 import { RequirementRow } from './RequirementRow';
-
-/** What was asked to be seen is scrolled to and focused, once per request. */
-function useFocusedHeading(focus: RequirementsFocus | null, chosen: RequirementsFocus | null) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando o foco muda, para rolar até o título uma vez.
-  useEffect(() => {
-    if (!chosen || chosen.tab) return;
-    heading.current?.scrollIntoView({ block: 'start' }); heading.current?.focus();
-  }, [focus]);
-  return heading;
-}
-
-/** The verification in one sentence. */
-function summaryOf(failure: string, rows: Row[] | null, pending: Row[], unverified: number) {
-  if (failure) return 'Não foi possível verificar';
-  if (rows === null) return 'Verificando…';
-  if (pending.length === 0) return unverified ? 'Verificando o projeto…' : 'Pronto para rodar';
-  if (pending.some(row => row.status === 'missing')) return 'Ainda não dá para rodar';
-  return `Pronto para rodar, com ${pending.length === 1 ? 'um aviso' : `${pending.length} avisos`}`;
-}
+import { useFocusedHeading } from '../hooks/use-focused-heading';
+import { summaryOf } from '../model/requirements-summary';
 
 export function ProjectRequirements({ focus, installer, onConfigure, onOpenSettings, onHowTo, repository, availability, selection }: {
   availability?: Cells; selection: { sourceMode: 'local' | 'ref'; ref?: string }; installer: Installer; focus: RequirementsFocus | null; onConfigure: (target: ConfigureTarget) => void; onOpenSettings: () => void; onHowTo?: () => void; repository: Repository;
@@ -41,13 +24,15 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
   const heading = useFocusedHeading(focus, chosen);
   const { items, failure, verify } = useRequirementsPlan({ repositoryId: repository.id, stage, platform, variant, selection }, { skip: nothingRuns, focus });
   const link = (code?: string | null) => (code && catalog.get(code)) || null;
-  const rows = items && planRows(items, stage, link, { onConfigure, onOpenSettings, onHowTo, onVerifyAgain: () => { void verify(true); } });
+  const rows = items && planRows(items, link);
+  const actions = { onConfigure, onOpenSettings, onHowTo, onVerifyAgain: () => { void verify(true); } };
   const unverified = items?.filter(item => item.status === 'pending').length ?? 0;
 
   const pending = rows?.filter(row => row.status !== 'ok') ?? [], completed = rows?.filter(row => row.status === 'ok' && !row.quiet) ?? [];
   const summary = summaryOf(failure, rows, pending, unverified);
   const tone = failure ? 'blocked' : rows === null || unverified ? 'warn' : pending.length === 0 ? 'ok' : pending.some(row => row.status === 'missing') ? 'blocked' : 'warn';
-  const renderRow = (row: Row) => <RequirementRow key={row.key} row={row} item={row.status !== 'ok' ? link(row.code) : null} installer={installer} />;
+  const renderRow = (row: Row) => <RequirementRow key={row.key} row={row} item={row.status !== 'ok' ? link(row.code) : null} installer={installer}
+    action={row.fix && <RowFixButton fix={row.fix} stage={stage} actions={actions} />} />;
   if (nothingRuns) return <section aria-labelledby="project-requirements-title" className="requirements">
     <h2 id="project-requirements-title" ref={heading} tabIndex={-1} className="sr-only">Como rodar</h2>
     <div className="notice" role="status"><span>O arquivo do projeto nesta versão ainda não configura nenhuma plataforma ({hostIsMac ? 'Navegador, Android ou iPhone' : 'Navegador ou Android'}) em nenhum ambiente.</span>

@@ -4,12 +4,7 @@ import { invoke } from '../../../../../shared/runner/model/runner';
 import { lastPlace } from '../../panel/model/environment-memory';
 import type { Place } from '../../panel/types/environment-memory.types';
 import type { Environment } from '../../panel/hooks/use-environment';
-
-/** A pasted "lat, long" pair (as maps copy it) fills both fields. */
-function pastedPlace(text: string) {
-  const [latitude, longitude, ...rest] = text.split(',').map(part => part.trim());
-  return rest.length === 0 && longitude !== undefined && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && latitude !== '' && longitude !== '' ? { latitude, longitude } : null;
-}
+import { pastedPlace } from '../model/pasted-place';
 
 /** Where the device says it is. The fields start where it already is when it can say (never a made-up place); otherwise they start empty with the reason. */
 export function PlaceForm({ sessionId, environment: { available, busy, run } }: { sessionId: string; environment: Environment }) {
