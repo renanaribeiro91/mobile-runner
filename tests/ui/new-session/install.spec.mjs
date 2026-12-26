@@ -356,6 +356,7 @@ test('Instalar arquivo: o único aparelho usável já vem escolhido, e com vári
 });
 
 test('Instalar arquivo: um arquivo do outro sistema troca a plataforma em vez de dar erro', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   await withServer(async url => {
     const both = { ...repository, manifest: { ...repository.manifest, platforms: { web: {}, android: {}, ios: {} } } };
     const { app, section } = await open(url, { repo: both, picked: '/Users/pessoa/Downloads/app.ipa' });
@@ -371,6 +372,7 @@ test('Instalar arquivo: um arquivo do outro sistema troca a plataforma em vez de
 });
 
 test('no navegador, "Instalar o app" diz por que não está disponível; com vários aparelhos, Automático diz qual vai usar', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   await withServer(async url => {
     const { app, section } = await open(url);
     try {

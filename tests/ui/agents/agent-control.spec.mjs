@@ -318,6 +318,7 @@ async function explains(control, ...texts) {
 }
 
 test('Agente pode tocar e digitar: uma chave só, igual em toda plataforma; a aba Agentes guarda a escolha geral', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   test.setTimeout(90000);
   const data = baseFixture();
   data.sessions = [{ id: IPHONE, repositoryId: 'banco', state: 'APP_READY', appStatus: 'OPEN', stage: 'dsv', platform: 'ios', createdAt: new Date(now - 60000).toISOString(), device: 'iPhone Reneco', deviceOs: 'iOS 26.5', screen: 'interactive', readiness: 'APP_LAUNCHED' }];

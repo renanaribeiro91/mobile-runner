@@ -4,6 +4,8 @@ if (process.type === 'browser') {
   if (process.platform === 'darwin') app.setActivationPolicy('accessory');
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,MacWebContentsOcclusion');
+  // Playwright asks for no secret store at all, which the Runner refuses on Linux: there the tests use the system's, as a person does.
+  if (process.platform === 'linux') app.commandLine.removeSwitch('password-store');
   const { showInactive, maximize } = BrowserWindow.prototype;
   const fullScreen = new WeakSet();
   // Electron's own answer is an error box on the person's screen that holds the process: a test ends and says why in its output instead.
@@ -15,5 +17,7 @@ if (process.type === 'browser') {
   BrowserWindow.prototype.setFullScreen = function (on) { fullScreen[on ? 'add' : 'delete'](this); this.emit(on ? 'enter-full-screen' : 'leave-full-screen'); };
   BrowserWindow.prototype.isFullScreen = function () { return fullScreen.has(this); };
   app.focus = () => {};
-  app.on('browser-window-created', (_event, window) => { window.setOpacity(0); window.setIgnoreMouseEvents(true); });
+  // Linux stops drawing a window with no opacity at all (one frame a second), so there it keeps the least that still draws.
+  const unseen = process.platform === 'linux' ? 0.01 : 0;
+  app.on('browser-window-created', (_event, window) => { window.setOpacity(unseen); window.setIgnoreMouseEvents(true); });
 }

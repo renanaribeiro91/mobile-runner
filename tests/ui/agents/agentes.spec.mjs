@@ -62,7 +62,7 @@ test('primeira vez: os quatro passos ficam à vista, Conectar liga o passo no lu
   try {
     await expect(page.getByText('Faltam 3 itens')).toBeVisible();
     await expect(page.locator('.agent-summary')).toContainText('Conectar o Claude Code');
-    await expect(page.locator('.agent-step h2')).toHaveText(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'O que o agente pode fazer no app']);
+    await expect(page.locator('.agent-step h2')).toHaveText(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no computador e nos aparelhos', 'O que o agente pode fazer no app']);
     await expect(page.locator('.agent-skill')).toHaveText(SKILLS.map(title => new RegExp(`^${title}`)));
     await expect(step(page, 'Runner Copiloto').getByText('Não instalado')).toBeVisible();
     const before = await columns(page, 'Conectar o Claude Code');
@@ -98,14 +98,14 @@ test('Desatualizado, não instalado e conexão que falha: ação certa na coluna
     await expect(update).toBeVisible();
     await expect(step(page, 'Conectar o Claude Code').getByText('Desatualizado')).toBeVisible();
     const before = await columns(page, 'Conectar o Claude Code');
-    const top = await step(page, 'Acessos no Mac e nos aparelhos').boundingBox();
+    const top = await step(page, 'Acessos no computador e nos aparelhos').boundingBox();
     await update.click();
     const alert = step(page, 'Conectar o Claude Code').getByRole('alert');
     await expect(alert).toBeVisible();
     await expect(step(page, 'Conectar o Claude Code').getByText('Desatualizado')).toBeVisible();
     await expect(update).toBeEnabled();
     expect(await columns(page, 'Conectar o Claude Code')).toEqual(before);
-    expect((await step(page, 'Acessos no Mac e nos aparelhos').boundingBox()).x).toBe(top.x);
+    expect((await step(page, 'Acessos no computador e nos aparelhos').boundingBox()).x).toBe(top.x);
 
     await set({ agents: [{ agent: 'claude', state: 'not-installed', installUrl: 'https://claude.ai/code' }] });
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -118,10 +118,11 @@ test('Desatualizado, não instalado e conexão que falha: ação certa na coluna
 });
 
 test('acessos: tudo sempre à vista, o item que falta traz Como liberar e vira Liberado no lugar, nenhum aparelho tem orientação', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   test.setTimeout(60000);
   const { app, server, page, set } = await launch(base({ agents: [{ agent: 'claude', state: 'connected' }] }));
   try {
-    const access = step(page, 'Acessos no Mac e nos aparelhos');
+    const access = step(page, 'Acessos no computador e nos aparelhos');
     await expect(access.locator('.access-item')).toHaveCount(4);
     await expect(access.locator('h3')).toHaveText([/^Neste Mac/, /^Reneco/]);
     const trust = access.locator('.access-item', { hasText: 'Confiar neste computador' });
@@ -155,10 +156,11 @@ test('acessos: tudo sempre à vista, o item que falta traz Como liberar e vira L
 });
 
 test('Liberar que falha fica no item e o estado anterior continua visível; a chave geral aplica na hora e volta atrás com aviso se falhar', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   test.setTimeout(60000);
   const { app, server, page, set, calls } = await launch(base({ agents: [{ agent: 'claude', state: 'connected' }] }));
   try {
-    const item = step(page, 'Acessos no Mac e nos aparelhos').locator('.access-item', { hasText: 'Ferramentas de desenvolvedor' });
+    const item = step(page, 'Acessos no computador e nos aparelhos').locator('.access-item', { hasText: 'Ferramentas de desenvolvedor' });
     await item.getByRole('button', { name: 'Liberar' }).click();
     await expect(item.getByRole('alert')).toBeVisible();
     await expect(item).toContainText('Falta liberar');
@@ -213,7 +215,7 @@ test('o resumo bate com a contagem real e cita o que falta: 1 item, 2 itens, pas
     await page.evaluate(() => window.__emit('agents.access', { groups: window.__state.groups }));
     await expect(summary).toContainText('Faltam 2 itens');
     await expect(summary).toContainText('Ferramentas de desenvolvedor · no Mac; Confiar neste computador · no iPhone Reneco');
-    await expect(step(page, 'Acessos no Mac e nos aparelhos')).toContainText('2 faltam');
+    await expect(step(page, 'Acessos no computador e nos aparelhos')).toContainText('2 faltam');
     await set({ agents: [{ agent: 'claude', state: 'not-connected' }] });
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(summary).toContainText('Faltam 3 itens', { timeout: 8000 });
@@ -226,7 +228,7 @@ test('leitura dos acessos que falha nunca vira "Tudo pronto" nem "Nenhum celular
   const { app, server, page, set } = await launch(base({ agents: [{ agent: 'claude', state: 'connected' }], groups: [mac('ok'), iphone('ok', 'ok', 'ok')], accessFails: true }));
   try {
     const summary = page.locator('.agent-summary');
-    const access = step(page, 'Acessos no Mac e nos aparelhos');
+    const access = step(page, 'Acessos no computador e nos aparelhos');
     await expect(access).toContainText('Não conferido');
     await expect(access).toContainText('Não deu para conferir os acessos agora. O Runner tenta de novo sozinho.');
     await expect(summary).toContainText('Acessos não conferidos');

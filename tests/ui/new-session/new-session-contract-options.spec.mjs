@@ -50,6 +50,7 @@ async function open(extra = {}) {
 }
 
 test('as escolhas vêm da tabela da versão: nomes, variantes e plataforma desabilitada com o motivo', async () => {
+  test.skip(process.platform !== 'darwin', 'só no macOS: a tela oferece o iPhone');
   const { app, server, page, section, calls } = await open();
   try {
     await expect(section.getByRole('radio', { name: 'Desenvolver' })).toBeChecked();

@@ -23,10 +23,16 @@ Rode a verificação que a mudança alcança, não a suíte inteira a cada ediç
 | `electron/` (canais, preload, schemas) | `npm test`, `npm run test:integration`, `npm run test:ui` |
 | `docs/guias/` | nenhuma suíte; confira que cada tópico da Ajuda continua apontando para um arquivo existente, porque a Ajuda lê esses `.md` no build |
 | `tests/` | só a suíte do arquivo que você mexeu |
-| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/verification/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado) |
+| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/verification/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado). Roda no macOS, no Linux (sem tela: `dbus-run-session xvfb-run -a node ...`) e no Windows, onde não mede a memória |
 | `.gitignore`, documentação fora de `docs/guias/`, arquivo que não entra no build | nenhuma |
 
 Durante o trabalho, teste focado: `node scripts/development/run-tests.mjs tests/unit/<arquivo>`. Rodar o arquivo direto com `node --test` exige `MR_DATA_DIR` apontando para uma pasta temporária: sem ela o teste falha ao carregar, porque nenhum teste escreve na pasta de dados da pessoa (`~/.mobile-runner`). O gate completo roda uma vez, depois da última edição.
+
+Os testes de tela rodam no macOS e no Linux; o que só existe com iPhone é pulado fora do Mac, com o motivo. No Linux sem tela, eles precisam de um gerenciador de janelas e do cofre de senhas do sistema (`xvfb`, `openbox` e `gnome-keyring`), porque o Runner usa os dois como num computador comum:
+
+```sh
+dbus-run-session xvfb-run -a -s "-screen 0 1600x1000x24" bash -c 'openbox & echo x | gnome-keyring-daemon --unlock --components=secrets; XDG_CURRENT_DESKTOP=GNOME npx playwright test tests/ui'
+```
 
 Três casos em que a tabela engana — nesses, rode a linha mais ampla:
 

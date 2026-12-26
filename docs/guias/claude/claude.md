@@ -66,7 +66,7 @@ Enquanto a tela carrega, ela diz “Verificando o agente…”. Depois ela apare
 
 **2. Runner Copiloto (opcional).** O agente Runner Copiloto e as 7 habilidades (operar, investigar, validar, depurar, corrigir, cumprir uma spec e montar as evidências) ficam sempre listados, com a frase de cada uma. Só o selo e o botão mudam: **Não instalado** com **Instalar**, **Instalado** com **Remover**, **Atualizando…**, ou **Indisponível** sem botão e a frase “Precisa do Claude Code instalado.”.
 
-**3. Acessos no Mac e nos aparelhos.** Um grupo pelo computador e por celular conectado, com todos os itens que o Runner sabe conferir, sempre à vista: **Liberado**, **Falta liberar** (com **Como liberar** em passos e, quando o Runner faz sozinho, o botão **Liberar**) ou **Não conferido** (o que o aparelho ainda não informou). Sem aparelho conectado aparece o grupo “Nenhum celular conectado” com a orientação para ligar um por cabo ou abrir um aparelho virtual.
+**3. Acessos no computador e nos aparelhos.** Um grupo pelo computador e por celular conectado, com todos os itens que o Runner sabe conferir, sempre à vista: **Liberado**, **Falta liberar** (com **Como liberar** em passos e, quando o Runner faz sozinho, o botão **Liberar**) ou **Não conferido** (o que o aparelho ainda não informou). Sem aparelho conectado aparece o grupo “Nenhum celular conectado” com a orientação para ligar um por cabo ou abrir um aparelho virtual.
 
 **4. O que o agente pode fazer no app.** A chave **Agente pode tocar e digitar** vale igual em todo aparelho e no navegador. Ela já vem ligada.
 

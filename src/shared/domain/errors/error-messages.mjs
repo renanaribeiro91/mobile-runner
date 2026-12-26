@@ -374,7 +374,7 @@ export const errorMessages = {
   IPHONE_SCREEN_CLOSED: 'A tela deste iPhone ainda não foi aberta no Runner. Abra a sessão e a imagem aparece sozinha.',
   IPHONE_CABLE_PERMISSION: 'O macOS ainda não deixou o Mobile Runner ver a tela do iPhone pelo cabo. Abra Ajustes do Sistema > Privacidade e Segurança > Câmera e ligue Mobile Runner: é o nome que a Apple dá a essa permissão, e a câmera do Mac não é usada.',
   IPHONE_CABLE_SAME_NAME: 'Há dois iPhones com o mesmo nome no cabo, e o macOS não diz qual é qual. Mude o nome de um deles em Ajustes > Geral > Sobre, ou deixe só um no cabo.',
-  WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja Acessos no Mac e nos aparelhos na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
+  WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja Acessos no computador e nos aparelhos na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
   IOS_DEVICE_USB_REQUIRED: "O Runner não encontrou este iPhone pelo cabo USB nem no Wi-Fi do Mac, então não consegue mostrar nem controlar a tela dele. Conecte o cabo ou deixe o iPhone desbloqueado no mesmo Wi-Fi e tente de novo.",
   WDA_SERVICE_INTERRUPTED: "O serviço de testes do iPhone ou do Mac caiu duas vezes seguidas ao abrir o controle. Selecione Tentar de novo; se repetir, reconecte o iPhone (ou feche e abra o Simulador) e, em último caso, reinicie o aparelho.",
   WDA_BUILD_FAILED: "Não foi possível compilar o agente que controla o iPhone. Confira se o Xcode abre e tem a plataforma do iOS instalada, e tente de novo.",

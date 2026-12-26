@@ -166,10 +166,10 @@ test('Agentes: conferência lenta não empilha outra, o tempo esgotado não vira
   });
   try {
     await nav(page, 'Agentes').click();
-    await expect(page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' })).toBeVisible({ timeout: 10000 });
-    expect(await page.locator('.agent-step h2').allTextContents(), 'passos na ordem').toEqual(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no Mac e nos aparelhos', 'O que o agente pode fazer no app']);
+    await expect(page.getByRole('region', { name: 'Acessos no computador e nos aparelhos' })).toBeVisible({ timeout: 10000 });
+    expect(await page.locator('.agent-step h2').allTextContents(), 'passos na ordem').toEqual(['Conectar o Claude Code', 'Runner Copiloto opcional', 'Acessos no computador e nos aparelhos', 'O que o agente pode fazer no app']);
     expect(await page.locator('.access-group h3').allTextContents(), 'o que é do Mac fica sob o Mac, cada aparelho com o nome dele').toEqual(['Neste MacmacOS 26.1', 'RenecoiPhone', 'PixelAndroid']);
-    const access = page.getByRole('region', { name: 'Acessos no Mac e nos aparelhos' });
+    const access = page.getByRole('region', { name: 'Acessos no computador e nos aparelhos' });
     await expect(access.locator('.access-item')).toHaveCount(4);
     await expect(access.locator('.access-item', { hasText: 'Gravação de Tela' })).toContainText('Falta liberar');
     await expect(access.locator('.access-item', { hasText: 'Depuração USB' })).toContainText('Liberado');
