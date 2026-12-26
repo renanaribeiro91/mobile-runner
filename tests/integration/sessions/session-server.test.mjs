@@ -15,7 +15,9 @@ const waitForMessage = (port, matches) => new Promise(resolve => {
 
 test('core informa falha de início assíncrona', async t => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-server-')));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let second;
+  // The core still writes in the folder until it ends.
+  t.after(async () => { if (second?.kill()) await once(second, 'close'); await rm(root, { recursive: true, force: true }); });
   process.env.MR_DATA_DIR = root;
   const checkout = path.join(root, 'checkout');
   await mkdir(checkout);
@@ -51,8 +53,7 @@ test('core informa falha de início assíncrona', async t => {
     process.parentPort = port;
     process.on('message', data => port.emit('message', { data }));
     await import(${JSON.stringify(serverUrl)}); process.send({ ready: true });`;
-  const second = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
-  t.after(() => second.kill());
+  second = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
   await once(second, 'message');
   let reply = once(second, 'message');
   second.send({ id: 1, channel: 'settings.get', payload: {} });

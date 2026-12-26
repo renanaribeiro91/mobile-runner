@@ -13,7 +13,9 @@ const serverUrl = new URL('../../../src/entrypoints/core/lifecycle/server.mjs', 
 
 test('logs persistidos têm a mesma leitura sanitizada via CLI e IPC do Core', async t => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-log-parity-')));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let core;
+  // The core still writes in the folder until it ends.
+  t.after(async () => { if (core?.kill()) await once(core, 'close'); await rm(root, { recursive: true, force: true }); });
   const previous = process.env.MR_DATA_DIR;
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
@@ -48,10 +50,9 @@ test('logs persistidos têm a mesma leitura sanitizada via CLI e IPC do Core', a
     process.on('message', data => port.emit('message', { data }));
     await import(${JSON.stringify(serverUrl)});
     process.send({ ready: true });`;
-  const core = spawn(process.execPath, ['--input-type=module', '-e', script], {
+  core = spawn(process.execPath, ['--input-type=module', '-e', script], {
     env, stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
-  t.after(() => core.kill());
   const [ready] = await once(core, 'message', { signal: AbortSignal.timeout(15000) });
   assert.equal(ready.ready, true);
   const response = once(core, 'message', { signal: AbortSignal.timeout(15000) });

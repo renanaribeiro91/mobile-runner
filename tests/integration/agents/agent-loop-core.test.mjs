@@ -13,7 +13,9 @@ const at = seconds => new Date(Date.UTC(2026, 11, 3, 10, 0, seconds)).toISOStrin
 test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de atividade, pelo núcleo e pelo socket de verdade', async t => {
   if (process.platform === 'win32') return;
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-loop-')));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let core;
+  // The core still writes in the folder until it ends.
+  t.after(async () => { if (core?.kill()) await once(core, 'close'); await rm(root, { recursive: true, force: true }); });
   const previous = process.env.MR_DATA_DIR;
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
@@ -44,8 +46,7 @@ test('o agente lê e filtra o console e a rede de uma sessão e deixa a linha de
     process.on('message', data => port.emit('message', { data }));
     await import(${JSON.stringify(serverUrl)});
     process.send({ ready: true });`;
-  const core = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
-  t.after(() => core.kill());
+  core = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
   await once(core, 'message', { signal: AbortSignal.timeout(15000) });
   await waitForRunner(root, { deadlineMs: 15000 });
 

@@ -13,7 +13,9 @@ const BROKEN = 'local.stale-000000000000';
 test('ações do agente no núcleo de verdade: projeto quebrado pode ser tirado, a aprovação mostra os nomes das sessões e compartilhar sessão parada recusa antes de perguntar', async t => {
   if (process.platform === 'win32') return;
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-actions-')));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  let core;
+  // The core still writes in the folder until it ends.
+  t.after(async () => { if (core?.kill()) await once(core, 'close'); await rm(root, { recursive: true, force: true }); });
   const previous = process.env.MR_DATA_DIR;
   process.env.MR_DATA_DIR = root;
   t.after(() => { if (previous === undefined) delete process.env.MR_DATA_DIR; else process.env.MR_DATA_DIR = previous; });
@@ -32,8 +34,7 @@ test('ações do agente no núcleo de verdade: projeto quebrado pode ser tirado,
     process.on('message', data => port.emit('message', { data }));
     await import(${JSON.stringify(serverUrl)});
     process.send({ ready: true });`;
-  const core = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
-  t.after(() => core.kill());
+  core = spawn(process.execPath, ['--input-type=module', '-e', script], { env: { ...process.env, MR_DATA_DIR: root }, stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
   const asked = [];
   core.on('message', message => { if (message.event === 'device.confirmation') asked.push(message.payload); });
   await once(core, 'message', { signal: AbortSignal.timeout(15000) });
