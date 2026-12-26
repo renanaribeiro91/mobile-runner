@@ -245,7 +245,7 @@ export const errorMessages = {
   PATH_ESCAPE: "O caminho informado sai da pasta permitida ou não é um arquivo comum. Use um caminho dentro do projeto e tente de novo.",
   PORT_INVALID: "A porta informada é inválida. Use um número de 1 a 65535.",
   // Git, repositórios e origem do código
-  GIT_ARCHIVE_UNSAFE: "A versão do código escolhida tem itens que o Runner não copia por segurança, como links ou submódulos. Escolha outra versão ou remova esses itens.",
+  GIT_ARCHIVE_UNSAFE: "A versão do código escolhida tem itens que o Runner não copia por segurança, como links para fora do projeto ou submódulos. Escolha outra versão ou remova esses itens.",
   GIT_ARCHIVE_FAILED: "Não foi possível copiar os arquivos da versão do código escolhida. Confira o espaço em disco e o acesso ao projeto e tente de novo.",
   SOURCE_MODE_INVALID: "O código escolhido é inválido. Escolha o código local, uma versão específica ou o repositório remoto.",
   SOURCE_REF_REQUIRES_REF_MODE: "Uma versão do código só pode ser informada com a opção de versão específica. Remova a versão ou troque a opção.",

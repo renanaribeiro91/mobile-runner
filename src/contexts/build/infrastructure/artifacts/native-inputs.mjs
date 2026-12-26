@@ -1,25 +1,43 @@
 // @ts-check
 import { createHash } from 'node:crypto';
-import { lstat, readdir } from 'node:fs/promises';
+import { readdir, readlink, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileHash } from '../../../../shared/files/file-hash.mjs';
+import { inside } from '../../../../shared/files/owned-paths.mjs';
 import { exec } from '../../../../shared/process/execution/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
 import { NATIVE_DIR, ROOT_FILES, GENERATED_DIRS, WEB_BUNDLES, CONCURRENCY } from './native-inputs.constants.mjs';
 
+/** What a link stands for: a file or folder of the project (packages are answered by the lockfile), or only the address it names. */
+async function followed(root, file) {
+  const real = await realpath(file).catch(() => null);
+  if (!real || !inside(root, real) || real.split(path.sep).includes('node_modules')) return null;
+  return { real, directory: (await stat(real)).isDirectory() };
+}
+
 async function listInputs(work, platform) {
-  const files = [];
-  async function visit(relative) {
+  const files = [], links = [], root = await realpath(work).catch(() => work);
+  async function visit(relative, above) {
     for (const entry of await readdir(path.join(work, relative), { withFileTypes: true }).catch(() => [])) {
       const child = path.posix.join(relative, entry.name);
-      if (entry.isDirectory() && !GENERATED_DIRS.has(entry.name) && !WEB_BUNDLES.has(child)) await visit(child);
+      if (GENERATED_DIRS.has(entry.name) || WEB_BUNDLES.has(child)) { if (entry.isFile()) files.push(child); continue; }
+      if (entry.isDirectory()) await visit(child, above);
       else if (entry.isFile()) files.push(child);
+      else if (entry.isSymbolicLink()) {
+        const target = await followed(root, path.join(work, child));
+        links.push([child, await readlink(path.join(work, child))]);
+        // A link to a folder it is in has nothing new and would never end.
+        if (target?.directory) { if (!above.includes(target.real) && !inside(target.real, path.join(root, child))) await visit(child, [...above, target.real]); }
+        else if (target) files.push(child);
+      }
     }
   }
-  await visit(NATIVE_DIR[platform]);
+  await visit(NATIVE_DIR[platform], []);
   const native = files.length;
-  for (const entry of await readdir(work, { withFileTypes: true }).catch(() => [])) if (entry.isFile() && ROOT_FILES.test(entry.name)) files.push(entry.name);
-  return { files: files.sort(), native };
+  for (const entry of await readdir(work, { withFileTypes: true }).catch(() => [])) {
+    if (ROOT_FILES.test(entry.name) && (entry.isFile() || (entry.isSymbolicLink() && await followed(root, path.join(work, entry.name))))) files.push(entry.name);
+  }
+  return { files: files.sort(), links: links.sort(([left], [right]) => left < right ? -1 : 1), native };
 }
 
 async function hashAll(work, files) {
@@ -28,7 +46,7 @@ async function hashAll(work, files) {
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, async () => {
     while (next < files.length) {
       const index = next++;
-      hashes[index] = (await lstat(path.join(work, files[index])).catch(() => null))?.isFile() ? await fileHash(path.join(work, files[index])) : null;
+      hashes[index] = (await stat(path.join(work, files[index])).catch(() => null))?.isFile() ? await fileHash(path.join(work, files[index])) : null;
     }
   }));
   return hashes;
@@ -45,13 +63,13 @@ export const xcodeToolchain = () => xcodeVersion ??= resolveBinary('xcodebuild')
  * @param {{ work: string, platform: 'android'|'ios', live: boolean, version: string, steps: unknown, env: Record<string, string>, volatileEnv?: string[], extra?: unknown, toolchain: () => Promise<unknown> }} input
  */
 export async function nativeInputsDigest({ work, platform, live, version, steps, env, volatileEnv = [], extra, toolchain }) {
-  const { files, native } = await listInputs(work, platform);
+  const { files, links, native } = await listInputs(work, platform);
   const hashes = await hashAll(work, files);
   const environment = Object.entries(env).filter(([key]) => !volatileEnv.includes(key)).sort(([a], [b]) => a.localeCompare(b));
   const withToolchain = async () => {
     const toolchainId = await toolchain();
     const provable = live && native > 0 && toolchainId !== null;
-    const digest = createHash('sha256').update(JSON.stringify({ platform, files: files.map((file, index) => [file, hashes[index]]), steps, environment, extra, toolchain: toolchainId, arch: process.arch, ...(provable ? {} : { version }) })).digest('hex');
+    const digest = createHash('sha256').update(JSON.stringify({ platform, files: files.map((file, index) => [file, hashes[index]]), ...(links.length ? { links } : {}), steps, environment, extra, toolchain: toolchainId, arch: process.arch, ...(provable ? {} : { version }) })).digest('hex');
     return { digest, byNative: provable, files: files.length };
   };
   // The compile may install the build-tools or the platform the project asks for: the same inputs, with the toolchain that really compiled them.

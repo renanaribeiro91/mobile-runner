@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../support/helpers.mjs';
 import { nativeInputsDigest } from '../../../../../src/contexts/build/infrastructure/artifacts/native-inputs.mjs';
@@ -94,4 +94,26 @@ test('o Android compilado por outro JDK ou outras build-tools não é reaproveit
   assert.notEqual(jdkChanged.digest, first.digest, 'JDK atualizado');
   await mkdir(path.join(sdk, 'build-tools/35.0.0'), { recursive: true });
   assert.notEqual((await digest()).digest, jdkChanged.digest, 'build-tools novas');
+});
+
+test('arquivo ou pasta do projeto atrás de um link conta: mudar o conteúdo ou o destino dá chave nova; link em círculo não trava', { skip: process.platform === 'win32' }, async t => {
+  const work = await project(t, { 'shared/icon.txt': 'um', 'shared/strings/pt.txt': 'olá', 'other.txt': 'um' });
+  const plain = await digestOf(work);
+  await symlink('../../../shared/icon.txt', path.join(work, 'ios/App/App/icon.txt'));
+  await symlink('../../../shared/strings', path.join(work, 'ios/App/App/strings'));
+  await symlink('..', path.join(work, 'ios/App/App/volta'));
+  const linked = await digestOf(work);
+  assert.notEqual(linked, plain);
+  assert.equal(await digestOf(work), linked);
+  await writeFile(path.join(work, 'shared/icon.txt'), 'dois');
+  const file = await digestOf(work);
+  assert.notEqual(file, linked);
+  await writeFile(path.join(work, 'shared/strings/pt.txt'), 'oi');
+  const folder = await digestOf(work);
+  assert.notEqual(folder, file);
+  await writeFile(path.join(work, 'shared/icon.txt'), 'um');
+  const before = await digestOf(work);
+  await rm(path.join(work, 'ios/App/App/icon.txt'));
+  await symlink('../../../other.txt', path.join(work, 'ios/App/App/icon.txt'));
+  assert.notEqual(await digestOf(work), before);
 });

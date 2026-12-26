@@ -48,3 +48,20 @@ test('um tar que falha no meio devolve o erro em vez de derrubar o processo', as
   process.env.PATH = `${bin}${path.delimiter}${previous}`;
   await assert.rejects(stageGitSource({ root, sha, destination: path.join(temp, 'workspace') }), { code: 'GIT_ARCHIVE_FAILED' });
 });
+
+test('git que termina antes de o tar ser encontrado não deixa a extração esperando para sempre', { skip: process.platform === 'win32', timeout: 20000 }, async t => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'runner-archive-'));
+  const previous = process.env.PATH;
+  t.after(async () => { process.env.PATH = previous; await rm(temp, { recursive: true, force: true }); });
+  const root = path.join(temp, 'repo'), bin = path.join(temp, 'bin'); await mkdir(root); await mkdir(bin);
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args]).toString().trim();
+  run('init', '-q'); await writeFile(path.join(root, 'a.txt'), 'fixture'); run('add', '.'); run('commit', '-qm', 'fixture');
+  const sha = run('rev-parse', 'HEAD');
+  await writeFile(path.join(bin, 'git'), `#!/bin/sh\nexec "${git}" "$@"\n`, { mode: 0o755 });
+  // The folders in between make the search for tar outlast the whole git archive.
+  process.env.PATH = [bin, ...Array.from({ length: 12000 }, (_, index) => `/x${index}`), previous].join(path.delimiter);
+  const destination = path.join(temp, 'workspace');
+  await stageGitSource({ root, sha, destination });
+  assert.equal(await readFile(path.join(destination, 'a.txt'), 'utf8'), 'fixture');
+});

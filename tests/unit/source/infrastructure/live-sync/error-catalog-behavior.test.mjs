@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
-import { mkdir, writeFile, symlink } from 'node:fs/promises';
+import { mkdir, readFile, readlink, writeFile, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fixture } from '../../../../support/helpers.mjs';
@@ -57,17 +57,32 @@ test('SESSION_NOT_FOUND: sessão que não existe na pasta de dados tem frase pr�
   await assert.rejects(readSession(root, '00000000-0000-4000-8000-000000000000'), { code: 'SESSION_NOT_FOUND' });
 });
 
-test('GIT_ARCHIVE_UNSAFE: uma versão com link simbólico não é copiada para a sessão', async (t) => {
+test('GIT_ARCHIVE_UNSAFE: uma versão com link para fora do projeto não é copiada para a sessão', async (t) => {
   const temp = await fixture(t), repo = path.join(temp, 'repo');
   await mkdir(repo);
   const git = await resolveBinary('git');
   const run = (...args) => execFileSync(git, ['-C', repo, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
   run('init'); run('config', 'user.name', 'Fixture'); run('config', 'user.email', 'fixture@example.invalid');
   await writeFile(path.join(repo, 'a.txt'), 'a');
-  await symlink('a.txt', path.join(repo, 'atalho.txt'));
+  await symlink('../fora.txt', path.join(repo, 'atalho.txt'));
   run('add', '.'); run('commit', '-m', 'fixture');
   await assert.rejects(stageGitSource({ root: repo, sha: run('rev-parse', 'HEAD'), destination: path.join(temp, 'destino') }), { code: 'GIT_ARCHIVE_UNSAFE' });
   assert.ok(errorMessages.GIT_ARCHIVE_UNSAFE);
+});
+
+test('uma versão com link para dentro do projeto roda por branch, mesmo antes de o destino existir', { skip: process.platform === 'win32' }, async (t) => {
+  const temp = await fixture(t), repo = path.join(temp, 'repo'), destination = path.join(temp, 'destino');
+  await mkdir(path.join(repo, 'ios/links'), { recursive: true });
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', repo, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  run('init'); run('config', 'user.name', 'Fixture'); run('config', 'user.email', 'fixture@example.invalid');
+  await writeFile(path.join(repo, 'a.txt'), 'a');
+  await symlink('../../a.txt', path.join(repo, 'ios/links/a'));
+  await symlink('../../node_modules/plugin', path.join(repo, 'ios/links/plugin'));
+  run('add', '.'); run('commit', '-m', 'fixture');
+  await stageGitSource({ root: repo, sha: run('rev-parse', 'HEAD'), destination });
+  assert.equal(await readFile(path.join(destination, 'ios/links/a'), 'utf8'), 'a');
+  assert.equal(await readlink(path.join(destination, 'ios/links/plugin')), '../../node_modules/plugin');
 });
 
 test('Live Reload recusa caminho fora do projeto, link simbólico e uso depois de encerrado', async (t) => {
