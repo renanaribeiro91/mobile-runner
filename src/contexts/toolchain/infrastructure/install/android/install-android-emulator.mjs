@@ -7,13 +7,13 @@ import { toolFailure } from '../../../../../shared/process/failures/tool-failure
 import { windowsChildEnv } from '../../../../../shared/process/execution/windows-env.mjs';
 import { checkAcceleration } from '../../android/acceleration.mjs';
 import { hostAvdArchitecture, runnerAvdName } from '../../android/android-sdk.mjs';
-import { downloadTotal, installAndroidSdk, installTargetSdk, runSdkTool, sdkJavaHome, sdkManagerFor } from './install-android-sdk.mjs';
+import { androidHomes, downloadTotal, installAndroidSdk, installTargetSdk, runSdkTool, sdkJavaHome, sdkManagerFor } from './install-android-sdk.mjs';
 import { cancelledOr, done } from '../common/install-archive.mjs';
 import { ANDROID_ABIS } from './install-android-emulator.constants.mjs';
 
 /** The environment of `emulator -list-avds`: Windows needs its system variables, and the AVD folder is the one the tools use. */
 export function emulatorEnv(sdk, platform = process.platform, source = process.env) {
-  return { ...windowsChildEnv(platform, source), PATH: source.PATH ?? '', HOME: source.HOME ?? '', ANDROID_SDK_ROOT: sdk, ...(source.ANDROID_AVD_HOME ? { ANDROID_AVD_HOME: source.ANDROID_AVD_HOME } : {}) };
+  return { ...windowsChildEnv(platform, source), PATH: source.PATH ?? '', HOME: source.HOME ?? '', ANDROID_SDK_ROOT: sdk, ...androidHomes(source) };
 }
 
 /**

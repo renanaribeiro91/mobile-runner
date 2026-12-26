@@ -34,7 +34,7 @@ export const realTools = {
   // avdmanager answers its one question ("custom hardware profile?") from `input`, and needs the Java the Runner resolves.
   async avdmanager(sdk, args, input) {
     const javaHome = await sdkJavaHome();
-    const env = { ...sdkToolEnv({ sdk, javaHome, trust: await javaTrustOptions({ javaHome }) }), ...(process.env.ANDROID_AVD_HOME ? { ANDROID_AVD_HOME: process.env.ANDROID_AVD_HOME } : {}) };
+    const env = sdkToolEnv({ sdk, javaHome, trust: await javaTrustOptions({ javaHome }) });
     const target = spawnTarget(sdkTool(sdk, 'avdmanager'), args, { env });
     const pending = exec(target.file, target.args, { ...target.options, env, timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
     pending.child.stdin?.on('error', () => {});

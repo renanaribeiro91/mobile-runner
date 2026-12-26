@@ -11,7 +11,7 @@ import { findSdkManager } from '../../android/sdkmanager.mjs';
 import { managedAndroidSdk, toolchainRoot } from '../../environment/toolchains.mjs';
 import { done, fetchText, installArchive, ownedRoot, requestContext, swapInFolder } from '../common/install-archive.mjs';
 import { runInstaller } from '../common/watched-installer.mjs';
-import { ANDROID_REPOSITORY, ANDROID_MANIFEST } from './install-android-sdk.constants.mjs';
+import { ANDROID_REPOSITORY, ANDROID_MANIFEST, ANDROID_HOMES } from './install-android-sdk.constants.mjs';
 
 /** The archive of `packagePath` for this host (stable channel first); packages without host fields serve every host. */
 function androidArchive(manifest, { platform, arch }, packagePath = 'cmdline-tools;latest') {
@@ -44,9 +44,12 @@ export async function downloadTotal(packages, options, sdk) {
   } catch (error) { if (options.signal?.aborted) throw error; return undefined; }
 }
 
+/** Where the person keeps the Android settings and virtual devices, when it is not the default folder: every Android tool has to look in the same place. @param {NodeJS.ProcessEnv} source */
+export const androidHomes = source => Object.fromEntries(ANDROID_HOMES.filter(name => source[name]).map(name => [name, source[name]]));
+
 /** The minimal environment of an Android command-line tool. */
 export function sdkToolEnv({ sdk, javaHome, platform = process.platform, source = process.env, trust = '' }) {
-  return { ...windowsChildEnv(platform, source), PATH: `${path.join(javaHome, 'bin')}${path.delimiter}${source.PATH ?? ''}`, JAVA_HOME: javaHome, ANDROID_SDK_ROOT: sdk, HOME: source.HOME ?? '', LANG: 'en_US.UTF-8',
+  return { ...windowsChildEnv(platform, source), PATH: `${path.join(javaHome, 'bin')}${path.delimiter}${source.PATH ?? ''}`, JAVA_HOME: javaHome, ANDROID_SDK_ROOT: sdk, ...androidHomes(source), HOME: source.HOME ?? '', LANG: 'en_US.UTF-8',
     JAVA_TOOL_OPTIONS: [source.JAVA_TOOL_OPTIONS, javaProxyOptions(source), trust].filter(Boolean).join(' ') };
 }
 
