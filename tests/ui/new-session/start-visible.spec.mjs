@@ -13,7 +13,7 @@ test('a sessão iniciada aparece na hora em Sessões', async () => {
     if (channel === 'catalog.list') result = [{ id:'fixture', defaultBranch:'main', manifest:{ displayName:'Fixture', stages:{dsv:{}}, platforms:{web:{}}, variants:[] } }];
     else if (channel === 'session.plan') result = {status:'READY', items:[], planDigest:'a'.repeat(64), commitSha:'b'.repeat(40)};
     else if (channel === 'session.start') { started = true; result = {id:'d34db33f-0000-4000-8000-000000000000', state:'STARTING'};
-      setTimeout(() => process.parentPort.postMessage({ event: 'session.changed', payload: session }), 50); }
+      setTimeout(() => process.parentPort.postMessage({ event: 'session.changed', payload: session }), 0); }
     else if (channel === 'session.list') result = started ? [session] : [];
     else return process.parentPort.postMessage({id, ok:false, error:{code:'COMMAND_INVALID'}});
     process.parentPort.postMessage({id, ok:true, result});
@@ -30,6 +30,8 @@ test('a sessão iniciada aparece na hora em Sessões', async () => {
     await expect(list.getByLabel('Sessão', { exact: true }).locator('option').first()).toHaveText(/Fixture · .*Iniciando/, { timeout: 5000 });
     await expect(list.getByTestId('session-space')).toBeVisible();
     await expect(list.getByText('Nenhuma sessão ainda')).toHaveCount(0);
+    // The session is still starting: closing asks the person, and here the answer is to close and stop.
+    await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 1; });
   } finally { await app.close(); await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
 });
 

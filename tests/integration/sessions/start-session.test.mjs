@@ -1216,7 +1216,7 @@ async function testingOnPhone(t, platform, { builder, seen = [], extra = {}, dev
 }
 
 for (const platform of ['android', 'ios']) {
-  test(`Testar uma branch no ${platform === 'android' ? 'Android' : 'iPhone'}: o app abre pela rota do Runner, sem sincronizar arquivos, e trocar de branch não compila o app nativo de novo`, async t => {
+  test(`Testar uma branch no ${platform === 'android' ? 'Android' : 'iPhone'}: o app abre pela rota do Runner, sem sincronizar arquivos, e trocar de branch não compila o app nativo de novo`, { skip: platform === 'ios' && process.platform !== 'darwin' && 'só no macOS' }, async t => {
     const { context, begin, branch, built } = await testingOnPhone(t, platform);
     await branch('feat/login');
     const first = await begin('main', 'testing-a');

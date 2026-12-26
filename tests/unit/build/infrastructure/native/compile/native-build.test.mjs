@@ -137,7 +137,7 @@ for a in "$@"; do if [ "$a" = "--stop" ]; then touch stopped; exit 0; fi; done
 if [ -f stopped ] && [ ! -f "\${FAIL_TWICE:-none}" ]; then echo BUILD SUCCESSFUL; exit 0; fi
 echo "Could not read workspace metadata from cache" >&2; exit 1
 `);
-  const options = { sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath };
+  const options = { installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath };
   const result = await runNativeBuild(options);
   assert.deepEqual(result.repairs.map(item => item.code), ['NATIVE_REPAIR_GRADLE']);
   await rm(path.join(work, 'stopped'));
@@ -275,7 +275,7 @@ test('passo nativo que falha mostra o caminho do workspace da sessão encurtado,
   await mkdir(work, { recursive: true });
   await writeFile(path.join(work, 'package.json'), '{}');
   const script = `console.error('Error: Cannot find module ' + ${JSON.stringify(path.join(workspace, 'node_modules/@t/lib/index.js'))}); process.exit(1);`;
-  const options = { sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', script]] }, nodePath: process.execPath, npmCliPath: process.execPath };
+  const options = { installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', script]] }, nodePath: process.execPath, npmCliPath: process.execPath };
   await assert.rejects(runNativeBuild(options));
   const dump = await readFile(path.join(root, 'native-step-1.log'), 'utf8');
   assert.match(dump, /<workspace>\/node_modules\/@t\/lib\/index\.js/);
@@ -291,7 +291,7 @@ test('a saída do Gradle entra no log inteira e em ordem, num bloco de erro, e o
   const output = ['FAILURE: Build failed with an exception.', '', '* What went wrong:', "A problem occurred configuring project ':app'.",
     "> Invalid configuration 'defaultConfig': Invalid value for property 'applicationId'", '', '* Try:', '> Run with --stacktrace option to get the stack trace.', 'BUILD FAILED in 18s'];
   const script = `console.log('⚠️  CHAVE_X não definida — applicationId ficará vazio'); console.error(${JSON.stringify(output.join('\n'))}); process.exit(1);`;
-  await assert.rejects(runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv',
+  await assert.rejects(runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv',
     profile: { steps: [['node', '-e', script]] }, nodePath: process.execPath, npmCliPath: process.execPath }));
   const events = (await readFile(path.join(root, 'events.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line)).filter(item => item.channel === 'build');
   const error = events.find(item => item.lines?.includes("> Invalid configuration 'defaultConfig': Invalid value for property 'applicationId'"));
@@ -316,7 +316,7 @@ test('compilação nativa recusa começar sem 3 GB livres, antes de qualquer pas
   await mkdir(path.join(work, 'android'), { recursive: true });
   await writeFile(path.join(work, 'package.json'), '{}');
   await writeFile(path.join(work, 'android/gradlew'), '#!/bin/bash\ntouch compilou\n');
-  const options = { sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999998', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: '/x', env: {} };
+  const options = { installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999998', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: '/x', env: {} };
   await assert.rejects(runNativeBuild({ ...options, freeBytes: async () => 2 * 1024 ** 3 }), { code: 'NATIVE_DISK_INSUFFICIENT' });
   await assert.rejects(access(path.join(work, 'compilou')), { code: 'ENOENT' });
 });
@@ -328,13 +328,13 @@ test('passo que fica sem disco no meio (ENOSPC do npm, "No space left" do xcodeb
     const root = await fixture(t), work = path.join(root, 'work');
     await mkdir(work, { recursive: true });
     await writeFile(path.join(work, 'package.json'), '{}');
-    const options = { sessionRoot: root, sessionId: `99999999-9999-4999-8999-99999999999${index}`, work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', `console.error(${JSON.stringify(line)}); process.exit(1)`]] }, nodePath: process.execPath, npmCliPath: '/x', env: {} };
+    const options = { installJava: async () => null, sessionRoot: root, sessionId: `99999999-9999-4999-8999-99999999999${index}`, work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', `console.error(${JSON.stringify(line)}); process.exit(1)`]] }, nodePath: process.execPath, npmCliPath: '/x', env: {} };
     await assert.rejects(runNativeBuild(options), { code: 'NATIVE_DISK_INSUFFICIENT' }, line);
   }
   const root = await fixture(t), work = path.join(root, 'work');
   await mkdir(work, { recursive: true });
   await writeFile(path.join(work, 'package.json'), '{}');
-  await assert.rejects(runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999990', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', 'console.error("falhou por outro motivo"); process.exit(1)']] }, nodePath: process.execPath, npmCliPath: '/x', env: {} }), error => error.code !== 'NATIVE_DISK_INSUFFICIENT');
+  await assert.rejects(runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999990', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '-e', 'console.error("falhou por outro motivo"); process.exit(1)']] }, nodePath: process.execPath, npmCliPath: '/x', env: {} }), error => error.code !== 'NATIVE_DISK_INSUFFICIENT');
 });
 
 test('productFlavors é lido pelas chaves, com qualquer indentação e com blocos dentro de cada flavor', async t => {
@@ -403,7 +403,7 @@ echo "CI=\${CI:-vazio} HOME_SDK=$ANDROID_HOME APP=$APP_ID JAVA=$JAVA_HOME"
 echo "senha segredo-do-keystore"
 `);
   await chmod(path.join(work, 'android/gradlew'), 0o755);
-  const result = await runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, localSource: folder, platform: 'android', stage: 'dsv',
+  const result = await runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, localSource: folder, platform: 'android', stage: 'dsv',
     profile: { steps: [['node', '-e', "console.log('CI do script=' + process.env.CI)"]] }, nodePath: process.execPath, npmCliPath: process.execPath,
     loginEnv: async () => ({ ...process.env, APP_ID: 'com.exemplo.loja', JAVA_HOME: path.join(root, 'jdk-do-terminal'), ANDROID_HOME: path.join(root, 'nao-existe'), CI: undefined }) });
   assert.equal(result.steps, 2);

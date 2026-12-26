@@ -194,7 +194,7 @@ async function bootWith(t, adbBody, options) {
 }
 
 test('o boot do emulador diz em que etapa parou: nunca apareceu no adb, ou apareceu e o sistema não terminou de ligar', async t => {
-  await assert.rejects(bootWith(t, () => 'echo "List of devices attached"', { idleMs: 300 }), error => { assert.equal(error.code, 'DEVICE_BOOT_TIMEOUT'); assert.equal(error.details.stage, 'start'); return true; });
+  await assert.rejects(bootWith(t, () => 'echo "List of devices attached"', { idleMs: 6000 }), error => { assert.equal(error.code, 'DEVICE_BOOT_TIMEOUT'); assert.equal(error.details.stage, 'start'); return true; });
   await assert.rejects(bootWith(t, launched => `case "$*" in\n  devices*) echo "List of devices attached"; [ -f ${launched} ] && printf 'emulator-5554\\tdevice\\n';;\n  *qemu.avd_name*) echo mobile-runner-36;;\n  *sys.boot_completed*) echo 0;;\nesac\nexit 0`, { idleMs: 2500 }),
     error => { assert.equal(error.code, 'DEVICE_BOOT_TIMEOUT'); assert.equal(error.details.stage, 'boot'); return true; });
 });

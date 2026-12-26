@@ -21,7 +21,7 @@ writeFileSync('prepared.json', JSON.stringify({ stage: process.env.MR_ENVIRONMEN
   assert.deepEqual(resolveProjectRun(document, { environment: 'test', platform: 'android' }).profile, { steps: [['npm', 'run', 'prepare']] });
   const profile = { steps: [['node', 'prepare.mjs']] };
   assert.deepEqual((await nativeSteps({ work, ...selection, profile })).map(step => step.argv?.[0]), ['node', 'bash']);
-  await runNativeBuild({ sessionRoot: root, sessionId: 'native-contract', work, ...selection, profile,
+  await runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: 'native-contract', work, ...selection, profile,
     nodePath: process.execPath, npmCliPath: process.execPath,
     env: { ...runnerVariables(selection, 'native-contract', 'a'.repeat(40)), API_KEY: 'fixture-value' } });
   assert.deepEqual(JSON.parse(await readFile(path.join(work, 'prepared.json'), 'utf8')),

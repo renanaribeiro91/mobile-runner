@@ -36,7 +36,7 @@ echo "Could not GET 'https://repo.example.invalid/x'. Received status code 401 f
 echo "error: idwallCred=${LITERALS[1]}" >&2
 exit 1
 `);
-  await assert.rejects(runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv',
+  await assert.rejects(runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999999', work, platform: 'android', stage: 'dsv',
     profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath }), { code: 'NATIVE_BUILD_FAILED' });
   const produced = (await files(root)).filter(file => !file.startsWith(work + path.sep));
   assert.ok(produced.some(file => path.basename(file).startsWith('native-step-')), 'o despejo da saída crua deve existir');

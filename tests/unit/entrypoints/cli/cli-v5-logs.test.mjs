@@ -109,6 +109,18 @@ test('CLI --follow inicia sem arquivo, ignora registros inválidos e mantém HTT
   assert.deepEqual(await follow.exited, { code: 130, signal: null });
 });
 
+for (const signal of ['SIGTERM', 'SIGHUP']) {
+  test(`fechar o terminal ou pedir para encerrar (${signal}) termina como o Ctrl+C, sem morrer no meio`, { skip: process.platform === 'win32' }, async t => {
+    const { root, id, session } = await v5Session(t);
+    await writeFile(path.join(session, 'events.jsonl'), JSON.stringify({ sessionId: id, ts: new Date().toISOString(), channel: 'build', severity: 'error', message: 'x' }) + '\n');
+    const follow = followCli(t, root, id, ['--channel', 'build']);
+    await follow.waitFor(lines => lines.length === 1);
+    follow.child.stdout.destroy();
+    follow.child.kill(signal);
+    assert.deepEqual(await follow.exited, { code: 130, signal: null });
+  });
+}
+
 test('--follow é aceito somente para logs; flags incompatíveis não alteram comandos existentes', () => {
   assert.equal(parseArguments(['logs', '--session', 'session-1', '--follow']).options.follow, true);
   assert.throws(() => parseArguments(['doctor', '--follow']), { code: 'ARGUMENT_INVALID' });

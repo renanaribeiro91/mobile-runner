@@ -10,6 +10,8 @@ import { dataDir } from './shared/files/paths.mjs';
 import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
 
 const WRITES = ['cache.prune', 'repos.add', 'repos.remove', 'repos.working-copy', 'session.plan'];
+/** Ctrl+C, a request to end and the terminal window closing: all stop what is running before leaving. */
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
 const EXIT = { CANCELLED: 130, BLOCKED: 2, INCOMPLETE: 2, NOT_RUN: 2, NOT_VERIFIED: 2 };
 
 /** The terminal and the launcher of the Claude enter here: this path and `main` are a contract between versions. */
@@ -26,7 +28,12 @@ export async function main(args = process.argv.slice(2)) {
     const following = starting || (command === 'logs' && options.follow === true);
     if (WRITES.includes(command) || starting || installing) lock = await acquireRunnerLock(dataDir);
     if (lock) await migrateDataDir(dataDir, { lock });
-    if (installing || following) { interrupt = () => controller.abort(); process.on('SIGINT', interrupt); }
+    if (installing || following) {
+      interrupt = () => controller.abort();
+      for (const signal of STOP_SIGNALS) process.on(signal, interrupt);
+      // A closed terminal takes the output with it: that must not end the process before it stops the session.
+      process.stdout.on('error', interrupt);
+    }
     // Loaded only now: the MCP and the help answer without the weight of every command.
     const { execute } = await import('./entrypoints/cli/execute.mjs');
     const result = await execute(command, options, {
@@ -42,6 +49,6 @@ export async function main(args = process.argv.slice(2)) {
   } catch (error) {
     process.stdout.write(JSON.stringify(failureReport(error)) + '\n');
     process.exitCode = 1;
-  } finally { if (interrupt) process.off('SIGINT', interrupt); await lock?.release(); }
+  } finally { for (const signal of interrupt ? STOP_SIGNALS : []) process.off(signal, interrupt); await lock?.release(); }
 }
 if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === await realpath(fileURLToPath(import.meta.url))) await main();

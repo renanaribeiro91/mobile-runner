@@ -57,7 +57,7 @@ async function treeHash(root) {
 
 export const artifactDigest = async (file, kind) => kind === 'app' ? treeHash(file) : { sha256: await fileHash(file), bytes: (await stat(file)).size };
 
-/** The id Gradle itself recorded for the APK it wrote (flavor and applicationIdSuffix already applied), for when aapt2 cannot read the file. */
+/** The id Gradle itself recorded for the APK it wrote (flavor and applicationIdSuffix already applied), for when aapt2 is not here or cannot read the file. */
 async function builtAppId(source) {
   try {
     const metadata = JSON.parse(await readFile(path.join(path.dirname(source), 'output-metadata.json'), 'utf8'));
@@ -69,7 +69,7 @@ async function builtAppId(source) {
 async function appIdOf(file, ext, source = file) {
   try {
     if (ext === '.apk') {
-      const read = await exec(await androidTool('aapt2'), ['dump', 'packagename', file], { timeout: 30000 }).then(({ stdout }) => stdout.trim(), () => '');
+      const read = await androidTool('aapt2').then(aapt2 => exec(aapt2, ['dump', 'packagename', file], { timeout: 30000 })).then(({ stdout }) => stdout.trim(), () => '');
       return APP_ID.test(read) ? read : await builtAppId(source);
     }
     if (ext === '.app') {

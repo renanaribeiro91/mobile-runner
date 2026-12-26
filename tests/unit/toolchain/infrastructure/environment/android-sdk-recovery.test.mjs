@@ -101,7 +101,7 @@ test('a compilação Android repara sozinha a plataforma que falta num SDK sem l
 if [ -f "$ANDROID_HOME/platform-installed" ]; then echo BUILD SUCCESSFUL; exit 0; fi
 printf "* What went wrong:\\nA problem occurred configuring project ':app'.\\n> Failed to find target with hash string 'android-35' in: $ANDROID_HOME\\n" >&2; exit 1
 `);
-  const result = await runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999991', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath, env: { ANDROID_HOME: sdk } });
+  const result = await runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999991', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath, env: { ANDROID_HOME: sdk }, installJava: async () => null });
   assert.deepEqual(result.repairs.map(item => item.code), ['NATIVE_REPAIR_SDK_PACKAGES']);
   assert.match(result.repairs[0].action, /sdkmanager platforms;android-35/);
 });
@@ -119,7 +119,7 @@ test('falha que o Runner não sabe reparar traz a causa que o Gradle deu, curta,
   await mkdir(path.join(work, 'android'), { recursive: true });
   await writeFile(path.join(work, 'package.json'), '{}');
   await writeFile(path.join(work, 'android/gradlew'), "#!/bin/bash\nprintf \"* What went wrong:\\nExecution failed for task ':app:x'.\\n> Duplicate class com.acme.Foo found\\n\\n* Try:\\n\" >&2; exit 1\n");
-  await assert.rejects(runNativeBuild({ sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999992', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath }),
+  await assert.rejects(runNativeBuild({ installJava: async () => null, sessionRoot: root, sessionId: '99999999-9999-4999-8999-999999999992', work, platform: 'android', stage: 'dsv', profile: { steps: [['node', '--version']] }, nodePath: process.execPath, npmCliPath: process.execPath }),
     error => error.code === 'NATIVE_BUILD_FAILED' && error.details.cause === 'Duplicate class com.acme.Foo found');
 });
 

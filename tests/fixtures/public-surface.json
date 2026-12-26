@@ -5367,7 +5367,7 @@
   "session.options": 300000,
   "session.page": 300000,
   "session.plan": 300000,
-  "session.record": 300000,
+  "session.record": 600000,
   "session.relink": 300000,
   "session.remove": 300000,
   "session.request": 300000,

@@ -32,4 +32,8 @@ export const macFixes = {
   disk: 'Em Ajustes, Liberar espaço remove o que pode ser refeito.',
 };
 
-export const macFix = id => ({ ...(fixes[id] ?? fix), darwin: macFixes[id] ?? fix.darwin });
+/** What the Runner does the same way on every system: one text for all of them. */
+const SAME_EVERYWHERE = ['sdk', 'sdk-tools', 'node', 'registry', 'corporate-ca', 'disk'];
+const elsewhere = id => SAME_EVERYWHERE.includes(id) ? { win32: macFixes[id], linux: macFixes[id] } : fix;
+
+export const macFix = id => ({ ...(fixes[id] ?? elsewhere(id)), darwin: macFixes[id] ?? fix.darwin });

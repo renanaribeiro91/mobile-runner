@@ -10,6 +10,7 @@ import { fixture } from '../../support/helpers.mjs';
 import { reserveLoopbackPort } from '../../../src/shared/process/ports/ports.mjs';
 import { startWebServer } from '../../../src/contexts/build/infrastructure/web-server/start-web-server.mjs';
 import { createLogStore } from '../../../src/contexts/observation/infrastructure/logs/storage/log-store.mjs';
+import { fetchLocal } from '../../../src/shared/network/loopback.mjs';
 
 const fakeAngular = `
 const fs = require('node:fs');
@@ -22,7 +23,7 @@ const mode = process.env.FAKE_MODE;
 if (mode === 'EXIT') process.exit(9);
 if (mode === 'EXIT_ERROR') { console.error('Error: EADDRINUSE address already in use'); setTimeout(() => process.exit(9), 100); }
 if (mode === 'HANG') { fs.writeFileSync('hanging-ready', 'yes'); setInterval(() => {}, 1000); }
-else {
+else if (mode !== 'EXIT_ERROR') {
   const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
   const remote = '/' + version + '/' + (process.env.FAKE_ARTIFACT || 'remoteEntry.js');
   let grandchild;
@@ -170,7 +171,7 @@ test('starts a declared command with selected Node, environment and HTTP readine
   assert.equal(running.remoteUrl, `${running.serverUrl}/asset.js`);
   assert.equal(running.readiness, 'REMOTE_HTTP_READY');
   assert.equal(running.appReady, 'UNVERIFIED');
-  assert.equal((await fetch(running.remoteUrl)).status, 200);
+  assert.equal((await fetchLocal(running.remoteUrl)).status, 200);
   assert(events.some(event => event.type === 'output' && event.bytes > 0));
   assert(!JSON.stringify(events).includes('PRIVATE_SENTINEL'));
   assert.equal((await running.stop()).status, 'STOPPED');
@@ -264,7 +265,7 @@ test('takes over a valid Runner port reservation before starting Angular', async
   const running = await startWebServer(args);
   t.after(() => running.stop());
   assert.equal(running.port, reservation.port);
-  assert.equal((await fetch(running.remoteUrl)).status, 200);
+  assert.equal((await fetchLocal(running.remoteUrl)).status, 200);
   await running.stop();
   await assertPortReleased(reservation.port);
 });

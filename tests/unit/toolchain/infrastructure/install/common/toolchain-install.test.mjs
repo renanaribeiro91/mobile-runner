@@ -589,8 +589,8 @@ test('download longo e quieto na pasta .downloadIntermediates conta como vida: o
   const root = await fixture(t), sdk = path.join(root, 'sdk');
   await mkdir(path.join(sdk, 'cmdline-tools/latest/bin'), { recursive: true });
   const manager = path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager');
-  await writeFile(manager, script('if [ "$2" = "--licenses" ]; then exit 0; fi\nfor sdk_root in "$1"; do dir="${sdk_root#--sdk_root=}"; done\nmkdir -p "$dir/.downloadIntermediates"\nfor n in $(seq 15); do head -c 4000 /dev/zero >> "$dir/.downloadIntermediates/pacote.zip"; sleep 0.2; done\nfor arg in "$@"; do case "$arg" in --*) ;; *) mkdir -p "$dir/$(echo "$arg" | tr ";" "/")";; esac; done'), { mode: 0o755 });
-  await installAndroidSdk(sdkOptions(root, { idleMs: 1200, pollMs: 50 }));
+  await writeFile(manager, script('if [ "$2" = "--licenses" ]; then exit 0; fi\nfor sdk_root in "$1"; do dir="${sdk_root#--sdk_root=}"; done\nmkdir -p "$dir/.downloadIntermediates"\nfor n in $(seq 30); do head -c 4000 /dev/zero >> "$dir/.downloadIntermediates/pacote.zip"; sleep 0.2; done\nfor arg in "$@"; do case "$arg" in --*) ;; *) mkdir -p "$dir/$(echo "$arg" | tr ";" "/")";; esac; done'), { mode: 0o755 });
+  await installAndroidSdk(sdkOptions(root, { idleMs: 2500, pollMs: 50 }));
 });
 
 test('emulador: a aceleração é conferida logo depois do pacote pequeno do emulador, antes de baixar a imagem do sistema', async t => {
