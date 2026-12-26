@@ -18,19 +18,18 @@ export const sessionsCommands = {
   'session.list': async () => ({ sessions: await listSessions(dataDir) }),
   'session.stop': async options => { requireCondition(typeof options.session === 'string', 'ARGUMENT_INVALID'); return stopSession(dataDir, options.session); },
   'session.plan': async options => planner(await sessionIntent(options)),
-  'session.start': async (options, { signal, onEvent }) => {
+  'session.start': async (options, { signal, onEvent, coordinator = createSessionCoordinator({ planner }) }) => {
     requireCondition(DIGEST.test(options['plan-digest'] ?? ''), 'ARGUMENT_INVALID');
     const intent = await sessionIntent(options);
     // Dry-run checks only CLI inputs. Real preflight can materialize temporary state and
     // Start verifies the digest; neither operation may happen in a no-write dry-run.
     if (options['dry-run']) return { status: 'NOT_RUN', reason: 'DRY_RUN', preflight: 'NOT_VERIFIED' };
     await reconcileOrphanSessions(dataDir);
-    const coordinator = createSessionCoordinator({ planner });
-    const { stop, ...session } = await coordinator.start(intent, { planDigest: options['plan-digest'], signal });
-    await onEvent?.(session);
     // LAN exposure only on explicit --share; it ends with the session.
     const shares = createShares();
     try {
+      const { stop, ...session } = await coordinator.start(intent, { planDigest: options['plan-digest'], signal });
+      await onEvent?.(session);
       if (options.share) {
         try { await onEvent?.({ share: await shares.start(session, () => coordinator.get(session.id)?.state === 'RUNNING') }); }
         catch (error) { await stop(); throw error; }
@@ -39,8 +38,13 @@ export const sessionsCommands = {
       while (!signal?.aborted && coordinator.get(session.id)?.state === 'RUNNING') {
         await delay(1000, undefined, { signal }).catch(() => {});
       }
-    } finally { await shares.stopAll(); }
-    return coordinator.get(session.id)?.state === 'RUNNING' ? stop() : coordinator.get(session.id);
+      await shares.stopAll();
+      return coordinator.get(session.id)?.state === 'RUNNING' ? await stop() : coordinator.get(session.id);
+    } finally {
+      await shares.stopAll();
+      // What serves every session (the emulator's DNS) would otherwise keep the terminal waiting for ever.
+      await coordinator.stopAll();
+    }
   },
   logs: async (options, { signal, onEvent }) => {
     const session = await readSession(dataDir, options.session);
