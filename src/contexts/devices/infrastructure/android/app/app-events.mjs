@@ -1,5 +1,5 @@
 // @ts-check
-import { exec, spawn as nodeSpawn } from '../../../../../shared/process/execution/child.mjs';
+import { exec, spawn as nodeSpawn } from '../../../../../shared/process/execution/child/child.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { onDevice } from '../adb/adb-address.mjs';
 import { TAGS, PLACES, NAMES } from './app-events.constants.mjs';

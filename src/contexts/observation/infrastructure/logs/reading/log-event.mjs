@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import Ajv from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { sanitizeLogEvent } from '../../../../../shared/text/sanitize.mjs';
+import { sanitizeLogEvent } from '../../../../../shared/text/secrets/sanitize.mjs';
 
 const ajv = new Ajv(); addFormats(ajv);
-export const validLogEvent = ajv.compile(JSON.parse(await readFile(new URL('../../../../../contracts/log-event.schema.json', import.meta.url), 'utf8')));
+export const validLogEvent = ajv.compile(JSON.parse(await readFile(new URL('../../../../../contracts/schemas/log-event.schema.json', import.meta.url), 'utf8')));
 
 let idCounter = 0;
 /** Time-ordered id of a log event: 9 base-36 digits of the millisecond, then a two-digit counter that tells apart events of the same millisecond and keeps their text order. */

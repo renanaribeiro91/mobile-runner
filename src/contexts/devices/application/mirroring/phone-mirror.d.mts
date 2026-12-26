@@ -1,5 +1,5 @@
 import type { Phone } from '../../domain/mirroring/mirrored-phones.mjs';
-import type { IphoneView } from '../../domain/identity/iphone-view.mjs';
+import type { IphoneView } from '../../domain/identity/iphone/iphone-view.mjs';
 
 export type Stream = { stop: () => void };
 export type PhoneAgent = { screen: () => Promise<any>, stop: (options?: { keep?: boolean }) => Promise<unknown> | void };

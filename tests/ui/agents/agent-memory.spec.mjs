@@ -4,7 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { agentSocketPath } from '../../../src/contexts/agents/infrastructure/agent-socket.mjs';
-import { createProjectRepo } from '../support/project-fixture.mjs';
+import { createProjectRepo } from '../support/projects/project-fixture.mjs';
 
 const ask = (root, channel, payload) => new Promise((resolve, reject) => {
   const connection = net.createConnection(agentSocketPath(root)); let received = '';

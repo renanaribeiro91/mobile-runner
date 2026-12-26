@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { findCode } from '../../../../src/contexts/source/application/find-code.mjs';
 import { followCode } from '../../../../src/contexts/source/application/follow-code.mjs';
-import { addressOf, httpCalls } from '../../../../src/contexts/source/domain/code-path.mjs';
-import { neighbourProjects } from '../../../../src/contexts/source/infrastructure/git/code-grep.mjs';
+import { addressOf, httpCalls } from '../../../../src/contexts/source/domain/search/code-path.mjs';
+import { neighbourProjects } from '../../../../src/contexts/source/infrastructure/git/search/code-grep.mjs';
 
 async function projects(t, all) {
   const parent = await mkdtemp(path.join(os.tmpdir(), 'mr-path-'));

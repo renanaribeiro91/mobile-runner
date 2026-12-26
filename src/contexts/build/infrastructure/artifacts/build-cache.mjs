@@ -1,7 +1,7 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
-import { writePrivate } from '../../../../shared/files/owned-paths.mjs';
+import { writePrivate } from '../../../../shared/files/paths/owned-paths.mjs';
 import path from 'node:path';
 import { artifactDigest } from './collect.mjs';
 import { INJECTION_VERSION, KEPT_PER_SCOPE } from './build-cache.constants.mjs';

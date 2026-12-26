@@ -1,13 +1,13 @@
 import Ajv from 'ajv/dist/2020.js';
 import { readFile } from 'node:fs/promises';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { contractVariableNames } from '../../../../shared/domain/sessions/pipeline.mjs';
-import { escapePointer, jsonErrorLine, pointerLines, propertyPath, schemaProblem } from '../../domain/contract-problems.mjs';
-import { configuredCells, declaredPlatforms, variableCells } from '../../domain/project-run.mjs';
+import { contractVariableNames } from '../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { escapePointer, jsonErrorLine, pointerLines, propertyPath, schemaProblem } from '../../domain/contract/contract-problems.mjs';
+import { configuredCells, declaredPlatforms, variableCells } from '../../domain/run/project-run.mjs';
 import { PROJECT_CONTRACT_FILE, RUNNER_ARGUMENT_VARIABLES, SYSTEM_VARIABLES } from './project-contract.constants.mjs';
 import { PLATFORMS } from '../../../../shared/domain/devices/platforms.constants.mjs';
 
-const schema = JSON.parse(await readFile(new URL('../../../../contracts/mobile-runner-project.schema.json', import.meta.url), 'utf8'));
+const schema = JSON.parse(await readFile(new URL('../../../../contracts/schemas/mobile-runner-project.schema.json', import.meta.url), 'utf8'));
 
 const validate = new Ajv({ allErrors: false, verbose: true }).compile(schema);
 

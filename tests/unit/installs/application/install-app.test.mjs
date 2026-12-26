@@ -5,10 +5,10 @@ import path from 'node:path';
 import { installProblem, platformOfFile } from '../../../../src/contexts/installs/domain/install-compat.mjs';
 import { advance, metBy, newOperation, openWarning } from '../../../../src/contexts/installs/domain/install-operation.mjs';
 import { ACTIVE_ORDER } from '../../../../src/contexts/installs/domain/install-operation.constants.mjs';
-import { chooseTarget } from '../../../../src/contexts/devices/infrastructure/inventory/device-targets.mjs';
+import { chooseTarget } from '../../../../src/contexts/devices/infrastructure/inventory/list/device-targets.mjs';
 import { RunnerError } from '../../../../src/shared/domain/errors/errors.mjs';
 import { errorMessages } from '../../../../src/shared/domain/errors/error-messages.mjs';
-import { fixture } from '../../../support/helpers.mjs';
+import { fixture } from '../../../support/core/helpers.mjs';
 import { createInstaller } from '../../../../src/contexts/installs/application/install-app.mjs';
 import { createInstallStore } from '../../../../src/contexts/installs/infrastructure/install-store.mjs';
 

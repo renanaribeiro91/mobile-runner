@@ -2,8 +2,8 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { inside } from '../../../../shared/files/owned-paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { inside } from '../../../../shared/files/paths/owned-paths.mjs';
 import { listRepositories } from '../registration/catalog.mjs';
 
 /** The path Finder may open: something the Runner wrote in its data folder, or a folder the person registered as a project. */

@@ -3,14 +3,14 @@ import { access, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { javaProxyOptions } from '../../../../../shared/network/system-proxy.mjs';
-import { windowsChildEnv } from '../../../../../shared/process/execution/windows-env.mjs';
+import { windowsChildEnv } from '../../../../../shared/process/execution/binary/windows-env.mjs';
 import { androidSdkPath, hostAvdArchitecture } from '../../android/android-sdk.mjs';
 import { resolveJava } from '../../java/java-runtime.mjs';
 import { javaTrustOptions } from '../../java/java-truststore.mjs';
 import { findSdkManager } from '../../android/sdkmanager.mjs';
-import { managedAndroidSdk, toolchainRoot } from '../../environment/toolchains.mjs';
-import { done, fetchText, installArchive, ownedRoot, requestContext, swapInFolder } from '../common/install-archive.mjs';
-import { runInstaller } from '../common/watched-installer.mjs';
+import { managedAndroidSdk, toolchainRoot } from '../../environment/tools/toolchains.mjs';
+import { done, fetchText, installArchive, ownedRoot, requestContext, swapInFolder } from '../common/archive/install-archive.mjs';
+import { runInstaller } from '../common/installer/watched-installer.mjs';
 import { ANDROID_REPOSITORY, ANDROID_MANIFEST, ANDROID_HOMES } from './install-android-sdk.constants.mjs';
 
 /** The archive of `packagePath` for this host (stable channel first); packages without host fields serve every host. */

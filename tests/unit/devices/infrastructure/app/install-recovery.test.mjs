@@ -4,11 +4,11 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { appInstalled, installApp } from '../../../../../src/contexts/devices/infrastructure/app/app-install.mjs';
-import { installOnIphone, removeIphoneApp } from '../../../../../src/contexts/devices/infrastructure/ios/device/iphone-app.mjs';
-import { androidInstallFailure, iosDeviceFailure } from '../../../../../src/contexts/devices/infrastructure/connection/device-failures.mjs';
-import { createApprovals } from '../../../../../src/shared/domain/sessions/approvals.mjs';
+import { installOnIphone, removeIphoneApp } from '../../../../../src/contexts/devices/infrastructure/ios/device/app/iphone-app.mjs';
+import { androidInstallFailure, iosDeviceFailure } from '../../../../../src/contexts/devices/infrastructure/connection/failures/device-failures.mjs';
+import { createApprovals } from '../../../../../src/shared/domain/sessions/approvals/approvals.mjs';
 import { forgetInstalledBuild, installedBuild, installedStamp, swapInstalledApp } from '../../../../../src/contexts/installs/infrastructure/installed-apps.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 
 const ioCode = text => iosDeviceFailure({ stderr: text }, 'APP_INSTALL_FAILED').code;
 const adbCode = (text, profile) => androidInstallFailure({ stderr: text }, profile).code;

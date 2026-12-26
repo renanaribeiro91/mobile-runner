@@ -1,13 +1,13 @@
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../shared/domain/sessions/pipeline.mjs';
-import { processIdentity } from '../../../../../shared/files/runner-lock.mjs';
+import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { processIdentity } from '../../../../../shared/files/locks/runner-lock.mjs';
 import { portReleased } from '../../../../../shared/process/ports/port-wait.mjs';
 import { argumentVariables, serverVariables } from '../../../../build/domain/server-variables.mjs';
-import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
+import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
 import { providedOutput } from '../../../../projects/application/contract/project-contract.mjs';
 import { runProjectSteps } from '../../../../projects/application/execution/project-steps.mjs';
-import { seconds } from '../../../domain/elapsed.mjs';
-import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
+import { seconds } from '../../../domain/status/elapsed.mjs';
+import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 
 export const expandedSteps = (profile, variables) => profile?.steps?.map(argv => expandForSpawn(argv, variables));
 

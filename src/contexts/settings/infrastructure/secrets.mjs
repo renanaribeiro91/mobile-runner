@@ -1,13 +1,13 @@
-import { STAGE_SOURCE } from '../../../shared/domain/sessions/stage.constants.mjs';
+import { STAGE_SOURCE } from '../../../shared/domain/sessions/pipeline/stage.constants.mjs';
 import { readFile, mkdir, open, unlink } from 'node:fs/promises';
-import { rename } from '../../../shared/files/raw-fs.mjs';
+import { rename } from '../../../shared/files/content/raw-fs.mjs';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
-import { exec } from '../../../shared/process/execution/child.mjs';
+import { exec } from '../../../shared/process/execution/child/child.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../shared/files/owned-paths.mjs';
-import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
+import { ownedPath } from '../../../shared/files/paths/owned-paths.mjs';
+import { withFileLock } from '../../../shared/files/locks/toolchain-locks.mjs';
 import { KEYCHAIN, MAGIC } from './secrets.constants.mjs';
-import { createWorkQueue } from '../../../shared/process/execution/work-queue.mjs';
+import { createWorkQueue } from '../../../shared/process/execution/child/work-queue.mjs';
 
 function envKey(scope, key) {
   requireCondition(typeof scope === 'string' && new RegExp(`^[a-z0-9][a-z0-9._-]*\\/${STAGE_SOURCE}$`).test(scope), 'CONFIG_INVALID');

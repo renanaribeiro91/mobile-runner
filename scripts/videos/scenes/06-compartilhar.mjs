@@ -1,6 +1,6 @@
-import { labels as L } from '../lib/labels.mjs';
-import { runScene } from '../lib/scene.mjs';
-import { skip } from '../lib/env.mjs';
+import { labels as L } from '../lib/scene/labels.mjs';
+import { runScene } from '../lib/scene/scene.mjs';
+import { skip } from '../lib/environment/env.mjs';
 import { startWebSession } from './03-navegador.mjs';
 
 export default {

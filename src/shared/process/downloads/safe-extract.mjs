@@ -1,7 +1,7 @@
-import { exec } from '../execution/child.mjs';
+import { exec } from '../execution/child/child.mjs';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../domain/errors/errors.mjs';
-import { resolveBinary } from '../execution/resolve-binary.mjs';
+import { resolveBinary } from '../execution/binary/resolve-binary.mjs';
 import { MAX_ENTRIES } from './safe-extract.constants.mjs';
 
 /** @typedef {{ name: string, type: string, size: number, target?: string }} ArchiveEntry */

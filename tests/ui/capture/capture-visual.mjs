@@ -3,9 +3,9 @@
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { electron } from '../support/hidden-electron.mjs';
-import { layoutProblems } from '../support/layout-health.mjs';
-import { createServer } from '../support/renderer.mjs';
+import { electron } from '../support/windows/hidden-electron.mjs';
+import { layoutProblems } from '../support/page/layout-health.mjs';
+import { createServer } from '../support/page/renderer.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
 const out = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), 'mobile-runner-telas'));
@@ -143,7 +143,7 @@ function stubInit(initial) {
 
 const server = await createServer();
 await server.listen();
-const app = await electron.launch({ args: [path.join(repo, 'tests/ui/support/blank-window-main.cjs')] });
+const app = await electron.launch({ args: [path.join(repo, 'tests/ui/support/windows/blank-window-main.cjs')] });
 const page = await app.firstWindow();
 page.setDefaultTimeout(4000);
 page.on('pageerror', error => console.error('PAGEERROR', error.message));
@@ -156,7 +156,7 @@ const nav = name => page.getByRole('navigation', { name: 'Navegação principal'
 const set = patch => page.evaluate(patch => { Object.assign(window.__s, patch); sessionStorage.setItem('__s', JSON.stringify(window.__s)); }, patch);
 const seed = async patch => { await set(patch); await page.reload(); await page.waitForTimeout(300); };
 const reset = () => page.evaluate(() => { sessionStorage.removeItem('__s'); });
-// The usual window, the smallest one Electron allows (electron/windows/window-state.mjs) and that one with 200% zoom.
+// The usual window, the smallest one Electron allows (electron/windows/size/window-state.mjs) and that one with 200% zoom.
 const widths = [[1280, 800], [800, 560], [400, 560]];
 const problems = [];
 async function shoot(name) {

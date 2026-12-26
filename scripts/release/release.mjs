@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compareVersions } from '../../src/contexts/updates/application/updates.mjs';
 import { syncCopiloto } from '../build/sync-copiloto.mjs';
-import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
+import { resolveBinary } from '../../src/shared/process/execution/binary/resolve-binary.mjs';
 import { NOTES_FILE, SECTIONS, MAX_ITEM } from './release.constants.mjs';
 
 /**

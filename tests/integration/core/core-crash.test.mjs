@@ -9,13 +9,13 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveBinary } from '../../../src/shared/process/execution/resolve-binary.mjs';
-import { processIdentity } from '../../../src/shared/files/runner-lock.mjs';
+import { resolveBinary } from '../../../src/shared/process/execution/binary/resolve-binary.mjs';
+import { processIdentity } from '../../../src/shared/files/locks/runner-lock.mjs';
 import { killTree } from '../../../src/shared/process/termination/kill-tree.mjs';
 
 const serverUrl = new URL('../../../src/entrypoints/core/lifecycle/server.mjs', import.meta.url).href;
-const coordinatorUrl = new URL('../../../src/contexts/sessions/application/start-session.mjs', import.meta.url).href;
-const digestUrl = new URL('../../../src/contexts/sessions/domain/plan-digest.mjs', import.meta.url).href;
+const coordinatorUrl = new URL('../../../src/contexts/sessions/application/start/start-session.mjs', import.meta.url).href;
+const digestUrl = new URL('../../../src/contexts/sessions/domain/plan/plan-digest.mjs', import.meta.url).href;
 const portsUrl = new URL('../../../src/shared/process/ports/ports.mjs', import.meta.url).href;
 const checkout = fileURLToPath(new URL('../../..', import.meta.url));
 

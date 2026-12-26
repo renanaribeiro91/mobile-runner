@@ -3,8 +3,8 @@ import { readFile, readdir, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
-import { run } from '../../connection/device-command.mjs';
+import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { run } from '../../connection/command/device-command.mjs';
 import { LOCK, RUNNER_AVD } from './avd.constants.mjs';
 
 const defaultAvdHome = () => process.env.ANDROID_AVD_HOME ?? path.join(process.env.ANDROID_USER_HOME ?? path.join(homedir(), '.android'), 'avd');

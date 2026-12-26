@@ -8,7 +8,7 @@ const apps = [];
 test.afterEach(async () => { while (apps.length) await apps.pop().close(); });
 
 test('iPhone: o agente real contorna o elemento sob o ponto e o clique entrega o nó ao painel pelo modo de inspeção dele', async () => {
-  const app = await electron.launch({ args: [path.resolve('tests/ui/support/blank-window-main.cjs')] });
+  const app = await electron.launch({ args: [path.resolve('tests/ui/support/windows/blank-window-main.cjs')] });
   apps.push(app);
   const page = await app.firstWindow();
   await page.route('http://agente.test/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><div id="alvo" style="position:absolute;left:40px;top:60px;width:120px;height:80px;background:#ccc">oi</div></body>' }));

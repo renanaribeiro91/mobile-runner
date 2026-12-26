@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { lstat, mkdir, readFile, readdir, symlink, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { readProjectContract, saveProjectContract } from '../../../../../src/contexts/projects/application/contract/contract-file.mjs';
-import { planSession } from '../../../../../src/contexts/sessions/application/plan-session.mjs';
-import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
+import { planSession } from '../../../../../src/contexts/sessions/application/start/plan-session.mjs';
+import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
 
 const CONTRACT = { schemaVersion: 3, environments: { dev: { name: 'Dev', web: { scripts: ['start'] } } } };
 

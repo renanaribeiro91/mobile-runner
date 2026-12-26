@@ -1,14 +1,14 @@
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { startAgentSocket } from '../../../contexts/agents/infrastructure/agent-socket.mjs';
-import { releaseParkedAgents } from '../../../contexts/devices/infrastructure/ios/agent/wda-parking.mjs';
+import { releaseParkedAgents } from '../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-parking.mjs';
 import { migrateDataDir } from '../../../contexts/housekeeping/infrastructure/data-migrations.mjs';
-import { closeLogStores, sessionLogStore } from '../../../contexts/observation/infrastructure/logs/storage/shared-log-stores.mjs';
-import { listSessions, readSession } from '../../../contexts/sessions/application/session-store.mjs';
-import { reconcileOrphanSessions } from '../../../contexts/sessions/application/session-recovery.mjs';
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
-import { childRegistry } from '../../../shared/process/execution/child-registry.mjs';
+import { closeLogStores, sessionLogStore } from '../../../contexts/observation/infrastructure/logs/storage/store/shared-log-stores.mjs';
+import { listSessions, readSession } from '../../../contexts/sessions/application/store/session-store.mjs';
+import { reconcileOrphanSessions } from '../../../contexts/sessions/application/store/session-recovery.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/states/session-states.constants.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
+import { acquireRunnerLock } from '../../../shared/files/locks/runner-lock.mjs';
+import { childRegistry } from '../../../shared/process/execution/child/child-registry.mjs';
 import { codeOf, failureOf } from '../requests/request-failure.mjs';
 import { loopLagLimitMs } from './core-life.constants.mjs';
 
@@ -21,7 +21,7 @@ export function createCoreLife(core) {
   // The window learns the core is usable again (first start or after a crash restart).
   void lock.then(error => core.window.emit('core.ready', error ? { code: codeOf(error, 'RUNNER_IO_FAILURE') } : {}));
   // Housekeeping runs once the core is usable and never delays a session: what was unused for 30 days can be rebuilt.
-  void lock.then(error => { if (!error) setTimeout(() => import('../../../contexts/housekeeping/application/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(core.disk.cleanAutomatically), 60000).unref(); });
+  void lock.then(error => { if (!error) setTimeout(() => import('../../../contexts/housekeeping/application/cache/cache-prune.mjs').then(({ pruneCache }) => pruneCache({ maxAgeDays: 30 })).catch(() => {}).then(core.disk.cleanAutomatically), 60000).unref(); });
   const loopDelay = monitorEventLoopDelay({ resolution: 20 });
   loopDelay.enable();
   setInterval(() => {

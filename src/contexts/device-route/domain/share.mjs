@@ -1,6 +1,6 @@
 // @ts-check
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
+import { isRunning } from '../../../shared/domain/sessions/states/session-states.mjs';
 
 /** Only a running web session with a loopback dev-server port can be shared on the LAN. */
 export function shareTargetPort(session) {

@@ -1,8 +1,8 @@
-import { invoke, onRunner } from '../../../shared/runner/runner';
+import { invoke, onRunner } from '../../../shared/runner/model/runner';
 import { useEffect, useSyncExternalStore } from 'react';
 import { isActive, metBy, type InstallOperation } from '../../../../../src/contexts/installs/domain/install-operation.mjs';
 import { CANCELLABLE_STATES } from '../../../../../src/contexts/installs/domain/install-operation.constants.mjs';
-import type { Snapshot, InstallAsk } from './installs.types';
+import type { Snapshot, InstallAsk } from '../types/installs.types';
 
 export type { InstallOperation };
 export { CANCELLABLE_STATES, isActive, metBy };

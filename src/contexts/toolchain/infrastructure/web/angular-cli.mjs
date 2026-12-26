@@ -1,7 +1,7 @@
 import { access, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { inside } from '../../../../shared/files/owned-paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { inside } from '../../../../shared/files/paths/owned-paths.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 
 /**

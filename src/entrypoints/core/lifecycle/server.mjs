@@ -1,7 +1,7 @@
-import { withLoginEnv } from '../../../contexts/toolchain/infrastructure/environment/login-env.mjs';
+import { withLoginEnv } from '../../../contexts/toolchain/infrastructure/environment/login/login-env.mjs';
 import { createCore } from './create-core.mjs';
 import { failureOf } from '../requests/request-failure.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { createStrayErrorLog, onStrayError } from '../../../shared/process/failures/stray-errors.mjs';
 
 const core = createCore();

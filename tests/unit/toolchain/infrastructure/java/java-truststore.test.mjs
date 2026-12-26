@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { javaTrustOptions } from '../../../../../src/contexts/toolchain/infrastructure/java/java-truststore.mjs';
 import { sdkToolEnv } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 

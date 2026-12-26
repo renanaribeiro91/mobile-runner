@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdir,writeFile,readFile,symlink} from 'node:fs/promises';import path from 'node:path';import {pathToFileURL} from 'node:url';
-import {fixture} from '../../../../support/helpers.mjs';import {resolveEngineEntry} from '../../../../../src/shared/process/engine/engine-entry.mjs';
+import {fixture} from '../../../../support/core/helpers.mjs';import {resolveEngineEntry} from '../../../../../src/shared/process/engine/engine-entry.mjs';
 test('ordinary engine entry stays in place; packaged tree is materialized and cached bytes are verified',async t=>{
  const root=await fixture(t),source=path.join(root,'package.asar');
  for(const folder of ['src','node_modules'])await mkdir(path.join(source,folder),{recursive:true});

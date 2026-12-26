@@ -1,17 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { createShares } from '../../../contexts/device-route/application/share.mjs';
-import { createLogStore } from '../../../contexts/observation/infrastructure/logs/storage/log-store.mjs';
-import { listSessions, readSession } from '../../../contexts/sessions/application/session-store.mjs';
-import { reconcileOrphanSessions } from '../../../contexts/sessions/application/session-recovery.mjs';
-import { stopSession } from '../../../contexts/sessions/application/session-stop.mjs';
-import { createSessionCoordinator } from '../../../contexts/sessions/application/start-session.mjs';
+import { createLogStore } from '../../../contexts/observation/infrastructure/logs/storage/store/log-store.mjs';
+import { listSessions, readSession } from '../../../contexts/sessions/application/store/session-store.mjs';
+import { reconcileOrphanSessions } from '../../../contexts/sessions/application/store/session-recovery.mjs';
+import { stopSession } from '../../../contexts/sessions/application/stop/session-stop.mjs';
+import { createSessionCoordinator } from '../../../contexts/sessions/application/start/start-session.mjs';
 import { getSettings } from '../../../contexts/settings/infrastructure/settings.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { planner } from '../../shared/planner.mjs';
-import { sessionIntent } from '../arguments.mjs';
-import { followLogs } from '../follow-logs.mjs';
-import { DIGEST } from '../../../shared/domain/values/digests.constants.mjs';
+import { sessionIntent } from '../arguments/arguments.mjs';
+import { followLogs } from '../execution/follow-logs.mjs';
+import { DIGEST } from '../../../shared/domain/values/state/digests.constants.mjs';
 
 /** The sessions: planned, started, followed and stopped. */
 export const sessionsCommands = {

@@ -1,9 +1,9 @@
 // @ts-check
 // `install.json`: where the installed app and its source live.
-import { readFile, rename, writeFile } from '../../../shared/files/raw-fs.mjs';
+import { readFile, rename, writeFile } from '../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 
 export async function readInstall(root = dataDir) {
   try { return JSON.parse(await readFile(path.join(root, 'install.json'), 'utf8')); }

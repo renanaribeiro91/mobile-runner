@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { listRepositories, findRepository, removeRepository, forSourceMode } from '../../../../../src/contexts/projects/application/registration/catalog.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { registerWorkingCopy } from '../../../../../src/contexts/projects/application/registration/working-copies.mjs';
-import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
+import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 
 async function appCheckout(root, name) {
   const checkout = path.join(root, name); await mkdir(checkout);

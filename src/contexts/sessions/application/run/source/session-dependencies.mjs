@@ -4,10 +4,10 @@ import { withContractNode } from '../../../../projects/application/contract/proj
 import { readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
 import { resolveCliSecrets } from '../../../../settings/infrastructure/secrets.mjs';
 import { getSettings } from '../../../../settings/infrastructure/settings.mjs';
-import { dependenciesCached } from '../../../../source/infrastructure/dependencies/deps-cache.mjs';
-import { projectRegistryConfig, tokenKeyFor, vaultTokenApplies } from '../../../../source/infrastructure/dependencies/registry.mjs';
-import { caFile } from '../../../../toolchain/infrastructure/environment/corporate-ca.mjs';
-import { installFor } from '../../plan/revision-facts.mjs';
+import { dependenciesCached } from '../../../../source/infrastructure/dependencies/cache/deps-cache.mjs';
+import { projectRegistryConfig, tokenKeyFor, vaultTokenApplies } from '../../../../source/infrastructure/dependencies/registry/registry.mjs';
+import { caFile } from '../../../../toolchain/infrastructure/environment/certificates/corporate-ca.mjs';
+import { installFor } from '../../plan/code/revision-facts.mjs';
 import { NODE_VERSION } from './session-dependencies.constants.mjs';
 
 /** The Node and the dependencies a start runs with. */

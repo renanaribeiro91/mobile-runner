@@ -1,6 +1,6 @@
 // Screenshots of the open Session screen (physical iPhone with Live Reload, and browser) in light and dark, plus the log stream cost.
 // Usage: node tests/ui/capture/capture-sessao.mjs [shots|perf] [outputDir]   (needs `npm run build` first)
-import { electron } from '../support/hidden-electron.mjs';
+import { electron } from '../support/windows/hidden-electron.mjs';
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { crc32, deflateSync } from 'node:zlib';
 import os from 'node:os';

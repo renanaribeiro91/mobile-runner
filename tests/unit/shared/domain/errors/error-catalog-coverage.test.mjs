@@ -4,8 +4,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorMessages } from '../../../../../src/shared/domain/errors/error-messages.mjs';
-import { scanSource, thrownCodes } from '../../../../support/error-catalog-scan.mjs';
-import { usesCode, usesName } from '../../../../support/forbidden-names.mjs';
+import { scanSource, thrownCodes } from '../../../../support/scan/error-catalog-scan.mjs';
+import { usesCode, usesName } from '../../../../support/scan/forbidden-names.mjs';
 
 const root = fileURLToPath(new URL('../../../../..', import.meta.url));
 
@@ -19,35 +19,35 @@ const FORBIDDEN = /\b(undefined|null|NaN|stack ?trace|RunnerError|TypeError|ENOE
 // Frases cujo código chega ao usuário sem passar por RunnerError/requireCondition literal (mapas,
 // tabelas, `reason`, códigos montados). O teste exige que cada um ainda exista no código de produção.
 const INDIRECT_CODES = [
-  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // src/contexts/source/infrastructure/dependencies/deps-cache.mjs
+  'DEPENDENCY_CACHE_CORRUPT', 'DEPENDENCY_INSTALL_FAILED', 'DEPENDENCY_LOCK_OUT_OF_SYNC', 'DEPENDENCY_DISK_FULL', // src/contexts/source/infrastructure/dependencies/cache/deps-cache.mjs
   'DISK_FULL', // src/contexts/housekeeping/domain/save-room.mjs
-  'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // src/contexts/sessions/application/plan-session.mjs
-  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em src/contexts/toolchain/infrastructure/node/node-download.mjs e toolchain-install.mjs
-  'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em src/contexts/sessions/application/start-session.mjs
-  'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em src/contexts/sessions/application/session-recovery.mjs
-  'DEVICE_LAN_MISSING', 'DEVICE_LAN_SILENT', 'DEVICE_AWAY', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', 'IOS_REVERSE_UNAVAILABLE', 'IOS_REVERSE_DOWN', 'IOS_REVERSE_BACK', // aviso do plano e do log em src/contexts/sessions/application/start-session.mjs
+  'DISK_LOW', 'PIPELINE_SCRIPT_MISSING', 'PROJECT_PLATFORM_NOT_CONFIGURED', 'LIVE_RELOAD_PROFILE_REQUIRED', 'ANDROID_FLAVOR_REQUIRED', 'IOS_SCHEME_REQUIRED', 'PLAN_CHECK_FAILED', // src/contexts/sessions/application/start/plan-session.mjs
+  'NODE_CHECKSUM_MISMATCH', 'TOOLCHAIN_CHECKSUM_MISMATCH', // passados a downloadVerified em src/contexts/toolchain/infrastructure/node/download/node-download.mjs e toolchain-install.mjs
+  'SESSION_START_FAILED', 'LINK_SWITCH_FAILED', // motivo de falha em src/contexts/sessions/application/start/start-session.mjs
+  'PROCESS_EXITED', 'CLEANUP_UNVERIFIED', // motivo da recuperação em src/contexts/sessions/application/store/session-recovery.mjs
+  'DEVICE_LAN_MISSING', 'DEVICE_LAN_SILENT', 'DEVICE_AWAY', 'LAN_ROUTE_VIA_TUNNEL', 'DEVICE_NO_REQUESTS', 'DEVICE_NO_REQUESTS_VPN', 'DEVICE_HOST_UNRESOLVED', 'DEVICE_HOST_LOST', 'APP_NEEDS_SECURE_ORIGIN', 'APP_PACKAGED_RESTART_FAILED', 'DEVICE_HOST_CHANGED', 'DEVICE_ROUTE_EXPIRED', 'IOS_REVERSE_UNAVAILABLE', 'IOS_REVERSE_DOWN', 'IOS_REVERSE_BACK', // aviso do plano e do log em src/contexts/sessions/application/start/start-session.mjs
   'NATIVE_BUILD_FAILED', 'NATIVE_SIGNING_FAILED', 'NATIVE_SIGNING_NO_TEAM', 'NATIVE_KEYSTORE_FAILED', 'NATIVE_SIGNING_APP_ID', 'NATIVE_UNRECOVERED_CAP_COPY', 'NATIVE_UNRECOVERED_DERIVED_DATA', 'NATIVE_UNRECOVERED_GRADLE',
   'NATIVE_UNRECOVERED_JDK', 'NATIVE_REPAIR_PODS_INCOMPLETE', 'NATIVE_REPAIR_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS_DOWNLOAD', 'NATIVE_UNRECOVERED_PODS', 'NATIVE_UNRECOVERED_PODS_INCOMPLETE', 'NATIVE_UNRECOVERED_PODS_REPO', 'NATIVE_UNRECOVERED_SDK_LICENSES',
   'NATIVE_UNRECOVERED_SDK_PACKAGES', // domain/native-repair.mjs
   'NATIVE_SDK_MISSING', // domain/native-repair.mjs
-  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', 'REGISTRY_CERTIFICATE_UNKNOWN', // src/contexts/source/infrastructure/dependencies/registry.mjs
-  'BRANCH_REMOTE_ACCESS_DENIED', 'BRANCH_REMOTE_ADDRESS_INVALID', 'BRANCH_REMOTE_NOT_ALLOWED', 'BRANCH_REMOTE_UNREACHABLE', // REMOTE_PROBLEMS em src/contexts/source/infrastructure/git/git-sources.mjs
+  'REGISTRY_AUTH_MISSING', 'REGISTRY_UNREACHABLE', 'REGISTRY_CERTIFICATE_UNKNOWN', // src/contexts/source/infrastructure/dependencies/registry/registry.mjs
+  'BRANCH_REMOTE_ACCESS_DENIED', 'BRANCH_REMOTE_ADDRESS_INVALID', 'BRANCH_REMOTE_NOT_ALLOWED', 'BRANCH_REMOTE_UNREACHABLE', // REMOTE_PROBLEMS em src/contexts/source/infrastructure/git/sources/git-sources.mjs
   'NODE_DOWNLOAD_BLOCKED', 'TOOLCHAIN_DOWNLOAD_BLOCKED', // DOWNLOAD_FAILURES em node-download.mjs e install-archive.mjs, por downloadVerified
-  'TOOLCHAIN_PROXY_CREDENTIALS', // src/contexts/toolchain/infrastructure/install/common/watched-installer.mjs
+  'TOOLCHAIN_PROXY_CREDENTIALS', // src/contexts/toolchain/infrastructure/install/common/installer/watched-installer.mjs
   'REGISTRATION_INVALID', // application/catalog.mjs
   'UPDATE_PREPARE_FAILED', // src/entrypoints/core/machine/runner-update.mjs
   'IOS_DEVICES_UNREADABLE', // infrastructure/native/devices.mjs (padrão de iosDeviceFailure)
   'XCODE_REQUIRED', 'XCODE_NOT_SELECTED', 'XCODE_LICENSE_REQUIRED', // escolhidos por XCODE_PROBLEMS em src/contexts/toolchain/infrastructure/apple/xcode.mjs, dito pelo plano, pelo doctor e pelo instalador do simulador
-  'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de src/contexts/sessions/application/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
+  'APP_CLOSED_ON_DEVICE', 'DEVICE_DISCONNECTED', 'APP_OPEN_AGAIN', 'APP_PAGE_STOPPED', 'PAGE_RELOAD_LOOP', // aviso do log de src/contexts/sessions/application/start/start-session.mjs quando o monitor vê o app fechar, o aparelho sumir ou o app voltar
   'INSTALL_PLATFORM_MISMATCH', 'INSTALL_ARCH_INCOMPATIBLE', 'INSTALL_OS_TOO_OLD', 'INSTALL_IPA_ON_SIMULATOR', 'INSTALL_SIMULATOR_BUILD_ON_DEVICE', 'INSTALL_DEVICE_BUILD_ON_SIMULATOR', 'INSTALL_DEVICE_NOT_IN_PROFILE', // src/contexts/installs/domain/install-compat.mjs (código devolvido por installProblem)
   'INSTALL_FAILED', 'INSTALL_UNKNOWN', 'INSTALL_OPENED_AND_CLOSED', 'INSTALL_NOT_OPENED', 'INSTALL_OPEN_CANCELLED', 'INSTALL_CLEANUP_FAILED', // src/contexts/installs/application/install-app.mjs e src/contexts/installs/domain/install-operation.mjs (código gravado na operação, não lançado)
   'SCREEN_STREAM_FAILED', // fim da tela em infrastructure/native/devices.mjs
-  'CONTROL_NOT_READY', // estado do controle em src/contexts/devices/application/session/device-control.mjs e fim da tela em src/entrypoints/core/devices/device-screens.mjs
+  'CONTROL_NOT_READY', // estado do controle em src/contexts/devices/application/session/control/device-control.mjs e fim da tela em src/entrypoints/core/devices/screens/device-screens.mjs
   'LIVE_RELOAD_BRANCH_APP', 'LIVE_RELOAD_NO_ROUTE', 'APP_FIRST_SCREEN_TIMEOUT', 'APP_SCREEN_NOT_RENDERED', // estado do Live Reload em domain/live-reload.mjs
-  'NATIVE_TRUST_REFUSED', // aviso do log em src/contexts/sessions/application/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
-  'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // src/contexts/source/infrastructure/live-sync/live-sync.mjs, dito no log por src/contexts/sessions/application/start-session.mjs
+  'NATIVE_TRUST_REFUSED', // aviso do log em src/contexts/sessions/application/start/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
+  'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // src/contexts/source/infrastructure/live-sync/live-sync.mjs, dito no log por src/contexts/sessions/application/start/start-session.mjs
   'IPHONE_CABLE_PERMISSION', 'IPHONE_CABLE_SAME_NAME', // escolhidos por CAUSES em src/contexts/devices/infrastructure/ios/cable/cable-screen.mjs
-  'WEB_COMMAND_DENIED', // respostas { code } de electron/web-sessions/web-control.mjs, repassadas por src/contexts/devices/infrastructure/web/web-command-bridge.mjs
+  'WEB_COMMAND_DENIED', // respostas { code } de electron/web-sessions/control/web-control.mjs, repassadas por src/contexts/devices/infrastructure/web/operations/web-command-bridge.mjs
 ];
 
 // Falhas que a própria janela descobre e responde ao agente.
@@ -83,7 +83,7 @@ test('toda frase do catálogo tem quem a lance; códigos indiretos existem no c�
   const source = await productionSource();
   const orphans = Object.keys(errorMessages).filter((code) => !thrown.has(code) && !INDIRECT_CODES.includes(code) && !WINDOW_CODES.includes(code)).sort();
   assert.deepEqual(orphans, [...BASELINE_ORPHANS].sort(), 'Frase órfã nova ou já corrigida na linha de base.');
-  const mirror = await readFile(path.join(root, 'ui/src/features/mirror/hooks/use-mirror-capture.ts'), 'utf8');
+  const mirror = await readFile(path.join(root, 'ui/src/features/mirror/capture/hooks/use-mirror-capture.ts'), 'utf8');
   for (const code of WINDOW_CODES) assert.ok(mirror.includes(`'${code}'`), `${code} não aparece mais na janela`);
   for (const code of INDIRECT_CODES) {
     assert.ok(Object.hasOwn(errorMessages, code), `${code} está na lista de indiretos mas não tem frase`);
@@ -105,7 +105,7 @@ test('scanner considera valores de erro, não comentários, condições ou chama
   const result = scanSource(source, 'src/example.mjs');
   assert.deepEqual([...result.thrown].sort(), ['FIRST_ERROR', 'SECOND_ERROR', 'THIRD_ERROR']);
   assert.ok(!result.literals.has('COMMENT_FAKE'));
-  assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/shared/process/execution/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
+  assert.deepEqual([...scanSource("failure = 'STEP_TIMEOUT'", 'src/shared/process/execution/child/supervised-command.mjs').thrown], ['STEP_TIMEOUT']);
   assert.throws(() => scanSource('new RunnerError(', 'broken.mjs'), /Não foi possível analisar/);
   assert.deepEqual([...scanSource("throw Object.assign(new Error(), { code: 'ASSIGNED_ERROR' }); throw ipcError(x ?? 'IPC_ERROR'); Object.assign(state, { code: 'STATE_FAKE' });", 'src/example.mjs').thrown].sort(), ['ASSIGNED_ERROR', 'IPC_ERROR']);
 });

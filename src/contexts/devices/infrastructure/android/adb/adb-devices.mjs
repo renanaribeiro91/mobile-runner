@@ -1,7 +1,7 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { run } from '../../connection/device-command.mjs';
-import { deviceId } from '../../connection/device-command.constants.mjs';
+import { run } from '../../connection/command/device-command.mjs';
+import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { adbPhones, onDevice, reconnectWireless, wirelessSerial } from './adb-address.mjs';
 import { androidProfiles, parseAndroidUsers } from '../app/android-profiles.mjs';
 import { parseAdbDevices } from './android.mjs';

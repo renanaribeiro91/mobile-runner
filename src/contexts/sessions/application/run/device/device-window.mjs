@@ -1,6 +1,6 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
-import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
+import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { exclusive } from './device-work.mjs';
 
 /** The session's virtual device outside and inside the Runner. */

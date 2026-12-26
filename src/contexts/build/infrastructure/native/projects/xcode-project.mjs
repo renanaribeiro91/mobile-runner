@@ -1,4 +1,4 @@
-import { exec as execFileAsync } from '../../../../../shared/process/execution/child.mjs';
+import { exec as execFileAsync } from '../../../../../shared/process/execution/child/child.mjs';
 import { readFile, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';

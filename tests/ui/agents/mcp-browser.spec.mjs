@@ -1,8 +1,8 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import http from 'node:http';
 import { handleMessage } from '../../../src/mcp.mjs';
-import { createInspector } from '../../../src/contexts/observation/application/inspector.mjs';
-import { createWebOps } from '../../../src/contexts/devices/infrastructure/web/ops-web.mjs';
+import { createInspector } from '../../../src/contexts/observation/application/inspector/hub/inspector.mjs';
+import { createWebOps } from '../../../src/contexts/devices/infrastructure/web/operations/ops-web.mjs';
 
 const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
@@ -13,7 +13,7 @@ test('o Claude muda o ambiente do navegador e lê o armazenamento e o desempenho
     response.setHeader('content-type', 'text/html; charset=utf-8'); response.end('<title>mr</title><h1>oi</h1><script src="/app.js"></script>');
   });
   await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
-  const app = await electron.launch({ args: ['tests/ui/support/blank-window-main.cjs'] });
+  const app = await electron.launch({ args: ['tests/ui/support/windows/blank-window-main.cjs'] });
   try {
     const page = await app.firstWindow();
     const context = page.context();

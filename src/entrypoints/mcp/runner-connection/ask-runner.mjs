@@ -1,8 +1,8 @@
 // @ts-check
-import { hear, route } from '../../../contexts/sessions/domain/intents.mjs';
-import { EXAMPLES } from '../../../contexts/sessions/domain/intents.constants.mjs';
-import { words } from '../../../shared/domain/values/resolution.mjs';
-import { asChoice } from '../request/projects.mjs';
+import { hear, route } from '../../../contexts/sessions/domain/plan/intents.mjs';
+import { EXAMPLES } from '../../../contexts/sessions/domain/plan/intents.constants.mjs';
+import { words } from '../../../shared/domain/values/choice/resolution.mjs';
+import { asChoice } from '../request/projects/projects.mjs';
 import { MEMORY_MS } from './ask-runner.constants.mjs';
 
 /** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */

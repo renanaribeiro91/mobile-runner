@@ -1,11 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { labels as L } from '../lib/labels.mjs';
-import { runScene } from '../lib/scene.mjs';
-import { adbBinary, requireAndroid } from '../lib/env.mjs';
-import { addProject, waitForSession, planAndStart, registerProject, startSession } from '../lib/flows.mjs';
-import { exec } from '../../../src/shared/process/execution/child.mjs';
+import { labels as L } from '../lib/scene/labels.mjs';
+import { runScene } from '../lib/scene/scene.mjs';
+import { adbBinary, requireAndroid } from '../lib/environment/env.mjs';
+import { addProject, waitForSession, planAndStart, registerProject, startSession } from '../lib/scene/flows.mjs';
+import { exec } from '../../../src/shared/process/execution/child/child.mjs';
 
 const screenHash = async serial => createHash('sha1').update((await exec(await adbBinary(), ['-s', serial, 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 3e7 })).stdout).digest('hex');
 

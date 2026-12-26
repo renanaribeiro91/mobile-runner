@@ -1,9 +1,9 @@
 // @ts-check
 import path from 'node:path';
 import { readRevisionFile } from '../../projects/application/contract/revision-files.mjs';
-import { readProjectFile } from '../../projects/infrastructure/project-file.mjs';
-import { declaredTeams } from '../../projects/infrastructure/inspection/native.mjs';
-import { withLoginEnv } from '../../toolchain/infrastructure/environment/login-env.mjs';
+import { readProjectFile } from '../../projects/infrastructure/contracts/project-file.mjs';
+import { declaredTeams } from '../../projects/infrastructure/inspection/native/native.mjs';
+import { withLoginEnv } from '../../toolchain/infrastructure/environment/login/login-env.mjs';
 import { capacitorNeeds } from '../domain/capacitor-needs.mjs';
 import { readJavaRequirement } from '../infrastructure/native/projects/gradle-project.mjs';
 

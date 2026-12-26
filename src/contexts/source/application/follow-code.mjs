@@ -1,9 +1,9 @@
 // @ts-check
 import path from 'node:path';
-import { EFFECT_FILE, MAX_CALLS, MAX_DEPTH, MAX_FILES, ROUTE_LINE } from '../domain/code-path.constants.mjs';
-import { addressOf, baseClass, handlersNear, httpCalls, listenersOf, methodAt, methodRoute, namesToFind, piecesFor, routeTarget, usedNames, writtenText } from '../domain/code-path.mjs';
-import { readTerm } from '../domain/code-search.mjs';
-import { grepCode, hasCode, readCode } from '../infrastructure/git/code-grep.mjs';
+import { EFFECT_FILE, MAX_CALLS, MAX_DEPTH, MAX_FILES, ROUTE_LINE } from '../domain/search/code-path.constants.mjs';
+import { addressOf, baseClass, handlersNear, httpCalls, listenersOf, methodAt, methodRoute, namesToFind, piecesFor, routeTarget, usedNames, writtenText } from '../domain/search/code-path.mjs';
+import { readTerm } from '../domain/search/code-search.mjs';
+import { grepCode, hasCode, readCode } from '../infrastructure/git/search/code-grep.mjs';
 import { SCRIPT, TEMPLATE } from './follow-code.constants.mjs';
 
 /** @typedef {import('./find-code.mjs').Place} Place */

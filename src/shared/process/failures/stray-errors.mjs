@@ -1,7 +1,7 @@
 // @ts-check
 import { appendFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { sanitizeLogEvent } from '../../text/sanitize.mjs';
+import { sanitizeLogEvent } from '../../text/secrets/sanitize.mjs';
 import { STRAY_ERRORS_FILE, MAX_BYTES, REPEAT_MS } from './stray-errors.constants.mjs';
 
 /**

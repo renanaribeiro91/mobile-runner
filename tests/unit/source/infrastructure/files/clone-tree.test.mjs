@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, symlink, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { cloneTree } from '../../../../../src/contexts/source/infrastructure/files/clone-tree.mjs';
 
 test('a cópia da árvore é privada: escrever nela não muda a origem, e os links seguem links', async t => {

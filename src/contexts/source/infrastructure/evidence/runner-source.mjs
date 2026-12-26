@@ -5,11 +5,11 @@ import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { exec } from '../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/binary/windows-env.mjs';
 import { RUNNER_SOURCE_PATHS } from './runner-source.constants.mjs';
-import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
+import { DIGEST } from '../../../../shared/domain/values/state/digests.constants.mjs';
 
 const hash = (/** @type {import('node:crypto').BinaryLike} */ value) => createHash('sha256').update(value).digest('hex');
 const stale = () => Object.assign(new Error(), { code: 'PREFLIGHT_STALE' });

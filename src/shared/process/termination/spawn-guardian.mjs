@@ -1,4 +1,4 @@
-import { spawn } from '../execution/child.mjs';
+import { spawn } from '../execution/child/child.mjs';
 import { resolveEngineEntry } from '../engine/engine-entry.mjs';
 
 /** Starts the process guardian with the given Node binary (never the app's own executable) and an IPC channel. */

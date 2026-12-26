@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { createBuildCache, nativeBuildKey } from '../../../../../src/contexts/build/infrastructure/artifacts/build-cache.mjs';
 import { artifactDigest } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 

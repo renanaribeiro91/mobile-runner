@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { isSecretPath } from '../git/git-sources.mjs';
+import { isSecretPath } from '../git/sources/git-sources.mjs';
 import { NEVER_COPIED, READ_AT_START } from './live-sync-rules.constants.mjs';
 
 /** What the project's own scripts generate (Capacitor's config and plugin list): the build's copy wins over the folder's, so a change to it asks for a restart instead of overwriting it. */

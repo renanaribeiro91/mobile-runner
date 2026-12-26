@@ -1,9 +1,9 @@
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { spawn } from '../../../../shared/process/execution/child.mjs';
-import { createIdleDeadline } from '../../../../shared/process/execution/idle-deadline.mjs';
-import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle-deadline.constants.mjs';
-import { spawnTarget } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { redactValues } from '../../../../shared/text/sanitize.mjs';
+import { spawn } from '../../../../shared/process/execution/child/child.mjs';
+import { createIdleDeadline } from '../../../../shared/process/execution/idle/idle-deadline.mjs';
+import { LONG_OPERATION_CEILING_MS } from '../../../../shared/process/execution/idle/idle-deadline.constants.mjs';
+import { spawnTarget } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { redactValues } from '../../../../shared/text/secrets/sanitize.mjs';
 import { stepActivity } from '../../../observation/infrastructure/logs/console/step-activity.mjs';
 import { createStepOutput } from './step-output.mjs';
 import { OUTPUT_SLICE_MS, OUTPUT_BACKLOG_BYTES, MINUTE_MS, STEP_QUIET_MS } from './run-step.constants.mjs';

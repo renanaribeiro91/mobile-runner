@@ -1,10 +1,10 @@
 // @ts-check
 // The programs an update runs (git, npm, node), with the install's own environment and nothing secret in what they report.
 import path from 'node:path';
-import { exec } from '../../../shared/process/execution/child.mjs';
+import { exec } from '../../../shared/process/execution/child/child.mjs';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { resolveBinary } from '../../../shared/process/execution/resolve-binary.mjs';
-import { runIdle } from '../../../shared/process/execution/run-idle.mjs';
+import { resolveBinary } from '../../../shared/process/execution/binary/resolve-binary.mjs';
+import { runIdle } from '../../../shared/process/execution/idle/run-idle.mjs';
 import { NETWORK, AUTH, MINUTE, UPDATE_SOURCE } from './updates.constants.mjs';
 
 // Credentials never leave this module: user:password@ in URLs is masked before anything is written.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { watchIphone } from '../../../../../src/contexts/devices/application/connection/iphone-watch.mjs';
-import { iphoneView } from '../../../../../src/contexts/devices/domain/identity/iphone-view.mjs';
+import { iphoneView } from '../../../../../src/contexts/devices/domain/identity/iphone/iphone-view.mjs';
 import { reconnectWireless } from '../../../../../src/contexts/devices/infrastructure/android/adb/adb-address.mjs';
 import { captureCable, startCableScreen } from '../../../../../src/contexts/devices/infrastructure/ios/cable/cable-screen.mjs';
 

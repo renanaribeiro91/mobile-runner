@@ -1,13 +1,13 @@
 // @ts-check
 import { createHash, randomUUID } from 'node:crypto';
 import { access, lstat, mkdir, mkdtemp, readFile, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises';
-import { rename } from '../../files/raw-fs.mjs';
+import { rename } from '../../files/content/raw-fs.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { requireCondition, RunnerError } from '../../domain/errors/errors.mjs';
-import { dataDir } from '../../files/paths.mjs';
-import { inside, ownedPath, privateDirectory } from '../../files/owned-paths.mjs';
+import { dataDir } from '../../files/paths/paths.mjs';
+import { inside, ownedPath, privateDirectory } from '../../files/paths/owned-paths.mjs';
 import { MAX_FILES, MAX_FILE_BYTES, MAX_TREE_BYTES, MATERIALIZED } from './engine-entry.constants.mjs';
 
 const require = createRequire(import.meta.url);

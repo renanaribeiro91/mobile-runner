@@ -1,12 +1,12 @@
 // @ts-check
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { needApp } from '../../../domain/control/device-ops.mjs';
+import { needApp } from '../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../../../shared/files/paths.mjs';
-import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
+import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
+import { scratchDirectory } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
-import { RUNNER_BUNDLE_ID } from '../agent/wda-manager.constants.mjs';
+import { RUNNER_BUNDLE_ID } from '../agent/lifecycle/wda-manager.constants.mjs';
 import { simulatorAppRunning } from './simulator.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */

@@ -4,7 +4,7 @@ import { VIDEO } from './core-calls.constants.mjs';
 
 /**
  * The calls of the screen the core answers, and what only the window can do with the answer: open the folder, keep the display on, let a shared address open.
- * @param {{ window: () => any, shell: any, core: ReturnType<typeof import('./core-process.mjs').createCoreProcess>, shares: ReturnType<typeof import('../sharing/active-shares.mjs').createActiveShares>, displayLock: ReturnType<typeof import('../app/wake-lock.mjs').createWakeLock> }} deps
+ * @param {{ window: () => any, shell: any, core: ReturnType<typeof import('./core-process.mjs').createCoreProcess>, shares: ReturnType<typeof import('../sharing/active-shares.mjs').createActiveShares>, displayLock: ReturnType<typeof import('../power/wake-lock.mjs').createWakeLock> }} deps
  */
 export function createCoreCalls({ window, shell, core, shares, displayLock }) {
   // While it records, the window keeps painting even covered or minimized: a video never freezes on the last picture.

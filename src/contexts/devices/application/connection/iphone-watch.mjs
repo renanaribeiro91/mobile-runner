@@ -1,5 +1,5 @@
 // @ts-check
-import { iphoneView } from '../../domain/identity/iphone-view.mjs';
+import { iphoneView } from '../../domain/identity/iphone/iphone-view.mjs';
 import { AGAIN_MS, CABLE_LOOK_MS } from './iphone-watch.constants.mjs';
 
 /** @typedef {{ stop: () => void }} Stream */

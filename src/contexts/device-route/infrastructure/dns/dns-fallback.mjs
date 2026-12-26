@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import dns from 'node:dns';
 import https from 'node:https';
 import { NXDOMAIN, PUBLIC_DOH } from './dns-fallback.constants.mjs';
-import { trustedRoots } from '../trusted-roots.mjs';
+import { trustedRoots } from '../certificates/trusted-roots.mjs';
 
 const rcodeOf = packet => packet.length > 3 ? packet[3] & 0x0f : -1;
 

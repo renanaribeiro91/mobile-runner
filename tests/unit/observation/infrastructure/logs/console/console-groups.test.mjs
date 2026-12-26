@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { createCollector } from '../../../../../../src/contexts/observation/infrastructure/capture/collection/cdp-collector.mjs';
+import { createCollector } from '../../../../../../src/contexts/observation/infrastructure/capture/collection/collector/cdp-collector.mjs';
 import { formatConsole } from '../../../../../../src/contexts/observation/infrastructure/logs/console/console-format.mjs';
 import { createConsoleGroups } from '../../../../../../src/contexts/observation/infrastructure/logs/console/console-groups.mjs';
-import { observedLog } from '../../../../../../src/contexts/observation/infrastructure/capture/collection/web-events.mjs';
-import { observeScript } from '../../../../../../src/contexts/observation/infrastructure/capture/page/page-bootstrap.mjs';
-import { buildItems, groupLines } from '../../../../../../ui/src/features/sessions/logs/model/log-model.ts';
+import { observedLog } from '../../../../../../src/contexts/observation/infrastructure/capture/collection/events/web-events.mjs';
+import { observeScript } from '../../../../../../src/contexts/observation/infrastructure/capture/page/bootstrap/page-bootstrap.mjs';
+import { buildItems, groupLines } from '../../../../../../ui/src/features/sessions/logs/reading/model/log-model.ts';
 
 const show = value => typeof value === 'string' ? value : JSON.stringify(value);
 
@@ -93,7 +93,7 @@ test('grupos iguais em seguida não viram um só, e linhas iguais dentro do mesm
 });
 
 test('o status HTTP sai com o texto padrão e o resto continua só o número', async () => {
-  const { statusLabel } = await import('../../../../../../ui/src/features/sessions/logs/model/log-model.ts');
+  const { statusLabel } = await import('../../../../../../ui/src/features/sessions/logs/reading/model/log-model.ts');
   assert.equal(statusLabel(200), '200 OK');
   assert.equal(statusLabel(404), '404 Not Found');
   assert.equal(statusLabel(299), '299');

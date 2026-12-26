@@ -1,9 +1,9 @@
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { runIdle } from '../../../../../shared/process/execution/run-idle.mjs';
+import { runIdle } from '../../../../../shared/process/execution/idle/run-idle.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { checkedApp, run } from '../../connection/device-command.mjs';
-import { deviceId } from '../../connection/device-command.constants.mjs';
-import { androidInstallFailure } from '../../connection/device-failures.mjs';
+import { checkedApp, run } from '../../connection/command/device-command.mjs';
+import { deviceId } from '../../connection/command/device-command.constants.mjs';
+import { androidInstallFailure } from '../../connection/failures/device-failures.mjs';
 import { chooseAndroidUser, parseAndroidUsers } from './android-profiles.mjs';
 import { adbPhones, onDevice } from '../adb/adb-address.mjs';
 import { STORE_INSTALLERS, ADB_INSTALL_IDLE_MS } from './android-app.constants.mjs';

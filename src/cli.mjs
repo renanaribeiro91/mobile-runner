@@ -3,11 +3,11 @@ import { once } from 'node:events';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { migrateDataDir } from './contexts/housekeeping/infrastructure/data-migrations.mjs';
-import { parseArguments } from './entrypoints/cli/arguments.mjs';
-import { CLI_HELP } from './entrypoints/cli/help.constants.mjs';
-import { failureReport, humanReport } from './entrypoints/cli/report.mjs';
-import { dataDir } from './shared/files/paths.mjs';
-import { acquireRunnerLock } from './shared/files/runner-lock.mjs';
+import { parseArguments } from './entrypoints/cli/arguments/arguments.mjs';
+import { CLI_HELP } from './entrypoints/cli/arguments/help.constants.mjs';
+import { failureReport, humanReport } from './entrypoints/cli/execution/report.mjs';
+import { dataDir } from './shared/files/paths/paths.mjs';
+import { acquireRunnerLock } from './shared/files/locks/runner-lock.mjs';
 
 const WRITES = ['cache.prune', 'repos.add', 'repos.remove', 'repos.working-copy', 'session.plan'];
 /** Ctrl+C, a request to end and the terminal window closing: all stop what is running before leaving. */
@@ -35,7 +35,7 @@ export async function main(args = process.argv.slice(2)) {
       process.stdout.on('error', interrupt);
     }
     // Loaded only now: the MCP and the help answer without the weight of every command.
-    const { execute } = await import('./entrypoints/cli/execute.mjs');
+    const { execute } = await import('./entrypoints/cli/execution/execute.mjs');
     const result = await execute(command, options, {
       signal: controller.signal,
       onEvent: async event => {

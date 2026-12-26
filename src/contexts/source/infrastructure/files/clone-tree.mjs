@@ -1,11 +1,11 @@
 // @ts-check
-import { exec } from '../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { createHash } from 'node:crypto';
 import { access, cp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { rename } from '../../../../shared/files/raw-fs.mjs';
+import { rename } from '../../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { SOURCE } from './clone-tree.constants.mjs';
 
 let helper;

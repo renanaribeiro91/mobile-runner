@@ -1,9 +1,9 @@
 // @ts-check
-import { exec } from '../../../shared/process/execution/child.mjs';
+import { exec } from '../../../shared/process/execution/child/child.mjs';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { processIdentity } from '../../../shared/files/runner-lock.mjs';
+import { processIdentity } from '../../../shared/files/locks/runner-lock.mjs';
 import { killTree } from '../../../shared/process/termination/kill-tree.mjs';
 
 const validPid = pid => Number.isSafeInteger(pid) && pid > 1;

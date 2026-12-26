@@ -2,9 +2,9 @@
 import { readFile, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { ownedPath, writePrivate } from '../../../shared/files/owned-paths.mjs';
-import { rename } from '../../../shared/files/raw-fs.mjs';
-import { createWorkQueue } from '../../../shared/process/execution/work-queue.mjs';
+import { ownedPath, writePrivate } from '../../../shared/files/paths/owned-paths.mjs';
+import { rename } from '../../../shared/files/content/raw-fs.mjs';
+import { createWorkQueue } from '../../../shared/process/execution/child/work-queue.mjs';
 
 /**
  * A small file of the Runner that remembers the latest `keep` entries by key; writes are one at a time. Missing or unreadable, nothing is known.

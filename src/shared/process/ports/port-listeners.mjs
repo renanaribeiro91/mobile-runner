@@ -1,8 +1,8 @@
 // @ts-check
-import { exec } from '../execution/child.mjs';
+import { exec } from '../execution/child/child.mjs';
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import path from 'node:path';
-import { resolveBinary } from '../execution/resolve-binary.mjs';
+import { resolveBinary } from '../execution/binary/resolve-binary.mjs';
 import { WINDOWS_PROCESS_TABLE, NETSTAT_LISTENER } from './port-listeners.constants.mjs';
 
 // A cold PowerShell on a slow corporate machine takes well over 3 s to start.

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { invoke, useRunner } from '../../../shared/runner/runner';
-import { errorOf, explain, messageFor } from '../../../shared/runner/runner-error';
-import type { UpdateStatus, UpdateStep } from '../model/update.types';
-import { DAY } from '../model/use-update.constants.ts';
-import type { UpdateCheck } from '../model/use-update.types';
+import { invoke, useRunner } from '../../../shared/runner/model/runner';
+import { errorOf, explain, messageFor } from '../../../shared/runner/model/runner-error';
+import type { UpdateStatus, UpdateStep } from '../types/update.types';
+import { DAY } from '../constants/use-update.constants.ts';
+import type { UpdateCheck } from '../types/use-update.types';
 
 /** The version of the Runner: whether there is a newer one, and preparing and applying it. */
 export function useUpdate() {

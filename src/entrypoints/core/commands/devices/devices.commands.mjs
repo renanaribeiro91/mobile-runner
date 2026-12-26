@@ -1,9 +1,9 @@
-import { viewOf } from '../../../../contexts/devices/domain/identity/device-view.mjs';
+import { viewOf } from '../../../../contexts/devices/domain/identity/view/device-view.mjs';
 import { pairAndroid } from '../../../../contexts/devices/infrastructure/android/wireless/adb-pairing.mjs';
 import { wirelessStep } from '../../../../contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
-import { listTargets } from '../../../../contexts/devices/infrastructure/inventory/device-targets.mjs';
-import { captureScreen } from '../../../../contexts/devices/infrastructure/screen/screen-capture.mjs';
-import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../../contexts/devices/infrastructure/inventory/virtual-devices.mjs';
+import { listTargets } from '../../../../contexts/devices/infrastructure/inventory/list/device-targets.mjs';
+import { captureScreen } from '../../../../contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
+import { createVirtualDevice, deleteVirtualDevice, virtualDeviceChoices } from '../../../../contexts/devices/infrastructure/inventory/virtual/virtual-devices.mjs';
 import { androidTool } from '../../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 

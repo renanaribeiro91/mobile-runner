@@ -1,5 +1,5 @@
 // @ts-check
-import { ipcError } from '../ipc/ipc-error.mjs';
+import { ipcError } from '../ipc/channels/ipc-error.mjs';
 import { RESTART_WINDOW_MS, RESTARTS, DEFAULT_TIMEOUT_MS, SHUTDOWN_MS } from './core-process.constants.mjs';
 
 const recordFailure = (/** @type {string} */ channel, /** @type {number} */ startedAt, /** @type {string} */ code) => console.error(`[runner-ipc] channel=${channel} durationMs=${Date.now() - startedAt} code=${code}`);

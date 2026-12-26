@@ -1,6 +1,6 @@
-import { labels as L } from '../lib/labels.mjs';
-import { runScene } from '../lib/scene.mjs';
-import { checkPrerequisites, openNav } from '../lib/flows.mjs';
+import { labels as L } from '../lib/scene/labels.mjs';
+import { runScene } from '../lib/scene/scene.mjs';
+import { checkPrerequisites, openNav } from '../lib/scene/flows.mjs';
 
 export default {
   id: '01', name: 'preparar', title: 'Preparar a máquina',

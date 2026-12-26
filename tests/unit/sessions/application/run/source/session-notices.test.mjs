@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { liveIssueNotice } from '../../../../../../src/contexts/sessions/application/run/source/source-sync.mjs';
-import { reachCause } from '../../../../../../src/contexts/sessions/application/run/routing/device-reach.mjs';
+import { reachCause } from '../../../../../../src/contexts/sessions/application/run/routing/device/device-reach.mjs';
 
 const lan = { kind: 'ipv4', host: '192.168.0.10', bind: '192.168.0.10' };
 const other = { kind: 'ipv4', host: '10.1.1.5', bind: '10.1.1.5' };

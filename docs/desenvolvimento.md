@@ -23,7 +23,7 @@ Rode a verificação que a mudança alcança, não a suíte inteira a cada ediç
 | `electron/` (canais, preload, schemas) | `npm test`, `npm run test:integration`, `npm run test:ui` |
 | `docs/guias/` | nenhuma suíte; confira que cada tópico da Ajuda continua apontando para um arquivo existente, porque a Ajuda lê esses `.md` no build |
 | `tests/` | só a suíte do arquivo que você mexeu |
-| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/verification/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado). Roda no macOS, no Linux (sem tela: `dbus-run-session xvfb-run -a node ...`) e no Windows, onde não mede a memória |
+| `package.json`, `package-lock.json`, `.nvmrc`, `electron-builder.yml` | tudo, mais `npm run build` e `node scripts/verification/package/smoke-package.mjs` (empacota sem assinar, confere que `dist/`, `electron/` e `src/` do pacote são idênticos aos do repositório, abre o pacote em dados próprios, percorre as telas e mede a partida e a memória; não toca no app instalado). Roda no macOS, no Linux (sem tela: `dbus-run-session xvfb-run -a node ...`) e no Windows, onde não mede a memória |
 | `.gitignore`, documentação fora de `docs/guias/`, arquivo que não entra no build | nenhuma |
 
 Durante o trabalho, teste focado: `node scripts/development/run-tests.mjs tests/unit/<arquivo>`. Rodar o arquivo direto com `node --test` exige `MR_DATA_DIR` apontando para uma pasta temporária: sem ela o teste falha ao carregar, porque nenhum teste escreve na pasta de dados da pessoa (`~/.mobile-runner`). O gate completo roda uma vez, depois da última edição.
@@ -37,7 +37,7 @@ dbus-run-session xvfb-run -a -s "-screen 0 1600x1000x24" bash -c 'openbox & echo
 Três casos em que a tabela engana — nesses, rode a linha mais ampla:
 
 - Mexer em IPC (canal, `preload`, schema) alcança a interface mesmo sem tocar em `ui/`.
-- Mexer em `src/contexts/projects/domain/project-run.mjs`, no cálculo do digest do plano ou no contrato do projeto alcança a integração, porque plano e sessão recalculam a partir deles.
+- Mexer em `src/contexts/projects/domain/run/project-run.mjs`, no cálculo do digest do plano ou no contrato do projeto alcança a integração, porque plano e sessão recalculam a partir deles.
 - Mexer em algo que a interface importa de fora de `ui/`, como texto de erro ou rótulo de plataforma, alcança `npm run test:ui`.
 
 Quando a mudança afeta execução, valide também o fluxo real de sessão na plataforma alvo: teste isolado e build não substituem prova em aparelho ou sistema operacional. Para avaliar o próprio produto, consulte o [estado do produto](operacao/status.md).
@@ -54,19 +54,19 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 | Entrada da CLI | `src/cli.mjs` |
 | Resposta a uma chamada do app ou do agente | `src/entrypoints/core/commands/`, num arquivo `<assunto>.commands.mjs` |
 | O que o motor mantém vivo entre as chamadas | `src/entrypoints/core/` |
-| Allowlist e validação IPC | `electron/ipc/ipc-channels.mjs` e `electron/ipc/ipc-schemas.mjs` |
+| Allowlist e validação IPC | `electron/ipc/channels/ipc-channels.mjs` e `electron/ipc/validation/ipc-schemas.mjs` |
 | Componente de interface | `ui/src/` |
 | Contratos de repositório e do projeto | [Manifestos](referencia/manifestos.md) |
 
 ### Organização dos arquivos
 
-- Cada arquivo mora na pasta do seu assunto; nada fica solto na raiz de uma área. As exceções são endereços que outros programas usam: `scripts/install.sh`, `src/cli.mjs` e `src/mcp.mjs`.
+- Cada arquivo mora na pasta do seu assunto. Uma pasta tem arquivos **ou** subpastas, nunca os dois. As exceções são endereços que outros programas usam: `scripts/install.sh`, `src/cli.mjs`, `src/mcp.mjs`, a entrada da interface em `ui/src/` e os comandos do plugin em `copiloto/scripts/`.
+- Uma pasta guarda no máximo 6 assuntos. Passou disso, divida em subpastas com o nome do assunto (`detail/`, `request/`, `export/`), nunca com nome genérico (`utils/`, `misc/`).
 - Valor fixo fica em `<arquivo>.constants.*`, ao lado de quem usa. Tipo da interface fica em `<arquivo>.types.ts`; o do motor, em JSDoc ou `.d.mts`.
-- Na interface, cada tela separa `components/`, `hooks/`, `model/` e `styles/`. O que duas telas usam fica em `ui/src/shared/`.
-- Pasta com mais de 14 arquivos de código tem mais de um assunto: divida em subpastas.
+- Na interface, o caminho é tela, assunto e tipo de arquivo: `ui/src/features/sessions/logs/detail/components/LogFlyout.tsx`. Dentro do assunto só existem `components/`, `hooks/`, `model/`, `types/`, `constants/` e `styles/`. O que duas telas usam fica em `ui/src/shared/<assunto>/`, com as mesmas pastas.
 - `tests/unit/` repete as pastas do código. `scripts/` separa desenvolvimento, build, liberação, verificação, medição e vídeos.
 
-`tests/unit/project/code-organization.test.mjs` reprova o que sair disso.
+`tests/unit/project/structure/code-organization.test.mjs` reprova o que sair disso.
 
 Para acrescentar um canal IPC, atualize allowlist, validação, tratamento no core e uso na interface. Preserve os dados do usuário e os checkouts cadastrados. Não fixe nomes de ambiente ou variantes no código.
 

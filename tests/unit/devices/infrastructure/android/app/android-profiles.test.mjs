@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { androidProfiles, chooseAndroidUser, parseAndroidUsers } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-profiles.mjs';
-import { androidInstallFailure } from '../../../../../../src/contexts/devices/infrastructure/connection/device-failures.mjs';
+import { androidInstallFailure } from '../../../../../../src/contexts/devices/infrastructure/connection/failures/device-failures.mjs';
 
 const listing = 'Users:\n\tUserInfo{0:Owner:4c13} running\n\tUserInfo{10:Trabalho:1030} running\n\tUserInfo{11:Parado:1020}\n\tUserInfo{12:Pausado:10b0} running\n';
 

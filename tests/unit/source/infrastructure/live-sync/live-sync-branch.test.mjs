@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, rm, utimes } from 'node:fs/promises';
 import path from 'node:path';
-import { createBranchGuard } from '../../../../../src/contexts/source/infrastructure/git/branch-guard.mjs';
+import { createBranchGuard } from '../../../../../src/contexts/source/infrastructure/git/working-copy/branch-guard.mjs';
 import { startLiveSync } from '../../../../../src/contexts/source/infrastructure/live-sync/live-sync.mjs';
-import { inspectGitSource } from '../../../../../src/contexts/source/infrastructure/git/git-sources.mjs';
-import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
+import { inspectGitSource } from '../../../../../src/contexts/source/infrastructure/git/sources/git-sources.mjs';
+import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 
 test('Live Reload segue um commit na mesma branch e para ao trocar de branch na pasta', async t => {
   const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');
@@ -96,7 +96,7 @@ test('uma trava velha, de um Git que morreu, não segura o Live Reload, e parar 
 });
 
 test('dirtyPaths lista o que a pasta tem além do commit, sem os ignorados', async t => {
-  const { dirtyPaths } = await import('../../../../../src/contexts/source/infrastructure/git/git-checkout-state.mjs');
+  const { dirtyPaths } = await import('../../../../../src/contexts/source/infrastructure/git/working-copy/git-checkout-state.mjs');
   const root = await fixture(t), source = path.join(root, 'source');
   await mkdir(source, { recursive: true });
   const git = await resolveBinary('git');

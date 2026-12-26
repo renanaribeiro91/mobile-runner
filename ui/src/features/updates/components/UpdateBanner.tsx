@@ -1,11 +1,11 @@
 import { useEffect, type ReactElement } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw, X } from 'lucide-react';
-import { messageFor } from '../../../shared/runner/runner-error';
-import type { UpdateStatus, UpdateStep } from '../model/update.types';
+import { messageFor } from '../../../shared/runner/model/runner-error';
+import type { UpdateStatus, UpdateStep } from '../types/update.types';
 import { useSessionRunning } from '../hooks/use-session-running';
 import '../styles/updates.css';
-import { SHOWN_CHANGES } from '../model/update-banner.constants.ts';
-import type { Props } from '../model/update-banner.types';
+import { SHOWN_CHANGES } from '../constants/update-banner.constants.ts';
+import type { Props } from '../types/update-banner.types';
 
 const stepLabel: Record<UpdateStep, string> = {
   download: 'Baixando a nova versão…',

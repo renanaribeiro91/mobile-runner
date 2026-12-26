@@ -1,8 +1,8 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { seconds } from '../../../domain/elapsed.mjs';
-import { failureMessage, providerFailure } from '../../../domain/failure-message.mjs';
-import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
-import { runningProvider } from '../../project-links.mjs';
+import { seconds } from '../../../domain/status/elapsed.mjs';
+import { failureMessage, providerFailure } from '../../../domain/end/failure-message.mjs';
+import { STOPPED_BY_YOU } from '../../../domain/end/stop-reason.constants.mjs';
+import { runningProvider } from '../../links/project-links.mjs';
 
 // A signal that already aborted never fires again: it is read first.
 const waitFor = (promise, signal) => Promise.race([promise, new Promise((_, reject) => {

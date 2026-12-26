@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LIVE_STATES } from '../../../../../src/shared/domain/sessions/session-states.constants.mjs';
-import { invoke, onRunner } from '../../../shared/runner/runner';
+import { LIVE_STATES } from '../../../../../src/shared/domain/sessions/states/session-states.constants.mjs';
+import { invoke, onRunner } from '../../../shared/runner/model/runner';
 
 /** Applying is refused while a session runs, so the banner asks before the click instead of after. */
 export function useSessionRunning(enabled: boolean) {

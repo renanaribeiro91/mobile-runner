@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { fixture } from '../../../../../support/helpers.mjs';
+import { fixture } from '../../../../../support/core/helpers.mjs';
 import { clearStaleAvdLock } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';
 
 async function avdWithLock(t, pid) {

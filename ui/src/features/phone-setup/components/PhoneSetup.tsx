@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Disclosure } from '../../../shared/components/disclosure';
+import { Disclosure } from '../../../shared/text/components/disclosure';
 import { devicePaths } from '../../../../../src/shared/domain/devices/device-paths.mjs';
-import { hostIsMac } from '../../../shared/model/platform-labels';
+import { hostIsMac } from '../../../shared/platforms/model/platform-labels';
 import { useAndroidStep } from '../hooks/use-android-step';
 import '../styles/phone-setup.css';
-import { WAITING } from '../model/phone-setup.constants.ts';
-import type { Platform, Listed } from '../model/phone-setup.types';
+import { WAITING } from '../constants/phone-setup.constants.ts';
+import type { Platform, Listed } from '../types/phone-setup.types';
 
 /** Without the box the phone lets this computer in only while the cable is there; with it, Wi-Fi debugging takes it as paired. */
 const ALLOW = <>

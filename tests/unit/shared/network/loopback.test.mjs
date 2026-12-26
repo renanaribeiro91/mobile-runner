@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import { artifactResponds } from '../../../../src/contexts/build/infrastructure/web-server/probes.mjs';
-import { startShareProxy } from '../../../../src/contexts/device-route/infrastructure/sharing/share-proxy.mjs';
+import { artifactResponds } from '../../../../src/contexts/build/infrastructure/web-server/readiness/probes.mjs';
+import { startShareProxy } from '../../../../src/contexts/device-route/infrastructure/sharing/proxy/share-proxy.mjs';
 import { fetchLocal } from '../../../../src/shared/network/loopback.mjs';
 
 // On a computer with no IPv6 network, a server that listens only on ::1 is out of reach of Node's own "localhost".

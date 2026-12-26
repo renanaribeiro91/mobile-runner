@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { invoke } from '../../../../shared/runner/runner';
-import { explain } from '../../../../shared/runner/runner-error';
-import { targetFor } from '../../../requirements/components/install-tool';
-import type { Choices, CreatedDevice } from '../model/virtual-devices.types';
-import type { Options } from '../model/use-create-device.types';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { explain } from '../../../../shared/runner/model/runner-error';
+import { targetFor } from '../../../requirements/tools/components/install-tool';
+import type { Choices, CreatedDevice } from '../types/virtual-devices.types';
+import type { Options } from '../types/use-create-device.types';
 
 const call = <T,>(channel: string, payload: object) => invoke(channel, payload) as Promise<T>;
 

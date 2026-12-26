@@ -1,4 +1,4 @@
-import type { Platform } from './install-file.types';
+import type { Platform } from '../types/install-file.types';
 
 const extensions: Record<Platform, string[]> = { android: ['apk'], ios: ['ipa', 'app'] };
 export const pickable = [...extensions.android, ...extensions.ios];

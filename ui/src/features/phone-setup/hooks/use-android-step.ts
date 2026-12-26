@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { invoke } from '../../../shared/runner/runner';
-import { LOOK_MS } from '../model/use-android-step.constants.ts';
-import type { Step } from '../model/use-android-step.types';
+import { invoke } from '../../../shared/runner/model/runner';
+import { LOOK_MS } from '../constants/use-android-step.constants.ts';
+import type { Step } from '../types/use-android-step.types';
 
 /** How far the Android phone near this computer got, followed while its steps are on the screen. */
 export function useAndroidStep() {

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rolldown } from 'rolldown';
 
-const sessions = path.resolve('ui/src/features/sessions/logs/components');
+const sessions = path.resolve('ui/src/features/sessions/logs');
 let dir, tree, detail, render;
 
 async function load(name, out) {
@@ -19,7 +19,7 @@ before(async () => {
   // Inside node_modules so the bundles resolve the same React the renderer below uses.
   await mkdir('node_modules/.tmp', { recursive: true });
   dir = await mkdtemp(path.resolve('node_modules/.tmp/mr-tsx-'));
-  [tree, detail] = await Promise.all([load('ValueTree.tsx', 'tree.mjs'), load('RequestDetail.tsx', 'detail.mjs')]);
+  [tree, detail] = await Promise.all([load('detail/components/ValueTree.tsx', 'tree.mjs'), load('request/components/RequestDetail.tsx', 'detail.mjs')]);
   const server = await import('react-dom/server');
   const { createElement } = await import('react');
   render = (Component, props) => server.renderToStaticMarkup(createElement(Component, props));

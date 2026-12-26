@@ -1,8 +1,8 @@
 // @ts-check
-import { execFile, spawn } from '../../../../../shared/process/execution/child.mjs';
+import { execFile, spawn } from '../../../../../shared/process/execution/child/child.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { createJpegSplitter } from '../../screen/mjpeg-stream.mjs';
-import { imageSize } from '../../screen/still-screen.mjs';
+import { createJpegSplitter } from '../../screen/stream/mjpeg-stream.mjs';
+import { imageSize } from '../../screen/stream/still-screen.mjs';
 import { CABLE_SOURCE } from './cable-helper.mjs';
 import { ensureHelper } from '../mirroring/mirroring-helper.mjs';
 import { FRAMES_PER_SECOND, SILENT_MS, FIRST_MS, CAUSES } from './cable-screen.constants.mjs';

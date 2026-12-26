@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, copyFile, chmod, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { selectNodeVersion } from '../../../../src/contexts/toolchain/domain/node-version.mjs';
-import { resolveNode } from '../../../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs';
-import { fixture } from '../../../support/helpers.mjs';
+import { resolveNode } from '../../../../src/contexts/toolchain/infrastructure/node/resolve/resolve-node.mjs';
+import { fixture } from '../../../support/core/helpers.mjs';
 
 test('resolve versão exata e maior patch parcial, rejeitando aliases', async t => {
   assert.equal(selectNodeVersion('20.19', [{ version: 'v20.19.1' }, { version: 'v20.19.6' }, { version: 'v20.20.0' }]), '20.19.6');

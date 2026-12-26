@@ -2,11 +2,11 @@ import { watch } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { createBranchGuard } from '../git/branch-guard.mjs';
+import { createBranchGuard } from '../git/working-copy/branch-guard.mjs';
 import { createLiveCopy } from './live-copy.mjs';
 import { excludedFrom, projectPath } from './live-sync-rules.mjs';
 import { WATCH_ATTACH_MS, MAX_QUEUED, SOURCE_MOVED } from './live-sync.constants.mjs';
-import { createWorkQueue } from '../../../../shared/process/execution/work-queue.mjs';
+import { createWorkQueue } from '../../../../shared/process/execution/child/work-queue.mjs';
 
 const codeOf = value => typeof value === 'string' && /^[A-Z_]{3,64}$/.test(value) ? value : 'LIVE_SYNC_FAILED';
 

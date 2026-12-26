@@ -1,11 +1,11 @@
 // @ts-check
-import { exec } from '../../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { adbRunner } from '../../../../devices/infrastructure/android/adb/adb-devices.mjs';
-import { coreDeviceId, devicectl, isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl.mjs';
+import { coreDeviceId, devicectl, isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
 import { simctlRunner } from '../../../../devices/infrastructure/ios/simulator/simulator.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';

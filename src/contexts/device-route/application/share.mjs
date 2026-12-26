@@ -1,7 +1,7 @@
 // @ts-check
 import { shareTargetPort } from '../domain/share.mjs';
 import { chooseDeviceHost } from '../infrastructure/host/device-host.mjs';
-import { startShareProxy } from '../infrastructure/sharing/share-proxy.mjs';
+import { startShareProxy } from '../infrastructure/sharing/proxy/share-proxy.mjs';
 
 /** Opt-in LAN sharing of running web sessions: one expiring proxy per session, closed with the session. */
 export function createShares() {

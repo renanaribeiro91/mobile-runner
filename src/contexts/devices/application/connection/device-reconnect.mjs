@@ -1,5 +1,5 @@
 // @ts-check
-import { isRunning } from '../../../../shared/domain/sessions/session-states.mjs';
+import { isRunning } from '../../../../shared/domain/sessions/states/session-states.mjs';
 
 /**
  * The device answers again after being lost: its control starts from nothing, the window's screen restarts when it was watching and the window is told.

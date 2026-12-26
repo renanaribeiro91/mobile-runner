@@ -1,5 +1,5 @@
 // @ts-check
-import { exec } from '../process/execution/child.mjs';
+import { exec } from '../process/execution/child/child.mjs';
 import { PROXY_VARS, LOOPBACK } from './system-proxy.constants.mjs';
 
 /** `scutil --proxy` → what Network settings (manual proxy or a PAC pushed by MDM) say. */

@@ -1,6 +1,6 @@
 // @ts-check
 import { setTimeout as delay } from 'node:timers/promises';
-import { run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/command/device-command.mjs';
 import { phonesHeard, wifiWay } from './wifi-way.mjs';
 import { ASK_MS, LOOK_TRIES, AGAIN_MS } from './adb-wireless.constants.mjs';
 

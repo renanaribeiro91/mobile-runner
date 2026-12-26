@@ -2,10 +2,10 @@
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
-import { dataDir } from '../../../../../shared/files/paths.mjs';
-import { execFile } from '../../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
+import { scratchDirectory } from '../../../../../shared/files/paths/owned-paths.mjs';
+import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
+import { execFile } from '../../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { ensureHelper, runHelper } from './mirroring-helper.mjs';
 
 /** The size of a PNG, from its header. @param {Buffer} png */

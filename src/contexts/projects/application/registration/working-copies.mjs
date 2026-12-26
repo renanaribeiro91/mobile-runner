@@ -1,11 +1,11 @@
 // @ts-check
 import { mkdir } from 'node:fs/promises';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { removeTree } from '../../../../shared/files/raw-fs.mjs';
-import { createWorkingCopy } from '../../../source/infrastructure/git/working-copy.mjs';
-import { mutateCatalog, readCatalog } from '../../infrastructure/catalog-file.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { removeTree } from '../../../../shared/files/content/raw-fs.mjs';
+import { createWorkingCopy } from '../../../source/infrastructure/git/working-copy/working-copy.mjs';
+import { mutateCatalog, readCatalog } from '../../infrastructure/catalog/catalog-file.mjs';
 import { findRepository } from './catalog.mjs';
 
 /**

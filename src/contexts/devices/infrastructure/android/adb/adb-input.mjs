@@ -1,8 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { run } from '../../connection/device-command.mjs';
-import { deviceId } from '../../connection/device-command.constants.mjs';
+import { run } from '../../connection/command/device-command.mjs';
+import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { onDevice } from './adb-address.mjs';
 import { CLEAR_MARGIN, CLEAR_BATCH, DRAG_HOLD_MS, DRAG_STEPS, printable } from './adb-input.constants.mjs';
 

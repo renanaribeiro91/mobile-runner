@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../support/helpers.mjs';
+import { fixture } from '../../../support/core/helpers.mjs';
 import { createSecretStore, resolveCliSecrets, cliSecretStatus, createSecurityKeychain } from '../../../../src/contexts/settings/infrastructure/secrets.mjs';
 
 test('segredos CLI são isolados por repositório e stage, status não retorna valores', async t => {

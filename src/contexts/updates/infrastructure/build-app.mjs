@@ -1,7 +1,7 @@
 // @ts-check
 // Building the app of a version from its source, on this machine.
-import { exec } from '../../../shared/process/execution/child.mjs';
-import { readdir, readFile, writeFile } from '../../../shared/files/raw-fs.mjs';
+import { exec } from '../../../shared/process/execution/child/child.mjs';
+import { readdir, readFile, writeFile } from '../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
 import { signApp } from './code-signing.mjs';

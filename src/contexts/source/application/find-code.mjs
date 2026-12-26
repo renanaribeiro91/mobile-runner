@@ -1,11 +1,11 @@
 // @ts-check
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { MAX_TERMS, MAX_TERM_CHARS } from '../domain/code-search.constants.mjs';
-import { bestPlaces, foldText, judge, looseAccents, readTerm, snippet, strongWords, translationKey } from '../domain/code-search.mjs';
-import { grepCode, hasCode, readCode } from '../infrastructure/git/code-grep.mjs';
+import { MAX_TERMS, MAX_TERM_CHARS } from '../domain/search/code-search.constants.mjs';
+import { bestPlaces, foldText, judge, looseAccents, readTerm, snippet, strongWords, translationKey } from '../domain/search/code-search.mjs';
+import { grepCode, hasCode, readCode } from '../infrastructure/git/search/code-grep.mjs';
 
 /** @typedef {{ project: string, root: string, sha?: string }} Place */
-/** @typedef {import('../domain/code-search.mjs').Term} Term */
+/** @typedef {import('../domain/search/code-search.mjs').Term} Term */
 
 const literal = (/** @type {string[]} */ values) => values.flatMap(value => ['-e', value]);
 const allOf = (/** @type {string[]} */ words) => words.flatMap((word, at) => [...(at ? ['--and'] : []), '-e', word]);

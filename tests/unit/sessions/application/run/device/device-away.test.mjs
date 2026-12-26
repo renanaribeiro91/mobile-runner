@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAppWatch } from '../../../../../../src/contexts/sessions/application/run/app/app-watch.mjs';
+import { createAppWatch } from '../../../../../../src/contexts/sessions/application/run/app/watch/app-watch.mjs';
 import { createDeviceAway } from '../../../../../../src/contexts/sessions/application/run/device/device-away.mjs';
-import { androidInstallFailure } from '../../../../../../src/contexts/devices/infrastructure/connection/device-failures.mjs';
+import { androidInstallFailure } from '../../../../../../src/contexts/devices/infrastructure/connection/failures/device-failures.mjs';
 import { RunnerError } from '../../../../../../src/shared/domain/errors/errors.mjs';
 
 const tick = ms => new Promise(resolve => setTimeout(resolve, ms));

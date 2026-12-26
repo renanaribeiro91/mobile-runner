@@ -1,6 +1,6 @@
 // @ts-check
-import { openNetworkPort } from '../../connection/device-network.mjs';
-import { createPortForward } from '../../connection/port-forward.mjs';
+import { openNetworkPort } from '../../connection/network/device-network.mjs';
+import { createPortForward } from '../../connection/command/port-forward.mjs';
 import { hearPhones } from './wireless-announcements.mjs';
 
 /**

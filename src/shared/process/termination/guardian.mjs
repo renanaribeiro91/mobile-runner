@@ -1,9 +1,9 @@
-import { processIdentity } from '../../files/runner-lock.mjs';
-import { createDiagnosticLineReader } from '../../text/build-diagnostics.mjs';
-import { spawn } from '../execution/child.mjs';
+import { processIdentity } from '../../files/locks/runner-lock.mjs';
+import { createDiagnosticLineReader } from '../../text/diagnostics/build-diagnostics.mjs';
+import { spawn } from '../execution/child/child.mjs';
 import { killTree } from './kill-tree.mjs';
 import { killOwnedGroup } from './owned-group.mjs';
-import { spawnTarget } from '../execution/resolve-binary.mjs';
+import { spawnTarget } from '../execution/binary/resolve-binary.mjs';
 
 // Runs as its own process, so an unexpected supervisor disconnect
 // also terminates the detached process group it started (including grandchildren).

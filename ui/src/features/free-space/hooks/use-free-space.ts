@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
-import { invoke, onRunner } from '../../../shared/runner/runner';
-import { explain } from '../../../shared/runner/runner-error';
-import type { Holder, Kept, Measure, Result } from '../model/free-space.types';
+import { bytesText } from '../../../../../src/shared/domain/values/size/bytes.mjs';
+import { invoke, onRunner } from '../../../shared/runner/model/runner';
+import { explain } from '../../../shared/runner/model/runner-error';
+import type { Holder, Kept, Measure, Result } from '../types/free-space.types';
 import { nameOf, reasonOf, sum } from '../model/usage';
-import { GROUP_IDS, ITEMS } from '../model/usage.constants.ts';
+import { GROUP_IDS, ITEMS } from '../constants/usage.constants.ts';
 
 /** Measures each group, keeps what the person chose and clears it. */
 export function useFreeSpace(active: boolean) {

@@ -1,13 +1,13 @@
 // @ts-check
-import { kindLabel, sessionCode } from '../../../contexts/projects/domain/version-label.mjs';
-import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../../contexts/sessions/domain/app-status.constants.mjs';
+import { kindLabel, sessionCode } from '../../../contexts/projects/domain/version/version-label.mjs';
+import { APP_STATUS_NOTICES, APP_STATUS_OPS } from '../../../contexts/sessions/domain/status/app-status.constants.mjs';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
-import { isRunning } from '../../../shared/domain/sessions/session-states.mjs';
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
+import { isRunning } from '../../../shared/domain/sessions/states/session-states.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/states/session-states.constants.mjs';
 import { logLine, unmappedNote } from './log-text.mjs';
-import { notOpenedText } from '../run/wait-for-session.mjs';
-import { isLive } from '../request/sessions.mjs';
-import { compact } from '../server/tool-kit.mjs';
+import { notOpenedText } from '../run/start/wait-for-session.mjs';
+import { isLive } from '../request/run/sessions.mjs';
+import { compact } from '../server/kit/tool-kit.mjs';
 
 /** Whether the app is open, from what the Runner follows on each platform: the browser check, or the app on the device. @param {any} session @param {string | undefined} url */
 function appText(session, url) {

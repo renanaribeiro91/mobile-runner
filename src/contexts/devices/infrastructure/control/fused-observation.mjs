@@ -1,5 +1,5 @@
 // @ts-check
-import { composeObservation, webViewOrigin } from '../../domain/screen/tree/webview.mjs';
+import { composeObservation, webViewOrigin } from '../../domain/screen/tree/webview/webview.mjs';
 
 const holdsPage = (/** @type {any} */ node) => node.role === 'webview' || (node.children ?? []).some(holdsPage);
 /** Whether the app draws something of its own around the page (a bar with a title, a tab): it may change with the page's address. */

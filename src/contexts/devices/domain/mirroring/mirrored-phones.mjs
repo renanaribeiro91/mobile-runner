@@ -1,5 +1,5 @@
 // @ts-check
-import { notReadyReason } from '../identity/device-view.mjs';
+import { notReadyReason } from '../identity/view/device-view.mjs';
 
 /** @typedef {{ id: string, name: string, state: string, connection?: 'usb' | 'wifi', physical?: boolean }} Target */
 /** @typedef {{ id: string, platform: 'android' | 'ios', name: string, connection?: 'usb' | 'wifi', ready: boolean, missing?: string }} Phone */

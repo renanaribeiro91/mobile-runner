@@ -1,7 +1,7 @@
 // @ts-check
 import os from 'node:os';
 import { Resolver } from 'node:dns/promises';
-import { exec } from '../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { lanInterface } from '../dns/endpoint-resolver.mjs';
 import { interfaceIpv6, lanRouteViaTunnel } from '../lan/lan-route.mjs';
 import { IOS_REVERSE } from './device-host.constants.mjs';

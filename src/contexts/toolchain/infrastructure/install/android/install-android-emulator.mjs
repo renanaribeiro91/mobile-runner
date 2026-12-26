@@ -1,14 +1,14 @@
-import { exec } from '../../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { constants } from 'node:fs';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
-import { windowsChildEnv } from '../../../../../shared/process/execution/windows-env.mjs';
+import { windowsChildEnv } from '../../../../../shared/process/execution/binary/windows-env.mjs';
 import { checkAcceleration } from '../../android/acceleration.mjs';
 import { hostAvdArchitecture, runnerAvdName } from '../../android/android-sdk.mjs';
 import { androidHomes, downloadTotal, installAndroidSdk, installTargetSdk, runSdkTool, sdkJavaHome, sdkManagerFor } from './install-android-sdk.mjs';
-import { cancelledOr, done } from '../common/install-archive.mjs';
+import { cancelledOr, done } from '../common/archive/install-archive.mjs';
 import { ANDROID_ABIS } from './install-android-emulator.constants.mjs';
 
 /** The environment of `emulator -list-avds`: Windows needs its system variables, and the AVD folder is the one the tools use. */

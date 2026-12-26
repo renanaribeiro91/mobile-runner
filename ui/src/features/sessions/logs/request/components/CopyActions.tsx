@@ -1,0 +1,21 @@
+import { useBrief } from '../../../../../shared/timing/hooks/use-brief';
+import { Check } from 'lucide-react';
+import type { CopyAction } from '../types/copy-actions.types';
+
+export const textOf = (action: CopyAction) => typeof action.text === 'function' ? action.text() : action.text;
+
+/** The one group of copy buttons every expanded row carries: icon only, named by aria-label and tooltip, "Copiado" for two seconds. */
+export function CopyActions({ actions, onFail, label = 'Copiar' }: { actions: CopyAction[]; onFail: () => void; label?: string }) {
+  const [done, setDone] = useBrief('', 2000);
+  async function run(action: CopyAction) {
+    const text = textOf(action);
+    if (text === null) return;
+    try { await navigator.clipboard.writeText(text); setDone(action.id); } catch { onFail(); }
+  }
+  return <fieldset className="log-actions"><legend className="sr-only">{label}</legend>
+    {actions.map(({ id, label, Icon, text }) => <button key={id} type="button" className="ghost" aria-label={label} title={done === id ? 'Copiado' : label} disabled={text === null} onClick={() => { void run({ id, label, Icon, text }); }}>
+      {done === id ? <Check size={14} aria-hidden={true} /> : <Icon size={14} aria-hidden={true} />}
+    </button>)}
+    <span className="sr-only" role="status">{done ? 'Copiado' : ''}</span>
+  </fieldset>;
+}

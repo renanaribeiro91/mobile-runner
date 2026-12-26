@@ -1,6 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { centerOf, glidePoints } from '../../../domain/screen/screen-geometry.mjs';
+import { centerOf, glidePoints } from '../../../domain/screen/facts/screen-geometry.mjs';
 
 /** The mouse on the iPhone Mirroring window: each gesture reads where the window is now and drives `mr-mirror`. @param {ReturnType<typeof import('./mirroring-window.mjs').createMirroringWindow>} screen */
 export function createMirroringGestures({ window, toScreen, tell: helperRun }) {

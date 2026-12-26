@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { crc32, deflateSync } from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
-import { createServer } from '../support/renderer.mjs';
+import { createServer } from '../support/page/renderer.mjs';
 
 const ANDROID = '33333333-3333-4333-8333-333333333333';
 const IPHONE = '66666666-6666-4666-8666-666666666666';

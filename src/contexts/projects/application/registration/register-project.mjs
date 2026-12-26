@@ -3,19 +3,19 @@ import { createHash } from 'node:crypto';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { removeTree } from '../../../../shared/files/raw-fs.mjs';
-import { exec } from '../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { packageLayoutProblem } from '../../domain/package-layout.mjs';
-import { mutateCatalog } from '../../infrastructure/catalog-file.mjs';
-import { loadRepositoryManifest } from '../../infrastructure/config-contracts.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { removeTree } from '../../../../shared/files/content/raw-fs.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { packageLayoutProblem } from '../../domain/layout/package-layout.mjs';
+import { mutateCatalog } from '../../infrastructure/catalog/catalog-file.mjs';
+import { loadRepositoryManifest } from '../../infrastructure/contracts/config-contracts.mjs';
 import { listRepositories } from './catalog.mjs';
 import { describeProject } from '../execution/describe-project.mjs';
 import { inspectRepositoryPath } from './inspect-projects.mjs';
 import { GIT_TIMEOUT_MS } from './register-project.constants.mjs';
-import { NEW_FILE } from '../../../../shared/files/owned-paths.constants.mjs';
+import { NEW_FILE } from '../../../../shared/files/paths/owned-paths.constants.mjs';
 
 /** The folder the person chose, as the top of a Git checkout. */
 async function checkoutRoot(folder) {

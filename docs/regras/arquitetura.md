@@ -12,15 +12,15 @@ Inviolável. Vale para qualquer código do Runner. As decisões por trás dela e
 
 | Preciso de | Já existe em |
 | --- | --- |
-| Último nome de um caminho, no Mac, no Linux e no Windows | `src/shared/domain/values/path-name.mjs` |
-| Tamanho em KB, MB ou GB | `src/shared/domain/values/bytes.mjs` |
-| Achar um projeto, aparelho ou ambiente pelo que a pessoa escreveu | `src/shared/domain/values/resolution.mjs` |
-| Bloco de código, recuo e plural num relatório em Markdown | `src/contexts/observation/domain/report/markdown-blocks.mjs` |
-| Ler JSON de um texto e separar a linha de uma requisição | `src/contexts/observation/domain/report/session-report.mjs` |
-| Cobrir dado pessoal em arquivo que sai do computador | `src/contexts/observation/domain/logs/private-text.mjs` |
-| Tirar segredo de uma linha de log | `src/shared/text/sanitize.mjs` |
-| Saber se uma requisição falhou | `failedRequest`, em `src/contexts/observation/application/log-query.mjs` |
+| Último nome de um caminho, no Mac, no Linux e no Windows | `src/shared/domain/values/text/path-name.mjs` |
+| Tamanho em KB, MB ou GB | `src/shared/domain/values/size/bytes.mjs` |
+| Achar um projeto, aparelho ou ambiente pelo que a pessoa escreveu | `src/shared/domain/values/choice/resolution.mjs` |
+| Bloco de código, recuo e plural num relatório em Markdown | `src/contexts/observation/domain/report/markdown/markdown-blocks.mjs` |
+| Ler JSON de um texto e separar a linha de uma requisição | `src/contexts/observation/domain/report/session/session-report.mjs` |
+| Cobrir dado pessoal em arquivo que sai do computador | `src/contexts/observation/domain/logs/privacy/private-text.mjs` |
+| Tirar segredo de uma linha de log | `src/shared/text/secrets/sanitize.mjs` |
+| Saber se uma requisição falhou | `failedRequest`, em `src/contexts/observation/application/logs/log-query.mjs` |
 
-**Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A permissão do agente aparece em Agentes e em cada sessão, no navegador, no Android e no iPhone, e a regra é uma só: `src/contexts/devices/domain/control/control-switch.mjs`.
+**Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A permissão do agente aparece em Agentes e em cada sessão, no navegador, no Android e no iPhone, e a regra é uma só: `src/contexts/devices/domain/control/permission/control-switch.mjs`.
 
-**Como conferir.** `tests/unit/project/context-boundaries.test.mjs` recusa importação fora da ordem dos contextos e das camadas.
+**Como conferir.** `tests/unit/project/structure/context-boundaries.test.mjs` recusa importação fora da ordem dos contextos e das camadas.

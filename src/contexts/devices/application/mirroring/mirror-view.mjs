@@ -1,6 +1,6 @@
 // @ts-check
-import { iphoneView } from '../../domain/identity/iphone-view.mjs';
-import { latestImageFirst, startControlScreen } from '../session/control-screen.mjs';
+import { iphoneView } from '../../domain/identity/iphone/iphone-view.mjs';
+import { latestImageFirst, startControlScreen } from '../session/control/control-screen.mjs';
 
 /** @typedef {import('./phone-mirror.d.mts').Mirror} Mirror */
 /** @typedef {import('./phone-mirror.d.mts').Shown} Shown */

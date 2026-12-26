@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { resolveRunProfile } from '../../../../../src/contexts/projects/application/execution/run-profile.mjs';
-import { projectRegistryConfig, resolveRegistryUrl } from '../../../../../src/contexts/source/infrastructure/dependencies/registry.mjs';
-import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry.constants.mjs';
-import { resolveCommand } from '../../../../../src/contexts/toolchain/infrastructure/environment/project-command.mjs';
-import { computeConfigDigest } from '../../../../../src/contexts/sessions/domain/plan-digest.mjs';
+import { projectRegistryConfig, resolveRegistryUrl } from '../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.mjs';
+import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.constants.mjs';
+import { resolveCommand } from '../../../../../src/contexts/toolchain/infrastructure/environment/login/project-command.mjs';
+import { computeConfigDigest } from '../../../../../src/contexts/sessions/domain/plan/plan-digest.mjs';
 import { getPlanDigestKey } from '../../../../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
 
 test('o contrato é a fonte única; sem ele, o padrão detectado', () => {

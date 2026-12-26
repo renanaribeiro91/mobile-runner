@@ -1,14 +1,14 @@
-import { invoke } from '../../../../shared/runner/runner';
+import { invoke } from '../../../../shared/runner/model/runner';
 import { useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { ConfirmDialog } from '../../../../shared/components/confirm';
-import { iconSize } from '../../../../shared/components/icons';
-import { InstallTool } from '../../../requirements/components/install-tool';
-import type { Installer } from '../../../requirements/model/install-tool.types';
-import { Skeleton } from '../../../../shared/components/skeleton';
-import { explain } from '../../../../shared/runner/runner-error';
+import { ConfirmDialog } from '../../../../shared/choice/components/confirm';
+import { iconSize } from '../../../../shared/icons/components/icons';
+import { InstallTool } from '../../../requirements/tools/components/install-tool';
+import type { Installer } from '../../../requirements/tools/types/install-tool.types';
+import { Skeleton } from '../../../../shared/feedback/components/skeleton';
+import { explain } from '../../../../shared/runner/model/runner-error';
 import { useCreateDevice } from '../hooks/use-create-device';
-import type { CreatedDevice, Platform } from '../model/virtual-devices.types';
+import type { CreatedDevice, Platform } from '../types/virtual-devices.types';
 
 const sayNeed = (platform: Platform) => platform === 'android' ? 'Nenhum sistema Android está instalado. Instale o emulador para criar aparelhos.' : 'Nenhum sistema do iPhone está instalado. Instale o simulador para criar aparelhos.';
 

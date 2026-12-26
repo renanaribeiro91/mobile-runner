@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { patchWebServer } from '../../../../../src/contexts/device-route/infrastructure/ios/wda-relay.mjs';
-import { createWdaManager } from '../../../../../src/contexts/devices/infrastructure/ios/agent/wda-manager.mjs';
+import { createWdaManager } from '../../../../../src/contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
 
 const WEB_SERVER = '@implementation FBWebServer\n- (void)startServing\n{\n  [self initScreenshotsBroadcaster];\n}\n@end\n';
 

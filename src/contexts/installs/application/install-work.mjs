@@ -1,5 +1,5 @@
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { once } from '../../../shared/domain/values/once.mjs';
+import { once } from '../../../shared/domain/values/state/once.mjs';
 import { assertInstallable } from '../domain/install-compat.mjs';
 import { openWarning } from '../domain/install-operation.mjs';
 import { forgetInstalledBuild } from '../infrastructure/installed-apps.mjs';

@@ -1,12 +1,12 @@
-import { invoke, pathOf } from '../../../../shared/runner/runner';
+import { invoke, pathOf } from '../../../../shared/runner/model/runner';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { messageFor, explain } from '../../../../shared/runner/runner-error';
+import { messageFor, explain } from '../../../../shared/runner/model/runner-error';
 import { startInstall } from '../../../installs/model/installs';
-import { watchDevices } from '../../../../shared/model/device-watch';
+import { watchDevices } from '../../../../shared/devices/model/device-watch';
 import { deviceUsable } from '../model/device-label';
-import { pathName } from '../../../../../../src/shared/domain/values/path-name.mjs';
+import { pathName } from '../../../../../../src/shared/domain/values/text/path-name.mjs';
 import { accepted, pickable, platformOf } from '../model/package-file';
-import type { Device, Checked, Platform } from '../model/install-file.types';
+import type { Device, Checked, Platform } from '../types/install-file.types';
 
 /** The install of a package (.apk, or .ipa/.app) on a device with no session; the compatibility is read from the file before anything is sent. */
 export function useInstallFile(platform: Platform, onPlatform: (platform: Platform) => void) {

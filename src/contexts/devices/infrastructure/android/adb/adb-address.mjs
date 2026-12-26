@@ -1,6 +1,6 @@
 // @ts-check
-import { run } from '../../connection/device-command.mjs';
-import { deviceId } from '../../connection/device-command.constants.mjs';
+import { run } from '../../connection/command/device-command.mjs';
+import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { parseAdbDevices } from './android.mjs';
 import { SHARED_SERIAL } from './adb-address.constants.mjs';
 

@@ -1,7 +1,7 @@
 // @ts-check
-import { exec as run } from '../../../../shared/process/execution/child.mjs';
+import { exec as run } from '../../../../shared/process/execution/child/child.mjs';
 import { readdir } from 'node:fs/promises';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 
 /**
  * What the Mac's Xcode really is, by asking it: macOS ships /usr/bin/xcodebuild as a shortcut that answers only when an Xcode is selected and its terms accepted.

@@ -1,12 +1,12 @@
 import { HardDrive } from 'lucide-react';
-import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
-import { ConfirmDialog } from '../../../shared/components/confirm';
-import { Disclosure } from '../../../shared/components/disclosure';
+import { bytesText } from '../../../../../src/shared/domain/values/size/bytes.mjs';
+import { ConfirmDialog } from '../../../shared/choice/components/confirm';
+import { Disclosure } from '../../../shared/text/components/disclosure';
 import { SpaceRow } from './SpaceRow';
 import { blockedText, sized, sum } from '../model/usage';
-import { ITEMS } from '../model/usage.constants.ts';
+import { ITEMS } from '../constants/usage.constants.ts';
 import { useFreeSpace } from '../hooks/use-free-space';
-import { STAYS } from '../model/free-space.constants.ts';
+import { STAYS } from '../constants/free-space.constants.ts';
 
 /** What the Runner holds, item by item, and what to clear: each choice says what happens after it goes; nothing is removed before the person confirms. */
 export function FreeSpace({ needsAttention = false, active = true, onOpenSessions }: { needsAttention?: boolean; active?: boolean; onOpenSessions?: () => void }) {

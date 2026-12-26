@@ -1,12 +1,12 @@
-import { InstallTool, targetFor } from '../../../requirements/components/install-tool';
-import type { Installer } from '../../../requirements/model/install-tool.types';
+import { InstallTool, targetFor } from '../../../requirements/tools/components/install-tool';
+import type { Installer } from '../../../requirements/tools/types/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/PhoneSetup';
 import { deviceUsable } from '../../install/model/device-label';
 import { DeviceOptions } from './DeviceOptions';
 import { DeviceTools } from './DeviceTools';
-import { Segmented } from '../../components/Segmented';
-import type { Objective } from '../../model/session-choice.types';
-import type { SessionChoice } from '../../hooks/use-session-choice';
+import { Segmented } from '../../choice/components/Segmented';
+import type { Objective } from '../../choice/types/session-choice.types';
+import type { SessionChoice } from '../../choice/hooks/use-session-choice';
 import type { TargetDevices } from '../hooks/use-target-devices';
 
 const nothingListed = (objective: Objective, platform: 'android' | 'ios') => objective === 'branch' ? 'Nenhum aparelho conectado. O Runner só vai gerar o app.'

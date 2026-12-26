@@ -2,11 +2,11 @@
 import { access, mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { removeTree, rename } from '../../../../shared/files/raw-fs.mjs';
-import { mutateCatalog, readCatalog } from '../../infrastructure/catalog-file.mjs';
-import { loadRepositoryManifest } from '../../infrastructure/config-contracts.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { removeTree, rename } from '../../../../shared/files/content/raw-fs.mjs';
+import { mutateCatalog, readCatalog } from '../../infrastructure/catalog/catalog-file.mjs';
+import { loadRepositoryManifest } from '../../infrastructure/contracts/config-contracts.mjs';
 
 /** Entries whose manifest no longer loads are skipped, or listed with `problem` when `withBroken` is set so they can be removed. */
 const present = file => access(file).then(() => true, () => false);

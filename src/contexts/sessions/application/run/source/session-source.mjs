@@ -1,12 +1,12 @@
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { ownedPath } from '../../../../../shared/files/owned-paths.mjs';
+import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { forSourceMode } from '../../../../projects/application/registration/catalog.mjs';
 import { parseProjectContract, withContractEnvironments } from '../../../../projects/application/contract/project-contract.mjs';
 import { readContractText, readPackageText, readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
-import { resolveProjectRun } from '../../../../projects/domain/project-run.mjs';
-import { appVersionOf } from '../../../../projects/domain/version-label.mjs';
-import { findCommit } from '../../../../source/infrastructure/git/git-refs.mjs';
+import { resolveProjectRun } from '../../../../projects/domain/run/project-run.mjs';
+import { appVersionOf } from '../../../../projects/domain/version/version-label.mjs';
+import { findCommit } from '../../../../source/infrastructure/git/sources/git-refs.mjs';
 
 /** The code of a start: which project, version and script it runs, and the copy the session works on. */
 export function createSessionSource({ catalog, inspectSource, phase, root, runProfileResolver, stageSource }) {

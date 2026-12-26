@@ -2,10 +2,10 @@
 import { createHash } from 'node:crypto';
 import { readdir, readlink, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { fileHash } from '../../../../shared/files/file-hash.mjs';
-import { inside } from '../../../../shared/files/owned-paths.mjs';
-import { exec } from '../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { fileHash } from '../../../../shared/files/content/file-hash.mjs';
+import { inside } from '../../../../shared/files/paths/owned-paths.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { NATIVE_DIR, ROOT_FILES, GENERATED_DIRS, WEB_BUNDLES, CONCURRENCY } from './native-inputs.constants.mjs';
 
 /** What a link stands for: a file or folder of the project (packages are answered by the lockfile), or only the address it names. */

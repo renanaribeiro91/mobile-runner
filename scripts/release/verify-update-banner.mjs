@@ -5,7 +5,7 @@ import { _electron as electron } from '@playwright/test';
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { exec } from '../../src/shared/process/execution/child.mjs';
+import { exec } from '../../src/shared/process/execution/child/child.mjs';
 
 const work = await mkdtemp(path.join(os.tmpdir(), 'mr-update-'));
 const out = process.argv[2] ?? path.join(work, 'cap');

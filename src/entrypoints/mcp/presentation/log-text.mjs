@@ -1,6 +1,6 @@
 // @ts-check
-import { bytesText } from '../../../shared/domain/values/bytes.mjs';
-import { compact, string } from '../server/tool-kit.mjs';
+import { bytesText } from '../../../shared/domain/values/size/bytes.mjs';
+import { compact, string } from '../server/kit/tool-kit.mjs';
 import { SOURCE_UNMAPPED, LOGS_CHARS, LOG_LINE_CHARS, LOG_DETAIL_CHARS } from './log-text.constants.mjs';
 
 /** The place in the code the person wrote when the app serves a source map for the file; otherwise the position in the served file. @param {any} frame */

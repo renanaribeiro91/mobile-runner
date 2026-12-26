@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { listRepositories } from '../../../../../src/contexts/projects/application/registration/catalog.mjs';
 import { discoverNodeVersion } from '../../../../../src/contexts/projects/application/execution/discover-node-version.mjs';
-import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
+import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 
 async function appFixture(t, name, files = {}, pkg = {}) {
   const root = await fixture(t), checkout = path.join(root, name); await mkdir(checkout);

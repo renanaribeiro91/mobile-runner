@@ -1,5 +1,5 @@
 import { RunnerError } from '../../domain/errors/errors.mjs';
-import { sanitizeLogEvent } from '../../text/sanitize.mjs';
+import { sanitizeLogEvent } from '../../text/secrets/sanitize.mjs';
 import { ERROR_LINE } from './tool-failure.constants.mjs';
 
 /**

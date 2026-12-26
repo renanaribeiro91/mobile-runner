@@ -3,13 +3,13 @@ import { access, constants, lstat, mkdir, rm, rmdir, writeFile } from 'node:fs/p
 import os from 'node:os';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { exec } from '../../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { hostAvdArchitecture } from '../../android/android-sdk.mjs';
 import { androidStudioPlaces, findAndroidStudio } from '../../android/android-studio.mjs';
 import { forgetJdkChoices } from '../../java/jdk.mjs';
-import { toolchainRoot } from '../../environment/toolchains.mjs';
-import { done, fetchText, installArchive, requestContext, swapInFolder, withDownload } from '../common/install-archive.mjs';
-import { installSystemPackage } from '../common/install-system-package.mjs';
+import { toolchainRoot } from '../../environment/tools/toolchains.mjs';
+import { done, fetchText, installArchive, requestContext, swapInFolder, withDownload } from '../common/archive/install-archive.mjs';
+import { installSystemPackage } from '../common/package/install-system-package.mjs';
 import { PAGE, MAX_DOWNLOAD_BYTES, MAX_EXTRACTED_BYTES, DOWNLOAD_ATTEMPTS, COPY_TIMEOUT_MS } from './install-android-studio.constants.mjs';
 
 /** The stable release Google publishes on its own page: the file of this system and the checksum printed beside it. */

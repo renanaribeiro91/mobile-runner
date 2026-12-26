@@ -1,12 +1,12 @@
 import { Upload } from 'lucide-react';
-import { iconSize } from '../../../../shared/components/icons';
-import type { Installer } from '../../../requirements/model/install-tool.types';
+import { iconSize } from '../../../../shared/icons/components/icons';
+import type { Installer } from '../../../requirements/tools/types/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/PhoneSetup';
 import { DeviceOptions } from '../../devices/components/DeviceOptions';
 import { DeviceTools } from '../../devices/components/DeviceTools';
 import type { InstallFileState } from '../hooks/use-install-file';
 import { accepted } from '../model/package-file';
-import type { Platform } from '../model/install-file.types';
+import type { Platform } from '../types/install-file.types';
 
 const noDevice: Record<Platform, string> = { android: 'Nenhum aparelho Android disponível. Ligue um emulador ou conecte um aparelho.', ios: 'Nenhum iPhone ou Simulador disponível. Abra um Simulador ou conecte um iPhone.' };
 

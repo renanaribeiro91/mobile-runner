@@ -4,7 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import net from 'node:net';
 import { execFileSync } from 'node:child_process';
-import { fixture, root } from '../../../support/helpers.mjs';
+import { fixture, root } from '../../../support/core/helpers.mjs';
 import { agentSocketPath } from '../../../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { askRunner, projetoDe, socketPath, workDirOf } from '../../../../copiloto/scripts/shared/lib.mjs';
 import { anexarProva, ativo, carregar, encerrar, registrar, semProva, main as stateMain } from '../../../../copiloto/scripts/state.mjs';

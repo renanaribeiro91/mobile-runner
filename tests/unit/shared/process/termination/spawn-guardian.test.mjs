@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { once } from 'node:events';
 import { chmod, readFile, writeFile } from 'node:fs/promises';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { spawnGuardian } from '../../../../../src/shared/process/termination/spawn-guardian.mjs';
 
 test('o guardião roda no Node recebido, nunca no executável do próprio processo, e conversa por IPC', async t => {

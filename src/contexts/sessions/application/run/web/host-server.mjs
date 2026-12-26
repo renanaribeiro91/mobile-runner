@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { resolveProjectRun } from '../../../../projects/domain/project-run.mjs';
+import { resolveProjectRun } from '../../../../projects/domain/run/project-run.mjs';
 
 /** The web server a Live Reload app loads from: which one this environment has, and its start beside the app's build. */
 export function createHostServer({ launchDevServer, runProfileResolver, startSourceSync }) {

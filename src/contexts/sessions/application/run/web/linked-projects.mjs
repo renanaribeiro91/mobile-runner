@@ -1,7 +1,7 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { failureMessage, providerFailure } from '../../../domain/failure-message.mjs';
-import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
-import { isRunning } from '../../../../../shared/domain/sessions/session-states.mjs';
+import { failureMessage, providerFailure } from '../../../domain/end/failure-message.mjs';
+import { STOPPED_BY_YOU } from '../../../domain/end/stop-reason.constants.mjs';
+import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { createLinkProviders, stateLinks } from './link-providers.mjs';
 
 /** The other projects this app uses: started with it, reused, or switched to the published address. */

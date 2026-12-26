@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
 
-const transferOf = () => import('../../../contexts/projects/application/configuration/config-transfer.mjs');
+const transferOf = () => import('../../../contexts/projects/application/configuration/transfer/config-transfer.mjs');
 
 /** Taking the projects and environments from one machine to another. */
 export const configurationCommands = {

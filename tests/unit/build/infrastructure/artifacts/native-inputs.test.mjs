@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { nativeInputsDigest } from '../../../../../src/contexts/build/infrastructure/artifacts/native-inputs.mjs';
 
 async function project(t, files = {}) {
@@ -74,7 +74,7 @@ test('Android: pasta android e wrapper do Gradle contam; build/ e a web copiada 
 });
 
 test('o Android compilado por outro JDK ou outras build-tools não é reaproveitado', async t => {
-  const { javaBinary } = await import('../../../../../src/contexts/toolchain/infrastructure/environment/toolchains.mjs');
+  const { javaBinary } = await import('../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs');
   const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs');
   const root = await fixture(t);
   const work = path.join(root, 'app'), jdk = path.join(root, 'jdk'), sdk = path.join(root, 'sdk');

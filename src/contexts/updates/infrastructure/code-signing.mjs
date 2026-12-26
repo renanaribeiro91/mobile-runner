@@ -5,8 +5,8 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from '../../../shared/process/execution/child.mjs';
-import { removeTree } from '../../../shared/files/raw-fs.mjs';
+import { execFile } from '../../../shared/process/execution/child/child.mjs';
+import { removeTree } from '../../../shared/files/content/raw-fs.mjs';
 import { IDENTITY_NAME, SECURITY, OPENSSL, CODESIGN, LISTED } from './code-signing.constants.mjs';
 
 const CERTIFICATE_CONFIG = `[req]

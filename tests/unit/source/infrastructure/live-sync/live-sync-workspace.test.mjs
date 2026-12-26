@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { startLiveSync } from '../../../../../src/contexts/source/infrastructure/live-sync/live-sync.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 
 test('Live Reload copia edição do working copy para o workspace da sessão e ignora node_modules', async t => {
   const root = await fixture(t), source = path.join(root, 'source'), session = path.join(root, 'sessions/s1');

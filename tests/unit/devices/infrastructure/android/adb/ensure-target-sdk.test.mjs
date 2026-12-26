@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
-import { fixture } from '../../../../../support/helpers.mjs';
+import { fixture } from '../../../../../support/core/helpers.mjs';
 import { androidAdbTargets } from '../../../../../../src/contexts/devices/infrastructure/android/adb/adb-devices.mjs';
 import { bootPatience } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/emulator.mjs';
-import { connectedPhones, listTargets } from '../../../../../../src/contexts/devices/infrastructure/inventory/device-targets.mjs';
-import { ensureTarget } from '../../../../../../src/contexts/devices/infrastructure/inventory/device-power.mjs';
+import { connectedPhones, listTargets } from '../../../../../../src/contexts/devices/infrastructure/inventory/list/device-targets.mjs';
+import { ensureTarget } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/device-power.mjs';
 import { parseAdbDevices } from '../../../../../../src/contexts/devices/infrastructure/android/adb/android.mjs';
-import { managedAndroidSdk } from '../../../../../../src/contexts/toolchain/infrastructure/environment/toolchains.mjs';
+import { managedAndroidSdk } from '../../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 
 const script = async (file, body) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, `#!/bin/sh\n${body}\n`); await chmod(file, 0o755); };
 

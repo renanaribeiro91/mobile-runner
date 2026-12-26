@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, stat, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../support/helpers.mjs';
-import { acquireRunnerLock } from '../../../../src/shared/files/runner-lock.mjs';
+import { fixture } from '../../../support/core/helpers.mjs';
+import { acquireRunnerLock } from '../../../../src/shared/files/locks/runner-lock.mjs';
 import { migrateDataDir } from '../../../../src/contexts/housekeeping/infrastructure/data-migrations.mjs';
 import { backupConfiguration } from '../../../../src/contexts/settings/infrastructure/config-backup.mjs';
 

@@ -1,10 +1,10 @@
 // @ts-check
-import { lowBatteryText } from '../../domain/control/battery.mjs';
+import { lowBatteryText } from '../../domain/control/battery/battery.mjs';
 import { READ_MS } from './battery-notice.constants.mjs';
 
 /**
  * The battery of the phone a session uses: read for whoever asks, and told once in the session's log when it is about to run out. A phone that does not say is never a failure.
- * @param {{ read: (sessionId: string) => Promise<import('../../domain/control/battery.mjs').Battery | undefined>, tell: (sessionId: string, text: string) => void, readMs?: number }} deps
+ * @param {{ read: (sessionId: string) => Promise<import('../../domain/control/battery/battery.mjs').Battery | undefined>, tell: (sessionId: string, text: string) => void, readMs?: number }} deps
  */
 export function createBatteryNotice({ read, tell, readMs = READ_MS }) {
   /** @type {Set<string>} */

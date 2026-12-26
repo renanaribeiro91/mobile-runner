@@ -1,10 +1,10 @@
 // @ts-check
-import { exec as execute } from '../../../../shared/process/execution/child.mjs';
+import { exec as execute } from '../../../../shared/process/execution/child/child.mjs';
 import { access } from 'node:fs/promises';
 import { installedJdk } from './jdk.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { javaBinary, toolSearchDirs } from '../environment/toolchains.mjs';
-import { JDK_MAJORS } from '../environment/toolchains.constants.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { javaBinary, toolSearchDirs } from '../environment/tools/toolchains.mjs';
+import { JDK_MAJORS } from '../environment/tools/toolchains.constants.mjs';
 import { JAVA_TIMEOUT_MS } from './java-runtime.constants.mjs';
 
 /** The Java major in the text `java -version` prints ("17.0.9", "1.8.0_392"), or null. @param {string} text */

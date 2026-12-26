@@ -1,7 +1,7 @@
 // @ts-check
-import { spawn } from '../execution/child.mjs';
+import { spawn } from '../execution/child/child.mjs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { resolveBinary } from '../execution/resolve-binary.mjs';
+import { resolveBinary } from '../execution/binary/resolve-binary.mjs';
 
 export async function killTree(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 1) throw new TypeError('Invalid process group');

@@ -1,8 +1,8 @@
 // @ts-check
-import { readFile, rename, rm, stat } from '../../../shared/files/raw-fs.mjs';
+import { readFile, rename, rm, stat } from '../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { discard, move, unlist } from '../infrastructure/app-bundle.mjs';
 import { writeInstall } from '../infrastructure/install-record.mjs';
 

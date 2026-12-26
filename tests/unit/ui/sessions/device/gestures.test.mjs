@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { latestPerFrame } from '../../../../../ui/src/features/sessions/device/model/latest-per-frame.ts';
-import { releaseGesture } from '../../../../../ui/src/features/sessions/device/model/release-gesture.ts';
+import { latestPerFrame } from '../../../../../ui/src/features/sessions/device/touch/model/latest-per-frame.ts';
+import { releaseGesture } from '../../../../../ui/src/features/sessions/device/touch/model/release-gesture.ts';
 
 test('a released press is a tap when it did not move, and the whole path otherwise', () => {
   const press = { start: { x: 10, y: 10 }, last: { x: 10, y: 10 }, at: 0, live: false, path: [{ x: 10, y: 10, t: 0 }] };

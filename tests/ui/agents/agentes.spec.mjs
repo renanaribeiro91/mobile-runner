@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import { createServer } from '../support/renderer.mjs';
+import { createServer } from '../support/page/renderer.mjs';
 
 test.use({ actionTimeout: 5000 });
 
@@ -16,7 +16,7 @@ const iphone = (trust, mode = 'ok', automation = 'unknown') => ({ id: 'iphone:U1
 async function launch(initial) {
   const server = await createServer({ configFile: 'vite.config.mjs', server: { port: 0 } });
   await server.listen();
-  const app = await electron.launch({ args: ['tests/ui/support/blank-window-main.cjs'] });
+  const app = await electron.launch({ args: ['tests/ui/support/windows/blank-window-main.cjs'] });
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 1100 });
   await page.addInitScript(first => {

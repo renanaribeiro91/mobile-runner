@@ -1,5 +1,5 @@
 // @ts-check
-import { exec } from '../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { TUNNEL } from './lan-route.constants.mjs';
 
 /** Interface name from `route -n get` (macOS) or `ip route get` (Linux) output. */

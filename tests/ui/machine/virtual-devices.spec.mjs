@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import { createServer } from '../support/renderer.mjs';
+import { createServer } from '../support/page/renderer.mjs';
 
 test.use({ actionTimeout: 5000 });
 
@@ -14,7 +14,7 @@ const ios = { models: [
   systems: [{ id: 'rt-26', name: 'iOS 26.5' }, { id: 'rt-18', name: 'iOS 18.1' }] };
 
 async function open(url, { platform = 'android', devices = [], choices = {}, createDelay = false, failCreate = 0 } = {}) {
-  const app = await electron.launch({ args: ['tests/ui/support/blank-window-main.cjs'] });
+  const app = await electron.launch({ args: ['tests/ui/support/windows/blank-window-main.cjs'] });
   const page = await app.firstWindow();
   await page.addInitScript(({ repository, devices, choices, createDelay, failCreate }) => {
     Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Macintosh) Electron' });

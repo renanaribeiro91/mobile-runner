@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { collectArtifact, readReceipt } from '../../../../../src/contexts/build/infrastructure/artifacts/collect.mjs';
 
 async function setup(t) {

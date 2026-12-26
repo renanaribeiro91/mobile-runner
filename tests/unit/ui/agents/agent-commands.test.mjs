@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../../../../ui/src/features/agents/model/agent-commands.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../../../ui/src/features/agents/connection/model/agent-commands.ts', import.meta.url), 'utf8');
 const exports = {};
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
 const { controlAbout, permissionLabel, permissionStates, platformControl } = exports;

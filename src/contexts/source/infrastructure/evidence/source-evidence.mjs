@@ -1,9 +1,9 @@
 // @ts-check
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dataDir } from '../../../../shared/files/paths.mjs';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { typescript } from '../../../../shared/text/typescript.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { typescript } from '../../../../shared/text/diagnostics/typescript.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 

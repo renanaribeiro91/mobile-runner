@@ -2,9 +2,9 @@
 import { allowed, atomicWrite, createBackup, resolveLock, snapshot } from '../../settings/infrastructure/config-backup.mjs';
 import { readFile, unlink, } from 'node:fs/promises';
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir, productPackage } from '../../../shared/files/paths.mjs';
-import { acquireRunnerLock } from '../../../shared/files/runner-lock.mjs';
-import { ownedPath } from '../../../shared/files/owned-paths.mjs';
+import { dataDir, productPackage } from '../../../shared/files/paths/paths.mjs';
+import { acquireRunnerLock } from '../../../shared/files/locks/runner-lock.mjs';
+import { ownedPath } from '../../../shared/files/paths/owned-paths.mjs';
 import { currentSchema } from './data-migrations.constants.mjs';
 
 const appVersion = productPackage.version;

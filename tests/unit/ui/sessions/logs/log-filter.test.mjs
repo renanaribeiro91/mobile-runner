@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipCounts, httpParts, passesFilter, tidy } from '../../../../../ui/src/features/sessions/logs/model/log-model.ts';
+import { chipCounts, httpParts, passesFilter, tidy } from '../../../../../ui/src/features/sessions/logs/reading/model/log-model.ts';
 
 const log = (channel, severity, message, code) => ({ sessionId: 's', ts: '2026-01-01T00:00:00Z', channel, severity, message, ...(code ? { code } : {}) });
 const events = [log('console', 'error', 'falha ao salvar'), log('http', 'error', 'GET 500 /salvar'), log('console', 'info', 'salvo'), log('runner', 'warn', 'falha ao abrir'), log('build', 'info', 'compilou')];

@@ -1,8 +1,8 @@
 // @ts-check
 import path from 'node:path';
-import { lstat, mkdir, open, readdir, rename, rm, writeFile } from '../../../../shared/files/raw-fs.mjs';
-import { exec } from '../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
+import { lstat, mkdir, open, readdir, rename, rm, writeFile } from '../../../../shared/files/content/raw-fs.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { MARK, MIN_BYTES, RECENT_MS, PIECE, NOT_SHAREABLE, BATCH } from './share-identical-files.constants.mjs';
 
 const CLONE_FLAGS = process.platform === 'darwin' ? ['-c'] : process.platform === 'linux' ? ['--reflink=always'] : null;

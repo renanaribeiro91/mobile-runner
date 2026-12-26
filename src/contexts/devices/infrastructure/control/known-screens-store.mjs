@@ -1,10 +1,10 @@
 // @ts-check
 import { randomUUID } from 'node:crypto';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { mkdir, readFile, rename, writeFile } from '../../../../shared/files/raw-fs.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { mkdir, readFile, rename, writeFile } from '../../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { FILE } from './known-screens-store.constants.mjs';
-import { createWorkQueue } from '../../../../shared/process/execution/work-queue.mjs';
+import { createWorkQueue } from '../../../../shared/process/execution/child/work-queue.mjs';
 
 /** @typedef {import('../../domain/known-screens/known-screen.d.mts').KnownScreens} KnownScreens */
 const missing = (/** @type {any} */ error) => error?.code === 'ENOENT';

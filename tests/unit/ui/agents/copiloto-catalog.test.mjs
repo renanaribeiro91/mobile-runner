@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../../../../ui/src/features/agents/model/agent-catalog.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../../../ui/src/features/agents/copiloto/model/agent-catalog.ts', import.meta.url), 'utf8');
 const exports = {};
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
 const plugin = new URL('../../../../copiloto/', import.meta.url);

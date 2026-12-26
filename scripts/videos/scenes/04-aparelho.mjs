@@ -1,7 +1,7 @@
-import { labels as L } from '../lib/labels.mjs';
-import { runScene } from '../lib/scene.mjs';
-import { requireAndroid } from '../lib/env.mjs';
-import { addProject, waitForSession, planAndStart, registerProject, startSession } from '../lib/flows.mjs';
+import { labels as L } from '../lib/scene/labels.mjs';
+import { runScene } from '../lib/scene/scene.mjs';
+import { requireAndroid } from '../lib/environment/env.mjs';
+import { addProject, waitForSession, planAndStart, registerProject, startSession } from '../lib/scene/flows.mjs';
 
 export default {
   id: '04', name: 'aparelho', title: 'Rodar no aparelho',

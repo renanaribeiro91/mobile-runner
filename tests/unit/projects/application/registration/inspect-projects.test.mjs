@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
-import { resolveBinary } from '../../../../../src/shared/process/execution/resolve-binary.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
+import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
 import { inspectProjects } from '../../../../../src/contexts/projects/application/registration/inspect-projects.mjs';
-import { inspectCodemagic } from '../../../../../src/contexts/projects/infrastructure/inspection/codemagic.mjs';
-import { setRepositoryStages } from '../../../../../src/contexts/projects/application/configuration/project-stages.mjs';
+import { inspectCodemagic } from '../../../../../src/contexts/projects/infrastructure/inspection/ci/codemagic.mjs';
+import { setRepositoryStages } from '../../../../../src/contexts/projects/application/configuration/document/project-stages.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
-import { nativePlatforms } from '../../../../../src/contexts/projects/domain/native-platforms.mjs';
+import { nativePlatforms } from '../../../../../src/contexts/projects/domain/run/native-platforms.mjs';
 import { listRepositories, removeRepository } from '../../../../../src/contexts/projects/application/registration/catalog.mjs';
-import { loadRepositoryManifest } from '../../../../../src/contexts/projects/infrastructure/config-contracts.mjs';
-import { planSession } from '../../../../../src/contexts/sessions/application/plan-session.mjs';
-import { createSessionCoordinator } from '../../../../../src/contexts/sessions/application/start-session.mjs';
-import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry.constants.mjs';
+import { loadRepositoryManifest } from '../../../../../src/contexts/projects/infrastructure/contracts/config-contracts.mjs';
+import { planSession } from '../../../../../src/contexts/sessions/application/start/plan-session.mjs';
+import { createSessionCoordinator } from '../../../../../src/contexts/sessions/application/start/start-session.mjs';
+import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.constants.mjs';
 
 const diskStat = async () => ({ bavail: 20 * 1024 ** 3, bsize: 1 });
 

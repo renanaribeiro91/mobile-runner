@@ -1,11 +1,11 @@
 // @ts-check
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
-import { rename } from '../../../shared/files/raw-fs.mjs';
+import { rename } from '../../../shared/files/content/raw-fs.mjs';
 import { randomUUID } from 'node:crypto';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { ownedPath } from '../../../shared/files/owned-paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
+import { ownedPath } from '../../../shared/files/paths/owned-paths.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { withFileLock } from '../../../shared/files/toolchain-locks.mjs';
+import { withFileLock } from '../../../shared/files/locks/toolchain-locks.mjs';
 import { createListeners } from '../../../shared/domain/events/listeners.mjs';
 
 const defaults = { schemaVersion: 1, registryUrl: null, allowRegistryTlsRelaxation: true, remoteHostAllowlist: [], logMaxBytes: 52428800, iosSigningTeam: null, agentMayAct: true };

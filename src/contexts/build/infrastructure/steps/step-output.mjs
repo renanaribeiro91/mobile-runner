@@ -1,14 +1,14 @@
 import { createWriteStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { ownedPath } from '../../../../shared/files/owned-paths.mjs';
-import { spawn } from '../../../../shared/process/execution/child.mjs';
-import { createOutputBlocks } from '../../../../shared/process/execution/output-blocks.mjs';
-import { createDiagnosticLineReader } from '../../../../shared/text/build-diagnostics.mjs';
-import { redactValues } from '../../../../shared/text/sanitize.mjs';
-import { createBuildPresenter } from '../../../observation/domain/logs/build-log.mjs';
+import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
+import { spawn } from '../../../../shared/process/execution/child/child.mjs';
+import { createOutputBlocks } from '../../../../shared/process/execution/output/output-blocks.mjs';
+import { createDiagnosticLineReader } from '../../../../shared/text/diagnostics/build-diagnostics.mjs';
+import { redactValues } from '../../../../shared/text/secrets/sanitize.mjs';
+import { createBuildPresenter } from '../../../observation/domain/logs/build/build-log.mjs';
 import { CAUSE_LINE, CLASSIFIED_CHARS, RAW_LOG_LIMIT_BYTES, BEAUTIFIER_EXIT_MS } from './step-output.constants.mjs';
-import { ANSI } from '../../../observation/domain/logs/build-log.constants.mjs';
+import { ANSI } from '../../../observation/domain/logs/build/build-log.constants.mjs';
 
 function shareable(text, secretValues, workspaceRoot) {
   const clean = redactValues(text, secretValues);

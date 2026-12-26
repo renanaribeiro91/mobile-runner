@@ -32,7 +32,7 @@ flowchart TB
 
 ## Assuntos
 
-Um assunto só importa os que estão abaixo dele nesta lista. `tests/unit/project/context-boundaries.test.mjs` confere a ordem.
+Um assunto só importa os que estão abaixo dele nesta lista. `tests/unit/project/structure/context-boundaries.test.mjs` confere a ordem.
 
 | Assunto | O que é dele |
 | --- | --- |

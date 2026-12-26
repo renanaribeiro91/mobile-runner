@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { fixture } from '../../../../../support/helpers.mjs';
+import { fixture } from '../../../../../support/core/helpers.mjs';
 import { appPid } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-app.mjs';
 import { simulatorAppRunning } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs';
 import { avdImageSdk } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';

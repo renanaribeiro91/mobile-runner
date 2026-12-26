@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, symlink, writeFile, mkdtemp, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { revealablePath } from '../../../../../src/contexts/projects/application/execution/reveal-path.mjs';
 
 test('files.reveal abre o que o Runner gerou na pasta de dados e recusa o resto', async t => {

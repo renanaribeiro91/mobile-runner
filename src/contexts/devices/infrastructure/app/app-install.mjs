@@ -2,11 +2,11 @@ import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { toolFailure } from '../../../../shared/process/failures/tool-failure.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { adbInstall, androidProfile, installInProfile, removeDebugInstall } from '../android/app/android-app.mjs';
-import { checkedApp, run } from '../connection/device-command.mjs';
-import { androidInstallFailure, androidProfileInstallRefused } from '../connection/device-failures.mjs';
-import { retryWhileLocked } from '../connection/device-lock.mjs';
-import { coreDeviceId, devicectl, isPhysicalIos, xcrun } from '../ios/device/devicectl.mjs';
-import { installOnIphone, removeIphoneApp } from '../ios/device/iphone-app.mjs';
+import { checkedApp, run } from '../connection/command/device-command.mjs';
+import { androidInstallFailure, androidProfileInstallRefused } from '../connection/failures/device-failures.mjs';
+import { retryWhileLocked } from '../connection/lock/device-lock.mjs';
+import { coreDeviceId, devicectl, isPhysicalIos, xcrun } from '../ios/device/devicectl/devicectl.mjs';
+import { installOnIphone, removeIphoneApp } from '../ios/device/app/iphone-app.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
 
 /** Puts the app on the device, clean (see `removeDebugInstall`). The package is there when this returns; opening it is `launchApp`'s own step. `onProgress(message)` reports the transfer; `confirm({ appId, device, source })` asks the person before anything from a store is removed. */

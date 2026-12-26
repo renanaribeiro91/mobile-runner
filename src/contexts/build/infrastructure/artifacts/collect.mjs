@@ -1,15 +1,15 @@
-import { exec } from '../../../../shared/process/execution/child.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { createHash } from 'node:crypto';
 import { cp, lstat, readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { fileHash } from '../../../../shared/files/file-hash.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/files/owned-paths.mjs';
+import { fileHash } from '../../../../shared/files/content/file-hash.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { ownedPath, privateDirectory, writePrivate } from '../../../../shared/files/paths/owned-paths.mjs';
 import { androidSdkPath, androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { DERIVED_DATA } from '../native/projects/xcode-project.constants.mjs';
 import { KINDS, SKIP, APP_ID } from './collect.constants.mjs';
-import { DIGEST } from '../../../../shared/domain/values/digests.constants.mjs';
+import { DIGEST } from '../../../../shared/domain/values/state/digests.constants.mjs';
 
 // Walks the build outputs only (bounded depth); never follows symlinks out of the workspace.
 async function walk(dir, kinds, depth, found) {

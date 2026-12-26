@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
-import { createProjectRepo } from '../../../../ui/support/project-fixture.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
+import { createProjectRepo } from '../../../../ui/support/projects/project-fixture.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { listRepositories } from '../../../../../src/contexts/projects/application/registration/catalog.mjs';
 

@@ -1,4 +1,4 @@
-import { agentValidators, controlValidators, validators } from '../../../../electron/ipc/ipc-schemas.mjs';
+import { agentValidators, controlValidators, validators } from '../../../../electron/ipc/validation/ipc-schemas.mjs';
 import { AGENT_ACTIVITY } from './agent-requests.constants.mjs';
 
 /** A request that came from an agent: checked, written in the session's log and answered. */

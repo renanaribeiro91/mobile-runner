@@ -3,9 +3,9 @@ import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { exec } from '../../../../shared/process/execution/child.mjs';
-import { resolveBinary } from '../../../../shared/process/execution/resolve-binary.mjs';
-import { managedAndroidSdk } from '../environment/toolchains.mjs';
+import { exec } from '../../../../shared/process/execution/child/child.mjs';
+import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { managedAndroidSdk } from '../environment/tools/toolchains.mjs';
 
 export function androidSdkPath(env = process.env, platform = process.platform) {
   const standard = platform === 'darwin' ? path.join(homedir(), 'Library/Android/sdk')

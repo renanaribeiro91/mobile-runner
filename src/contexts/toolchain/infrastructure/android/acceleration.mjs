@@ -1,5 +1,5 @@
 // @ts-check
-import { exec as run } from '../../../../shared/process/execution/child.mjs';
+import { exec as run } from '../../../../shared/process/execution/child/child.mjs';
 
 /**
  * Whether the emulator can use hardware acceleration, by asking it: `emulator -accel-check` exits 0 when one works (KVM, WHPX, AEHD, HAXM, HVF) and

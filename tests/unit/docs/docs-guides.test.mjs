@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { errorMessages } from '../../../src/shared/domain/errors/error-messages.mjs';
-import { CLI_HELP } from '../../../src/entrypoints/cli/help.constants.mjs';
-import { channels } from '../../../electron/ipc/ipc-channels.mjs';
+import { CLI_HELP } from '../../../src/entrypoints/cli/arguments/help.constants.mjs';
+import { channels } from '../../../electron/ipc/channels/ipc-channels.mjs';
 import { parseProjectContract } from '../../../src/contexts/projects/application/contract/project-contract.mjs';
 
-import { headingSlug } from '../../../ui/src/features/help/model/heading-slug.ts';
+import { headingSlug } from '../../../ui/src/features/help/content/model/heading-slug.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const docs = path.join(root, 'docs');
@@ -26,7 +26,7 @@ const outsideFences = text => {
   }).filter(line => line !== null);
 };
 
-const helpSource = await read(path.join(root, 'ui/src/features/help/model/guides.constants.ts'));
+const helpSource = await read(path.join(root, 'ui/src/features/help/content/constants/guides.constants.ts'));
 const helpGroups = [];
 for (const match of helpSource.matchAll(/\{ title: '([^']+)', guides:|\{ file: '([^']+)', title: '([^']+)'/g)) {
   if (match[1]) helpGroups.push({ group: match[1], guides: [] });
@@ -122,7 +122,7 @@ test('mensagens do produto não mostram comandos de terminal nem termos antigos'
     assert.doesNotMatch(message, bannedProductText, code);
     assert.doesNotMatch(message, shellInProduct, code);
   }
-  for (const file of ['src/contexts/prerequisites/application/doctor.mjs', 'src/contexts/prerequisites/application/prerequisite-catalog.mjs', 'src/contexts/source/infrastructure/dependencies/registry.mjs', ...(await walk(path.join(root, 'src/contexts/sessions'), /\.mjs$/)).map(file => path.relative(root, file))]) {
+  for (const file of ['src/contexts/prerequisites/application/checks/doctor.mjs', 'src/contexts/prerequisites/application/catalog/prerequisite-catalog.mjs', 'src/contexts/source/infrastructure/dependencies/registry/registry.mjs', ...(await walk(path.join(root, 'src/contexts/sessions'), /\.mjs$/)).map(file => path.relative(root, file))]) {
     const literals = [...(await read(path.join(root, file))).matchAll(/'([^'\n]{25,})'/g)].map(match => match[1])
       .filter(text => /[áéíóúãõç]| o | de | do |Confira |Instale /.test(text) && !/^(?:\/|--|[\w./-]+$)/.test(text));
     for (const text of literals) {

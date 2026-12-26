@@ -1,4 +1,4 @@
-import { contractProblemText } from '../../../contexts/projects/domain/contract-problems.mjs';
+import { contractProblemText } from '../../../contexts/projects/domain/contract/contract-problems.mjs';
 
 export const codeOf = (error, fallback) => /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code ?? '') ? error.code : fallback;
 

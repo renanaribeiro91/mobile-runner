@@ -1,10 +1,10 @@
-import { nativeCapabilities } from '../../../contexts/build/infrastructure/native/capabilities.mjs';
-import { pruneCache } from '../../../contexts/housekeeping/application/cache-prune.mjs';
-import { doctorHost } from '../../../contexts/prerequisites/application/doctor.mjs';
-import { inspectGitSource } from '../../../contexts/source/infrastructure/git/git-sources.mjs';
-import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/node-install.mjs';
+import { nativeCapabilities } from '../../../contexts/build/infrastructure/native/capacitor/capabilities.mjs';
+import { pruneCache } from '../../../contexts/housekeeping/application/cache/cache-prune.mjs';
+import { doctorHost } from '../../../contexts/prerequisites/application/checks/doctor.mjs';
+import { inspectGitSource } from '../../../contexts/source/infrastructure/git/sources/git-sources.mjs';
+import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/download/node-install.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { sourceRoots } from '../arguments.mjs';
+import { sourceRoots } from '../arguments/arguments.mjs';
 
 export async function installNodeFromCli(options, { install = installNodeRuntime, signal } = {}) {
   const match = /^node@(\d+\.\d+\.\d+)$/.exec(options.install ?? '');

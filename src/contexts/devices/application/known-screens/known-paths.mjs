@@ -1,8 +1,8 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { plainText } from '../../../../shared/text/plain-text.mjs';
+import { plainText } from '../../../../shared/text/plain/plain-text.mjs';
 import { pathFrom, pathNamed, placeName, stepFrom, withPath } from '../../domain/known-screens/known-screens.mjs';
-import { runFlow } from '../session/device-flow.mjs';
+import { runFlow } from '../session/flow/device-flow.mjs';
 import { APP_CHANGED } from './known-paths.constants.mjs';
 
 /**

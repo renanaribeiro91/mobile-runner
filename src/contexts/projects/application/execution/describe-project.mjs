@@ -1,10 +1,10 @@
 // @ts-check
 import path from 'node:path';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { suggestStages } from '../../../../shared/domain/sessions/stage.mjs';
-import { nativePlatforms } from '../../domain/native-platforms.mjs';
-import { declaredPlatforms } from '../../domain/project-run.mjs';
-import { gitText, gitTree } from '../../infrastructure/inspection/git.mjs';
+import { suggestStages } from '../../../../shared/domain/sessions/pipeline/stage.mjs';
+import { nativePlatforms } from '../../domain/run/native-platforms.mjs';
+import { declaredPlatforms } from '../../domain/run/project-run.mjs';
+import { gitText, gitTree } from '../../infrastructure/inspection/git/git.mjs';
 import { discoverNodeVersion } from './discover-node-version.mjs';
 import { NODE_DECLARERS } from './discover-node-version.constants.mjs';
 import { parseProjectContract } from '../contract/project-contract.mjs';

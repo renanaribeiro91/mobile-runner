@@ -3,7 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { pipeline } from 'node:stream';
 import { resolveHost } from '../dns/resolving-proxy.mjs';
-import { trustedRoots } from '../trusted-roots.mjs';
+import { trustedRoots } from '../certificates/trusted-roots.mjs';
 import { HOP } from './host-route.constants.mjs';
 import { listenLocal } from '../../../../shared/network/listen-local.mjs';
 

@@ -1,6 +1,6 @@
 // @ts-check
-import { exec } from '../process/execution/child.mjs';
-import { resolveBinary } from '../process/execution/resolve-binary.mjs';
+import { exec } from '../process/execution/child/child.mjs';
+import { resolveBinary } from '../process/execution/binary/resolve-binary.mjs';
 
 /** @type {Array<[RegExp, string]>} */
 const clients = [

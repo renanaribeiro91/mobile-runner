@@ -1,4 +1,4 @@
-import { seconds } from '../../../domain/elapsed.mjs';
+import { seconds } from '../../../domain/status/elapsed.mjs';
 
 /** The device of a session: turned on early, taken once and turned off when nobody uses it. */
 export function createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected }) {

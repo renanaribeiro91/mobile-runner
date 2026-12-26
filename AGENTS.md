@@ -11,7 +11,7 @@ Leia só o arquivo da tarefa. Uma fonte por assunto; o resto é link.
 | Índice da documentação | [docs/README.md](docs/README.md) |
 | Arquitetura e camadas | [docs/arquitetura/visao-geral.md](docs/arquitetura/visao-geral.md) |
 | Decisões fechadas (AD-1 a AD-58) | [docs/arquitetura/espinha.md](docs/arquitetura/espinha.md) |
-| Contrato do projeto: propriedades e erros | [docs/referencia/contrato-do-projeto.md](docs/referencia/contrato-do-projeto.md) (schema em `src/contracts/mobile-runner-project.schema.json`) |
+| Contrato do projeto: propriedades e erros | [docs/referencia/contrato-do-projeto.md](docs/referencia/contrato-do-projeto.md) (schema em `src/contracts/schemas/mobile-runner-project.schema.json`) |
 | Contrato do projeto: por que e quem faz o quê | [docs/arquitetura/contrato-do-projeto.md](docs/arquitetura/contrato-do-projeto.md) |
 | Sessões: plano, início, parar | [docs/arquitetura/fluxos.md](docs/arquitetura/fluxos.md) |
 | Projetos ligados (`provides`, `requires`, `links`) | [docs/guias/projetos/projetos-ligados.md](docs/guias/projetos/projetos-ligados.md) |

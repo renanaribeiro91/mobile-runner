@@ -1,15 +1,15 @@
 // @ts-check
-import { exec as run } from '../../../../shared/process/execution/child.mjs';
+import { exec as run } from '../../../../shared/process/execution/child/child.mjs';
 import { X509Certificate, createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { rename } from '../../../../shared/files/raw-fs.mjs';
+import { rename } from '../../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { dataDir } from '../../../../shared/files/paths.mjs';
+import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { javaKeystore } from './java-keystore.mjs';
-import { caFile } from '../environment/corporate-ca.mjs';
+import { caFile } from '../environment/certificates/corporate-ca.mjs';
 import { PASSWORD } from './java-truststore.constants.mjs';
-import { BLOCK } from '../environment/corporate-ca.constants.mjs';
+import { BLOCK } from '../environment/certificates/corporate-ca.constants.mjs';
 
 const publicFingerprints = new Set(rootCertificates.map(pem => new X509Certificate(pem).fingerprint256));
 const keytoolName = (/** @type {string} */ platform) => platform === 'win32' ? 'keytool.exe' : 'keytool';

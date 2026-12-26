@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { forHost, markerProblems } from '../../../../ui/src/features/help/model/host-text.ts';
+import { forHost, markerProblems } from '../../../../ui/src/features/help/content/model/host-text.ts';
 
 const guides = path.resolve(import.meta.dirname, '../../../../docs/guias');
 const files = (await readdir(guides, { recursive: true })).filter(name => name.endsWith('.md') && !name.endsWith('iphone-e-simulator.md'));

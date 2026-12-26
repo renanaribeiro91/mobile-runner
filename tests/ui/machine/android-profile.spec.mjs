@@ -1,5 +1,5 @@
 import { test, expect, _electron as electron } from '@playwright/test';
-import { createServer } from '../support/renderer.mjs';
+import { createServer } from '../support/page/renderer.mjs';
 
 test.use({ actionTimeout: 5000 });
 
@@ -9,7 +9,7 @@ const work = { id: 10, kind: 'work', label: 'Perfil de trabalho', running: true 
 const personal = { id: 0, kind: 'personal', label: 'Perfil pessoal', running: true };
 
 async function openNewSession(url, devices) {
-  const app = await electron.launch({ args: ['tests/ui/support/blank-window-main.cjs'] });
+  const app = await electron.launch({ args: ['tests/ui/support/windows/blank-window-main.cjs'] });
   const page = await app.firstWindow();
   await page.addInitScript(({ repository, devices }) => {
     window.__calls = [];

@@ -1,12 +1,12 @@
 // @ts-check
-import { execFile } from '../../../../../shared/process/execution/child.mjs';
+import { execFile } from '../../../../../shared/process/execution/child/child.mjs';
 import { createHash } from 'node:crypto';
 import { access, mkdir, rm, writeFile } from 'node:fs/promises';
-import { rename } from '../../../../../shared/files/raw-fs.mjs';
+import { rename } from '../../../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { resolveBinary } from '../../../../../shared/process/execution/resolve-binary.mjs';
-import { toolchainRoot } from '../../../../toolchain/infrastructure/environment/toolchains.mjs';
+import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { toolchainRoot } from '../../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
 import { COMPILE_MS } from './mirroring-helper.constants.mjs';
 
 /**

@@ -1,0 +1,15 @@
+/* The Session screen, one file per part. The cascade depends on this order. */
+@import '../../history/styles/session-details.css';
+@import '../../../workspace/notices/styles/session-notice.css';
+@import '../../../logs/table/styles/log-list.css';
+@import '../../../logs/detail/styles/log-detail.css';
+@import '../../../viewport/bar/styles/viewport-bar.css';
+@import '../../../inspector/frame/styles/inspector.css';
+@import '../../../storage/table/styles/storage-store.css';
+@import '../../../viewport/bar/styles/compact-controls.css';
+@import '../../../logs/table/styles/log-columns.css';
+@import '../../../environment/panel/styles/environment.css';
+@import '../../../inspector/performance/styles/performance.css';
+@import '../../../logs/detail/styles/value-colors.css';
+@import '../../../logs/detail/styles/log-flyout.css';
+@import '../../../storage/edit/styles/storage-edit.css';

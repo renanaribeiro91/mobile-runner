@@ -4,11 +4,11 @@ import { draftProjectContract } from '../../../contexts/projects/application/con
 import { inspectRepositoryPath } from '../../../contexts/projects/application/registration/inspect-projects.mjs';
 import { addRepository } from '../../../contexts/projects/application/registration/register-project.mjs';
 import { registerWorkingCopy } from '../../../contexts/projects/application/registration/working-copies.mjs';
-import { listGitBranches } from '../../../contexts/source/infrastructure/git/git-refs.mjs';
+import { listGitBranches } from '../../../contexts/source/infrastructure/git/sources/git-refs.mjs';
 import { errorMessages } from '../../../shared/domain/errors/error-messages.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { sourceRoots } from '../arguments.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
+import { sourceRoots } from '../arguments/arguments.mjs';
 
 /** What the command cannot do without. */
 const needs = value => requireCondition(typeof value === 'string', 'ARGUMENT_INVALID');

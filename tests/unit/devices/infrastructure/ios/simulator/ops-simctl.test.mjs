@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { granted } from '../../../../../support/approval.mjs';
+import { granted } from '../../../../../support/core/approval.mjs';
 import { createSimctlOps, simctlFailure, userApps } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/ops-simctl.mjs';
-import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/device-control.mjs';
-import { allOpKeys } from '../../../../../../src/contexts/devices/domain/control/device-ops.mjs';
+import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
+import { allOpKeys } from '../../../../../../src/contexts/devices/domain/control/environment/device-ops.mjs';
 
-const listing = readFileSync(new URL('../../../../../fixtures/wda/listapps.txt', import.meta.url), 'utf8');
+const listing = readFileSync(new URL('../../../../../fixtures/wda/apps/listapps.txt', import.meta.url), 'utf8');
 // What `xcrun simctl` printed on this Mac when it refused (stderr of the real command).
 const REFUSALS = {
   launch: 'An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=4):\nSimulator device failed to launch com.not.installed.\nUnderlying error (domain=FBSOpenApplicationServiceErrorDomain, code=4):\n\tThe request to open "com.not.installed" failed.\n',

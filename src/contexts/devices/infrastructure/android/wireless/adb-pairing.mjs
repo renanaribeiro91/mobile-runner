@@ -2,7 +2,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { run } from '../../connection/device-command.mjs';
+import { run } from '../../connection/command/device-command.mjs';
 import { connectPhone, listenWireless } from './adb-wireless.mjs';
 import { wifiWay } from './wifi-way.mjs';
 import { ASK_MS, FIND_TRIES, CONNECT_TRIES } from './adb-pairing.constants.mjs';

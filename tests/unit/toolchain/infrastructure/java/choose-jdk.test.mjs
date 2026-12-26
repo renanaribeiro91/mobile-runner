@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fixture } from '../../../../support/helpers.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
 import { chooseJdk } from '../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs';
 import { forgetJdkChoices } from '../../../../../src/contexts/toolchain/infrastructure/java/jdk.mjs';
-import { javaBinary } from '../../../../../src/contexts/toolchain/infrastructure/environment/toolchains.mjs';
+import { javaBinary } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 
 test('o JDK escolhido vale para a digestão e para o build da mesma sessão, até o Runner instalar um', async t => {
   const root = await fixture(t);
@@ -41,7 +41,7 @@ test('o JDK escolhido depende do Java que o projeto pede; um JDK de reserva é p
 
 test('o digest e o build usam o mesmo SDK: ANDROID_HOME velho que não existe não separa os dois', async t => {
   const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs');
-  const { nativeEnv } = await import('../../../../../src/contexts/build/infrastructure/native/compile/native-env.mjs');
+  const { nativeEnv } = await import('../../../../../src/contexts/build/infrastructure/native/compile/build/native-env.mjs');
   const root = await fixture(t), real = path.join(root, 'sdk');
   await mkdir(path.join(real, 'platforms/android-36'), { recursive: true });
   const jdk = path.join(root, 'jdk');

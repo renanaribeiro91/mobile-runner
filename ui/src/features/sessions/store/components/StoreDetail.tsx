@@ -1,5 +1,5 @@
-import { DataTree } from '../../logs/components/ValueTree';
-import type { Diff, Snapshot } from '../model/store.types';
+import { DataTree } from '../../logs/detail/components/ValueTree';
+import type { Diff, Snapshot } from '../types/store.types';
 
 function Change({ item }: { item: Diff }) {
   return <li data-kind={item.kind}><code>{item.path}</code> {item.kind === 'changed'

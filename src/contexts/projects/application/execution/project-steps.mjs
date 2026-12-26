@@ -1,10 +1,10 @@
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { angularCliPath } from '../../../toolchain/infrastructure/web/angular-cli.mjs';
-import { resolveCommand, sessionWorkspace } from '../../../toolchain/infrastructure/environment/project-command.mjs';
-import { supervisedCommand } from '../../../../shared/process/execution/supervised-command.mjs';
-import { privateDirectory } from '../../../../shared/files/owned-paths.mjs';
-import { windowsChildEnv } from '../../../../shared/process/execution/windows-env.mjs';
+import { resolveCommand, sessionWorkspace } from '../../../toolchain/infrastructure/environment/login/project-command.mjs';
+import { supervisedCommand } from '../../../../shared/process/execution/child/supervised-command.mjs';
+import { privateDirectory } from '../../../../shared/files/paths/owned-paths.mjs';
+import { windowsChildEnv } from '../../../../shared/process/execution/binary/windows-env.mjs';
 import { STEP_IDLE_MS } from './project-steps.constants.mjs';
 
 const stepLabel = argv => {

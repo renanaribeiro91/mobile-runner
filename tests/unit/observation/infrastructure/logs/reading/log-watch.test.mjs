@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { fixture } from '../../../../../support/helpers.mjs';
+import { fixture } from '../../../../../support/core/helpers.mjs';
 import { watchSessionLogs } from '../../../../../../src/contexts/observation/infrastructure/logs/reading/log-watch.mjs';
 
 const run = promisify(execFile);

@@ -1,6 +1,6 @@
 // @ts-check
-import { lostFrame, retryIn } from '../../domain/screen/picture-retries.mjs';
-import { TRIES } from '../../domain/screen/picture-retries.constants.mjs';
+import { lostFrame, retryIn } from '../../domain/screen/picture/picture-retries.mjs';
+import { TRIES } from '../../domain/screen/picture/picture-retries.constants.mjs';
 import { appleTaken, showPicture, viewOf } from './mirror-view.mjs';
 
 /** @typedef {import('./phone-mirror.d.mts').Mirror} Mirror */

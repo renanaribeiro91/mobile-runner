@@ -1,6 +1,6 @@
 // The Agents tab "Acessos no computador e nos aparelhos" against the real adb and devicectl of this computer: screenshots, and the processes the Runner starts while the tab is open vs closed.
 // Usage: node tests/ui/capture/capture-agentes.mjs [outputDir] [seconds]   (needs `npm run build` first)
-import { electron } from '../support/hidden-electron.mjs';
+import { electron } from '../support/windows/hidden-electron.mjs';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';

@@ -1,9 +1,9 @@
 // @ts-check
 // What updates leave behind on disk.
-import { lstat, readdir, rm } from '../../../shared/files/raw-fs.mjs';
+import { lstat, readdir, rm } from '../../../shared/files/content/raw-fs.mjs';
 import path from 'node:path';
-import { dataDir } from '../../../shared/files/paths.mjs';
-import { sizeOf } from '../../../shared/files/disk-size.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
+import { sizeOf } from '../../../shared/files/disk/disk-size.mjs';
 import { readInstall } from '../infrastructure/install-record.mjs';
 import { isApplying } from './apply-update.mjs';
 import { LEFTOVER } from '../infrastructure/updates.constants.mjs';

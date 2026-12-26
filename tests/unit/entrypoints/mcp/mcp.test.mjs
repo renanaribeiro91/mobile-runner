@@ -8,7 +8,7 @@ import path from 'node:path';
 import { callTimeout, connectOnce, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../../../src/mcp.mjs';
 import { runnerEstado } from '../../../../copiloto/scripts/shared/lib.mjs';
 import { agentChannels, startAgentSocket } from '../../../../src/contexts/agents/infrastructure/agent-socket.mjs';
-import { controlValidators } from '../../../../electron/ipc/ipc-schemas.mjs';
+import { controlValidators } from '../../../../electron/ipc/validation/ipc-schemas.mjs';
 import { errorMessages } from '../../../../src/shared/domain/errors/error-messages.mjs';
 
 const SID = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
@@ -451,8 +451,8 @@ test('o ciclo sem a janela: pré-requisitos, instalação, versões do projeto, 
 });
 
 test('paridade: criar, apagar, listar modelos e abrir fora do Runner são os mesmos canais na janela e no agente, com esquema', async () => {
-  const { channels } = await import('../../../../electron/ipc/ipc-channels.mjs');
-  const { validators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { channels } = await import('../../../../electron/ipc/channels/ipc-channels.mjs');
+  const { validators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   for (const channel of ['devices.models', 'devices.create', 'devices.delete', 'device.openOutside']) {
     assert.ok(agentChannels.has(channel), `${channel} no agente`);
     assert.ok(channels.includes(channel), `${channel} na janela`);
@@ -487,8 +487,8 @@ test('session_stop diz quem usava a sessão: por padrão os apps passam ao ender
 });
 
 test('paridade: trocar a ligação de um projeto entre o código dele e o endereço publicado é o mesmo canal na janela e no agente, e o pedido informal acha o projeto', async () => {
-  const { channels } = await import('../../../../electron/ipc/ipc-channels.mjs');
-  const { validators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { channels } = await import('../../../../electron/ipc/channels/ipc-channels.mjs');
+  const { validators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   assert.ok(agentChannels.has('session.relink') && channels.includes('session.relink') && typeof validators['session.relink'] === 'function');
   const answers = { 'session.list': [{ id: SESSION, state: 'RUNNING', links: [{ repositoryId: 'pagamentos-mfe', sessionId: 'p1', source: 'local' }, { repositoryId: 'carrinho', sessionId: 'p2', source: 'local' }] }],
     'catalog.list': [{ id: 'pagamentos-mfe', checkoutPath: '/x/pagamentos', manifest: { displayName: 'Pagamentos' } }, { id: 'carrinho', checkoutPath: '/x/carrinho', manifest: { displayName: 'Carrinho' } }],
@@ -506,7 +506,7 @@ test('paridade: trocar a ligação de um projeto entre o código dele e o endere
 });
 
 test('os canais novos do agente existem no socket e os esquemas aceitam o que as ferramentas mandam e recusam o resto', async () => {
-  const { validators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { validators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   for (const channel of ['logs.summary', 'devices.boot', 'doctor.install', 'session.options', 'git.branches', 'artifact.reveal', 'session.rerun', 'session.relink']) assert.ok(agentChannels.has(channel), channel);
   assert.equal(validators['logs.query']({ sessionId: SESSION, channels: ['http'], until: '0a1b2c3d9-0', method: 'GET', host: 'api', statusMin: 400, statusMax: 599, failed: true, limit: 50 }), true);
   assert.equal(controlValidators['logs.summary']({ sessionId: SESSION, since: '0a1b2c3d9-0', host: 'api' }), true);
@@ -589,8 +589,8 @@ test('recusa do núcleo chega ao agente com a frase do produto e o motivo', asyn
 });
 
 test('o agente não aprova o que apaga dados: o canal do sim da pessoa só existe na janela e só aceita o pedido que a janela mostrou', async () => {
-  const { validators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
-  const { channels } = await import('../../../../electron/ipc/ipc-channels.mjs');
+  const { validators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
+  const { channels } = await import('../../../../electron/ipc/channels/ipc-channels.mjs');
   assert.equal(agentChannels.has('device.approve'), false);
   assert.ok(channels.includes('device.approve'));
   const id = '11111111-1111-4111-8111-111111111111', sessionId = '33333333-3333-4333-8333-333333333333';
@@ -603,7 +603,7 @@ test('o agente não aprova o que apaga dados: o canal do sim da pessoa só exist
 });
 
 test('o agente não aceita as licenças do Android SDK sozinho: o esquema do agente só leva o código que a pessoa aprovou', async () => {
-  const { agentValidators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { agentValidators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   const code = '11111111-1111-4111-8111-111111111111';
   const valid = agentValidators['doctor.install'];
   for (const ok of [{ id: 'android-sdk' }, { id: 'android-sdk', confirm: code, wait: true }, { id: 'android-sdk', action: 'cancel' }, { id: 'jdk', version: '21' }]) assert.equal(valid(ok), true, JSON.stringify(ok));
@@ -673,8 +673,8 @@ test('app_install devolve o id na hora, sem esperar a instalação, e app_instal
 });
 
 test('paridade: o que a tela faz com instalações o agente alcança pelas ferramentas, e a janela e o agente usam os mesmos canais', async () => {
-  const { channels } = await import('../../../../electron/ipc/ipc-channels.mjs');
-  const { validators, agentValidators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { channels } = await import('../../../../electron/ipc/channels/ipc-channels.mjs');
+  const { validators, agentValidators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   for (const channel of ['install.run', 'install.list', 'install.cancel']) {
     assert.ok(agentChannels.has(channel), `${channel} no agente`);
     assert.ok(channels.includes(channel), `${channel} na janela`);
@@ -723,14 +723,14 @@ test('device_capabilities diz o estado do controle com o motivo e deixa tentar d
   assert.match(answered.text, /Controle: .*Motivo: não está na lista\./);
   assert.match(answered.text, /device_capabilities com retry/);
   assert.equal((await call('device_capabilities', { session: SESSION }, { 'device.capabilities': { ...blocked, state: 'ready', code: undefined, action: undefined } })).seen[0].payload.retry, undefined);
-  const { validators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
-  const agent = (await import('../../../../electron/ipc/ipc-schemas.mjs')).agentValidators['device.capabilities'] ?? validators['device.capabilities'];
+  const { validators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
+  const agent = (await import('../../../../electron/ipc/validation/ipc-schemas.mjs')).agentValidators['device.capabilities'] ?? validators['device.capabilities'];
   assert.equal(agent({ sessionId: SESSION, retry: true }), true);
   assert.equal(agent({ sessionId: SESSION, retry: 'sim' }), false);
 });
 
 test('device_view pede só a captura ao core e o agente nunca abre transmissão', async () => {
-  const { validators, agentValidators } = await import('../../../../electron/ipc/ipc-schemas.mjs');
+  const { validators, agentValidators } = await import('../../../../electron/ipc/validation/ipc-schemas.mjs');
   assert.ok(agentChannels.has('device.view'));
   const seen = [];
   const tool = tools.find(item => item.name === 'device_view');

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { availability, calledScripts, declaredPlatforms, projectCell, resolveProjectRun, variableCells } from '../../../../../src/contexts/projects/domain/project-run.mjs';
-import { resolveNode } from '../../../../../src/contexts/toolchain/infrastructure/node/resolve-node.mjs';
-import { fixture } from '../../../../support/helpers.mjs';
-import { contractProblemText } from '../../../../../src/contexts/projects/domain/contract-problems.mjs';
+import { availability, calledScripts, declaredPlatforms, projectCell, resolveProjectRun, variableCells } from '../../../../../src/contexts/projects/domain/run/project-run.mjs';
+import { resolveNode } from '../../../../../src/contexts/toolchain/infrastructure/node/resolve/resolve-node.mjs';
+import { fixture } from '../../../../support/core/helpers.mjs';
+import { contractProblemText } from '../../../../../src/contexts/projects/domain/contract/contract-problems.mjs';
 import { draftProjectContract } from '../../../../../src/contexts/projects/application/contract/draft-project-contract.mjs';
 import { formatProjectContract, parseProjectContract, projectInstallCommand, providedOutput, requirements, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../../../../src/contexts/projects/application/contract/project-contract.mjs';
 

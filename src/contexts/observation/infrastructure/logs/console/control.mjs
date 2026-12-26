@@ -1,9 +1,9 @@
 import http from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { ownedPath, writePrivate } from '../../../../../shared/files/owned-paths.mjs';
+import { ownedPath, writePrivate } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { DIGEST } from '../../../../../shared/domain/values/digests.constants.mjs';
+import { DIGEST } from '../../../../../shared/domain/values/state/digests.constants.mjs';
 import { listenLocal } from '../../../../../shared/network/listen-local.mjs';
 
 export async function startControl(session, onStop) {

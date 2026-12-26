@@ -1,7 +1,7 @@
-import { listSessions } from '../../../contexts/sessions/application/session-store.mjs';
+import { listSessions } from '../../../contexts/sessions/application/store/session-store.mjs';
 import { requireCondition } from '../../../shared/domain/errors/errors.mjs';
-import { LIVE_STATES } from '../../../shared/domain/sessions/session-states.constants.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { LIVE_STATES } from '../../../shared/domain/sessions/states/session-states.constants.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { codeOf } from '../requests/request-failure.mjs';
 
 /** The new version being prepared, and the one ready to be put in place. */

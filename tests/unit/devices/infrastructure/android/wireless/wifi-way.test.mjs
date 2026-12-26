@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import test from 'node:test';
 import { leaveThrough, wifiWay } from '../../../../../../src/contexts/devices/infrastructure/android/wireless/wifi-way.mjs';
-import { openNetworkPort } from '../../../../../../src/contexts/devices/infrastructure/connection/device-network.mjs';
+import { openNetworkPort } from '../../../../../../src/contexts/devices/infrastructure/connection/network/device-network.mjs';
 
 const talk = address => new Promise((resolve, reject) => {
   const [host, port] = address.split(':'), socket = net.connect({ host, port: Number(port) });

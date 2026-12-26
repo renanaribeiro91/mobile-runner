@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { exclusive } from '../../../../../../src/contexts/sessions/application/run/device/device-work.mjs';
-import { createNativeRecovery } from '../../../../../../src/contexts/sessions/application/run/app/native-recovery.mjs';
-import { createLiveReloadRoute } from '../../../../../../src/contexts/sessions/application/run/routing/live-reload-route.mjs';
+import { createNativeRecovery } from '../../../../../../src/contexts/sessions/application/run/app/build/native-recovery.mjs';
+import { createLiveReloadRoute } from '../../../../../../src/contexts/sessions/application/run/routing/host/live-reload-route.mjs';
 
 const tick = ms => new Promise(resolve => setTimeout(resolve, ms));
 

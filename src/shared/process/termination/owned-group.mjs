@@ -1,5 +1,5 @@
 import { RunnerError } from '../../domain/errors/errors.mjs';
-import { processIdentity } from '../../files/runner-lock.mjs';
+import { processIdentity } from '../../files/locks/runner-lock.mjs';
 import { killTree } from './kill-tree.mjs';
 
 /** Ends a process group the Runner started, only while its leader is still the same process. */

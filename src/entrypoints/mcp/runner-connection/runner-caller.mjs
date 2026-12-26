@@ -2,9 +2,9 @@
 import net from 'node:net';
 import { agentSocketPath } from '../../../contexts/agents/infrastructure/agent-socket.mjs';
 import { timeouts } from '../../../shared/domain/timing/ipc-timeouts.mjs';
-import { dataDir } from '../../../shared/files/paths.mjs';
+import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { openApp, waitForRunner } from './open-runner.mjs';
-import { ToolError } from '../server/tool-error.mjs';
+import { ToolError } from '../server/calls/tool-error.mjs';
 import { CALL_TIMEOUT_MS } from './runner-caller.constants.mjs';
 
 /** A call waits at least 5 min and as long as the window waits for the same channel. */

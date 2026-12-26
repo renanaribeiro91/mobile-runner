@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { invoke } from '../../../../shared/runner/runner';
-import { watchDevices } from '../../../../shared/model/device-watch';
-import { isNative } from '../../model/session-choice';
-import type { Device, Selection } from '../../model/session-choice.types';
+import { invoke } from '../../../../shared/runner/model/runner';
+import { watchDevices } from '../../../../shared/devices/model/device-watch';
+import { isNative } from '../../choice/model/session-choice';
+import type { Device, Selection } from '../../choice/types/session-choice.types';
 
 /**
  * Native targets: running devices first, then emulators/simulators the Runner can boot. The list is read again when a phone is plugged in or out,

@@ -1,4 +1,4 @@
-import { environmentId } from '../../domain/draft-environments.mjs';
+import { environmentId } from '../../domain/contract/draft-environments.mjs';
 import { CONFIG_FILES, MANIFEST_FILES, FEDERATION, EXPOSES, LOADS_REMOTES, MAX_REMOTE_INPUTS } from './draft-federation.constants.mjs';
 
 /** Names of the remotes the app loads: a `remotes` map, `loadRemoteModule` calls, or a federation manifest. */

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleMessage, tools } from '../../../../src/mcp.mjs';
-import { prepare } from '../../../../src/entrypoints/mcp/request/prepare.mjs';
-import { interpretRun } from '../../../../src/shared/domain/sessions/run-words.mjs';
-import { bestMatch, resolveTerm } from '../../../../src/shared/domain/values/resolution.mjs';
+import { prepare } from '../../../../src/entrypoints/mcp/request/prepare/prepare.mjs';
+import { interpretRun } from '../../../../src/shared/domain/sessions/words/run-words.mjs';
+import { bestMatch, resolveTerm } from '../../../../src/shared/domain/values/choice/resolution.mjs';
 
 const catalog = [
   { id: 'loja-app', checkoutPath: '/w/mob-loja', manifest: { displayName: 'Loja Móvel' } },

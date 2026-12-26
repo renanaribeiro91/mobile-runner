@@ -4,7 +4,7 @@ O Runner lê dados do projeto para decidir como inspecionar, planejar e executar
 
 ## Manifesto do repositório
 
-O Runner gera o manifesto ao cadastrar o projeto e o guarda na pasta de dados; ninguém o escreve à mão. O contrato está em `src/contracts/repository-manifest.schema.json` (versão de schema `4`).
+O Runner gera o manifesto ao cadastrar o projeto e o guarda na pasta de dados; ninguém o escreve à mão. O contrato está em `src/contracts/schemas/repository-manifest.schema.json` (versão de schema `4`).
 
 | Campo | Função |
 | --- | --- |

@@ -1,5 +1,5 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { STOPPED_BY_YOU } from '../../../domain/stop-reason.constants.mjs';
+import { STOPPED_BY_YOU } from '../../../domain/end/stop-reason.constants.mjs';
 import { stateLinks } from './link-providers.mjs';
 import { ENDING, ANSWERING } from './web-launch.constants.mjs';
 

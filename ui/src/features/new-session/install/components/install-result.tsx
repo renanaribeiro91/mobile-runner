@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import { messageFor } from '../../../../shared/runner/runner-error';
+import { messageFor } from '../../../../shared/runner/model/runner-error';
 import { installStatus, isActive, type InstallOperation } from '../../../installs/model/installs';
 
 /** What an install did, read from the operation itself: its step while it runs, then how it ended and the warning when the app did not stay open. */

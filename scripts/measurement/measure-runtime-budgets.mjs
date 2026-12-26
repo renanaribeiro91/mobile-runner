@@ -1,9 +1,9 @@
 // Measures the performance.md budgets that need no installed app: cached Plan, QR and (optionally) Stop.
 // Usage: node scripts/measurement/measure-runtime-budgets.mjs <repo> <stage> [--stop-session <id>] [--source local|branch]
 import os from 'node:os';
-import { resolveBinary } from '../../src/shared/process/execution/resolve-binary.mjs';
-import { startShareProxy } from '../../src/contexts/device-route/infrastructure/sharing/share-proxy.mjs';
-import { exec } from '../../src/shared/process/execution/child.mjs';
+import { resolveBinary } from '../../src/shared/process/execution/binary/resolve-binary.mjs';
+import { startShareProxy } from '../../src/contexts/device-route/infrastructure/sharing/proxy/share-proxy.mjs';
+import { exec } from '../../src/shared/process/execution/child/child.mjs';
 
 const [repo, stage, ...rest] = process.argv.slice(2);
 if (!repo || !stage) throw new Error('ARGUMENT_INVALID');

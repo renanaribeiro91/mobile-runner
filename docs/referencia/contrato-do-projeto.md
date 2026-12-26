@@ -4,7 +4,7 @@ Arquivo na raiz do app (ou da pasta do `package.json`, em monorepo) que diz ao R
 
 - Passo a passo: [Configurar o projeto](../guias/projetos/arquivo-do-projeto.md).
 - Por que o arquivo é assim: [Contrato do projeto (AD-15)](../arquitetura/contrato-do-projeto.md).
-- Schema: `src/contracts/mobile-runner-project.schema.json`.
+- Schema: `src/contracts/schemas/mobile-runner-project.schema.json`.
 
 O formato é fechado (`schemaVersion` 3): propriedade desconhecida é erro, e a mensagem diz a linha, a propriedade e a correção.
 

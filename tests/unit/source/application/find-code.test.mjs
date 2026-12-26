@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { findCode } from '../../../../src/contexts/source/application/find-code.mjs';
-import { searchPlaces } from '../../../../src/contexts/sessions/application/code-of-session.mjs';
-import { readTerm } from '../../../../src/contexts/source/domain/code-search.mjs';
+import { searchPlaces } from '../../../../src/contexts/sessions/application/view/code-of-session.mjs';
+import { readTerm } from '../../../../src/contexts/source/domain/search/code-search.mjs';
 
 const git = (root, ...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' }).trim();
 async function project(t, files) {

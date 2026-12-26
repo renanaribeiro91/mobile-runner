@@ -1,6 +1,6 @@
-import { bytesText } from '../../../../../src/shared/domain/values/bytes.mjs';
+import { bytesText } from '../../../../../src/shared/domain/values/size/bytes.mjs';
 import { sized, sum } from '../model/usage';
-import type { Row } from '../model/space-row.types';
+import type { Row } from '../types/space-row.types';
 
 /** One thing the Runner holds: how much, what happens after it goes and what stays. Nothing shows when there is nothing to say. */
 export function SpaceRow({ item, usage, kept, names, chosen, busy, onChoose }: Row) {
