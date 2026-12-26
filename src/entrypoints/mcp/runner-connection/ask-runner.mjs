@@ -2,6 +2,7 @@
 import { hear, route } from '../../../contexts/sessions/domain/intents.mjs';
 import { EXAMPLES } from '../../../contexts/sessions/domain/intents.constants.mjs';
 import { words } from '../../../shared/domain/values/resolution.mjs';
+import { asChoice } from '../request/projects.mjs';
 import { MEMORY_MS } from './ask-runner.constants.mjs';
 
 /** The single entry tool: a phrase is routed to the tool it asks for, which reads the same phrase; a question left open is completed by the next answer. */
@@ -14,7 +15,7 @@ async function routeOf(phrase, call) {
   const first = route(phrase);
   if (JSON.stringify(first) === JSON.stringify(route(phrase, { projectWords: new Set(words(phrase)) }))) return first;
   const catalog = /** @type {any[]} */ (await call('catalog.list', {}));
-  return route(phrase, { projectWords: new Set(catalog.flatMap(project => [project.id, project.manifest?.displayName, project.checkoutPath?.split('/').pop()].flatMap(name => words(name))).filter(word => word.length > 3)) });
+  return route(phrase, { projectWords: new Set(catalog.map(asChoice).flatMap(({ id, name, folder }) => [id, name, folder].flatMap(name => words(name))).filter(word => word.length > 3)) });
 }
 
 /** The value an answer gives for the field a question was about: what the tool's words hear in it, or the words themselves. @param {string} tool @param {string} field @param {string} answer */

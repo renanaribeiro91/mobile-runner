@@ -1,4 +1,5 @@
 // @ts-check
+import { pathName } from '../../../shared/domain/values/path-name.mjs';
 import { bestMatch, fold, optionList, resolveTerm } from '../../../shared/domain/values/resolution.mjs';
 import { Stop, orQuestion } from './ask.mjs';
 import { DEV_NAMES } from './projects.constants.mjs';
@@ -7,7 +8,7 @@ import { DEV_NAMES } from './projects.constants.mjs';
 /** @typedef {import('./ask.mjs').Named} Named */
 
 /** A registered project as a choice: its id, its name and the name of its folder. @param {any} project @returns {Named} */
-export const asChoice = project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath?.split('/').pop() });
+export const asChoice = project => ({ id: project.id, name: project.manifest?.displayName, folder: project.checkoutPath && pathName(project.checkoutPath) });
 /** @param {Call} call */
 const registeredProjects = async call => (/** @type {any[]} */ (await call('catalog.list', {}))).map(asChoice);
 

@@ -1,3 +1,4 @@
+import { pathName } from '../../../../../src/shared/domain/values/path-name.mjs';
 import { invoke } from '../../../shared/runner/runner';
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
@@ -8,7 +9,6 @@ import type { Variable } from '../model/contract-model.types';
 import type { Selection } from '../model/use-project-version.types';
 
 const call = <T,>(channel: string, payload: object = {}) => invoke(channel, payload) as Promise<T>;
-const fileName = (file: string) => file.split(/[\\/]/).pop() ?? file;
 
 /** `filled` is null when the vault could not be read: the row then says so instead of claiming it is empty. */
 function VariableRow({ variable, scope, filled, open, onSaved }: { variable: Variable; scope: string; filled: boolean | null; open: boolean; onSaved: () => void }) {
@@ -73,7 +73,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
       if (!chosen) return;
       const { imported, undeclared: extra } = await call<{ imported: string[]; undeclared: string[] }>('secrets.importEnv', { repositoryId, stage, ...selection, path: chosen });
       setUndeclared(extra); setExported(''); setFailure('');
-      setNotice(imported.length ? `${imported.length === 1 ? '1 valor importado' : `${imported.length} valores importados`} de ${fileName(chosen)}.` : `${fileName(chosen)} não tem nenhuma variável deste ambiente.`);
+      setNotice(imported.length ? `${imported.length === 1 ? '1 valor importado' : `${imported.length} valores importados`} de ${pathName(chosen)}.` : `${pathName(chosen)} não tem nenhuma variável deste ambiente.`);
       await check();
     } catch (error) { setFailure(explain(error)); }
   }
@@ -81,7 +81,7 @@ export function ProjectValues({ repositoryId, selection, variables, stage, focus
     try {
       const { file, count, skipped } = await call<{ file: string; count: number; skipped: string[] }>('secrets.exportEnv', { repositoryId, stage, ...selection });
       setNotice(''); setUndeclared([]); setFailure('');
-      setExported(count ? `${count === 1 ? '1 valor exportado' : `${count} valores exportados`} para ${fileName(file)}.${skipped.length ? ` Não cabem num .env e ficaram de fora: ${skipped.join(', ')}.` : ''}` : 'Nenhuma variável deste ambiente tem valor para exportar.');
+      setExported(count ? `${count === 1 ? '1 valor exportado' : `${count} valores exportados`} para ${pathName(file)}.${skipped.length ? ` Não cabem num .env e ficaram de fora: ${skipped.join(', ')}.` : ''}` : 'Nenhuma variável deste ambiente tem valor para exportar.');
       if (count) await call('files.reveal', { path: file }).catch(() => {});
     } catch (error) { setFailure(explain(error)); }
   }

@@ -1,11 +1,10 @@
+import { pathName } from '../../../../../src/shared/domain/values/path-name.mjs';
 import { invoke } from '../../../shared/runner/runner';
 import { useState } from 'react';
 import { Hint } from '../../../shared/components/hint';
 import { explain } from '../../../shared/runner/runner-error';
 import { hostPlatforms, platformLabels } from '../../../shared/model/platform-labels';
 import type { Overview } from '../model/project-sections.types';
-
-const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 export function ProjectFacts({ project, platforms, environments = [], onHowTo }: { project: Overview; platforms: string[]; environments?: { id: string; label: string }[]; onHowTo?: () => void }) {
   const [failure, setFailure] = useState('');
@@ -21,7 +20,7 @@ export function ProjectFacts({ project, platforms, environments = [], onHowTo }:
     <dd>{environments.map(item => <span className="badge" key={item.id}>{item.label}</span>)}
       {onHowTo && <button type="button" className="link" onClick={onHowTo}>Como configurar</button>}</dd></>}
     <dt>Pasta</dt>
-    <dd><strong className="folder-name">{folderName(project.checkoutPath)}</strong><Hint text={project.checkoutPath} label="a pasta do projeto" />
+    <dd><strong className="folder-name">{pathName(project.checkoutPath)}</strong><Hint text={project.checkoutPath} label="a pasta do projeto" />
       <button type="button" className="link" onClick={() => { void reveal(); }}>Mostrar na pasta</button>{failure && <span role="alert">{failure}</span>}</dd>
   </dl>;
 }

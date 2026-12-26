@@ -4,7 +4,8 @@ import { messageFor, explain } from '../../../../shared/runner/runner-error';
 import { startInstall } from '../../../installs/model/installs';
 import { watchDevices } from '../../../../shared/model/device-watch';
 import { deviceUsable } from '../model/device-label';
-import { accepted, baseName, pickable, platformOf } from '../model/package-file';
+import { pathName } from '../../../../../../src/shared/domain/values/path-name.mjs';
+import { accepted, pickable, platformOf } from '../model/package-file';
 import type { Device, Checked, Platform } from '../model/install-file.types';
 
 /** The install of a package (.apk, or .ipa/.app) on a device with no session; the compatibility is read from the file before anything is sent. */
@@ -75,7 +76,7 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
     try { return (await startInstall({ path: file, device })).id; }
     catch (error) { setProblem(explain(error)); return ''; }
   }
-  return { platform, file, name: file ? baseName(file) : '', appName: appName || (file ? baseName(file) : ''), devices, device, deviceName: devices?.find(item => item.id === device)?.name ?? '', problem, listFailed, over, setOver,
+  return { platform, file, name: file ? pathName(file) : '', appName: appName || (file ? pathName(file) : ''), devices, device, deviceName: devices?.find(item => item.id === device)?.name ?? '', problem, listFailed, over, setOver,
     ready: Boolean(file && device && !problem && !checking), pick, drop, selectDevice, install, readDevices };
 }
 export type InstallFileState = ReturnType<typeof useInstallFile>;
