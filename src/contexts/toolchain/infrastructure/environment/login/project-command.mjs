@@ -3,7 +3,8 @@ import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { inside } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
-import { GUI_PATH_DIRS, managedBinDirs } from '../tools/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../tools/tool-search.mjs';
+import { managedBinDirs } from '../tools/toolchains.mjs';
 
 // Custom run profiles never go through a shell: known launchers use the project's
 // resolved Node; anything else must be a script file inside the staged workspace.

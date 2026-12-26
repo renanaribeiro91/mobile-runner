@@ -1,7 +1,7 @@
 import { createBatteryNotice } from '../../../../contexts/devices/application/connection/battery-notice.mjs';
 import { androidBattery, iosBattery } from '../../../../contexts/devices/domain/control/battery/battery.mjs';
 import { adbRunner } from '../../../../contexts/devices/infrastructure/android/adb/adb-devices.mjs';
-import { isPhysicalIos } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { isRunning } from '../../../../shared/domain/sessions/states/session-states.mjs';
 
 /** What a change in a session sets off: the battery watch, the release of everything it held and the news to the window. */

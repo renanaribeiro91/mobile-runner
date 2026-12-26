@@ -1,6 +1,6 @@
 import { adbRunner } from '../../../../../contexts/devices/infrastructure/android/adb/adb-devices.mjs';
 import { createTouchInjector } from '../../../../../contexts/devices/infrastructure/android/control/touch/touch-injector.mjs';
-import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { androidTool } from '../../../../../contexts/toolchain/infrastructure/android/android-sdk.mjs';
 
 /**

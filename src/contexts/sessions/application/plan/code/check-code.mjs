@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { productRoot } from '../../../../../shared/files/paths/paths.mjs';
 import { findRepository, forSourceMode } from '../../../../projects/application/registration/catalog.mjs';
-import { parseProjectContract, withContractEnvironments, withContractPlatforms } from '../../../../projects/application/contract/project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/project-contract.constants.mjs';
-import { readContractText, readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
+import { parseProjectContract } from '../../../../projects/application/contract/reading/project-contract.mjs';
+import { withContractEnvironments, withContractPlatforms } from '../../../../projects/application/contract/reading/contract-fields.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/reading/project-contract.constants.mjs';
+import { readContractText, readRevisionFile } from '../../../../projects/application/contract/reading/revision-files.mjs';
 import { resolveRunProfile } from '../../../../projects/application/execution/run-profile.mjs';
 import { packageLayoutProblem } from '../../../../projects/domain/layout/package-layout.mjs';
 import { resolveProjectRun } from '../../../../projects/domain/run/project-run.mjs';

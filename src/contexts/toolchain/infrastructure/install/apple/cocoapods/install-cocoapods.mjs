@@ -7,7 +7,9 @@ import { runIdle } from '../../../../../../shared/process/execution/idle/run-idl
 import { networkFailureOf } from '../../../../../../shared/process/failures/network-failure.mjs';
 import { toolFailure } from '../../../../../../shared/process/failures/tool-failure.mjs';
 import { managedCocoaPodsDir, toolchainRoot } from '../../../environment/tools/toolchains.mjs';
-import { cancelledOr, done, ownedRoot, requestContext } from '../../common/archive/install-archive.mjs';
+import { cancelledOr, requestContext } from '../../common/archive/download.mjs';
+import { done } from '../../common/archive/install-archive.mjs';
+import { ownedRoot } from '../../common/archive/owned-folder.mjs';
 import { BUNDLE_IDLE_MS, COCOAPODS_VERSION, MAC_RUBY_DIRS } from './install-cocoapods.constants.mjs';
 
 const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;

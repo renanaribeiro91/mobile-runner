@@ -1,6 +1,7 @@
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../../connection/failures/device-failures.mjs';
-import { coreDeviceId, devicectl, iphoneTransport } from '../devicectl/devicectl.mjs';
+import { coreDeviceId, iphoneTransport } from '../devicectl/physical-iphone.mjs';
+import { devicectl } from '../devicectl/devicectl.mjs';
 import { IPHONE_PROGRESS_IDLE_MS, IPHONE_START_IDLE_MS } from './iphone-app.constants.mjs';
 
 /** Installs on an iPhone with real progress: devicectl's percentages become `onProgress` messages (every 10%), a transfer silent for seconds is cut, tried once more, and then reported by its cause. */

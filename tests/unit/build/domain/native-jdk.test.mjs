@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { javaMajorForAgp, javaRequirement } from '../../../../src/contexts/build/domain/java-requirement.mjs';
-import { requiredJava } from '../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs';
+import { requiredJava } from '../../../../src/contexts/build/infrastructure/native/projects/java-requirement.mjs';
 
 const requiredMajor = async (work, env) => (await requiredJava(work, env)).major;
 

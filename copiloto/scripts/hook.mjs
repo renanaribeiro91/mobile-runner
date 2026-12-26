@@ -1,6 +1,7 @@
 import { readFile, open } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDirOf, comandoDe, pluginRoot, line, isMain, runnerEstado, projetoDe, workDirOf } from './shared/lib.mjs';
+import { dataDirOf, comandoDe, pluginRoot, isMain, projetoDe, workDirOf } from './shared/lib.mjs';
+import { line, runnerEstado } from './shared/runner-socket.mjs';
 import { ativo, carregar, resumo } from './state.mjs';
 import { decidir } from './shared/regua.mjs';
 

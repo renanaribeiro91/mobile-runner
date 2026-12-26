@@ -3,7 +3,8 @@ import { RunnerError, requireCondition } from '../../../../../../shared/domain/e
 import { resolveBinary } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { toolFailure } from '../../../../../../shared/process/failures/tool-failure.mjs';
 import { windowsChildEnv } from '../../../../../../shared/process/execution/binary/windows-env.mjs';
-import { cancelledOr, done } from '../archive/install-archive.mjs';
+import { cancelledOr } from '../archive/download.mjs';
+import { done } from '../archive/install-archive.mjs';
 import { LIMIT_MS, WINGET, MANAGERS } from './install-system-package.constants.mjs';
 
 /** A system without its own installer program cannot be served from here; the link of the item stays as the way. */

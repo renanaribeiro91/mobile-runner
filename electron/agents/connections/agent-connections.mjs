@@ -2,12 +2,13 @@
 import { exec } from '../../../src/shared/process/execution/child/child.mjs';
 import os from 'node:os';
 import path from 'node:path';
-import { GUI_PATH_DIRS } from '../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
 import { RunnerError } from '../../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary, spawnTarget } from '../../../src/shared/process/execution/binary/resolve-binary.mjs';
 import { profileEnv } from '../../../src/contexts/agents/infrastructure/claude-profiles.mjs';
 import { NAME, NOT_CONFIGURED } from './agent-connections.constants.mjs';
 import { createWorkQueue } from '../../../src/shared/process/execution/child/work-queue.mjs';
+import { jointState, connectionState } from './agent-state.mjs';
 
 export const agents = ['claude'];
 export const agentInstallUrls = { claude: 'https://docs.claude.com/en/docs/claude-code/setup' };
@@ -20,10 +21,6 @@ export const runAgent = (/** @type {string} */ file, /** @type {string[]} */ arg
   return exec(target.file, target.args, { timeout, shell: false, maxBuffer: 1024 * 1024, env: profileEnv(profile), ...target.options });
 };
 
-/** One state for every profile: all agree, or the one that needs action wins (`unknown` when a check ran out of time). @param {string[]} states */
-export const jointState = states => states.every(state => state === states[0]) ? states[0]
-  : states.includes('unknown') ? 'unknown' : states.includes('not-installed') ? 'not-installed' : 'outdated';
-
 /**
  * @param {'claude'} _agent @param {{ command: string, args: string[], env: Record<string, string> }} target
  */
@@ -32,22 +29,6 @@ export function agentArguments(_agent, { command, args, env }) {
   return {
     add: ['mcp', 'add', '--scope', 'user', NAME, ...pairs.flatMap(pair => ['-e', pair]), '--', command, ...args],
     remove: ['mcp', 'remove', '--scope', 'user', NAME], get: ['mcp', 'get', NAME] };
-}
-
-function configured(stdout) {
-  const field = label => new RegExp(`^\\s*${label}:\\s*(.*)$`, 'm').exec(stdout)?.[1]?.trim();
-  const env = Object.fromEntries([...stdout.matchAll(/^\s{4}([A-Z_][A-Z0-9_]*)=(.*)$/gm)].map(match => [match[1], match[2].trim()]));
-  return { command: field('Command'), args: (field('Args') ?? '').split(' ').filter(Boolean), env };
-}
-
-/**
- * @param {'claude'} _agent @param {string} stdout @param {{ command: string, args: string[], env: Record<string, string> }} target
- */
-export function connectionState(_agent, stdout, target) {
-  let found;
-  try { found = configured(stdout); } catch { return 'outdated'; }
-  const same = found.command === target.command && found.args.join(' ') === target.args.join(' ') && found.env.MR_DATA_DIR === target.env.MR_DATA_DIR;
-  return same ? 'connected' : 'outdated';
 }
 
 /** @param {{ target: { command: string, args: string[], env: Record<string, string> } | (() => Promise<{ command: string, args: string[], env: Record<string, string> }>), resolve?: typeof resolveBinary, run?: (file: string, args: string[], timeout: number, profile?: string | null) => Promise<{ stdout: string }>, profiles?: () => Promise<(string | null)[]> }} options */

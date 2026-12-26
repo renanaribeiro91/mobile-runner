@@ -3,14 +3,16 @@ import { toolFailure } from '../../../../../shared/process/failures/tool-failure
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { androidDeviceName, isCreatedAvd, isCreatedSimulator, parseAvdModels, parseSimulatorChoices, parseSystemImages, screenSize, simulatorDeviceName } from '../../../domain/identity/virtual/virtual-devices.mjs';
+import { androidDeviceName, isCreatedAvd, parseAvdModels, parseSystemImages } from '../../../domain/identity/virtual/android-models.mjs';
+import { isCreatedSimulator, parseSimulatorChoices, screenSize, simulatorDeviceName } from '../../../domain/identity/virtual/simulator-models.mjs';
 import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { resolveBinary, spawnTarget } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { javaTrustOptions } from '../../../../toolchain/infrastructure/java/java-truststore.mjs';
 import { avdRunning } from '../../android/emulator/avd.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidAbi } from '../../../../toolchain/infrastructure/install/android/install-android-emulator.mjs';
-import { sdkJavaHome, sdkTool, sdkToolEnv } from '../../../../toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { sdkJavaHome } from '../../../../toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { sdkTool, sdkToolEnv } from '../../../../toolchain/infrastructure/install/android/sdk-tool.mjs';
 import { IMAGE_TAGS, udid } from './virtual-devices.constants.mjs';
 
 const run = async (file, args, options = {}) => (await exec(file, args, { timeout: 60000, maxBuffer: 16 * 1024 * 1024, ...options })).stdout;

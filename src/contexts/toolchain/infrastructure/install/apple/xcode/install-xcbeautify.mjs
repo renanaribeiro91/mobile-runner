@@ -4,7 +4,8 @@ import { access, chmod, cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { rename } from '../../../../../../shared/files/content/raw-fs.mjs';
 import { managedXcbeautifyDir, toolchainRoot } from '../../../environment/tools/toolchains.mjs';
-import { installArchive, ownedRoot } from '../../common/archive/install-archive.mjs';
+import { installArchive } from '../../common/archive/install-archive.mjs';
+import { ownedRoot } from '../../common/archive/owned-folder.mjs';
 import { XCBEAUTIFY_VERSION, XCBEAUTIFY_SHA256, XCBEAUTIFY_URL } from './install-xcbeautify.constants.mjs';
 
 /** The formatter for the iPhone build log: the pinned release, in the Runner's toolchains, no Homebrew. Resolves to its path, or null when it is not available (not a Mac, no network): the log is then shown as xcodebuild prints it. */

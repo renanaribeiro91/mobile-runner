@@ -1,7 +1,7 @@
 // @ts-check
 import os from 'node:os';
 import { intent } from '../../request/run/run-intent.mjs';
-import { runnablePlatforms } from '../../request/projects/projects.mjs';
+import { runnablePlatforms } from '../../request/projects/project-platforms.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, string, text } from '../../server/kit/tool-kit.mjs';
 import { CONFIRM } from '../../server/kit/tool-kit.constants.mjs';

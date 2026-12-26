@@ -4,7 +4,9 @@ import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { runnerAvds } from '../../../devices/infrastructure/android/emulator/avd.mjs';
 import { listSessions } from '../../../sessions/application/store/session-store.mjs';
 import { sessionIsGone, verifySession } from '../../../sessions/application/store/session-recovery.mjs';
-import { pruneBuiltApps, pruneDependencyCaches, pruneEmulators, pruneFolders, pruneOldVersions, pruneSessionOutputs, pruneSessionRecords, pruneWorkingCopies } from './prune-groups.mjs';
+import { pruneBuiltApps, pruneDependencyCaches, pruneOldVersions, pruneWorkingCopies } from './prune-groups.mjs';
+import { pruneEmulators, pruneFolders } from './prune-items.mjs';
+import { pruneSessionOutputs, pruneSessionRecords } from './prune-sessions.mjs';
 import { removeSessions } from '../sessions/remove-sessions.mjs';
 import { FOLDER_GROUPS, DAY_MS } from './cache-prune.constants.mjs';
 
@@ -32,7 +34,7 @@ export async function pruneCache({ root = dataDir, groups, maxAgeDays = null, dr
   const wanted = (/** @type {string} */ id) => selected.has(id);
   const sessions = await sessionsNow(root, { dryRun, probes, verify });
   const installing = Boolean(await working());
-  /** @type {import('./prune-groups.mjs').PruneResult} */
+  /** @type {import('./prune-items.mjs').PruneResult} */
   const result = { installing, sessionsPruned: 0, dependencyCachesPruned: 0, artifactsPruned: 0, bytesFreed: 0, skippedLive: 0, skippedUncertain: 0, groups: {}, kept: [], failed: [],
     blockedBy: sessions.filter(holdsCleaning).map(session => ({ id: session.id, repositoryId: session.repositoryId, state: session.state, platform: session.platform, uncertain: isUncertain(session) })) };
   const cleaning = { root, dryRun, busy: result.blockedBy.length > 0 || installing, sessions, result };

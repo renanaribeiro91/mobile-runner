@@ -1,7 +1,7 @@
 // @ts-check
 import { plainText } from '../../../../../shared/text/plain/plain-text.mjs';
 import { assignRefs, resolveRef } from '../../../domain/screen/tree/nodes/refs.mjs';
-import { closerOf } from '../../../domain/known-screens/known-screens.mjs';
+import { closerOf } from '../../../domain/known-screens/known-notices.mjs';
 import { FIRST_LOOK_MS } from '../../session/control/device-control.constants.mjs';
 
 /**

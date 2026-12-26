@@ -1,7 +1,10 @@
 // @ts-check
 import path from 'node:path';
 import { EFFECT_FILE, MAX_CALLS, MAX_DEPTH, MAX_FILES, ROUTE_LINE } from '../domain/search/code-path.constants.mjs';
-import { addressOf, baseClass, handlersNear, httpCalls, listenersOf, methodAt, methodRoute, namesToFind, piecesFor, routeTarget, usedNames, writtenText } from '../domain/search/code-path.mjs';
+import { addressOf, namesToFind, usedNames, writtenText } from '../domain/search/code-names.mjs';
+import { baseClass, methodAt, piecesFor } from '../domain/search/code-methods.mjs';
+import { handlersNear, listenersOf, methodRoute, routeTarget } from '../domain/search/code-path.mjs';
+import { httpCalls } from '../domain/search/http-calls.mjs';
 import { readTerm } from '../domain/search/code-search.mjs';
 import { grepCode, hasCode, readCode } from '../infrastructure/git/search/code-grep.mjs';
 import { SCRIPT, TEMPLATE } from './follow-code.constants.mjs';

@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { runnerConfig, dataDirOf, runnerOpen, isMain, pluginRoot } from './shared/lib.mjs';
+import { runnerConfig, dataDirOf, isMain, pluginRoot } from './shared/lib.mjs';
+import { runnerOpen } from './shared/runner-socket.mjs';
 
 const exec = promisify(execFile);
 const read = async (file, fallback = null) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return fallback; } };

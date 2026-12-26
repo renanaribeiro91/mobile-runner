@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { ownedPath } from '../../../../../shared/files/paths/owned-paths.mjs';
-import { readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
+import { readRevisionFile } from '../../../../projects/application/contract/reading/revision-files.mjs';
 import { resolveCliSecrets } from '../../../../settings/infrastructure/secrets.mjs';
 import { getSettings } from '../../../../settings/infrastructure/settings.mjs';
 import { withDependencyKeyCache } from '../../../../source/infrastructure/dependencies/key/dependency-key-cache.mjs';

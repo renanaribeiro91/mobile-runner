@@ -1,6 +1,6 @@
 import { createDeviceControl } from '../../../../../contexts/devices/application/session/control/device-control.mjs';
 import { createControlRegistry } from '../../../../../contexts/devices/application/session/control/device-controls.mjs';
-import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 
 /** What the agent sees and does on a live session's device; one queue and one set of element refs per session. */
 export function createControlOpenings(core) {

@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { findCode } from '../../../../src/contexts/source/application/find-code.mjs';
 import { followCode } from '../../../../src/contexts/source/application/follow-code.mjs';
-import { addressOf, httpCalls } from '../../../../src/contexts/source/domain/search/code-path.mjs';
+import { addressOf } from '../../../../src/contexts/source/domain/search/code-names.mjs';
+import { httpCalls } from '../../../../src/contexts/source/domain/search/http-calls.mjs';
 import { neighbourProjects } from '../../../../src/contexts/source/infrastructure/git/search/code-grep.mjs';
 
 async function projects(t, all) {

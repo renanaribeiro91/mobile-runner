@@ -1,11 +1,13 @@
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { toolFailure } from '../../../../shared/process/failures/tool-failure.mjs';
 import { androidTool } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { adbInstall, androidProfile, installInProfile, removeDebugInstall } from '../android/app/android-app.mjs';
+import { adbInstall, installInProfile, removeDebugInstall } from '../android/app/android-install.mjs';
+import { androidProfile } from '../android/app/android-app.mjs';
 import { checkedApp, run } from '../connection/command/device-command.mjs';
 import { androidInstallFailure, androidProfileInstallRefused } from '../connection/failures/device-failures.mjs';
 import { retryWhileLocked } from '../connection/lock/device-lock.mjs';
-import { coreDeviceId, devicectl, isPhysicalIos, xcrun } from '../ios/device/devicectl/devicectl.mjs';
+import { coreDeviceId, isPhysicalIos } from '../ios/device/devicectl/physical-iphone.mjs';
+import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
 import { installOnIphone, removeIphoneApp } from '../ios/device/app/iphone-app.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
 

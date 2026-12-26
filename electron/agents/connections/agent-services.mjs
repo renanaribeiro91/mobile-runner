@@ -5,7 +5,7 @@ import { claudeProfiles } from '../../../src/contexts/agents/infrastructure/clau
 import { readDeviceEvidence } from '../../../src/contexts/devices/infrastructure/screen/evidence/device-evidence.mjs';
 import { onDevice } from '../../../src/contexts/devices/infrastructure/android/adb/adb-address.mjs';
 import { createDeviceWatch } from '../../../src/contexts/devices/infrastructure/inventory/watch/device-watch.mjs';
-import { signingTeams } from '../../../src/contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { signingTeams } from '../../../src/contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { androidTool } from '../../../src/contexts/toolchain/infrastructure/android/android-sdk.mjs';
 import { run } from '../access/checks/run-text.mjs';
 import { androidIdentity, createAgentAccess, createIphoneReader } from '../access/report/agent-access.mjs';

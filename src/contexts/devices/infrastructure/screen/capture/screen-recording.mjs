@@ -6,7 +6,8 @@ import { resolveBinary } from '../../../../../shared/process/execution/binary/re
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { isPhysicalIos, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../ios/device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../../android/adb/adb-address.mjs';
 import { RECORD_PART_SECONDS, PULL_MS, PULL_TRIES } from './screen-recording.constants.mjs';
 

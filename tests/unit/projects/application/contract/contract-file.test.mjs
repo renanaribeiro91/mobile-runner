@@ -5,7 +5,7 @@ import { lstat, mkdir, readFile, readdir, symlink, writeFile, rm } from 'node:fs
 import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
-import { readProjectContract, saveProjectContract } from '../../../../../src/contexts/projects/application/contract/contract-file.mjs';
+import { readProjectContract, saveProjectContract } from '../../../../../src/contexts/projects/application/contract/reading/contract-file.mjs';
 import { planSession } from '../../../../../src/contexts/sessions/application/start/plan-session.mjs';
 import { resolveBinary } from '../../../../../src/shared/process/execution/binary/resolve-binary.mjs';
 

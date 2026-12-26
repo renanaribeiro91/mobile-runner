@@ -7,8 +7,8 @@ import { declaredPlatforms } from '../../domain/run/project-run.mjs';
 import { gitText, gitTree } from '../../infrastructure/inspection/git/git.mjs';
 import { discoverNodeVersion } from './discover-node-version.mjs';
 import { NODE_DECLARERS } from './discover-node-version.constants.mjs';
-import { parseProjectContract } from '../contract/project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
+import { parseProjectContract } from '../contract/reading/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../contract/reading/project-contract.constants.mjs';
 import { CI_FILE_BYTES, VERSION_FILE_KINDS } from './describe-project.constants.mjs';
 
 const { posix } = path;

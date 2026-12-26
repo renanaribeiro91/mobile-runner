@@ -605,7 +605,7 @@ test('emulador: a aceleração é conferida logo depois do pacote pequeno do emu
 });
 
 test('cmdline-tools em outro disco: copia ao lado do destino e troca, sem apagar o que já existe antes de o novo estar no lugar', async t => {
-  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs');
+  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/owned-folder.mjs');
   const { cp } = await import('node:fs/promises');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/cmdline-tools/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });
@@ -627,7 +627,7 @@ test('cmdline-tools em outro disco: copia ao lado do destino e troca, sem apagar
 });
 
 test('troca interrompida antes (Runner fechado no meio) não deixa sobras: a próxima troca limpa .new-* e .old-* ao lado', async t => {
-  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs');
+  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/owned-folder.mjs');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/cmdline-tools/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });
   await writeFile(path.join(source, 'bin/sdkmanager'), 'novo');
@@ -670,7 +670,7 @@ test('emulador: o pacote do emulador e a imagem do sistema são duas etapas com 
 });
 
 test('cópia entre discos mantém os links relativos como estão (um JDK ou SDK tem links entre os próprios arquivos)', { skip: process.platform === 'win32' }, async t => {
-  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs');
+  const { swapInFolder } = await import('../../../../../../../src/contexts/toolchain/infrastructure/install/common/archive/owned-folder.mjs');
   const { readlink, rename, symlink } = await import('node:fs/promises');
   const root = await fixture(t), source = path.join(root, 'extraido'), destination = path.join(root, 'sdk/latest');
   await mkdir(path.join(source, 'bin'), { recursive: true });

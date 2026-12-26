@@ -5,7 +5,7 @@ import path from 'node:path';
 import { errorMessages } from '../../../src/shared/domain/errors/error-messages.mjs';
 import { CLI_HELP } from '../../../src/entrypoints/cli/arguments/help.constants.mjs';
 import { channels } from '../../../electron/ipc/channels/ipc-channels.mjs';
-import { parseProjectContract } from '../../../src/contexts/projects/application/contract/project-contract.mjs';
+import { parseProjectContract } from '../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
 
 import { headingSlug } from '../../../ui/src/features/help/content/model/heading-slug.ts';
 

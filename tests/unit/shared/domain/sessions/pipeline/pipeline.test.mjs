@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contractVariableNames, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../../src/shared/domain/sessions/pipeline/pipeline.mjs';
+import { contractVariableNames, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../../src/shared/domain/sessions/pipeline/command-arguments.mjs';
 
 test('escolha de flavor: nome do ambiente, mapa do cadastro ou escolha; só pede quando não dá para decidir', async () => {
   const { nativeChoice } = await import('../../../../../../src/shared/domain/sessions/pipeline/pipeline.mjs');
@@ -22,7 +22,7 @@ test('escolha de scheme: o escolhido, o único, ou App; só pede com vários e n
 });
 
 test('comando para mostrar: argumentos com espaço ficam entre aspas', async () => {
-  const { commandText } = await import('../../../../../../src/shared/domain/sessions/pipeline/pipeline.mjs');
+  const { commandText } = await import('../../../../../../src/shared/domain/sessions/pipeline/command-arguments.mjs');
   assert.equal(commandText(['npm', 'run', 'start:prod']), 'npm run start:prod');
   assert.equal(commandText(['node', 'scripts/x.mjs', 'App DSV']), 'node scripts/x.mjs "App DSV"');
 });
@@ -49,9 +49,9 @@ test('${NOME} vira o valor em qualquer argumento; nome desconhecido fica como es
 });
 
 test('argumentos com espaço seguem como um argumento só, do contrato ao processo e ao texto do log', async () => {
-  const { parseProjectContract } = await import('../../../../../../src/contexts/projects/application/contract/project-contract.mjs');
+  const { parseProjectContract } = await import('../../../../../../src/contexts/projects/application/contract/reading/project-contract.mjs');
   const { resolveProjectRun } = await import('../../../../../../src/contexts/projects/domain/run/project-run.mjs');
-  const { expandForSpawn, commandText } = await import('../../../../../../src/shared/domain/sessions/pipeline/pipeline.mjs');
+  const { expandForSpawn, commandText } = await import('../../../../../../src/shared/domain/sessions/pipeline/command-arguments.mjs');
   const contract = parseProjectContract(JSON.stringify({ schemaVersion: 3, environments: { dsv: { web: { scripts: ['start'], args: ['--title', 'Meu App Local', '--port', '${PORT}'] } } } }));
   const { profile } = resolveProjectRun(contract, { environment: 'dsv', platform: 'web' });
   assert.deepEqual(profile.command, ['npm', 'run', 'start', '--', '--title', 'Meu App Local', '--port', '${PORT}']);

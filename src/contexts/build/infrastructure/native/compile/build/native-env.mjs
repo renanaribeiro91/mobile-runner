@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { javaProxyOptions } from '../../../../../../shared/network/system-proxy.mjs';
 import { androidSdkPath } from '../../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { GUI_PATH_DIRS } from '../../../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../../../../../toolchain/infrastructure/environment/tools/tool-search.mjs';
 
 /** The name an environment gives its search path: Windows spells it `Path`, and writing `PATH` beside it would hide the system's. */
 export const pathKeyOf = env => Object.keys(env).find(key => key.toLowerCase() === 'path') ?? 'PATH';

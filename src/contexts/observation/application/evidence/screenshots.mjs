@@ -2,7 +2,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { stampOf } from './evidence-session.mjs';
 
 /** The screen of a live session: looked at, or saved in the session's evidence. */

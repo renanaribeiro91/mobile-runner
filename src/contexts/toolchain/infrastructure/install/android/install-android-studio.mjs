@@ -8,7 +8,9 @@ import { hostAvdArchitecture } from '../../android/android-sdk.mjs';
 import { androidStudioPlaces, findAndroidStudio } from '../../android/android-studio.mjs';
 import { forgetJdkChoices } from '../../java/jdk.mjs';
 import { toolchainRoot } from '../../environment/tools/toolchains.mjs';
-import { done, fetchText, installArchive, requestContext, swapInFolder, withDownload } from '../common/archive/install-archive.mjs';
+import { done, installArchive } from '../common/archive/install-archive.mjs';
+import { fetchText, requestContext, withDownload } from '../common/archive/download.mjs';
+import { swapInFolder } from '../common/archive/owned-folder.mjs';
 import { installSystemPackage } from '../common/package/install-system-package.mjs';
 import { PAGE, MAX_DOWNLOAD_BYTES, MAX_EXTRACTED_BYTES, DOWNLOAD_ATTEMPTS, COPY_TIMEOUT_MS } from './install-android-studio.constants.mjs';
 

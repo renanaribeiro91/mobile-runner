@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { findRepository, listRepositories, removeRepository } from '../../../../contexts/projects/application/registration/catalog.mjs';
-import { draftProjectContract } from '../../../../contexts/projects/application/contract/draft-project-contract.mjs';
+import { draftProjectContract } from '../../../../contexts/projects/application/contract/draft/draft-project-contract.mjs';
 import { inspectRepositoryPath } from '../../../../contexts/projects/application/registration/inspect-projects.mjs';
 import { addRepository } from '../../../../contexts/projects/application/registration/register-project.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
@@ -11,7 +11,7 @@ export const projectsCommands = core => ({
   'projects.inspect': payload => inspectRepositoryPath(payload.path, payload.ref ?? 'HEAD'),
   'projects.draft': payload => draftProjectContract(payload.path, { app: payload.app }),
   'session.options': async payload => { await core.projects.watchProject(payload.repositoryId); return (await import('../../../../contexts/sessions/application/start/session-options.mjs')).sessionOptions(dataDir, payload); },
-  'session.linkable': async payload => (await import('../../../../contexts/sessions/application/links/project-links.mjs')).linkableProjects(dataDir, payload),
+  'session.linkable': async payload => (await import('../../../../contexts/sessions/application/links/linkable-projects.mjs')).linkableProjects(dataDir, payload),
   'catalog.add': async payload => {
     const added = await addRepository(payload.path, dataDir, payload.app);
     core.window.emit('catalog.changed', { repositoryId: added.id });
@@ -25,10 +25,10 @@ export const projectsCommands = core => ({
     if (result.removed) core.window.emit('catalog.changed', { repositoryId: payload.id });
     return result;
   },
-  'contract.read': async payload => { await core.projects.watchProject(payload.repositoryId); return (await import('../../../../contexts/projects/application/contract/contract-file.mjs')).readProjectContract(payload); },
+  'contract.read': async payload => { await core.projects.watchProject(payload.repositoryId); return (await import('../../../../contexts/projects/application/contract/reading/contract-file.mjs')).readProjectContract(payload); },
   'contract.save': async (payload, { by }) => {
     if (by === 'agent') core.window.actionApprovals.require(`save_contract:${payload.repositoryId}:${createHash('sha256').update(JSON.stringify(payload.contract)).digest('hex')}`, payload.confirm, { op: 'save_contract', project: await core.projects.projectName(payload.repositoryId) });
-    return (await import('../../../../contexts/projects/application/contract/contract-file.mjs')).saveProjectContract(payload);
+    return (await import('../../../../contexts/projects/application/contract/reading/contract-file.mjs')).saveProjectContract(payload);
   },
   'screens.known': payload => core.known.read(payload.repositoryId),
   'screens.change': payload => core.known.change(payload),

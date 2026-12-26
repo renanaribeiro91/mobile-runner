@@ -5,7 +5,8 @@ import { coerce, isObject, targetField } from './coerce.mjs';
 import { deviceNamedIn, isPhysical, resolveDevice } from '../devices/devices.mjs';
 import { optionsFor } from './field-options.mjs';
 import { question } from '../question/form-question.mjs';
-import { defaultEnvironment, onlyPlatform, projectInPhrase, resolveProject } from '../projects/projects.mjs';
+import { defaultEnvironment, onlyPlatform } from '../projects/project-platforms.mjs';
+import { projectInPhrase, resolveProject } from '../projects/projects.mjs';
 import { resolveSession } from '../run/sessions.mjs';
 import { NATIVE_SAY, SUBJECT_DEVICE } from './spoken-words.constants.mjs';
 

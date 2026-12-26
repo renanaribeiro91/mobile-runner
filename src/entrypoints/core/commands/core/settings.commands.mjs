@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { exportEnvText, importEnvFile, resolveConfiguration } from '../../../../contexts/projects/application/configuration/document/configuration.mjs';
-import { withProjectFields } from '../../../../contexts/projects/application/contract/project-contract.mjs';
+import { withProjectFields } from '../../../../contexts/projects/application/contract/reading/contract-fields.mjs';
 import { loadConfigurationContract, loadRepositoryManifest } from '../../../../contexts/projects/infrastructure/contracts/config-contracts.mjs';
 import { getSettings, setSettings } from '../../../../contexts/settings/infrastructure/settings.mjs';
 import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
@@ -10,7 +10,7 @@ import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 
 /** The variables of the version on screen, exactly as a session of that version would see them. */
 async function shownContract({ repositoryId, stage: _stage, path: _path, ...selection }) {
-  const { readProjectContract } = await import('../../../../contexts/projects/application/contract/contract-file.mjs');
+  const { readProjectContract } = await import('../../../../contexts/projects/application/contract/reading/contract-file.mjs');
   const { contract, version } = await readProjectContract({ repositoryId, ...selection });
   requireCondition(contract, 'CONFIG_INVALID');
   return { contract: withProjectFields(await loadConfigurationContract(repositoryId), contract, { owns: true }), version };

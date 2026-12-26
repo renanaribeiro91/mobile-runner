@@ -12,7 +12,8 @@ import { createBuildCache } from '../../../build/infrastructure/artifacts/build-
 import { collectArtifact } from '../../../build/infrastructure/artifacts/collect.mjs';
 import { runNativeBuild } from '../../../build/infrastructure/native/compile/build/native-build.mjs';
 import { readInstallable } from '../../../build/infrastructure/native/capacitor/package-info.mjs';
-import { chooseDeviceHost, ipv6NameResolves } from '../../../device-route/infrastructure/host/device-host.mjs';
+import { chooseDeviceHost } from '../../../device-route/infrastructure/host/device-host.mjs';
+import { ipv6NameResolves } from '../../../device-route/infrastructure/host/ipv6-name.mjs';
 import { startDnsFallback } from '../../../device-route/infrastructure/dns/dns-fallback.mjs';
 import { startHostRoute } from '../../../device-route/infrastructure/host/host-route.mjs';
 import { startShareProxy } from '../../../device-route/infrastructure/sharing/proxy/share-proxy.mjs';

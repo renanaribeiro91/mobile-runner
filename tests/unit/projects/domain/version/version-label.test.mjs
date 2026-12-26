@@ -5,7 +5,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { appVersionOf, codeLabel, installCodeParts, kindLabel, kindLabels, sessionCode, sessionCodeParts } from '../../../../../src/contexts/projects/domain/version/version-label.mjs';
 import { shownVersionOf } from '../../../../../src/contexts/sessions/application/plan/code/revision-facts.mjs';
-import { readPackageText } from '../../../../../src/contexts/projects/application/contract/revision-files.mjs';
+import { readPackageText } from '../../../../../src/contexts/projects/application/contract/reading/revision-files.mjs';
 import { labelOf, versionNameOf } from '../../../../../src/contexts/build/infrastructure/native/capacitor/package-info.mjs';
 import { fixture } from '../../../../support/core/helpers.mjs';
 

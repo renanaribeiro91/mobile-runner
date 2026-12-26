@@ -6,7 +6,7 @@ import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../../shared/process/execution/binary/windows-env.mjs';
 import { EXACT_VERSION } from '../../../domain/node-version.constants.mjs';
-import { GUI_PATH_DIRS } from '../../environment/tools/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../../environment/tools/tool-search.mjs';
 import { nodeFiles } from './node-files.mjs';
 import { PROBE_LIMIT_MS, SYSTEM_PROBE_LIMIT_MS } from './installed-nodes.constants.mjs';
 

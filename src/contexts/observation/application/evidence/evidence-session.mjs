@@ -3,7 +3,7 @@
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { privateDirectory } from '../../../../shared/files/paths/owned-paths.mjs';
 import { isRunning } from '../../../../shared/domain/sessions/states/session-states.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 
 export const stampOf = (/** @type {Date} */ date) => date.toISOString().replace(/[:.]/g, '-');
 

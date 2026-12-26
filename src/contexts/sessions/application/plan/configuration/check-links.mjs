@@ -1,7 +1,8 @@
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
 import { forSourceMode } from '../../../../projects/application/registration/catalog.mjs';
 import { readHead } from '../../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
-import { resolveLinks, versionOf, versionText } from '../../links/project-links.mjs';
+import { resolveLinks } from '../../links/project-links.mjs';
+import { versionOf, versionText } from '../../links/link-version.mjs';
 import { issue, pending } from '../report/plan-report.mjs';
 
 /** What the person reads when the linked projects could not be worked out. */

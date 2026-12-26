@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { commandText, expandArguments } from '../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { commandText, expandArguments } from '../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { freeBytesOf } from '../../../../shared/files/disk/disk-free.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { detectSystemProxy } from '../../../../shared/network/system-proxy.mjs';
@@ -11,7 +11,7 @@ import { resolveRunProfile } from '../../../projects/application/execution/run-p
 import { resolveProjectRun } from '../../../projects/domain/run/project-run.mjs';
 import { dependencyKey } from '../../../source/infrastructure/dependencies/key/dependency-key.mjs';
 import { stageGitSource } from '../../../source/infrastructure/git/sources/git-stage.mjs';
-import { pingRegistry } from '../../../source/infrastructure/dependencies/registry/registry.mjs';
+import { pingRegistry } from '../../../source/infrastructure/dependencies/registry/registry-ping.mjs';
 import { whatOf } from '../../../toolchain/domain/check-copy.mjs';
 import { servingJdk } from '../../../toolchain/infrastructure/java/jdk.mjs';
 import { resolveNode } from '../../../toolchain/infrastructure/node/resolve/resolve-node.mjs';

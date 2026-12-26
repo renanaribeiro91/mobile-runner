@@ -1,5 +1,5 @@
 import { requireCondition } from '../../../../../../shared/domain/errors/errors.mjs';
-import { withContractPlatforms, withProjectFields } from '../../../../../projects/application/contract/project-contract.mjs';
+import { withContractPlatforms, withProjectFields } from '../../../../../projects/application/contract/reading/contract-fields.mjs';
 import { computeSessionPlanDigest } from '../../../../domain/plan/plan-digest.mjs';
 import { runnerVariables } from '../../../../domain/run/runner-variables.mjs';
 import { resolveLinks } from '../../../links/project-links.mjs';

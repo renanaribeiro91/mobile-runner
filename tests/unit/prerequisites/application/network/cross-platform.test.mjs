@@ -7,7 +7,7 @@ import { resolveBinary, spawnTarget } from '../../../../../src/shared/process/ex
 import { portOwner, portOwnership } from '../../../../../src/shared/process/ports/port-listeners.mjs';
 import { WINDOWS_PROCESS_TABLE } from '../../../../../src/shared/process/ports/port-listeners.constants.mjs';
 import { getPlanDigestKey } from '../../../../../src/contexts/sessions/infrastructure/plan-digest-key.mjs';
-import { sdkToolEnv } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { sdkToolEnv } from '../../../../../src/contexts/toolchain/infrastructure/install/android/sdk-tool.mjs';
 import { windowsChildEnv } from '../../../../../src/shared/process/execution/binary/windows-env.mjs';
 import { linuxFirewall, linuxFirewallItem, windowsFirewall, windowsFirewallItem } from '../../../../../src/contexts/prerequisites/application/network/check-firewall.mjs';
 import { probeEnv } from '../../../../../src/contexts/prerequisites/application/tools/check-program.mjs';

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { fixture } from '../../../../support/core/helpers.mjs';
 import { javaTrustOptions } from '../../../../../src/contexts/toolchain/infrastructure/java/java-truststore.mjs';
-import { sdkToolEnv } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { sdkToolEnv } from '../../../../../src/contexts/toolchain/infrastructure/install/android/sdk-tool.mjs';
 
 async function company(t) {
   const dir = await fixture(t);

@@ -1,11 +1,11 @@
 // @ts-check
 import path from 'node:path';
-import { readRevisionFile } from '../../projects/application/contract/revision-files.mjs';
+import { readRevisionFile } from '../../projects/application/contract/reading/revision-files.mjs';
 import { readProjectFile } from '../../projects/infrastructure/contracts/project-file.mjs';
 import { declaredTeams } from '../../projects/infrastructure/inspection/native/native.mjs';
 import { withLoginEnv } from '../../toolchain/infrastructure/environment/login/login-env.mjs';
 import { capacitorNeeds } from '../domain/capacitor-needs.mjs';
-import { readJavaRequirement } from '../infrastructure/native/projects/gradle-project.mjs';
+import { readJavaRequirement } from '../infrastructure/native/projects/java-requirement.mjs';
 
 /** @typedef {{ java?: { major: number, max: number }, xcode?: { xcode: number } | null, teams?: string[] }} NativeNeeds */
 /** @typedef {(name: string) => Promise<string | null>} Read */

@@ -1,5 +1,5 @@
 import { exec } from '../../../../../../shared/process/execution/child/child.mjs';
-import { isPhysicalIos, physicalUdid } from '../../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos, physicalUdid } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { androidTool } from '../../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { startAndroidObserver } from '../../native/android/android-webview.mjs';
 import { startIosObserver } from '../../native/ios/ios-inspector.mjs';

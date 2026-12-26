@@ -13,11 +13,11 @@ import { declaredTeams } from '../../../../../src/contexts/projects/infrastructu
 import { installSystemPackage } from '../../../../../src/contexts/toolchain/infrastructure/install/common/package/install-system-package.mjs';
 import { installAndroidStudio, studioDownload } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
 import { androidStudioPlaces, findAndroidStudio, studioJava } from '../../../../../src/contexts/toolchain/infrastructure/android/android-studio.mjs';
-import { jdkPlaces } from '../../../../../src/contexts/toolchain/infrastructure/java/jdk.mjs';
+import { jdkPlaces } from '../../../../../src/contexts/toolchain/infrastructure/java/jdk-discovery.mjs';
 import { openXcode } from '../../../../../src/contexts/toolchain/infrastructure/install/apple/xcode/install-xcode.mjs';
 import { createToolInstalls } from '../../../../../src/entrypoints/core/machine/tool-installs.mjs';
 import { installMissingJdk } from '../../../../../src/contexts/toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
-import { refreshToolSearchDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { refreshToolSearchDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
 import { INSTALLABLE_TOOLS, installableIds } from '../../../../../src/shared/domain/devices/installable-tools.mjs';
 
 test('a lista de ferramentas é uma só: cada uma tem instalador, passa na validação e o catálogo só cita as que existem', () => {

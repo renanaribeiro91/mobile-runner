@@ -1,4 +1,4 @@
-import { hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { portReleased } from '../../../../../shared/process/ports/port-wait.mjs';
 import { argumentVariables } from '../../../../build/domain/server-variables.mjs';
 import { diskVerdict, gibText } from '../../../../toolchain/domain/check-copy.mjs';

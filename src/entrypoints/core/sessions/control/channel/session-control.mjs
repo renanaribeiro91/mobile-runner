@@ -1,7 +1,7 @@
 import { createAgentControl } from '../../../../../contexts/devices/application/session/control/agent-control.mjs';
 import { controlAllowed } from '../../../../../contexts/devices/domain/control/permission/control-switch.mjs';
 import { onDevice } from '../../../../../contexts/devices/domain/screen/picture/picture-point.mjs';
-import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { iosKeyRefusal } from '../../../../../contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
 import { releaseIdleAgents } from '../../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-parking.mjs';
 import { getSettings, onSettingsChanged } from '../../../../../contexts/settings/infrastructure/settings.mjs';

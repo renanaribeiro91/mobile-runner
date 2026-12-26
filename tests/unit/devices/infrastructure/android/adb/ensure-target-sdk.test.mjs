@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { chmod, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { fixture } from '../../../../../support/core/helpers.mjs';
 import { androidAdbTargets } from '../../../../../../src/contexts/devices/infrastructure/android/adb/adb-devices.mjs';
-import { bootPatience } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/emulator.mjs';
+import { bootPatience } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/emulator-boot.mjs';
 import { connectedPhones, listTargets } from '../../../../../../src/contexts/devices/infrastructure/inventory/list/device-targets.mjs';
 import { ensureTarget } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/device-power.mjs';
 import { parseAdbDevices } from '../../../../../../src/contexts/devices/infrastructure/android/adb/android.mjs';

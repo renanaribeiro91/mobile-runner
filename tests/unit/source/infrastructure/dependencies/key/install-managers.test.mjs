@@ -13,7 +13,8 @@ import { installFor } from '../../../../../../src/contexts/sessions/application/
 import { stageGitSource } from '../../../../../../src/contexts/source/infrastructure/git/sources/git-stage.mjs';
 import { inspectProjects } from '../../../../../../src/contexts/projects/application/registration/inspect-projects.mjs';
 import { installSpec, packageLayoutProblem } from '../../../../../../src/contexts/projects/domain/layout/package-layout.mjs';
-import { parseProjectContract, projectInstallCommand } from '../../../../../../src/contexts/projects/application/contract/project-contract.mjs';
+import { parseProjectContract } from '../../../../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
+import { projectInstallCommand } from '../../../../../../src/contexts/projects/application/contract/reading/contract-fields.mjs';
 import { dependencyKey } from '../../../../../../src/contexts/source/infrastructure/dependencies/key/dependency-key.mjs';
 import { ensureDependencies } from '../../../../../../src/contexts/source/infrastructure/dependencies/cache/deps-cache.mjs';
 import { npmFailureCode, runInstaller } from '../../../../../../src/contexts/source/infrastructure/dependencies/install/dependency-installer.mjs';

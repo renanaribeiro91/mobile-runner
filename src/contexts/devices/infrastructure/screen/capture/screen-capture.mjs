@@ -6,7 +6,8 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { exec, spawn } from '../../../../../shared/process/execution/child/child.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { isPhysicalIos, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../ios/device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../../android/adb/adb-address.mjs';
 
 /** Current device screen as PNG bytes (the Simulator can also give JPEG, cheaper to encode); physical iPhones have no capture command. */

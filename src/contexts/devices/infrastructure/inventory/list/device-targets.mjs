@@ -2,13 +2,15 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
-import { isCreatedAvd, isCreatedSimulator } from '../../../domain/identity/virtual/virtual-devices.mjs';
+import { isCreatedAvd } from '../../../domain/identity/virtual/android-models.mjs';
+import { isCreatedSimulator } from '../../../domain/identity/virtual/simulator-models.mjs';
 import { adbPhones, reconnectWireless } from '../../android/adb/adb-address.mjs';
 import { findWireless } from '../../android/wireless/adb-wireless.mjs';
 import { androidAdbTargets, cachedProfiles, profileCache } from '../../android/adb/adb-devices.mjs';
 import { avdImageSdk, compatibleAvd } from '../../android/emulator/avd.mjs';
 import { run } from '../../connection/command/device-command.mjs';
-import { physicalIosTargets, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
+import { physicalIosTargets } from '../../ios/device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 
 /** The target a person or an agent means: the exact id, or else the device by its name ("mobile-runner-36", "iPhone 16"), ignoring case. A name several devices share picks the running one, and stays undefined when that does not settle it. */
 export function findTarget(targets, requested) {

@@ -3,7 +3,8 @@ import { exec as execute } from '../../../../shared/process/execution/child/chil
 import { access } from 'node:fs/promises';
 import { installedJdk } from './jdk.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
-import { javaBinary, toolSearchDirs } from '../environment/tools/toolchains.mjs';
+import { javaBinary } from '../environment/tools/toolchains.mjs';
+import { toolSearchDirs } from '../environment/tools/tool-search.mjs';
 import { JDK_MAJORS } from '../environment/tools/toolchains.constants.mjs';
 import { JAVA_TIMEOUT_MS } from './java-runtime.constants.mjs';
 

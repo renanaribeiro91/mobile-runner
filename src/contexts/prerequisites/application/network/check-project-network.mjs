@@ -6,9 +6,10 @@ import { detectVpnClient } from '../../../../shared/network/corporate-network.mj
 import { proxyCredentialsIgnored } from '../../../../shared/network/system-proxy.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { listRepositories } from '../../../projects/application/registration/catalog.mjs';
-import { readRevisionFile } from '../../../projects/application/contract/revision-files.mjs';
+import { readRevisionFile } from '../../../projects/application/contract/reading/revision-files.mjs';
 import { getSettings } from '../../../settings/infrastructure/settings.mjs';
-import { pingRegistry, projectRegistryConfig, readUserNpmrc, resolveRegistryUrl } from '../../../source/infrastructure/dependencies/registry/registry.mjs';
+import { pingRegistry } from '../../../source/infrastructure/dependencies/registry/registry-ping.mjs';
+import { projectRegistryConfig, readUserNpmrc, resolveRegistryUrl } from '../../../source/infrastructure/dependencies/registry/registry.mjs';
 import { isPublicRegistryHost, registryFailure, registryWhat } from '../../../toolchain/domain/check-copy.mjs';
 import { caFile, missingAuthority } from '../../../toolchain/infrastructure/environment/certificates/corporate-ca.mjs';
 

@@ -11,8 +11,8 @@ import { inspectCodemagic } from '../../infrastructure/inspection/ci/codemagic.m
 import { gitTree } from '../../infrastructure/inspection/git/git.mjs';
 import { createRevision, parseJson, readNative, readNodeVersion, readPackage } from '../../infrastructure/inspection/packages/package-facts.mjs';
 import { inspectPackageLayout } from '../../infrastructure/inspection/packages/package-layout.mjs';
-import { parseProjectContract } from '../contract/project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from '../contract/project-contract.constants.mjs';
+import { parseProjectContract } from '../contract/reading/project-contract.mjs';
+import { PROJECT_CONTRACT_FILE } from '../contract/reading/project-contract.constants.mjs';
 import { MAX_PACKAGES, MAX_CONFIGURATIONS, CONTRACT_BYTES, ATTRIBUTES_BYTES } from './inspect-projects.constants.mjs';
 import { ANGULAR_NAME, CONFIGURATION_NAME } from '../../domain/layout/angular-names.constants.mjs';
 import { COMMIT_SHA } from '../../../../shared/domain/values/state/digests.constants.mjs';

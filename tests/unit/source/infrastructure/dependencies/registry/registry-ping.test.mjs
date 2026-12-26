@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { access, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../../support/core/helpers.mjs';
-import { pingRegistry, tokenKeyFor } from '../../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.mjs';
+import { pingRegistry } from '../../../../../../src/contexts/source/infrastructure/dependencies/registry/registry-ping.mjs';
+import { tokenKeyFor } from '../../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.mjs';
 
 const registryUrl = 'https://registry.example.test/npm/';
 const secret = 'FAKE-REGISTRY-TOKEN-SENTINEL';

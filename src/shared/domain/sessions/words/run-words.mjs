@@ -1,5 +1,6 @@
 // @ts-check
-import { distance, fold, words } from '../../values/choice/resolution.mjs';
+import { distance } from '../../values/choice/word-distance.mjs';
+import { fold, words } from '../../values/choice/resolution.mjs';
 import { PLATFORMS, ENVIRONMENT_WORDS, FILLER, NOT_A_REF, CURRENT_WORDS, NOT_BRANCH, LINK_CUE } from './run-words.constants.mjs';
 
 /**

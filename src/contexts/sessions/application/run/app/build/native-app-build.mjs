@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { nativeBuildKey } from '../../../../../build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../../../../../build/infrastructure/artifacts/native-inputs.mjs';
-import { androidToolchain } from '../../../../../build/infrastructure/native/projects/gradle-project.mjs';
+import { androidToolchain } from '../../../../../build/infrastructure/native/projects/java-requirement.mjs';
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
-import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { buildSigningTeam } from '../../../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
 import { getSettings } from '../../../../../settings/infrastructure/settings.mjs';
 import { pointAppAtDevServer } from '../../../../../source/infrastructure/live-sync/live-reload.mjs';

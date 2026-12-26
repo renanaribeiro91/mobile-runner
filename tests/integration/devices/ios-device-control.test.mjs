@@ -5,11 +5,13 @@ import { fixture } from '../../support/core/helpers.mjs';
 import { createWdaManager } from '../../../src/contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
 import { createIosNative } from '../../../src/contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
 import { createDevicectlOps } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/ops-devicectl.mjs';
-import { chooseTeam, signingTeams } from '../../../src/contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { chooseTeam } from '../../../src/contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { signingTeams } from '../../../src/contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { createPortForward } from '../../../src/contexts/devices/infrastructure/connection/command/port-forward.mjs';
 import { openDevicePort } from '../../../src/contexts/devices/infrastructure/ios/device/socket/ios-device-socket.mjs';
 import { createDeviceControl } from '../../../src/contexts/devices/application/session/control/device-control.mjs';
-import { coreDeviceId, devicectl, physicalHardware } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { coreDeviceId, physicalHardware } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
+import { devicectl } from '../../../src/contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
 import { stillRunning, terminateApp } from '../../../src/contexts/devices/infrastructure/app/app-launch.mjs';
 
 const SAFARI = 'com.apple.mobilesafari';

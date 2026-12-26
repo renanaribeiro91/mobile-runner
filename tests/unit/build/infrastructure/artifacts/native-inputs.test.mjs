@@ -75,7 +75,7 @@ test('Android: pasta android e wrapper do Gradle contam; build/ e a web copiada 
 
 test('o Android compilado por outro JDK ou outras build-tools não é reaproveitado', async t => {
   const { javaBinary } = await import('../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs');
-  const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs');
+  const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/java-requirement.mjs');
   const root = await fixture(t);
   const work = path.join(root, 'app'), jdk = path.join(root, 'jdk'), sdk = path.join(root, 'sdk');
   await mkdir(path.join(work, 'android/app'), { recursive: true });

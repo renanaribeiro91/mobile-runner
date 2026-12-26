@@ -1,7 +1,7 @@
 import { chooseTarget, listTargets } from '../../../devices/infrastructure/inventory/list/device-targets.mjs';
 import { findRepository, forSourceMode } from '../../../projects/application/registration/catalog.mjs';
 import { readHead, readRef } from '../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
-import { sameVersion, versionOf } from '../links/project-links.mjs';
+import { sameVersion, versionOf } from '../links/link-version.mjs';
 import { listSessions } from '../store/session-store.mjs';
 import { RUNNING_STATES } from './identical-session.constants.mjs';
 

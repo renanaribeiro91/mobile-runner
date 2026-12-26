@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { interceptHosts } from '../../../../../observation/infrastructure/capture/network/host-intercept.mjs';
 
 const onSimulator = (platform, deviceId) => platform === 'ios' && Boolean(deviceId) && !isPhysicalIos(deviceId);

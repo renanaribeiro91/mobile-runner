@@ -4,7 +4,8 @@ import { label, optionList, resolveTerm, words } from '../../../../shared/domain
 import { variantsIn } from '../../../../shared/domain/sessions/words/run-words.mjs';
 import { Stop, pick } from '../../request/question/ask.mjs';
 import { chooseDevice } from '../../request/devices/devices.mjs';
-import { asChoice, defaultEnvironment, findProject, offeredPlatforms } from '../../request/projects/projects.mjs';
+import { asChoice, findProject } from '../../request/projects/projects.mjs';
+import { defaultEnvironment, offeredPlatforms } from '../../request/projects/project-platforms.mjs';
 import { RECENT_BRANCHES } from './run-choices.constants.mjs';
 
 /**

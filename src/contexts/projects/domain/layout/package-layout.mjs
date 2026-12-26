@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { commandText } from '../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { commandText } from '../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { installCommand } from '../../../toolchain/domain/install-command.mjs';
 import { PACKAGE_MANAGER_VERSIONS } from '../../../toolchain/domain/install-command.constants.mjs';
 import { LAYOUT_PROBLEMS } from './package-layout.constants.mjs';

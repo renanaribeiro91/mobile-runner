@@ -6,7 +6,8 @@ import { interpretEnvironment, optionsText } from '../../../../shared/domain/val
 import { optionList } from '../../../../shared/domain/values/choice/resolution.mjs';
 import { agentMessages } from '../../server/connection/agent-messages.constants.mjs';
 import { capabilitiesText, operationText } from '../../presentation/device-text.mjs';
-import { actText, actionFields, elementRef, flowText, waitFields, waitText } from '../../presentation/screen-text.mjs';
+import { actText, flowText, waitText } from '../../presentation/screen-text.mjs';
+import { actionFields, elementRef, waitFields } from '../../presentation/screen-fields.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, png, string, text } from '../../server/kit/tool-kit.mjs';
 

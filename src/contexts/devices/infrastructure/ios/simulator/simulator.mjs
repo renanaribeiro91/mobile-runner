@@ -4,7 +4,8 @@ import { resolveBinary } from '../../../../../shared/process/execution/binary/re
 import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { isPhysicalIos, xcrun } from '../device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../device/devicectl/devicectl.mjs';
 import { SIMULATOR_WINDOWS, QUIT_SIMULATOR } from './simulator.constants.mjs';
 
 /** Whether this Simulator is booted; `undefined` when `simctl` could not be asked. */

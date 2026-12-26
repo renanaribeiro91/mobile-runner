@@ -2,7 +2,7 @@
 import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { resolveBinary, spawnTarget } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { windowsChildEnv } from '../../../../shared/process/execution/binary/windows-env.mjs';
-import { toolSearchDirs } from '../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { toolSearchDirs } from '../../../toolchain/infrastructure/environment/tools/tool-search.mjs';
 import { fix, fixes } from '../../domain/prerequisite-fixes.mjs';
 
 /** Environment of a version probe: what the tool needs to start, nothing from the user's secrets. */

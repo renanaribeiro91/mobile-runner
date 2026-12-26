@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
-import { chooseJdk } from '../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs';
+import { chooseJdk } from '../../../../../src/contexts/build/infrastructure/native/projects/java-requirement.mjs';
 import { forgetJdkChoices } from '../../../../../src/contexts/toolchain/infrastructure/java/jdk.mjs';
 import { javaBinary } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 
@@ -40,7 +40,7 @@ test('o JDK escolhido depende do Java que o projeto pede; um JDK de reserva é p
 });
 
 test('o digest e o build usam o mesmo SDK: ANDROID_HOME velho que não existe não separa os dois', async t => {
-  const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/gradle-project.mjs');
+  const { androidToolchain } = await import('../../../../../src/contexts/build/infrastructure/native/projects/java-requirement.mjs');
   const { nativeEnv } = await import('../../../../../src/contexts/build/infrastructure/native/compile/build/native-env.mjs');
   const root = await fixture(t), real = path.join(root, 'sdk');
   await mkdir(path.join(real, 'platforms/android-36'), { recursive: true });
@@ -99,7 +99,7 @@ test('sem rede para instalar, o build segue com o Java que há; um JAVA_HOME que
 });
 
 test('os JDKs da máquina são achados onde cada sistema os guarda, sem iniciar Java; um JRE sem compilador não conta', async t => {
-  const { discoverJdks, jdkPlaces } = await import('../../../../../src/contexts/toolchain/infrastructure/java/jdk.mjs');
+  const { discoverJdks, jdkPlaces } = await import('../../../../../src/contexts/toolchain/infrastructure/java/jdk-discovery.mjs');
   const root = await fixture(t), many = path.join(root, 'jvm');
   const jdk = await jdkAt(path.join(many, 'java-17'), '17.0.9');
   await jdkAt(path.join(many, 'jre-21'), '21.0.2', { compiler: false });

@@ -1,6 +1,7 @@
 import { labels as L } from '../lib/scene/labels.mjs';
 import { runScene } from '../lib/scene/scene.mjs';
-import { addProject, saveWebStart, waitForSession, planAndStart, registerProject, startSession } from '../lib/scene/flows.mjs';
+import { addProject, saveWebStart, registerProject } from '../lib/scene/project-flows.mjs';
+import { waitForSession, planAndStart, startSession } from '../lib/scene/session-flows.mjs';
 
 /** Registra o projeto e inicia a sessão Web. Compartilhado com a cena 6. */
 export async function startWebSession(ctx) {

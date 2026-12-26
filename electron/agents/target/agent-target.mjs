@@ -4,7 +4,8 @@ import { access, constants, readFile, readdir, realpath, rm, stat, writeFile } f
 import { rename } from '../../../src/shared/files/content/raw-fs.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { GUI_PATH_DIRS, managedBinDirs } from '../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { GUI_PATH_DIRS } from '../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
+import { managedBinDirs } from '../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 import { RunnerError } from '../../../src/shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../src/shared/process/execution/binary/resolve-binary.mjs';
 import { resolveEngineEntry } from '../../../src/shared/process/engine/engine-entry.mjs';

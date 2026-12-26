@@ -9,11 +9,15 @@ import { androidTool } from '../../../../toolchain/infrastructure/android/androi
 import { avdNameOf } from '../../android/adb/adb-devices.mjs';
 import { parseAdbDevices } from '../../android/adb/android.mjs';
 import { avdRunning, clearStaleAvdLock } from '../../android/emulator/avd.mjs';
-import { adbDevices, bootPatience, oneBootPerAvd, powerOffEmulator, waitAndroidBoot, withNetwork } from '../../android/emulator/emulator.mjs';
+import { adbDevices } from '../../android/emulator/adb-server.mjs';
+import { bootPatience, oneBootPerAvd, waitAndroidBoot } from '../../android/emulator/emulator-boot.mjs';
+import { powerOffEmulator } from '../../android/emulator/emulator.mjs';
+import { withNetwork } from '../../android/emulator/emulator-network.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { chooseTarget, listTargets } from '../list/device-targets.mjs';
-import { isPhysicalIos, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../ios/device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 
 /**
  * Returns an attached device id. Requested AVDs/simulators are booted; without a choice the

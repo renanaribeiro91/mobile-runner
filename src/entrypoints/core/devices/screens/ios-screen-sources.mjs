@@ -4,9 +4,9 @@ import { watchIphone } from '../../../../contexts/devices/application/connection
 import { controlMayOpen, controlReady } from '../../../../contexts/devices/domain/identity/state/device-states.mjs';
 import { iphoneView } from '../../../../contexts/devices/domain/identity/iphone/iphone-view.mjs';
 import { pictureCause } from '../../../../contexts/devices/domain/screen/picture/picture-retries.mjs';
-import { isPhysicalIos } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { startCableScreen } from '../../../../contexts/devices/infrastructure/ios/cable/cable-screen.mjs';
-import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { startMjpegStream } from '../../../../contexts/devices/infrastructure/screen/stream/mjpeg-stream.mjs';
 import { captureScreen } from '../../../../contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
 import { startStillScreen } from '../../../../contexts/devices/infrastructure/screen/stream/still-screen.mjs';

@@ -12,7 +12,7 @@ import { tokenKeyFor } from '../../../../../src/contexts/source/infrastructure/d
 import { FALLBACK_REGISTRY_URL } from '../../../../../src/contexts/source/infrastructure/dependencies/registry/registry.constants.mjs';
 import { addRepository } from '../../../../../src/contexts/projects/application/registration/register-project.mjs';
 import { findIdenticalSession } from '../../../../../src/contexts/sessions/application/start/identical-session.mjs';
-import { linkableProjects } from '../../../../../src/contexts/sessions/application/links/project-links.mjs';
+import { linkableProjects } from '../../../../../src/contexts/sessions/application/links/linkable-projects.mjs';
 import { planSession } from '../../../../../src/contexts/sessions/application/start/plan-session.mjs';
 import { reachesMacOverLan } from '../../../../../src/contexts/sessions/application/plan/machine/check-platform.mjs';
 import { fixedPortConflict } from '../../../../../src/contexts/sessions/application/stop/port-conflict.mjs';

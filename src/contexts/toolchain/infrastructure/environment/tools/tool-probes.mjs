@@ -33,3 +33,6 @@ const javaTtl = (/** @type {any} */ found) => found && 'major' in found && found
 
 export const javaProbe = (ask = askJavas, now = Date.now) => remember('java', () => androidJava(ask), javaTtl, now);
 export const xcodeProbe = (probe = probeXcode, now = Date.now) => remember('xcode', () => probe(), result => result.ok ? FOUND_TTL_MS : 0, now);
+
+/** Reads `xcrun simctl list runtimes`: an iOS runtime counts only when it is available on this Mac. */
+export const hasIosRuntime = (/** @type {string} */ text) => text.split(/\r?\n/).some(line => /iOS\s+[\d.]+.*\(/i.test(line) && !/unavailable/i.test(line));

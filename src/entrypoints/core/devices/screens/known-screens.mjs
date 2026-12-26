@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { runFlow } from '../../../../contexts/devices/application/session/flow/device-flow.mjs';
 import { createKnownPaths } from '../../../../contexts/devices/application/known-screens/known-paths.mjs';
-import { withNotice } from '../../../../contexts/devices/domain/known-screens/known-screens.mjs';
+import { withNotice } from '../../../../contexts/devices/domain/known-screens/known-notices.mjs';
 import { createKnownScreensStore } from '../../../../contexts/devices/infrastructure/control/known-screens-store.mjs';
 import { findRepository } from '../../../../contexts/projects/application/registration/catalog.mjs';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';

@@ -1,5 +1,5 @@
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { exclusive } from './device-work.mjs';
 

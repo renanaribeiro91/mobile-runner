@@ -2,7 +2,8 @@ import { androidTool } from '../../../../toolchain/infrastructure/android/androi
 import { avdNameOf } from '../../android/adb/adb-devices.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { coreDeviceId, devicectl, isPhysicalIos, physicalUdid, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
+import { coreDeviceId, isPhysicalIos, physicalUdid } from '../../ios/device/devicectl/physical-iphone.mjs';
+import { devicectl, xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../../android/adb/adb-address.mjs';
 import { versionPattern } from './device-identity.constants.mjs';
 

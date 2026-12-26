@@ -1,6 +1,6 @@
 import { errorMessages } from '../../../../../../shared/domain/errors/error-messages.mjs';
 import { requireCondition } from '../../../../../../shared/domain/errors/errors.mjs';
-import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { assertInstallable } from '../../../../../installs/domain/install-compat.mjs';
 import { isPackagedPhone } from '../../../../../installs/infrastructure/packaged-phones.mjs';
 

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { javaItem } from '../../../../../src/contexts/prerequisites/application/tools/check-java.mjs';
 import { nodeItem } from '../../../../../src/contexts/prerequisites/application/tools/check-node.mjs';
-import { toolSearchDirs, GUI_PATH_DIRS, managedBinDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { toolSearchDirs, GUI_PATH_DIRS } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
+import { managedBinDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 
 test('Java: critério único conferido de verdade, JAVA_HOME inválido não vira "ok"', () => {
   assert.equal(javaItem({ javaHome: '/x', javaHomeMajor: undefined, installed: [21], onPath: true }).status, 'missing');

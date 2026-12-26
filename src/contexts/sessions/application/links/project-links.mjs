@@ -1,17 +1,18 @@
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
 import { findRepository, forSourceMode, listRepositories } from '../../../projects/application/registration/catalog.mjs';
-import { parseProjectContract, requirements } from '../../../projects/application/contract/project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../projects/application/contract/project-contract.constants.mjs';
-import { readContractText } from '../../../projects/application/contract/revision-files.mjs';
+import { parseProjectContract } from '../../../projects/application/contract/reading/project-contract.mjs';
+import { requirements } from '../../../projects/application/contract/reading/contract-fields.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../projects/application/contract/reading/project-contract.constants.mjs';
+import { readContractText } from '../../../projects/application/contract/reading/revision-files.mjs';
 import { configuredCells } from '../../../projects/domain/run/project-run.mjs';
 import { readProjectFile } from '../../../projects/infrastructure/contracts/project-file.mjs';
-import { listGitRefs } from '../../../source/infrastructure/git/sources/git-refs.mjs';
 import { readHead, readRef } from '../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
 import { listSessions } from '../store/session-store.mjs';
 import { withLinkUsers } from './session-links.mjs';
 import { isRunning } from '../../../../shared/domain/sessions/states/session-states.mjs';
 import { COMMIT_SHA } from '../../../../shared/domain/values/state/digests.constants.mjs';
+import { versionOf, sameVersion } from './link-version.mjs';
 
 /** The live session of a project that serves an address in the given version (any version when none is given); never a stopped one. */
 export async function runningProvider(root, repositoryId, version) {
@@ -20,16 +21,6 @@ export async function runningProvider(root, repositoryId, version) {
 
 const liveOf = (sessions, repositoryId) => sessions.filter(session => session.repositoryId === repositoryId && isRunning(session) && typeof session.remoteUrl === 'string');
 const runningIn = (sessions, repositoryId, version) => liveOf(sessions, repositoryId).find(session => !version || sameVersion(versionOf(session), version));
-const portOf = session => Number(session.port) || Number(/:(\d+)\//.exec(session.remoteUrl ?? '')?.[1]) || null;
-
-/** How a version reads on screen: a ref by its name, the working folder by its branch. */
-export const versionText = (version, branch) => version.sourceMode === 'ref' ? version.ref : branch && branch !== 'DETACHED' ? `${branch} · local` : 'local';
-
-/** The version a session runs, as a link intent states it. */
-export const versionOf = session => session.intent?.sourceMode === 'ref' && session.intent.ref ? { sourceMode: 'ref', ref: session.intent.ref } : { sourceMode: 'local' };
-
-/** The working folder counts as one version whatever branch it is on; a ref is the same version only under the same name. */
-export const sameVersion = (a, b) => a.sourceMode === b.sourceMode && (a.sourceMode === 'local' || a.ref === b.ref);
 
 /**
  * Registered projects other than the consumer whose local contract provides a name the consumer requires, each with
@@ -37,7 +28,7 @@ export const sameVersion = (a, b) => a.sourceMode === b.sourceMode && (a.sourceM
  * session already running it in the chosen version, if any, and every live session of the project. Nothing needs to be running. The contract is the one
  * of the version chosen for that project (`versions`: repositoryId to link intent), the working folder by default.
  */
-async function providersFor(root, consumerId, document, versions = new Map()) {
+export async function providersFor(root, consumerId, document, versions = new Map()) {
   const wanted = requirements(document);
   if (!wanted.length) return [];
   const providers = [];
@@ -101,28 +92,4 @@ export async function contractOfSelection(repository, selection) {
   const source = { mode, ...(mode === 'ref' ? await readRef(repository.checkoutPath, selection.ref) : await readHead(repository.checkoutPath)) };
   if (!COMMIT_SHA.test(source.sha)) return null;
   return parseProjectContract(await readContractText(source.root ?? repository.checkoutPath, source, repository.manifest.packageRoot ?? '.'));
-}
-
-/**
- * "Projetos ligados": one row per requires item of the selected version that some registered project offers, with the
- * projects whose local contract provides that name (running or not). Same rule Plan and Start enforce (resolveLinks), so the selector
- * never offers a link they would refuse.
- */
-export async function linkableProjects(root, selection) {
-  const registered = await findRepository(root, selection?.repositoryId, { optional: true });
-  if (!registered) return [];
-  const repository = forSourceMode(registered, selection.sourceMode ?? 'local');
-  const consumer = await contractOfSelection(repository, selection);
-  const providers = await providersFor(root, repository.id, consumer);
-  // The folder's branch and unsaved changes: what "como está agora" means for each project.
-  for (const provider of providers) {
-    const refs = await listGitRefs(forSourceMode(provider.repository, 'local').checkoutPath).catch(() => null);
-    provider.current = { branch: refs?.current?.name ?? null, changes: refs?.changes ?? 0 };
-  }
-  return requirements(consumer).map(item => ({ name: item.name, variable: item.variable,
-    providers: providers.filter(provider => provider.input.name === item.name).map(({ repository: provider, provides, web, live, current }) =>
-      ({ repositoryId: provider.id, name: provider.manifest.displayName, label: provides.label ?? provider.manifest.displayName, startable: Boolean(web), current,
-        running: live.map(session => ({ id: session.id, version: versionOf(session), ...(session.commit?.branch ? { branch: session.commit.branch } : {}),
-          ...(portOf(session) ? { port: portOf(session) } : {}), ...(session.createdAt ? { since: session.createdAt } : {}), users: session.users })) })) }))
-    .filter(row => row.providers.length);
 }

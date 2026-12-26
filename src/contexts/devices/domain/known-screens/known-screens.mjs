@@ -2,20 +2,18 @@
 // What the Runner remembers of an app's screens: the paths that worked and the notices that may be closed on the way. Pure: no IO, no clock.
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { plainText } from '../../../../shared/text/plain/plain-text.mjs';
-import { flatten } from '../screen/tree/nodes/nodes.mjs';
-import { MAX_NOTICES, MAX_PATHS, PATH_ACTIONS, PATH_FIELDS, PATH_KEYS, PERSONAL, WRITES } from './known-screens.constants.mjs';
+import { MAX_PATHS, PATH_ACTIONS, PATH_FIELDS, PATH_KEYS, PERSONAL, WRITES } from './known-screens.constants.mjs';
 import { namedNodes } from '../screen/tree/sources/named-nodes.mjs';
 
 /** @typedef {import('./known-screen.d.mts').KnownStep} KnownStep @typedef {import('./known-screen.d.mts').KnownPath} KnownPath */
 /** @typedef {import('./known-screen.d.mts').KnownNotice} KnownNotice @typedef {import('./known-screen.d.mts').KnownScreens} KnownScreens */
 
-const writes = (/** @type {string} */ text) => WRITES.test(plainText(text));
-const personal = (/** @type {string} */ text) => PERSONAL.test(plainText(text));
-const sentence = (/** @type {string} */ reason) => ({ reason: `${reason[0].toUpperCase()}${reason.slice(1)}.` });
+export const writes = (/** @type {string} */ text) => WRITES.test(plainText(text));
+export const personal = (/** @type {string} */ text) => PERSONAL.test(plainText(text));
+export const sentence = (/** @type {string} */ reason) => ({ reason: `${reason[0].toUpperCase()}${reason.slice(1)}.` });
 const notSaved = (/** @type {string} */ reason) => new RunnerError('PATH_NOT_SAVED', sentence(reason));
-const notClosed = (/** @type {string} */ reason) => new RunnerError('NOTICE_REFUSED', sentence(reason));
-const full = (/** @type {string} */ reason) => new RunnerError('KNOWN_SCREENS_FULL', sentence(`${reason}. Peça ao agente para apagar um e tente de novo`));
-const same = (/** @type {string} */ one, /** @type {string} */ other) => plainText(one) === plainText(other);
+export const full = (/** @type {string} */ reason) => new RunnerError('KNOWN_SCREENS_FULL', sentence(`${reason}. Peça ao agente para apagar um e tente de novo`));
+export const same = (/** @type {string} */ one, /** @type {string} */ other) => plainText(one) === plainText(other);
 
 /** Every text a step would keep. @param {KnownStep} step @returns {string[]} */
 const textsOf = step => [step.target, step.near, step.inside, step.expect, step.until?.text, ...(step.wait ? [step.wait, ...(step.wait.any ?? [])].flatMap(item => [item.text, item.name, item.url]) : [])].filter(Boolean);
@@ -67,35 +65,4 @@ export function stepFrom(path, nodes, title) {
   const found = path.steps.findIndex(step => step.target && canAct(nodes, step));
   const first = path.steps.findIndex(step => step.target);
   return found < 0 ? first < 0 ? 0 : undefined : found === first ? 0 : found;
-}
-
-/** @param {KnownScreens} known @param {{ id: string, see: string, tap: string }} notice @returns {KnownScreens} a notice is always born off */
-export function withNotice(known, { id, see, tap }) {
-  if (writes(tap) || writes(see)) throw notClosed('o aviso ou o botão grava, apaga, compra ou aceita algo; o Runner só fecha avisos informativos');
-  if (personal(see) || personal(tap)) throw notClosed('o texto tem um número ou um dado pessoal; use um trecho fixo do aviso');
-  if (known.notices.some(item => same(item.see, see))) throw notClosed('este aviso já está na lista');
-  if (known.notices.length >= MAX_NOTICES) throw full(`este projeto já tem ${MAX_NOTICES} avisos`);
-  return { ...known, notices: [...known.notices, { id, see: see.trim(), tap: tap.trim(), on: false }] };
-}
-
-const says = (/** @type {any} */ node, /** @type {string} */ text) => [node.name, node.value].some(name => name && plainText(name).includes(plainText(text)));
-
-/** The smallest part of the screen that has both the text and the button: what the notice is. @param {any[]} nodes @param {KnownNotice} notice @returns {any} */
-function noticeOn(nodes, notice) {
-  for (const node of nodes) {
-    const all = flatten([node]);
-    if (!all.some(item => says(item, notice.see)) || !all.some(item => says(item, notice.tap))) continue;
-    return noticeOn(node.children ?? [], notice) ?? node;
-  }
-  return undefined;
-}
-
-/** The button that closes a notice that is on the screen. None when the notice is not there, when more than one button has the name, or when the notice also offers something that records, erases, buys or accepts. @param {any[]} nodes with refs @param {KnownNotice} notice @returns {any} */
-export function closerOf(nodes, notice) {
-  const flat = flatten(nodes);
-  if (!flat.some(node => says(node, notice.see))) return undefined;
-  const area = noticeOn(nodes, notice), inside = area ? [area] : nodes;
-  if (flatten(inside).some(node => [node.name, node.value].some(name => name && writes(name)))) return undefined;
-  const buttons = namedNodes(inside, notice.tap).filter(node => node.actions?.includes('tap') && same(node.name ?? node.value ?? '', notice.tap));
-  return buttons.length === 1 ? buttons[0] : undefined;
 }

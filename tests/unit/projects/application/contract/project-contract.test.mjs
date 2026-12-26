@@ -7,8 +7,9 @@ import { availability, calledScripts, declaredPlatforms, projectCell, resolvePro
 import { resolveNode } from '../../../../../src/contexts/toolchain/infrastructure/node/resolve/resolve-node.mjs';
 import { fixture } from '../../../../support/core/helpers.mjs';
 import { contractProblemText } from '../../../../../src/contexts/projects/domain/contract/contract-problems.mjs';
-import { draftProjectContract } from '../../../../../src/contexts/projects/application/contract/draft-project-contract.mjs';
-import { formatProjectContract, parseProjectContract, projectInstallCommand, providedOutput, requirements, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../../../../src/contexts/projects/application/contract/project-contract.mjs';
+import { draftProjectContract } from '../../../../../src/contexts/projects/application/contract/draft/draft-project-contract.mjs';
+import { formatProjectContract, parseProjectContract } from '../../../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
+import { projectInstallCommand, providedOutput, requirements, withContractEnvironments, withContractNode, withContractPlatforms, withProjectFields } from '../../../../../src/contexts/projects/application/contract/reading/contract-fields.mjs';
 
 const web = { scripts: ['config:local:dsv', 'start'], port: 4200 };
 const simple = {

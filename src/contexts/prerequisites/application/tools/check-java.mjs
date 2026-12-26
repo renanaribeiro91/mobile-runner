@@ -1,7 +1,8 @@
 // @ts-check
 import { access } from 'node:fs/promises';
 import { errorMessages } from '../../../../shared/domain/errors/error-messages.mjs';
-import { installableMajor, installedJdk, javaHomeMajor, servingJdk } from '../../../toolchain/infrastructure/java/jdk.mjs';
+import { installableMajor, installedJdk, servingJdk } from '../../../toolchain/infrastructure/java/jdk.mjs';
+import { javaHomeMajor } from '../../../toolchain/infrastructure/java/jdk-discovery.mjs';
 import { forgetToolProbes, javaProbe } from '../../../toolchain/infrastructure/environment/tools/tool-probes.mjs';
 import { javaBinary } from '../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
 import { JDK_MAJORS } from '../../../toolchain/infrastructure/environment/tools/toolchains.constants.mjs';

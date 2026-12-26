@@ -1,14 +1,15 @@
 import path from 'node:path';
-import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
-import { draftEnvironments } from '../../domain/contract/draft-environments.mjs';
-import { projectFiles } from '../../infrastructure/files/project-files.mjs';
-import { discoverNodeVersion } from '../execution/discover-node-version.mjs';
+import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
+import { draftEnvironments } from '../../../domain/contract/draft-environments.mjs';
+import { projectFiles } from '../../../infrastructure/files/project-files.mjs';
+import { discoverNodeVersion } from '../../execution/discover-node-version.mjs';
 import { draftFederation } from './draft-federation.mjs';
-import { inspectRepositoryPath } from '../registration/inspect-projects.mjs';
-import { formatProjectContract, parseProjectContract, reservedProblem } from './project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
+import { inspectRepositoryPath } from '../../registration/inspect-projects.mjs';
+import { formatProjectContract, parseProjectContract } from '../reading/project-contract.mjs';
+import { reservedProblem } from '../reading/contract-checks.mjs';
+import { PROJECT_CONTRACT_FILE } from '../reading/project-contract.constants.mjs';
 import { MAX_VARIABLES } from './draft-project-contract.constants.mjs';
-import { NODE_VERSION_FILES } from '../../infrastructure/inspection/packages/package-facts.constants.mjs';
+import { NODE_VERSION_FILES } from '../../../infrastructure/inspection/packages/package-facts.constants.mjs';
 
 const { posix } = path;
 

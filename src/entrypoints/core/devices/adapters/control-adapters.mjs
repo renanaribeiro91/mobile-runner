@@ -6,7 +6,8 @@ import { createAndroidInput } from '../../../../contexts/devices/infrastructure/
 import { createAndroidNative } from '../../../../contexts/devices/infrastructure/android/control/native/android-native.mjs';
 import { createAndroidOps } from '../../../../contexts/devices/infrastructure/android/control/operations/ops-android.mjs';
 import { stillRunning, terminateApp } from '../../../../contexts/devices/infrastructure/app/app-launch.mjs';
-import { coreDeviceId, devicectl } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { coreDeviceId } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
+import { devicectl } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
 import { createIosDevice } from '../../../../contexts/devices/infrastructure/ios/control/device/ios-device.mjs';
 import { createIosNative, withNativeGestures } from '../../../../contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
 import { createMirroring } from '../../../../contexts/devices/infrastructure/ios/mirroring/mirroring.mjs';

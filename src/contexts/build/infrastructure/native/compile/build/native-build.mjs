@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { commandText } from '../../../../../../shared/domain/sessions/pipeline/pipeline.mjs';
+import { commandText } from '../../../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { redactableValues } from '../../../../../../shared/text/diagnostics/build-diagnostics.mjs';
 import { propertyCredentialValues } from '../../../../../../shared/text/secrets/sanitize.mjs';
 import { sessionLogStore } from '../../../../../observation/infrastructure/logs/storage/store/shared-log-stores.mjs';
@@ -8,7 +8,7 @@ import { angularCliPath } from '../../../../../toolchain/infrastructure/web/angu
 import { installMissingJdk } from '../../../../../toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { withLoginEnv } from '../../../../../toolchain/infrastructure/environment/login/login-env.mjs';
 import { createRepairPolicy } from '../../../../domain/native-repair.mjs';
-import { chooseJdk } from '../../projects/gradle-project.mjs';
+import { chooseJdk } from '../../projects/java-requirement.mjs';
 import { freeOrUnknown, gradleCommand, podStep, prepareCompile, xcodeCommand } from './native-compile.mjs';
 import { nativeEnv } from './native-env.mjs';
 import { runNativeStep } from '../steps/native-step-run.mjs';

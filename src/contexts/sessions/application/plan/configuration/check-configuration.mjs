@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { resolveConfiguration } from '../../../../projects/application/configuration/document/configuration.mjs';
-import { withProjectFields } from '../../../../projects/application/contract/project-contract.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/project-contract.constants.mjs';
+import { withProjectFields } from '../../../../projects/application/contract/reading/contract-fields.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/reading/project-contract.constants.mjs';
 import { loadConfigurationContract, requiredFields } from '../../../../projects/infrastructure/contracts/config-contracts.mjs';
 import { computeConfigDigest, configDigestParts } from '../../../domain/plan/plan-digest.mjs';
 import { getPlanDigestKey } from '../../../infrastructure/plan-digest-key.mjs';

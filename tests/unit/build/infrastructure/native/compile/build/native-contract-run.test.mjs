@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture } from '../../../../../../support/core/helpers.mjs';
-import { parseProjectContract } from '../../../../../../../src/contexts/projects/application/contract/project-contract.mjs';
+import { parseProjectContract } from '../../../../../../../src/contexts/projects/application/contract/reading/project-contract.mjs';
 import { resolveProjectRun } from '../../../../../../../src/contexts/projects/domain/run/project-run.mjs';
 import { runnerVariables } from '../../../../../../../src/contexts/sessions/domain/run/runner-variables.mjs';
 import { runNativeBuild } from '../../../../../../../src/contexts/build/infrastructure/native/compile/build/native-build.mjs';

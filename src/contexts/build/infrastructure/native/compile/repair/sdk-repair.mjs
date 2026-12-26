@@ -7,7 +7,7 @@ import { findSdkManager } from '../../../../../toolchain/infrastructure/android/
 import { SDKMANAGER_IDLE_MS } from './native-repair.constants.mjs';
 import { killOnAbort } from '../../../../../../shared/process/termination/kill-on-abort.mjs';
 
-export const defaultInstallTools = async options => (await import('../../../../../toolchain/infrastructure/install/android/install-android-sdk.mjs')).installCommandLineTools(options);
+export const defaultInstallTools = async options => (await import('../../../../../toolchain/infrastructure/install/android/command-line-tools.mjs')).installCommandLineTools(options);
 
 /** One sdkmanager run with the answers its prompts need ("y"); its exit code, or 1 when it could not start. */
 function runSdkmanager(sdkmanager, args, { childEnv, hostPlatform, signal }) {

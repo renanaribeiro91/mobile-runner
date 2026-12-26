@@ -5,7 +5,7 @@ import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { nodeMirror } from '../../../toolchain/infrastructure/node/download/node-download.mjs';
-import { toolSearchDirs } from '../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { toolSearchDirs } from '../../../toolchain/infrastructure/environment/tools/tool-search.mjs';
 import { macFix } from '../../domain/prerequisite-fixes.mjs';
 
 /** Node as the Runner uses it for projects: the ones it installed (runtimes/) and the one on this computer's PATH, never the Node bundled in the app. */

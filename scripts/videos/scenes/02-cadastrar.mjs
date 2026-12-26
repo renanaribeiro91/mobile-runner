@@ -1,6 +1,7 @@
 import { labels as L } from '../lib/scene/labels.mjs';
 import { runScene } from '../lib/scene/scene.mjs';
-import { addProject, openNav, registerProject } from '../lib/scene/flows.mjs';
+import { addProject, registerProject } from '../lib/scene/project-flows.mjs';
+import { openNav } from '../lib/scene/flows.mjs';
 
 export default {
   id: '02', name: 'cadastrar', title: 'Cadastrar projeto',

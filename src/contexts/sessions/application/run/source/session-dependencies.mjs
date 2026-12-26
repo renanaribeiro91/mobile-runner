@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { withContractNode } from '../../../../projects/application/contract/project-contract.mjs';
-import { readRevisionFile } from '../../../../projects/application/contract/revision-files.mjs';
+import { withContractNode } from '../../../../projects/application/contract/reading/contract-fields.mjs';
+import { readRevisionFile } from '../../../../projects/application/contract/reading/revision-files.mjs';
 import { resolveCliSecrets } from '../../../../settings/infrastructure/secrets.mjs';
 import { getSettings } from '../../../../settings/infrastructure/settings.mjs';
 import { dependenciesCached } from '../../../../source/infrastructure/dependencies/cache/deps-cache.mjs';

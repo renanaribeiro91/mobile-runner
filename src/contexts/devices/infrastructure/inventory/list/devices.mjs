@@ -1,5 +1,6 @@
-import { emulatorAttached, reversePort, reversedPorts } from '../../android/adb/adb-devices.mjs';
-import { installStamp } from '../../android/app/android-app.mjs';
+import { emulatorAttached } from '../../android/adb/adb-devices.mjs';
+import { reversePort, reversedPorts } from '../../android/adb/adb-reverse.mjs';
+import { installStamp } from '../../android/app/android-install.mjs';
 import { emulatorHasWindow } from '../../android/emulator/emulator.mjs';
 import { appInstalled, installApp, uninstallApp } from '../../app/app-install.mjs';
 import { appStatus, crashCause, installAndLaunch, launchApp, stillRunning, terminateApp } from '../../app/app-launch.mjs';

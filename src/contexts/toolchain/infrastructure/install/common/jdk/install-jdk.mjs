@@ -7,7 +7,9 @@ import { forgetJdkChoices } from '../../../java/jdk.mjs';
 import { forgetToolProbes } from '../../../environment/tools/tool-probes.mjs';
 import { javaBinary, managedJdkDir, managedJdkHome, toolchainRoot } from '../../../environment/tools/toolchains.mjs';
 import { JDK_MAJORS } from '../../../environment/tools/toolchains.constants.mjs';
-import { done, fetchText, installArchive, requestContext, swapInFolder } from '../archive/install-archive.mjs';
+import { done, installArchive } from '../archive/install-archive.mjs';
+import { fetchText, requestContext } from '../archive/download.mjs';
+import { swapInFolder } from '../archive/owned-folder.mjs';
 import { ADOPTIUM_API, FAILED_FOR_MS } from './install-jdk.constants.mjs';
 import { DIGEST } from '../../../../../../shared/domain/values/state/digests.constants.mjs';
 

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { createDeviceControl } from '../../../../../src/contexts/devices/application/session/control/device-control.mjs';
 import { createKnownPaths } from '../../../../../src/contexts/devices/application/known-screens/known-paths.mjs';
 import { assignRefs, createRefTable } from '../../../../../src/contexts/devices/domain/screen/tree/nodes/refs.mjs';
-import { closerOf, pathFrom, pathNamed, withNotice } from '../../../../../src/contexts/devices/domain/known-screens/known-screens.mjs';
+import { closerOf, withNotice } from '../../../../../src/contexts/devices/domain/known-screens/known-notices.mjs';
+import { pathFrom, pathNamed } from '../../../../../src/contexts/devices/domain/known-screens/known-screens.mjs';
 import { createKnownScreensStore } from '../../../../../src/contexts/devices/infrastructure/control/known-screens-store.mjs';
 import { dataDir } from '../../../../../src/shared/files/paths/paths.mjs';
 

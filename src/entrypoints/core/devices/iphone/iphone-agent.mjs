@@ -1,9 +1,10 @@
 import { createIosReverse } from '../../../../contexts/device-route/infrastructure/ios/ios-reverse.mjs';
 import { terminateApp } from '../../../../contexts/devices/infrastructure/app/app-launch.mjs';
 import { recordAutomation } from '../../../../contexts/devices/infrastructure/screen/evidence/device-evidence.mjs';
-import { coreDeviceId, physicalHardware } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { coreDeviceId, physicalHardware } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { createIphonePath } from '../../../../contexts/devices/infrastructure/ios/device/socket/iphone-path.mjs';
-import { chooseTeam, signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { chooseTeam } from '../../../../contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { signingTeams } from '../../../../contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 import { createPortForward } from '../../../../contexts/devices/infrastructure/connection/command/port-forward.mjs';
 import { createWdaManager } from '../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
 import { getSettings } from '../../../../contexts/settings/infrastructure/settings.mjs';

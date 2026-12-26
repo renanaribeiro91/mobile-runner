@@ -6,7 +6,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { fixture as workspace } from '../../../../../support/core/helpers.mjs';
 import { createVirtualDevice, deleteVirtualDevice, installedSystemImages, virtualDeviceChoices } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/virtual-devices.mjs';
 import { openSimulatorWindow, simulatorWindowOpen } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs';
-import { updateStamp } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-app.mjs';
+import { updateStamp } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-install.mjs';
 import { avdHeadless, avdRunning } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';
 
 const read = name => readFile(new URL(`../../../../../fixtures/virtual-devices/${name}`, import.meta.url), 'utf8');

@@ -2,7 +2,8 @@ import { exec } from '../../../../../../shared/process/execution/child/child.mjs
 import { requireCondition } from '../../../../../../shared/domain/errors/errors.mjs';
 import { resolveBinary } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { toolFailure } from '../../../../../../shared/process/failures/tool-failure.mjs';
-import { cancelledOr, done } from '../archive/install-archive.mjs';
+import { cancelledOr } from '../archive/download.mjs';
+import { done } from '../archive/install-archive.mjs';
 
 /** On the Mac, opens Apple's own installer for the command-line tools (which carry Git); it finishes outside the Runner. */
 export async function installGit(options = {}) {

@@ -1,5 +1,5 @@
 // @ts-check
-import { iphoneReachable } from '../../../../src/contexts/devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { iphoneReachable } from '../../../../src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { devicePaths } from '../../../../src/shared/domain/devices/device-paths.mjs';
 import { IPHONE_DEVELOPER_MODE, IPHONE_UI_AUTOMATION, DEVICECTL, DETAILS_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from '../report/agent-access.constants.mjs';
 import { run } from './run-text.mjs';

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { fixture } from '../../../../support/core/helpers.mjs';
 import { javaHomeOf, javaMajorOf, resolveJava } from '../../../../../src/contexts/toolchain/infrastructure/java/java-runtime.mjs';
 import { javaItem } from '../../../../../src/contexts/prerequisites/application/tools/check-java.mjs';
-import { javaBinary, windowsToolDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { javaBinary } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { windowsToolDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
 
 const home = async (t, name) => { const dir = path.join(await fixture(t), name); await mkdir(path.join(dir, 'bin'), { recursive: true }); await writeFile(javaBinary(dir), ''); return dir; };
 

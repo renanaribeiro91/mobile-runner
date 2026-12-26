@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { callTimeout, connectOnce, handleMessage, serveMcp, callRunner, createRunnerCaller, openApp, openArguments, waitForRunner, tools } from '../../../../src/mcp.mjs';
-import { runnerEstado } from '../../../../copiloto/scripts/shared/lib.mjs';
+import { runnerEstado } from '../../../../copiloto/scripts/shared/runner-socket.mjs';
 import { agentChannels, startAgentSocket } from '../../../../src/contexts/agents/infrastructure/agent-socket.mjs';
 import { controlValidators } from '../../../../electron/ipc/validation/ipc-schemas.mjs';
 import { errorMessages } from '../../../../src/shared/domain/errors/error-messages.mjs';

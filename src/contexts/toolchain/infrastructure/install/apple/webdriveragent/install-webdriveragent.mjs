@@ -3,7 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { requireCondition } from '../../../../../../shared/domain/errors/errors.mjs';
 import { managedWdaDir } from '../../../environment/tools/toolchains.mjs';
-import { done, installArchive, swapInFolder } from '../../common/archive/install-archive.mjs';
+import { done, installArchive } from '../../common/archive/install-archive.mjs';
+import { swapInFolder } from '../../common/archive/owned-folder.mjs';
 import { WDA_VERSION, WDA_SHA512, WDA_TARBALL } from './install-webdriveragent.constants.mjs';
 
 /** Where the pinned WebDriverAgent project lives once installed. */

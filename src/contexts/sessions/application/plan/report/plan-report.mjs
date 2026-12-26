@@ -1,5 +1,5 @@
 import { errorMessages } from '../../../../../shared/domain/errors/error-messages.mjs';
-import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/project-contract.constants.mjs';
+import { PROJECT_CONTRACT_FILE } from '../../../../projects/application/contract/reading/project-contract.constants.mjs';
 import { contractProblemText } from '../../../../projects/domain/contract/contract-problems.mjs';
 import { KNOWN_CODES, CHECK_LABELS } from './plan-report.constants.mjs';
 

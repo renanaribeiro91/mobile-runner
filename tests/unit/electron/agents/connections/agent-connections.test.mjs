@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, stat, utimes, writeFile } from 'node:fs/promi
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fixture } from '../../../../support/core/helpers.mjs';
-import { agentArguments, agentDirs, connectionState, createAgentConnections } from '../../../../../electron/agents/connections/agent-connections.mjs';
+import { agentArguments, agentDirs, createAgentConnections } from '../../../../../electron/agents/connections/agent-connections.mjs';
+import { connectionState } from '../../../../../electron/agents/connections/agent-state.mjs';
 
 const target = { command: '/Apps/Mobile Runner; rm -rf /', args: ['/Apps/src/cli.mjs', 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1', MR_DATA_DIR: '/data dir/$HOME' } };
 

@@ -1,6 +1,7 @@
 import { stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { dataDirOf, askRunner, RUNNER_CLOSED, line, isMain } from './shared/lib.mjs';
+import { dataDirOf, isMain } from './shared/lib.mjs';
+import { askRunner, RUNNER_CLOSED, line } from './shared/runner-socket.mjs';
 
 export const TIPOS = ['captura', 'log', 'requisição', 'store'];
 const ALIAS = { requisicao: 'requisição' };

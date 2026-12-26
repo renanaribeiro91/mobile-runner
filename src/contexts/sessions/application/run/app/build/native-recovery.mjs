@@ -1,6 +1,7 @@
 import { errorMessages } from '../../../../../../shared/domain/errors/error-messages.mjs';
 import { isRunning } from '../../../../../../shared/domain/sessions/states/session-states.mjs';
-import { hostKey, watchDeviceHost } from '../../../../../device-route/infrastructure/host/device-host.mjs';
+import { hostKey } from '../../../../../device-route/infrastructure/host/device-host.mjs';
+import { watchDeviceHost } from '../../../../../device-route/infrastructure/host/watch-device-host.mjs';
 import { forgetInstalledBuild } from '../../../../../installs/infrastructure/installed-apps.mjs';
 import { failureMessage } from '../../../../domain/end/failure-message.mjs';
 import { exclusive } from '../../device/device-work.mjs';

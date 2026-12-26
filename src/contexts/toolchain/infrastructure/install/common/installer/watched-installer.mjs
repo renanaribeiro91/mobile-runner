@@ -6,7 +6,7 @@ import { killTree } from '../../../../../../shared/process/termination/kill-tree
 import { spawnTarget } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { toolFailure } from '../../../../../../shared/process/failures/tool-failure.mjs';
 import { watchDownload } from '../archive/download-watch.mjs';
-import { cancelledOr } from '../archive/install-archive.mjs';
+import { cancelledOr } from '../archive/download.mjs';
 import { createInstallerOutput } from './installer-output.mjs';
 import { IDLE_LIMIT_MS } from './watched-installer.constants.mjs';
 

@@ -4,7 +4,7 @@ import { chmod, copyFile, link } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
+import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { MIN_FREE_BYTES, STOP_PATIENCE_MS } from '../evidence/evidence.constants.mjs';
 import { stampOf } from '../evidence/evidence-session.mjs';
 

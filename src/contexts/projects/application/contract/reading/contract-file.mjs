@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { requireCondition } from '../../../../shared/domain/errors/errors.mjs';
-import { availability, calledScripts } from '../../domain/run/project-run.mjs';
-import { dataDir } from '../../../../shared/files/paths/paths.mjs';
-import { readHead, readRef } from '../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
-import { readProjectFile, writeProjectFile } from '../../infrastructure/contracts/project-file.mjs';
-import { findRepository, forSourceMode } from '../registration/catalog.mjs';
+import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
+import { availability, calledScripts } from '../../../domain/run/project-run.mjs';
+import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
+import { readHead, readRef } from '../../../../source/infrastructure/git/working-copy/git-checkout-state.mjs';
+import { readProjectFile, writeProjectFile } from '../../../infrastructure/contracts/project-file.mjs';
+import { findRepository, forSourceMode } from '../../registration/catalog.mjs';
 import { readContractText, readRevisionFile } from './revision-files.mjs';
 import { formatProjectContract, parseProjectContract } from './project-contract.mjs';
 import { PROJECT_CONTRACT_FILE } from './project-contract.constants.mjs';
-import { contractProblemText } from '../../domain/contract/contract-problems.mjs';
-import { draftProjectContract } from './draft-project-contract.mjs';
+import { contractProblemText } from '../../../domain/contract/contract-problems.mjs';
+import { draftProjectContract } from '../draft/draft-project-contract.mjs';
 
 const scriptNames = packageText => { try { return Object.keys(JSON.parse(packageText ?? '{}')?.scripts ?? {}); } catch { return []; } };
 
