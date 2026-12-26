@@ -21,3 +21,20 @@ test('uma conexão aberta com o aparelho não impede o processo de terminar', { 
   const ended = await Promise.race([once(child, 'exit').then(() => true), new Promise(resolve => setTimeout(resolve, 3000, false))]);
   assert.equal(ended, true);
 });
+
+test('quem desiste enquanto o aparelho ainda responde não derruba o Runner nem deixa a conexão com o aparelho aberta', { timeout: 10000 }, async t => {
+  const { createPortForward } = await import(MODULE);
+  const phone = net.createServer(socket => socket.on('error', () => {})).listen(0, '127.0.0.1');
+  await once(phone, 'listening');
+  let answer, remote;
+  const forward = await createPortForward({ open: () => new Promise(resolve => { answer = () => { remote = net.connect(phone.address().port, '127.0.0.1'); remote.on('error', () => {}); resolve(remote); }; }) });
+  t.after(async () => { remote?.destroy(); await forward.close(); phone.close(); });
+  const client = net.connect(forward.port, '127.0.0.1').on('error', () => {});
+  await once(client, 'connect');
+  while (!answer) await new Promise(resolve => setTimeout(resolve, 5));
+  client.resetAndDestroy();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  answer();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(remote.destroyed, true);
+});

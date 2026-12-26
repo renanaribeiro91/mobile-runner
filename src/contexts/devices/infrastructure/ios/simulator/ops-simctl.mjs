@@ -7,6 +7,7 @@ import { dataDir } from '../../../../../shared/files/paths.mjs';
 import { scratchDirectory } from '../../../../../shared/files/owned-paths.mjs';
 import { SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
 import { RUNNER_BUNDLE_ID } from '../agent/wda-manager.constants.mjs';
+import { simulatorAppRunning } from './simulator.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */
 export function simctlFailure(/** @type {any} */ error) {
@@ -63,7 +64,7 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
     'app.state': { run: async (/** @type {any} */ { app }) => {
       await installed(needApp(app));
       const listing = await call('spawn', ['launchctl', 'list'], 15000);
-      return { app, running: listing.split(/\r?\n/).some(line => /^\d+\s/.test(line) && line.includes(app)) };
+      return { app, running: simulatorAppRunning(listing, app) };
     } },
     'app.list': { run: async () => ({ apps: userApps(await call('listapps', [])).slice(0, 300) }) },
     'app.open_url': { run: async (/** @type {any} */ { url }) => { await call('openurl', [url]); } },

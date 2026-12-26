@@ -59,8 +59,15 @@ export function allowedFile(dataDir, sessionId, file) {
 export function createWebRecorder({ BrowserWindow, dataDir }) {
   /** @type {Map<string, { stop: () => Promise<string> }>} */
   const active = new Map();
-  /** Recordings that ended by themselves (the session's window closed), kept for the stop that will ask for them. @type {Map<string, string>} */
+  /** Recordings that end by themselves (the session's window or the app closed), kept for the stop that will ask for them. @type {Map<string, Promise<string>>} */
   const finished = new Map();
+
+  /** Ends a recording nobody asked to stop yet. @param {string} sessionId @param {() => Promise<string>} end */
+  function leave(sessionId, end) {
+    const ending = end();
+    finished.set(sessionId, ending);
+    return ending.catch(() => {});
+  }
 
   /** @param {string} sessionId @param {any} target the session's browser window @param {string} wanted the file path without extension decided by the core; the extension follows the encoder */
   async function start(sessionId, target, wanted) {
@@ -103,10 +110,11 @@ export function createWebRecorder({ BrowserWindow, dataDir }) {
     const keep = setInterval(() => { drawn = null; draw(); }, 1000);
     const drains = setInterval(drain, DRAIN_MS);
 
-    const stop = async () => {
-      if (stopped) return file;
+    const closed = () => leave(sessionId, stop);
+    const end = async () => {
       stopped = true;
       active.delete(sessionId);
+      contents.removeListener?.('destroyed', closed);
       clearInterval(frames); clearInterval(keep); clearInterval(drains);
       try { if (!contents.isDestroyed?.()) contents.endFrameSubscription(); } catch { /* the window may be closing */ }
       try { await write(await hidden.webContents.executeJavaScript('window.__runnerRecorder.stop()')); }
@@ -114,9 +122,12 @@ export function createWebRecorder({ BrowserWindow, dataDir }) {
       await access(file).catch(() => { throw Object.assign(new Error(), { code: 'RECORDING_EMPTY' }); });
       return file;
     };
+    /** @type {Promise<string> | undefined} */
+    let ending;
+    const stop = () => ending ??= end();
     active.set(sessionId, { stop });
     // Closing the session's window ends the recording with what was captured.
-    contents.once?.('destroyed', () => { void stop().then(done => finished.set(sessionId, done), () => {}); });
+    contents.once?.('destroyed', closed);
     return { file };
   }
 
@@ -125,13 +136,13 @@ export function createWebRecorder({ BrowserWindow, dataDir }) {
     const entry = active.get(sessionId);
     const ended = finished.get(sessionId);
     finished.delete(sessionId);
-    if (!entry && ended) return { files: [ended] };
+    if (!entry && ended) return { files: [await ended] };
     if (!entry) throw Object.assign(new Error(), { code: 'RECORDING_NOT_RUNNING' });
     return { files: [await entry.stop()] };
   }
 
   /** Ends every recording, keeping what was captured (the app is quitting). */
-  const stopAll = () => Promise.allSettled([...active.keys()].map(stop));
+  const stopAll = () => Promise.all([...active].map(([sessionId, entry]) => leave(sessionId, entry.stop)));
 
   return { start, stop, stopAll, has: (/** @type {string} */ sessionId) => active.has(sessionId) };
 }

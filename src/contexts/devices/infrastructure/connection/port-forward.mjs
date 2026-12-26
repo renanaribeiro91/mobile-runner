@@ -17,7 +17,10 @@ export function createPortForward({ open }) {
     local.unref();
     local.once('close', () => live.delete(local));
     local.pause();
+    // Whoever asked may give up before the phone answers.
+    local.on('error', () => {});
     open().then(remote => {
+      if (local.destroyed) { remote.on('error', () => {}); remote.destroy(); return; }
       live.add(remote);
       remote.unref();
       remote.once('close', () => { live.delete(remote); local.destroy(); });

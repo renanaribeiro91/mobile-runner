@@ -22,6 +22,8 @@ async function comeBack(mirror, entry) {
   let reconnected = false;
   for (let looks = 0; !entry.stopped; looks++) {
     const found = (await look(mirror).catch(() => /** @type {Mirror['seen']} */ ([]))).find(phone => phone.id === entry.phone.id);
+    // Taken off while it was looked for: its place may already belong to a new picture.
+    if (entry.stopped) return;
     if (found?.ready) { entry.phone = found; return; }
     mirror.post(entry.phone.id, { kind: 'lost', ...(found?.missing ? { text: found.missing } : {}) });
     // A Wi-Fi way that was opened again is looked at at once, one time: one that says it is back and never shows up must not spin.

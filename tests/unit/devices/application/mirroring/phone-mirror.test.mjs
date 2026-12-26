@@ -284,3 +284,19 @@ test('reconectar pelo Wi-Fi sem o celular voltar à lista tenta uma vez na hora 
   assert.equal(reached, 2, 'a primeira reconexão é olhada na hora; a segunda já espera');
   subject.stopAll();
 });
+
+test('o celular tirado da tela enquanto era procurado não recebe mais nada', async () => {
+  const { subject, state, streams, kinds } = mirror();
+  await subject.start('a');
+  await until(() => streams.length === 1);
+  let found;
+  const looks = state.looks;
+  Object.defineProperty(state, 'phones', { get: () => new Promise(resolve => { found = resolve; }) });
+  streams[0].emit({ kind: 'end', reason: 'DEVICE_STREAM_ENDED' });
+  await until(() => state.looks > looks && found);
+  subject.stop('a');
+  const before = kinds('a').length;
+  found([]);
+  for (let i = 0; i < 10; i++) await turn();
+  assert.equal(kinds('a').length, before);
+});

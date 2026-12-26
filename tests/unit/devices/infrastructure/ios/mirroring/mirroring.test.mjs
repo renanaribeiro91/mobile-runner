@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFile } from 'node:fs/promises';
+import { copyFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { fixture } from '../../../../../support/helpers.mjs';
@@ -127,11 +127,21 @@ test('o programa de apoio compila de verdade no dataDir, lê o texto de uma imag
   assert.ok(!/SkyLight|CGSEvent|_CGS/.test(MIRROR_SOURCE), 'só API pública do Quartz');
 });
 
-test('o compilador do programa de apoio que passa do prazo falha dizendo o que fazer, e o prazo padrão é de 3 minutos, folgado sobre a medição de ~5 s', async t => {
+test('o compilador do programa de apoio que passa do prazo falha dizendo o que fazer, e o prazo padrão é de 3 minutos, folgado sobre a medição de ~5 s', { skip: process.platform !== 'darwin' && 'só no macOS' }, async t => {
   const root = await fixture(t);
   let seen;
   await assert.rejects(ensureHelper({ root, source: 'x', compile: async (_swiftc, _args, timeout) => { seen = timeout; throw Object.assign(new Error('killed'), { killed: true }); } }), { code: 'MIRRORING_HELPER_FAILED' });
   assert.equal(seen, 180000);
   await assert.rejects(ensureHelper({ root, source: 'x', compileMs: 123, compile: async (_swiftc, _args, timeout) => { assert.equal(timeout, 123); throw Object.assign(new Error('killed'), { killed: true }); } }),
     error => { assert.equal(error.code, 'MIRRORING_HELPER_FAILED'); assert.match(error.details.reason, /feche o Xcode/); return true; });
+});
+
+test('dois celulares que pedem o programa de apoio ao mesmo tempo compilam uma vez só e os dois recebem o programa', async t => {
+  if (process.platform !== 'darwin') { t.skip('só no macOS'); return; }
+  const root = await fixture(t);
+  let compiles = 0;
+  const compile = async (_swiftc, args) => { compiles += 1; await new Promise(resolve => setTimeout(resolve, 30)); await writeFile(args[args.indexOf('-o') + 1], 'programa'); };
+  const [first, second] = await Promise.all([ensureHelper({ root, source: 'y', compile }), ensureHelper({ root, source: 'y', compile })]);
+  assert.equal(first, second);
+  assert.equal(compiles, 1);
 });

@@ -67,7 +67,7 @@ export function createRecorder({ launchLinked, onLocation, onStep, root, routeHt
       await entry.observeStore.append(stamped).catch(() => {});
       if (log.channel === 'console') await explainBootFailure(entry, log).catch(() => entry.observeStore?.append({ channel: 'runner', severity: 'warn', code: 'BOOT_EXPLANATION_FAILED', message: 'O Runner não conseguiu analisar o erro do app ao iniciar; o erro continua nos logs do app.', ts: new Date().toISOString() }).catch(() => {}));
       const hostname = event.kind === 'http' && event.failed === true ? (() => { try { return new URL(event.url).hostname; } catch { return ''; } })() : '';
-      if (hostname && !(entry.dnsWarned ??= new Set()).has(hostname) && (entry.dnsTries ??= new Map()).get(hostname) !== 2 && unresolved.size < 8) unresolved.set(hostname, event);
+      if (hostname && !(entry.dnsWarned ??= new Set()).has(hostname) && ((entry.dnsTries ??= new Map()).get(hostname) ?? 0) < 2 && unresolved.size < 8) unresolved.set(hostname, event);
     }
     // A name the DNS did not know and the public internet does: one warning per host, checked side by side and only a couple of times.
     await Promise.all([...unresolved].map(async ([hostname, event]) => {

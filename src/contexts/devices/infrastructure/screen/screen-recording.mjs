@@ -8,17 +8,17 @@ import { run } from '../connection/device-command.mjs';
 import { deviceId } from '../connection/device-command.constants.mjs';
 import { isPhysicalIos, xcrun } from '../ios/device/devicectl.mjs';
 import { onDevice } from '../android/adb/adb-address.mjs';
-import { RECORD_PART_SECONDS } from './screen-recording.constants.mjs';
+import { RECORD_PART_SECONDS, PULL_MS, PULL_TRIES } from './screen-recording.constants.mjs';
 
 /**
  * Video of the device screen. Android's `screenrecord` stops after 3 minutes, so it records in parts and
  * stop() pulls them and joins them with ffmpeg when it exists; without ffmpeg the parts are returned as they are.
  * The Simulator records straight to `file`. stop() resolves with the files written (empty when nothing was recorded).
  */
-export async function startRecording(platform, device, file) {
+export async function startRecording(platform, device, file, { exec = run, start = spawn, tool = androidTool } = {}) {
   requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'CAPTURE_UNSUPPORTED');
   if (platform === 'ios') {
-    const child = spawn(await xcrun(), ['simctl', 'io', device, 'recordVideo', '--codec=h264', '--force', file], { shell: false, stdio: 'ignore' });
+    const child = start(await xcrun(), ['simctl', 'io', device, 'recordVideo', '--codec=h264', '--force', file], { shell: false, stdio: 'ignore' });
     const closed = new Promise(resolve => { child.once('close', resolve); child.once('error', resolve); });
     return { async stop() {
       // SIGINT lets simctl finish the mp4 container; a kill would leave it unreadable.
@@ -27,7 +27,7 @@ export async function startRecording(platform, device, file) {
       return await readFile(file).then(() => [file], () => []);
     } };
   }
-  const adb = await androidTool('adb');
+  const adb = await tool('adb');
   const stamp = Date.now();
   const remote = index => `/sdcard/mr-rec-${stamp}-${index}.mp4`;
   let stopped = false, child = null, parts = 0, failures = 0, running = Promise.resolve();
@@ -35,7 +35,7 @@ export async function startRecording(platform, device, file) {
     if (stopped) return;
     const started = Date.now();
     const index = ++parts;
-    child = spawn(adb, [...onDevice(device), 'shell', 'screenrecord', '--time-limit', String(RECORD_PART_SECONDS), '--bit-rate', '6000000', remote(index)], { shell: false, stdio: 'ignore' });
+    child = start(adb, [...onDevice(device), 'shell', 'screenrecord', '--time-limit', String(RECORD_PART_SECONDS), '--bit-rate', '6000000', remote(index)], { shell: false, stdio: 'ignore' });
     running = new Promise(resolve => {
       child.once('error', resolve);
       child.once('close', () => {
@@ -46,16 +46,24 @@ export async function startRecording(platform, device, file) {
       });
     });
   };
+  /** Copies one part here; one that could not be copied stays on the phone, the only place that has it. */
+  async function pullPart(from, local) {
+    for (let count = 0; count < PULL_TRIES; count += 1) {
+      try { await exec(adb, [...onDevice(device), 'pull', from, local], PULL_MS); return true; } catch { await rm(local, { force: true }); }
+    }
+    return false;
+  }
   spawnPart();
   return { async stop() {
     stopped = true;
-    await run(adb, [...onDevice(device), 'shell', 'pkill', '-2', 'screenrecord'], 5000).catch(() => {});
+    await exec(adb, [...onDevice(device), 'shell', 'pkill', '-2', 'screenrecord'], 5000).catch(() => {});
     await Promise.race([running, delay(15000).then(() => child?.kill())]);
     const pulled = [];
     for (let index = 1; index <= parts; index += 1) {
       const local = parts === 1 ? file : file.replace(/\.mp4$/, `-p${index}.mp4`);
-      try { await run(adb, [...onDevice(device), 'pull', remote(index), local], 60000); pulled.push(local); } catch { /* a part that never started has nothing to pull */ }
-      await run(adb, [...onDevice(device), 'shell', 'rm', '-f', remote(index)], 5000).catch(() => {});
+      if (!await pullPart(remote(index), local)) continue;
+      pulled.push(local);
+      await exec(adb, [...onDevice(device), 'shell', 'rm', '-f', remote(index)], 5000).catch(() => {});
     }
     if (pulled.length < 2) return pulled;
     const ffmpeg = await resolveBinary('ffmpeg').catch(() => null);
@@ -63,7 +71,7 @@ export async function startRecording(platform, device, file) {
     const list = `${file}.parts.txt`;
     try {
       await writeFile(list, pulled.map(part => `file '${part.replace(/'/g, "'\\''")}'`).join('\n'), { mode: 0o600 });
-      await run(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', file], 120000);
+      await exec(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', file], 120000);
       await Promise.all(pulled.map(part => rm(part, { force: true })));
       return [file];
     } catch { return pulled; } finally { await rm(list, { force: true }); }
