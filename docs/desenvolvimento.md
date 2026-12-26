@@ -64,6 +64,9 @@ Quando a mudança afeta execução, valide também o fluxo real de sessão na pl
 - Uma pasta guarda no máximo 6 assuntos. Passou disso, divida em subpastas com o nome do assunto (`detail/`, `request/`, `export/`), nunca com nome genérico (`utils/`, `misc/`).
 - Valor fixo fica em `<arquivo>.constants.*`, ao lado de quem usa. Tipo da interface fica em `<arquivo>.types.ts`; o do motor, em JSDoc ou `.d.mts`.
 - Na interface, o caminho é tela, assunto e tipo de arquivo: `ui/src/features/sessions/logs/detail/flyout/components/LogFlyout.tsx`. Dentro do assunto só existem `components/`, `hooks/`, `model/`, `types/`, `constants/` e `styles/`. O que duas telas usam fica em `ui/src/shared/<assunto>/`, com as mesmas pastas.
+- Na interface, cada arquivo de `components/` e `hooks/` tem uma peça só, com o nome do arquivo, e no máximo 4 `useState`. Passou disso, o estado vira um hook do assunto ou uma peça filha. Cálculo sem tela fica em `model/`.
+- No motor, um arquivo trata de um assunto e pode ter mais de uma função dele. O que o arquivo monta fica nele; a regra que ele usa e que faz sentido sozinha sai para um arquivo próprio.
+- Regra ou frase que dois lugares usam tem uma casa só: a regra no `domain/` do assunto dono, a frase num `*.constants` ou em `src/shared/domain/errors/error-messages.mjs`. Dois limites com o mesmo número e motivos diferentes continuam separados.
 - `tests/unit/` repete as pastas do código. `scripts/` separa desenvolvimento, build, liberação, verificação, medição e vídeos.
 
 `tests/unit/project/structure/code-organization.test.mjs` reprova o que sair disso.

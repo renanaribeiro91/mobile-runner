@@ -19,6 +19,9 @@ Inviolável. Vale para qualquer código do Runner. As decisões por trás dela e
 | Ler JSON de um texto e separar a linha de uma requisição | `src/contexts/observation/domain/report/session/session-report.mjs` |
 | Cobrir dado pessoal em arquivo que sai do computador | `src/contexts/observation/domain/logs/privacy/private-text.mjs` |
 | Tirar segredo de uma linha de log | `src/shared/text/secrets/sanitize.mjs` |
+| Pedir algo a outro processo e esperar a resposta | `src/shared/process/calls/pending-calls.mjs` |
+| Avisar quem acompanha uma mudança | `src/shared/domain/events/listeners.mjs` |
+| Frase de uma instalação que mudou o que estava no aparelho | `src/contexts/installs/domain/install-notes.constants.mjs` |
 | Saber se uma requisição falhou | `failedRequest`, em `src/contexts/observation/application/logs/log-query.mjs` |
 
 **Exemplos.** O Espelhamento precisava continuar tentando quando o iPhone some por instantes. A marca `pending` das falhas já fazia isso para a sessão, então a correção foi marcar a falha, e não criar outra lista de erros. A permissão do agente aparece em Agentes e em cada sessão, no navegador, no Android e no iPhone, e a regra é uma só: `src/contexts/devices/domain/control/permission/control-switch.mjs`.
