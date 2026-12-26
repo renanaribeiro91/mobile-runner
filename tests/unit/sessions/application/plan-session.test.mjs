@@ -55,7 +55,16 @@ async function setup(t, { nvmrc = '20.11.1', secret = 'synthetic-config-value', 
   const repository = await addRepository(checkout, root);
   const intent = { repositoryId: repository.id, stage: 'dev', platform: 'web', variant: '', sourceMode: 'ref', ref: 'main' };
   const npmrc = path.join(root, 'fixture.npmrc'), tokenKey = tokenKeyFor(FALLBACK_REGISTRY_URL);
+  const sdk = path.join(root, 'android-sdk');
+  for (const tool of ['platform-tools/adb', 'emulator/emulator', 'cmdline-tools/latest/bin/avdmanager']) {
+    await mkdir(path.dirname(path.join(sdk, tool)), { recursive: true });
+    await writeFile(path.join(sdk, tool), '#!/bin/sh\n', { mode: 0o755 });
+  }
   const env = { HOME: root, PATH: process.env.PATH ?? '', NPM_CONFIG_USERCONFIG: npmrc };
+  // The device's checks run the computer's own SDK: this one answers nothing, on any computer.
+  const previous = process.env.ANDROID_HOME;
+  process.env.ANDROID_HOME = sdk;
+  t.after(() => { if (previous === undefined) delete process.env.ANDROID_HOME; else process.env.ANDROID_HOME = previous; });
   const options = { root, env, portProbe: async () => true,
     diskStat: async () => ({ bavail: 20 * 1024 ** 3, bsize: 1 }),
     runtimeResolver: async () => ({ version: '20.11.1' }),
@@ -636,7 +645,7 @@ test('instalar o app não liga outros projetos; Testar uma branch e Desenvolver 
 test('Testar uma branch no celular exige aparelho e porta como Desenvolver; instalar o app não exige a porta do servidor', async t => {
   const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] } } }, variables: [] };
   const { intent, options } = await setup(t, { contract });
-  const none = { ...options, deviceList: async () => [] };
+  const none = { ...options, deviceList: async () => [], toolProbes: { java: async () => ({ home: '/j', major: 21 }), jdk: async () => ({ home: '/j', major: 21 }) } };
   const testing = await planSession({ ...intent, platform: 'android' }, none);
   assert.equal(group(testing, 'platform').code, 'DEVICE_UNREACHABLE');
   assert.match(group(testing, 'platform').message, /Nenhum aparelho disponível.*o app busca as telas no Runner/);
@@ -704,7 +713,7 @@ test('Automático só com aparelho físico: o plano diz que ele só vale escolhi
   assert.match(group(await plan({ device: phone.id }), 'platform').message, /Instala e abre em Galaxy/);
 });
 
-test('iPhone físico desconectado ou inalcançável bloqueia o plano como o Android offline, antes do build', async t => {
+test('iPhone físico desconectado ou inalcançável bloqueia o plano como o Android offline, antes do build', { skip: process.platform !== 'darwin' && 'só no macOS' }, async t => {
   const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, ios: { scripts: ['runner:start'] } } }, variables: [] };
   const { intent, options } = await setup(t, { contract });
   for (const state of ['DISCONNECTED', 'UNAVAILABLE']) {
@@ -752,7 +761,8 @@ test('Java e Xcode são perguntados de verdade: Java que não roda oferece insta
 
 test('o plano avisa, sem bloquear, o Java que será instalado e a conta Apple que falta; o Simulador não pede conta', async t => {
   const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] }, ios: { scripts: ['runner:start'] } } }, variables: [] };
-  const { intent, options } = await setup(t, { contract });
+  const { intent, options: base } = await setup(t, { contract });
+  const options = { ...base, deviceList: async () => [{ id: 'avd:Example', name: 'Example', state: 'STOPPED', physical: false }] };
   const probes = { java: async () => ({ home: '/j', major: 17 }), xcode: async () => ({ ok: true, version: '26.1' }), jdk: async () => null, teams: async () => [] };
   const android = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: probes }), 'platform');
   assert.notEqual(android.status, 'blocked', JSON.stringify(android));
@@ -810,7 +820,7 @@ async function withRemote(t, name) {
   const git = await resolveBinary('git');
   const sh = (cwd, ...args) => execFileSync(git, ['-C', cwd, ...args], { encoding: 'utf8', timeout: 20000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }).trim();
   const remote = path.join(s.root, `${name}-remote.git`);
-  execFileSync(git, ['init', '-q', '--bare', remote]);
+  execFileSync(git, ['init', '-q', '--bare', '-b', 'main', remote]);
   s.runGit('remote', 'add', 'origin', remote);
   s.runGit('push', '-q', 'origin', 'main');
   s.runGit('fetch', '-q', 'origin');

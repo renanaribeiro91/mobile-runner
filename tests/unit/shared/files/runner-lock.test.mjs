@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFile, stat, symlink, unlink, writeFile } from 'node:fs/promises';
+import { readFile, rename, stat, symlink, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fixture } from '../../../support/helpers.mjs';
@@ -50,7 +50,8 @@ test('release não apaga lock substituído, mesmo com PID e início idênticos',
   const lease = await acquireRunnerLock(root);
   const lock = path.join(root, 'runner.lock');
   const original = await readFile(lock, 'utf8');
-  await unlink(lock);
+  // Kept aside, not deleted: a file system may give a deleted file's number to the next one.
+  await rename(lock, `${lock}.old`);
   await writeFile(lock, original, { flag: 'wx' });
   await assert.rejects(lease.release(), { code: 'RUNNER_BUSY' });
   assert.equal(await readFile(lock, 'utf8'), original);

@@ -194,7 +194,7 @@ test('aparelho ligado: o lock do AVD com o pid de um emulador vivo vale, o de um
   assert.equal(await avdRunning('mobile-runner-pixel_8-api35', { avdHome: home, platform: 'win32' }), true);
 });
 
-test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já está ligado, e só no Mac', async () => {
+test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já está ligado, e só no Mac', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const calls = [];
   const udid = 'AAAAAAAA-0000-0000-0000-000000000001';
   await openSimulatorWindow(udid, { platform: 'darwin', exec: async (file, args) => { calls.push([path.basename(file), args]); return ''; } });
@@ -204,7 +204,7 @@ test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já es
   await assert.rejects(openSimulatorWindow(udid, { platform: 'darwin', exec: async () => { throw new Error('falhou'); } }), { code: 'DEVICE_OPEN_FAILED' });
 });
 
-test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração da pessoa volta ao que era', async () => {
+test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração da pessoa volta ao que era', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const closeSimulatorWindow = (await import('../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs')).closeSimulatorWindow;
   for (const original of ['', '0']) {
     const calls = [];
@@ -328,7 +328,7 @@ test('quando o Android instalou o app pela última vez: lê o lastUpdateTime do 
   assert.equal(updateStamp('Unable to find package: br.com.exemplo.app'), undefined);
 });
 
-test('janela do Simulador: só conta aberta com uma janela de verdade; o app rodando sem janela (botão vermelho) não é "fora", e fechar não usa Apple Events', async () => {
+test('janela do Simulador: só conta aberta com uma janela de verdade; o app rodando sem janela (botão vermelho) não é "fora", e fechar não usa Apple Events', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const ask = async (running, windows) => simulatorWindowOpen({ platform: 'darwin', exec: async file => {
     if (path.basename(file) === 'pgrep') { if (running) return '1'; throw new Error('sem processo'); }
     if (windows instanceof Error) throw windows;

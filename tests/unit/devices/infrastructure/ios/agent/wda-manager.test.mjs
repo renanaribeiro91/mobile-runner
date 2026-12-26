@@ -1,4 +1,4 @@
-import test, { afterEach } from 'node:test';
+import nodeTest, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -11,6 +11,9 @@ import { announcedAddress, deviceFailure, reasonOf } from '../../../../../../src
 import { releaseIdleAgents, releaseParkedAgents } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-parking.mjs';
 import { createWdaClient } from '../../../../../../src/contexts/devices/infrastructure/ios/agent/wda-client.mjs';
 import { createControlRegistry } from '../../../../../../src/contexts/devices/application/session/device-controls.mjs';
+
+// The iPhone's agent is opened by Xcode: there is none of it off a Mac.
+const test = process.platform === 'darwin' ? nodeTest : nodeTest.skip;
 
 afterEach(() => releaseParkedAgents());
 

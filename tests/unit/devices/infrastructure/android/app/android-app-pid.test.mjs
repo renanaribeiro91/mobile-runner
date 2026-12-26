@@ -49,3 +49,8 @@ test('o aparelho virtual usa o SDK que tem a imagem dele; sem imagem em nenhum, 
   await mkdir(path.join(own, sysdir), { recursive: true });
   assert.equal(await avdImageSdk('mobile-runner-36', [own, managed], avdHome), own);
 });
+
+test('outro app cujo nome começa igual (a versão de testes) não conta como o app aberto', () => {
+  assert.equal(simulatorAppRunning('901\t0\tUIKitApplication:a.b.dev[1234][rb-legacy]\n', 'a.b'), false);
+  assert.equal(simulatorAppRunning('901\t0\tUIKitApplication:a.b.dev[1234][rb-legacy]\n', 'a.b.dev'), true);
+});

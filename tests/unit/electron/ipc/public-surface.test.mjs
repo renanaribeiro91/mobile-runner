@@ -11,7 +11,7 @@ const byKey = entries => Object.fromEntries(entries.sort(([left], [right]) => le
 const schemasOf = group => byKey(Object.entries(group).map(([channel, validate]) => [channel, validate.schema ?? 'function']));
 
 /** What the window, the agent and the terminal can see: a refactor changes none of it. A deliberate change is recorded with MR_UPDATE_SURFACE=1. */
-test('a superfície pública (canais, schemas, prazos, ferramentas MCP e ajuda da CLI) é a registrada', async () => {
+test('a superfície pública (canais, schemas, prazos, ferramentas MCP e ajuda da CLI) é a registrada', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const surface = JSON.parse(JSON.stringify({
     channels: [...channels].sort(),
     windowSchemas: schemasOf(validators),

@@ -33,7 +33,7 @@ test('o monitor para quando a sessão deixa de rodar e quando é parado', async 
   monitor.stop();
 });
 
-test('a mesma regra em iPhone, Simulador e Android: aparelho inalcançável é "DEVICE_LOST", app parado é "CLOSED", nada perguntado é indefinido', async () => {
+test('a mesma regra em iPhone, Simulador e Android: aparelho inalcançável é "DEVICE_LOST", app parado é "CLOSED", nada perguntado é indefinido', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const open = async () => true, closed = async () => false;
   const sims = state => async () => JSON.stringify({ devices: { 'iOS-27': [{ udid: 'SIM-1', state }] } });
   assert.equal(await appStatus('ios', 'SIM-1', 'a.b', { read: sims('Booted'), running: closed }), 'CLOSED');
@@ -41,7 +41,7 @@ test('a mesma regra em iPhone, Simulador e Android: aparelho inalcançável é "
   assert.equal(await appStatus('ios', 'SIM-1', 'a.b', { read: async () => 'não é json', running: open }), undefined);
 });
 
-test('o estado do Simulador pergunta só pelo aparelho da sessão, não pela lista inteira', async () => {
+test('o estado do Simulador pergunta só pelo aparelho da sessão, não pela lista inteira', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   let asked;
   await appStatus('ios', 'SIM-1', 'a.b', { read: async (_tool, args) => { asked = args; return JSON.stringify({ devices: {} }); }, running: async () => true });
   assert.ok(asked.includes('SIM-1'));

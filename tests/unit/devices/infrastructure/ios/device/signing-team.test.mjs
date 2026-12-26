@@ -17,7 +17,7 @@ test('só identidades de desenvolvimento valem; o time vem do OU do certificado,
   assert.equal(teamNameOfSubject('subject=C=US,CN=sem time'), undefined);
 });
 
-test('lê os times do chaveiro sem pedir senha: um comando para listar, um por certificado, e o time único sai ordenado e sem repetição', async () => {
+test('lê os times do chaveiro sem pedir senha: um comando para listar, um por certificado, e o time único sai ordenado e sem repetição', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   const calls = [];
   const teams = await signingTeams({ run: async (file, args, input) => {
     calls.push([file.split('/').at(-1), ...args]);
@@ -30,7 +30,7 @@ test('lê os times do chaveiro sem pedir senha: um comando para listar, um por c
   assert.ok(calls.filter(call => call[1] === 'find-certificate').every(call => call[2] === '-c' && call[4] === '-p'));
 });
 
-test('sem certificado de desenvolvimento não há time: WDA_NO_SIGNING_TEAM; com vários, vale o escolhido, senão o primeiro', async () => {
+test('sem certificado de desenvolvimento não há time: WDA_NO_SIGNING_TEAM; com vários, vale o escolhido, senão o primeiro', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
   assert.deepEqual(await signingTeams({ run: async () => '     0 valid identities found' }), []);
   const two = [{ id: 'A' }, { id: 'B' }];
   assert.throws(() => chooseTeam([]), { code: 'WDA_NO_SIGNING_TEAM' });

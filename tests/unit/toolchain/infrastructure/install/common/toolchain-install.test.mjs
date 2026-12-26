@@ -260,7 +260,7 @@ test('Emulador: emulator -list-avds que falha não vira lista vazia', async t =>
   await installAndroidSdk(sdkOptions(root));
   await fakeAvdTools(sdk);
   await writeFile(path.join(sdk, 'emulator/emulator'), script('exit 3'), { mode: 0o755 });
-  await assert.rejects(installAndroidEmulator(sdkOptions(root, { arch: 'x64' })), { code: 'TOOLCHAIN_INSTALL_FAILED' });
+  await assert.rejects(installAndroidEmulator(sdkOptions(root, { arch: 'x64', accelerationProbe: async () => 'READY' })), { code: 'TOOLCHAIN_INSTALL_FAILED' });
   assert.equal(await exists(path.join(sdk, 'avdmanager-calls')), false);
 });
 

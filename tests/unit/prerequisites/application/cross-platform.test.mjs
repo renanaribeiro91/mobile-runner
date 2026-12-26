@@ -35,7 +35,7 @@ test('.bat e .cmd no Windows vão pelo cmd.exe com a linha de comando entre aspa
 test('yarn instalado como yarn.cmd é resolvido e lançado pelo cmd.exe no Windows', async t => {
   const bin = await fixture(t);
   await writeFile(path.join(bin, 'yarn.cmd'), '@echo off\r\n');
-  const file = await resolveBinary('yarn', { platform: 'win32', env: { PATH: bin, PATHEXT: '.COM;.EXE;.BAT;.CMD' } });
+  const file = await resolveBinary('yarn', { platform: 'win32', env: { PATH: bin, PATHEXT: '.com;.exe;.bat;.cmd' } });
   assert.equal(file.toLowerCase(), path.join(bin, 'yarn.cmd').toLowerCase());
   assert.deepEqual(spawnTarget(file, ['install'], { platform: 'win32', env: { COMSPEC } }).args.slice(0, 3), ['/d', '/s', '/c']);
 });
@@ -121,6 +121,14 @@ test('chave do plano: no Windows não exige modo 0600 nem dono (o arquivo sai 06
   await chmod(path.join(root, 'plan-digest-key.v1'), 0o644);
   await assert.rejects(getPlanDigestKey(root, { platform: 'linux' }), { code: 'CONFIG_INVALID' });
   assert.deepEqual(await getPlanDigestKey(root, { platform: 'win32' }), key);
+});
+
+test('as ferramentas do Android usam a pasta de aparelhos que a pessoa escolheu, a mesma em que o Runner os procura', () => {
+  const source = { ANDROID_USER_HOME: '/dados/android', ANDROID_AVD_HOME: '/dados/avd' };
+  const env = sdkToolEnv({ sdk: '/sdk', javaHome: '/jdk', platform: 'linux', source });
+  assert.equal(env.ANDROID_USER_HOME, '/dados/android');
+  assert.equal(env.ANDROID_AVD_HOME, '/dados/avd');
+  assert.ok(!('ANDROID_USER_HOME' in sdkToolEnv({ sdk: '/sdk', javaHome: '/jdk', platform: 'linux', source: {} })));
 });
 
 test('programas filhos no Windows recebem o ambiente mínimo do perfil; nos outros sistemas, nada a mais', () => {

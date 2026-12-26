@@ -69,13 +69,13 @@ test('conectar adiciona; atualizar remove antes; remover desfaz; erros têm cód
 
 const entryIn = (root, folder) => `${root}/runtime/${folder}/src/cli.mjs`;
 const targetFor = (root, folder) => import('../../../../electron/agents/agent-target.mjs').then(({ resolveAgentTarget }) => resolveAgentTarget({ dataDir: root,
-  resolveNode: async name => `/usr/local/bin/${name}`, resolveEntry: async () => entryIn(root, folder) }));
+  resolveNode: async name => `/opt/example/bin/${name}`, resolveEntry: async () => entryIn(root, folder) }));
 
 test('o comando do agente é um Node real e um iniciador de caminho fixo que aponta para a entrada atual', async t => {
   const root = await fixture(t);
   for (const folder of ['abc', 'def']) { await mkdir(path.dirname(entryIn(root, folder)), { recursive: true }); await writeFile(entryIn(root, folder), ''); }
   const first = await targetFor(root, 'abc');
-  assert.deepEqual(first, { command: '/usr/local/bin/node', args: [`${root}/bin/mcp.mjs`, 'mcp'], env: { MR_DATA_DIR: root } });
+  assert.deepEqual(first, { command: '/opt/example/bin/node', args: [`${root}/bin/mcp.mjs`, 'mcp'], env: { MR_DATA_DIR: root } });
   assert.notEqual(first.command, process.execPath);
   const launcher = await readFile(first.args[0], 'utf8');
   assert.equal(launcher, `const { main } = await import(${JSON.stringify(pathToFileURL(entryIn(root, 'abc')).href)});\nawait main(process.argv.slice(2));\n`);
