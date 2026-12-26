@@ -1,12 +1,12 @@
 // The packed app is what ships, so it is what gets proven: it packs the working tree (electron-builder --dir, unsigned, in a temp folder), checks every dist/, electron/ and src/ file
 // against the repository, opens the package on its own data folder, walks every screen and measures the time to the first usable screen and the memory at rest.
-// Usage: node scripts/verification/smoke-package.mjs [--app "<Mobile Runner.app>"] [--out <folder for screenshots>]. Never touches the installed app, its data or its sessions.
+// Usage: node scripts/verification/smoke-package.mjs [--app "<Mobile Runner.app, or the unpacked folder on Linux and Windows>"] [--out <folder for screenshots>]. Never touches the installed app, its data or its sessions.
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { SCREENS } from './smoke-package.constants.mjs';
+import { PACKAGES, SCREENS } from './smoke-package.constants.mjs';
 import { exec } from '../../src/shared/process/execution/child.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -14,17 +14,18 @@ const args = process.argv.slice(2);
 const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const work = await realpath(await mkdtemp(path.join(os.tmpdir(), 'mr-package-')));
 const out = option('--out');
+const system = PACKAGES[process.platform];
 let child;
 try {
   let app = option('--app');
   if (!app) {
-    const packed = spawnSync('npx', ['electron-builder', '--dir', '--mac', '--publish', 'never', `--config.directories.output=${path.join(work, 'release')}`], { cwd: root, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' }, stdio: 'inherit' });
+    const packed = spawnSync(process.execPath, [path.join(root, 'node_modules/electron-builder/cli.js'), '--dir', system.flag, '--publish', 'never', `--config.directories.output=${path.join(work, 'release')}`], { cwd: root, env: { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: 'false' }, stdio: 'inherit' });
     if (packed.status !== 0) throw new Error('electron-builder falhou');
-    app = path.join(work, 'release', `mac-${process.arch === 'arm64' ? 'arm64' : 'x64'}`, 'Mobile Runner.app');
+    app = path.join(work, 'release', system.folder(process.arch));
     // macOS kills an unsigned arm64 binary at launch: the local package gets an ad-hoc signature, like the one a release carries.
-    if (spawnSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' }).status !== 0) throw new Error('codesign falhou');
+    if (process.platform === 'darwin' && spawnSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' }).status !== 0) throw new Error('codesign falhou');
   }
-  const parity = spawnSync(process.execPath, [path.join(root, 'scripts/release/verify-parity.mjs'), app], { stdio: 'inherit' });
+  const parity = spawnSync(process.execPath, [path.join(root, 'scripts/release/verify-parity.mjs'), path.join(app, system.archive)], { stdio: 'inherit' });
   if (parity.status !== 0) throw new Error('o pacote difere do repositório');
 
   const data = path.join(work, 'data');
@@ -43,7 +44,7 @@ try {
     }`;
   await exec(process.execPath, ['--input-type=module', '-e', seed], { env: { ...process.env, MR_DATA_DIR: data }, maxBuffer: 1 << 26 });
   const started = Date.now();
-  child = spawn(path.join(app, 'Contents/MacOS/Mobile Runner'), ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${path.join(work, 'profile')}`], { shell: false, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, MR_DATA_DIR: data } });
+  child = spawn(path.join(app, system.program), ['--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${path.join(work, 'profile')}`], { shell: false, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, MR_DATA_DIR: data } });
   const endpoint = await new Promise((resolve, reject) => {
     let tail = '';
     child.once('exit', () => reject(new Error('o app fechou antes de abrir')));
@@ -69,6 +70,7 @@ try {
   await cdp.send('Performance.enable');
   const heapMb = async () => { await cdp.send('HeapProfiler.collectGarbage'); return (await cdp.send('Performance.getMetrics')).metrics.find(metric => metric.name === 'JSHeapUsedSize').value / 1048576; };
   const memory = async () => {
+    if (process.platform === 'win32') return []; // shortcut: Windows has no ps, measure there when a Windows machine runs this
     const { stdout } = await exec('ps', ['-A', '-o', 'pid=,ppid=,rss=,command=']);
     const rows = stdout.trim().split('\n').map(line => { const [pid, ppid, rss, ...command] = line.trim().split(/\s+/); return { pid: Number(pid), ppid: Number(ppid), mb: Number(rss) / 1024, command: command.join(' ') }; });
     const family = new Set([child.pid]);
