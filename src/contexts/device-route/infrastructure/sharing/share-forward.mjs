@@ -2,6 +2,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import { pipeline } from 'node:stream';
+import { LOCALHOST } from '../../../../shared/network/loopback.constants.mjs';
 import { injectObserver } from '../../domain/observed-page.mjs';
 import { fastGzip, gzipHeaders, plainBody } from './compress.mjs';
 import { collectBody } from './http-intake.mjs';
@@ -41,7 +42,7 @@ export function forwardRequest(req, res, { targetPort, observe, compress }) {
   const headers = upstreamHeaders(req, targetPort);
   if (document) headers['accept-encoding'] = 'identity';
   const exchange = observe ? watchExchange(req, observe) : null;
-  const upstream = http.request({ host: 'localhost', port: targetPort, method: req.method, path: req.url, headers }, response => {
+  const upstream = http.request({ ...LOCALHOST, port: targetPort, method: req.method, path: req.url, headers }, response => {
     if (document && /text\/html/i.test(String(response.headers['content-type'] ?? ''))) return sendPage(response, res, exchange);
     const packed = compress ? gzipHeaders(req, response) : null;
     res.writeHead(response.statusCode, packed ?? response.headers);
@@ -60,7 +61,7 @@ export function forwardRequest(req, res, { targetPort, observe, compress }) {
 
 /** Dev-server HMR uses WebSocket upgrades: tunnel the raw bytes. */
 export function tunnelUpgrade(req, socket, head, { targetPort, observe, track }) {
-  const upstream = net.connect(targetPort, 'localhost', () => {
+  const upstream = net.connect({ ...LOCALHOST, port: targetPort }, () => {
     const headers = Object.entries(upstreamHeaders(req, targetPort)).map(([key, value]) => `${key}: ${value}`);
     upstream.write(`${req.method} ${req.url} HTTP/1.1\r\n${headers.join('\r\n')}\r\n\r\n`);
     upstream.write(head); socket.pipe(upstream).pipe(socket);

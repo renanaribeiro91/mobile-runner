@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fixture } from '../../../../support/helpers.mjs';
 import { reserveLoopbackPort } from '../../../../../src/shared/process/ports/ports.mjs';
+import { fetchLocal } from '../../../../../src/shared/network/loopback.mjs';
 import { RunnerError } from '../../../../../src/shared/domain/errors/errors.mjs';
 import { startWebServer } from '../../../../../src/contexts/build/infrastructure/web-server/start-web-server.mjs';
 
@@ -44,7 +45,7 @@ test('espera a liberação efetiva da porta antes de declarar PORT_OWNER_MISMATC
   setTimeout(() => previous.close(), 600);
   const running = await starting;
   t.after(() => running.stop());
-  assert.equal(await (await fetch(`${running.serverUrl}/health`)).text(), 'own');
+  assert.equal(await (await fetchLocal(`${running.serverUrl}/health`)).text(), 'own');
 });
 
 // The tool that lists listeners (lsof, netstat) can fail or answer late while the server is already up: only a failure that persists ends the session.

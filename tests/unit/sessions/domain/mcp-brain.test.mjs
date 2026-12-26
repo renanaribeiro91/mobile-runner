@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { slotsOf } from '../../../../src/contexts/sessions/domain/intents.mjs';
 import os from 'node:os';
 import { PassThrough } from 'node:stream';
+import { prepare } from '../../../../src/entrypoints/mcp/request/prepare.mjs';
 import { handleMessage, serveMcp, tools } from '../../../../src/mcp.mjs';
 import { INTENTS, hear, route } from '../../../../src/contexts/sessions/domain/intents.mjs';
 import { agentChannels } from '../../../../src/contexts/agents/infrastructure/agent-socket.mjs';
@@ -439,6 +440,14 @@ test('revisão 5: nome que não casa com clareza pergunta, em vez de escolher o 
   const guess = await use('session_stop', { session: 'sessão da conta corrente' }, stopping);
   assert.match(guess.text, /Não achei a sessão "sessão da conta corrente"/);
   assert.equal(stopping.channelCalls('session.stop').length, 0);
+});
+
+test('"limpa tudo" vale para o que este computador tem: fora do Mac, sem a categoria do iPhone, limpa em vez de perguntar', async () => {
+  const tool = tools.find(item => item.name === 'cache_prune'), { items } = tool.inputSchema.properties;
+  const offered = ['dependencies', 'node', 'android', 'records', 'copies', 'old'];
+  const elsewhere = { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, items: { ...items, items: { enum: offered } } } } };
+  assert.deepEqual((await prepare(elsewhere, { say: 'limpa tudo' }, async () => null)).args.items, offered);
+  assert.match((await prepare(elsewhere, { say: 'limpa o iphone' }, async () => null)).reply, /falta items/);
 });
 
 test('revisão 6: lista de categorias vazia é falta, e tudo só quando a pessoa diz tudo', async () => {

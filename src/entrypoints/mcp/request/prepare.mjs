@@ -41,7 +41,9 @@ function readPhrase(request, phrase) {
   const { slots, fields } = hear(tool.name, phrase);
   const heard = { platform: slots.platform, ref: slots.ref, device: SUBJECT_DEVICE.has(tool.name) ? undefined : slots.device, environment: slots.environment, port: slots.port, url: slots.url, ...(slots.path ? { ['file' in properties ? 'file' : 'path']: slots.path } : {}), ...fields };
   const understood = /** @type {string[]} */ ([]);
-  for (const [field, value] of Object.entries(heard)) {
+  for (const [field, words] of Object.entries(heard)) {
+    // "Tudo" is everything this computer has: a list keeps only what the tool offers here.
+    const offered = properties[field]?.items?.enum, value = Array.isArray(words) && offered ? words.filter(item => offered.includes(item)) : words;
     if (value === undefined || value === '' || (Array.isArray(value) && !value.length) || !(field in properties)) continue;
     const done = coerce(value, properties[field], field);
     if ('bad' in done) continue;

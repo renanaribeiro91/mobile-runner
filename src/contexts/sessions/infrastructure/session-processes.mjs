@@ -1,5 +1,7 @@
 // @ts-check
 import { exec } from '../../../shared/process/execution/child.mjs';
+import { readdir, readFile, readlink } from 'node:fs/promises';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { processIdentity } from '../../../shared/files/runner-lock.mjs';
 import { killTree } from '../../../shared/process/termination/kill-tree.mjs';
@@ -50,8 +52,19 @@ export async function processesGone(/** @type {any} */ state, deps) {
 
 const insideFolder = (text, folder) => text.includes(folder + '/') || text.includes(folder + '\\') || text.endsWith(folder);
 
-/** Command lines and working folders of every process, as `ps` and `lsof` (macOS, Linux) or the process table (Windows) report them. */
+/** Linux tells it itself, with neither ps nor lsof installed. Another user's process hides its folder, never its arguments. */
+async function linuxProcessPlaces(procRoot = '/proc') {
+  const pids = (await readdir(procRoot)).filter(name => /^\d+$/.test(name));
+  const places = await Promise.all(pids.map(pid => Promise.all([
+    readFile(path.join(procRoot, pid, 'cmdline'), 'utf8').then(text => text.replaceAll('\0', ' ').trim(), () => ''),
+    readlink(path.join(procRoot, pid, 'cwd')).catch(() => ''),
+  ])));
+  return places.flat().filter(Boolean);
+}
+
+/** Command lines and working folders of every process, as `ps` and `lsof` (macOS), `/proc` (Linux) or the process table (Windows) report them. */
 async function listProcessPlaces(platform) {
+  if (platform === 'linux') return linuxProcessPlaces();
   const options = { maxBuffer: 64 * 1024 * 1024, timeout: 20000 };
   if (platform === 'win32') {
     const { stdout } = await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }'], options);

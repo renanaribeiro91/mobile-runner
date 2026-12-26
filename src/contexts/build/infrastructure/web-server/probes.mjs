@@ -1,7 +1,9 @@
 import net from 'node:net';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { fetchLocal } from '../../../../shared/network/loopback.mjs';
+import { LOOPBACKS } from '../../../../shared/network/loopback.constants.mjs';
 import { portOwnership } from '../../../../shared/process/ports/port-listeners.mjs';
-import { PROBE_TIMEOUT_MS, SAMPLE_CHARS, ENOUGH_CHARS, HTML_PAGE, LOOPBACKS } from './probes.constants.mjs';
+import { PROBE_TIMEOUT_MS, SAMPLE_CHARS, ENOUGH_CHARS, HTML_PAGE } from './probes.constants.mjs';
 
 export async function assertPortOwner(port, processGroup) {
   const ownership = await portOwnership(port, processGroup).catch(() => { throw new RunnerError('PORT_OWNER_UNVERIFIED'); });
@@ -35,7 +37,7 @@ async function firstText(reader) {
 /** Whether the address answers with the artifact itself, and not with the app's fallback page. */
 export async function artifactResponds(url) {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), redirect: 'error', cache: 'no-store' });
+    const response = await fetchLocal(url, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS), redirect: 'error', cache: 'no-store' });
     if (response.status !== 200) { await response.body?.cancel(); return false; }
     if (!response.body) return false;
     const reader = response.body.getReader();

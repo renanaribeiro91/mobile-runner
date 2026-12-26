@@ -1,3 +1,4 @@
+import { fetchLocal } from '../../../../../shared/network/loopback.mjs';
 import { mapAddressOf, originalPosition, parseSourceMap } from '../../../domain/inspector/source-map.mjs';
 import { TIMEOUT_MS, BUDGET_MS, MAX_BYTES, MISS_MS, MAX_SCRIPTS } from './source-origin.constants.mjs';
 
@@ -20,7 +21,7 @@ async function readLimited(/** @type {Response} */ response) {
 /** `{ text, validator }`; with `known` (the validator of a copy already held) an unchanged file answers `{ same: true }` without a body. */
 async function fetchText(/** @type {string} */ address, /** @type {string | undefined} */ known) {
   try {
-    const response = await fetch(address, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: known ? { [known.startsWith('W/') || known.startsWith('"') ? 'if-none-match' : 'if-modified-since']: known } : {} });
+    const response = await fetchLocal(address, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: known ? { [known.startsWith('W/') || known.startsWith('"') ? 'if-none-match' : 'if-modified-since']: known } : {} });
     if (response.status === 304) return { same: true };
     if (!response.ok || Number(response.headers.get('content-length') ?? 0) > MAX_BYTES) return null;
     const text = await readLimited(response);
