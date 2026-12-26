@@ -13,7 +13,7 @@ function setup() {
     const entry = entryOf(); sessions.set(name, entry);
     const taken = service.takeDevice(entry, asked, entry.controller.signal);
     await new Promise(resolve => setImmediate(resolve));
-    return { entry, taken, answer: () => { answers.at(-1)(answer); return taken; } };
+    return { entry, taken, answer: () => { answers.at(-1)(typeof answer === 'function' ? answer() : answer); return taken; } };
   };
   return { service, off, boot };
 }
@@ -35,7 +35,7 @@ test('o emulador que ficou ligado por causa de outra sessão em preparo desliga 
     const { service, off, boot } = setup();
     const first = await boot('a', { id: 'emulator-5554', name: 'Pixel', booted: true });
     await first.answer();
-    const second = await boot('b', { then: (resolve, reject) => Promise.resolve(answer()).then(resolve, reject) }, { ...intent, device: undefined });
+    const second = await boot('b', answer, { ...intent, device: undefined });
     await service.releaseDevices(first.entry);
     assert.deepEqual(off, []);
     await second.answer().catch(() => {});

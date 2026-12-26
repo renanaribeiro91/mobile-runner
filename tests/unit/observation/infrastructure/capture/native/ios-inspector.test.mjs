@@ -222,7 +222,7 @@ test('comando sem resposta falha sozinho em CDP_TIMEOUT: com o canal vivo a cone
   assert.equal(observer.page(), live, 'canal que segue falando não é derrubado');
   assert.deepEqual(await live.command('Runtime.callFunctionOn', {}), {});
   await assert.rejects(live.command('Runtime.evaluate', { expression: '1' }), { code: 'CDP_TIMEOUT' });
-  await new Promise(resolve => setTimeout(resolve, 50));
+  for (let tries = 0; observer.page() === live && tries < 100; tries++) await new Promise(resolve => setTimeout(resolve, 20));
   const again = await attached();
   assert.notEqual(again, live, 'canal mudo cai e reconecta sozinho');
   assert.deepEqual(await again.command('Runtime.callFunctionOn', {}), {});
