@@ -27,7 +27,10 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
     if (info[1] === '120000') {
       const location = record.slice(info[0].length);
       // Windows only creates links for an administrator.
-      requireCondition(platform !== 'win32' && staysInProject(location, await git(gitRoot, ['cat-file', 'blob', info[2]], 30000)), 'GIT_ARCHIVE_UNSAFE');
+      requireCondition(platform !== 'win32', 'GIT_LINKS_ON_WINDOWS');
+      const target = await git(gitRoot, ['cat-file', 'blob', info[2]], 30000);
+      // `git` answers without the spaces around the text: a target that has them is not the one that was read, so it is refused.
+      requireCondition(Buffer.byteLength(target) === Number(info[3]) && staysInProject(location, target), 'GIT_ARCHIVE_UNSAFE');
       links.add(location);
     }
     bytes += Number(info[3]);

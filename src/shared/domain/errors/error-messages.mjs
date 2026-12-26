@@ -22,6 +22,7 @@ export const errorMessages = {
   DISK_SPACE_CRITICAL: "O espaço em disco está abaixo de 5 GB, então a gravação não começou: o vídeo ficaria incompleto se o disco enchesse. Libere espaço em Ajustes (Liberar espaço) e grave de novo.",
   DISK_FULL: "O disco está cheio e o arquivo não foi salvo. Libere espaço em Ajustes (Liberar espaço) e salve de novo.",
   RECORDING_ALREADY_RUNNING: "Já existe uma gravação em andamento nesta sessão. Pare a gravação atual antes de iniciar outra.",
+  RECORDING_LEFT_ON_PHONE: "O vídeo foi gravado, mas não deu para copiar tudo do celular. O que falta continua nele, em {place}. Confira se o aparelho está conectado e copie de lá; o que já veio está na pasta de evidências da sessão.",
   RECORDING_FAILED: "A gravação não gerou vídeo. Confira se o aparelho continua conectado e tente novamente.",
   RECORDING_NOT_RUNNING: "Não há gravação em andamento nesta sessão. Inicie uma gravação primeiro.",
   SESSION_NOT_LIVE: "A sessão não está em execução. Inicie a sessão novamente para usar o aparelho.",
@@ -246,6 +247,7 @@ export const errorMessages = {
   PORT_INVALID: "A porta informada é inválida. Use um número de 1 a 65535.",
   // Git, repositórios e origem do código
   GIT_ARCHIVE_UNSAFE: "A versão do código escolhida tem itens que o Runner não copia por segurança, como links para fora do projeto ou submódulos. Escolha outra versão ou remova esses itens.",
+  GIT_LINKS_ON_WINDOWS: "A versão do código escolhida tem links de arquivo ou de pasta, que o Windows só cria com permissão de administrador. Rode a pasta do projeto no computador ou escolha uma versão sem links.",
   GIT_ARCHIVE_FAILED: "Não foi possível copiar os arquivos da versão do código escolhida. Confira o espaço em disco e o acesso ao projeto e tente de novo.",
   SOURCE_MODE_INVALID: "O código escolhido é inválido. Escolha o código local, uma versão específica ou o repositório remoto.",
   SOURCE_REF_REQUIRES_REF_MODE: "Uma versão do código só pode ser informada com a opção de versão específica. Remova a versão ou troque a opção.",

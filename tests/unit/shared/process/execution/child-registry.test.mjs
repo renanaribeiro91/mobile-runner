@@ -51,3 +51,15 @@ test('o que outro Runner vivo iniciou na mesma pasta de dados não é encerrado;
   await app.reap();
   assert.deepEqual(ended, [100, 200]);
 });
+
+test('dois Runners gravando ao mesmo tempo na mesma pasta de dados não perdem o registro um do outro', async () => {
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'mr-children-')), 'runtime', 'children.json');
+  const pids = Array.from({ length: 20 }, (_, index) => 100 + index), ended = [];
+  const identities = new Map([[1, 'app'], [2, 'terminal'], ...pids.map(pid => [pid, 'vivo'])]);
+  const runner = owner => createChildRegistry({ file, owner, identity: async pid => identities.get(pid) ?? null, terminate: async pid => { ended.push(pid); identities.delete(pid); }, signal: () => {} });
+  const app = runner(1), terminal = runner(2);
+  await Promise.all(pids.map((pid, index) => (index % 2 ? app : terminal).remember(pid)));
+  identities.delete(1); identities.delete(2);
+  await runner(3).reap();
+  assert.deepEqual(ended.sort(), pids);
+});

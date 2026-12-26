@@ -18,7 +18,8 @@ async function recordOnce(t, pull) {
     return '';
   };
   const recording = await startRecording('android', 'emulator-5554', file, { exec, start: () => child, tool: async () => 'adb' });
-  return { file, files: await recording.stop(), removed, tries };
+  const ended = await recording.stop().then(files => ({ files }), error => ({ error }));
+  return { file, ...ended, removed, tries };
 }
 
 test('uma cópia que cai no meio é tentada de novo, e o vídeo só sai do celular depois de copiado', async t => {
@@ -30,9 +31,11 @@ test('uma cópia que cai no meio é tentada de novo, e o vídeo só sai do celul
   assert.ok(tries[0] >= 600000);
 });
 
-test('um vídeo que não pôde ser copiado fica no celular e não deixa um pedaço no computador', async t => {
-  const { file, files, removed } = await recordOnce(t, async (_count, local) => { await writeFile(local, 'parte'); throw new Error('conexão caiu'); });
-  assert.deepEqual(files, []);
+test('um vídeo que não pôde ser copiado fica no celular, a pessoa sabe onde, e não sobra um pedaço no computador', async t => {
+  const { file, error, removed } = await recordOnce(t, async (_count, local) => { await writeFile(local, 'parte'); throw new Error('conexão caiu'); });
+  assert.equal(error?.code, 'RECORDING_LEFT_ON_PHONE');
+  assert.match(JSON.stringify(error), /\/sdcard\/mr-rec-\d+-1\.mp4/);
   assert.deepEqual(removed, []);
   await assert.rejects(access(file));
+  await assert.rejects(access(`${file}.part`));
 });

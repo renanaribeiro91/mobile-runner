@@ -55,8 +55,10 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
     const liveToken = live?.token ?? observed?.token;
     // Two sessions that want the same binary compile it once: the second waits, then finds it recorded.
     const building = buildCache.exclusive(buildKey, buildSignal, async () => {
+      // The one that compiled first may have installed the parts of the SDK this app needs: its app is recorded under the toolchain of now.
+      Object.assign(inputs, await inputs.afterBuild());
       // The server.url compiled into the app carries the session token: a recorded build with another token would open a dead address.
-      const reused = await buildCache.find(buildKey, { liveToken });
+      const reused = await buildCache.find(keyOf(), { liveToken });
       if (reused) {
         await phase(entry, 'PHASE_BUILD_REUSED', inputs.byNative ? `App nativo igual ao da sessão anterior: reaproveitado (${path.basename(reused.receipt.file)}).`
           : `Reaproveitando ${path.basename(reused.receipt.file)} (mesma versão do código, variáveis e passos da última vez).`);

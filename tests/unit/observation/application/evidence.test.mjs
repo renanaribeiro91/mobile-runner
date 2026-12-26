@@ -236,3 +236,17 @@ test('a sessão que para enquanto a gravação ainda abre não deixa o gravador 
   await Promise.all([starting, stopping]);
   assert.equal(stopped, true);
 });
+
+test('um vídeo que demora a sair do celular não segura o Parar da sessão, e chega depois', async () => {
+  let arrive, saved = false;
+  const copying = new Promise(resolve => { arrive = resolve; });
+  const { evidence } = make({ stopPatienceMs: 20, startRecording: async (_platform, _device, file) => ({ stop: async () => { await copying; await writeFile(file, 'mp4'); saved = true; return [file]; } }) });
+  const id = '42345678-1234-1234-1234-123456789abc';
+  await evidence.recordStart(id);
+  const ended = await Promise.race([evidence.stopAll(id).then(() => 'parou'), new Promise(resolve => setTimeout(resolve, 2000, 'preso'))]);
+  assert.equal(ended, 'parou');
+  assert.equal(saved, false);
+  arrive();
+  for (let turn = 0; turn < 100 && !saved; turn += 1) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(saved, true);
+});

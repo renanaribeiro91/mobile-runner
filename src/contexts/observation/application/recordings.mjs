@@ -2,13 +2,14 @@
 import { constants } from 'node:fs';
 import { chmod, copyFile, link } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { isPhysicalIos } from '../../devices/infrastructure/ios/device/devicectl.mjs';
-import { MIN_FREE_BYTES } from './evidence.constants.mjs';
+import { MIN_FREE_BYTES, STOP_PATIENCE_MS } from './evidence.constants.mjs';
 import { stampOf } from './evidence-session.mjs';
 
 /** The videos of a session: the Runner's own recorders and what the window records. */
-export function createSessionRecordings({ session: { liveSession, nativeDevice, store }, live, startRecording, windowRecord, webRecord, steps, freeBytes, now }) {
+export function createSessionRecordings({ session: { liveSession, nativeDevice, store }, live, startRecording, windowRecord, webRecord, steps, freeBytes, now, stopPatienceMs = STOP_PATIENCE_MS }) {
   const recordings = new Map();
   /** Recordings being opened: a second request in that moment never starts another. */
   const opening = new Map();
@@ -93,8 +94,8 @@ export function createSessionRecordings({ session: { liveSession, nativeDevice, 
       const inWindow = entry ? entry.window : isPhysicalIos(live(id)?.device?.id);
       // A recording still opening is stopped as soon as it has opened.
       const stopped = Promise.resolve(pending).then(() => recordStop(id)).catch(() => {});
-      // The window finishes its own file; a window that is closing never holds the core.
-      if (!inWindow) await stopped;
+      // The window finishes its own file; a window that is closing never holds the core. A long copy from the phone goes on by itself while the session ends.
+      if (!inWindow) await Promise.race([stopped, delay(stopPatienceMs, undefined, { ref: false })]);
     }
   }
 

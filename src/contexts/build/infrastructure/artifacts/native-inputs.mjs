@@ -11,7 +11,7 @@ import { NATIVE_DIR, ROOT_FILES, GENERATED_DIRS, WEB_BUNDLES, CONCURRENCY } from
 /** What a link stands for: a file or folder of the project (packages are answered by the lockfile), or only the address it names. */
 async function followed(root, file) {
   const real = await realpath(file).catch(() => null);
-  if (!real || !inside(root, real) || real.split(path.sep).includes('node_modules')) return null;
+  if (!real || !inside(root, real) || path.relative(root, real).split(path.sep).includes('node_modules')) return null;
   return { real, directory: (await stat(real)).isDirectory() };
 }
 

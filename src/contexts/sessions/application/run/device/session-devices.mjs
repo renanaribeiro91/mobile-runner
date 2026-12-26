@@ -4,15 +4,17 @@ import { seconds } from '../../../domain/elapsed.mjs';
 export function createSessionDevices({ devices, emulatorDns, phase, prepareControl, sessions, whileConnected }) {
   /** Virtual devices the Runner turned on, by id: the person's own (already on, or on by their hand) and physical ones never enter. */
   const poweredByRunner = new Set();
+  /** Those left on for a session that was still preparing, by id. @type {Map<string, any>} */
+  const heldForAnother = new Map();
 
   const ensureDevice = async (entry, intent, signal) => {
     entry.preparing = { platform: intent.platform, device: intent.device };
-    try { return await prepareDevice(entry, intent, signal); } finally { entry.preparing = null; }
+    try { return await prepareDevice(entry, intent, signal); } finally { entry.preparing = null; await releaseHeld(); }
   };
 
   const prepareDevice = async (entry, intent, signal) => {
     const target = await whileConnected(entry, intent.platform, intent.device, async () => devices.ensureTarget(intent.platform, intent.device, { signal, dnsServers: await emulatorDns(intent) }));
-    (entry.deviceIds ??= new Map()).set(target.id, { platform: intent.platform, asked: intent.device });
+    (entry.deviceIds ??= new Map()).set(target.id, { platform: intent.platform, asked: intent.device, name: target.name });
     if (target.booted) poweredByRunner.add(target.id);
     if (target.offline) await phase(entry, 'EMULATOR_OFFLINE', 'O emulador está sem acesso à internet e o app vai se ver offline. Confira a conexão deste computador (Wi-Fi, VPN ou proxy) e inicie de novo.', 'warn');
     return target;
@@ -51,15 +53,25 @@ export function createSessionDevices({ devices, emulatorDns, phase, prepareContr
   }
 
   /** A device being prepared has no id of its own yet: it is known by what the session asked for, and one that asked for none may get this one. */
-  const isPreparing = (other, id, { platform, asked }) => other.preparing?.platform === platform && [undefined, '', id, asked].includes(other.preparing.device);
+  const isPreparing = (other, id, { platform, asked, name }) => other.preparing?.platform === platform && [undefined, '', id, asked, `avd:${name}`].includes(other.preparing.device);
+
+  /** Turns off a device the Runner turned on, unless another session runs on it or may be about to. */
+  async function releaseDevice(entry, id, use) {
+    heldForAnother.delete(id);
+    if (!poweredByRunner.has(id)) return;
+    const others = [...sessions.values()].filter(other => other !== entry && !['STOPPED', 'FAILED', 'STOPPING', 'STOP_FAILED'].includes(other.state.state));
+    if (others.some(other => other.deviceIds?.has(id))) return;
+    if (others.some(other => isPreparing(other, id, use))) { heldForAnother.set(id, use); return; }
+    poweredByRunner.delete(id);
+    await devices.shutdownTarget?.(use.platform, id).catch(() => {});
+  }
+
+  /** The session a device was left on for failed or took another one: the device goes off then. */
+  async function releaseHeld() { for (const [id, use] of [...heldForAnother]) await releaseDevice(null, id, use); }
 
   /** A session ending turns off the virtual device the Runner turned on for it, unless another session still runs on it. */
   async function releaseDevices(entry) {
-    for (const [id, use] of entry.deviceIds ?? []) {
-      const shared = [...sessions.values()].some(other => other !== entry && !['STOPPED', 'FAILED', 'STOPPING', 'STOP_FAILED'].includes(other.state.state) && (other.deviceIds?.has(id) || isPreparing(other, id, use)));
-      if (shared || !poweredByRunner.delete(id)) continue;
-      await devices.shutdownTarget?.(use.platform, id).catch(() => {});
-    }
+    for (const [id, use] of entry.deviceIds ?? []) await releaseDevice(entry, id, use);
     entry.deviceIds = null;
   }
 

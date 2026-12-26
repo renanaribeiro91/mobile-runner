@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, mkdir, writeFile, readFile, rm, symlink } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -64,4 +64,20 @@ test('git que termina antes de o tar ser encontrado não deixa a extração espe
   const destination = path.join(temp, 'workspace');
   await stageGitSource({ root, sha, destination });
   assert.equal(await readFile(path.join(destination, 'a.txt'), 'utf8'), 'fixture');
+});
+
+test('link com espaço em volta do destino não engana a conferência, e no Windows o motivo é o do Windows', { skip: process.platform === 'win32' }, async t => {
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'runner-archive-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const root = path.join(temp, 'repo'), destination = path.join(temp, 'workspace'); await mkdir(path.join(root, 'a/b/d'), { recursive: true });
+  const git = await resolveBinary('git');
+  const run = (...args) => execFileSync(git, ['-C', root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args]).toString().trim();
+  run('init', '-q'); await writeFile(path.join(root, 'c'), 'fixture');
+  await symlink('../../../c', path.join(root, 'a/b/d/ ..'));
+  run('add', '.'); run('commit', '-qm', 'dentro');
+  await assert.rejects(stageGitSource({ root, sha: run('rev-parse', 'HEAD'), destination, platform: 'win32' }), { code: 'GIT_LINKS_ON_WINDOWS' });
+  await symlink(' ../../../outside', path.join(root, 'a/b/d/evil'));
+  run('add', '.'); run('commit', '-qm', 'fora');
+  await assert.rejects(stageGitSource({ root, sha: run('rev-parse', 'HEAD'), destination }), { code: 'GIT_ARCHIVE_UNSAFE' });
+  await assert.rejects(access(destination));
 });

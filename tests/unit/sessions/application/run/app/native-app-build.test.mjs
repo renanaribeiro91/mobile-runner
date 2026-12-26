@@ -8,7 +8,8 @@ import { createBuildCache } from '../../../../../../src/contexts/build/infrastru
 import { nativeInputsDigest } from '../../../../../../src/contexts/build/infrastructure/artifacts/native-inputs.mjs';
 import { createNativeAppBuild } from '../../../../../../src/contexts/sessions/application/run/app/native-app-build.mjs';
 
-test('a primeira compilação que baixa peças do SDK já serve para a sessão seguinte, sem compilar de novo', async t => {
+/** Um projeto Android cuja primeira compilação instala uma peça do SDK. */
+async function firstCompile(t) {
   const root = await fixture(t), work = path.join(root, 'work'), file = path.join(root, 'app-debug.apk');
   await mkdir(path.join(work, 'android'), { recursive: true });
   await writeFile(path.join(work, 'android/build.gradle'), 'android {}');
@@ -26,9 +27,22 @@ test('a primeira compilação que baixa peças do SDK já serve para a sessão s
     return buildApp({ entry: { root, id: 's', state: {}, nativeInputsFor: () => inputs }, intent: { platform: 'android', stage: 'dsv', repositoryId: 'loja.app', device: 'emulator-5554' },
       context: { workspace: work, node: {}, env: {} }, signal, buildSignal: signal, buildAbort: new AbortController() }, { address: 'emulador|14200', token: 'token', url: 'http://127.0.0.1:14200' });
   };
+  return { session, phases, compiled: () => compiled };
+}
+
+test('a primeira compilação que baixa peças do SDK já serve para a sessão seguinte, sem compilar de novo', async t => {
+  const { session, phases, compiled } = await firstCompile(t);
   await session();
   await session();
-  assert.equal(compiled, 1);
+  assert.equal(compiled(), 1);
+  assert.equal(phases.at(-1)[0], 'PHASE_BUILD_REUSED');
+  assert.equal(phases.some(([, message]) => message.includes('O código nativo mudou')), false);
+});
+
+test('duas sessões iniciadas juntas compilam uma vez só, mesmo quando a primeira baixa peças do SDK', async t => {
+  const { session, phases, compiled } = await firstCompile(t);
+  await Promise.all([session(), session()]);
+  assert.equal(compiled(), 1);
   assert.equal(phases.at(-1)[0], 'PHASE_BUILD_REUSED');
   assert.equal(phases.some(([, message]) => message.includes('O código nativo mudou')), false);
 });
