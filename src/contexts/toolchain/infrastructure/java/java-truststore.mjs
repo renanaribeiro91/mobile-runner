@@ -6,6 +6,7 @@ import { rename } from '../../../../shared/files/raw-fs.mjs';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
 import { dataDir } from '../../../../shared/files/paths.mjs';
+import { javaKeystore } from './java-keystore.mjs';
 import { caFile } from '../environment/corporate-ca.mjs';
 import { PASSWORD } from './java-truststore.constants.mjs';
 import { BLOCK } from '../environment/corporate-ca.constants.mjs';
@@ -33,17 +34,15 @@ export async function javaTrustOptions({ javaHome, platform = process.platform, 
     const options = `-Djavax.net.ssl.trustStore="${store}" -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=${PASSWORD}`;
     if (await stat(store).then(() => true, () => false)) return options;
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    const keytool = path.join(javaHome, 'bin', keytoolName(platform)), pending = path.join(dir, `java-${randomUUID()}.tmp`);
+    const keytool = path.join(javaHome, 'bin', keytoolName(platform)), name = path.join(dir, `java-${randomUUID()}`), pending = `${name}.tmp`, company = `${name}.jks`;
+    const into = ['-destkeystore', pending, '-deststoretype', 'PKCS12', '-deststorepass', PASSWORD];
     try {
-      await exec(keytool, ['-importkeystore', '-noprompt', '-srckeystore', cacerts, '-srcstorepass', PASSWORD, '-destkeystore', pending, '-deststoretype', 'PKCS12', '-deststorepass', PASSWORD]);
-      for (const block of local) {
-        const certificate = path.join(dir, `java-${randomUUID()}.pem`);
-        await writeFile(certificate, `${block}\n`, { mode: 0o600 });
-        try { await exec(keytool, ['-importcert', '-noprompt', '-alias', `mobile-runner-${new X509Certificate(block).fingerprint256.replaceAll(':', '').slice(0, 16).toLowerCase()}`, '-file', certificate, '-keystore', pending, '-storetype', 'PKCS12', '-storepass', PASSWORD]); }
-        finally { await rm(certificate, { force: true }); }
-      }
+      await exec(keytool, ['-importkeystore', '-noprompt', '-srckeystore', cacerts, '-srcstorepass', PASSWORD, ...into]);
+      const authorities = new Map(local.map(block => { const { fingerprint256, raw } = new X509Certificate(block); return [`mobile-runner-${fingerprint256.replaceAll(':', '').slice(0, 16).toLowerCase()}`, raw]; }));
+      await writeFile(company, javaKeystore(authorities, PASSWORD), { mode: 0o600 });
+      await exec(keytool, ['-importkeystore', '-noprompt', '-srckeystore', company, '-srcstoretype', 'JKS', '-srcstorepass', PASSWORD, ...into]);
       await rename(pending, store);
-    } finally { await rm(pending, { force: true }); }
+    } finally { await Promise.all([pending, company].map(file => rm(file, { force: true }))); }
     return options;
   } catch { return ''; }
 }
