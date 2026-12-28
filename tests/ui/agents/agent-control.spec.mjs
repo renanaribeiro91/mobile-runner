@@ -332,7 +332,7 @@ test('Agente pode tocar e digitar: uma chave só, igual em toda plataforma; a ab
     await expect(control.getByRole('switch')).toBeChecked();
     await expect(control.getByRole('switch')).toBeChecked();
     await expect(control.getByRole('button', { name: /automatizador/ })).toHaveCount(0);
-    await explains(control, 'O agente pode tocar, digitar, rolar e navegar no app', 'Ele é um adicional: o Runner abre e fecha sozinho, e o seu app roda com ou sem ele. Numa sessão sem cabo, ele também mostra a tela do iPhone.');
+    await explains(control, 'O agente pode tocar, digitar, rolar e navegar no app', 'Ele é um adicional: o Runner abre e fecha sozinho, e o seu app roda com ou sem ele. A tela do iPhone aparece com ou sem ele.');
     await expect(control).not.toContainText('Claude');
     await shoot(page, 'sessao-iphone-permitido');
     expect((await control.boundingBox()).height, 'o controle ocupa uma linha só: o espaço é do aparelho e dos logs').toBeLessThanOrEqual(36);

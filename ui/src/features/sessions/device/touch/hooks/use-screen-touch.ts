@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from 'react';
+import { useRef, type PointerEvent, type WheelEvent } from 'react';
 import { explain } from '../../../../../shared/runner/model/runner-error';
 import { pointOn, sendInput } from '../model/device-input';
 import type { Input } from '../types/device-input.types';
@@ -13,22 +13,22 @@ export function useScreenTouch({ sessionId, canvas, meta, interactive, ios, pick
   const waiting = useRef(false);
   const send = (input: Input) => {
     // A touch that waits for the device's control to be ready says so, and is delivered when it is; the clicks repeated meanwhile are not, or they would all land at once.
-    if (waiting.current && (input.action === 'tap' || input.action === 'swipe')) return;
+    if (waiting.current && (input.action === 'tap' || input.action === 'swipe')) return Promise.resolve();
     const preparing = window.setTimeout(() => { waiting.current = ios; setNotice(PREPARING_TOUCH); }, PREPARING_MS);
     const settled = () => { clearTimeout(preparing); waiting.current = false; };
-    void sendInput(sessionId, input).then(() => { settled(); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { settled(); setNotice(explain(error)); });
+    return sendInput(sessionId, input).then(() => { settled(); setNotice(current => current === PREPARING_TOUCH ? '' : current); }, error => { settled(); setNotice(explain(error)); });
   };
   const toDevice = (event: { clientX: number; clientY: number }) => pointOn(canvas.current, meta.current, event);
-  const press = useDevicePress({ sessionId, interactive, ios, toDevice, send });
-  const keys = useDeviceKeys({ interactive, ios, size: meta, toDevice, send, onTyping: () => setNotice('') });
-  const pick = useElementPick({ sessionId, picking, onFail: error => setNotice(explain(error)), onEnd: onPickEnd });
+  const press = useDevicePress({ sessionId, interactive, toDevice, send });
+  const keys = useDeviceKeys({ interactive, ios, size: meta, live: press.live, toDevice, send, onTyping: () => setNotice('') });
+  const pick = useElementPick({ sessionId, picking, size: meta, onFail: error => setNotice(explain(error)), onEnd: onPickEnd });
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
     if (press.follow(event) || !picking) return;
-    const point = toDevice(event); if (point) pick.hover(point);
+    const point = toDevice(event); if (point) pick.hover(point); else pick.leave();
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (picking) { const point = toDevice(event); if (point) { event.preventDefault(); pick.select(point); } }
-    else if (interactive) press.begin(event);
+    else if (interactive) { keys.settle(); press.begin(event); }
   }
-  return { send, trailLine: press.trailLine, handlers: { onPointerMove: pointerMove, onPointerDown: pointerDown, onPointerUp: press.end, onPointerCancel: press.cancel, onLostPointerCapture: press.cancel, onWheel: keys.wheel, onKeyDown: keys.keyDown } };
+  return { send, trailLine: press.trailLine, outline: pick.outline, handlers: { onPointerLeave: pick.leave, onPointerMove: pointerMove, onPointerDown: pointerDown, onPointerUp: press.end, onPointerCancel: press.cancel, onLostPointerCapture: press.cancel, onWheel: (event: WheelEvent<HTMLCanvasElement>) => { pick.leave(); keys.wheel(event); }, onKeyDown: keys.keyDown } };
 }

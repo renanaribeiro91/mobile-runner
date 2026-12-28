@@ -6,8 +6,10 @@ export const QUALITIES = [
   { size: 1280, bits: 2_000_000, fps: 30 },
   { size: 1024, bits: 1_000_000, fps: 30 },
 ];
-/** Seconds between complete pictures: a decoder that lost its way finds it again within this. */
-export const KEY_SECONDS = 2;
+/** What the phone's encoder is asked for beside the quality: complete pictures far apart, because each one is many times the size of the others and holds back what comes after it on the Wi-Fi, and no picture kept waiting inside the encoder. */
+export const QUICK_ENCODER = 'i-frame-interval=10,latency=1,priority=0';
+/** For an encoder that refuses that: only what every one knows. */
+export const PLAIN_ENCODER = 'i-frame-interval=10';
 /** A picture this much later than the quickest one, for this long, is a queue: starting again drops it. */
 export const LATE_MS = 700;
 export const LATE_FOR_MS = 1500;

@@ -9,9 +9,10 @@ import { imageSize } from '../../screen/stream/still-screen.mjs';
 /**
  * The live screen of an iPhone read by a small program of this Mac, as the same frames every other screen uses: `meta` when its size is known or turns, `image`, and `end` with the cause.
  * The program writes JPEG images one after the other to stdout and, when it cannot go on, why on stderr; an empty line there says a slow picture is still arriving. One that stays quiet (`firstMs`, then `silentMs`) is ended.
- * @param {HelperPicture & { emit: (frame: any) => void, silentMs: number, firstMs: number, start?: typeof spawn }} options
+ * `write` sends the program a line and `onSaid` hears what it says meanwhile.
+ * @param {HelperPicture & { emit: (frame: any) => void, silentMs: number, firstMs: number, onSaid?: (said: string) => void, start?: typeof spawn }} options
  */
-export function startHelperScreen({ helper, args, causeOf, emit, silentMs, firstMs, start = spawn }) {
+export function startHelperScreen({ helper, args, causeOf, emit, silentMs, firstMs, onSaid, start = spawn }) {
   /** @type {import('node:child_process').ChildProcess | undefined} */
   let child;
   let stopped = false, said = '';
@@ -32,13 +33,14 @@ export function startHelperScreen({ helper, args, causeOf, emit, silentMs, first
   void helper().then(binary => {
     if (stopped) return;
     listen(firstMs);
-    child = start(binary, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    child = start(binary, args, { shell: false, stdio: ['pipe', 'pipe', 'pipe'] });
+    child.stdin?.on('error', () => {});
     child.stdout?.on('data', split);
-    child.stderr?.on('data', data => { said = `${said}${data}`.trimStart().slice(-2000); if (!stopped) listen(silentMs); });
+    child.stderr?.on('data', data => { said = `${said}${data}`.trimStart().slice(-2000); onSaid?.(said); if (!stopped) listen(silentMs); });
     child.once('error', () => end('MIRRORING_HELPER_FAILED'));
     child.once('close', async () => end(await causeOf(said)));
   }).catch(error => end(error?.code ?? 'MIRRORING_HELPER_FAILED', error?.details?.reason));
-  return { stop };
+  return { stop, write: (/** @type {string} */ text) => { child?.stdin?.write(text); } };
 }
 
 /** One picture (PNG) from the same program. @param {HelperPicture & { firstMs: number, run?: typeof execFile }} options @returns {Promise<Buffer>} */

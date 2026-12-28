@@ -1,9 +1,19 @@
 // @ts-check
 import http from 'node:http';
-import { FF, SOI_BYTE, EOI_BYTE, SILENT_MS, MAX_FRAME_BYTES } from './mjpeg-stream.constants.mjs';
+import { FF, SOI_BYTE, EOI_BYTE, SOS_BYTE, SILENT_MS, MAX_FRAME_BYTES } from './mjpeg-stream.constants.mjs';
+
+/** Whether these bytes stop in the middle of a header segment, whose data may hold any bytes: what looked like the end of the image is part of it (macOS writes such data in the pictures of its screens). @param {Buffer} image */
+function insideHeader(image) {
+  for (let at = 2; image[at] === FF && image[at + 1] !== SOS_BYTE && image[at + 1] !== EOI_BYTE;) {
+    if (at + 4 > image.length) return true;
+    at += 2 + image.readUInt16BE(at + 2);
+    if (at >= image.length) return true;
+  }
+  return false;
+}
 
 /**
- * Splits a byte stream into whole JPEG images: entropy data never holds FF D9 (an FF there is followed by 00), so each SOI…EOI is one frame.
+ * Splits a byte stream into whole JPEG images: past the header, FF D9 only ends the image (an FF in its data is followed by 00).
  * Every byte is looked at once: the slices of a frame wait in a list and are joined (the one copy) when its end arrives, however many chunks it came in.
  */
 export function createJpegSplitter(/** @type {(jpeg: Buffer) => void} */ onFrame) {
@@ -25,8 +35,9 @@ export function createJpegSplitter(/** @type {(jpeg: Buffer) => void} */ onFrame
       if (marker >= chunk.length) { carried = true; break; }
       const byte = chunk[marker];
       if (inFrame && byte === EOI_BYTE) {
-        parts.push(chunk.subarray(start, marker + 1));
-        onFrame(Buffer.concat(parts));
+        const image = Buffer.concat([...parts, chunk.subarray(start, marker + 1)]);
+        if (insideHeader(image)) { cursor = marker + 1; continue; }
+        onFrame(image);
         parts = []; size = 0; inFrame = false; cursor = marker + 1;
       } else if (!inFrame && byte === SOI_BYTE) {
         inFrame = true;

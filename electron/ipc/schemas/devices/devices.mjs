@@ -12,6 +12,7 @@ const phoneId = { type: 'string', pattern: devicePattern };
 validators['device.stream'] = compile({ type: 'object', required: ['action'], oneOf: [{ required: ['sessionId'] }, { required: ['deviceId'] }], properties: { sessionId, deviceId: phoneId, action: { enum: ['start', 'stop'] }, retry: { type: 'boolean' } }, additionalProperties: false });
 validators['devices.pair'] = compile({ type: 'object', required: ['code'], properties: { code: { type: 'string', pattern: '^[0-9]{6}$' } }, additionalProperties: false });
 validators['devices.nearby'] = compile({ type: 'object', properties: {}, additionalProperties: false });
+validators['mirror.expect'] = compile({ type: 'object', required: ['on'], properties: { on: { type: 'boolean' } }, additionalProperties: false });
 validators['mirror.phones'] = compile({ type: 'object', properties: { look: { type: 'boolean' } }, additionalProperties: false });
 validators['device.location'] = compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['device.viewport'] = compile({ type: 'object', required: ['sessionId'], properties: { sessionId, reset: { type: 'boolean' }, window: { enum: ['maximize', 'restore'] }, params: { type: 'object' } }, additionalProperties: false });

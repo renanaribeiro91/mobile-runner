@@ -31,15 +31,17 @@ setInterval(() => {
   if (order.picture) picture(order.picture, order.turned);
   if (order.guide !== undefined) send(order.on, { kind: 'hint', guide: order.guide });
   if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'h264', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
+  if (order.chosen) event('mirror.chosen', order.chosen);
   if (order.nearby) nearby = order.nearby;
   if (order.task) event('window.task', order.task);
 }, 50);
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
-  else if (channel === 'mirror.phones') { note({ channel, ...payload }); result = { limit: 2, phones: data.phones }; }
+  else if (channel === 'mirror.phones') { note({ channel, ...payload }); result = { limit: 2, phones: data.phones, guide: data.guide }; }
+  else if (channel === 'mirror.expect') note({ channel, ...payload });
   else if (channel === 'devices.nearby') result = { step: nearby };
-  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
+  else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); if (!payload.deviceId.startsWith('espera')) setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
   else if (channel === 'recording.save') { note({ channel, name: payload.name, extension: payload.extension, bytes: files.get(payload.id), session: payload.sessionId ?? null }); result = { file: '/tmp/recordings/' + payload.name + '.' + payload.extension }; }
   else if (channel === 'task.done') note({ channel, ...payload });
@@ -48,8 +50,8 @@ process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
 
 const GALAXY = { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true };
 const PIXEL = { id: 'pixel', platform: 'android', name: 'Pixel 8', connection: 'wifi', ready: true };
-const IPHONE = { id: 'iphone', platform: 'ios', name: 'iPhone de Bia', connection: 'wifi', ready: true };
-const SECOND = { id: 'segundo', platform: 'ios', name: 'iPhone de Caio', connection: 'wifi', ready: true };
+const IPHONE = { id: 'iphone', platform: 'ios', name: 'iPhone de Bia', connection: 'usb', ready: true };
+const SECOND = { id: 'segundo', platform: 'ios', name: 'iPhone de Caio', connection: 'usb', ready: true };
 const LOCKED = { id: 'moto', platform: 'android', name: 'Moto G', connection: 'usb', ready: false, missing: 'Aceite a depuração USB na tela do celular.' };
 const RED = [220, 20, 20], BLUE = [20, 20, 220];
 
@@ -57,8 +59,8 @@ async function start(phones) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-mirror-')));
   const file = name => path.join(dataDir, name);
   await writeFile(file('core.mjs'), fakeCore); await writeFile(file('calls.jsonl'), '');
-  await writeFile(file('fixture.json'), JSON.stringify({ phones, sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390], segundo: [180, 390] },
-    png: { galaxy: png(180, 390, RED), pixel: png(200, 400, BLUE), iphone: png(180, 390, BLUE), segundo: png(180, 390, RED) }, turned: { galaxy: png(390, 180, RED), pixel: png(400, 200, BLUE) } }));
+  await writeFile(file('fixture.json'), JSON.stringify({ phones, guide: airplaySteps('Mobile Runner (mac)'), sizes: { galaxy: [180, 390], pixel: [200, 400], iphone: [180, 390], segundo: [180, 390], espera: [180, 390] },
+    png: { galaxy: png(180, 390, RED), pixel: png(200, 400, BLUE), iphone: png(180, 390, BLUE), segundo: png(180, 390, RED), espera: png(180, 390, RED) }, turned: { galaxy: png(390, 180, RED), pixel: png(400, 200, BLUE) } }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: dataDir, MR_CORE_ENTRY: file('core.mjs'), MR_TEST_FIXTURE: file('fixture.json'), MR_TEST_CALLS: file('calls.jsonl'), MR_TEST_ORDER: file('order.json'), VITE_DEV_SERVER_URL: server.resolvedUrls.local[0] } });
@@ -109,7 +111,7 @@ test('espelha dois lado a lado, na mesma altura e cada um na própria proporçã
   } finally { await runner.close(); }
 });
 
-test('o iPhone aparece sem chave nem pergunta; o segundo no Wi-Fi também aparece sozinho, sem mexer no primeiro', async () => {
+test('o iPhone aparece sem chave nem pergunta; o segundo também aparece sozinho, sem mexer no primeiro', async () => {
   test.setTimeout(90000);
   const runner = await start([IPHONE, SECOND]);
   const { page } = runner;
@@ -287,23 +289,42 @@ async function redToBlue() {
 /** The color in the middle of what the screen shows. */
 const middle = canvas => canvas.evaluate(node => { const at = new OffscreenCanvas(1, 1).getContext('2d'); at.drawImage(node, node.width / 2, node.height / 2, 1, 1, 0, 0, 1, 1); const [red, , blue] = at.getImageData(0, 0, 1, 1).data; return red > blue ? 'vermelho' : 'azul'; });
 
-test('sem cabo, o iPhone diz como ver ao vivo; escolhido nele, o vídeo entra e a última imagem de uma tela que parou aparece', async () => {
+test('sem cabo, o iPhone é esperado sem botão; escolhido nele, a tela entra sozinha, e o X só a traz de volta com clique', async () => {
   test.setTimeout(90000);
-  const runner = await start([{ ...IPHONE, id: 'segundo' }]);
+  const runner = await start([{ ...IPHONE, id: 'espera', connection: 'wifi' }, GALAXY]);
   const { page } = runner;
   try {
     await runner.open();
-    await page.getByRole('button', { name: /iPhone de Bia/ }).first().click();
-    const tile = runner.tile('iPhone de Bia'), guide = tile.getByTestId('live-guide');
-    await expect(tile).toContainText('Ao vivo');
-    await runner.order({ on: 'segundo', guide: airplaySteps('Mobile Runner (mac)') });
-    await expect(guide.getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
-    await expect(tile).toContainText('Imagem lenta');
-    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
+    const list = page.locator('.mirror-add'), tile = runner.tile('iPhone de Bia'), button = page.getByRole('button', { name: 'Espelhar iPhone de Bia' });
+    await expect(list).toContainText('Esperando o iPhone');
+    await expect(button).toHaveCount(0);
+    await expect(list.getByTestId('live-guide').getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
+    await expect.poll(async () => (await runner.calls('mirror.expect')).at(-1)?.on).toBe(true);
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-lista.png` });
+    await runner.order({ chosen: { deviceId: 'espera', on: true } });
+    await expect(tile).toBeVisible();
     const pictures = await redToBlue();
-    await runner.order({ on: 'segundo', guide: null, video: pictures.map((picture, at) => ({ ...picture, past: at < pictures.length - 1 })) });
-    await expect(guide).toHaveCount(0);
+    await expect.poll(async () => (await runner.calls('device.stream')).length).toBe(1);
+    await runner.order({ on: 'espera', guide: null, video: pictures.map((picture, at) => ({ ...picture, past: at < pictures.length - 1 })) });
     await expect(tile).toContainText('Ao vivo');
     await expect.poll(() => middle(tile.locator('canvas'))).toEqual('azul');
+    await expect(page.getByTestId('live-guide')).toHaveCount(0);
+    await runner.order({ on: 'espera', guide: airplaySteps('Mobile Runner (mac)') });
+    await expect(tile).toContainText('Esperando o iPhone');
+    await expect(tile.getByRole('listitem')).toHaveCount(3);
+    // The cable plugged in brings the picture with no word from the phone: the steps leave with it.
+    await runner.order({ picture: 'espera' });
+    await expect(tile).toContainText('Ao vivo');
+    await expect(tile.getByRole('listitem')).toHaveCount(0);
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-saiu.png` });
+    await tile.getByRole('button', { name: 'Remover' }).click();
+    await runner.order({ chosen: { deviceId: 'espera', on: true } });
+    await expect(button).toBeVisible();
+    await expect(tile).toHaveCount(0);
+    await button.click();
+    await expect(tile).toBeVisible();
+    await tile.getByRole('button', { name: 'Remover' }).click();
+    await runner.order({ chosen: { deviceId: 'espera', on: false } });
+    await expect(button).toHaveCount(0);
   } finally { await runner.close(); }
 });

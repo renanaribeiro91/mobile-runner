@@ -38,7 +38,8 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       if (event.kind === 'meta' && validSize(event)) {
         const dimensions = { width: event.width, height: event.height }, interactive = event.interactive === true;
         meta.current = { ...dimensions, interactive };
-        note({ dimensions, interactive });
+        // A picture that arrives another way (the cable plugged in) leaves nothing to be done on the device.
+        note({ dimensions, interactive, guide: null });
       } else if (event.kind === 'h264' && event.data) {
         painter.postMessage({ type: 'h264', key: event.key === true, past: event.past === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'image' && event.data) {
@@ -46,6 +47,8 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
       } else if (event.kind === 'wait' && event.text) {
         note({ waiting: event.text }); setStatus(current => current === 'lost' ? 'connecting' : current);
       } else if (event.kind === 'hint') {
+        // The person has to start it on the device: what was on screen is over, and the next video opens as a new one.
+        if (event.guide) { painter.postMessage({ type: 'start' } satisfies MirrorIn); setStatus('connecting'); }
         note({ guide: event.guide ?? null });
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);

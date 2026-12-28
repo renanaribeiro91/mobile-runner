@@ -1,3 +1,4 @@
+import { createSimulatorScreens } from '../../../contexts/devices/infrastructure/ios/simulator/screen/simulator-screen.mjs';
 import { createAgentRequests } from '../requests/agent-requests.mjs';
 import { createAppInspection } from '../sessions/inspection/app-inspection.mjs';
 import { createAppPages } from '../sessions/inspection/app-pages.mjs';
@@ -27,6 +28,7 @@ export function createCore() {
   core.notes = createSessionNotes(core);
   core.projects = createProjectServices(core);
   core.tools = createToolInstalls(core);
+  core.simulators = createSimulatorScreens();
   core.iphoneAgent = createIphoneAgent(core);
   core.adapters = createControlAdapters(core);
   core.known = createKnownScreens(core);

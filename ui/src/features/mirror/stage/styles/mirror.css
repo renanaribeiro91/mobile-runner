@@ -10,9 +10,8 @@
 /* A place is as wide as its phone, standing or lying down, so two stand close together and as tall as the window lets them. */
 .mirror-slot, .mirror-ghost { --bezel: var(--space-2); --shown-h: calc(100cqh - var(--name-h) - 2 * var(--bezel)); flex: none; min-width: 0; min-height: 0; width: min(max(var(--shown-h) * var(--ratio, .4615) + 2 * var(--bezel), 260px), (100cqw - var(--gap)) / 2); }
 .mirror-stage[data-count="1"]:not(:has(.mirror-add)) .mirror-slot { width: min(max(var(--shown-h) * var(--ratio, .4615) + 2 * var(--bezel), 260px), 100cqw); }
-.mirror-slot { display: grid; grid-template-rows: var(--name-h) auto minmax(0, 1fr); }
-.mirror-slot > .live-guide { grid-row: 2; }
-.mirror-screen { grid-row: 3; container-type: size; display: grid; place-items: center; width: 100%; min-height: 0; }
+.mirror-slot { display: grid; grid-template-rows: var(--name-h) minmax(0, 1fr); }
+.mirror-screen { container-type: size; display: grid; place-items: center; width: 100%; min-height: 0; }
 .mirror-screen .device-frame { grid-area: auto; height: auto; max-width: none; width: min(100cqw - 2 * var(--bezel), (100cqh - 2 * var(--bezel)) * var(--ratio, .4615)); box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
 .mirror-slot .device-frame canvas { cursor: default; }
 .mirror-name { display: flex; align-items: center; gap: var(--space-3); min-width: 0; padding: 0 var(--space-2) var(--space-3); }
@@ -26,7 +25,7 @@
 .mirror-remove { flex: none; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin-left: auto; padding: 0; border-color: transparent; background: transparent; color: var(--muted); }
 
 /* The free place: beside a phone it has the outline of one. */
-.mirror-add { display: flex; flex-direction: column; justify-content: safe center; gap: var(--space-4); width: min(420px, 100%); min-width: 0; overflow: auto; }
+.mirror-add { display: flex; flex-direction: column; justify-content: safe center; gap: var(--space-3); width: min(420px, 100%); min-width: 0; overflow: auto; }
 .mirror-add[data-beside] { flex: 0 1 340px; margin-top: var(--name-h); padding: var(--space-6); border: 2px dashed var(--line-strong); border-radius: var(--radius-device); }
 .mirror-add > * { flex: none; margin: 0; }
 .mirror-add > p { color: var(--muted); }
@@ -41,10 +40,14 @@
 .mirror-phones small { color: var(--muted); font-size: var(--font-sm); font-weight: 400; }
 .mirror-phones small[data-missing] { color: var(--warn); }
 .mirror-phones b { flex: none; color: var(--accent); font-weight: 600; }
+.mirror-phones [data-waiting] { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.mirror-phones .spin { color: var(--muted); }
+.mirror-add > .live-guide { padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface)); }
 .mirror-setup { display: grid; gap: var(--space-2); }
 .mirror-setup .phone-setup { padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
 .mirror-setup details[open] { padding-bottom: var(--space-4); }
-.mirror-help { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.mirror-help { display: grid; justify-items: center; gap: var(--space-3); }
+.mirror-help button:not(.link) { width: 100%; }
 .mirror-ghost { --ratio: .4615; display: grid; place-content: center; justify-items: center; gap: var(--space-3); align-self: center; height: auto; width: min(100cqh * .4615, 40cqw); aspect-ratio: 9 / 19.5; padding: var(--space-5); border: 2px dashed var(--line-strong); border-radius: var(--radius-device); color: var(--muted); text-align: center; }
 
 /* Apresentar: only the phones over a clean background; the same pictures stay where they are, so nothing reopens. */

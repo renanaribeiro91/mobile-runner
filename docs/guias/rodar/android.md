@@ -16,7 +16,7 @@ Tudo o que o Runner assume nesse caminho está na tabela de [O que o Runner faz]
 | --- | --- | --- |
 | O que é | Celular virtual dentro do computador | Celular físico ligado por cabo |
 | Quando escolher | Teste rápido, sem pegar o celular | Câmera real, desempenho real, política da empresa |
-| Aparece em **Aparelho** como | "(liga sozinho)" ou "(conectado)" | "(conectado)", com o número de série |
+| Aparece em **Aparelho** como | "(liga sozinho)" ou "(ligado)" | "(conectado)", com o número de série |
 | Caminho até o computador (Live Reload) | O `adb reverse` leva a porta do aparelho ao computador | O mesmo `adb reverse`, por cabo ou por depuração sem fio |
 | Depende de Wi-Fi ou VPN | Não | Não |
 
@@ -43,8 +43,8 @@ A página **Agentes** mostra o estado desse passo para cada Android conectado ([
 ### Escolher o aparelho
 
 1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **Android**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Com **Testar uma branch**, escolha também a **Branch ou tag**. Resultado esperado: o campo **Aparelho** aparece.
-2. Abra o campo **Aparelho**. Resultado esperado: a lista mostra os aparelhos ligados com "(conectado)", os emuladores desligados com "(liga sozinho)" e os emuladores sem o sistema instalado com "(emulador não instalado)", que não podem ser escolhidos. O Runner só lista o que detecta: um celular que ainda não liberou este computador não aparece como conectado; **Meu celular Android não aparece**, abaixo do campo, mostra os passos. Nesse último caso aparece, abaixo, o botão para instalar o emulador.
-3. Escolha um item ou deixe **Automático**; com vários aparelhos usáveis, a opção diz qual vai usar, como **Automático (Pixel 8)**. Resultado esperado: o Runner usa o primeiro aparelho já ligado, seja emulador ou celular, e, se nenhum estiver ligado, liga o primeiro emulador da lista. Com um celular conectado, ele pode ser o escolhido sem você pedir: para usar o emulador, escolha-o pelo nome.
+2. Abra o campo **Aparelho**. Resultado esperado: a lista mostra os celulares com "(conectado)", os emuladores ligados com "(ligado)", os desligados com "(liga sozinho)" e os emuladores sem o sistema instalado com "(emulador não instalado)", que não podem ser escolhidos. O Runner só lista o que detecta: um celular que ainda não liberou este computador não aparece como conectado; **Meu celular Android não aparece**, abaixo do campo, mostra os passos. Nesse último caso aparece, abaixo, o botão para instalar o emulador.
+3. Escolha um item ou deixe **Automático**; a opção diz qual vai usar, como **Automático (Pixel 8)**, e o Runner lembra a sua escolha na próxima sessão do projeto. Resultado esperado: o Runner usa o primeiro emulador já ligado e, se nenhum estiver ligado, liga o primeiro emulador da lista. Um celular só é usado quando você o escolhe pelo nome.
 4. Se o aparelho tem perfil de trabalho, escolha em **Instalar no perfil**: **Trabalho** ou **Pessoal**. O perfil de trabalho é o espaço do celular da empresa onde ficam os apps corporativos; **Pessoal** já vem marcado, como no Android Studio, e o app só vai para o de trabalho quando você escolhe. Resultado esperado: o Runner instala no perfil escolhido, e a sessão mostra em **Perfil do app** onde o app foi instalado. Se o perfil de trabalho recusar a instalação, o app vai para o perfil pessoal e é adicionado ao de trabalho.
 5. Clique em **Iniciar sessão** e resolva as pendências da lista **Verificações**, se aparecerem. Resultado esperado: a sessão começa e aparece em **Sessões**.
 
@@ -103,7 +103,7 @@ Sem aparelho disponível, o resultado depende do que você quer fazer:
 
 Projeto `loja-web`, ambiente `homologacao`, o Android configurado no arquivo com o `flavor` `hml`:
 
-- Em **Nova sessão**, escolha **Android** em **Plataforma** e deixe **Aparelho** em **Automático**. Resultado esperado: se nenhum aparelho estiver ligado, o Runner liga o primeiro emulador da lista.
+- Em **Nova sessão**, escolha **Android** em **Plataforma** e deixe **Aparelho** em **Automático**. Resultado esperado: se nenhum emulador estiver ligado, o Runner liga o primeiro emulador da lista.
 - Clique em **Iniciar sessão**. Resultado esperado: em **Sessões**, o estado vai de **Iniciando** para **Aberto no** seguido do nome do emulador. A primeira compilação demora; as seguintes reaproveitam o app.
 - Acompanhe o painel do aparelho ao lado dos logs ([Acompanhar o aparelho ao vivo](../acompanhar/ver-aparelho-no-runner.md)).
 - Para repetir no celular de verdade, conecte o cabo, aceite a autorização e escolha o celular em **Aparelho**, pelo número de série.

@@ -33,8 +33,8 @@ Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar
 ## Passos
 
 1. Em **Nova sessão**, escolha o **Projeto**, em **Plataforma** **iPhone**, o que você quer fazer e, em **Detalhes**, o **Ambiente**. Resultado esperado: o campo **Aparelho** aparece.
-2. Abra **Aparelho**. Resultado esperado: a lista traz os simuladores com a versão do iOS, como "(iOS 17.5)", e os iPhones conectados, com "(USB)" ou "(Wi-Fi)". Cada item termina em "(conectado)" quando está ligado ou em "(liga sozinho)" quando é um simulador desligado.
-3. Escolha um item ou deixe **Automático**. Resultado esperado: o Runner usa o primeiro simulador ligado ou liga o primeiro disponível. Ele nunca escolhe um iPhone de verdade sozinho.
+2. Abra **Aparelho**. Resultado esperado: a lista traz os simuladores com a versão do iOS, como "(iOS 17.5)", e os iPhones conectados, com "(USB)" ou "(Wi-Fi)". O simulador termina em "(ligado)" ou em "(liga sozinho)", quando está desligado.
+3. Escolha um item (os iPhones de verdade vêm separados dos simuladores) ou deixe **Automático**; a opção diz qual vai usar, e o Runner lembra a sua escolha na próxima sessão do projeto. Resultado esperado: o Runner usa o primeiro simulador ligado ou liga o primeiro disponível. Ele nunca escolhe um iPhone de verdade sozinho.
    Para outro modelo, clique em **Criar aparelho**, escolha o **Modelo**, que mostra o tamanho da tela em pontos, como iPhone 17 Pro (402 × 874), e o **Sistema** que ele roda, e clique em **Criar aparelho**. Resultado esperado: o Simulador aparece na lista, já escolhido, com o nome “Mobile Runner - ” e o modelo. **Apagar aparelho** remove só os que o Runner criou, desligados. Sem nenhum iOS instalado, a janela oferece **Instalar simulador do iPhone**.
 4. Clique em **Iniciar sessão** e resolva as pendências em **Verificações**, se houver. Resultado esperado: a sessão aparece em **Sessões**.
 5. Em **Sessões**, acompanhe **Build**. Resultado esperado: o Runner prepara o CocoaPods, compila, liga o simulador se preciso e abre o app. A primeira compilação é a mais demorada; na seguinte, o log diz "App nativo igual ao da sessão anterior: reaproveitado", a menos que o código nativo tenha mudado.
@@ -53,7 +53,7 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 
 ### O que você vê
 
-- No simulador e no iPhone, a tela aparece sozinha no painel da sessão, e você clica e digita por ela. Num iPhone sem cabo, escolha **Mobile Runner** em **Espelhar Tela**, no próprio iPhone, para vê-la ao vivo ([passos](../acompanhar/espelhamento.md#ver-um-iphone-sem-cabo)). O toque leva alguns minutos para ficar pronto só na primeira vez neste Mac.
+- No simulador e no iPhone, a tela aparece sozinha no painel da sessão, e você clica e digita por ela. Num iPhone sem cabo, o painel espera você escolher **Mobile Runner** em **Espelhar Tela**, no próprio iPhone, e a tela entra ao vivo ([passos](../acompanhar/espelhamento.md#ver-um-iphone-sem-cabo)). O toque leva alguns minutos para ficar pronto só na primeira vez neste Mac.
 - Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch** é igual, com o selo **Branch no Runner**: o app carrega as telas pelo Mac e o Runner precisa estar aberto.
 - Num iPhone de verdade, **Desenvolver** e **Testar uma branch** usam a rede local até o Mac, e o iPhone pode pedir para permitir a rede local: aceite. Se ela não chega ao Mac, o Runner abre o automatizador só para levar os pedidos do app. **Instalar o app** não usa nenhum dos dois.
 - O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.

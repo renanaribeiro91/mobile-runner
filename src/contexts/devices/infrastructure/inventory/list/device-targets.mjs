@@ -3,6 +3,7 @@ import path from 'node:path';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { isCreatedAvd } from '../../../domain/identity/virtual/android-models.mjs';
+import { automaticDevice } from '../../../domain/identity/virtual/automatic-device.mjs';
 import { isCreatedSimulator } from '../../../domain/identity/virtual/simulator-models.mjs';
 import { adbPhones, reconnectWireless } from '../../android/adb/adb-address.mjs';
 import { findWireless } from '../../android/wireless/adb-wireless.mjs';
@@ -74,9 +75,5 @@ export async function listTargets(platform, { strict = false } = {}) {
     .sort((a, b) => (a.state === 'ATTACHED' ? -1 : 0) - (b.state === 'ATTACHED' ? -1 : 0))];
 }
 
-/** The device an install goes to: the one asked for or, with no choice, the first running virtual device, else the first bootable one. A phone is only used when picked. */
-export function chooseTarget(targets, requested) {
-  if (requested) return findTarget(targets, requested);
-  const virtual = targets.filter(item => !item.physical);
-  return virtual.find(item => item.state === 'ATTACHED') ?? virtual.find(item => item.state !== 'IMAGE_MISSING');
-}
+/** The device an install goes to: the one asked for or, with no choice, the automatic one. */
+export const chooseTarget = (targets, requested) => requested ? findTarget(targets, requested) : automaticDevice(targets);

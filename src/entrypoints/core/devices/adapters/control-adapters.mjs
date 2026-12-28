@@ -50,7 +50,7 @@ export function createControlAdapters(core) {
     const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.simulatorWda(sessionId, device));
     if (core.control.engaged.has(sessionId)) wda.warm();
     const reader = appPage(sessionId);
-    const native = createIosNative({ wda, web: reader, appId, note: core.notes.unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
+    const native = createIosNative({ wda, web: reader, appId, hand: { touch: (...finger) => core.simulators.touch(device, ...finger), live: () => core.simulators.canTouch(device) }, note: core.notes.unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
     return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
   }
   function physicalIosAdapters(sessionId, device, appId) {

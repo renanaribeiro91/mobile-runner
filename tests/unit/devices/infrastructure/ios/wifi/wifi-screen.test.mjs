@@ -18,7 +18,7 @@ test('a foto do iPhone no Wi-Fi é pedida pelo identificador dele, e a falha diz
   const asked = [];
   const run = (file, args, options, done) => { asked.push(args); done(null, Buffer.from('png'), ''); };
   assert.equal(String(await captureWifi(ID, { helper, run })), 'png');
-  assert.deepEqual(asked, [[ID.slice('iphone:'.length), 'png']]);
+  assert.deepEqual(asked, [[ID.slice('iphone:'.length)]]);
   for (const [said, ios, code] of [['missing\n', 26, 'DEVICE_UNREACHABLE'], ['error The device is locked.\n', 26, 'IOS_DEVICE_LOCKED'], ['error Developer Mode is disabled\n', 26, 'IOS_DEVELOPER_MODE_OFF'], ['error x\n', 16, 'IPHONE_WIFI_OLD_IOS']])
     await assert.rejects(captureWifi(ID, { helper, hardware: hardware(ios), run: failing(said) }), { code });
 });

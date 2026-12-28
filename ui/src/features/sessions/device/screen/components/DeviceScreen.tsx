@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Hint } from '../../../../../shared/text/components/Hint';
-import { LiveGuide } from '../../../../live-screen/stream/components/LiveGuide';
-import { RESERVE_LABEL } from '../../../../live-screen/stream/constants/reserve.constants';
 import { useLiveScreen } from '../../../../live-screen/stream/hooks/use-live-screen';
 import { SavedNotice } from '../../../../../shared/saved-file/components/SavedNotice';
 import { AgentMark } from '../../../agent/mark/components/AgentMark';
@@ -34,7 +32,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const device = useDeviceWindow({ sessionId, canOpenOutside, live: status === 'live', setNotice, onRestarted: reconnect,
     onBack: () => { setStatus(current => current === 'ended' ? 'connecting' : current); setProblem(''); } });
 
-  const { send, trailLine, handlers } = useScreenTouch({ sessionId, canvas, meta, interactive, ios, picking, onPickEnd, setNotice });
+  const { send, trailLine, outline, handlers } = useScreenTouch({ sessionId, canvas, meta, interactive, ios, picking, onPickEnd, setNotice });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a tela é remontada por sessão (key); o painel só precisa ser reenviado quando estes valores mudam.
   useEffect(() => {
@@ -48,22 +46,22 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   return <div className="device-panel" ref={holder}>
     <DeviceHead name={deviceName ?? 'Aparelho'} kind={[kind, deviceOs].filter(Boolean).join(' · ')}
       hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
-      badge={<>{badge}<span className="badge" data-tone={status === 'live' && !guide ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' && guide ? RESERVE_LABEL : pictureLabels[status] ?? 'Sem imagem'}</span></>} />
-    <LiveGuide guide={guide} />
+      badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{guide ? pictureLabels.waiting : pictureLabels[status] ?? 'Sem imagem'}</span></>} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />
       {dimensions && <svg className="drag-trail" viewBox={`0 0 ${dimensions.width} ${dimensions.height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polyline ref={trailLine} /></svg>}
       <canvas ref={canvas} tabIndex={0} role="img" aria-label={interactive ? `${label}. Clique para tocar, arraste para rolar e digite para escrever.` : label}
         data-testid="device-screen" data-picking={picking || undefined} {...handlers} />
-      <ScreenOverlay status={status} waiting={waiting} problem={problem} onReconnect={reconnect} />
+      <div className="element-outline" ref={outline} data-testid="element-outline" aria-hidden="true" hidden />
+      {notice && <p className="device-notice" aria-live="polite">{notice}</p>}
+      <ScreenOverlay guide={guide} status={status} waiting={waiting} problem={problem} onReconnect={reconnect} />
     </div>
     {(interactive || status === 'live' || recording) && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Ações do aparelho">
       {interactive && <DeviceButtons ios={ios} emulator={emulator} canOpenOutside={canOpenOutside} canStartOver={canStartOver} device={device} send={send} />}
       <MediaTools canCapture={status === 'live'} onCapture={capture} canRecord={status === 'live' || recording} recording={recording} elapsed={elapsed} onToggle={toggleRecording} />
     </div></Tooltip.Provider>}
     {note}
-    {notice && <p aria-live="polite">{notice}</p>}
     <DeviceDialogs emulator={emulator} device={device} />
     {saved && <SavedNotice saved={saved} />}
   </div>;

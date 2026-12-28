@@ -10,7 +10,7 @@ import { adbPhones, onDevice, reconnectWireless, wirelessSerial } from '../../an
 import { startPhoneServer, vendoredServer } from '../../android/server/phone-server.mjs';
 import { keepAwake } from './keep-awake.mjs';
 import { createVideoPackets } from './video-packets.mjs';
-import { QUALITIES, KEY_SECONDS, LATE_MS, LATE_FOR_MS, BETTER_AFTER_MS, SILENT_MS, ANSWER_MS, WORKED_MS, TRIES, AGAIN_MS } from './screen-stream.constants.mjs';
+import { QUALITIES, QUICK_ENCODER, PLAIN_ENCODER, LATE_MS, LATE_FOR_MS, BETTER_AFTER_MS, SILENT_MS, ANSWER_MS, WORKED_MS, TRIES, AGAIN_MS } from './screen-stream.constants.mjs';
 
 /** Physical screen size in pixels; an override (`wm size 720x1600`) wins because it is what input uses. */
 export function parseWmSize(/** @type {string} */ output) {
@@ -21,7 +21,7 @@ export function parseWmSize(/** @type {string} */ output) {
 }
 
 /** @typedef {{ width: number, height: number }} Size */
-const videoOptions = (/** @type {typeof QUALITIES[number]} */ { size, bits, fps }) => ['video=true', 'control=false', `max_size=${size}`, `video_bit_rate=${bits}`, `max_fps=${fps}`, `video_codec_options=i-frame-interval=${KEY_SECONDS}`];
+const videoOptions = (/** @type {typeof QUALITIES[number]} */ { size, bits, fps }, /** @type {string} */ encoder) => ['video=true', 'control=false', `max_size=${size}`, `video_bit_rate=${bits}`, `max_fps=${fps}`, `video_codec_options=${encoder}`];
 /** The screen's size in the position the video shows it: `wm size` always answers standing up. @param {Size} screen @param {Size} video */
 const turned = (screen, video) => (screen.width > screen.height) === (video.width > video.height) ? screen : { width: screen.height, height: screen.width };
 
@@ -36,7 +36,7 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
   requireCondition(platform === 'android' && deviceId.test(device), 'SCREENSHOT_FAILED');
   const adb = await tool('adb');
   const ask = (/** @type {string[]} */ args, timeoutMs = 10000) => exec(adb, [...onDevice(device), ...args], timeoutMs);
-  let stopped = false, quality = 0, best = 0, patience = BETTER_AFTER_MS, way = '', end = () => {};
+  let stopped = false, quality = 0, best = 0, patience = BETTER_AFTER_MS, way = '', encoder = QUICK_ENCODER, end = () => {};
 
   /** Shows the phone until its video ends; how long it was seen. */
   async function show() {
@@ -65,7 +65,7 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
       },
     });
     const rest = wirelessSerial(way) ? keepAwake(adb, onDevice(device), start) : () => {};
-    const held = await startPhoneServer({ options: videoOptions(QUALITIES[quality]), adb: async () => adb, exec: ask, device, server, spawnProcess: start, connect, sleep: delay,
+    const held = await startPhoneServer({ options: videoOptions(QUALITIES[quality], encoder), adb: async () => adb, exec: ask, device, server, spawnProcess: start, connect, sleep: delay,
       onData: data => { heardAt = now(); try { read(data); } catch { end(); } }, closed: () => stopped, onHeld: () => {}, onGone: () => { ended = true; end(); } }).catch(error => { rest(); throw error; });
     void (async () => {
       while (!ended && !stopped) {
@@ -97,6 +97,8 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
       // The cable was pulled or plugged, or the Wi-Fi dropped: the video goes on by the way the phone answers now.
       const phones = await adbPhones(adb, exec).catch(() => []);
       if (!phones.some(phone => phone.id === device && phone.attached)) await reconnectWireless(adb, device, exec).catch(() => false);
+      // No picture from a phone that is still there: its encoder may refuse the quick options.
+      else if (!seen) encoder = PLAIN_ENCODER;
       await delay(AGAIN_MS, undefined, { ref: false });
     }
   })();

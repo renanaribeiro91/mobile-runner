@@ -34,7 +34,7 @@ const fakeCore = [
   '  } else if (channel === "inspector.open") { result = { url: "http://127.0.0.1:9/x/ui/chii_app.html?ws=127.0.0.1:9/x/ws", via: "cdp" };',
   '    // The Elements panel\'s own arrow, as the hub reports it once the person clicks it.',
   '    setTimeout(() => process.parentPort.postMessage({ event: "inspector.inspectMode", payload: { sessionId: payload.sessionId, on: true } }), 300);',
-  '  } else if (channel === "inspector.pick") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); if (data.refuse) { process.parentPort.postMessage({ id, ok: false, error: { code: "INSPECTOR_UNAVAILABLE", reason: "Esta página não informa o elemento sob um ponto." } }); return; }',
+  '  } else if (channel === "inspector.pick") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); if (data.refuse) { process.parentPort.postMessage({ id, ok: false, error: { code: "INSPECTOR_UNAVAILABLE", reason: "Esta página não informa o elemento sob um ponto." } }); return; } if (payload.action === "hover") result = { ok: true, name: "button#entrar", width: 90, height: 30, box: { x: 27, y: 117, w: 135, h: 58.5 } };',
   '  } else if (channel === "device.act" || channel === "device.powerOff") { appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n"); result = channel === "device.act" ? { ok: true } : { sent: true }; }',
   '  process.parentPort.postMessage({ id, ok: true, result });',
   '});',
@@ -86,9 +86,16 @@ test('Seta do painel Elementos: o mouse sobre a tela do aparelho pede o contorno
     expect(hovers.length).toBeGreaterThan(0);
     expect(hovers.length).toBeLessThanOrEqual(2);
     expect(hovers.at(-1).payload).toMatchObject({ x: 109, y: 218 });
+    // The outline comes from the Runner, over the picture and in its place, not from the next picture of the device.
+    const outline = page.getByTestId('element-outline');
+    await expect(outline).toBeVisible();
+    await expect(outline).toHaveAttribute('data-label', 'button#entrar · 90 × 30');
+    const drawn = await outline.boundingBox(), corner = at(27, 117), far = at(162, 175.5);
+    expect(Math.abs(drawn.x - corner.x) + Math.abs(drawn.y - corner.y) + Math.abs(drawn.x + drawn.width - far.x) + Math.abs(drawn.y + drawn.height - far.y)).toBeLessThan(6);
     const click = at(80, 160);
     await page.mouse.move(click.x, click.y); await page.mouse.down(); await page.mouse.up();
     await expect(screen).not.toHaveAttribute('data-picking', 'true');
+    await expect(outline).toBeHidden();
     await page.waitForTimeout(300);
     const calls = await runner.received();
     const select = calls.find(call => call.channel === 'inspector.pick' && call.payload.action === 'select');

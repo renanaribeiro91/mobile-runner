@@ -1,3 +1,3 @@
-import type { ScreenStatus } from '../../../../live-screen/stream/types/use-live-screen.types';
+import type { ScreenGuide, ScreenStatus } from '../../../../live-screen/stream/types/use-live-screen.types';
 
-export type Props = { status: ScreenStatus; waiting: string; problem: string; onReconnect: () => void };
+export type Props = { guide: ScreenGuide | null; status: ScreenStatus; waiting: string; problem: string; onReconnect: () => void };

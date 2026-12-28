@@ -6,12 +6,12 @@ import { useLiveTouch } from './use-live-touch';
 import { useDragTrail } from './use-drag-trail';
 
 /** Pressing and dragging on the picture, on the device: followed live where it can be, sent whole when released where it cannot. */
-export function useDevicePress({ sessionId, interactive, ios, toDevice, send }: Options) {
+export function useDevicePress({ sessionId, interactive, toDevice, send }: Options) {
   // A press follows the pointer on the device while the device takes live touch; otherwise the gesture is sent when the pointer is released, with the path drawn meanwhile.
   const press = useRef<Press | null>(null);
   const trail = useDragTrail();
   // A device that stops taking live touch keeps working: the press that was in flight is sent whole when released, and the next ones too.
-  const live = useLiveTouch({ sessionId, interactive, ios, onFail: () => { if (press.current) press.current.live = false; } });
+  const live = useLiveTouch({ sessionId, interactive, onFail: () => { if (press.current) press.current.live = false; } });
   function followPress(gesture: Press, event: PointerEvent<HTMLCanvasElement>) {
     const point = toDevice(event); if (!point) return;
     gesture.last = point;
@@ -33,7 +33,7 @@ export function useDevicePress({ sessionId, interactive, ios, toDevice, send }: 
     const released = toDevice(event) ?? gesture.last;
     const whole = () => send(releaseGesture(gesture, released, performance.now()));
     if (!gesture.live) { whole(); return; }
-    live.touch('up', released).catch(() => { live.available.current = false; whole(); });
+    live.touch('up', released).catch(() => { live.failed(); whole(); });
   }
   function cancel() {
     const gesture = take();
@@ -44,7 +44,7 @@ export function useDevicePress({ sessionId, interactive, ios, toDevice, send }: 
     event.currentTarget.setPointerCapture(event.pointerId);
     press.current = { start: point, last: point, at: performance.now(), live: live.available.current, path: [{ ...point, t: 0 }] };
     trail.start(point);
-    if (press.current.live) live.touch('down', point).catch(live.failed);
+    if (press.current.live) live.touch('down', point).catch(live.failed); else live.recheck();
   }
-  return { trailLine: trail.line, begin, end, cancel, /** @returns whether a press is under way and took the move. */ follow(event: PointerEvent<HTMLCanvasElement>) { if (!press.current) return false; followPress(press.current, event); return true; } };
+  return { live, trailLine: trail.line, begin, end, cancel, /** @returns whether a press is under way and took the move. */ follow(event: PointerEvent<HTMLCanvasElement>) { if (!press.current) return false; followPress(press.current, event); return true; } };
 }

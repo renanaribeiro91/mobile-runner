@@ -26,7 +26,7 @@ export function InstallFile({ state, installer }: { state: InstallFileState; ins
       : <div className="field"><label htmlFor="install-file-device">Aparelho</label>
         <select id="install-file-device" value={device} onChange={event => { void selectDevice(event.target.value); }}>
           <option value="">Escolha um aparelho</option>
-          <DeviceOptions devices={devices} />
+          <DeviceOptions platform={platform} devices={devices} />
         </select>
         {tools}</div>)}
     {file && devices !== null && !listFailed && <MissingPhone platform={platform} devices={devices} />}

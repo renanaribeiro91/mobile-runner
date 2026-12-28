@@ -3,7 +3,7 @@ import { compile } from '../shapes/compile.mjs';
 import { sessionId } from '../shapes/shapes.mjs';
 
 export const validators = {};
-validators['inspector.pick'] = compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['hover', 'select', 'stop'] }, x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 } }, additionalProperties: false });
+validators['inspector.pick'] = compile({ type: 'object', required: ['sessionId', 'action'], properties: { sessionId, action: { enum: ['hover', 'select', 'stop'] }, x: { type: 'number', minimum: 0, maximum: 20000 }, y: { type: 'number', minimum: 0, maximum: 20000 }, width: { type: 'number', minimum: 0, maximum: 20000 }, height: { type: 'number', minimum: 0, maximum: 20000 } }, additionalProperties: false });
 validators['inspector.pause'] = compile({ type: 'object', required: ['sessionId', 'paused'], properties: { sessionId, paused: { type: 'boolean' } }, additionalProperties: false });
 validators['inspector.open'] = compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['inspector.close'] = validators['inspector.open'];

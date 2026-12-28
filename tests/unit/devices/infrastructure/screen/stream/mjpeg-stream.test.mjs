@@ -4,7 +4,7 @@ import net from 'node:net';
 import { once } from 'node:events';
 import { createJpegSplitter, startMjpegStream } from '../../../../../../src/contexts/devices/infrastructure/screen/stream/mjpeg-stream.mjs';
 
-const jpeg = fill => Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.from([0xff, 0x00, fill, fill]), Buffer.from([0xff, 0xd9])]);
+const jpeg = fill => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2]), Buffer.from([0xff, 0x00, fill, fill]), Buffer.from([0xff, 0xd9])]);
 
 test('quadros JPEG saem inteiros mesmo cortados em pedaços e com o cabeçalho multipart no meio', () => {
   const frames = [];
@@ -16,7 +16,7 @@ test('quadros JPEG saem inteiros mesmo cortados em pedaços e com o cabeçalho m
 
 test('um fluxo grande sai inteiro e em tempo linear, com cortes em qualquer ponto, inclusive entre o FF e o D9', () => {
   const body = size => { const data = Buffer.alloc(size); for (let i = 0; i < size; i++) { const value = (i * 31 + 7) & 0xff; data[i] = value === 0xff ? 0xfe : value; } data[1000] = 0xff; data[1001] = 0x00; return data; };
-  const frames = Array.from({ length: 300 }, (_, index) => Buffer.concat([Buffer.from([0xff, 0xd8]), body(150000 + index), Buffer.from([0xff, 0xd9])]));
+  const frames = Array.from({ length: 300 }, (_, index) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xda, 0, 2]), body(150000 + index), Buffer.from([0xff, 0xd9])]));
   const stream = Buffer.concat(frames.flatMap(frame => [Buffer.from('--BoundaryString\r\nContent-type: image/jpeg\r\n\r\n'), frame, Buffer.from('\r\n')]));
   const received = [];
   const split = createJpegSplitter(frame => received.push(frame));
@@ -77,4 +77,14 @@ test('sem servidor, o fim diz que o controle do iPhone não respondeu; parar ant
   startMjpegStream({ url: 'http://127.0.0.1:1', size: { width: 1, height: 1 }, emit: event => quiet.push(event) }).stop();
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.deepEqual(quiet.map(event => event.kind), ['meta']);
+});
+
+test('dados do cabeçalho que imitam o fim da imagem não a cortam, em qualquer divisão dos blocos', () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xea, 0, 8, 1, 0xff, 0xd9, 2, 3, 4, 0xff, 0xda, 0, 3, 1, 9, 9, 0xff, 0, 9, 0xff, 0xd9]);
+  for (let size = 1; size <= image.length * 2; size++) {
+    const seen = [], split = createJpegSplitter(frame => seen.push(frame.toString('hex')));
+    const bytes = Buffer.concat([image, image]);
+    for (let at = 0; at < bytes.length; at += size) split(bytes.subarray(at, at + size));
+    assert.deepEqual(seen, [image.toString('hex'), image.toString('hex')]);
+  }
 });

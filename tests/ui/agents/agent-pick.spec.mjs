@@ -1,13 +1,14 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { findElementAt } from '../../../src/contexts/observation/application/inspector/elements/element-at.mjs';
 
-// The iPhone's agent is chobitsu running in the page. Here the real one answers the three commands the Runner sends to outline and pick an element, in a real Chromium page.
+// The iPhone's agent is chobitsu running in the page. Here the real one answers what the Runner sends to find and pick an element, in a real Chromium page.
 const chobitsu = readFileSync(path.resolve('node_modules/chobitsu/dist/chobitsu.js'), 'utf8');
 const apps = [];
 test.afterEach(async () => { while (apps.length) await apps.pop().close(); });
 
-test('iPhone: o agente real contorna o elemento sob o ponto e o clique entrega o nó ao painel pelo modo de inspeção dele', async () => {
+test('iPhone: o agente real diz o elemento sob o ponto da imagem e o clique entrega o nó ao painel pelo modo de inspeção dele', async () => {
   const app = await electron.launch({ args: [path.resolve('tests/ui/support/windows/blank-window-main.cjs')] });
   apps.push(app);
   const page = await app.firstWindow();
@@ -18,13 +19,13 @@ test('iPhone: o agente real contorna o elemento sob o ponto e o clique entrega o
 
   expect((await ask(1, 'DOM.enable')).error).toBeUndefined();
   expect((await ask(2, 'Overlay.enable')).error).toBeUndefined();
-  const found = await ask(3, 'Runtime.evaluate', { expression: 'document.elementFromPoint(80, 100)', objectGroup: 'runner-pick' });
-  const objectId = found.result.result.objectId;
-  expect(objectId).toBeTruthy();
-  expect((await ask(4, 'Overlay.highlightNode', { objectId, highlightConfig: { contentColor: { r: 111, g: 168, b: 220, a: 0.66 }, showInfo: true } })).error).toBeUndefined();
-  // The outline is drawn in the page, over the element, in the agent's own (hidden) layer.
-  const drawn = await page.evaluate(() => { const layer = document.querySelector('.__chobitsu-hide__'); return Boolean(layer?.shadowRoot?.querySelector('div')) && layer.shadowRoot.innerHTML.length > 200; });
-  expect(drawn).toBe(true);
+  // The picture is three times the page, as on an iPhone: the point goes in and the outline comes back in its pixels, in one trip.
+  let trips = 0;
+  const link = { subscribe: () => () => {}, command: async (method, params) => { trips++; return (await ask(3, method, params)).result; } };
+  const side = await page.evaluate(() => ({ width: Math.min(screen.width, screen.height) * 3, height: Math.max(screen.width, screen.height) * 3 }));
+  const found = await findElementAt(link, { x: 240, y: 300, ...side });
+  expect(found).toMatchObject({ at: { x: 80, y: 100 }, name: 'div#alvo', width: 120, height: 80, box: { x: 120, y: 180, w: 360, h: 240 } });
+  expect(trips).toBe(1);
   // Picking: the agent's own inspect mode names the node on the click, after sending it with the way to it.
   await page.evaluate(() => { window.__events = []; window.chobitsu.setOnMessage(text => { const m = JSON.parse(text); if (m.id) window.__answers[m.id] = m; else window.__events.push(m); }); });
   expect((await ask(5, 'Overlay.setInspectMode', { mode: 'searchForNode', highlightConfig: {} })).error).toBeUndefined();
@@ -34,6 +35,4 @@ test('iPhone: o agente real contorna o elemento sob o ponto e o clique entrega o
   expect(requested.params.backendNodeId).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__events.some(event => event.method === 'DOM.setChildNodes'))).toBe(true);
   expect((await ask(9, 'Overlay.setInspectMode', { mode: 'none', highlightConfig: {} })).error).toBeUndefined();
-  expect((await ask(6, 'Runtime.releaseObjectGroup', { objectGroup: 'runner-pick' })).error).toBeUndefined();
-  expect((await ask(7, 'Overlay.hideHighlight')).error).toBeUndefined();
 });

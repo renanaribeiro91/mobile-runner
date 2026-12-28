@@ -3,6 +3,7 @@
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { airplaySteps } from '../../../src/contexts/devices/domain/identity/iphone/airplay-steps.mjs';
 import { electron } from '../support/windows/hidden-electron.mjs';
 import { layoutProblems } from '../support/page/layout-health.mjs';
 import { createServer } from '../support/page/renderer.mjs';
@@ -63,7 +64,7 @@ const metrics = { at: iso(0), collected: false, heapUsedBytes: 4194304, heapTota
 
 const phones = [
   { id: 'galaxy', platform: 'android', name: 'Galaxy S23', connection: 'usb', ready: true },
-  { id: 'iphone', platform: 'ios', name: 'iPhone 15 Pro de Maria Aparecida', connection: 'wifi', ready: true },
+  { id: 'iphone', platform: 'ios', name: 'iPhone 15 Pro de Maria Aparecida', connection: 'usb', ready: true },
   { id: 'moto', platform: 'android', name: 'Moto G', connection: 'usb', ready: false, missing: 'Aceite a depuração USB na tela do celular.' },
 ];
 const access = [
@@ -127,7 +128,7 @@ function stubInit(initial) {
         case 'agents.activity': return { active: false, sessions: [] };
         case 'agents.access': return { groups: s.access };
         case 'copiloto.status': return s.copiloto;
-        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, control: { enabled: true, declined: false } };
+        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, guide: airplaySteps('Mobile Runner (Mac de Bia)') };
         case 'secrets.status': return { keys: ['API_URL'] };
         case 'device.capabilities': return { available: true, actions: [] };
         case 'devices.watch': case 'inspector.close': return { closed: true };

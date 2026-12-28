@@ -21,10 +21,11 @@ export const iosKeyRefusal = (key, physical) => key === 'home' || (physical && (
  * points become pixels by the screen scale, and the gestures go back in points. With `web` (the page of the app's WebView) the page's tree is placed inside the
  * WebView node, as on Android. WebKit has no input domain, so a gesture on the page is a native gesture at the element's place (see `withNativeGestures`).
  * `physical` is a real iPhone: it has volume buttons the agent can press (a Simulator does not).
+ * `hand` is the finger that follows the person's, where this computer can put it on the screen by itself (a Simulator).
  * @param {{ wda: { ready: () => Promise<any>, state: () => string, reason: () => string, warm: () => void, failure?: () => any }, web?: any, capture?: () => Promise<string>,
- *   appId?: string, physical?: boolean, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
+ *   appId?: string, physical?: boolean, hand?: { touch: (phase: any, x: number, y: number) => Promise<void>, live: () => boolean }, sleep?: (ms: number) => Promise<void>, note?: (text: string, severity?: string) => void }} deps
  */
-export function createIosNative({ wda, web, capture, appId, physical = false, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
+export function createIosNative({ wda, web, capture, appId, physical = false, hand, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), note }) {
   const { geometry, known, scaleOf, pointOf, pt, finger, glide } = createIosGestures();
 
   /** @type {any} */
@@ -108,6 +109,7 @@ export function createIosNative({ wda, web, capture, appId, physical = false, sl
       return client.keys(TYPED_KEYS[/** @type {keyof typeof TYPED_KEYS} */ (args.key)]);
     },
     ...(capture ? { screenshot: capture } : {}),
+    ...(hand ? { touch: hand.touch, liveTouch: hand.live } : {}),
   };
   return withUnlock(native, wda, note, sleep);
 }

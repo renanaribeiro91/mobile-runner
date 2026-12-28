@@ -1,9 +1,9 @@
 import type { ScreenGuide } from '../types/use-live-screen.types';
 
-/** How the person turns the live video on, step by step, beside the picture so it never covers it. It leaves by itself when the video comes in. */
-export function LiveGuide({ guide }: { guide: ScreenGuide | null }) {
-  return guide && <section className="live-guide" role="status" data-testid="live-guide">
-    <strong>{guide.title}</strong>
+/** What the person does on the device for its screen to come, step by step. */
+export function LiveGuide({ guide }: { guide: ScreenGuide }) {
+  return <section className="live-guide" data-testid="live-guide">
+    <h3>{guide.title}</h3>
     <ol>{guide.steps.map(step => <li key={step}>{step}</li>)}</ol>
   </section>;
 }

@@ -4,7 +4,7 @@ import { createServer } from '../../support/page/renderer.mjs';
 test.use({ actionTimeout: 5000 });
 
 const repository = { id: 'app', defaultBranch: 'develop', manifest: { displayName: 'App', stages: { dsv: {}, prd: {} }, platforms: { web: {}, android: {}, ios: {} }, variants: [] } };
-const phone = { id: '00008110-001A2B3C4D5E601E', name: 'iPhone do Renan', state: 'ATTACHED', physical: true };
+const phone = { id: '00008110-001A2B3C4D5E601E', name: 'iPhone de testes', state: 'ATTACHED', physical: true };
 const simulator = { id: '788C7908-391F-414D-A247-5862C9FFFE5B', name: 'iPhone-dev (iOS 26.5)', state: 'ATTACHED', physical: false };
 
 test('o aparelho escolhido continua escolhido ao mudar ambiente, receber catalog.changed e ao sumir da lista, e chega à intenção', async () => {
@@ -40,6 +40,12 @@ test('o aparelho escolhido continua escolhido ao mudar ambiente, receber catalog
     await emit('devices.changed');
     await section.getByRole('radio', { name: 'Desenvolver' }).check();
     await expect(select).toHaveValue(phone.id);
+    // Outra plataforma e de volta, como numa sessão nova: o aparelho escolhido da última vez volta sozinho, separado dos simuladores.
+    await section.getByRole('radio', { name: 'Android' }).check();
+    await section.getByRole('radio', { name: 'iPhone' }).check();
+    await expect(select).toHaveValue(phone.id);
+    await expect(select.locator('optgroup').first()).toHaveAttribute('label', 'iPhone de verdade');
+    await expect(section.getByTestId('summary-text')).toContainText('iPhone de testes');
     // A lista relida sem o iPhone (travado, em outra rede): a escolha fica, dita como indisponível; nunca vira outro aparelho.
     await page.evaluate(simulator => { window.__devices = [simulator]; }, simulator);
     await emit('devices.changed');

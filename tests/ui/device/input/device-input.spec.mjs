@@ -8,11 +8,12 @@ import { createServer } from '../../support/page/renderer.mjs';
 const ANDROID = '33333333-3333-4333-8333-333333333333';
 const WIDTH = 270, HEIGHT = 585;
 
-function phonePng() {
-  const rows = Buffer.alloc((WIDTH * 3 + 1) * HEIGHT, 90);
-  for (let y = 0; y < HEIGHT; y++) rows[y * (WIDTH * 3 + 1)] = 0;
+function phonePng(shade = 90, times = 1) {
+  const width = WIDTH * times, height = HEIGHT * times;
+  const rows = Buffer.alloc((width * 3 + 1) * height, shade);
+  for (let y = 0; y < height; y++) rows[y * (width * 3 + 1)] = 0;
   const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), out = Buffer.alloc(8 + data.length + 4); out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), 8 + data.length); return out; };
-  const header = Buffer.alloc(13); header.writeUInt32BE(WIDTH, 0); header.writeUInt32BE(HEIGHT, 4); header[8] = 8; header[9] = 2;
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 2;
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
@@ -30,7 +31,7 @@ const fakeCore = [
   '    appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
   '    // endFirst: the first stream ends by itself, as when the device drops the picture; the next one answers.',
   '    if (data.endFirst && !globalThis.ended) { globalThis.ended = true; setTimeout(() => send({ kind: "end", reason: "DEVICE_STREAM_ENDED" }), 100); }',
-  '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); send({ kind: "image", data: Buffer.from(data.png, "base64") }); }, 100);',
+  '    else setTimeout(() => { send({ kind: "meta", width: data.width, height: data.height, interactive: true }); send({ kind: "image", data: Buffer.from(data.png, "base64") }); if (data.lastPng) for (const png of [data.png, data.png, data.png, data.lastPng]) send({ kind: "image", data: Buffer.from(png, "base64") }); }, 100);',
   '  } else if (channel === "device.capabilities") { result = { state: "ready", liveTouch: data.liveTouch === true };',
   '  } else if (channel === "device.touch") {',
   '    appendFileSync(process.env.MR_TEST_CALLS, JSON.stringify({ channel, payload }) + "\\n");',
@@ -40,12 +41,12 @@ const fakeCore = [
   '});',
 ].join('\n');
 
-async function start({ endFirst = false, liveTouch = false, touchDelay = 0, actDelay = 0, platform = 'android' } = {}) {
+async function start({ endFirst = false, liveTouch = false, touchDelay = 0, actDelay = 0, platform = 'android', lastPng } = {}) {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-input-')));
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
   const fixtureFile = path.join(dataDir, 'fixture.json'), calls = path.join(dataDir, 'calls.jsonl');
   await writeFile(calls, '');
-  await writeFile(fixtureFile, JSON.stringify({ endFirst, liveTouch, touchDelay, actDelay, width: WIDTH, height: HEIGHT, png: phonePng().toString('base64'),
+  await writeFile(fixtureFile, JSON.stringify({ lastPng: lastPng?.toString('base64'), endFirst, liveTouch, touchDelay, actDelay, width: WIDTH, height: HEIGHT, png: phonePng(90, lastPng ? 5 : 1).toString('base64'),
     sessions: [{ id: ANDROID, repositoryId: 'banco', state: 'APP_READY', stage: 'dsv', platform, createdAt: new Date().toISOString(), device: 'Pixel 7 (mobile-runner-36)', screen: 'interactive', emulator: platform === 'android', simulator: platform === 'ios', readiness: 'APP_LAUNCHED' }] }));
   const server = await createServer({ configFile: path.resolve('vite.config.mjs'), server: { port: 0 } });
   await server.listen();
@@ -131,6 +132,36 @@ test('com toque ao vivo, o aparelho acompanha o mouse: down, move e up chegam co
     await page.mouse.move(tap.x, tap.y); await page.mouse.down(); await page.mouse.up();
     await expect.poll(async () => (await runner.received()).length).toBe(sent.length + 2);
     expect((await runner.received()).slice(-2).map(call => call.payload.phase)).toEqual(['down', 'up']);
+  } finally { await runner.close(); }
+});
+
+for (const platform of ['android', 'ios']) test(`com toque ao vivo, a roda do mouse arrasta a tela enquanto gira e solta quando para (${platform})`, async () => {
+  test.setTimeout(90000);
+  const runner = await start({ liveTouch: true, platform });
+  const { page } = runner;
+  try {
+    const at = await screenPoints(page), middle = at(135, 300);
+    await page.mouse.move(middle.x, middle.y);
+    // A wheel barely turned is still a drag, never a tap where the pointer is.
+    await page.mouse.wheel(0, 1);
+    await expect.poll(async () => (await runner.received()).at(-1)?.payload.phase).toBe('up');
+    const small = await runner.received();
+    expect(small.every(call => call.channel === 'device.touch')).toBe(true);
+    expect(small[0].payload.y - small.at(-1).payload.y).toBeGreaterThanOrEqual(HEIGHT * 0.02 - 1);
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 20); await page.waitForTimeout(20); }
+    await expect.poll(async () => (await runner.received()).length > small.length && (await runner.received()).at(-1).payload.phase).toBe('up');
+    const turned = (await runner.received()).slice(small.length).map(call => call.payload);
+    expect(turned[0].phase).toBe('down');
+    expect(turned.filter(call => call.phase === 'move').length).toBeGreaterThan(1);
+    expect(turned[0].y).toBeGreaterThan(turned.at(-1).y);
+    // At the very edge the finger still goes the way the wheel turns.
+    for (const [y, wheel] of [[8, 20], [HEIGHT - 8, -20]]) {
+      const before = (await runner.received()).length, edge = at(135, y);
+      await page.mouse.move(edge.x, edge.y); await page.mouse.wheel(0, wheel);
+      await expect.poll(async () => (await runner.received()).length > before && (await runner.received()).at(-1).payload.phase).toBe('up');
+      const [down, ...rest] = (await runner.received()).slice(before).map(call => call.payload);
+      expect(Math.sign(down.y - rest.at(-1).y)).toBe(Math.sign(wheel));
+    }
   } finally { await runner.close(); }
 });
 
@@ -224,5 +255,19 @@ test('Simulador ainda só com a imagem: o toque da pessoa é entregue, sem aviso
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect.poll(async () => (await runner.received()).filter(call => call.channel === 'device.act' || call.channel === 'device.touch').length).toBe(1);
     await expect(page.getByText(/automatizador/)).toHaveCount(0);
+  } finally { await runner.close(); }
+});
+
+test('uma rajada de imagens termina na última: a tela parada nunca fica numa imagem velha', async () => {
+  test.setTimeout(90000);
+  const runner = await start({ lastPng: phonePng(230, 5) });
+  const { page } = runner;
+  try {
+    const at = await screenPoints(page), middle = at(135, 300);
+    const shade = async () => {
+      const shot = (await page.screenshot({ clip: { x: middle.x, y: middle.y, width: 1, height: 1 } })).toString('base64');
+      return page.evaluate(async data => { const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), letter => letter.charCodeAt(0))])), canvas = new OffscreenCanvas(1, 1), pen = canvas.getContext('2d'); pen.drawImage(image, 0, 0); return pen.getImageData(0, 0, 1, 1).data[0]; }, shot);
+    };
+    await expect.poll(shade).toBeGreaterThan(200);
   } finally { await runner.close(); }
 });

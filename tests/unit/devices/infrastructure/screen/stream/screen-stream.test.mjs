@@ -47,6 +47,14 @@ test('a tela abre com o tamanho que o toque usa e acompanha o giro do celular', 
   stream.stop(); stream.stop();
 });
 
+test('celular que recusa o vídeo rápido recebe o comum na tentativa seguinte', async () => {
+  const one = phone('celular-antigo', { starts: false }), stream = await one.open();
+  await until(() => one.served.length >= 2);
+  const asked = one.served.map(({ child }) => child.args.join(' '));
+  assert.match(asked[0], /latency=1/); assert.doesNotMatch(asked[1], /latency=1/);
+  stream.stop();
+});
+
 test('conexão que cai no meio volta sozinha e a janela nunca ouve falar dela', async () => {
   const one = phone('celular2'), stream = await one.open();
   await until(() => one.kinds('meta').length === 1);

@@ -6,8 +6,10 @@ import { ChoosePhone } from '../../phones/components/ChoosePhone';
 import { MirrorActions } from '../../capture/components/MirrorActions';
 import { PhoneTile } from '../../phones/components/PhoneTile';
 import { useMirrorCapture } from '../../capture/hooks/use-mirror-capture';
+import { useChosenIphones } from '../../phones/hooks/use-chosen-iphones';
 import { usePhones } from '../../phones/hooks/use-phones';
 import { usePresenting } from '../hooks/use-presenting';
+import type { Phone } from '../../phones/types/phone.types';
 import { useStage } from '../hooks/use-stage';
 import '../styles/mirror.css';
 
@@ -19,6 +21,9 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
   const { recording, elapsed, toggle, capture, saved, keep } = useMirrorCapture({ stage, read, setNotice });
   const { on } = stage;
   const empty = on.length === 0, limit = found?.limit ?? 0;
+  const add = (phone: Phone | undefined) => { if (phone && stage.count() < limit && !stage.has(phone.id)) stage.add(phone); };
+  // It started on the iPhone: its screen comes in with no click here.
+  const chosen = useChosenIphones(active && on.length < limit, id => add(found?.phones.find(phone => phone.id === id)));
   const { presenting, present, leave } = usePresenting(empty);
   return <div className="mirror" data-presenting={presenting || undefined}>
     <header className="mirror-head">{title}
@@ -30,7 +35,7 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
     <section className="mirror-stage" data-count={on.length} aria-label="Celulares espelhados">
       {on.map(phone => <PhoneTile key={phone.id} phone={phone} keep={keep} onTile={stage.onTile} onRemove={() => stage.remove(phone.id)} />)}
       {(!found || on.length < limit) && <ChoosePhone beside={!empty} phones={(found?.phones ?? []).filter(phone => !on.some(item => item.id === phone.id))} looking={looking} known={Boolean(found)}
-        onChoose={phone => { if (stage.count() < limit && !stage.has(phone.id)) stage.add(phone); }} onLook={() => { void read(true); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
+        chosen={chosen} guide={found?.guide} onChoose={add} onLook={() => { void read(true); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
       {empty && <div className="mirror-ghost" aria-hidden="true"><Smartphone size={40} /><span>A tela do celular aparece aqui</span></div>}
     </section>
     {presenting && <button type="button" className="mirror-leave" onClick={leave}>Sair (Esc)</button>}

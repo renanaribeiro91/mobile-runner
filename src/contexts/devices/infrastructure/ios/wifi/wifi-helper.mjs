@@ -1,9 +1,9 @@
 // @ts-check
 import { FRAMEWORKS } from './wifi-screen.constants.mjs';
 /**
- * The small macOS program that shows an iPhone on the same Wi-Fi. It asks the phone for its own pictures through the service Xcode uses to take a screenshot (Instruments), over the way
+ * The small macOS program that takes one picture of an iPhone on the same Wi-Fi. It asks the phone for it through the service Xcode uses to take a screenshot (Instruments), over the way
  * CoreDevice keeps to a paired phone: that way belongs to macOS, so the app's Local Network permission and a VPN do not stand between them, and nothing is opened on the phone.
- * `<CoreDevice id> live` writes JPEG images one after the other to stdout, and `<CoreDevice id> png` one PNG; stderr says why it could not, and gets an empty line each second while a picture arrives.
+ * `<CoreDevice id>` writes one PNG to stdout; stderr says why it could not.
  * CoreDevice comes with Xcode and has no public header: WIFI_FILES declares only what the program calls.
  */
 const TARGET = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`;
@@ -50,7 +50,6 @@ import Foundation
 func fail(_ reason: String) -> Never { FileHandle.standardError.write((reason + "\n").data(using: .utf8)!); exit(2) }
 signal(SIGPIPE, SIG_DFL)
 
-var beat = Date()
 struct Channel {
   let file: FileHandle
   func archive(_ value: Any) -> Data { try! NSKeyedArchiver.archivedData(withRootObject: value, requiringSecureCoding: false) }
@@ -71,7 +70,6 @@ struct Channel {
     while data.count < count {
       guard let more = try file.read(upToCount: min(1 << 18, count - data.count)), !more.isEmpty else { throw CocoaError(.fileReadUnknown) }
       data += more
-      if beat.timeIntervalSinceNow < -1 { beat = Date(); FileHandle.standardError.write("\n".data(using: .utf8)!) }
     }
     return data
   }
@@ -91,8 +89,7 @@ struct Channel {
   }
 }
 
-guard CommandLine.arguments.count > 2, let wanted = UUID(uuidString: CommandLine.arguments[1]) else { fail("usage") }
-let still = CommandLine.arguments[2] == "png"
+guard CommandLine.arguments.count > 1, let wanted = UUID(uuidString: CommandLine.arguments[1]) else { fail("usage") }
 let manager = DeviceManager(serviceConnection: CoreDeviceService.sharedConnection)
 var hold: DeviceUsageAssertion?
 Task {
@@ -111,28 +108,11 @@ Task {
     try channel.send(1, channel: 0, "_notifyOfPublishedCapabilities:", [channel.object(["com.apple.private.DTXBlockCompression": 0, "com.apple.private.DTXConnection": 1])], reply: false)
     try channel.send(2, channel: 0, "_requestChannelWithCode:identifier:", [channel.number(1), channel.object("com.apple.instruments.server.services.screenshot")])
     _ = try channel.answer(to: 2)
-    let context = CIContext(), space = CGColorSpaceCreateDeviceRGB(), quality = [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.7]
-    var id: UInt32 = 3, last = Data(), shown = Data()
-    while true {
-      let asked = Date()
-      try channel.send(id, channel: 1, "takeScreenshot")
-      let reply = try channel.answer(to: id); id += 1
-      guard let picture = try NSKeyedUnarchiver.unarchivedObject(ofClass: NSData.self, from: reply) as Data? else { fail("picture") }
-      if picture != last {
-        guard let image = CIImage(data: picture) else { fail("picture") }
-        if still {
-          guard let png = context.pngRepresentation(of: image, format: .RGBA8, colorSpace: space) else { fail("picture") }
-          FileHandle.standardOutput.write(png)
-          exit(0)
-        }
-        guard let jpeg = context.jpegRepresentation(of: image, colorSpace: space, options: quality) else { fail("picture") }
-        (last, shown) = (picture, jpeg)
-      } else {
-        // Each picture is whole, even of a screen that did not move: asking without a rest would take the Wi-Fi from the other phones.
-        try await Task.sleep(nanoseconds: UInt64(min(0.5, Date().timeIntervalSince(asked)) * 1_000_000_000))
-      }
-      FileHandle.standardOutput.write(shown)
-    }
+    try channel.send(3, channel: 1, "takeScreenshot")
+    guard let picture = try NSKeyedUnarchiver.unarchivedObject(ofClass: NSData.self, from: channel.answer(to: 3)) as Data?, let image = CIImage(data: picture),
+      let png = CIContext().pngRepresentation(of: image, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB()) else { fail("picture") }
+    FileHandle.standardOutput.write(png)
+    exit(0)
   } catch { fail("error " + String(describing: error).prefix(400)) }
 }
 func followParent() { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if getppid() == 1 { exit(0) }; followParent() } }

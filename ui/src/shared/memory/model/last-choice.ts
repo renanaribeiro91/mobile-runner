@@ -1,7 +1,7 @@
 import { key } from '../constants/last-choice.constants.ts';
 import type { Choice, Memory } from '../types/last-choice.types';
 
-/** What the person last chose in Nova sessão: the project, and the objective, platform, environment and the version of each linked project, per project. */
+/** What the person last chose in Nova sessão: the project, and the objective, platform, environment, the device of each platform and the version of each linked project, per project. */
 export function recall(): Memory {
   try { const stored: unknown = JSON.parse(localStorage.getItem(key) ?? '{}'); return stored && typeof stored === 'object' ? stored as Memory : {}; }
   catch { return {}; }

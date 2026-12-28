@@ -15,9 +15,10 @@ import { createPreparedControls } from '../choices/prepared-controls.mjs';
 export function createSessionControl(core) {
   /** Whether the agent may touch and type in this session: the person's choice there, else the general one. It opens nothing by itself. */
   const mayAct = sessionId => controlAllowed(agentChoice.get(sessionId), agentMayAct);
-  /** What is ready before it is asked for: the control in use and the one the agent may use. On an iPhone or Simulator that is the automator, which the agent's permission brings along. */
+  /** What is ready before it is asked for: the control in use, the one the agent may use and a Simulator's, which this computer opens with nobody's passcode, so the person's first touch never waits. On an iPhone it is the automator, which only the agent's permission brings along. */
   function prepareControl(sessionId, platform, device) {
-    if (platform === 'ios' && mayAct(sessionId)) engaged.add(sessionId);
+    if (platform === 'ios' && !isPhysicalIos(device)) core.simulators.warm();
+    if (platform === 'ios' && (mayAct(sessionId) || !isPhysicalIos(device))) engaged.add(sessionId);
     if (engaged.has(sessionId) || (platform === 'android' && mayAct(sessionId))) warmControl(sessionId, platform, device);
   }
   const engaged = new Set();
@@ -71,7 +72,7 @@ export function createSessionControl(core) {
     }
     return controls.of(sessionId);
   }
-  const { engage, disengage, letGoOf } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => core.sessions.coordinator.get(sessionId)?.platform === 'android' && core.screens.wantedScreens.has(sessionId),
+  const { engage, disengage, letGoOf } = createAgentControl({ engaged, chosen: sessionId => agentChoice.get(sessionId), release: releasePrepared, idle: sessionId => controls.peek(sessionId)?.idle?.(), drop: async sessionId => { await controls.drop(sessionId, { keepRefs: true }); await releaseIdleAgents(); }, inUse: sessionId => { const live = core.sessions.coordinator.get(sessionId); return core.screens.wantedScreens.has(sessionId) && Boolean(live?.device?.id) && (live.platform === 'android' || !isPhysicalIos(live.device.id)); },
     warm: sessionId => { const live = core.sessions.coordinator.get(sessionId); if (live?.device?.id) warmControl(sessionId, live.platform, live.device.id); } });
   /** The agent's permission on a session, read or changed. Nothing the person does depends on it. */
   async function agentControl(sessionId, allowed) {

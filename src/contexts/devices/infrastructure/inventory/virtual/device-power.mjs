@@ -12,6 +12,7 @@ import { avdRunning, clearStaleAvdLock } from '../../android/emulator/avd.mjs';
 import { adbDevices } from '../../android/emulator/adb-server.mjs';
 import { bootPatience, oneBootPerAvd, waitAndroidBoot } from '../../android/emulator/emulator-boot.mjs';
 import { powerOffEmulator } from '../../android/emulator/emulator.mjs';
+import { emulatorArguments } from '../../android/emulator/emulator-arguments.mjs';
 import { withNetwork } from '../../android/emulator/emulator-network.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
@@ -67,7 +68,7 @@ export async function ensureTarget(platform, requested, { signal, idleMs = 24000
     const before = new Set((await adbDevices(adb, onRepair)).map(device => device.id));
     await clearStaleAvdLock(target.name);
     // The emulator must run from the SDK that holds the AVD's image, or it cannot find it.
-    const child = spawn(await androidTool('emulator', process.env, target.sdk), ['-avd', target.name, '-no-boot-anim', ...(window ? [] : ['-no-window']), '-no-audio', ...(dnsServers.length ? ['-dns-server', dnsServers.join(',')] : [])],
+    const child = spawn(await androidTool('emulator', process.env, target.sdk), emulatorArguments(target.name, { window, dnsServers }),
       { detached: true, stdio: 'ignore', shell: false, env: { ...process.env, ANDROID_SDK_ROOT: target.sdk, ANDROID_HOME: target.sdk } });
     let launchError = false, ours;
     child.once('error', () => { launchError = true; });

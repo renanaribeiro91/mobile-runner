@@ -72,7 +72,7 @@ test('Criar aparelho no Android: escolhe modelo e sistema, o Runner cria e o apa
     expect(await calls('devices.create')).toEqual([{ platform: 'android', model: 'pixel_8', system: 'img-34' }]);
     const select = section.getByLabel('Aparelho', { exact: true });
     await expect(select).toHaveValue('avd:criado-pixel_8');
-    await expect(select.locator('option')).toContainText(['Automático', 'emulator-5554 (conectado)', 'criado-pixel_8 (liga sozinho)']);
+    await expect(select.locator('option')).toContainText(['Automático', 'emulator-5554 (ligado)', 'criado-pixel_8 (liga sozinho)']);
   } finally { await app.close(); }
 });
 
@@ -119,7 +119,7 @@ test('cancelar no meio: o aparelho que terminou de ser criado aparece na lista, 
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(dialog).toBeHidden();
     await page.evaluate(() => window.__release());
-    await expect(section.getByLabel('Aparelho', { exact: true }).locator('option')).toContainText(['Automático', 'emulator-5554 (conectado)', 'criado-pixel_9 (liga sozinho)']);
+    await expect(section.getByLabel('Aparelho', { exact: true }).locator('option')).toContainText(['Automático', 'emulator-5554 (ligado)', 'criado-pixel_9 (liga sozinho)']);
     await expect(section.getByLabel('Aparelho', { exact: true })).toHaveValue('emulator-5554');
     expect(await calls('devices.create')).toHaveLength(1);
   } finally { await app.close(); }
@@ -133,7 +133,7 @@ test('criar o mesmo modelo e sistema duas vezes dá dois aparelhos, cada um com 
       await page.getByRole('dialog', { name: 'Criar aparelho' }).getByRole('button', { name: 'Criar aparelho' }).click();
       await expect(section.getByLabel('Aparelho', { exact: true })).toHaveValue(times === 1 ? 'avd:criado-pixel_9' : 'avd:criado-pixel_9-2');
     }
-    await expect(section.getByLabel('Aparelho', { exact: true }).locator('option')).toContainText(['Automático', 'emulator-5554 (conectado)', 'criado-pixel_9 (liga sozinho)', 'criado-pixel_9-2 (liga sozinho)']);
+    await expect(section.getByLabel('Aparelho', { exact: true }).locator('option')).toContainText(['Automático', 'emulator-5554 (ligado)', 'criado-pixel_9 (liga sozinho)', 'criado-pixel_9-2 (liga sozinho)']);
   } finally { await app.close(); }
 });
 
@@ -210,7 +210,7 @@ test('Apagar aparelho: só nos que o Runner criou, desligados, e depois de confi
     await dialog.getByRole('button', { name: 'Apagar aparelho' }).click();
     await expect(dialog).toBeHidden();
     expect(await calls('devices.delete')).toEqual([{ platform: 'android', device: 'avd:criado-pixel_8' }]);
-    await expect(select.locator('option')).toContainText(['Automático', 'emulator-5554 (conectado)', 'criado-pixel_7 (conectado)']);
+    await expect(select.locator('option')).toContainText(['Automático', 'emulator-5554 (ligado)', 'criado-pixel_7 (ligado)']);
     await expect(select).toHaveValue('');
   } finally { await app.close(); }
 });

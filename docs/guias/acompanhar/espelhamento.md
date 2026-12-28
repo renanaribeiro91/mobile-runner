@@ -25,7 +25,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
-| Sem cabo, no mesmo Wi-Fi | Ao vivo, como numa TV: você escolhe o Runner em **Espelhar Tela**, no próprio iPhone ([passos](#ver-um-iphone-sem-cabo)). Até você escolher, o Runner mostra uma imagem lenta. Não instala nada. | Até dois |
+| Sem cabo, no mesmo Wi-Fi | Ao vivo, como numa TV: você escolhe o Runner em **Espelhar Tela**, no próprio iPhone, e a tela entra sozinha ([passos](#ver-um-iphone-sem-cabo)). Não instala nada. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
 <!--/mac-->
@@ -42,11 +42,11 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 <!--mac-->
 ### Ver um iPhone sem cabo
 
-1. Clique no iPhone que mostra **Espelhar**. Resultado esperado: um cartão com os passos aparece acima da tela dele, com o nome deste computador.
+1. Abra **Espelhamento** no menu. Resultado esperado: o iPhone aparece na lista com **Esperando o iPhone**, e os passos logo abaixo, com o nome deste computador.
 2. No iPhone, abra a **Central de Controle** e toque em **Espelhar Tela**. Resultado esperado: o iPhone mostra a lista de telas da rede.
-3. Escolha **Mobile Runner**, com o nome do computador. Resultado esperado: o cartão some e o estado passa a **Ao vivo**.
+3. Escolha **Mobile Runner**, com o nome do computador. Resultado esperado: a tela do iPhone entra sozinha no Espelhamento, com **Ao vivo**.
 
-A Apple só deixa começar pelo iPhone, por isso não há um botão no Runner para isso. Para parar, toque em **Espelhar Tela** e em **Parar Espelhamento**, no iPhone, ou tire o iPhone da tela do Runner: ele é solto em cinco minutos. Enquanto espelha, o som do iPhone não toca nele nem no computador.
+A Apple só deixa começar pelo iPhone, por isso ele não tem o botão **Espelhar** sem cabo. Para parar, toque em **Espelhar Tela** e em **Parar Espelhamento**, no iPhone. O **X** tira a tela do Runner; enquanto o iPhone continuar ligado a ele, por até cinco minutos com a página fechada, o botão **Espelhar** a traz de volta na hora. Enquanto espelha, o som do iPhone não toca nele nem no computador.
 <!--/mac-->
 
 **Trocar os lados** inverte a ordem. O **X** ao lado do nome tira só aquele celular. Se você girar o celular, a imagem gira junto.
@@ -100,11 +100,11 @@ O macOS só informa o nome. Mude o nome de um deles em **Ajustes**, **Geral**, *
 <!--mac-->
 ### O Mobile Runner não aparece em Espelhar Tela
 
-O nome só aparece na lista enquanto o iPhone está aberto no **Espelhamento** ou numa sessão. Confira se o iPhone e o Mac estão no mesmo Wi-Fi e se o Mobile Runner está ligado em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**. Se o macOS perguntar se o Mobile Runner pode aceitar conexões de entrada, permita. Redes de visitantes costumam bloquear; nelas, use o cabo.
+O nome só aparece no iPhone enquanto o **Espelhamento** ou uma sessão dele está aberta no Runner, e o iPhone está na lista com **Esperando o iPhone**. Confira se o iPhone e o Mac estão no mesmo Wi-Fi e se o Mobile Runner está ligado em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**. Se o macOS perguntar se o Mobile Runner pode aceitar conexões de entrada, permita. Redes de visitantes costumam bloquear; nelas, use o cabo.
 
 ### O iPhone não conecta, ou aparece no lugar do outro
 
-O Runner reconhece o iPhone pelo nome e só aceita o que você abriu. Com dois iPhones de mesmo nome, mude o nome de um em **Ajustes**, **Geral**, **Sobre**.
+O Runner reconhece o iPhone pelo nome e só aceita os que estão na lista ou numa sessão aberta. Com dois iPhones de mesmo nome, mude o nome de um em **Ajustes**, **Geral**, **Sobre**.
 <!--/mac-->
 
 ### “Reconectando ao celular…” não sai da tela

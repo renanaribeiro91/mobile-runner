@@ -146,10 +146,10 @@ test('duas instalações em aparelhos diferentes andam juntas, sem bloquear o bo
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await goTo(page, 'Nova sessão');
       await expect(section.getByRole('button', { name: /^Instalando…/ })).toBeDisabled();
-      await branchInstall(section, 'Tablet 10 (conectado)');
+      await branchInstall(section, 'Tablet 10 (ligado)');
       await expect.poll(() => page.evaluate(() => window.__calls.filter(call => call.channel === 'install.run').map(call => call.payload.intent.device))).toEqual(['emulator-5554', 'emulator-5556']);
       const [tablet, pixel] = await page.evaluate(() => window.__ops.map(item => item.id));
       await page.evaluate(([pixelId, tabletId]) => { window.__change(pixelId, { state: 'BUILDING' }); window.__change(tabletId, { state: 'INSTALLING' }); }, [pixel, tablet]);
@@ -168,7 +168,7 @@ test('concluído com aviso e falha de limpeza mostra os dois, sem dizer que o ap
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'DONE', warning: 'INSTALL_NOT_OPENED', cleanupFailed: true }));
       await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: 'não abriu' })).toBeVisible();
       await goTo(page, 'Nova sessão');
@@ -184,7 +184,7 @@ test('o resultado persiste ao navegar, é o da lista e não aparece em outra esc
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'DONE', warning: 'INSTALL_OPENED_AND_CLOSED' }));
       await expect(page.getByTestId('session-state')).toHaveText('Concluído');
       await expect(page.getByText('Nenhuma sessão ainda')).toHaveCount(0);
@@ -205,7 +205,7 @@ test('falhou: mostra o motivo e Tentar de novo repete o mesmo pedido; cancelar s
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'FAILED', error: 'INSTALL_NO_DEVICE' }));
       const space = page.getByTestId('session-space');
       await expect(space.getByRole('alert')).toContainText('Nenhum aparelho disponível');
@@ -229,7 +229,7 @@ test('Excluir na lista: seleção como em Sessões, apaga só as encerradas e a 
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'FAILED', error: 'INSTALL_NO_DEVICE' }));
       await page.getByTestId('session-space').getByRole('button', { name: /^Tentar de novo/ }).click();
       await showList(page);
@@ -251,7 +251,7 @@ test('uma leitura da lista que já estava a caminho não traz de volta a instala
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'FAILED', error: 'INSTALL_NO_DEVICE' }));
       await showList(page);
       await expect(cards(page)).toHaveCount(1);
@@ -409,7 +409,7 @@ test('aparelho sem conexão aparece com o motivo e não pode ser escolhido, nas 
       await section.getByRole('radio', { name: 'Android' }).check();
       const offline = section.locator('#new-session-device option', { hasText: 'iPhone de Ana (Wi-Fi) (sem conexão)' });
       await expect(offline).toBeDisabled();
-      await expect(section.locator('#new-session-device option', { hasText: 'Pixel 8 (conectado)' })).toBeEnabled();
+      await expect(section.locator('#new-session-device option', { hasText: 'Pixel 8 (ligado)' })).toBeEnabled();
       await installApp(section, 'De um arquivo');
       await section.getByRole('button', { name: 'Escolher arquivo…' }).click();
       await expect(section.locator('#install-file-device option', { hasText: '(sem conexão)' })).toBeDisabled();
@@ -426,7 +426,7 @@ test('celular Android que o adb não deixa usar aparece com o motivo curto e nã
       const unauthorized = section.locator('#new-session-device option', { hasText: 'Galaxy S21 (toque em Permitir no celular)' });
       await expect(unauthorized).toBeDisabled();
       await expect(section.locator('#new-session-device option', { hasText: 'Pixel 7 (sem conexão)' })).toBeDisabled();
-      await expect(section.locator('#new-session-device option', { hasText: 'Pixel 8 (conectado)' })).toBeEnabled();
+      await expect(section.locator('#new-session-device option', { hasText: 'Pixel 8 (ligado)' })).toBeEnabled();
       await installApp(section, 'De um arquivo');
       await section.getByRole('button', { name: 'Escolher arquivo…' }).click();
       await expect(section.locator('#install-file-device option', { hasText: '(toque em Permitir no celular)' })).toBeDisabled();
@@ -478,7 +478,7 @@ test('instalar com as mesmas escolhas de uma em andamento: botão Instalando… 
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await goTo(page, 'Nova sessão');
       const button = section.getByRole('button', { name: /^Instalando…/ });
       await expect(button).toBeDisabled();
@@ -490,7 +490,7 @@ test('instalar com as mesmas escolhas de uma em andamento: botão Instalando… 
       expect(await page.evaluate(() => window.__calls.filter(call => call.channel === 'install.run').length)).toBe(1);
       // outro aparelho: o botão volta e a instalação anda em paralelo
       await goTo(page, 'Nova sessão');
-      await section.getByLabel('Aparelho', { exact: true }).first().selectOption({ label: 'Tablet 10 (conectado)' });
+      await section.getByLabel('Aparelho', { exact: true }).first().selectOption({ label: 'Tablet 10 (ligado)' });
       const install = section.getByRole('button', { name: 'Instalar no aparelho' });
       await expect(install).toBeEnabled();
       await install.click();
@@ -503,7 +503,7 @@ test('depois que a última instalação idêntica terminou o botão vira Instala
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'DONE', installed: { appId: 'br.com.exemplo.app' } }));
       await goTo(page, 'Nova sessão');
       const again = section.getByRole('button', { name: 'Instalar de novo' });
@@ -521,7 +521,7 @@ test('o mesmo aparelho na fila: o aviso diz "Aguardando a instalação em <apare
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => {
         const mine = window.__ops[0];
         const ahead = { ...mine, id: 'bbbbbbbb-0000-4000-8000-000000000000', state: 'BUILDING', request: { ...mine.request, intent: { ...mine.request.intent, ref: 'feat/x' } }, source: { ...mine.source, ref: 'feat/x' }, createdAt: new Date(Date.now() - 60000).toISOString(), updatedAt: new Date().toISOString() };
@@ -640,7 +640,7 @@ test('Tentar de novo abre a nova instalação, e uma instalação que chega de f
   await withServer(async url => {
     const { app, page, section } = await open(url);
     try {
-      await branchInstall(section, 'Pixel 8 (conectado)');
+      await branchInstall(section, 'Pixel 8 (ligado)');
       await page.evaluate(() => window.__change(window.__ops[0].id, { state: 'FAILED', error: 'INSTALL_NO_DEVICE' }));
       const failed = await page.evaluate(() => window.__ops[0].id);
       await page.getByTestId('session-space').getByRole('button', { name: /^Tentar de novo/ }).click();

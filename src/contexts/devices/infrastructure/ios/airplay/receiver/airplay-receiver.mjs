@@ -87,7 +87,7 @@ export function createAirplayReceiver({ identity = receiverIdentity, serve = ser
       if (line.leave) {
         viewer.onOpen();
         if (line.size) viewer.onFrame({ kind: 'meta', ...line.size });
-        line.kept.forEach((picture, at) => viewer.onFrame({ ...frameOf(picture), ...(at < line.kept.length - 1 ? { past: true } : {}) }));
+        for (const [at, picture] of line.kept.entries()) viewer.onFrame({ ...frameOf(picture), ...(at < line.kept.length - 1 ? { past: true } : {}) });
       }
       return { stop() {
         if (!line.viewers.delete(viewer) || line.viewers.size) return;

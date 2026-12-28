@@ -10,6 +10,7 @@ let configured = '';
 let waitingKey = true;
 let announced = false;
 let decoding = false;
+let next: Uint8Array | null = null;
 /** The newest picture that came already replaced: the ones before it are decoded and not drawn, so a screen opened late does not play what it missed. */
 let missed = -1;
 let clock = 0;
@@ -48,7 +49,7 @@ function decode(key: boolean, past: boolean, data: Uint8Array) {
 
 function stop() {
   if (decoder && decoder.state !== 'closed') decoder.close();
-  decoder = null; configured = ''; waitingKey = true;
+  decoder = null; configured = ''; waitingKey = true; next = null;
 }
 
 self.onmessage = async ({ data: message }: MessageEvent<MirrorIn>) => {
@@ -57,10 +58,15 @@ self.onmessage = async ({ data: message }: MessageEvent<MirrorIn>) => {
   else if (message.type === 'stop') stop();
   else if (message.type === 'h264') decode(message.key, message.past, message.data);
   else if (message.type === 'image') {
-    // A frame that arrives while the previous one is still being decoded is dropped: the screen shows the newest picture.
+    // One picture is decoded at a time and only the newest waits: the last one is always drawn, for a source that sends nothing more while the screen stands still.
+    next = message.data;
     if (decoding) return;
     decoding = true;
-    try { const bitmap = await createImageBitmap(new Blob([message.data as BlobPart])); draw(bitmap); bitmap.close(); } catch { /* a broken frame is skipped */ } finally { decoding = false; }
+    while (next) {
+      const data: Uint8Array = next; next = null;
+      try { const bitmap = await createImageBitmap(new Blob([data as BlobPart])); draw(bitmap); bitmap.close(); } catch { /* a broken frame is skipped */ }
+    }
+    decoding = false;
   } else if (message.type === 'png') {
     const blob = await target?.convertToBlob({ type: 'image/png' }).catch(() => null);
     tell({ type: 'png', id: message.id, bytes: blob ? new Uint8Array(await blob.arrayBuffer()) : null });

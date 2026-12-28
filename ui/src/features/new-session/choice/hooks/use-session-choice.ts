@@ -31,6 +31,7 @@ export function useSessionChoice() {
     if (field === 'ref') refTouched.current = true;
     if (field === 'stage') stagePicked.current = true;
     if ((field === 'platform' || field === 'stage') && repositoryId) remember(repositoryId, { [field]: value });
+    if (field === 'device' && repositoryId) remember(repositoryId, { devices: { ...lastChoice(repositoryId).devices, [selection.platform]: value } });
     dispatch({ type: 'field', field, value });
   }
   function changeProject(repository?: Repository) {

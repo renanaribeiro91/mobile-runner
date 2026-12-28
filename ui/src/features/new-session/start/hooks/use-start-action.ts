@@ -11,7 +11,7 @@ export function useStartAction({ active, choice, projects, version, linked, targ
   const { selected } = version;
   const installing = objective === 'install', fromFile = installing && origin === 'file';
   const checking = preflight.status === 'CHECKING';
-  const canCheck = !version.loading && !version.noConfiguration && !!selected && !!selection.stage && !!selection.platform && version.validRef && !projects.loading && !projects.failure && !checking;
+  const canCheck = !version.loading && !version.noConfiguration && !!selected && !!selection.stage && !!selection.platform && version.validRef && !projects.loading && !projects.failure && !checking && !target.settling;
   const request = intentOf(selection, { androidUser: target.androidUser, links: linked.active });
   const run = useSessionStart({ choice, allowed: canCheck, request, install: installing, onOpen, onStarted });
   const noTarget = installing && !fromFile && !target.devices?.length;

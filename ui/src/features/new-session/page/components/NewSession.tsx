@@ -30,7 +30,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const installing = objective === 'install', fromFile = installing && origin === 'file';
   const installFile = useInstallFile(selection.platform === 'ios' ? 'ios' : 'android', next => choice.changeField('platform', next));
   const linked = useLinkedProjects({ active, choice, allowed: Boolean(selection.repositoryId) && !installing, refsTick: version.refsTick });
-  const target = useTargetDevices({ active, selection });
+  const target = useTargetDevices({ active, choice });
   const action = useStartAction({ active, choice, projects, version, linked, target, installFile, onOpen, onStarted });
   const { install, run } = action;
 

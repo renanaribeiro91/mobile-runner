@@ -2,7 +2,6 @@ import { InstallTool } from '../../../requirements/tools/components/InstallTool'
 import { targetFor } from '../../../requirements/tools/model/install-target';
 import type { Installer } from '../../../requirements/tools/types/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/MissingPhone';
-import { deviceUsable } from '../../install/model/device-label';
 import { DeviceOptions } from './DeviceOptions';
 import { DeviceTools } from './DeviceTools';
 import { Segmented } from '../../choice/components/Segmented';
@@ -17,16 +16,15 @@ export function DeviceField({ platform, target, choice: { selection, objective, 
   const emulator = platform === 'android' && devices?.some(device => device.state === 'IMAGE_MISSING') ? targetFor('android-emulator') : null;
   const tools = <DeviceTools platform={platform} {...(installer ? { installer } : {})} onCreated={(device, { select }) => { if (select) changeField('device', device.id); reread(); }}
     deletable={listed?.created ? listed : undefined} onDeleted={() => { changeField('device', ''); reread(); }} />;
-  const severalUsable = (devices?.filter(device => deviceUsable(device.state)).length ?? 0) > 1;
   return <>
     {target.failed ? <div className="notice" data-tone="warn" role="alert">O Runner não conseguiu listar os aparelhos.{' '}
       <button type="button" className="link" onClick={reread}>Tentar de novo</button></div>
       : devices?.length === 0 ? <p className="hint">{nothingListed(objective, platform)}{' '}{tools}</p>
       : <div className="field"><label htmlFor="new-session-device">Aparelho</label>
         <select id="new-session-device" value={chosen} disabled={devices === null} onChange={event => changeField('device', event.target.value)}>
-          <option value="">{devices === null ? 'Procurando…' : !chosen && used && severalUsable ? `Automático (${used.name})` : 'Automático'}</option>
+          <option value="">{devices === null ? 'Procurando…' : !chosen && used ? `Automático (${used.name})` : 'Automático'}</option>
           {devices && chosen && !listed && <option value={chosen} disabled>Aparelho escolhido (indisponível agora)</option>}
-          {devices && <DeviceOptions devices={devices} />}
+          {devices && <DeviceOptions platform={platform} devices={devices} />}
         </select>
         {emulator && installer && <InstallTool target={emulator} installer={installer} />}
         {tools}</div>}

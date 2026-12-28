@@ -371,7 +371,7 @@ export const errorMessages = {
   CONTROL_NOT_READY: "O controle do aparelho não ficou pronto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
   DEVICE_BUSY: "O aparelho está em uso por outro programa e não aceitou o controle. Feche o que usa o aparelho e selecione Verificar de novo.",
   AGENT_CONTROL_OFF: 'O agente não tem permissão para tocar e digitar nesta sessão. Ligue Agente pode tocar e digitar na sessão para ele voltar a agir.',
-  IPHONE_WIFI_OLD_IOS: 'Este iPhone usa um iOS anterior ao 17. Conecte o cabo ou, no iPhone, abra a Central de Controle, toque em Espelhar Tela e escolha Mobile Runner.',
+  IPHONE_WIFI_OLD_IOS: 'Este iPhone usa um iOS anterior ao 17 e, sem cabo, não entrega a foto da tela. Conecte o cabo para tirar a foto.',
   IPHONE_CABLE_PERMISSION: 'O macOS ainda não deixou o Mobile Runner ver a tela do iPhone pelo cabo. Abra Ajustes do Sistema > Privacidade e Segurança > Câmera e ligue Mobile Runner: é o nome que a Apple dá a essa permissão, e a câmera do Mac não é usada.',
   IPHONE_CABLE_SAME_NAME: 'Há dois iPhones com o mesmo nome no cabo, e o macOS não diz qual é qual. Mude o nome de um deles em Ajustes > Geral > Sobre, ou deixe só um no cabo.',
   WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja Acessos no computador e nos aparelhos na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
