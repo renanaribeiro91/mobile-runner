@@ -72,7 +72,6 @@ export interface AgentState {
 export interface WdaContext {
   state: AgentState;
   udid: string;
-  aside: boolean;
   appInFront: () => string | undefined;
   env: Record<string, string>;
   xcrun?: string;

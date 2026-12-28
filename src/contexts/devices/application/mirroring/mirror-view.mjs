@@ -1,22 +1,16 @@
 // @ts-check
 import { iphoneView } from '../../domain/identity/iphone/iphone-view.mjs';
-import { latestImageFirst, startControlScreen } from '../session/control/control-screen.mjs';
+import { latestImageFirst } from '../session/control/control-screen.mjs';
 
 /** @typedef {import('./phone-mirror.d.mts').Mirror} Mirror */
 /** @typedef {import('./phone-mirror.d.mts').Shown} Shown */
 /** @typedef {import('./phone-mirror.d.mts').Stream} Stream */
 /** @typedef {import('./phone-mirror.d.mts').Ending} Ending */
 
-export const appleTaken = (/** @type {Mirror} */ mirror, /** @type {Shown} */ entry) => [...mirror.shown.values()].some(other => other !== entry && other.view === 'mirroring');
-export const viewOf = (/** @type {Mirror} */ mirror, /** @type {Shown} */ entry) => iphoneView({ connection: entry.phone.connection, automatorOff: entry.automatorFailed || !(mirror.automatorAllowed() || mirror.sessionAgent(entry.phone.id)) });
-
 /** @param {Mirror} mirror @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
-async function openPicture(mirror, entry, emit) {
-  const { id, platform, name } = entry.phone;
+async function openPicture(mirror, { phone: { id, platform, name, connection } }, emit) {
   if (platform === 'android') return mirror.androidStream(id, emit);
-  if (entry.view === 'cable') return mirror.cableStream(name, emit);
-  if (entry.view === 'mirroring') return mirror.mirroringStream(emit);
-  return startControlScreen({ source: () => (mirror.sessionAgent(id) ?? (entry.agent ??= mirror.createAgent(id))).screen(), stream: mirror.agentStream, emit, ...(appleTaken(mirror, entry) ? {} : { other: mirror.mirroringStream }) });
+  return iphoneView({ connection }) === 'cable' ? mirror.cableStream(name, emit) : mirror.wifiStream(id, emit);
 }
 
 /** Shows the phone until its picture ends. @param {Mirror} mirror @param {Shown} entry @returns {Promise<Ending>} */

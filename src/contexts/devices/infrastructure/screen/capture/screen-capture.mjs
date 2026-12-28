@@ -10,7 +10,7 @@ import { isPhysicalIos } from '../../ios/device/devicectl/physical-iphone.mjs';
 import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 import { onDevice } from '../../android/adb/adb-address.mjs';
 
-/** Current device screen as PNG bytes (the Simulator can also give JPEG, cheaper to encode); physical iPhones have no capture command. */
+/** Current device screen as PNG bytes (the Simulator can also give JPEG, cheaper to encode); a physical iPhone gives its own by the cable or Wi-Fi (cable-screen.mjs, wifi-screen.mjs). */
 export async function captureScreen(platform, device, type = 'png') {
   requireCondition(deviceId.test(device) && !isPhysicalIos(device), 'SCREENSHOT_FAILED');
   if (platform === 'ios') {

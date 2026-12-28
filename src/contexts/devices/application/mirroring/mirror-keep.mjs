@@ -1,7 +1,6 @@
 // @ts-check
 import { lostFrame, retryIn } from '../../domain/screen/picture/picture-retries.mjs';
-import { TRIES } from '../../domain/screen/picture/picture-retries.constants.mjs';
-import { appleTaken, showPicture, viewOf } from './mirror-view.mjs';
+import { showPicture } from './mirror-view.mjs';
 
 /** @typedef {import('./phone-mirror.d.mts').Mirror} Mirror */
 /** @typedef {import('./phone-mirror.d.mts').Shown} Shown */
@@ -37,20 +36,10 @@ export async function keepShown(mirror, entry, away) {
   let failures = 0;
   if (away) await comeBack(mirror, entry);
   while (!entry.stopped) {
-    if (entry.phone.platform === 'ios') entry.view = viewOf(mirror, entry);
-    // Apple's app shows one iPhone: the other would appear under the wrong name.
-    if (entry.view === 'mirroring' && appleTaken(mirror, entry)) {
-      entry.view = undefined;
-      mirror.post(entry.phone.id, { kind: 'lost', text: 'Conecte o cabo para ver este iPhone: sem cabo, só um aparece por vez.' });
-      await pause(mirror, entry, retryIn(failures++));
-      continue;
-    }
     const ending = await showPicture(mirror, entry);
     if (entry.stopped) return;
     if (ending.moved) continue;
     failures = ending.painted ? 0 : failures + 1;
-    // An automator that does not open gives its place to Apple's app, unless that one is with another phone: it would show the wrong one.
-    if (failures >= TRIES && entry.view === 'automator') entry.automatorFailed = !appleTaken(mirror, entry);
     mirror.post(entry.phone.id, lostFrame(failures, ending));
     await pause(mirror, entry, retryIn(failures));
     await comeBack(mirror, entry);

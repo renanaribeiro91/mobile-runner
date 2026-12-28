@@ -33,10 +33,10 @@ export function createDeviceScreens(core) {
       if (frame.kind === 'end') { comeBack(sessionId, frame); return; }
       if (frame.kind === 'image' || frame.kind === 'h264') failures.delete(sessionId);
       if (frame.kind === 'meta') size = { width: frame.width, height: frame.height };
-      core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: !frame.viewOnly } : {}) });
+      core.window.emit('device.screen', { sessionId, ...frame, ...(frame.kind === 'meta' && live.platform === 'ios' ? { interactive: true } : {}) });
     });
     let opened;
-    try { opened = await openScreen(sessionId, live, emit, current); }
+    try { opened = await openScreen(sessionId, live, emit); }
     catch (error) { if (current()) comeBack(sessionId, { reason: error?.code, detail: error?.details?.reason }); }
     if (!opened || !current()) { opened?.stream.stop(); emit.stop(); return; }
     const { stream, byControl } = opened;
@@ -59,15 +59,15 @@ export function createDeviceScreens(core) {
   }
   /**
    * The Android touch server is invisible on the phone, so the open screen keeps it ready. A Simulator is captured by this
-   * computer until its control is ready, and an iPhone is seen as `iphoneView` says: its control cannot open when nothing signs it or when it has just failed (ios-screen-sources.mjs).
+   * computer until its control is ready, and an iPhone is seen as `iphoneView` says (ios-screen-sources.mjs).
    */
-  async function openScreen(sessionId, live, emit, current) {
+  async function openScreen(sessionId, live, emit) {
     const { platform, device } = live;
     if (platform !== 'ios') {
       if (platform === 'android') { try { core.control.controls.of(sessionId); core.control.controls.warm(sessionId); } catch { /* the screen below says what is wrong */ } }
       return { stream: await startScreenStream(platform, device.id, emit) };
     }
-    return iphone.open(sessionId, live, emit, current);
+    return iphone.open(sessionId, live, emit);
   }
   /** A picture that does not come from the control gives way to it as soon as it is ready, with no one asking; one that failed is tried again meanwhile, less and less often. */
   async function upgradeWhenReady(sessionId, live, current) {

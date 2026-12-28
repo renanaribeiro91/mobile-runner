@@ -10,18 +10,17 @@ const turn = () => new Promise(resolve => setImmediate(resolve));
 const until = async check => { for (let i = 0; i < 500; i++) { if (check()) return; await turn(); } assert.fail('não aconteceu a tempo'); };
 
 /** The mirror with every stream in hand: `streams` holds what each phone opened, in order. */
-function mirror({ phones = [android('a'), android('b')], sessionAgent = () => undefined, reach, automatorAllowed, windowAnswer = async () => ({}), wait = () => turn() } = {}) {
-  const state = { phones, looks: 0 }, streams = [], posted = [], agents = [], asked = [];
+function mirror({ phones = [android('a'), android('b')], reach, windowAnswer = async () => ({}), wait = () => turn() } = {}) {
+  const state = { phones, looks: 0 }, streams = [], posted = [], asked = [];
   const stream = (id, emit) => { const item = { id, emit, stopped: false, stop() { item.stopped = true; } }; streams.push(item); return item; };
   const subject = createPhoneMirror({
     list: async () => { state.looks++; return state.phones; },
     androidStream: async (id, emit) => stream(id, emit),
-    mirroringStream: emit => stream('mirroring', emit),
-    agentStream: ({ emit }) => stream('agent', emit),
-    cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach, automatorAllowed, sessionAgent, createAgent: id => { const agent = { id, stopped: false, screen: async () => ({ url: 'http://127.0.0.1:9100', width: 390, height: 844 }), stop: async options => { agent.stopped = true; agent.stopOptions = options; } }; agents.push(agent); return agent; },
+    wifiStream: (id, emit) => stream(`wifi:${id}`, emit),
+    cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach,
     post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait,
   });
-  return { subject, state, streams, posted, agents, asked, kinds: id => posted.filter(frame => frame.id === id).map(frame => frame.kind) };
+  return { subject, state, streams, posted, asked, kinds: id => posted.filter(frame => frame.id === id).map(frame => frame.kind) };
 }
 const code = expected => error => error.code === expected;
 
@@ -102,17 +101,6 @@ test('sem imagem três vezes seguidas, diz o motivo e continua tentando: o lugar
   subject.stopAll();
 });
 
-test('o automatizador que não abre dá a vez ao app da Apple, e nada para de tentar', async () => {
-  const { subject, streams, kinds } = mirror({ phones: [iphone('i')] });
-  await subject.start('i');
-  for (let i = 1; i <= 3; i++) { await until(() => streams.length === i); assert.equal(streams[i - 1].id, 'agent'); streams[i - 1].emit({ kind: 'end', reason: 'WDA_NO_SIGNING_TEAM' }); }
-  await until(() => streams.length === 4);
-  assert.equal(streams[3].id, 'mirroring');
-  assert.ok(!kinds('i').includes('end'));
-  assert.equal(subject.has('i'), true);
-  subject.stopAll();
-});
-
 test('Android sem fio que o adb largou é chamado de novo pelo endereço', async () => {
   const asked = [];
   const { subject, state, streams } = mirror({ reach: async id => { asked.push(id); state.phones = [android('a')]; return true; } });
@@ -122,21 +110,6 @@ test('Android sem fio que o adb largou é chamado de novo pelo endereço', async
   streams[0].emit({ kind: 'end' });
   await until(() => streams.length === 2);
   assert.deepEqual(asked, ['a']);
-  subject.stopAll();
-});
-
-test('o iPhone usa o agente da sessão quando há uma, e cede o dele a uma sessão que começa', async () => {
-  let session;
-  const { subject, agents, streams, kinds } = mirror({ phones: [iphone('i')], sessionAgent: () => session });
-  await subject.start('i');
-  await until(() => streams.length === 1);
-  assert.equal(agents.length, 1);
-  session = { screen: async () => ({ url: 'http://127.0.0.1:9200', width: 390, height: 844 }), stop: async () => assert.fail('o agente da sessão é da sessão') };
-  subject.handOver('i');
-  await until(() => streams.length === 2);
-  assert.equal(agents[0].stopped, true);
-  assert.equal(agents.length, 1);
-  assert.ok(!kinds('i').includes('lost'));
   subject.stopAll();
 });
 
@@ -197,26 +170,12 @@ test('tirar um celular quando não há nenhum diz isso, e não que falta prepara
   await assert.rejects(mirror({ phones: [] }).subject.control({ action: 'hide' }), code('MIRROR_EMPTY'));
 });
 
-test('o iPhone aparece pelo cabo sem abrir nada nele e, no Wi-Fi, sozinho, sem texto de espera', async () => {
-  const { subject, streams, agents, kinds } = mirror({ phones: [iphone('c', { connection: 'usb' }), iphone('w')] });
+test('o iPhone aparece pelo cabo ou, no Wi-Fi, pelas fotos dele mesmo: sozinho, sem texto de espera e sem abrir nada nele', async () => {
+  const { subject, streams, kinds } = mirror({ phones: [iphone('c', { connection: 'usb' }), iphone('w')] });
   await subject.start('c'); await subject.start('w');
   await until(() => streams.length === 2);
-  assert.deepEqual(streams.map(item => item.id).sort(), ['agent', 'cabo:iPhone c']);
-  assert.deepEqual(agents.map(agent => agent.id), ['w']);
+  assert.deepEqual(streams.map(item => item.id).sort(), ['cabo:iPhone c', 'wifi:w']);
   assert.ok(!kinds('w').includes('wait'));
-  subject.stopAll();
-});
-
-test('dois iPhones no Wi-Fi aparecem sozinhos, e o cabo assume quando é ligado; ninguém derruba o primeiro', async () => {
-  const { subject, state, streams, agents } = mirror({ phones: [iphone('i'), iphone('j')] });
-  await subject.start('i'); await until(() => streams.length === 1);
-  await subject.start('j');
-  await until(() => streams.length === 2);
-  assert.deepEqual(agents.map(agent => agent.id), ['i', 'j']);
-  state.phones = [iphone('i'), iphone('j', { connection: 'usb' })];
-  await subject.phones();
-  await until(() => streams.some(item => item.id === 'cabo:iPhone j'));
-  assert.equal(streams[0].stopped, false);
   subject.stopAll();
 });
 
@@ -226,35 +185,8 @@ test('tirar o cabo no meio troca para o Wi-Fi sem perder o lugar', async () => {
   state.phones = [iphone('i')];
   await subject.phones();
   await until(() => streams.length === 2);
-  assert.deepEqual([streams[0].stopped, streams[1].id], [true, 'agent']);
+  assert.deepEqual([streams[0].stopped, streams[1].id], [true, 'wifi:i']);
   assert.ok(!kinds('i').includes('end'));
-  subject.stopAll();
-});
-
-test('iPhone que já tem o automatizador de uma sessão aparece por ele: nada novo abre', async () => {
-  const session = { screen: async () => ({ url: 'http://127.0.0.1:9200', width: 390, height: 844 }), stop: async () => assert.fail('o agente da sessão é da sessão') };
-  const { subject, streams, agents } = mirror({ phones: [iphone('i')], sessionAgent: () => session });
-  await subject.start('i');
-  await until(() => streams.some(item => item.id === 'agent'));
-  assert.equal(agents.length, 0);
-  subject.stopAll();
-});
-
-test('com a chave de Agentes desligada, o Espelhamento não abre o automatizador; ligar ou desligar vale na hora', async () => {
-  let allowed = false;
-  const { subject, streams, agents, posted } = mirror({ phones: [iphone('a'), iphone('b')], automatorAllowed: () => allowed });
-  await subject.start('a');
-  await until(() => streams.length === 1);
-  assert.equal(streams[0].id, 'mirroring'); assert.equal(agents.length, 0);
-  await subject.start('b');
-  await until(() => posted.some(frame => frame.id === 'b' && /Conecte o cabo/.test(frame.text ?? '')));
-  assert.equal(streams.length, 1, 'o app da Apple mostra um só, e nunca com o nome do outro');
-  subject.stop('b');
-  allowed = true; subject.followSwitch();
-  await until(() => streams.at(-1).id === 'agent');
-  allowed = false; subject.followSwitch();
-  await until(() => streams.at(-1).id === 'mirroring');
-  assert.ok(agents.every(agent => agent.stopped));
   subject.stopAll();
 });
 
@@ -299,4 +231,16 @@ test('o celular tirado da tela enquanto era procurado não recebe mais nada', as
   found([]);
   for (let i = 0; i < 10; i++) await turn();
   assert.equal(kinds('a').length, before);
+});
+
+test('dois iPhones no Wi-Fi aparecem juntos, e o cabo assume o que foi ligado sem mexer no outro', async () => {
+  const { subject, state, streams } = mirror({ phones: [iphone('i'), iphone('j')] });
+  await subject.start('i'); await subject.start('j');
+  await until(() => streams.length === 2);
+  assert.deepEqual(streams.map(item => item.id).sort(), ['wifi:i', 'wifi:j']);
+  state.phones = [iphone('i'), iphone('j', { connection: 'usb' })];
+  await subject.phones();
+  await until(() => streams.some(item => item.id === 'cabo:iPhone j'));
+  assert.deepEqual(streams.map(item => item.stopped), [false, true, false]);
+  subject.stopAll();
 });

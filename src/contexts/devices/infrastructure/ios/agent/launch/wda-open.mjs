@@ -77,7 +77,7 @@ async function openPorts(/** @type {WdaContext} */ wda, /** @type {() => string[
 /** Only the agent's own app leaves the front, and the session's app comes back to it: an app the person opened meanwhile stays. */
 async function leaveFront(/** @type {WdaContext} */ wda, /** @type {any} */ client) {
   const app = wda.appInFront(), device = wda.state.device;
-  if ((app || wda.aside) && await client.appOnTop().catch(() => '') === (device ? runnerApp(device) : RUNNER_BUNDLE_ID)) await (app ? client.activate(app) : client.pressButton('home')).catch(() => {});
+  if (app && await client.appOnTop().catch(() => '') === (device ? runnerApp(device) : RUNNER_BUNDLE_ID)) await client.activate(app).catch(() => {});
 }
 
 async function launch(/** @type {WdaContext} */ wda, /** @type {{ program: string, args: string[], prefix: string, xctestrun: string, silentMs?: number }} */ { program, args, prefix, xctestrun, silentMs }) {

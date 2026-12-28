@@ -31,18 +31,18 @@ const initialState = (/** @type {DeviceTarget | undefined} */ device) => ({
  * reached through `device.forward(port)`). The build is cached per Xcode (and team, architecture and phone). A ready agent outlives its session for `parkedMs`, for the next one on the same device and build to take over, and longer only while `inUse()` says another session needs it.
  * `ready()` answers with the client when WDA is up, waits up to a minute, and otherwise says in which step it is; after `stop()` it never starts again.
  * `device` may be a function that finds its facts when the agent is first needed (a missing team then fails the agent, not the session).
- * `aside` sends the agent's app to the background once it opens, for whoever only wants to see the phone; `appInFront` is the app already open that comes back to the front instead.
- * @param {{ udid: string, aside?: boolean, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
+ * `appInFront` is the app already open that comes back to the front once the agent opens.
+ * @param {{ udid: string, appInFront?: () => string | undefined, device?: DeviceTarget | (() => Promise<DeviceTarget>), root?: string, install?: typeof installWebDriverAgent, xcodebuild?: string, xcrun?: string, spawnImpl?: typeof spawn,
  *   clientOf?: typeof createWdaClient, registry?: { remember: (pid: number | undefined) => Promise<void>, forget: (pid: number | undefined) => Promise<void> }, buildIdleMs?: number, launchTimeoutMs?: number, waitMs?: number, retryAfterMs?: number, relaunchDelayMs?: number, silentOpenMs?: number, now?: () => number, onAutomation?: (udid: string, outcome: 'ok' | 'missing') => void, terminateOnDevice?: (bundleId: string) => Promise<void>,
  *   onNotice?: (severity: 'info' | 'warn', code: string, message: string) => void, maxRestarts?: number, inUse?: () => boolean, parkedMs?: number, viaVpn?: (address: string) => Promise<boolean | null> }} deps
  */
-export function createWdaManager({ udid, aside = false, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
+export function createWdaManager({ udid, appInFront = () => undefined, device: deviceSpec, root = managedWdaDir, install = installWebDriverAgent, xcodebuild, xcrun, spawnImpl = spawn, clientOf = createWdaClient, registry = childRegistry,
   buildIdleMs = BUILD_IDLE_MS, launchTimeoutMs = LAUNCH_TIMEOUT_MS, waitMs = WAIT_MS, retryAfterMs = RETRY_AFTER_FAILURE_MS, relaunchDelayMs = RELAUNCH_DELAY_MS, silentOpenMs = SILENT_OPEN_MS, now = Date.now, onAutomation, terminateOnDevice,
   onNotice = () => {}, maxRestarts = MAX_RESTARTS, inUse, parkedMs, viaVpn = lanRouteViaTunnel }) {
   const state = initialState(typeof deviceSpec === 'function' ? undefined : deviceSpec);
   const env = agentEnv();
   const { ensureBuilt } = createWdaBuild({ root, install, xcodebuild, buildIdleMs, spawnImpl, registry, onBuilding: () => { state.phase = 'building'; } });
-  const wda = { state, udid, aside, appInFront, deviceSpec, ensureBuilt, env, xcrun, spawnImpl, registry, clientOf, launchTimeoutMs, silentOpenMs, relaunchDelayMs, maxRestarts, retryAfterMs, now, viaVpn, onAutomation, onNotice, terminateOnDevice, inUse, parkedMs };
+  const wda = { state, udid, appInFront, deviceSpec, ensureBuilt, env, xcrun, spawnImpl, registry, clientOf, launchTimeoutMs, silentOpenMs, relaunchDelayMs, maxRestarts, retryAfterMs, now, viaVpn, onAutomation, onNotice, terminateOnDevice, inUse, parkedMs };
   const { begin, holdsFailure } = createWdaLifecycle(wda);
 
   return {
@@ -64,7 +64,7 @@ export function createWdaManager({ udid, aside = false, appInFront = () => undef
       const pending = state.starting ?? begin();
       const outcome = await Promise.race([pending, delay(Math.min(within, waitMs), 'late', { ref: false })]);
       // `pending`: still building or opening, not failed; whoever waits may simply ask again.
-      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: state.unheard ? PASSCODE : REASONS[/** @type {keyof typeof REASONS} */ (state.phase === 'building' ? 'building' : 'launching')], pending: true, ...(state.unheard ? { otherWay: true } : state.phase === 'building' ? {} : { quiet: true }) });
+      if (outcome === 'late') throw new RunnerError('WDA_UNAVAILABLE', { reason: state.unheard ? PASSCODE : REASONS[/** @type {keyof typeof REASONS} */ (state.phase === 'building' ? 'building' : 'launching')], pending: true, ...(state.unheard || state.phase === 'building' ? {} : { quiet: true }) });
       return outcome;
     },
     /** The relay's secret of the agent this manager runs or adopted. */

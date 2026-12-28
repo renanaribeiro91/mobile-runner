@@ -15,12 +15,13 @@ const helperDir = (/** @type {string} */ source = MIRROR_SOURCE, root = path.joi
 
 /**
  * Compiles the helper once into `dataDir` with the Swift compiler that ships with Xcode (or the command line tools); nothing is installed.
- * @param {{ root?: string, source?: string, compile?: (swiftc: string, args: string[], timeout: number) => Promise<void>, compileMs?: number }} [deps] @returns {Promise<string>} the path of the program
+ * `files` are written beside the source and `args` tells the compiler about them.
+ * @param {{ root?: string, source?: string, files?: Record<string, string>, args?: (directory: string) => string[], compile?: (swiftc: string, args: string[], timeout: number) => Promise<void>, compileMs?: number }} [deps] @returns {Promise<string>} the path of the program
  */
-export function ensureHelper({ root, source = MIRROR_SOURCE, compile = defaultCompile, compileMs = COMPILE_MS } = {}) {
-  const directory = helperDir(source, root);
+export function ensureHelper({ root, source = MIRROR_SOURCE, files = {}, args = () => [], compile = defaultCompile, compileMs = COMPILE_MS } = {}) {
+  const directory = helperDir([source, ...Object.values(files)].join(''), root);
   // Two phones shown together ask for the same program: they wait for one compile.
-  const pending = compiling.get(directory) ?? compileHelper({ directory, source, compile, compileMs }).finally(() => compiling.delete(directory));
+  const pending = compiling.get(directory) ?? compileHelper({ directory, source, files, args: args(directory), compile, compileMs }).finally(() => compiling.delete(directory));
   compiling.set(directory, pending);
   return pending;
 }
@@ -28,17 +29,18 @@ export function ensureHelper({ root, source = MIRROR_SOURCE, compile = defaultCo
 /** @type {Map<string, Promise<string>>} */
 const compiling = new Map();
 
-/** @param {{ directory: string, source: string, compile: (swiftc: string, args: string[], timeout: number) => Promise<void>, compileMs: number }} options */
-async function compileHelper({ directory, source, compile, compileMs }) {
+/** @param {{ directory: string, source: string, files: Record<string, string>, args: string[], compile: (swiftc: string, args: string[], timeout: number) => Promise<void>, compileMs: number }} options */
+async function compileHelper({ directory, source, files, args, compile, compileMs }) {
   const binary = path.join(directory, 'mr-mirror');
   if (await access(binary).then(() => true, () => false)) return binary;
   const swiftc = await resolveBinary('swiftc', { extraDirs: ['/usr/bin'] }).catch(() => { throw new RunnerError('TOOLCHAIN_MISSING', { tool: 'swiftc' }); });
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const file = path.join(directory, 'mr-mirror.swift');
   await writeFile(file, source, { mode: 0o600 });
+  for (const [name, text] of Object.entries(files)) await writeFile(path.join(directory, name), text, { mode: 0o600 });
   // Another Runner may be compiling the same program: each writes its own file.
   const partial = `${binary}.${process.pid}.partial`;
-  try { await compile(swiftc, ['-O', '-swift-version', '5', '-o', partial, file], compileMs); }
+  try { await compile(swiftc, ['-O', '-swift-version', '5', ...args, '-o', partial, file], compileMs); }
   catch (error) { await rm(partial, { force: true }); throw new RunnerError('MIRRORING_HELPER_FAILED', { reason: /** @type {any} */ (error)?.killed ? `o compilador passou de ${Math.round(compileMs / 1000)} s sem terminar (leva uns 5 s); feche o Xcode e o que estiver compilando e tente de novo` : String(/** @type {any} */ (error)?.stderr ?? /** @type {any} */ (error)?.message ?? '').split('\n').find(line => /error:/.test(line))?.replace(/\/[^\s:]+\//g, '').slice(0, 200) || 'o compilador não respondeu' }); }
   await rename(partial, binary);
   return binary;

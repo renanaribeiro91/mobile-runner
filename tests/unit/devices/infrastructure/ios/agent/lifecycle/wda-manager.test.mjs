@@ -474,7 +474,7 @@ test('a tela que demora a abrir diz só o que a pessoa faz no iPhone', async t =
   const tc = await toolchain(t, { ready: false });
   const manager = tc.make({ waitMs: 300, device: { ...phone(), coreDevice: 'CORE-1' } }); t.after(() => manager.stop({ keep: false }));
   await until(() => existsSync(tc.pidFile) || (manager.warm(), false), 15000);
-  await assert.rejects(manager.screen(), error => error.details.pending && error.details.otherWay && /digite nele.*Ativar Automação de Interface/.test(error.details.reason));
+  await assert.rejects(manager.screen(), error => error.details.pending && /digite nele.*Ativar Automação de Interface/.test(error.details.reason));
 });
 
 test('o agente do iPhone que sai sozinho fecha os dois encaminhamentos, sem esperar o fim da sessão', async t => {
@@ -535,10 +535,10 @@ test('iPhone fora do usbmux (só pela rede): o agente abre mas o Runner não o a
   assert.ok(await until(() => !alive(pid)), 'o agente foi derrubado');
 });
 
-test('quem só espelha tira da frente o app do agente, e nunca um app que a pessoa abriu; numa sessão ele devolve a frente ao app dela', async t => {
-  for (const [aside, top, pressed, app] of [[true, 'dev.mobilerunner.wda.team123456.xctrunner', ['home']], [true, 'br.com.loja', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', []], [false, 'dev.mobilerunner.wda.team123456.xctrunner', ['br.com.exemplo'], 'br.com.exemplo'], [false, 'br.com.loja', [], 'br.com.exemplo']]) {
+test('numa sessão o agente devolve a frente ao app dela, e nunca tira da frente um app que a pessoa abriu', async t => {
+  for (const [top, pressed, app] of [['dev.mobilerunner.wda.team123456.xctrunner', []], ['dev.mobilerunner.wda.team123456.xctrunner', ['br.com.exemplo'], 'br.com.exemplo'], ['br.com.loja', [], 'br.com.exemplo']]) {
     const tc = await toolchain(t), buttons = [];
-    const manager = tc.make({ aside, appInFront: () => app, device: phone(), clientOf: () => ({ status: async () => ({ ready: true }), settings: async () => {}, appOnTop: async () => top, activate: async id => { buttons.push(id); }, pressButton: async name => { buttons.push(name); }, close: async () => {} }) });
+    const manager = tc.make({ appInFront: () => app, device: phone(), clientOf: () => ({ status: async () => ({ ready: true }), settings: async () => {}, appOnTop: async () => top, activate: async id => { buttons.push(id); }, close: async () => {} }) });
     await manager.ready();
     assert.deepEqual(buttons, pressed);
     await manager.stop({ keep: false });

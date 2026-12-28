@@ -63,5 +63,5 @@ export function createControlAdapters(core) {
       operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };
   }
 
-  return { webAdapters, androidAdapters, physicalIosAdapters, iosSimulatorAdapters, mirrorOf, mirrors };
+  return { webAdapters, androidAdapters, physicalIosAdapters, iosSimulatorAdapters, mirrors };
 }

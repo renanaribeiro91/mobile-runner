@@ -9,7 +9,6 @@ import { createPortForward } from '../../../../contexts/devices/infrastructure/c
 import { createWdaManager } from '../../../../contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
 import { getSettings } from '../../../../contexts/settings/infrastructure/preferences/settings.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
-import { MIRROR_PARKED_MS } from './iphone-agent.constants.mjs';
 
 /** The Runner's agent on iPhones and Simulators: who uses it, and the route of an app through it. */
 export function createIphoneAgent(core) {
@@ -18,13 +17,13 @@ export function createIphoneAgent(core) {
   /** The sessions whose app reaches this Mac through the agent on the iPhone. */
   const tunnels = new Set();
   /** Whether some session still needs the agent of this device: its control is on, its app's route goes through it, or it is opening there (or on a device not known yet) and may ask for it at once. */
-  const agentInUse = device => core.mirror.phoneMirror.has(device) || core.sessions.coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
+  const agentInUse = device => core.sessions.coordinator.states().some(session => session.platform === 'ios' && (session.device?.id ?? device) === device
     && (core.control.engaged.has(session.id) || tunnels.has(session.id) || session.state === 'READY' || session.state === 'STARTING'));
   const openApp = sessionId => () => { const live = core.sessions.coordinator.get(sessionId); return live?.appStatus === 'OPEN' ? live.artifact?.appId : undefined; };
   const simulatorWda = (sessionId, device) => createWdaManager({ udid: device, appInFront: openApp(sessionId), inUse: () => agentInUse(device), onNotice: controlNotices(sessionId) });
-  const physicalWda = (sessionId, device) => { core.mirror.phoneMirror.handOver(device); return remember(sessionId, device, physicalAgent(device, { appInFront: openApp(sessionId), onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) })); };
-  /** The Runner's agent on a real iPhone: a session drives it, the mirror only looks through it. */
-  const physicalAgent = (device, { aside = false, appInFront, onNotice = () => {}, peers = () => [] } = {}) => createWdaManager({ udid: device, aside, appInFront, ...(aside ? { parkedMs: MIRROR_PARKED_MS } : {}), inUse: () => agentInUse(device), onNotice, device: async () => {
+  const physicalWda = (sessionId, device) => remember(sessionId, device, physicalAgent(device, { appInFront: openApp(sessionId), onNotice: controlNotices(sessionId), peers: () => core.sessions.coordinator.peersOf(sessionId) }));
+  /** The Runner's agent on a real iPhone: a session drives it. */
+  const physicalAgent = (device, { appInFront, onNotice, peers }) => createWdaManager({ udid: device, appInFront, inUse: () => agentInUse(device), onNotice, device: async () => {
       const hardware = await physicalHardware(device);
       const team = chooseTeam(await signingTeams(), (await getSettings()).iosSigningTeam ?? undefined);
       const { open } = createIphonePath({ hardware, read: () => physicalHardware(device), connect: core.window.lanBridge.connect, peers });
@@ -48,5 +47,5 @@ export function createIphoneAgent(core) {
       onState: state => { if (state === 'down' && core.sessions.isLive(sessionId)) core.control.warmControl(sessionId, 'ios', device); onState(state); } });
   }
 
-  return { simulatorWda, physicalWda, sessionWda, physicalAgent, openIosReverse, tunnels };
+  return { simulatorWda, physicalWda, sessionWda, openIosReverse, tunnels };
 }

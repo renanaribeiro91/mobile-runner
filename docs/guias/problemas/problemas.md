@@ -118,6 +118,8 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
 | "Abrindo a tela do celular…" não sai da tela | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
+| O Android está no Wi-Fi e não aparece, no Mac | O macOS bloqueou a rede local do Runner, às vezes logo depois de uma atualização, mesmo com a permissão ligada. | Em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**, deixe o Mobile Runner ligado. Se já estiver, feche e abra o Runner. |
+| "Este iPhone usa um iOS anterior ao 17…" | Sem cabo, só o iOS 17 ou mais novo entrega a tela ao Mac. | Conecte o cabo. |
 | "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique no **X** ao lado do nome de um deles. |
 | "Nenhum celular encontrado." | O computador não vê o celular. | Siga [Espelhar celulares](../acompanhar/espelhamento.md). |
 

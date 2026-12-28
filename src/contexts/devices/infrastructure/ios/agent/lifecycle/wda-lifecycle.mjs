@@ -7,7 +7,7 @@ import { openAgent } from '../launch/wda-open.mjs';
 /** @typedef {import('../client/wda-agent.d.mts').WdaContext} WdaContext */
 
 // A locked phone is not a failure: whoever shows the screen asks again, and it opens once the person unlocks it.
-const shownFailure = (/** @type {any} */ cause) => cause?.code === 'IOS_DEVICE_LOCKED' ? new RunnerError(cause.code, { reason: 'o iPhone está bloqueado; desbloqueie a tela e o Runner continua sozinho', pending: true, otherWay: true }) : cause;
+const shownFailure = (/** @type {any} */ cause) => cause?.code === 'IOS_DEVICE_LOCKED' ? new RunnerError(cause.code, { reason: 'o iPhone está bloqueado; desbloqueie a tela e o Runner continua sozinho', pending: true }) : cause;
 
 /** Starting the agent, what a failed start leaves behind, and opening it again when it closes by itself. */
 export function createWdaLifecycle(/** @type {Omit<WdaContext, 'watch'> & { ensureBuilt: (device: any) => Promise<any>, deviceSpec: any, relaunchDelayMs: number, maxRestarts: number, retryAfterMs: number, onNotice: (severity: 'info' | 'warn', code: string, message: string) => void }} */ options) {

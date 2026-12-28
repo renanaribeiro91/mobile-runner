@@ -1,5 +1,6 @@
 import { createAgentControl } from '../../../../../contexts/devices/application/session/control/agent-control.mjs';
 import { controlAllowed } from '../../../../../contexts/devices/domain/control/permission/control-switch.mjs';
+import { controlReady } from '../../../../../contexts/devices/domain/identity/state/device-states.mjs';
 import { onDevice } from '../../../../../contexts/devices/domain/screen/picture/picture-point.mjs';
 import { isPhysicalIos } from '../../../../../contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { iosKeyRefusal } from '../../../../../contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
@@ -26,7 +27,6 @@ export function createSessionControl(core) {
   onSettingsChanged(value => {
     if (value.agentMayAct === agentMayAct) return;
     agentMayAct = value.agentMayAct;
-    core.mirror.phoneMirror.followSwitch();
     const running = core.sessions.coordinator.states().filter(session => session.device?.id && isRunning(session));
     if (agentMayAct) { for (const session of running) prepareControl(session.id, session.platform, session.device.id); return; }
     letGoOf(running.map(session => session.id).filter(sessionId => !core.screens.wantedScreens.has(sessionId)));
@@ -85,15 +85,11 @@ export function createSessionControl(core) {
   }
   /** How the control in use is now; undefined while nothing uses it. */
   const controlNow = sessionId => engaged.has(sessionId) ? controls.of(sessionId).capabilities() : undefined;
-  /** The picture of the screen, which is only looking: the cable shows an iPhone by itself, else its control takes the picture, which only a call that may open it (`start`) starts. */
+  /** The picture of the screen, which is only looking: an iPhone gives it with nothing opened on it, by its control only when that is already open. */
   async function printOf(sessionId, { start = true } = {}) {
     const live = core.sessions.coordinator.get(sessionId);
     if (live?.platform === 'ios' && isPhysicalIos(live.device?.id)) {
-      const picture = engaged.has(sessionId) ? undefined : await core.mirror.cablePicture(live.device.id);
-      if (picture) return picture.toString('base64');
-      if (!start && !engaged.has(sessionId)) throw new RunnerError('IPHONE_SCREEN_CLOSED');
-      engage(sessionId);
-      return controls.of(sessionId).screenshot();
+      return controlReady(controlNow(sessionId)) ? controls.of(sessionId).screenshot() : (await core.mirror.iphonePicture(live.device.id)).toString('base64');
     }
     return controlOf(sessionId, 'agent', { start, looks: true }).screenshot();
   }
@@ -110,5 +106,5 @@ export function createSessionControl(core) {
     void controls.drop(sessionId);
   }
 
-  return { mayAct, generalMayAct: () => agentMayAct, engaged, agentChoice, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
+  return { mayAct, engaged, agentChoice, warmControl, injectorOf, androidWantsTouch, wdaOf, controls, releasePrepared, prepareControl, assertControllable, controlOf, printOf, controlNow, engage, agentControl, personTouch, actingOf, liveDevice, startAgain };
 }

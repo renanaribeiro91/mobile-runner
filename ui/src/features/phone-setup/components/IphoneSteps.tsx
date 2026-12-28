@@ -11,7 +11,7 @@ export function IphoneSteps() {
       <dt>Com cabo</dt>
       <dd>A tela aparece direto.</dd>
       <dt>Sem cabo</dt>
-      <dd>Com a chave de <b>Agentes</b> ligada, deixe o iPhone desbloqueado e no mesmo Wi-Fi do Mac; se ele pedir o código de desbloqueio, digite no próprio iPhone. Com ela desligada, abra no Mac o app <b>Espelhamento do iPhone</b> e deixe o iPhone por perto e com a tela bloqueada: esse app da Apple só funciona assim.</dd>
+      <dd>Basta o iPhone estar no mesmo Wi-Fi do Mac: a tela aparece sozinha. Nenhum app precisa ser aberto, nem no Mac nem no iPhone.</dd>
     </dl>
   </>;
 }

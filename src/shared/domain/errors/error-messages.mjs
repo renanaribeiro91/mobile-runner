@@ -371,7 +371,7 @@ export const errorMessages = {
   CONTROL_NOT_READY: "O controle do aparelho não ficou pronto. Selecione Tentar de novo; se repetir, confira se o aparelho está ligado, desbloqueado e conectado.",
   DEVICE_BUSY: "O aparelho está em uso por outro programa e não aceitou o controle. Feche o que usa o aparelho e selecione Verificar de novo.",
   AGENT_CONTROL_OFF: 'O agente não tem permissão para tocar e digitar nesta sessão. Ligue Agente pode tocar e digitar na sessão para ele voltar a agir.',
-  IPHONE_SCREEN_CLOSED: 'A tela deste iPhone ainda não foi aberta no Runner. Abra a sessão e a imagem aparece sozinha.',
+  IPHONE_WIFI_OLD_IOS: 'Este iPhone usa um iOS anterior ao 17, que só mostra a tela ao Mac pelo cabo. Conecte o cabo: a tela aparece sozinha.',
   IPHONE_CABLE_PERMISSION: 'O macOS ainda não deixou o Mobile Runner ver a tela do iPhone pelo cabo. Abra Ajustes do Sistema > Privacidade e Segurança > Câmera e ligue Mobile Runner: é o nome que a Apple dá a essa permissão, e a câmera do Mac não é usada.',
   IPHONE_CABLE_SAME_NAME: 'Há dois iPhones com o mesmo nome no cabo, e o macOS não diz qual é qual. Mude o nome de um deles em Ajustes > Geral > Sobre, ou deixe só um no cabo.',
   WDA_UNAVAILABLE: "O controle do iPhone não abriu. Desbloqueie o iPhone e confirme o acesso se ele pedir; para não pedir de novo, veja Acessos no computador e nos aparelhos na aba Agentes. Confira também o cabo ou o Wi-Fi do Mac.",
@@ -382,6 +382,6 @@ export const errorMessages = {
   WDA_SIGNING_FAILED: "O Xcode não conseguiu assinar o agente que controla o iPhone. Confira a conta e o certificado de desenvolvimento na aba Contas dos Ajustes do Xcode (Gerenciar Certificados) e se o iPhone está conectado e desbloqueado. Enquanto isso o Runner usa o iPhone Mirroring, com limites.",
   MIRRORING_NOT_READY: "O iPhone Mirroring não está pronto para controlar o iPhone. Veja o motivo e o que fazer no Mac ou no iPhone, e tente de novo.",
   MIRRORING_PERMISSION_MISSING: "O macOS ainda não liberou ao Mobile Runner o que o iPhone Mirroring pede. Abra Ajustes do Sistema > Privacidade e Segurança, libere o item citado no motivo e tente de novo.",
-  MIRRORING_HELPER_FAILED: "O Runner não conseguiu preparar o apoio ao iPhone Mirroring. Veja o motivo e tente de novo; na primeira vez ele depende do Xcode instalado.",
+  MIRRORING_HELPER_FAILED: "O Runner não conseguiu preparar o programa que mostra a tela do iPhone neste Mac. Veja o motivo e tente de novo; na primeira vez ele depende do Xcode instalado.",
   WEB_COMMAND_FAILED: "O navegador da sessão não executou o comando. Observe a tela de novo e tente outra vez.",
 };

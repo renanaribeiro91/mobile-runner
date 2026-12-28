@@ -17,14 +17,11 @@ function helper() {
   return { child, frames, stream };
 }
 
-test('o cabo vem primeiro; no Wi-Fi a tela abre sozinha, na sessão e no Espelhamento; o app da Apple é a reserva', () => {
-  assert.equal(iphoneView({ connection: 'usb', automator: true }), 'cable');
-  assert.equal(iphoneView({ connection: 'wifi' }), 'automator');
-  assert.equal(iphoneView({ connection: 'wifi', automatorOff: true }), 'mirroring');
-  assert.equal(iphoneView({ connection: 'wifi', touch: true }), 'automator', 'a sessão no Wi-Fi abre a tela sozinha');
-  assert.equal(iphoneView({ connection: 'usb', touch: true }), 'cable', 'o cabo mostra enquanto o controle abre');
-  assert.equal(iphoneView({ connection: 'usb', touch: true, automator: true }), 'automator');
-  assert.equal(iphoneView({ connection: 'wifi', touch: true, automatorOff: true }), 'mirroring');
+test('o cabo mostra, e sem ele as fotos do próprio iPhone; o automatizador só mostra a sessão em que já está aberto', () => {
+  assert.equal(iphoneView({ connection: 'usb' }), 'cable');
+  assert.equal(iphoneView({ connection: 'wifi' }), 'wifi');
+  assert.equal(iphoneView({}), 'wifi');
+  assert.equal(iphoneView({ connection: 'wifi', automator: true }), 'automator');
 });
 
 test('a tela do cabo diz o tamanho uma vez, e de novo quando o aparelho gira', async () => {
@@ -43,6 +40,7 @@ test('o fim do auxiliar diz a causa que a pessoa resolve, e nada chega depois de
     const { child, frames } = helper();
     await turn();
     child.stderr.emit('data', said); child.emit('close');
+    await turn();
     assert.deepEqual(frames, [{ kind: 'end', reason }]);
   }
   const { child, frames, stream } = helper();
@@ -61,13 +59,13 @@ test('a tela da sessão segue o cabo: some, diz por quê e volta sozinha; no Wi-
   let phone = { name: 'iPhone', connection: 'usb' };
   const opened = [], frames = [];
   const open = kind => emit => { const item = { kind, emit, stopped: false, stop() { item.stopped = true; } }; opened.push(item); return item; };
-  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), mirroring: open('apple'), emit: frame => frames.push(frame), explain: reason => reason, wait: turn });
+  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), wifi: open('fotos'), emit: frame => frames.push(frame), explain: reason => reason, wait: turn });
   await until(() => opened.length === 1);
   phone = undefined; opened[0].emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
   await until(() => frames.some(frame => frame.kind === 'lost'));
   phone = { name: 'iPhone', connection: 'wifi' };
   await until(() => opened.length === 2);
-  assert.equal(opened[1].kind, 'apple');
+  assert.equal(opened[1].kind, 'fotos');
   phone = { name: 'iPhone', connection: 'usb' };
   await until(() => opened.length === 3);
   assert.deepEqual([opened[1].stopped, opened[2].kind], [true, 'cabo']);

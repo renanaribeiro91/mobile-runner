@@ -47,6 +47,7 @@ const INDIRECT_CODES = [
   'NATIVE_TRUST_REFUSED', // aviso do log em src/contexts/sessions/application/start/start-session.mjs quando o log nativo do aparelho mostra o app recusando o certificado
   'LIVE_RESTART_REQUIRED', 'LIVE_SYNC_FAILED', // src/contexts/source/infrastructure/live-sync/live-sync.mjs, dito no log por src/contexts/sessions/application/start/start-session.mjs
   'IPHONE_CABLE_PERMISSION', 'IPHONE_CABLE_SAME_NAME', // escolhidos por CAUSES em src/contexts/devices/infrastructure/ios/cable/cable-screen.mjs
+  'IPHONE_WIFI_OLD_IOS', // escolhido por causeOf em src/contexts/devices/infrastructure/ios/wifi/wifi-screen.mjs
   'WEB_COMMAND_DENIED', // respostas { code } de electron/web-sessions/control/web-control.mjs, repassadas por src/contexts/devices/infrastructure/web/operations/web-command-bridge.mjs
 ];
 

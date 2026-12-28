@@ -1,7 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
 import { MAX_MIRRORED } from '../../domain/mirroring/mirrored-phones.constants.mjs';
-import { followConnections, followSwitch, letGo, release } from './mirror-entries.mjs';
+import { followConnections, release } from './mirror-entries.mjs';
 import { keepShown, look } from './mirror-keep.mjs';
 import { mirrorRequest } from './mirror-request.mjs';
 
@@ -9,19 +9,17 @@ import { mirrorRequest } from './mirror-request.mjs';
 
 /**
  * The real phones shown side by side, with no project and no session. Each one lives alone: one that drops keeps its place and comes back by itself while the other goes on.
- * The picture comes from the same streams a session uses. An iPhone runs a single agent: while a session has one there the mirror looks through it (`sessionAgent`), and `handOver` gives
- * the mirror's own agent to a session that starts, so two never compete for the phone.
- * How an iPhone is seen is decided here (iphone-view.mjs), never asked: the cable, else the automator while the switch of Agents allows it (`automatorAllowed`) or a session has it open, and Apple's app otherwise.
+ * The picture comes from the same streams a session uses, and nothing is opened on the phone.
+ * How an iPhone is seen is decided here (iphone-view.mjs), never asked.
  * `askWindow` runs in the window what a button there does, so the agent and the person get the same result.
- * @param {import('./phone-mirror.d.mts').MirrorSources & { askWindow: (request: { action: string, device?: string }) => Promise<any>, automatorAllowed?: () => boolean, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
+ * @param {import('./phone-mirror.d.mts').MirrorSources & { askWindow: (request: { action: string, device?: string }) => Promise<any>, reach?: (id: string) => Promise<boolean>, wait?: (ms: number) => Promise<unknown> }} deps
  */
-export function createPhoneMirror({ askWindow, reach = async () => false, automatorAllowed = () => true, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()), ...sources }) {
+export function createPhoneMirror({ askWindow, reach = async () => false, wait = ms => new Promise(resolve => setTimeout(resolve, ms).unref()), ...sources }) {
   /** @type {import('./phone-mirror.d.mts').Mirror} */
-  const mirror = { ...sources, reach, automatorAllowed, wait, shown: new Map(), asking: new Map(), seen: [], known: new Map() };
+  const mirror = { ...sources, reach, wait, shown: new Map(), asking: new Map(), seen: [], known: new Map() };
   const { shown } = mirror;
 
   return {
-    followSwitch: () => followSwitch(mirror),
     /** What the agent asks for: `show`, `hide`, `capture`, `record_start` or `record_stop`. @param {{ action: string, device?: string }} request */
     control: request => mirrorRequest(mirror, askWindow, request),
     async phones() {
@@ -53,10 +51,5 @@ export function createPhoneMirror({ askWindow, reach = async () => false, automa
     stopAll() { mirror.asking.clear(); for (const entry of [...shown.values()]) release(mirror, entry); },
     /** @param {string} id */
     has: id => shown.has(id),
-    /** A session is about to open its own agent on this phone. @param {string} id */
-    handOver(id) {
-      const entry = shown.get(id);
-      if (entry?.agent) letGo(entry); else entry?.wake?.();
-    },
   };
 }

@@ -12,8 +12,8 @@ Inviolável. Navegador, Android, iPhone, Simulador e Espelhamento funcionam com 
 5. **Erro só quando é verdade.** "Não encontrado" só aparece quando o sistema também não enxerga o aparelho. Enquanto ele está visível, a tela diz que está conectando.
 6. **A mensagem ensina os dois jeitos.** Texto sobre conexão fala de cabo e de Wi-Fi.
 7. **O automatizador é um adicional, nunca uma exigência.** É um app que o Runner abre no iPhone e no Simulador; navegador e Android não têm nenhum.
-   - **Para que serve:** deixa o agente tocar no iPhone, porque o iOS não aceita toque de fora sem ele. Quando está aberto, o Runner também o aproveita para a tela, o toque da pessoa e, como última saída, a rede do app.
-   - **Tudo funciona com ou sem ele:** ver a tela, espelhar, rodar, instalar, console, rede e Live Reload têm outro caminho. No cabo, a tela vem direto pelo macOS. No Wi-Fi, a Apple só oferece o app Espelhamento do iPhone, que pede o iPhone bloqueado e a janela dele aberta; por isso o Runner abre o automatizador, que não pede nada disso, e, se ele demora ou o iPhone está bloqueado, procura a imagem pelo app da Apple ao mesmo tempo e mostra a que chegar primeiro.
+   - **Para que serve:** deixa o agente tocar no iPhone, porque o iOS não aceita toque de fora sem ele. Quando já está aberto numa sessão, o Runner também o aproveita para a tela, o toque da pessoa e, como última saída, a rede do app.
+   - **Tudo funciona com ou sem ele:** ver a tela, espelhar, rodar, instalar, console, rede e Live Reload têm outro caminho. No cabo, a tela vem direto pelo macOS. No Wi-Fi, vem das fotos que o próprio iPhone tira, sem abrir nada nele nem no Mac.
    - **A única coisa que depende dele** é tocar no iPhone pelo computador, o agente ou a pessoa. Sem ele, a pessoa toca no próprio iPhone.
    - **A pessoa não cuida dele:** não há botão, chave, escolha nem aviso para abri-lo. Fechá-lo no iPhone não é erro: o Runner o reabre quando precisar.
    - **A chave Agente pode tocar e digitar** é a permissão do agente, igual em toda plataforma. Tela, clique, teclado, print e Espelhamento da pessoa nunca dependem dela.
