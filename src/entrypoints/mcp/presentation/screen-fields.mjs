@@ -18,4 +18,4 @@ export const actionFields = {
 };
 const alternative = { text: text('Texto contido no nome ou valor.'), role: text('Papel exato.'), name: text('Texto contido no nome.') };
 export const waitFields = { type: 'object', minProperties: 1, properties: { ...alternative, ref: elementRef, gone: { type: 'boolean', description: 'Espera o elemento sumir.' }, idle: { type: 'boolean' }, url: text('Trecho do endereço da página.'),
-  any: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'object', minProperties: 1, properties: alternative, additionalProperties: false }, description: 'Alternativas: responde na primeira que aparecer e diz qual (ex.: a tela seguinte ou a mensagem de erro).' } }, additionalProperties: false };
+  any: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'object', minProperties: 1, properties: alternative, additionalProperties: false }, description: 'Alternativas: responde na primeira que aparecer e diz qual; a primeira é a esperada (ex.: a tela seguinte e, depois, a mensagem de erro).' } }, additionalProperties: false };

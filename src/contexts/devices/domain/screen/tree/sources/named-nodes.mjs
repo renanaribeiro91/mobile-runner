@@ -1,11 +1,12 @@
 // @ts-check
 // Which element a person means when they say its name. Pure: no IO, no clock.
+import { hasWords } from '../../../../../../shared/text/plain/has-words.mjs';
 import { plainText } from '../../../../../../shared/text/plain/plain-text.mjs';
 import { centreOf, distance } from '../../facts/screen-geometry.mjs';
 import { flatten } from '../nodes/nodes.mjs';
 
 /**
- * The elements a name means, best meaning first: that exact name on something that can be acted on, inside something that can, or anywhere; else the ones that contain it, in the same order.
+ * The elements a name means, best meaning first: that exact name on something that can be acted on, inside something that can, or anywhere; else the ones that contain it in whole words, in the same order.
  * Only the first meaning that has any is returned, and an open dialog that has one answers alone. More than one means the name is not enough.
  * `inside` keeps only what is in the element with that name; `near` picks, of several, the one closest to it. Neither is found: nothing is chosen, never another one.
  * @param {any[]} nodes @param {string} text @param {{ near?: string, inside?: string }} [where] @returns {any[]}
@@ -28,8 +29,8 @@ function meant(nodes, text, any = false) {
   const walk = (/** @type {any[]} */ list, /** @type {boolean} */ inside, /** @type {boolean} */ dialog) => {
     for (const node of list) {
       const acts = Boolean(node.actions?.length), within = dialog || node.role === 'dialog';
-      const names = [plainText(node.name), plainText(node.value)];
-      if (node.ref && !node.note && names.some(name => name.includes(needle))) found.push({ node, exact: names.includes(needle), acts, inside, dialog: within });
+      const names = [plainText(node.name), plainText(node.value)], exact = names.includes(needle);
+      if (node.ref && !node.note && (exact || names.some(name => hasWords(name, needle)))) found.push({ node, exact, acts, inside, dialog: within });
       walk(node.children ?? [], inside || acts, within);
     }
   };

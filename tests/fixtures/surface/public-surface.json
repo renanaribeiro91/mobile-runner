@@ -768,6 +768,12 @@
      "maxLength": 60,
      "pattern": "\\S"
     },
+    "check": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
     "steps": {
      "type": "array",
      "minItems": 1,
@@ -2944,6 +2950,15 @@
     "notes": {
      "type": "string",
      "maxLength": 4000
+    },
+    "notVerified": {
+     "type": "array",
+     "maxItems": 20,
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     }
     }
    },
    "additionalProperties": false
@@ -4664,6 +4679,12 @@
      "pattern": "\\S"
     },
     "goTo": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60,
+     "pattern": "\\S"
+    },
+    "check": {
      "type": "string",
      "minLength": 2,
      "maxLength": 60,
@@ -6873,7 +6894,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela. Com saveAs, o caminho que deu certo fica salvo no projeto; com goTo, no lugar de steps, o Runner refaz um caminho salvo a partir da tela de agora: tente goTo antes de procurar um lugar. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.",
+   "description": "Faz vários passos na tela numa chamada só, em ordem: cada passo é uma ação de device_act (com target ou ref) ou uma espera (wait, como o for de device_wait). Para no primeiro que não der certo e diz qual, por quê, o tempo de cada passo e como a tela ficou. Use sempre que já souber o caminho (login, menu, formulário): é mais rápido e gasta menos do que um passo por chamada. Ponha expect no passo que troca de tela; em any, o primeiro é o resultado esperado e os outros param o lote. A resposta já traz os erros e as chamadas que falharam durante os passos. Para validar, dê a cada lote o nome do que ele confere em check: resultado, tempo e print entram sozinhos no relatório de session_evidence. Com saveAs, o caminho que deu certo fica salvo no projeto; com goTo, no lugar de steps, o Runner refaz um caminho salvo a partir da tela de agora: tente goTo antes de procurar um lugar. Não apaga dados nem muda o aparelho: isso é device_app e device_environment, com o sim da pessoa.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -6884,6 +6905,10 @@
      "goTo": {
       "type": "string",
       "description": "Nome de um caminho salvo (project_screens lista), no lugar de steps."
+     },
+     "check": {
+      "type": "string",
+      "description": "O que este lote confere, como a pessoa diria, ex.: \"Pedir reembolso\". O mesmo nome outra vez substitui o resultado anterior."
      },
      "saveAs": {
       "type": "string",
@@ -7103,7 +7128,7 @@
             },
             "additionalProperties": false
            },
-           "description": "Alternativas: responde na primeira que aparecer e diz qual (ex.: a tela seguinte ou a mensagem de erro)."
+           "description": "Alternativas: responde na primeira que aparecer e diz qual; a primeira é a esperada (ex.: a tela seguinte e, depois, a mensagem de erro)."
           }
          },
          "additionalProperties": false
@@ -7358,7 +7383,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Com any, várias alternativas ao mesmo tempo. Sem o resultado no tempo, devolve TIMEOUT com o título, o diálogo aberto, o nome mais parecido e a última leitura.",
+   "description": "Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Com any, várias alternativas ao mesmo tempo. Se um diálogo pede resposta e a tela para nele, responde logo com DIALOG_OPEN; sem o resultado no tempo, TIMEOUT: os dois com o título, o diálogo aberto, o nome mais parecido e a última leitura.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -7420,7 +7445,7 @@
          },
          "additionalProperties": false
         },
-        "description": "Alternativas: responde na primeira que aparecer e diz qual (ex.: a tela seguinte ou a mensagem de erro)."
+        "description": "Alternativas: responde na primeira que aparecer e diz qual; a primeira é a esperada (ex.: a tela seguinte e, depois, a mensagem de erro)."
        }
       },
       "additionalProperties": false
@@ -8356,7 +8381,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Monta a pasta de evidências da sessão e devolve ticket (texto pronto para colar), attach (o que anexar) e internal (o que não sai do time: logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais).",
+   "description": "Monta o relatório e a pasta de evidências da sessão: abre com o resultado (aprovado, reprovado ou incompleto) e a tabela dos passos conferidos com check em device_flow. Devolve result, dir, ticket (texto pronto para colar), attach (o que anexar) e internal (o que não sai do time: logs.md e requisicoes/ têm o tráfego completo do app, com tokens e dados pessoais).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -8371,6 +8396,15 @@
      "notes": {
       "type": "string",
       "description": "Notas livres, por exemplo os passos para reproduzir."
+     },
+     "notVerified": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "maxLength": 60
+      },
+      "description": "O que o pedido incluía e não foi conferido: o resultado fica incompleto."
      },
      "say": {
       "type": "string",

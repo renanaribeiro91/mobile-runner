@@ -29,7 +29,7 @@
             "additionalProperties": false,
             "required": ["verb"],
             "properties": {
-              "verb": { "enum": ["tap", "long_press", "type", "clear", "scroll", "swipe", "drag", "press", "navigate", "operate", "capture", "record_start", "record_stop", "evidence", "stop", "start", "refused", "engage", "unlock", "reconnect"] },
+              "verb": { "enum": ["tap", "long_press", "type", "clear", "scroll", "swipe", "drag", "press", "navigate", "operate", "capture", "record_start", "record_stop", "evidence", "check", "stop", "start", "refused", "engage", "unlock", "reconnect"] },
               "op": { "type": "string", "maxLength": 60 },
               "target": {
                 "type": "object",

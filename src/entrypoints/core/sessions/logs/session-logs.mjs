@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { filterLogs, isFiltered, summarizeLogs } from '../../../../contexts/observation/application/logs/log-query.mjs';
+import { failedRequest, filterLogs, isFiltered, summarizeLogs } from '../../../../contexts/observation/application/logs/log-query.mjs';
 import { createOriginResolver } from '../../../../contexts/observation/infrastructure/capture/network/source-origin.mjs';
 import { eventId } from '../../../../contexts/observation/infrastructure/logs/reading/log-event.mjs';
 import { onLogAppended } from '../../../../contexts/observation/infrastructure/logs/storage/store/log-store.mjs';
@@ -63,5 +63,14 @@ export function createSessionLogs(core) {
     return result;
   }
 
-  return { queryLogs, origins, withOrigins, summarizeSessionLogs };
+  /** Does the work and answers what the app told of going wrong meanwhile, with the stacks at the person's code. */
+  async function during(sessionId, work) {
+    const since = (await queryLogs({ sessionId, limit: 1 }).catch(() => [])).at(-1)?.id;
+    const result = await work();
+    const events = await selectLogs({ sessionId, since }).catch(() => []);
+    const { consoleErrors: errors, failedRequests: requests } = await withOrigins(sessionId, summarizeLogs(events));
+    return { result, problems: { errors, requests, failed: events.filter(failedRequest).length } };
+  }
+
+  return { during, queryLogs, origins, withOrigins, summarizeSessionLogs };
 }

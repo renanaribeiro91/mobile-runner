@@ -69,7 +69,7 @@ Pedido: "O total do carrinho não atualiza, investiga."
 
 Pedido: "Valida o card LOJA-123 no navegador."
 
-> **Resultado:** reprovado, 3 de 4 passos.
+> **Resultado:** reprovado, 3 de 5 passos conferidos com sucesso.
 >
 > | Passo | Esperado | Obtido | Prova |
 > | --- | --- | --- | --- |
@@ -79,6 +79,8 @@ Pedido: "Valida o card LOJA-123 no navegador."
 > | Voltar para a loja | Lista de produtos | Igual ao esperado | Captura 14:04 |
 >
 > **Não verificado:** finalizar a compra, porque o card não traz um usuário de teste.
+>
+> **Relatório:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e/resumo.md`, pronto para enviar.
 
 #### `depurar`: olhar por dentro
 
@@ -112,6 +114,8 @@ Pedido: "Executa esta spec", com três critérios.
 > | O total aparece no recibo | Não verificado | Nenhuma |
 >
 > **Não verificado:** o recibo só aparece depois de uma compra, e falta um usuário de teste.
+>
+> **Relatório:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e/resumo.md`, pronto para enviar.
 
 Enquanto houver critério sem prova, o Copiloto não deixa o agente dar o trabalho como pronto. A lista fica na pasta de dados do Runner, nunca na pasta do app.
 
@@ -119,7 +123,7 @@ Enquanto houver critério sem prova, o Copiloto não deixa o agente dar o trabal
 
 Pedido: "Monta as evidências para o ticket."
 
-> - **Pasta:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e`, com o resumo, 1 captura e 1 vídeo.
+> - **Pasta:** `~/.mobile-runner/evidence/2026-12-16-3f2a9c1e`, com o resumo, 2 capturas e 1 vídeo.
 > - **Texto para o ticket:** pronto para colar (o exemplo inteiro está logo abaixo).
 > - **Antes de anexar:** use `resumo.md`, `capturas/` e `videos/`. Os outros arquivos trazem o tráfego completo do app.
 
@@ -127,6 +131,11 @@ O texto do ticket sai assim, e também fica salvo em `ticket.md`:
 
 ```text
 LOJA-123: total do carrinho não atualiza
+
+Reprovado: 1 de 3 passos conferidos com sucesso
+- Abrir o carrinho: aprovado (capturas/2026-12-16T17-01-50-117Z.png)
+- Aumentar a quantidade: reprovado. Esperado: Total: R$ 80,00. Obtido: Passo 1: não apareceu "Total: R$ 80,00"; 1 chamada falhou (capturas/2026-12-16T17-02-14-417Z.png)
+- Pagar no Android: não verificado
 
 Onde foi testado
 - Projeto: loja-web
@@ -138,9 +147,7 @@ Onde foi testado
 - Fim: em andamento
 
 O que foi feito
-Passos: abrir o carrinho com 1 item e tocar em Aumentar quantidade.
-Esperado: total de R$ 80,00. Obtido: continua R$ 40,00.
-Não verificado: Android.
+O servidor recusa a quantidade enviada como texto.
 
 O que o Runner registrou
 Erros:
@@ -149,6 +156,7 @@ Chamadas que falharam:
 - 14:02:11.310 · POST api.loja.exemplo/carrinho/total: resposta 500
 
 Anexos
+- capturas/2026-12-16T17-01-50-117Z.png
 - capturas/2026-12-16T17-02-14-417Z.png
 - videos/2026-12-16T17-01-30-002Z.mp4
 - resumo.md
@@ -158,6 +166,16 @@ O `resumo.md` dessa pasta fica assim:
 
 ```md
 # LOJA-123: total do carrinho não atualiza
+
+**Reprovado: 1 de 3 passos conferidos com sucesso**
+
+| Passo | Resultado | Esperado | Obtido | Tempo | Prova |
+| --- | --- | --- | --- | --- | --- |
+| Abrir o carrinho | Aprovado | Total: R$ 40,00 | Igual ao esperado | 1,2 s | [print](capturas/2026-12-16T17-01-50-117Z.png) |
+| Aumentar a quantidade | Reprovado | Total: R$ 80,00 | Passo 1: não apareceu "Total: R$ 80,00"; 1 chamada falhou | 5,3 s | [print](capturas/2026-12-16T17-02-14-417Z.png) |
+| Pagar no Android | Não verificado | — | — | — | — |
+
+## Onde foi testado
 
 - Projeto: loja-web
 - Branch: feature/carrinho
@@ -171,13 +189,11 @@ O `resumo.md` dessa pasta fica assim:
 
 ## Notas
 
-Passos: abrir o carrinho com 1 item e tocar em Aumentar quantidade.
-Esperado: total de R$ 80,00. Obtido: continua R$ 40,00.
-Não verificado: Android.
+O servidor recusa a quantidade enviada como texto.
 
 ## Resumo
 
-- 4 linhas: 1 erro, 2 requisições (1 com falha), 0 no console, 1 ação do agente.
+- 6 linhas: 1 erro, 2 requisições (1 com falha), 0 no console, 3 ações do agente.
 
 ## Erros
 
@@ -185,6 +201,7 @@ Não verificado: Android.
 
 ## Arquivos
 
+- capturas/2026-12-16T17-01-50-117Z.png
 - capturas/2026-12-16T17-02-14-417Z.png
 - videos/2026-12-16T17-01-30-002Z.mp4
 - requisicoes/ (2 arquivos)
@@ -197,8 +214,8 @@ Não verificado: Android.
 
 | Arquivo | O que traz | Pode ir no ticket? |
 | --- | --- | --- |
-| `ticket.md` | O texto pronto para colar: onde foi testado, o que foi feito, erros, chamadas que falharam e a lista de anexos. CPF, telefone e e-mail saem cobertos | Cole o texto na descrição |
-| `resumo.md` | Onde rodou, suas notas, a contagem e os erros | Sim, depois de ler |
+| `ticket.md` | O texto pronto para colar: o resultado, cada passo conferido, onde foi testado, o que foi feito, erros, chamadas que falharam e a lista de anexos. CPF, telefone e e-mail saem cobertos | Cole o texto na descrição |
+| `resumo.md` | O relatório: aprovado, reprovado ou incompleto, a tabela dos passos com esperado, obtido, tempo e print, onde rodou, suas notas e os erros | Sim, depois de ler |
 | `capturas/` | As imagens da tela, salvas por você ou pelo agente | Sim, se não mostrarem dados pessoais |
 | `videos/` | As gravações da sessão, feitas por você ou pelo agente, com o passo a passo de cada uma | Sim, se não mostrarem dados pessoais |
 | `logs.md` | Todas as linhas da sessão | Só para uso interno |

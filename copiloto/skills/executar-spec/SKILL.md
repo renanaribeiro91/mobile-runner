@@ -14,13 +14,14 @@ CADA CRITÉRIO TEM PROVA GRAVADA, OU É DITO NÃO VERIFICADO
 ## Passos
 1. **Ler** — a spec inteira, sem reescrevê-la. **Saída:** lista do que ela exige.
 2. **Registrar** — critérios que um print, log, requisição ou ação do store prova, todos em um único comando, repetindo `--criterio`: `state.mjs registrar --plano "<nome>" --criterio "<texto>" --criterio "<texto>"`. **Saída:** plano ativo com ids c1, c2...
-3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_flow`, `device_act`. **Saída:** sessão e passos feitos.
+3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_flow` com `check` igual ao texto curto do critério (o resultado e o print entram sozinhos no relatório), `device_act`. **Saída:** sessão e passos feitos.
 4. **Provar** — por critério: `state.mjs provar <id> --sessao <id> --tipo captura|log|requisição|store --id <id>` (`session_logs` dá o id do log e da requisição, `session_capture` o caminho do arquivo, `inspector_store` o número da ação). O script confirma no Runner antes de gravar. **Saída:** critério com prova.
-5. **Fechar** — `state.mjs status`; o que falta é dito como não verificado; com tudo provado, `evidencias` e `state.mjs encerrar`. **Saída:** plano encerrado e relato.
+5. **Fechar** — `state.mjs status`; o que falta é dito como não verificado; sempre `session_evidence`, com `notVerified` para cada critério sem prova; com tudo provado, `state.mjs encerrar`. **Saída:** relatório e plano encerrado.
 ## Resposta
 - **Resultado:** quantos critérios têm prova ("2 de 3 critérios").
 - Tabela Critério, Situação (cumprido, não cumprido, não verificado), Prova.
 - **Não verificado:** cada critério sem prova e o que falta para provar.
+- **Relatório:** o caminho de `resumo.md`, pronto para enviar.
 ## Pare e pergunte quando
 - O critério é vago: proponha a versão verificável e pergunte.
 - O Runner não abre depois de `runner_status` e uma nova tentativa (o script de prova não grava).

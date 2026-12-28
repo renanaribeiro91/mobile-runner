@@ -48,11 +48,14 @@ export const deviceControlCommands = core => ({
     return result;
   },
   'device.flow': async (payload, { by }) => {
-    const { sessionId, ...asked } = payload;
+    const { sessionId, check, ...asked } = payload;
     // Asked again at each step: the person may turn the agent's control off, or stop the session, in the middle.
-    const result = await core.known.flow(sessionId, { send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by, { looks: true }).wait(args), observe: options => core.control.controlOf(sessionId, by, { looks: true }).observe(options) }, asked);
+    const steps = () => core.known.flow(sessionId, { send: (op, args) => core.control.actingOf(sessionId, by).send(op, args, { by }), wait: args => core.control.controlOf(sessionId, by, { looks: true }).wait(args), observe: options => core.control.controlOf(sessionId, by, { looks: true }).observe(options) }, asked);
+    // A check that broke is on the report too: an approval of the same step from before would stand for it.
+    const { result, problems } = await core.logs.during(sessionId, steps).catch(async error => { if (check) await core.checks.add(sessionId, { name: check, expected: '', got: `Não deu para conferir (${error?.code ?? 'STEP_FAILED'})` }); throw error; });
     core.screens.screens.get(sessionId)?.wake?.();
-    return result;
+    const { esperava: _expected, ...shown } = result, done = { ...shown, problemas: problems };
+    return check ? { ...done, conferencia: await core.checks.judge(sessionId, check, result, problems.failed) } : done;
   },
   'device.touch': async (payload, { by }) => {
     const { sessionId, phase, x, y } = payload;

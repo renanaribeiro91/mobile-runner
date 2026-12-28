@@ -1,4 +1,5 @@
 // @ts-check
+import { checksTable, resultText } from '../checks/checks.mjs';
 import { count, fence, indent } from '../markdown/markdown-blocks.mjs';
 import { hasEnded, stateLabel } from '../../../../../shared/domain/sessions/states/session-states.mjs';
 import { FAILED, PLATFORM_NAMES } from './session-report.constants.mjs';
@@ -57,9 +58,9 @@ export const failuresOf = events => ({
 
 /**
  * @param {{ title: string, facts: [string, string][], events: any[], requests?: Record<string, any>, requestLink?: (id: string) => string | undefined,
- *   notes?: string, files?: string[], brief?: boolean, generatedAt: string }} input
+ *   notes?: string, checks?: ReturnType<typeof import('../checks/checks.mjs').checksOf>, files?: string[], brief?: boolean, generatedAt: string }} input
  */
-export function sessionReport({ title, facts, events, requests = {}, requestLink, notes, files = [], brief = false, generatedAt }) {
+export function sessionReport({ title, facts, events, requests = {}, requestLink, notes, checks, files = [], brief = false, generatedAt }) {
   const net = events.filter(log => log.channel === 'http');
   const agent = events.filter(log => log.channel === 'activity');
   const { errors, requests: failedRequests } = failuresOf(events);
@@ -72,6 +73,7 @@ export function sessionReport({ title, facts, events, requests = {}, requestLink
   const details = net.flatMap((log, at) => log.id && requests[log.id] ? requestDetail(requests[log.id], `requisicao-${at + 1}`) : []);
   return [
     `# ${title}`, '',
+    ...(checks ? [`**${resultText(checks)}**`, '', ...checksTable(checks), '', '## Onde foi testado', ''] : []),
     ...facts.filter(([, value]) => value).map(([name, value]) => `- ${name}: ${value}`),
     `- Gerado em: ${dateTime(generatedAt)}`, '',
     ...(notes ? ['## Notas', '', plain(notes), ''] : []),

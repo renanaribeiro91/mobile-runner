@@ -42,7 +42,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 <!--mac-->
 ### Ver um iPhone sem cabo
 
-1. Abra **Espelhamento** no menu. Resultado esperado: o iPhone aparece na lista com **Esperando o iPhone**, e os passos logo abaixo, com o nome deste computador.
+1. Abra **Espelhamento** no menu. Resultado esperado: o iPhone aparece na lista com **abre pelo Espelhar Tela do iPhone**. Os passos, com o nome deste computador, ficam em **Ver o iPhone sem cabo**.
 2. No iPhone, abra a **Central de Controle** e toque em **Espelhar Tela**. Resultado esperado: o iPhone mostra a lista de telas da rede.
 3. Escolha **Mobile Runner**, com o nome do computador. Resultado esperado: a tela do iPhone entra sozinha no Espelhamento, com **Ao vivo**.
 
@@ -100,7 +100,7 @@ O macOS só informa o nome. Mude o nome de um deles em **Ajustes**, **Geral**, *
 <!--mac-->
 ### O Mobile Runner não aparece em Espelhar Tela
 
-O nome só aparece no iPhone enquanto o **Espelhamento** ou uma sessão dele está aberta no Runner, e o iPhone está na lista com **Esperando o iPhone**. Confira se o iPhone e o Mac estão no mesmo Wi-Fi e se o Mobile Runner está ligado em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**. Se o macOS perguntar se o Mobile Runner pode aceitar conexões de entrada, permita. Redes de visitantes costumam bloquear; nelas, use o cabo.
+O nome só aparece no iPhone enquanto o **Espelhamento** ou uma sessão dele está aberta no Runner, e o iPhone está na lista com **abre pelo Espelhar Tela do iPhone**. Confira se o iPhone e o Mac estão no mesmo Wi-Fi e se o Mobile Runner está ligado em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**. Se o macOS perguntar se o Mobile Runner pode aceitar conexões de entrada, permita. Redes de visitantes costumam bloquear; nelas, use o cabo.
 
 ### O iPhone não conecta, ou aparece no lugar do outro
 

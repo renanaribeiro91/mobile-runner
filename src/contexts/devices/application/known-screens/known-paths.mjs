@@ -18,7 +18,7 @@ export function createKnownPaths({ store, now = Date.now }) {
     if (!path) throw new RunnerError('PATH_UNKNOWN', { reason: known.paths.length ? `Os caminhos salvos são ${known.paths.map((/** @type {any} */ item) => `"${item.name}"`).join(', ')}.` : 'Este projeto ainda não tem nenhum caminho salvo.' });
     const seen = await control.observe({ format: 'json' });
     const title = placeName(seen.titulo), end = path.steps[path.steps.length - 1].expect;
-    if (title && end && plainText(title) === plainText(end) && (!path.from || plainText(path.from) !== plainText(title))) return { ok: true, passos: [], ms: 0, titulo: title, tela: '', caminho: { nome: path.name, chegou: true } };
+    if (title && end && plainText(title) === plainText(end) && (!path.from || plainText(path.from) !== plainText(title))) return { ok: true, esperava: [end], passos: [], ms: 0, titulo: title, tela: '', caminho: { nome: path.name, chegou: true } };
     const first = stepFrom(path, seen.nodes, title), skipped = first ?? 0;
     const done = await runFlow(control, path.steps.slice(skipped));
     const failed = done.parou?.motivo;

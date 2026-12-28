@@ -293,6 +293,12 @@ test('session_request mostra quem chamou e session_logs aponta o código do app 
   assert.match(mappedLogs, /em load \(src\/app\/api\.ts:12:9\)/);
   assert.doesNotMatch(mappedLogs, /Sem source map/);
   const raw = { ...error, detail: { stack: [{ ...frame, source: undefined }] } };
+  const library = { function: 'invoke', url: 'http://app/vendor.js', line: 1, column: 1, source: { file: `deps/${'a'.repeat(64)}/node_modules/zone.js/zone.js`, line: 9, column: 1 } };
+  const long = { ...error, message: 'falhou\n    at load (http://app/main.js:5:3)', detail: { stack: [library, frame, library] } };
+  const short = (await call('session_logs', { session: SESSION }, { 'logs.query': [long] })).text;
+  assert.match(short, /falhou\n {4}em load \(src\/app\/api\.ts:12:9\)\n {4}em \(mais 2 de bibliotecas\)/, 'só o código da pessoa; o resto é contado');
+  assert.doesNotMatch(short, /zone\.js| at load/);
+  assert.match((await call('session_logs', { session: SESSION, detail: true }, { 'logs.query': [long] })).text, /em invoke \(node_modules\/zone\.js\/zone\.js:9:1\)/);
   assert.match((await call('session_logs', { session: SESSION }, { 'logs.query': [raw] })).text, /em load \(http:\/\/app\/main\.js:5:3\)[\s\S]*Sem source map servido pelo app/);
 });
 
@@ -541,6 +547,12 @@ test('device_capabilities, device_observe, device_act e device_wait falam com os
   const flow = await call('device_flow', { session: SESSION, steps }, { 'device.flow': { ok: false, passos: [{ passo: 1, ok: true, resumo: 'Digitou no campo CPF', ms: 1200 }, { passo: 2, ok: false, ask: 'NOT_FOUND', ms: 300 }], parou: { passo: 2, motivo: 'NOT_FOUND', options: [{ id: 'e3', name: 'button "Continuar"' }] }, faltaram: 1, ms: 1500, tela: 'obs 4' } });
   assert.deepEqual(flow.seen[0], { channel: 'device.flow', payload: { sessionId: SESSION, steps } });
   assert.equal(flow.text, 'Parou no passo 2: o elemento não está na tela (NOT_FOUND). Opções: [e3] button "Continuar". 1 passo não foi feito.\n1. Digitou no campo CPF. (1,2 s)\n2. Não feito (0,3 s)\nTela agora:\nobs 4');
+  const checked = await call('device_flow', { session: SESSION, steps, check: 'Entrar' }, { 'device.flow': { ok: false, passos: [{ passo: 1, ok: true, resumo: 'Tocou em "Entrar"', ms: 100 }], parou: { passo: 1, motivo: 'OTHER_ENDING', apareceu: 'Atenção!' }, faltaram: 2, ms: 100, tela: 'obs 4',
+    conferencia: { name: 'Entrar', ok: false, proof: 'capturas/a.png' }, problemas: { errors: [], requests: [{ id: '0a-1', ts: '2026-01-01T10:00:00.000Z', channel: 'http', severity: 'warn', message: 'POST 401 /entrar · 9 ms', detail: { host: 'api' } }] } } });
+  assert.equal(checked.seen[0].payload.check, 'Entrar');
+  assert.match(checked.text, /^Parou no passo 1: veio outro final[^\n]*Apareceu: "Atenção!"\. 2 passos não foram feitos\.\nConferência "Entrar": reprovada, já no relatório com o print\./);
+  assert.match(checked.text, /O app registrou durante os passos:\n0a-1 10:00:00 http warn POST 401 \/entrar/);
+  assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps, check: 'Entrar' }), true);
   assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps }), true);
   assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps: [{ action: 'tap', wait: { idle: true } }] }), false);
   assert.equal(controlValidators['device.flow']({ sessionId: SESSION, steps: [{ action: 'tap', target: 'x', confirm: 'y' }] }), false);

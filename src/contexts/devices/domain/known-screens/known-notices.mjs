@@ -1,5 +1,6 @@
 // @ts-check
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
+import { hasWords } from '../../../../shared/text/plain/has-words.mjs';
 import { plainText } from '../../../../shared/text/plain/plain-text.mjs';
 import { flatten } from '../screen/tree/nodes/nodes.mjs';
 import { MAX_NOTICES } from './known-screens.constants.mjs';
@@ -19,7 +20,7 @@ export function withNotice(known, { id, see, tap }) {
   return { ...known, notices: [...known.notices, { id, see: see.trim(), tap: tap.trim(), on: false }] };
 }
 
-const says = (/** @type {any} */ node, /** @type {string} */ text) => [node.name, node.value].some(name => name && plainText(name).includes(plainText(text)));
+const says = (/** @type {any} */ node, /** @type {string} */ text) => [node.name, node.value].some(name => name && hasWords(name, text));
 
 /** The smallest part of the screen that has both the text and the button: what the notice is. @param {any[]} nodes @param {KnownNotice} notice @returns {any} */
 function noticeOn(nodes, notice) {

@@ -1,5 +1,6 @@
 // @ts-check
 import { safe } from '../../logs/privacy/private-text.mjs';
+import { checksLines, resultText } from '../checks/checks.mjs';
 import { clock, parseHttp } from '../session/report-values.mjs';
 import { failuresOf } from '../session/session-report.mjs';
 import { LINES_SHOWN, LINE_CHARS, INTERNAL } from './ticket-text.constants.mjs';
@@ -23,12 +24,12 @@ function requestLine({ ts, message, detail }) {
   return { ts, text: http ? `${http.method} ${safe(`${detail?.host ?? ''}${http.path}`)}: ${/^\d/.test(http.status) ? `resposta ${http.status}` : http.status}` : short(message) };
 }
 
-/** @param {{ title: string, facts: [string, string][], events: any[], notes?: string, attach: string[] }} input */
-export function ticketText({ title, facts, events, notes, attach }) {
+/** @param {{ title: string, facts: [string, string][], events: any[], notes?: string, checks?: ReturnType<typeof import('../checks/checks.mjs').checksOf>, attach: string[] }} input */
+export function ticketText({ title, facts, events, notes, checks, attach }) {
   const { errors, requests } = failuresOf(events);
   const found = [...(errors.length ? ['Erros:', ...grouped(errors.map(log => ({ ts: log.ts, text: short(log.message ?? '') })))] : []),
     ...(requests.length ? ['Chamadas que falharam:', ...grouped(requests.map(requestLine))] : [])];
-  return [title, '', 'Onde foi testado',
+  return [title, '', ...(checks ? [resultText(checks), ...checksLines(checks), ''] : []), 'Onde foi testado',
     ...facts.filter(([name, value]) => value && name !== 'Estado').map(([name, value]) => `- ${name}: ${value}`), '',
     ...(notes ? ['O que foi feito', notes, ''] : []),
     'O que o Runner registrou', ...(found.length ? found : ['Nenhum erro e nenhuma chamada com falha durante a sessão.']), '',

@@ -29,6 +29,8 @@ export const SETTLED_MS = 1000;
 export const EARLY_LOOK_MS = 800;
 /** How long an action waits for the text it expects. */
 export const EXPECT_MS = 8000;
+/** A dialog that asks for an answer and a screen that has stood still this long under it: what is waited for will not come by itself. */
+export const DIALOG_STILL_MS = 5000;
 /** Steps in one call: how long they may take together, and how much of the final screen is told. */
 export const FLOW_MS = 180000;
 export const FLOW_NODES = 60;

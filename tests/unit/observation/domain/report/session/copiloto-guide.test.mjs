@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { reportFacts, sessionReport } from '../../../../../../src/contexts/observation/domain/report/session/session-report.mjs';
+import { checksOf } from '../../../../../../src/contexts/observation/domain/report/checks/checks.mjs';
 import { splitFiles, ticketText } from '../../../../../../src/contexts/observation/domain/report/ticket/ticket-text.mjs';
 import { root } from '../../../../../support/core/helpers.mjs';
 
@@ -30,11 +31,17 @@ test('o texto do ticket e o resumo.md mostrados no guia são os que o Runner esc
     { ...http('2026-12-16T17:02:11.310Z', 'POST 500 /carrinho/total · 182 ms'), detail: { host: 'api.loja.exemplo' } },
     { channel: 'console', severity: 'error', ts: '2026-12-16T17:02:11.334Z', message: 'Não foi possível recalcular o total' },
     { channel: 'activity', severity: 'info', ts: '2026-12-16T17:02:11.020Z', message: 'Tocar em Aumentar quantidade' },
+    { channel: 'activity', severity: 'info', ts: '2026-12-16T17:01:50.000Z', message: 'Conferiu "Abrir o carrinho"' },
+    { channel: 'activity', severity: 'warn', ts: '2026-12-16T17:02:14.000Z', message: 'Conferiu "Aumentar a quantidade"' },
+  ];
+  const checks = [
+    { name: 'Abrir o carrinho', expected: 'Total: R$ 40,00', got: 'Igual ao esperado', proof: 'capturas/2026-12-16T17-01-50-117Z.png', ok: true, ms: 1240 },
+    { name: 'Aumentar a quantidade', expected: 'Total: R$ 80,00', got: 'Passo 1: não apareceu "Total: R$ 80,00"; 1 chamada falhou', proof: 'capturas/2026-12-16T17-02-14-417Z.png', ok: false, ms: 5310 },
   ];
   const report = { title: 'LOJA-123: total do carrinho não atualiza', events, generatedAt: '2026-12-16T17:10:00.000Z',
-    notes: 'Passos: abrir o carrinho com 1 item e tocar em Aumentar quantidade.\nEsperado: total de R$ 80,00. Obtido: continua R$ 40,00.\nNão verificado: Android.',
+    notes: 'O servidor recusa a quantidade enviada como texto.', checks: checksOf(checks, ['Pagar no Android']),
     facts: reportFacts({ state: 'APP_READY', platform: 'web', stage: 'Homologação (hml)', sourceMode: 'ref', ref: 'feature/carrinho', commitSha: '9b1c4de07a52f3b86e1d4c90aa7f2b3c5d6e8f01', createdAt: '2026-12-16T16:58:02.000Z' }, { project: 'loja-web' }) };
-  const files = ['capturas/2026-12-16T17-02-14-417Z.png', 'videos/2026-12-16T17-01-30-002Z.mp4', 'requisicoes/ (2 arquivos)', 'logs.md', 'resumo.md', 'ticket.md'];
+  const files = ['capturas/2026-12-16T17-01-50-117Z.png', 'capturas/2026-12-16T17-02-14-417Z.png', 'videos/2026-12-16T17-01-30-002Z.mp4', 'requisicoes/ (2 arquivos)', 'logs.md', 'resumo.md', 'ticket.md'];
   const written = sessionReport({ ...report, brief: true, files });
   const shown = /```md\n(# LOJA-123[\s\S]*?)```/.exec(guide)?.[1];
   assert.ok(shown, `sem o exemplo do resumo.md; o Runner escreve:\n${written}`);

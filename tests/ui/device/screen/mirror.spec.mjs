@@ -296,9 +296,13 @@ test('sem cabo, o iPhone é esperado sem botão; escolhido nele, a tela entra so
   try {
     await runner.open();
     const list = page.locator('.mirror-add'), tile = runner.tile('iPhone de Bia'), button = page.getByRole('button', { name: 'Espelhar iPhone de Bia' });
-    await expect(list).toContainText('Esperando o iPhone');
+    await expect(list).toContainText('abre pelo Espelhar Tela do iPhone');
     await expect(button).toHaveCount(0);
-    await expect(list.getByTestId('live-guide').getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
+    // The steps are a help to open, never the first thing asked of who came for another phone.
+    await expect(list.getByText('Toque em Espelhar Tela.')).toBeHidden();
+    if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-fechada.png` });
+    await list.getByText('Ver o iPhone sem cabo').click();
+    await expect(list.locator('details[open]').getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
     await expect.poll(async () => (await runner.calls('mirror.expect')).at(-1)?.on).toBe(true);
     if (process.env.MR_SHOT) await page.screenshot({ path: `${process.env.MR_SHOT}-lista.png` });
     await runner.order({ chosen: { deviceId: 'espera', on: true } });

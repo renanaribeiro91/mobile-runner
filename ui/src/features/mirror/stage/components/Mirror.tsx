@@ -34,7 +34,7 @@ export function Mirror({ title, active, onOpenGuide }: { title: ReactNode; activ
     {saved && !presenting && <SavedNotice saved={saved} />}
     <section className="mirror-stage" data-count={on.length} aria-label="Celulares espelhados">
       {on.map(phone => <PhoneTile key={phone.id} phone={phone} keep={keep} onTile={stage.onTile} onRemove={() => stage.remove(phone.id)} />)}
-      {(!found || on.length < limit) && <ChoosePhone beside={!empty} phones={(found?.phones ?? []).filter(phone => !on.some(item => item.id === phone.id))} looking={looking} known={Boolean(found)}
+      {(!found || on.length < limit) && <ChoosePhone beside={!empty} phones={(found?.phones ?? []).filter(phone => !on.some(item => item.id === phone.id))} looking={looking} known={Boolean(found) || Boolean(notice && !looking)}
         chosen={chosen} guide={found?.guide} onChoose={add} onLook={() => { void read(true); }} onHelp={() => onOpenGuide('espelhamento.md')} />}
       {empty && <div className="mirror-ghost" aria-hidden="true"><Smartphone size={40} /><span>A tela do celular aparece aqui</span></div>}
     </section>

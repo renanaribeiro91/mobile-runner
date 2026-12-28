@@ -4,6 +4,8 @@ import { chmod, copyFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ownedPath, privateDirectory } from '../../../../shared/files/paths/owned-paths.mjs';
 import { sanitizeLogEvent } from '../../../../shared/text/secrets/sanitize.mjs';
+import { checksOf, resultText } from '../../domain/report/checks/checks.mjs';
+import { readChecks } from '../../infrastructure/checks/check-store.mjs';
 import { reportFacts, sessionReport } from '../../domain/report/session/session-report.mjs';
 import { splitFiles, ticketText } from '../../domain/report/ticket/ticket-text.mjs';
 import { SAVED } from './evidence-folder.constants.mjs';
@@ -33,8 +35,8 @@ export function createEvidenceFolder({ dataDir, read, logs, projectName, now }) 
   const clean = (/** @type {string} */ value) => sanitizeLogEvent({ message: value }).message;
   const kept = (/** @type {string} */ relative) => ownedPath(dataDir, relative, { existing: true }).catch(() => null);
 
-  return async function evidence(/** @type {string} */ sessionId, { title = '', notes = '' } = {}) {
-    const { state } = await read(sessionId);
+  return async function evidence(/** @type {string} */ sessionId, { title = '', notes = '', notVerified = [] } = {}) {
+    const { root, state } = await read(sessionId);
     const directory = await privateDirectory(dataDir, path.join('evidence', `${now().toISOString().slice(0, 10)}-${sessionId.slice(0, 8)}`));
     /** @type {string[]} */ const files = [];
     const put = async (/** @type {string} */ name, /** @type {string} */ text) => { await writeFile(await ownedPath(directory, name), text, { mode: 0o600 }); files.push(name); };
@@ -44,12 +46,12 @@ export function createEvidenceFolder({ dataDir, read, logs, projectName, now }) 
     const requestNames = await copyAll(directory, 'requisicoes', await kept(`sessions/${sessionId}/requests`));
     if (requestNames.length) files.push(`requisicoes/ (${requestNames.length} arquivos)`);
     const report = { title: clean(title) || `Evidência da sessão ${sessionId.slice(0, 8)}`, events, notes: notes && clean(notes), generatedAt: now().toISOString(),
-      facts: factsOf(state, state.repositoryId ? await projectName(state.repositoryId) : '') };
+      checks: checksOf(await readChecks(root), notVerified), facts: factsOf(state, state.repositoryId ? await projectName(state.repositoryId) : '') };
     const listed = [...files, 'logs.md', 'resumo.md', 'ticket.md'], split = splitFiles(listed);
     await put('logs.md', sessionReport({ ...report, requestLink: id => requestNames.includes(`${id}.json`) ? `requisicoes/${id}.json` : undefined, files: listed }));
     await put('resumo.md', sessionReport({ ...report, brief: true, files: listed }));
     const ticket = ticketText({ ...report, attach: split.attach });
     await put('ticket.md', ticket);
-    return { dir: directory, files, ticket, ...split };
+    return { ...(report.checks ? { result: resultText(report.checks) } : {}), dir: directory, files, ticket, ...split };
   };
 }

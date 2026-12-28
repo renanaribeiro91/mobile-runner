@@ -250,3 +250,13 @@ test('um vídeo que demora a sair do celular não segura o Parar da sessão, e c
   for (let turn = 0; turn < 100 && !saved; turn += 1) await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(saved, true);
 });
+
+test('o relatório abre com o que foi conferido na sessão, e o que ficou de fora não deixa aprovar', async () => {
+  const { addCheck } = await import('../../../../../src/contexts/observation/infrastructure/checks/check-store.mjs');
+  const checkedRoot = await mkdtemp(path.join(root, 'conferida-'));
+  await addCheck(checkedRoot, { name: 'Entrar', expected: 'Início', got: 'Igual ao esperado', ok: true, ms: 900 });
+  const { evidence } = make({ read: async () => ({ root: checkedRoot, state }) });
+  const made = await evidence.evidence('32345678-1234-1234-1234-123456789abc', { notVerified: ['Sair'] });
+  assert.equal(made.result, 'Incompleto: 1 de 2 passos conferidos com sucesso');
+  assert.match(await readFile(path.join(made.dir, 'resumo.md'), 'utf8'), /\| Entrar \| Aprovado \| Início \| Igual ao esperado \| 0,9 s \| — \|/);
+});

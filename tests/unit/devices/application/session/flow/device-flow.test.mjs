@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { namedNodes } from '../../../../../../src/contexts/devices/domain/screen/tree/sources/named-nodes.mjs';
 import { nameFromInside } from '../../../../../../src/contexts/devices/domain/screen/facts/screen-facts.mjs';
 import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
+import { flowCheck } from '../../../../../../src/contexts/devices/application/session/flow/flow-check.mjs';
 import { runFlow } from '../../../../../../src/contexts/devices/application/session/flow/device-flow.mjs';
 import { flatten } from '../../../../../../src/contexts/devices/domain/screen/tree/nodes/nodes.mjs';
 import { pruneTree } from '../../../../../../src/contexts/devices/domain/screen/tree/pruning/prune.mjs';
@@ -62,6 +63,38 @@ test('o lote tem um tempo máximo: o que não coube é dito, nunca segue em sil�
   assert.deepEqual([done.ok, done.parou, done.faltaram], [false, { passo: 3, motivo: 'FLOW_TIME_OVER' }, 3]);
 });
 
+test('outro final que não o primeiro de any para o lote e é dito, em vez de "deu certo"', async () => {
+  const { flow, state } = app(loja, { cost: 100 });
+  const done = await flow([{ action: 'tap', target: 'Entrar' }, { wait: { any: [{ text: 'Carrinho' }, { text: 'Pedidos' }] } }, { action: 'tap', target: 'Pedidos' }]);
+  assert.deepEqual([done.ok, done.parou, done.faltaram], [false, { passo: 2, motivo: 'OTHER_ENDING', apareceu: 'Pedidos' }, 1]);
+  assert.deepEqual(state.calls, [['tap', 'go']]);
+  assert.equal((await flow([{ wait: { any: [{ text: 'Pedidos' }, { text: 'Carrinho' }] } }])).ok, true);
+});
+
+test('um diálogo que pede resposta encerra a espera cedo; um que só carrega, não', async () => {
+  const { control, state } = app(loja, { start: 'Pedidos', cost: 100 });
+  const began = state.clock, stuck = await control.wait({ for: { text: 'Pago' }, timeoutMs: 40000 });
+  assert.deepEqual([stuck.ok, stuck.motivo, stuck.dialogo], [false, 'DIALOG_OPEN', 'Aviso']);
+  assert.ok(state.clock - began < 8000);
+  const busy = app({ login: () => [node('d', 'dialog', 'Processando', rect(0, 0), { children: [node('t', 'text', 'Aguarde', rect(0, 0))] })] }, { cost: 100 });
+  assert.equal((await busy.control.wait({ for: { text: 'Pago' }, timeoutMs: 20000 })).motivo, 'TIMEOUT');
+});
+
+test('a conferência diz o esperado e o obtido em palavras, e só o que o app fez reprova', async () => {
+  const { flow } = app(loja, { cost: 100 });
+  const failed = await flow([{ action: 'tap', target: 'Entrar', expect: 'Início' }, { wait: { any: [{ text: 'Carrinho' }, { text: 'Pedidos' }] } }]);
+  assert.deepEqual(flowCheck(failed, { failedRequests: 1 }), { ok: false, expected: 'Início · Carrinho', got: 'Passo 2: apareceu "Pedidos"; 1 chamada falhou' });
+  assert.deepEqual(flowCheck(await flow([{ wait: { text: 'Pedidos' } }])), { ok: true, expected: 'Pedidos', got: 'Igual ao esperado' });
+  assert.equal(flowCheck(await flow([{ wait: { text: 'Carrinho' }, timeoutMs: 300 }])).got, 'Passo 1: não apareceu "Carrinho"');
+  assert.equal(flowCheck(await flow([{ wait: { idle: true } }])).ok, undefined, 'nada a conferir não é aprovado');
+  assert.equal(flowCheck({ ok: false, esperava: ['Início'], passos: [], parou: { passo: 2, motivo: 'FLOW_TIME_OVER' } }).ok, undefined, 'o tempo do lote não reprova o app');
+});
+
+test('alternativas com o mesmo texto e papéis diferentes não se confundem', async () => {
+  const pages = { login: () => [node('a', 'alert', 'Reembolso', rect(0, 60))] };
+  assert.equal((await app(pages).flow([{ wait: { any: [{ text: 'Reembolso', role: 'heading' }, { text: 'Reembolso', role: 'alert' }] } }])).parou.motivo, 'OTHER_ENDING');
+});
+
 test('a ação diz o que entrou, o que saiu e o título, sem contar o relógio como mudança', async () => {
   const { control, state } = app(loja, { cost: 100 });
   const done = await control.send('tap', { target: 'Entrar' });
@@ -106,7 +139,7 @@ test('a espera pelo que apareceu usa a leitura que o toque acabou de fazer; sumi
 
 test('esperar uma de várias coisas diz qual veio; sem nenhuma, devolve título, diálogo, o nome mais parecido e a tela', async () => {
   const { control, state } = app(loja);
-  assert.deepEqual(await control.wait({ for: { any: [{ text: 'Senha inválida' }, { text: 'entrar' }] } }), { ok: true, achado: 'button "Entrar"', qual: 'entrar' });
+  assert.deepEqual(await control.wait({ for: { any: [{ text: 'Senha inválida' }, { text: 'entrar' }] } }), { ok: true, achado: 'button "Entrar"', qual: 'entrar', indice: 1 });
   state.page = 'Pedidos';
   const none = await control.wait({ for: { text: 'Pedidos recentes' }, timeoutMs: 1000 });
   assert.deepEqual([none.motivo, none.titulo, none.dialogo], ['TIMEOUT', 'Pedidos', 'Aviso']);

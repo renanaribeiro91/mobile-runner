@@ -10,6 +10,7 @@ import { createIphoneAgent } from '../devices/iphone/iphone-agent.mjs';
 import { createKnownScreens } from '../devices/screens/known-screens.mjs';
 import { createPhoneMirroring } from '../devices/mirroring/phone-mirroring.mjs';
 import { createProjectServices } from '../machine/project-services.mjs';
+import { createSessionChecks } from '../sessions/checks/session-checks.mjs';
 import { createRecordings } from '../sessions/recording/recordings.mjs';
 import { createRequestHandler } from '../requests/request-handler.mjs';
 import { createRunnerUpdate } from '../machine/runner-update.mjs';
@@ -38,6 +39,7 @@ export function createCore() {
   core.pages = createAppPages(core);
   core.inspection = createAppInspection(core);
   core.recordings = createRecordings(core);
+  core.checks = createSessionChecks(core);
   core.logs = createSessionLogs(core);
   core.disk = createDiskUpkeep(core);
   core.sessions = createSessionServices(core);

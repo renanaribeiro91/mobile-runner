@@ -1,17 +1,26 @@
 // @ts-check
+import { tidy } from '../../../contexts/observation/domain/report/session/report-values.mjs';
 import { bytesText } from '../../../shared/domain/values/size/bytes.mjs';
 import { compact, string } from '../server/kit/tool-kit.mjs';
 import { SOURCE_UNMAPPED, LOGS_CHARS, LOG_LINE_CHARS, LOG_DETAIL_CHARS } from './log-text.constants.mjs';
 
 /** The place in the code the person wrote when the app serves a source map for the file; otherwise the position in the served file. @param {any} frame */
-const frameAt = frame => frame.source ? `${frame.source.file}:${frame.source.line}:${frame.source.column}` : `${frame.url}:${frame.line}:${frame.column}`;
+const frameAt = frame => frame.source ? `${tidy(frame.source.file)}:${frame.source.line}:${frame.source.column}` : `${frame.url}:${frame.line}:${frame.column}`;
 const hasStack = (/** @type {any} */ event) => event.detail?.stack?.length > 0;
 const mapped = (/** @type {any} */ event) => event.detail?.stack?.some((/** @type {any} */ frame) => frame.source);
 /** One line when stacks came without a mapped origin, so the agent knows to search instead of trusting bundle positions. @param {any[]} events */
 export const unmappedNote = events => events.some(hasStack) && !events.some(mapped) ? `\n${SOURCE_UNMAPPED}` : '';
-// Like DevTools: where the line came from; the whole stack only for errors or when the objects are asked for (the session keeps it whole).
-/** @param {any} detail @param {boolean} [whole] */
-const originLines = (detail, whole = true) => (detail?.stack?.length ? (whole ? detail.stack : detail.stack.slice(0, 1)).map(frame => `${frame.function || '(anônima)'} (${frameAt(frame)})`) : detail?.url ? [`${detail.url}:${detail.line ?? ''}`] : []).map(item => `\n    em ${item}`).join('');
+const inLibrary = (/** @type {any} */ frame) => (frame.source?.file ?? frame.url ?? '').includes('node_modules/');
+/** The places that lead to the person's code: the frames of the libraries are counted, not listed, and only when there is nothing else the first one stands for them. @param {any[]} frames */
+function ownPlaces(frames) {
+  const own = frames.filter(frame => !inLibrary(frame)), shown = own.length ? own : frames.slice(0, 1), hidden = frames.length - shown.length;
+  return [...shown.map(frame => `${frame.function || '(anônima)'} (${frameAt(frame)})`), ...(hidden ? [`(mais ${hidden} de bibliotecas)`] : [])];
+}
+// Like DevTools: where the line came from; the stack for errors, whole when the objects are asked for (the session keeps it whole).
+/** @param {any} detail @param {{ whole: boolean, all: boolean }} options */
+const originLines = (detail, { whole, all }) => (detail?.stack?.length ? all ? detail.stack.map((/** @type {any} */ frame) => `${frame.function || '(anônima)'} (${frameAt(frame)})`) : whole ? ownPlaces(detail.stack) : [`${detail.stack[0].function || '(anônima)'} (${frameAt(detail.stack[0])})`] : detail?.url ? [`${detail.url}:${detail.line ?? ''}`] : []).map((/** @type {string} */ item) => `\n    em ${item}`).join('');
+/** An error's text often repeats its own stack, in positions of the served file. @param {any} event @param {boolean} full */
+const messageOf = (event, full) => full || !hasStack(event) ? event.message : event.message.split('\n').filter((/** @type {string} */ line) => !/^\s+at /.test(line)).join('\n');
 /** A value the page logged, as plain JSON: the collector's tagged nodes become objects, arrays and text for what has no JSON form. @param {any} node @returns {any} */
 const plainValue = node => node === null || typeof node !== 'object' ? node : '$' in node ? node.$ : '$a' in node ? node.p.map(plainValue) : Object.fromEntries(node.p.map((/** @type {[string, any]} */ [key, value]) => [key, plainValue(value)]));
 /** @param {any} detail */
@@ -29,7 +38,7 @@ const objectText = value => {
 };
 /** A console line inside groups starts with their titles; the line that opens a group says so. @param {any} detail */
 const groupMark = detail => detail?.group ? (detail.group.start ? '[grupo] ' : `[${detail.group.path.join(' › ')}] `) : '';
-export const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${groupMark(event.detail)}${event.message}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail, full || ['error', 'fatal'].includes(event.severity))}`
+export const logLine = (event, full = false) => `${event.id} ${new Date(event.ts).toISOString().slice(11, 19)} ${event.channel} ${event.severity} ${groupMark(event.detail)}${messageOf(event, full)}${event.channel === 'http' ? requestMark(event.detail) : ''}${originLines(event.detail, { whole: ['error', 'fatal'].includes(event.severity), all: full })}`
   + (full && event.detail?.args?.length ? event.detail.args.map((/** @type {any} */ node, at) => `\n    objeto ${at + 1}: ${objectText(plainValue(node))}`).join('') : '');
 /** @param {Record<string, string>} headers */
 const headerLines = headers => Object.entries(headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n') || '(nenhum)';
@@ -38,7 +47,7 @@ const bodyText = body => body.kind === 'empty' ? '(vazio)' : body.kind === 'unav
 /** @param {any} detail */
 export const requestText = detail => [`${detail.method} ${detail.url}`, detail.failed ? `Falhou${detail.errorText ? `: ${detail.errorText}` : ''}` : `Status: ${detail.status ?? 'sem resposta'}`,
   detail.durationMs === undefined ? '' : `Duração: ${Math.round(detail.durationMs)} ms`,
-  ...(detail.initiator?.length ? ['Chamada por:', ...detail.initiator.map((/** @type {any} */ frame) => `  ${frame.function || '(anônima)'} (${frameAt(frame)})`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
+  ...(detail.initiator?.length ? ['Chamada por:', ...ownPlaces(detail.initiator).map(place => `  ${place}`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
   '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
   '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
 /**

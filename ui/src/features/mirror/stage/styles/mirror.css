@@ -42,7 +42,6 @@
 .mirror-phones b { flex: none; color: var(--accent); font-weight: 600; }
 .mirror-phones [data-waiting] { display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .mirror-phones .spin { color: var(--muted); }
-.mirror-add > .live-guide { padding: var(--space-4); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--accent) var(--tint), var(--surface)); }
 .mirror-setup { display: grid; gap: var(--space-2); }
 .mirror-setup .phone-setup { padding: 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
 .mirror-setup details[open] { padding-bottom: var(--space-4); }

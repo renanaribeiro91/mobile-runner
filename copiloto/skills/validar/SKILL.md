@@ -12,20 +12,21 @@ PASSO SÓ CONTA SE FOI EXECUTADO E CONFERIDO NESTA SESSÃO
 - Use: fluxo novo ou alterado, smoke test, regressão, mais de uma plataforma.
 - Não use: falha já encontrada (`investigar`) ou spec com critérios (`executar-spec`).
 ## Passos
-1. **Mapear** — com card, caso de teste ou `.md`, leia-o por "Card e roteiro" do agente e use os passos dele; passos e resultado esperado de cada um, incluindo voltar, repetir, duplo toque e parar no meio. Caminho da tela não dito: "Achar no código" do agente dá a rota. **Saída:** tabela passo e esperado.
+1. **Mapear** — com card, caso de teste ou `.md`, leia-o por "Card e roteiro" do agente e use os passos dele; passos e resultado esperado de cada um, incluindo voltar, repetir, duplo toque e parar no meio. Caminho da tela não dito: "Achar no código" do agente dá a rota. Diga à pessoa a lista de passos antes de rodar. **Saída:** nome e resultado esperado de cada passo.
 2. **Preparar** — `runner_status`, `projects_list`, `sessions_list`; reaproveite sessão do mesmo projeto, ambiente e plataforma, senão `session_run`. **Saída:** id da sessão.
-3. **Executar** — `device_observe` uma vez na tela nova; os passos até a próxima conferência vão num `device_flow`, com `expect` igual ao resultado esperado. Espera com dois finais possíveis: `wait` com `any` (sucesso ou mensagem de erro). **Saída:** passo feito.
-4. **Conferir** — tela pelo que o lote devolveu; erros com `session_logs` e `session_summary`; rede com `session_request`. **Saída:** obtido por passo.
-5. **Provar** — `session_capture` onde o resultado se decide; com plano ativo, `state.mjs provar`. **Saída:** captura e ids.
+3. **Executar** — `device_observe` uma vez na tela nova; cada passo do mapa é um `device_flow` com `check` (o nome do passo) e `expect` igual ao resultado esperado; lugar já salvo vai por `goTo`. Espera com dois finais: `wait` com `any`, o esperado primeiro e a mensagem de erro depois. O Runner confere, tira o print e grava no relatório. **Saída:** passo aprovado ou reprovado.
+4. **Conferir** — a resposta do lote já traz a tela, os erros e as chamadas que falharam: não chame `device_observe`, `session_logs`, `session_summary` nem `session_capture` para repetir isso. `session_request` só para a chamada que explica uma falha. **Saída:** causa do que falhou.
+5. **Relatar** — sempre, também quando reprova: `session_evidence` com `title` (o que foi validado), `notes` (a causa da falha, se houve) e `notVerified` (os passos do mapa que ficaram de fora); com plano ativo, `state.mjs provar`. **Saída:** resultado e pasta do relatório.
 ## Resposta
-- **Resultado:** aprovado, reprovado ou incompleto, com a conta ("4 de 5 passos").
-- Tabela Passo, Esperado, Obtido, Prova; o passo que falhou diz o que apareceu no lugar.
+- **Resultado:** o `result` do relatório: aprovado, reprovado ou incompleto, com a conta.
+- Tabela Passo, Esperado, Obtido, Prova, igual à do relatório; o passo que falhou diz o que apareceu no lugar e por quê.
+- **Relatório:** o caminho de `resumo.md`, pronto para enviar.
 - **Não verificado:** o que ficou de fora e por quê. Incompleto nunca vira aprovado.
 ## Pare e pergunte quando
 - O fluxo exige dado real da pessoa que ela não passou.
 - O passo cria ou altera dados fora do que o fluxo pede.
 ## Nunca / Sempre
-- Nunca: seguir depois de um passo que falhou; fazer o clique por fora do Runner; repetir credenciais da pessoa.
+- Nunca: seguir depois de um passo que falhou; repetir o mesmo passo sem mudar nada; mandar uma senha recusada outra vez; fazer o clique por fora do Runner; repetir credenciais da pessoa.
 - Sempre: conhecer a tela antes de agir; testar a plataforma pedida; relatar passo, esperado, obtido e prova.
 ## Liga com
 `investigar` (quando um passo falha), `executar-spec`, `evidencias`.
