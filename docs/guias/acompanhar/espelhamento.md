@@ -24,7 +24,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
-| No Wi-Fi | Sozinha, com o iPhone no mesmo Wi-Fi do Mac. São as fotos da tela que o próprio iPhone tira, algumas por segundo. Nenhum app é aberto, nem no Mac nem no iPhone, e a chave de **Agentes** não interfere. Pede iOS 17 ou mais novo; antes disso, só pelo cabo. | Até dois |
+| No Wi-Fi | Sozinha, com o iPhone no mesmo Wi-Fi do Mac. São as fotos da tela que o próprio iPhone tira, de uma a quatro por segundo conforme a velocidade do Wi-Fi; para vídeo fluido, use o cabo. Nenhum app é aberto, nem no Mac nem no iPhone, e a chave de **Agentes** não interfere. Pede iOS 17 ou mais novo; antes disso, só pelo cabo. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
 - Na primeira vez pelo Wi-Fi em cada versão do Runner, preparar a imagem leva alguns segundos a mais.
