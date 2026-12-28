@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
+import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { announcedIn, hearPhones } from '../../../../../../src/contexts/devices/infrastructure/android/wireless/wireless-announcements.mjs';
 
@@ -56,4 +57,36 @@ test('procurar de novo usa a mesma escuta, e um endereço novo do computador abr
   assert.equal(askers.size, 1);
   assert.equal((await hearPhones({ from: '0.0.0.0', to })).connect.length, 1);
   assert.equal(askers.size, 2);
+});
+
+/** A computer whose listeners hear the network only from the pair `good` on; `good` past the last one is a computer that never hears. */
+function network(good) {
+  const pairs = [];
+  const open = kind => {
+    const socket = Object.assign(new EventEmitter(), { closed: false, unref() {}, setMulticastInterface() {}, addMembership() {}, close() { socket.closed = true; }, bind: (...args) => { args.find(arg => typeof arg === 'function')?.(); } });
+    if (kind === 'udp4') pairs.push({ asker: socket }); else pairs.at(-1).listener = socket;
+    const mine = pairs.length;
+    socket.send = (packet, _port, host) => { if (mine < good || host !== '224.0.0.251') return; setImmediate(() => { pairs[mine - 1].listener.emit('message', packet, { address: '10.0.0.4' }); socket.emit('message', answer('_adb-tls-connect', 'adb-A', 41000), { address: '10.0.0.7' }); }); };
+    return socket;
+  };
+  return { pairs, open };
+}
+
+test('escuta que ficou surda é trocada por outra na mesma procura, e o celular aparece', async () => {
+  const one = network(2), started = Date.now();
+  const heard = await hearPhones({ from: '10.0.0.4', known: async () => [], open: one.open });
+  assert.deepEqual(heard.connect, [{ name: 'adb-A', address: '10.0.0.7:41000' }]);
+  assert.ok(Date.now() - started < 1000);
+  assert.equal(one.pairs.length, 2);
+  assert.ok(one.pairs[0].asker.closed && one.pairs[0].listener.closed);
+  await hearPhones({ from: '10.0.0.4', known: async () => [], open: one.open });
+  assert.equal(one.pairs.length, 2, 'a que ouve continua a mesma');
+});
+
+test('computador que não deixa ouvir a rede não troca de escuta sem parar; quando a pessoa pede, troca na hora', async () => {
+  const none = network(Infinity), look = again => hearPhones({ from: '10.0.0.5', known: async () => [], open: none.open, listenMs: 300, again });
+  await look(false); await look(false); await look(false);
+  assert.equal(none.pairs.length, 2);
+  await look(true);
+  assert.equal(none.pairs.length, 3);
 });

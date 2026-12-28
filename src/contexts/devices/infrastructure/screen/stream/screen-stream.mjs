@@ -8,8 +8,9 @@ import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { adbPhones, onDevice, reconnectWireless, wirelessSerial } from '../../android/adb/adb-address.mjs';
 import { startPhoneServer, vendoredServer } from '../../android/server/phone-server.mjs';
+import { keepAwake } from './keep-awake.mjs';
 import { createVideoPackets } from './video-packets.mjs';
-import { QUALITIES, KEY_SECONDS, LATE_MS, LATE_FOR_MS, SILENT_MS, ANSWER_MS, WORKED_MS, TRIES, AGAIN_MS } from './screen-stream.constants.mjs';
+import { QUALITIES, KEY_SECONDS, LATE_MS, LATE_FOR_MS, BETTER_AFTER_MS, SILENT_MS, ANSWER_MS, WORKED_MS, TRIES, AGAIN_MS } from './screen-stream.constants.mjs';
 
 /** Physical screen size in pixels; an override (`wm size 720x1600`) wins because it is what input uses. */
 export function parseWmSize(/** @type {string} */ output) {
@@ -26,7 +27,7 @@ const turned = (screen, video) => (screen.width > screen.height) === (video.widt
 
 /**
  * Live Android screen for the Runner window: H.264 from the server the Runner puts on the phone for touch (scrcpy's), one whole picture at a time. It is the only home of keeping that video alive:
- * a connection that drops is opened again and the video goes on, one that fell behind starts again lighter, and a phone that went silent is asked whether it is still there. iPhone and Simulator have their own sources.
+ * a connection that drops is opened again and the video goes on, one that fell behind starts again lighter and goes back up when it can, the phone's Wi-Fi is kept awake, and a phone that went silent is asked whether it is still there. iPhone and Simulator have their own sources.
  * `emit` receives { kind: 'meta'|'h264'|'end', ... }; the returned stop() is idempotent.
  * @param {string} platform @param {string} device @param {(frame: any) => void} emit
  * @param {{ exec?: typeof run, start?: typeof spawn, tool?: typeof androidTool, connect?: typeof net.connect, server?: typeof vendoredServer, now?: () => number }} [deps]
@@ -35,13 +36,13 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
   requireCondition(platform === 'android' && deviceId.test(device), 'SCREENSHOT_FAILED');
   const adb = await tool('adb');
   const ask = (/** @type {string[]} */ args, timeoutMs = 10000) => exec(adb, [...onDevice(device), ...args], timeoutMs);
-  let stopped = false, quality = 0, way = '', end = () => {};
+  let stopped = false, quality = 0, best = 0, patience = BETTER_AFTER_MS, way = '', end = () => {};
 
   /** Shows the phone until its video ends; how long it was seen. */
   async function show() {
     // Another way to the phone (the cable, the Wi-Fi) starts from its own best quality.
-    if (way !== onDevice(device)[1]) { way = onDevice(device)[1]; quality = wirelessSerial(way) ? 1 : 0; }
-    let first = 0, heardAt = now(), quickest = Infinity, lateSince = 0;
+    if (way !== onDevice(device)[1]) { way = onDevice(device)[1]; best = wirelessSerial(way) ? 1 : 0; quality = best; patience = BETTER_AFTER_MS; }
+    let first = 0, heardAt = now(), quickest = Infinity, lateSince = 0, ended = false;
     /** @type {Size | undefined} */
     let video;
     const size = ask(['shell', 'wm', 'size'], 5000).then(parseWmSize);
@@ -53,23 +54,27 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
         void size.then(screen => { if (!stopped && video === found) emit({ kind: 'meta', ...turned(screen, found), video: found, codec: 'h264', interactive: true }); }, () => end());
       },
       onPicture: ({ key, at, data }) => {
-        if (stopped) return;
+        // The rest of the queue that ended this video says nothing new.
+        if (stopped || ended) return;
         first ||= now();
         emit({ kind: 'h264', key, data });
         const took = now() - at;
         quickest = Math.min(quickest, took);
         lateSince = took - quickest > LATE_MS ? lateSince || now() : 0;
-        if (lateSince && now() - lateSince > LATE_FOR_MS) { quality = Math.min(quality + 1, QUALITIES.length - 1); end(); }
+        if (lateSince && now() - lateSince > LATE_FOR_MS) { ended = true; quality = Math.min(quality + 1, QUALITIES.length - 1); patience *= 2; end(); }
       },
     });
-    let ended = false;
+    const rest = wirelessSerial(way) ? keepAwake(adb, onDevice(device), start) : () => {};
     const held = await startPhoneServer({ options: videoOptions(QUALITIES[quality]), adb: async () => adb, exec: ask, device, server, spawnProcess: start, connect, sleep: delay,
-      onData: data => { heardAt = now(); try { read(data); } catch { end(); } }, closed: () => stopped, onHeld: () => {}, onGone: () => { ended = true; end(); } });
+      onData: data => { heardAt = now(); try { read(data); } catch { end(); } }, closed: () => stopped, onHeld: () => {}, onGone: () => { ended = true; end(); } }).catch(error => { rest(); throw error; });
     void (async () => {
       while (!ended && !stopped) {
         await delay(SILENT_MS, undefined, { ref: false });
         if (ended || stopped || now() - heardAt < SILENT_MS) continue;
-        if (await ask(['shell', 'true'], ANSWER_MS).then(() => true, () => false)) continue;
+        if (await ask(['shell', 'true'], ANSWER_MS).then(() => true, () => false)) {
+          if (!ended && !stopped && quality > best && first && now() - first > patience && now() - heardAt > SILENT_MS) { quality--; end(); }
+          continue;
+        }
         // adb still believes in a connection that no longer answers: only a new one brings the phone back.
         if (!ended && !stopped && now() - heardAt > SILENT_MS) { await ask(['reconnect'], ANSWER_MS).catch(() => {}); end(); }
       }
@@ -77,6 +82,7 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
     if (stopped || ended) end();
     await over;
     ended = true;
+    rest();
     held.socket.destroy(); held.child.kill();
     void ask(['forward', '--remove', `tcp:${held.port}`], 5000).catch(() => {});
     return first ? now() - first : 0;

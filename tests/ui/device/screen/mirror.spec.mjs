@@ -34,7 +34,7 @@ setInterval(() => {
 process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
   let result = {};
   if (channel === 'catalog.list' || channel === 'session.list' || channel === 'logs.query') result = [];
-  else if (channel === 'mirror.phones') result = { limit: 2, phones: data.phones };
+  else if (channel === 'mirror.phones') { note({ channel, ...payload }); result = { limit: 2, phones: data.phones }; }
   else if (channel === 'devices.nearby') result = { step: nearby };
   else if (channel === 'device.stream') { note({ channel, ...payload }); if (payload.action === 'start') { on.add(payload.deviceId); setTimeout(() => picture(payload.deviceId), 80); } else on.delete(payload.deviceId); result = { streaming: payload.action === 'start' }; }
   else if (channel === 'recording.append') { files.set(payload.id, (files.get(payload.id) ?? 0) + payload.bytes.byteLength); if (payload.extension === 'png') appendFileSync(process.env.MR_DATA_DIR + '/shot.png', payload.bytes); }
@@ -227,6 +227,17 @@ test('trocar de aba por pouco tempo não para a imagem; depois de um minuto ela 
     await page.getByRole('button', { name: 'Espelhamento', exact: true }).click();
     await expect.poll(last).toBe('start');
     await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
+  } finally { await runner.close(); }
+});
+
+test('Procurar de novo pede uma procura de verdade no Wi-Fi', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  try {
+    await page.getByRole('button', { name: 'Espelhamento', exact: true }).click();
+    await page.getByRole('button', { name: 'Procurar de novo' }).click();
+    await expect.poll(async () => (await runner.calls('mirror.phones')).some(call => call.look === true)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Procurar de novo' })).toBeEnabled();
   } finally { await runner.close(); }
 });
 

@@ -17,6 +17,7 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 - Na primeira vez, o celular precisa liberar este computador. Estar no mesmo Wi-Fi não basta. Depois de liberado, se ele não aparecer pelo Wi-Fi, desbloqueie a tela: bloqueado, ele pode não responder. Em **Preparar um Android**, a própria página mostra os passos: uma vez com cabo, marcando **Sempre permitir**; depois ele funciona também pelo Wi-Fi ([Executar no Android](../rodar/android.md)).
 - Funciona pelo cabo ou pelo Wi-Fi, na mesma rede do computador.
+- No Wi-Fi, o Runner mantém a conexão do Android acordada enquanto a tela dele está aberta, para o toque responder na hora. Nenhum ajuste do celular muda. Se a rede piorar, a imagem fica mais leve e volta à qualidade melhor sozinha.
 - Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. Minimizar a janela, ir para outro programa ou para outra aba do Runner por até um minuto não interrompe a imagem. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
 <!--mac-->
 - No iPhone, siga **Preparar um iPhone** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:

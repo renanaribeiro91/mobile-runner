@@ -7,9 +7,9 @@ import { showPicture } from './mirror-view.mjs';
 /** @typedef {import('./phone-mirror.d.mts').Stream} Stream */
 /** @typedef {import('./phone-mirror.d.mts').Ending} Ending */
 
-/** Looks for the phones, remembering the ones that are ready. @param {Mirror} mirror */
-export async function look(mirror) {
-  mirror.seen = await mirror.list();
+/** Looks for the phones, remembering the ones that are ready. @param {Mirror} mirror @param {{ look?: boolean }} [how] */
+export async function look(mirror, how) {
+  mirror.seen = await mirror.list(how);
   for (const phone of mirror.seen) if (phone.ready) mirror.known.set(phone.id, phone);
   return mirror.seen;
 }

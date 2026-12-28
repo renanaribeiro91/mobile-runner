@@ -5,7 +5,7 @@ export type Ending = { reason?: string, detail?: string, painted?: boolean, move
 export type Shown = { phone: Phone, stopped: boolean, finish?: (ending: Ending) => void, wake?: () => void };
 
 export type MirrorSources = {
-  list: () => Promise<Phone[]>,
+  list: (how?: { look?: boolean }) => Promise<Phone[]>,
   androidStream: (id: string, emit: (frame: any) => void) => Promise<Stream>,
   cableStream: (name: string, emit: (frame: any) => void) => Stream,
   wifiStream: (id: string, emit: (frame: any) => void) => Stream,

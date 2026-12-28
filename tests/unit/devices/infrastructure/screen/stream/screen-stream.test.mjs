@@ -9,7 +9,7 @@ const until = async (/** @type {() => unknown} */ done) => { for (let left = 300
 
 /** A phone whose server the test drives: each opening is one `served` entry. */
 function phone(id, { answers = true, starts = true } = {}) {
-  const served = [], frames = [], asked = [];
+  const served = [], frames = [], asked = [], wakes = [];
   let clock = 100000;
   const state = { answers, there: true };
   const deps = {
@@ -22,7 +22,10 @@ function phone(id, { answers = true, starts = true } = {}) {
       if (said === 'shell true' && !state.answers) throw new Error('sem resposta');
       return '';
     },
-    start: (_adb, args) => { const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), args, kill() { setImmediate(() => child.emit('exit')); } }); served.push({ child }); if (!starts) setImmediate(() => child.emit('exit')); return child; },
+    start: (_adb, args) => {
+      if (args.at(-1) === 'cat >/dev/null') { const awake = Object.assign(new EventEmitter(), { bytes: 0, alive: true, kill() { awake.alive = false; }, stdin: Object.assign(new EventEmitter(), { writable: true, writableNeedDrain: false, write() { awake.bytes++; } }) }); wakes.push(awake); return awake; }
+      const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), args, kill() { setImmediate(() => child.emit('exit')); } }); served.push({ child }); if (!starts) setImmediate(() => child.emit('exit')); return child;
+    },
     connect: () => {
       const socket = Object.assign(new EventEmitter(), { destroyed: false, setNoDelay() {}, resume() {}, destroy() { if (!socket.destroyed) { socket.destroyed = true; setImmediate(() => socket.emit('close')); } } });
       const own = served.at(-1); own.socket = socket;
@@ -30,7 +33,7 @@ function phone(id, { answers = true, starts = true } = {}) {
       return socket;
     },
   };
-  return { served, frames, asked, state, tick: ms => { clock += ms; }, now: () => clock, open: () => startScreenStream('android', id, frame => frames.push(frame), /** @type {any} */ (deps)),
+  return { served, wakes, frames, asked, state, tick: ms => { clock += ms; }, now: () => clock, open: () => startScreenStream('android', id, frame => frames.push(frame), /** @type {any} */ (deps)),
     send: (at, key) => served.at(-1).socket.emit('data', picture(at, [1], key)), kinds: kind => frames.filter(frame => frame.kind === kind) };
 }
 
@@ -63,7 +66,7 @@ test('imagem que ficou para trás recomeça mais leve em vez de mostrar o passad
   for (let late = 0; late < 7; late++) { one.tick(500); one.send(taken + 10 + late, false); }
   await until(() => one.served.length === 2);
   const bits = served => Number(/video_bit_rate=(\d+)/.exec(served.child.args.join(' '))[1]);
-  assert.ok(bits(one.served[1]) < bits(one.served[0]));
+  assert.equal(bits(one.served[1]), 4_000_000, 'uma fila desce um degrau só, por mais imagens que tenha');
   stream.stop();
 });
 
@@ -91,5 +94,33 @@ test('celular que ficou mudo é conferido, e a conexão morta é trocada por out
   for (let left = 500; left && one.served.length < 2; left--) await new Promise(resolve => setTimeout(resolve, 10));
   assert.ok(one.asked.includes('reconnect'));
   assert.equal(one.served.length, 2);
+  stream.stop();
+});
+
+test('no Wi-Fi o celular é mantido acordado enquanto a tela está aberta; no cabo não precisa', async () => {
+  const wifi = phone('10.0.0.7:41000'), stream = await wifi.open();
+  await until(() => wifi.wakes[0]?.bytes > 3);
+  wifi.wakes[0].stdin.writableNeedDrain = true;
+  const { bytes } = wifi.wakes[0];
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.equal(wifi.wakes[0].bytes, bytes, 'o que não sai não se acumula');
+  await until(() => wifi.kinds('meta').length === 1);
+  stream.stop();
+  await until(() => !wifi.wakes[0].alive);
+  const cable = phone('celular7'), held = await cable.open();
+  await until(() => cable.kinds('meta').length === 1);
+  assert.equal(cable.wakes.length, 0);
+  held.stop();
+});
+
+test('o vídeo que ficou mais leve volta à qualidade melhor quando a tela para', async () => {
+  const one = phone('celular8'), stream = await one.open();
+  await until(() => one.kinds('meta').length === 1);
+  const taken = one.now(); one.send(taken, true);
+  for (let late = 0; late < 7; late++) { one.tick(500); one.send(taken + 10 + late, false); }
+  await until(() => one.kinds('meta').length === 2);
+  one.send(one.now(), true); one.tick(40000);
+  for (let left = 500; left && one.served.length < 3; left--) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.match(one.served[2].child.args.join(' '), /max_size=1920/);
   stream.stop();
 });

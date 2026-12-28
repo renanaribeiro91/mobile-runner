@@ -21,13 +21,13 @@ export function createLanBridge(port) {
       if (call) { pending.delete(message.id); clearTimeout(call.timer); call.settle(message); }
       return true;
     },
-    /** @returns {Promise<{ connect: { name: string, address: string }[], pairing: { name: string, address: string }[] }>} */
-    hear() {
+    /** @param {{ again?: boolean }} [how] @returns {Promise<{ connect: { name: string, address: string }[], pairing: { name: string, address: string }[] }>} */
+    hear({ again = false } = {}) {
       return new Promise(resolve => {
         const id = randomUUID(), none = { connect: [], pairing: [] };
         const timer = setTimeout(() => { pending.delete(id); resolve(none); }, HEAR_MS);
         pending.set(id, { timer, settle: message => resolve(message.heard ?? none) });
-        try { port.postMessage({ id, channel: 'lan.hear' }); } catch { clearTimeout(timer); pending.delete(id); resolve(none); }
+        try { port.postMessage({ id, channel: 'lan.hear', payload: { again } }); } catch { clearTimeout(timer); pending.delete(id); resolve(none); }
       });
     },
     /** @param {string} host @param {number} remotePort @param {number} timeoutMs @param {string} [localAddress] @returns {Promise<import('node:net').Socket>} */

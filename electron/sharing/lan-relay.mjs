@@ -14,7 +14,7 @@ export function handleLanConnect(message, { core, hear = hearPhones }) {
   if (!['lan.connect', 'lan.hear'].includes(message?.channel) || typeof message.id !== 'string') return false;
   const { host, port, timeoutMs = 2000, localAddress } = message.payload ?? {};
   const reply = (/** @type {object} */ answer) => { try { core.postMessage({ id: message.id, channel: 'lan.connected', ...answer }); } catch { /* the core is going away */ } };
-  if (message.channel === 'lan.hear') { void hear().then(heard => reply({ ok: true, heard }), () => reply({ ok: false })); return true; }
+  if (message.channel === 'lan.hear') { void hear({ again: message.payload?.again === true }).then(heard => reply({ ok: true, heard }), () => reply({ ok: false })); return true; }
   const valid = net.isIP(host) && Number.isInteger(port) && port > 0 && port < 65536 && (localAddress === undefined || net.isIP(localAddress)) && Number.isFinite(timeoutMs);
   if (!valid) { reply({ ok: false, error: { code: 'EINVAL' } }); return true; }
   const remote = net.connect({ host, port, ...(localAddress ? { localAddress } : {}) });

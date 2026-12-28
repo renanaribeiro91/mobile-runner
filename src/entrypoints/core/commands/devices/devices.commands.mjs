@@ -32,6 +32,6 @@ export const devicesCommands = core => ({
     if (by === 'agent') core.window.actionApprovals.require(`start_over:${payload.sessionId}`, payload.confirm, { op: 'start_over', sessionId: payload.sessionId, ...(core.sessions.coordinator.get(payload.sessionId)?.device?.name ? { device: core.sessions.coordinator.get(payload.sessionId).device.name } : {}) });
     return core.sessions.coordinator.startOver(payload.sessionId);
   },
-  'mirror.phones': () => core.mirror.phoneMirror.phones(),
+  'mirror.phones': payload => core.mirror.phoneMirror.phones(payload),
   'mirror.control': payload => core.mirror.phoneMirror.control(payload),
 });

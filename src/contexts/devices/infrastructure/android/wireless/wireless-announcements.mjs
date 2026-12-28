@@ -2,7 +2,7 @@
 import { createSocket } from 'node:dgram';
 import { lanInterface } from '../../../../device-route/infrastructure/dns/endpoint-resolver.mjs';
 import { neighbors } from '../../connection/network/neighbors.mjs';
-import { MDNS, SERVICES, ASK_AT_MS, LISTEN_MS, OTHERS_MS, SRV } from './wireless-announcements.constants.mjs';
+import { MDNS, SERVICES, ASK_AT_MS, DEAF_MS, TRADE_AGAIN_MS, TRADE_MOST_MS, LISTEN_MS, OTHERS_MS, SRV } from './wireless-announcements.constants.mjs';
 import { encodedLabels } from '../../../../device-route/infrastructure/dns/dns-name.mjs';
 
 /** @typedef {{ name: string, address: string }} Heard */
@@ -44,9 +44,11 @@ export function announcedIn(packet, host) {
   return found;
 }
 
-/** @typedef {{ from: string, to: { host: string, port: number }, asker: import('node:dgram').Socket, network: import('node:dgram').Socket, ready: Promise<void>, hears: Set<(found: Announced) => void> }} Ears */
+/** @typedef {{ from: string, to: { host: string, port: number }, asker: import('node:dgram').Socket, network: import('node:dgram').Socket, ready: Promise<void>, joined: boolean, packets: number, hears: Set<(found: Announced) => void> }} Ears */
 /** The one pair of sockets this program listens with. It stays open: macOS holds the whole program for up to 2 s when one that listens to the network closes. @type {Ears | undefined} */
 let ears;
+/** When a deaf pair may be traded for another. */
+const trade = { after: 0, wait: TRADE_AGAIN_MS };
 
 /** @param {Ears} old */
 function forget(old) {
@@ -54,13 +56,13 @@ function forget(old) {
   for (const socket of [old.asker, old.network]) try { socket.close(); } catch { /* it never opened */ }
 }
 
-/** The open pair, or a new one when this computer's address changed. @param {string} from @param {Ears['to']} to @returns {Ears} */
-function listening(from, to) {
+/** The open pair, or a new one when this computer's address changed. @param {string} from @param {Ears['to']} to @param {typeof createSocket} open @returns {Ears} */
+function listening(from, to, open) {
   if (ears?.from === from && ears.to.host === to.host && ears.to.port === to.port) return ears;
   if (ears) forget(ears);
-  const asker = createSocket('udp4'), network = createSocket({ type: 'udp4', reuseAddr: true });
+  const asker = open('udp4'), network = open({ type: 'udp4', reuseAddr: true });
   /** @type {Ears} */
-  const mine = { from, to, asker, network, hears: new Set(), ready: new Promise((resolve, reject) => {
+  const mine = { from, to, asker, network, joined: false, packets: 0, hears: new Set(), ready: new Promise((resolve, reject) => {
     asker.once('error', reject);
     asker.bind(0, from, () => { if (to === MDNS) asker.setMulticastInterface(from); resolve(); });
   }) };
@@ -68,10 +70,10 @@ function listening(from, to) {
   asker.on('error', () => forget(mine));
   // Another program may hold the port: the direct answers are still heard.
   network.on('error', () => {});
-  if (to === MDNS) network.bind(MDNS.port);
+  if (to === MDNS) network.bind(MDNS.port, () => { mine.joined = true; });
   for (const socket of [asker, network]) {
     socket.unref();
-    socket.on('message', (packet, { address }) => { const found = announcedIn(packet, address); for (const hear of mine.hears) hear(found); });
+    socket.on('message', (packet, { address }) => { mine.packets++; const found = announcedIn(packet, address); for (const hear of mine.hears) hear(found); });
   }
   return mine;
 }
@@ -79,17 +81,24 @@ function listening(from, to) {
 /**
  * Asks the local network which Android phones have Wi-Fi debugging on. The question leaves from this computer's address there, so a VPN does not take it. A phone answers whoever asked
  * or the whole network, so both are heard. One that is saving power ignores the question made to the whole network and answers the one made to it, so the devices this computer knows are asked one by one too.
- * @param {{ from?: string, to?: { host: string, port: number }, listenMs?: number, known?: () => Promise<string[]> }} [options] @returns {Promise<Announced>}
+ * A pair of sockets can go deaf for good with no error (seen on macOS in an app just updated): it no longer hears even its own question, and is traded for another in the same search.
+ * @param {{ from?: string, to?: { host: string, port: number }, listenMs?: number, known?: () => Promise<string[]>, again?: boolean, open?: typeof createSocket, now?: () => number }} [options] `again`: a person asked, so a deaf pair is traded now @returns {Promise<Announced>}
  */
-export async function hearPhones({ from = lanInterface()?.address, to = MDNS, listenMs = LISTEN_MS, known = to === MDNS ? neighbors : async () => [] } = {}) {
+export async function hearPhones({ from = lanInterface()?.address, to = MDNS, listenMs = LISTEN_MS, known = to === MDNS ? neighbors : async () => [], again = false, open = createSocket, now = Date.now } = {}) {
   /** @type {{ connect: Map<string, Heard>, pairing: Map<string, Heard> }} */
   const heard = { connect: new Map(), pairing: new Map() };
   const all = () => ({ connect: [...heard.connect.values()], pairing: [...heard.pairing.values()] });
   if (!from) return all();
-  const mine = listening(from, to);
-  try { await mine.ready; } catch { return all(); }
-  // A Wi-Fi that went away and came back with the same address left the group: joining twice costs nothing.
-  if (to === MDNS) try { mine.network.addMembership(MDNS.host, from); } catch { /* already in it, or the port is not ours */ }
+  let mine = listening(from, to, open);
+  /** Whether the pair can be used. */
+  const prepare = async () => {
+    try { await mine.ready; } catch { return false; }
+    // A Wi-Fi that went away and came back with the same address left the group: joining twice costs nothing.
+    if (to === MDNS) try { mine.network.addMembership(MDNS.host, from); } catch { /* already in it, or the port is not ours */ }
+    return true;
+  };
+  if (!await prepare()) return all();
+  const before = mine.packets;
   return new Promise(resolve => {
     /** @type {ReturnType<typeof setTimeout>[]} */
     const timers = [];
@@ -104,7 +113,16 @@ export async function hearPhones({ from = lanInterface()?.address, to = MDNS, li
       // A way out that no longer exists: the next search opens another.
       if (mine.hears.has(hear) && ears === mine) mine.asker.send(question, to.port, host, error => { if (error && host === to.host && ears === mine) forget(mine); });
     };
-    for (const at of ASK_AT_MS) timers.push(setTimeout(() => { ask(to.host); void near.then(hosts => hosts.forEach(ask)); }, at));
+    const askAll = () => { ask(to.host); void near.then(hosts => hosts.forEach(ask)); };
+    for (const at of ASK_AT_MS) timers.push(setTimeout(askAll, at));
+    timers.push(setTimeout(async () => {
+      if (mine.packets > before) { trade.after = 0; trade.wait = TRADE_AGAIN_MS; return; }
+      if (!mine.joined || ears !== mine || (!again && now() < trade.after)) return;
+      trade.after = now() + trade.wait; trade.wait = Math.min(trade.wait * 2, TRADE_MOST_MS);
+      mine.hears.delete(hear); forget(mine);
+      mine = listening(from, to, open); mine.hears.add(hear);
+      if (await prepare()) askAll();
+    }, DEAF_MS));
     timers.push(setTimeout(done, listenMs));
   });
 }

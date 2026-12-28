@@ -11,6 +11,8 @@ export const KEY_SECONDS = 2;
 /** A picture this much later than the quickest one, for this long, is a queue: starting again drops it. */
 export const LATE_MS = 700;
 export const LATE_FOR_MS = 1500;
+/** A lighter video goes back up after this long, doubled each time it falls behind, and only while the screen is still, when starting again shows nothing. */
+export const BETTER_AFTER_MS = 15_000;
 /** A still screen sends nothing: past this silence the phone is asked whether it is there. */
 export const SILENT_MS = 3000;
 export const ANSWER_MS = 4000;

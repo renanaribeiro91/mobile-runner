@@ -25,12 +25,13 @@ export function findTarget(targets, requested) {
   return running.length === 1 ? running[0] : undefined;
 }
 
-/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. */
-export async function connectedPhones(platform) {
+/** The phones of a platform as this computer sees them now, without looking for virtual devices: none when the platform's tools are missing or it does not exist here. With `look`, the search of the Wi-Fi ends before the answer. @param {string} platform @param {{ look?: boolean }} [how] */
+export async function connectedPhones(platform, { look = false } = {}) {
   if (platform === 'ios') return process.platform === 'darwin' ? physicalIosTargets() : [];
   const adb = await androidTool('adb').catch(() => null);
   if (!adb) return [];
-  void findWireless(adb);
+  const looking = findWireless(adb, { again: look });
+  if (look) await looking;
   return androidAdbTargets(await adbPhones(adb)).filter(device => device.physical);
 }
 

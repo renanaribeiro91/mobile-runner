@@ -2517,7 +2517,11 @@
   },
   "mirror.phones": {
    "type": "object",
-   "properties": {},
+   "properties": {
+    "look": {
+     "type": "boolean"
+    }
+   },
    "additionalProperties": false
   },
   "prerequisites.catalog": {
@@ -4249,7 +4253,11 @@
   },
   "mirror.phones": {
    "type": "object",
-   "properties": {},
+   "properties": {
+    "look": {
+     "type": "boolean"
+    }
+   },
    "additionalProperties": false
   },
   "process.stopPortOwner": {

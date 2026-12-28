@@ -18,7 +18,7 @@ function phone({ hears = () => [], accepts = () => true, connects = true, blocke
   };
   let asked = 0;
   const listen = async use => use(async service => hears(service, { ...state, asked: ++asked }));
-  return { calls, pair: code => pairAndroid(code, { adb: async () => 'adb', exec, listen, wait, way }), find: now => findWireless('adb', { exec, listen, wait, way, now: () => now }), step: now => wirelessStep('adb', { exec, listen, wait, way, now: () => now }) };
+  return { calls, pair: code => pairAndroid(code, { adb: async () => 'adb', exec, listen, wait, way }), find: (now, again) => findWireless('adb', { exec, listen, wait, way, again, now: () => now }), step: now => wirelessStep('adb', { exec, listen, wait, way, now: () => now }) };
 }
 
 test('o celular que mostra o código é achado sozinho, pareado e conectado, sem endereço nem cabo', async () => {
@@ -46,6 +46,8 @@ test('o celular já liberado que aparece no Wi-Fi é conectado sozinho; o que j�
   const again = phone({ hears: () => [at('10.0.0.7:41000')] });
   await again.find(101000);
   assert.deepEqual(again.calls, [], 'procurar logo em seguida não repete');
+  await again.find(101000, true);
+  assert.ok(again.calls.includes('connect 10.0.0.7:41000'), 'a pessoa que pede de novo não espera');
 });
 
 test('o celular que ainda não liberou este computador não fica pendurado na lista', async () => {

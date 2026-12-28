@@ -22,9 +22,9 @@ export function createPhoneMirroring(core) {
     return iphoneView(phone) === 'cable' ? captureCable(phone.name) : captureWifi(id);
   }
   const phoneMirror = createPhoneMirror({
-    list: async () => {
+    list: async how => {
       // One platform whose tool fails never hides the phones of the other.
-      const looks = await Promise.allSettled([connectedPhones('android'), connectedPhones('ios')]);
+      const looks = await Promise.allSettled([connectedPhones('android', how), connectedPhones('ios')]);
       const failed = looks.filter(look => look.status === 'rejected');
       if (failed.length === looks.length) throw failed[0].reason;
       const [android, ios] = looks.map(look => look.status === 'fulfilled' ? look.value : []);

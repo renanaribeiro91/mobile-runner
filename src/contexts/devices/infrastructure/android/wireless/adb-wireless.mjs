@@ -7,13 +7,13 @@ import { ASK_MS, LOOK_TRIES, AGAIN_MS } from './adb-wireless.constants.mjs';
 /** @typedef {import('./wireless-announcements.mjs').Heard} Heard */
 /**
  * Listens for the Android phones on the Wi-Fi while `use` runs. Not through adb: a new one takes seconds to hear anything, and the one that holds the phones goes deaf when the network changes.
- * @template T @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @returns {Promise<T>}
+ * @template T @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @param {{ again?: boolean }} [how] @returns {Promise<T>}
  */
-export function listenWireless(use) {
+export function listenWireless(use, how) {
   /** Both services come in one answer: asking for them together asks the network once. @type {ReturnType<typeof phonesHeard> | undefined} */
   let asking;
   return use(async service => {
-    asking ??= phonesHeard().finally(() => { asking = undefined; });
+    asking ??= phonesHeard(how).finally(() => { asking = undefined; });
     return (await asking)[service];
   });
 }
@@ -33,10 +33,10 @@ export function wirelessStep(adb, deps) {
   return nearby.asking ? 'code' : nearby.refused ? 'allow' : nearby.blocked ? 'blocked' : 'none';
 }
 
-/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number, way?: typeof overWifi }} [deps] */
-export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = overWifi } = {}) {
+/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number, way?: typeof overWifi, again?: boolean }} [deps] `again`: a person asked, so it looks now */
+export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = overWifi, again = false } = {}) {
   if (looking) return looking;
-  if (now() - lookedAt < AGAIN_MS) return Promise.resolve();
+  if (!again && now() - lookedAt < AGAIN_MS) return Promise.resolve();
   looking = listen(async heard => {
     const asked = new Set();
     const seen = { asking: false, refused: false, blocked: false };
@@ -58,7 +58,7 @@ export function findWireless(adb, { exec = run, listen = listenWireless, wait = 
       }));
     }
     nearby = seen;
-  }).catch(() => {}).finally(() => { looking = undefined; lookedAt = now(); });
+  }, { again }).catch(() => {}).finally(() => { looking = undefined; lookedAt = now(); });
   return looking;
 }
 

@@ -17,8 +17,10 @@ export const devicesTools = [
     async run(args, call) {
       const action = args.action ?? 'list';
       if (action === 'list') {
-        const seen = await call('mirror.phones', {});
-        if (seen.phones?.some((/** @type {any} */ phone) => phone.platform === 'android')) return text(seen);
+        const hasAndroid = (/** @type {any} */ found) => found.phones?.some((/** @type {any} */ phone) => phone.platform === 'android');
+        let seen = await call('mirror.phones', {});
+        if (!hasAndroid(seen)) seen = await call('mirror.phones', { look: true });
+        if (hasAndroid(seen)) return text(seen);
         const { step } = await call('devices.nearby', {}).catch(() => ({ step: 'none' }));
         return text({ ...seen, androidMissing: ANDROID_MISSING[/** @type {keyof typeof ANDROID_MISSING} */ (step)] ?? ANDROID_MISSING.none });
       }

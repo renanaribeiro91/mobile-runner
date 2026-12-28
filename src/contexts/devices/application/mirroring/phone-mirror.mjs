@@ -22,8 +22,9 @@ export function createPhoneMirror({ askWindow, reach = async () => false, wait =
   return {
     /** What the agent asks for: `show`, `hide`, `capture`, `record_start` or `record_stop`. @param {{ action: string, device?: string }} request */
     control: request => mirrorRequest(mirror, askWindow, request),
-    async phones() {
-      const phones = await look(mirror);
+    /** @param {{ look?: boolean }} [how] `look`: a person asked to search again, so the answer waits for the search */
+    async phones(how) {
+      const phones = await look(mirror, how);
       // Whoever asks again was told a phone came or went: one that is waiting to come back looks now.
       followConnections(mirror);
       return { limit: MAX_MIRRORED, phones };

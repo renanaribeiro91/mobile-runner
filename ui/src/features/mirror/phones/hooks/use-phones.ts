@@ -9,9 +9,9 @@ import type { Found } from '../types/use-phones.types';
 export function usePhones(active: boolean, setNotice: (text: string) => void) {
   const [found, setFound] = useState<Found | null>(null);
   const [looking, setLooking] = useState(false);
-  const read = useCallback(async () => {
+  const read = useCallback(async (look = false) => {
     setLooking(true);
-    try { const next = await ask<Found>('mirror.phones'); setFound(next); setNotice(''); return next; }
+    try { const next = await ask<Found>('mirror.phones', look ? { look } : {}); setFound(next); setNotice(''); return next; }
     catch (error) { setNotice(explain(error)); return null; }
     finally { setLooking(false); }
   }, [setNotice]);

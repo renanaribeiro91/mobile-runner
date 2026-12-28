@@ -119,7 +119,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | --- | --- | --- |
 | "Reconectando ao celular…" não sai da tela | O cabo soltou ou o celular saiu da rede. | Religue o cabo ou volte à mesma rede; o Runner reconecta sozinho. |
 <!--mac-->
-| O Android está no Wi-Fi e não aparece, no Mac | O macOS bloqueou a rede local do Runner, às vezes logo depois de uma atualização, mesmo com a permissão ligada. | Em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**, deixe o Mobile Runner ligado. Se já estiver, feche e abra o Runner. |
+| O Android está no Wi-Fi e não aparece, no Mac | O macOS bloqueou a rede local do Runner. | Em **Ajustes do Sistema › Privacidade e Segurança › Rede Local**, deixe o Mobile Runner ligado e clique em **Procurar de novo**. |
 | "Este iPhone usa um iOS anterior ao 17…" | Sem cabo, só o iOS 17 ou mais novo entrega a tela ao Mac. | Conecte o cabo. |
 <!--/mac-->
 | "Já há dois celulares espelhados, o máximo por enquanto." | Os dois lugares estão ocupados. | Clique no **X** ao lado do nome de um deles. |
