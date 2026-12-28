@@ -58,6 +58,17 @@ test('remover o cadastro sem manifesto funciona e preserva os demais', async t =
   assert.deepEqual((await listRepositories(root, { withBroken: true })).map(item => item.id), [good.id]);
 });
 
+test('projeto com sessão que falhou sem conseguir parar os processos não é removido; com a que falhou e parou, é', async t => {
+  const root = await fixture(t);
+  const entry = await addRepository(await appCheckout(root, 'good'), root);
+  await mkdir(path.join(root, 'sessions', 's1'), { recursive: true });
+  const failed = reason => writeFile(path.join(root, 'sessions', 's1', 'state.json'), JSON.stringify({ state: 'FAILED', reason, repositoryId: entry.id }));
+  await failed('PROCESS_STOP_FAILED');
+  await assert.rejects(removeRepository(entry.id, root), { code: 'RUNNER_BUSY' });
+  await failed('BUILD_FAILED');
+  assert.equal((await removeRepository(entry.id, root)).removed, true);
+});
+
 test('cadastrar outro projeto continua funcionando com um cadastro sem manifesto presente', async t => {
   const root = await fixture(t);
   const first = await addRepository(await appCheckout(root, 'good'), root);
@@ -203,4 +214,16 @@ test('entrada do catálogo que esta versão não lê é deixada de fora e o rest
     { id: 'x', checkoutPath: 'relativo', defaultBranch: 'main', addedAt: 'agora' }, 'lixo', null,
     { id: 'y', checkoutPath: '/tmp/y', defaultBranch: 'main', addedAt: 'agora', campoDeOutraVersao: true }] }));
   assert.deepEqual(await listRepositories(root, { withBroken: true }).then(list => list.map(item => item.id)), ['y']);
+});
+
+test('projeto gravado por outra versão, que esta não entende, continua no arquivo depois de uma gravação', async t => {
+  const root = await fixture(t), file = path.join(root, 'catalog.json');
+  await addRepository(await appCheckout(root, 'one'), root);
+  const catalog = JSON.parse(await readFile(file, 'utf8')), newer = { id: 'local.newer-000000000000', place: { kind: 'remote' }, addedAt: '2026-12-28T00:00:00Z' };
+  catalog.repositories.push(newer);
+  await writeFile(file, JSON.stringify(catalog));
+  const second = await addRepository(await appCheckout(root, 'two'), root);
+  await removeRepository(second.id, root);
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).repositories.filter(item => item.id === newer.id), [newer]);
+  assert.equal((await listRepositories(root, { withBroken: true })).some(item => item.id === newer.id), false);
 });

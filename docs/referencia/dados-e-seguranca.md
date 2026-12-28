@@ -32,13 +32,13 @@ Onde mudar, em `src/contexts/observation/`:
 
 | Assunto | Arquivo |
 | --- | --- |
-| O que a página conta (toque, tela, evento da ponte) | `infrastructure/capture/page/page-steps.mjs` |
-| Juntar os passos, os logs e o conteúdo das requisições de uma gravação | `application/step-recorder.mjs` |
-| A que passo cada chamada pertence | `domain/report/step-by-step.mjs` |
-| Ler um evento de analytics; serviço ou campo novo entra nas constantes ao lado | `domain/report/analytics-events.mjs` |
-| A linha e o objeto de cada chamada ou evento | `domain/report/step-notes.mjs` |
-| O texto do arquivo | `domain/report/steps-document.mjs` |
-| O que é coberto; campo novo entra nas constantes ao lado | `domain/logs/private-text.mjs` |
+| O que a página conta (toque, tela, evento da ponte) | `infrastructure/capture/page/steps/page-steps.mjs` |
+| Juntar os passos, os logs e o conteúdo das requisições de uma gravação | `application/recording/step-recorder.mjs` |
+| A que passo cada chamada pertence | `domain/report/steps/step-by-step.mjs` |
+| Ler um evento de analytics; serviço ou campo novo entra nas constantes ao lado | `domain/report/analytics/analytics-events.mjs` |
+| A linha e o objeto de cada chamada ou evento | `domain/report/steps/step-notes.mjs` |
+| O texto do arquivo | `domain/report/steps/steps-document.mjs` |
+| O que é coberto; campo novo entra nas constantes ao lado | `domain/logs/privacy/private-text.mjs` |
 
 ## Atividade na tela
 

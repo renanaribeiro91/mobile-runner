@@ -2,6 +2,7 @@
 import { access, mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { RunnerError, requireCondition } from '../../../../shared/domain/errors/errors.mjs';
+import { holdsCleaning } from '../../../../shared/domain/sessions/states/session-states.mjs';
 import { ownedPath } from '../../../../shared/files/paths/owned-paths.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { removeTree, rename } from '../../../../shared/files/content/raw-fs.mjs';
@@ -79,8 +80,7 @@ export async function removeRepository(id, root = dataDir) {
         catch (error) { if (error.code !== 'ENOENT') throw error; }
       }
       if (!state) throw new RunnerError('RUNNER_BUSY');
-      const status = state.state ?? state.status;
-      if (!['STOPPED', 'FAILED', 'NOT_RUN'].includes(status) && (!state.repositoryId || state.repositoryId === id)) throw new RunnerError('RUNNER_BUSY');
+      if (holdsCleaning({ ...state, state: state.state ?? state.status }) && (!state.repositoryId || state.repositoryId === id)) throw new RunnerError('RUNNER_BUSY');
     }
     const [removed] = entries.splice(index, 1);
     if (removed.workingCopy) await removeTree(await ownedPath(root, `working-copies/${id}`));

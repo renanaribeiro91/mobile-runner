@@ -17,11 +17,10 @@ function helper() {
   return { child, frames, stream };
 }
 
-test('o cabo mostra, e sem ele as fotos do próprio iPhone; o automatizador só mostra a sessão em que já está aberto', () => {
+test('o cabo mostra, e sem ele as fotos do próprio iPhone', () => {
   assert.equal(iphoneView({ connection: 'usb' }), 'cable');
   assert.equal(iphoneView({ connection: 'wifi' }), 'wifi');
   assert.equal(iphoneView({}), 'wifi');
-  assert.equal(iphoneView({ connection: 'wifi', automator: true }), 'automator');
 });
 
 test('a tela do cabo diz o tamanho uma vez, e de novo quando o aparelho gira', async () => {
@@ -59,7 +58,7 @@ test('a tela da sessão segue o cabo: some, diz por quê e volta sozinha; no Wi-
   let phone = { name: 'iPhone', connection: 'usb' };
   const opened = [], frames = [];
   const open = kind => emit => { const item = { kind, emit, stopped: false, stop() { item.stopped = true; } }; opened.push(item); return item; };
-  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), wifi: open('fotos'), emit: frame => frames.push(frame), explain: reason => reason, wait: turn });
+  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), wifi: open('fotos'), emit: frame => frames.push(frame), wait: turn });
   await until(() => opened.length === 1);
   phone = undefined; opened[0].emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
   await until(() => frames.some(frame => frame.kind === 'lost'));
@@ -72,6 +71,18 @@ test('a tela da sessão segue o cabo: some, diz por quê e volta sozinha; no Wi-
   watch.stop();
   assert.equal(opened[2].stopped, true);
   assert.ok(!frames.some(frame => frame.kind === 'end'));
+});
+
+test('a imagem que cai na sessão volta em meio segundo sem alarme; a causa só aparece quando se repete', async () => {
+  const frames = [], waits = [];
+  let opened = 0;
+  const wifi = emit => { opened++; setImmediate(() => { if (opened === 1) emit({ kind: 'image' }); emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' }); }); return { stop() {} }; };
+  const watch = watchIphone({ look: async () => ({ name: 'iPhone', connection: 'wifi' }), cable: wifi, wifi, emit: frame => frames.push(frame), wait: ms => { if (ms !== 5000) waits.push(ms); return turn(); } });
+  await until(() => waits.length >= 4);
+  watch.stop();
+  const lost = frames.filter(frame => frame.kind === 'lost');
+  assert.deepEqual(lost.slice(0, 4).map(frame => Boolean(frame.text)), [false, false, false, true]);
+  assert.deepEqual(waits.slice(0, 4), [500, 1000, 2000, 4000]);
 });
 
 test('só o Android ligado por endereço é chamado de novo', async () => {

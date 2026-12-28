@@ -23,13 +23,14 @@ const validSourceGraph = graph => graph === undefined || (
           DIGEST.test(fact.sha256 ?? ''))))))
 );
 
-export async function readCatalog(root) {
+/** The projects this version understands, and the records it does not: those are kept as they are, never lost on the next write. */
+async function openCatalog(root) {
   let catalog;
   try { catalog = JSON.parse(await readFile(path.join(root, 'catalog.json'), 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return []; throw new RunnerError('MANIFEST_INVALID'); }
+  catch (error) { if (error.code === 'ENOENT') return { usable: [], unread: [] }; throw new RunnerError('MANIFEST_INVALID'); }
   requireCondition(catalog?.schemaVersion === 1 && Array.isArray(catalog.repositories), 'MANIFEST_INVALID');
   const KNOWN = ['id', 'checkoutPath', 'defaultBranch', 'addedAt', 'sourceGraph', 'workingCopy'];
-  const usable = [];
+  const usable = [], unread = [];
   // An entry this version cannot read is left out and unknown fields are ignored: the rest of the catalog still works.
   for (const entry of catalog.repositories) {
     const repository = entry && typeof entry === 'object' ? Object.fromEntries(Object.entries(entry).filter(([key]) => KNOWN.includes(key))) : null;
@@ -38,20 +39,23 @@ export async function readCatalog(root) {
       (repository.workingCopy === undefined || (typeof repository.workingCopy === 'string' && path.isAbsolute(repository.workingCopy))) &&
       typeof repository.defaultBranch === 'string' && typeof repository.addedAt === 'string';
     if (valid) usable.push(repository);
+    else if (!usable.some(item => item.id === repository?.id)) unread.push(entry);
   }
-  return usable;
+  return { usable, unread };
 }
+
+export const readCatalog = async root => (await openCatalog(root)).usable;
 
 export async function mutateCatalog(root, fn) {
   await mkdir(root, { recursive: true, mode: 0o700 });
   return withFileLock(await ownedPath(root, 'catalog.lock'), async () => {
     const file = await ownedPath(root, 'catalog.json');
-    const entries = await readCatalog(root);
+    const { usable: entries, unread } = await openCatalog(root);
     const result = await fn(entries);
     const temporary = await ownedPath(root, `catalog-${randomUUID()}.tmp`);
     try {
       const output = await open(temporary, 'wx', 0o600);
-      try { await output.writeFile(JSON.stringify({ schemaVersion: 1, repositories: entries })); await output.sync(); } finally { await output.close(); }
+      try { await output.writeFile(JSON.stringify({ schemaVersion: 1, repositories: [...entries, ...unread] })); await output.sync(); } finally { await output.close(); }
       await rename(temporary, file);
     } finally { await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; }); }
     return result;
