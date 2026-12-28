@@ -87,17 +87,20 @@ function pageWalker(request) {
 
   function observe(scope) {
     const dpr = window.devicePixelRatio || 1;
-    const width = window.innerWidth, height = window.innerHeight;
+    // A page shown larger or smaller than its layout (an iPhone zooms into a field with small letters, and shrinks a page made for a desktop): what is on the screen is the visual viewport.
+    const view = window.visualViewport, zoomed = view && Math.abs(view.scale - 1) > 0.01 ? view : null;
+    const zoom = zoomed ? zoomed.scale : 1, fromX = zoomed ? zoomed.offsetLeft : 0, fromY = zoomed ? zoomed.offsetTop : 0;
+    const width = zoomed ? zoomed.width : window.innerWidth, height = zoomed ? zoomed.height : window.innerHeight;
     const active = deepActive();
-    const px = (n) => Math.round(n * dpr);
+    const px = (n) => Math.round(n * dpr * zoom);
 
     function walk(parent, offset, inNamed, out) {
       let list = parent.tagName === 'SLOT' ? parent.assignedNodes({ flatten: true }) : childrenOf(parent);
       if (parent.tagName === 'SLOT' && !list.length) list = childrenOf(parent);
       for (let i = 0; i < list.length; i++) emit(list[i], offset, inNamed, out);
     }
-    const inside = (left, top, w, h) => left < width && top < height && left + w > 0 && top + h > 0;
-    const pixels = (left, top, box) => ({ x: px(left), y: px(top), w: px(box.width), h: px(box.height) });
+    const inside = (left, top, w, h) => left - fromX < width && top - fromY < height && left - fromX + w > 0 && top - fromY + h > 0;
+    const pixels = (left, top, box) => ({ x: px(left - fromX), y: px(top - fromY), w: px(box.width), h: px(box.height) });
 
     function emitText(node, offset, out) {
       const text = collapse(node.nodeValue || '');

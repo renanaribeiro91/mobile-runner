@@ -196,6 +196,23 @@ test('com scroll-behavior suave na página, o leitor devolve o retângulo final 
   } finally { await cdp.detach(); }
 });
 
+test('com a página ampliada, o lugar lido é o da tela: um toque nele e um toque pelo nome acertam o botão', async () => {
+  const { control, tab, context } = await open();
+  const cdp = await tab.context().newCDPSession(tab);
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setVisualZoomLevelLimits(1, 3));
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.5 });
+    await expect.poll(() => tab.evaluate(() => window.visualViewport.scale)).toBe(1.5);
+    const { rect } = find((await control.observe({ format: 'json' })).nodes, 'button', 'Entrar');
+    const dpr = await tab.evaluate(() => devicePixelRatio);
+    await app.evaluate(({ BrowserWindow }, at) => { for (const type of ['mouseDown', 'mouseUp']) BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type, ...at, button: 'left', clickCount: 1 }); },
+      { x: Math.round((rect.x + rect.w / 2) / dpr), y: Math.round((rect.y + rect.h / 2) / dpr) });
+    await expect.poll(() => tab.evaluate(() => window.events.map(event => event.id)), { timeout: 3000 }).toEqual(['entrar']);
+    await control.send('tap', { target: 'Entrar' });
+    expect(await tab.evaluate(() => window.events.map(event => event.id))).toEqual(['entrar', 'entrar']);
+  } finally { await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 }); await cdp.detach(); await context.close(); }
+});
+
 test('o campo em foco da página diz se aceita texto: campo e área de texto sim, botão, desativado e nada em foco não', async () => {
   const tab = await app.firstWindow();
   await tab.goto(outer);

@@ -208,6 +208,7 @@ test('rolar até o texto: acha, para no fim do conteúdo ou no limite', async ()
   };
   assert.deepEqual(await make(at => pages[at]).send('scroll', { direction: 'down', until: { text: 'fim' } }).then(({ motivo, rolagens }) => ({ motivo, rolagens })), { motivo: 'ACHADO', rolagens: 2 });
   assert.equal((await make(at => pages[at]).send('scroll', { direction: 'down', until: { text: 'inexistente' }, maxScrolls: 20 })).motivo, 'FIM_DO_CONTEUDO');
+  assert.equal((await make(at => ['Apagar conta', 'Ajuda', 'Pagar'][at]).send('scroll', { direction: 'down', until: { text: 'Pagar' } })).rolagens, 2);
   let n = 0;
   const endless = createDeviceControl({ web: fakeAdapter(() => [node('t', 'text', `linha ${n}`, rect(10, 400))], { scroll: async () => { n++; } }), sleep: noSleep });
   assert.equal((await endless.send('scroll', { direction: 'down', until: { text: 'x' }, maxScrolls: 3 })).motivo, 'LIMITE');
