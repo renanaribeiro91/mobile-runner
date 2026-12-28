@@ -7,13 +7,13 @@ import { ASK_MS, LOOK_TRIES, AGAIN_MS } from './adb-wireless.constants.mjs';
 /** @typedef {import('./wireless-announcements.mjs').Heard} Heard */
 /**
  * Listens for the Android phones on the Wi-Fi while `use` runs. Not through adb: a new one takes seconds to hear anything, and the one that holds the phones goes deaf when the network changes.
- * @template T @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @param {{ again?: boolean }} [how] @returns {Promise<T>}
+ * @template T @param {(heard: (service: 'pairing' | 'connect') => Promise<Heard[]>) => Promise<T>} use @returns {Promise<T>}
  */
-export function listenWireless(use, how) {
+export function listenWireless(use) {
   /** Both services come in one answer: asking for them together asks the network once. @type {ReturnType<typeof phonesHeard> | undefined} */
   let asking;
   return use(async service => {
-    asking ??= phonesHeard(how).finally(() => { asking = undefined; });
+    asking ??= phonesHeard().finally(() => { asking = undefined; });
     return (await asking)[service];
   });
 }
@@ -58,7 +58,7 @@ export function findWireless(adb, { exec = run, listen = listenWireless, wait = 
       }));
     }
     nearby = seen;
-  }, { again }).catch(() => {}).finally(() => { looking = undefined; lookedAt = now(); });
+  }).catch(() => {}).finally(() => { looking = undefined; lookedAt = now(); });
   return looking;
 }
 

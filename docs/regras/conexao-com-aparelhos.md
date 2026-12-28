@@ -18,6 +18,7 @@ Inviolável. Navegador, Android, iPhone, Simulador e Espelhamento funcionam com 
    - **A pessoa não cuida dele:** não há botão, chave, escolha nem aviso para abri-lo. Fechá-lo no iPhone não é erro: o Runner o reabre quando precisar.
    - **A chave Agente pode tocar e digitar** é a permissão do agente, igual em toda plataforma. Tela, clique, teclado, print e Espelhamento da pessoa nunca dependem dela.
 8. **Bloqueio vira aviso com saída.** O que a pessoa libera no celular na primeira vez tem um texto só, `ui/src/features/phone-setup/`, em toda tela que escolhe aparelho. Tela bloqueada, permissão pendente ou aparelho fora diz o que fazer e segue sozinho quando se resolve. Erro que encerra só quando não há mais o que tentar. A espera de aparelho bloqueado mora em `src/contexts/devices/infrastructure/connection/lock/device-lock.mjs`.
-9. **Prova com a VPN ligada** e com a rede local bloqueada, num aparelho de verdade. Sem VPN, o defeito não aparece.
+9. **No Mac, só o sistema abre o Runner.** Um Runner aberto por outro não ouve a rede local, mesmo com a permissão ligada e sem erro, e nunca acha o Android no Wi-Fi. Toda reabertura passa por `electron/app/reopen-app.mjs`, que também corrige sozinha uma abertura errada.
+10. **Prova com a VPN ligada** e com a rede local bloqueada, num aparelho de verdade. Sem VPN, o defeito não aparece. Procura na rede se prova no app empacotado e reaberto por ele mesmo, como depois de uma atualização: pelo terminal, ela sempre funciona.
 
 O que a pessoa precisa saber está no guia [Rede e VPN](../guias/rodar/rede-e-vpn.md).

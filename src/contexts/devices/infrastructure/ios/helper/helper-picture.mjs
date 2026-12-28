@@ -8,7 +8,7 @@ import { imageSize } from '../../screen/stream/still-screen.mjs';
 
 /**
  * The live screen of an iPhone read by a small program of this Mac, as the same frames every other screen uses: `meta` when its size is known or turns, `image`, and `end` with the cause.
- * The program writes JPEG images one after the other to stdout and, when it cannot go on, why on stderr. One that stays quiet (`firstMs`, then `silentMs`) is ended.
+ * The program writes JPEG images one after the other to stdout and, when it cannot go on, why on stderr; an empty line there says a slow picture is still arriving. One that stays quiet (`firstMs`, then `silentMs`) is ended.
  * @param {HelperPicture & { emit: (frame: any) => void, silentMs: number, firstMs: number, start?: typeof spawn }} options
  */
 export function startHelperScreen({ helper, args, causeOf, emit, silentMs, firstMs, start = spawn }) {
@@ -34,7 +34,7 @@ export function startHelperScreen({ helper, args, causeOf, emit, silentMs, first
     listen(firstMs);
     child = start(binary, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     child.stdout?.on('data', split);
-    child.stderr?.on('data', data => { said = `${said}${data}`.slice(-2000); });
+    child.stderr?.on('data', data => { said = `${said}${data}`.trimStart().slice(-2000); if (!stopped) listen(silentMs); });
     child.once('error', () => end('MIRRORING_HELPER_FAILED'));
     child.once('close', async () => end(await causeOf(said)));
   }).catch(error => end(error?.code ?? 'MIRRORING_HELPER_FAILED', error?.details?.reason));

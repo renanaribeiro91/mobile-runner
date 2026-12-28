@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { startHelperScreen } from '../../../../../../src/contexts/devices/infrastructure/ios/helper/helper-picture.mjs';
 import { ensureHelper } from '../../../../../../src/contexts/devices/infrastructure/ios/mirroring/mirroring-helper.mjs';
 import { WIFI_ARGS, WIFI_FILES, WIFI_SOURCE } from '../../../../../../src/contexts/devices/infrastructure/ios/wifi/wifi-helper.mjs';
 import { captureWifi } from '../../../../../../src/contexts/devices/infrastructure/ios/wifi/wifi-screen.mjs';
@@ -37,4 +40,14 @@ test('o programa das fotos compila de verdade com o Xcode deste Mac', { timeout:
   const root = await mkdtemp(path.join(tmpdir(), 'mr-wifi-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await access(await ensureHelper({ root, source: WIFI_SOURCE, files: WIFI_FILES, args: WIFI_ARGS }));
+});
+
+test('foto lenta que ainda chega não é derrubada; a que parou de chegar é', async () => {
+  const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), killed: false, kill() { child.killed = true; } });
+  const frames = [];
+  startHelperScreen({ helper: async () => '/auxiliar', args: [], causeOf: () => 'x', emit: frame => frames.push(frame), silentMs: 200, firstMs: 200, start: () => child });
+  for (let beat = 0; beat < 8; beat++) { await delay(50); child.stderr.emit('data', '\n'); }
+  assert.deepEqual([frames, child.killed], [[], false]);
+  await delay(400);
+  assert.deepEqual([frames, child.killed], [[{ kind: 'end', reason: 'DEVICE_UNREACHABLE' }], true]);
 });

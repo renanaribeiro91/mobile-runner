@@ -64,7 +64,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
   const dialog = { showErrorBox: (title, text) => boxes.push([title, text]) }; let running = 0;
   // The pieces are the real ones: only Electron, the disk and the network are stand-ins.
   const pieces = Object.assign({}, ...await Promise.all(['sharing/active-shares', 'core/core-calls', 'core/core-process', 'ipc/channels/ipc-error', 'windows/guard/page-guard', 'web-sessions/sessions/web-sessions', 'windows/calls/window-calls'].map(name => import(`../../../../../electron/${name}.mjs`))));
-  const ctx = { ...await import('../../../../../electron/app/main.constants.mjs'), PROBE_PARTITION: 'mr-app-probe', ...await import('../../../../../src/shared/domain/devices/android-terms.constants.mjs'), STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+  const ctx = { ...await import('../../../../../electron/app/main.constants.mjs'), PROBE_PARTITION: 'mr-app-probe', startedByRunner: () => false, ...await import('../../../../../src/shared/domain/devices/android-terms.constants.mjs'), STRAY_ERRORS_FILE: 'erros.log', createStrayErrorLog: () => error => recorded.push(error), onStrayError: handle => { stray = handle; }, app, BrowserWindow, desktopCapturer: {}, dialog, ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
     protocol: { registerSchemesAsPrivileged() {}, handle() {} }, safeStorage: {}, session,
     shell: { openExternal: url => { opened.push(url); }, showItemInFolder() {}, openPath: async () => '' }, utilityProcess,
     path: (await import('node:path')).default, prepareDataFolder: dir => ({ electronData: `${dir}/electron`, sessionData: `${dir}/electron/sessions` }), createAppReadyCheck: () => ({ note() {}, clear() {} }), fileURLToPath: (await import('node:url')).fileURLToPath,
@@ -188,6 +188,6 @@ test('update.apply answers at once and its outcome is an event: no deadline can 
   const [core, main] = await Promise.all(['../../../../../src/entrypoints/core/machine/runner-update.mjs', '../../../../../electron/app/main.mjs'].map(file => import('node:fs/promises').then(fs => fs.readFile(new URL(file, import.meta.url), 'utf8'))));
   assert.match(core.match(/async function apply\([\s\S]*?\n {2}\}/)[0], /void updates\.applyUpdate[\s\S]*step: 'applied'[\s\S]*step: 'failed'[\s\S]*status: 'started'/);
   assert.match(main, /event === 'update\.progress' && payload\?\.step === 'applied'\) setTimeout\(relaunch/);
-  assert.match(main, /const relaunch = \(\) => \{ quitConfirmed = true; app\.relaunch\(\); app\.quit\(\); \}/);
+  assert.match(main, /const relaunch = \(\) => \{ quitConfirmed = true; reopenApp\(app\); app\.quit\(\); \}/);
   assert.doesNotMatch(main, /channel === 'update\.apply'/);
 });

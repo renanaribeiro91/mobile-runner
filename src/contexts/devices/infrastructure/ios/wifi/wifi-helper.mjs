@@ -3,7 +3,7 @@ import { FRAMEWORKS } from './wifi-screen.constants.mjs';
 /**
  * The small macOS program that shows an iPhone on the same Wi-Fi. It asks the phone for its own pictures through the service Xcode uses to take a screenshot (Instruments), over the way
  * CoreDevice keeps to a paired phone: that way belongs to macOS, so the app's Local Network permission and a VPN do not stand between them, and nothing is opened on the phone.
- * `<CoreDevice id> live` writes JPEG images one after the other to stdout, and `<CoreDevice id> png` one PNG; stderr says why it could not.
+ * `<CoreDevice id> live` writes JPEG images one after the other to stdout, and `<CoreDevice id> png` one PNG; stderr says why it could not, and gets an empty line each second while a picture arrives.
  * CoreDevice comes with Xcode and has no public header: WIFI_FILES declares only what the program calls.
  */
 const TARGET = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`;
@@ -50,6 +50,7 @@ import Foundation
 func fail(_ reason: String) -> Never { FileHandle.standardError.write((reason + "\n").data(using: .utf8)!); exit(2) }
 signal(SIGPIPE, SIG_DFL)
 
+var beat = Date()
 struct Channel {
   let file: FileHandle
   func archive(_ value: Any) -> Data { try! NSKeyedArchiver.archivedData(withRootObject: value, requiringSecureCoding: false) }
@@ -70,6 +71,7 @@ struct Channel {
     while data.count < count {
       guard let more = try file.read(upToCount: min(1 << 18, count - data.count)), !more.isEmpty else { throw CocoaError(.fileReadUnknown) }
       data += more
+      if beat.timeIntervalSinceNow < -1 { beat = Date(); FileHandle.standardError.write("\n".data(using: .utf8)!) }
     }
     return data
   }

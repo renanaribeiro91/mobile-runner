@@ -20,8 +20,8 @@ let hear = hearPhones;
 /** In the core, macOS allows the local network only to the window's process: connections leave from there and phones are heard there. @param {{ connect: any, hear: typeof hearPhones }} bridge */
 export const leaveThrough = bridge => { connect = bridge.connect; hear = bridge.hear; };
 
-/** The Android phones with Wi-Fi debugging on around this computer; `again` when a person asked for it. */
-export const phonesHeard = (/** @type {{ again?: boolean }} */ { again } = {}) => hear({ again });
+/** The Android phones with Wi-Fi debugging on around this computer. */
+export const phonesHeard = () => hear();
 
 /** @param {string} address `ip:port` @param {typeof openNetworkPort} network */
 async function openBridge(address, network) {

@@ -26,6 +26,7 @@ import { APP_CSP } from '../protocol/local-app-protocol.constants.mjs';
 import { createPageGuard } from '../windows/guard/page-guard.mjs';
 import { createAppReadyCheck } from '../web-sessions/probe/app-ready.mjs';
 import { prepareDataFolder } from './data-folder.mjs';
+import { reopenApp, startedByRunner } from './reopen-app.mjs';
 import { runtimeOptions } from './runtime-options.mjs';
 import { openSessionBrowser } from '../web-sessions/browser/session-browser.mjs';
 import { createWakeLock } from '../power/wake-lock.mjs';
@@ -66,7 +67,7 @@ const runtime = runtimeOptions({ packaged: app.isPackaged, root });
 const appBase = runtime.devServerUrl ? `${new URL(runtime.devServerUrl).origin}/` : 'runner://app/';
 // The core keeps emitting while quitting (session shutdown); the window may already be destroyed by then.
 const emit = (/** @type {object} */ message) => { if (window && !window.isDestroyed()) window.webContents.send('runner:event', message); };
-const relaunch = () => { quitConfirmed = true; app.relaunch(); app.quit(); };
+const relaunch = () => { quitConfirmed = true; reopenApp(app); app.quit(); };
 
 const wakeLock = createWakeLock(powerSaveBlocker);
 // The display never sleeps in the middle of a presentation: it stays on while a phone is mirrored.
@@ -157,6 +158,7 @@ function confirmQuit() {
 app.on('web-contents-created', (_event, contents) => guard.watch(contents));
 // One Runner per data directory: a second launch brings the open window forward instead of failing with RUNNER_BUSY.
 if (!app.requestSingleInstanceLock()) app.exit(0);
+else if (startedByRunner(app)) { reopenApp(app); app.exit(0); }
 app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus(); });
 app.whenReady().then(async () => {
   const csp = runtime.devServerUrl ? DEV_CSP : APP_CSP;
