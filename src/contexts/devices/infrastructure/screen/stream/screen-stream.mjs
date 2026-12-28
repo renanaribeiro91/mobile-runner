@@ -16,6 +16,8 @@ export function parseWmSize(output) {
 
 /** @type {Map<string, number>} The step a phone accepted, so its next picture does not try the refused ones again. */
 const accepted = new Map();
+/** @type {Map<string, { width: number, height: number }>} The size each phone last had: its video is asked for at once, while the size is asked again. */
+const sizes = new Map();
 /** Encoders reject odd sizes; above 1080 px wide the stream costs more than the panel shows. */
 export function videoSize({ width, height }, longest = Infinity) {
   const scale = Math.min(1, 1080 / Math.min(width, height), longest / Math.max(width, height));
@@ -32,7 +34,9 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
   requireCondition(platform === 'android' && deviceId.test(device), 'SCREENSHOT_FAILED');
   let stopped = false; let child = null;
   const adb = await tool('adb');
-  const size = parseWmSize(await exec(adb, [...onDevice(device), 'shell', 'wm', 'size'], 5000));
+  const asked = exec(adb, [...onDevice(device), 'shell', 'wm', 'size'], 5000).then(output => { const now = parseWmSize(output); sizes.set(device, now); return now; });
+  const last = sizes.get(device);
+  let size = last ?? await asked;
   let step = accepted.get(device) ?? 0;
   let video;
   const announce = () => { video = videoSize(size, LONGEST[step]); emit({ kind: 'meta', width: size.width, height: size.height, video, codec: 'h264', interactive: true }); };
@@ -63,5 +67,12 @@ export async function startScreenStream(platform, device, emit, { exec = run, st
     });
   };
   spawnRecorder();
+  // Without an answer the recorder itself says whether the phone is there.
+  if (last) void asked.then(now => {
+    if (stopped || (now.width === last.width && now.height === last.height)) return;
+    size = now;
+    announce();
+    child?.kill();
+  }, () => {});
   return { stop() { stopped = true; child?.kill(); } };
 }

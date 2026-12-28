@@ -25,3 +25,25 @@ test('um celular que recusa o tamanho cheio da tela recebe o próximo, sem mostr
   await open();
   assert.deepEqual(asked.slice(2), ['864x1920']);
 });
+
+test('o celular já visto abre o vídeo sem esperar o tamanho da tela; se ele mudou, o vídeo recomeça no certo', async () => {
+  const asked = [], sizes = []; let answer = () => {}, now = '1080x2400';
+  const deps = { tool: async () => 'adb', exec: async (_adb, args) => args.includes('wm') ? (asked.length ? new Promise(resolve => { answer = () => resolve(`Physical size: ${now}`); }) : `Physical size: ${now}`) : 'List of devices attached\n', start: (_adb, args) => {
+    const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill() { setImmediate(() => child.emit('close')); } });
+    asked.push(args[args.indexOf('--size') + 1]);
+    return child;
+  } };
+  const open = () => startScreenStream('android', 'celular2', frame => { if (frame.kind === 'meta') sizes.push(frame.height); }, deps);
+  (await open()).stop();
+  const same = await open();
+  assert.deepEqual(asked, ['1080x2400', '1080x2400'], 'pediu o vídeo antes de saber o tamanho');
+  answer(); await new Promise(resolve => setTimeout(resolve, 20)); same.stop();
+  assert.equal(sizes.length, 2, 'o mesmo tamanho não recomeça nada');
+  now = '720x1600';
+  const changed = await open();
+  answer();
+  for (let left = 200; left && asked.length < 4; left--) await new Promise(resolve => setTimeout(resolve, 10));
+  changed.stop();
+  assert.equal(asked[3], '720x1600');
+  assert.equal(sizes.at(-1), 1600);
+});

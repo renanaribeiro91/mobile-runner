@@ -5,3 +5,4 @@ export const FIRST_MS = 20000;
 export const SILENT_MS = 15000;
 /** Before iOS 17 the phone gives its picture to this Mac only by the cable. */
 export const FIRST_IOS = 17;
+export const FRAMEWORKS = '/Library/Developer/PrivateFrameworks';

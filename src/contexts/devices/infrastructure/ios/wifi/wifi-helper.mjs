@@ -1,4 +1,5 @@
 // @ts-check
+import { FRAMEWORKS } from './wifi-screen.constants.mjs';
 /**
  * The small macOS program that shows an iPhone on the same Wi-Fi. It asks the phone for its own pictures through the service Xcode uses to take a screenshot (Instruments), over the way
  * CoreDevice keeps to a paired phone: that way belongs to macOS, so the app's Local Network permission and a VPN do not stand between them, and nothing is opened on the phone.
@@ -6,7 +7,6 @@
  * CoreDevice comes with Xcode and has no public header: WIFI_FILES declares only what the program calls.
  */
 const TARGET = `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`;
-const FRAMEWORKS = '/Library/Developer/PrivateFrameworks';
 
 /** What the compiler is told besides the source; `directory` is where the source and WIFI_FILES are. @param {string} directory */
 export const WIFI_ARGS = directory => ['-target', TARGET, '-I', directory, '-F', FRAMEWORKS, '-framework', 'CoreDevice', '-Xlinker', '-rpath', '-Xlinker', FRAMEWORKS];

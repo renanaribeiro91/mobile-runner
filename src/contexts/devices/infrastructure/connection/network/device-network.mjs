@@ -1,4 +1,5 @@
 // @ts-check
+import { createSocket } from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
 import { lookup } from 'node:dns/promises';
@@ -18,6 +19,17 @@ function sourceFor(address, lan, interfaces) {
   if (net.isIPv4(address)) return lan && sameNetwork(address, lan) ? lan.address : undefined;
   const prefix = /^(f[cd][0-9a-f:]*?)::/i.exec(address)?.[1];
   return prefix ? Object.values(interfaces).flat().find(item => item?.family === 'IPv6' && item.address.startsWith(`${prefix}::`))?.address : undefined;
+}
+
+/** Whether a VPN takes the connections to this address of the local network when they do not say where they leave from. The system answers from its routes: nothing is sent. @param {string} address @param {{ address: string, netmask: string } | null} [lan] @returns {Promise<boolean>} */
+export function takenByVpn(address, lan = lanInterface()) {
+  if (!net.isIPv4(address) || !lan || !sameNetwork(address, lan)) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const socket = createSocket('udp4');
+    const done = (/** @type {boolean} */ taken) => { try { socket.close(); } catch { /* it never opened */ } resolve(taken); };
+    socket.once('error', () => done(false));
+    socket.connect(9, address, () => done(socket.address().address !== lan.address));
+  });
 }
 
 /**

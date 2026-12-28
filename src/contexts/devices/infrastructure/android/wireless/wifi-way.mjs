@@ -1,6 +1,6 @@
 // @ts-check
 import { setTimeout as delay } from 'node:timers/promises';
-import { openNetworkPort } from '../../connection/network/device-network.mjs';
+import { openNetworkPort, takenByVpn } from '../../connection/network/device-network.mjs';
 import { createPortForward } from '../../connection/command/port-forward.mjs';
 import { DIRECT_MS } from './wifi-way.constants.mjs';
 import { hearPhones } from './wireless-announcements.mjs';
@@ -43,13 +43,21 @@ async function closeBridge(address) {
 
 /**
  * Does something with the phone at this address by the way that reaches it now, and says which one did it (`at`). A phone that answered no is not asked again by the other way.
- * @param {string} address `ip:port` @param {(address: string) => Promise<Answer>} attempt @param {{ network?: typeof openNetworkPort }} [deps] @returns {Promise<{ result: Answer, at?: string }>}
+ * @param {string} address `ip:port` @param {(address: string) => Promise<Answer>} attempt @param {{ network?: typeof openNetworkPort, taken?: (host: string) => Promise<boolean> }} [deps] @returns {Promise<{ result: Answer, at?: string }>}
  */
-export async function overWifi(address, attempt, { network = openNetworkPort } = {}) {
+export async function overWifi(address, attempt, { network = openNetworkPort, taken = takenByVpn } = {}) {
   const open = bridges.get(address);
   if (open) {
     if (await attempt(open.at) === 'done') return { result: 'done', at: open.at };
     await closeBridge(address);
+  }
+  // Under a VPN the direct way never answers: the bridge goes first.
+  const bridged = await taken(address.slice(0, address.lastIndexOf(':'))) ? await openBridge(address, network).catch(() => undefined) : undefined;
+  if (bridged) {
+    const result = await attempt(bridged.at);
+    if (result === 'done') return { result, at: bridged.at };
+    await closeBridge(address);
+    return { result };
   }
   const direct = attempt(address);
   const early = await Promise.race([direct, delay(DIRECT_MS, undefined, { ref: false })]);
