@@ -93,7 +93,6 @@
   "session.share",
   "session.start",
   "session.stop",
-  "session.usage",
   "session.verify",
   "settings.get",
   "settings.set",
@@ -3679,19 +3678,6 @@
    },
    "additionalProperties": false
   },
-  "session.usage": {
-   "type": "object",
-   "required": [
-    "sessionId"
-   ],
-   "properties": {
-    "sessionId": {
-     "type": "string",
-     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-    }
-   },
-   "additionalProperties": false
-  },
   "session.verify": {
    "type": "object",
    "required": [
@@ -3773,37 +3759,6 @@
   }
  },
  "agentSchemas": {
-  "agents.call": {
-   "type": "object",
-   "required": [
-    "sessionId",
-    "action"
-   ],
-   "additionalProperties": false,
-   "properties": {
-    "sessionId": {
-     "type": "string",
-     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-    },
-    "action": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 80
-    },
-    "call": {
-     "type": "string",
-     "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
-    },
-    "conversation": {
-     "type": "string",
-     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-    },
-    "configDir": {
-     "type": "string",
-     "maxLength": 4096
-    }
-   }
-  },
   "agents.profile": {
    "type": "object",
    "required": [
@@ -5474,7 +5429,6 @@
   "session.share": 300000,
   "session.start": 300000,
   "session.stop": 300000,
-  "session.usage": 300000,
   "session.verify": 300000,
   "settings.get": 300000,
   "settings.set": 300000,

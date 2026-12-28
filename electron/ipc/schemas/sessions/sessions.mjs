@@ -4,7 +4,6 @@ import { sessionId, operationId, sessionIntent, installPath } from '../shapes/sh
 import { devicePattern } from '../../validation/ipc-schemas.constants.mjs';
 
 export const validators = {};
-validators['session.usage'] = compile({ type: 'object', required: ['sessionId'], properties: { sessionId }, additionalProperties: false });
 validators['session.plan'] = compile(sessionIntent);
 validators['session.start'] = compile({ type: 'object', required: ['intent', 'planDigest'],
   properties: { intent: sessionIntent, planDigest: { type: 'string', pattern: '^[a-f0-9]{64}$' } },

@@ -5,7 +5,7 @@ import { timeouts } from '../../../shared/domain/timing/ipc-timeouts.mjs';
 import { dataDir } from '../../../shared/files/paths/paths.mjs';
 import { openApp, waitForRunner } from './open-runner.mjs';
 import { ToolError } from '../server/calls/tool-error.mjs';
-import { CALL_TIMEOUT_MS, QUIET } from './runner-caller.constants.mjs';
+import { CALL_TIMEOUT_MS } from './runner-caller.constants.mjs';
 
 /** A call waits at least 5 min and as long as the window waits for the same channel. */
 export const callTimeout = channel => Math.max(CALL_TIMEOUT_MS, timeouts[channel] ?? 0);
@@ -22,7 +22,7 @@ export function connectOnce(channel, payload, root, deadlineMs = callTimeout(cha
     // A slow answer from an open Runner is not a closed one: the action may still finish, and repeating it blindly would do it twice.
     const timer = setTimeout(() => finish(reject, new ToolError(connected ? 'CORE_TIMEOUT' : 'RUNNER_NOT_OPEN')), deadlineMs);
     connection.setEncoding('utf8');
-    connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload, ...(QUIET.has(channel) ? { quiet: true } : {}) }) + '\n'); });
+    connection.once('connect', () => { connected = true; connection.write(JSON.stringify({ id: 1, channel, payload, ...(channel === 'agents.profile' ? { quiet: true } : {}) }) + '\n'); });
     connection.on('error', (/** @type {any} */ error) => finish(reject, Object.assign(new ToolError('RUNNER_NOT_OPEN'), { unreachable: !connected && (error.code === 'ENOENT' || error.code === 'ECONNREFUSED') })));
     connection.on('close', () => finish(reject, new ToolError('RUNNER_NOT_OPEN')));
     connection.on('data', chunk => {
