@@ -17,6 +17,7 @@ import { createRunnerUpdate } from '../machine/runner-update.mjs';
 import { createSessionControl } from '../sessions/control/channel/session-control.mjs';
 import { createSessionLogs } from '../sessions/logs/session-logs.mjs';
 import { createSessionNotes } from '../sessions/announcements/session-notes.mjs';
+import { createUsage } from '../sessions/logs/agent-usage.mjs';
 import { createSessionServices } from '../sessions/services/session-services.mjs';
 import { createToolInstalls } from '../machine/tool-installs.mjs';
 import { createWindowBridges } from './window-bridges.mjs';
@@ -41,6 +42,7 @@ export function createCore() {
   core.recordings = createRecordings(core);
   core.checks = createSessionChecks(core);
   core.logs = createSessionLogs(core);
+  core.usage = createUsage(core);
   core.disk = createDiskUpkeep(core);
   core.sessions = createSessionServices(core);
   core.updates = createRunnerUpdate(core);

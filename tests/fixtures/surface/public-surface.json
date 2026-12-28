@@ -93,6 +93,7 @@
   "session.share",
   "session.start",
   "session.stop",
+  "session.usage",
   "session.verify",
   "settings.get",
   "settings.set",
@@ -3678,6 +3679,19 @@
    },
    "additionalProperties": false
   },
+  "session.usage": {
+   "type": "object",
+   "required": [
+    "sessionId"
+   ],
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    }
+   },
+   "additionalProperties": false
+  },
   "session.verify": {
    "type": "object",
    "required": [
@@ -3759,6 +3773,37 @@
   }
  },
  "agentSchemas": {
+  "agents.call": {
+   "type": "object",
+   "required": [
+    "sessionId",
+    "action"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "sessionId": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "action": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "call": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+    },
+    "conversation": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+    },
+    "configDir": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
   "agents.profile": {
    "type": "object",
    "required": [
@@ -5429,6 +5474,7 @@
   "session.share": 300000,
   "session.start": 300000,
   "session.stop": 300000,
+  "session.usage": 300000,
   "session.verify": 300000,
   "settings.get": 300000,
   "settings.set": 300000,
@@ -6187,7 +6233,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "Muda o estado do aparelho ou do navegador. Em palavras da pessoa, use say (\"deixa sem internet\", \"fonte grande\", \"abre o link https://…\", \"limpa os dados do app\"): se o pedido for ambíguo, a resposta lista o que dá para pedir. Ou, com precisão, kind e op: location (set, clear), permissions (grant, revoke, reset), network (offline, wifi, data, throttle, reset), environment (font_scale, display, display_reset, viewport, viewport_reset: só na web; viewport troca o tamanho, a densidade, o toque e o user agent da página por um aparelho do catálogo, ex.: preset iphone-17, sem recarregar), system (notification, biometric). Cada kind+op tem os próprios params. Nem tudo existe em todo aparelho (emulador, aparelho real, web): device_capabilities lista o que vale e o motivo do que não. permissions.reset apaga permissões e pede confirm.",
+   "description": "Muda o estado do aparelho ou do navegador. Em palavras da pessoa, use say (\"deixa sem internet\", \"fonte grande\", \"abre o link https://…\", \"limpa os dados do app\"): se o pedido for ambíguo, a resposta lista o que dá para pedir. Ou, com precisão, kind e op: location (set, clear), permissions (grant, revoke, reset), network (offline, wifi, data, throttle, reset), environment (font_scale, display, display_reset, viewport, viewport_reset: só na web; viewport troca o tamanho, a densidade, o toque e o user agent da página por um aparelho do catálogo, ex.: preset iphone-17, sem recarregar), system (notification, biometric, add_file, remove_files). add_file entrega um arquivo deste computador (path) ao fluxo que pede anexo: chame na tela que o pede, sem tocar no botão de anexar; o arquivo entra direto no campo. Sem campo na tela, no emulador, no celular Android e no Simulador ele vai para a galeria ou para os arquivos, e aí você toca no botão e o escolhe pelo nome da resposta. remove_files tira essas cópias no fim. Cada kind+op tem os próprios params. Nem tudo existe em todo aparelho (emulador, aparelho real, web): device_capabilities lista o que vale e o motivo do que não. permissions.reset apaga permissões e pede confirm.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -6882,6 +6928,60 @@
         "additionalProperties": false
        }
       }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "add_file"
+       },
+       "params": {
+        "type": "object",
+        "properties": {
+         "path": {
+          "type": "string",
+          "pattern": "^(/|[A-Za-z]:[\\\\/]).+$",
+          "maxLength": 1024,
+          "description": "Caminho absoluto, neste computador, da foto, do vídeo ou do documento que o fluxo vai anexar."
+         },
+         "field": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Qual campo de anexo, quando a tela tem mais de um."
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     {
+      "required": [
+       "kind",
+       "op"
+      ],
+      "properties": {
+       "kind": {
+        "const": "system"
+       },
+       "op": {
+        "const": "remove_files"
+       },
+       "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+       }
+      }
      }
     ]
    }
@@ -7454,7 +7554,7 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 60000,
-      "description": "Padrão 10000."
+      "description": "Padrão 10000; enquanto o app mostra que está processando, até 60000."
      },
      "intervalMs": {
       "type": "integer",

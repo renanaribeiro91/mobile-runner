@@ -1,12 +1,14 @@
 // @ts-check
-import { cp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { dataDir } from '../../../../../../shared/files/paths/paths.mjs';
 import { scratchDirectory } from '../../../../../../shared/files/paths/owned-paths.mjs';
-import { BIOMETRIC_ENROLLED, BIOMETRIC_SENSORS, SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS, TEXT_SCALES } from './ops-simctl.constants.mjs';
+import { BIOMETRIC_ENROLLED, BIOMETRIC_SENSORS, FILES_APP, LOCAL_STORAGE, SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS, TEXT_SCALES } from './ops-simctl.constants.mjs';
+import { deviceFile } from '../../../files/device-file.mjs';
+import { COPY_PREFIX } from '../../../files/device-file.constants.mjs';
 import { RUNNER_BUNDLE_ID } from '../../agent/lifecycle/wda-manager.constants.mjs';
 import { simulatorAppRunning } from '../window/simulator.mjs';
 import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
@@ -34,9 +36,9 @@ export function userApps(listing) {
  * What changes an iOS Simulator's own state, over `xcrun simctl` (nothing is installed on it). Every subcommand was read from `xcrun simctl help <subcommand>`
  * on this Mac; what simctl has no command for says why instead of guessing.
  * `simctl(verb, args, timeoutMs)` runs `xcrun simctl <verb> <this Simulator> ...args` and returns its output.
- * @param {{ simctl: (verb: string, args: string[], timeoutMs?: number) => Promise<string>, appId?: string, root?: string }} deps
+ * @param {{ simctl: (verb: string, args: string[], timeoutMs?: number) => Promise<string>, appId?: string, root?: string, attach?: (file: any, field?: number) => Promise<any> }} deps
  */
-export function createSimctlOps({ simctl, appId, root = dataDir }) {
+export function createSimctlOps({ simctl, appId, root = dataDir, attach = async () => undefined }) {
   async function call(/** @type {string} */ verb, /** @type {string[]} */ args, timeoutMs = 30000) {
     try { return String(await simctl(verb, args, timeoutMs) ?? ''); } catch (error) { throw simctlFailure(error); }
   }
@@ -60,6 +62,11 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
       await call('uninstall', [app]);
       await call('install', [copy], 300000);
     } finally { await rm(directory, { recursive: true, force: true }); }
+  }
+  async function onMyPhone() {
+    const group = LOCAL_STORAGE.exec(await call('get_app_container', [FILES_APP, 'groups']))?.[1];
+    if (!group) throw new RunnerError('DEVICE_OPERATION_FAILED', { reason: 'este Simulador não tem o app Arquivos' });
+    return path.join(group.trim(), 'File Provider Storage');
   }
   const service = (/** @type {string} */ name) => {
     if (!SERVICES.includes(name)) throw new RunnerError('ARGUMENT_INVALID', { reason: `Serviço desconhecido no iOS. Use ${SERVICES.join(', ')}.` });
@@ -123,6 +130,19 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
     'system.biometric': { run: async (/** @type {any} */ { action }) => {
       await notify(['-s', BIOMETRIC_ENROLLED, '1', '-p', BIOMETRIC_ENROLLED]);
       await notify(BIOMETRIC_SENSORS.flatMap(sensor => ['-p', `${sensor}.${action === 'touch' ? 'match' : 'nomatch'}`]));
+    } },
+    'system.add_file': { run: async (/** @type {any} */ { path: given, field }) => {
+      const file = await deviceFile(given), attached = await attach(file, field);
+      if (attached) return attached;
+      if (file.media) { await call('addmedia', [file.path], 60000); return { place: 'Fotos, a mais recente' }; }
+      const folder = await onMyPhone();
+      await mkdir(folder, { recursive: true });
+      await copyFile(file.path, path.join(folder, file.copy));
+      return { name: file.copy, place: 'Arquivos, No Meu iPhone' };
+    } },
+    'system.remove_files': { degraded: 'As fotos entregues continuam na galeria do Simulador: ele não tem comando que as apague.', run: async () => {
+      const folder = await onMyPhone(), names = await readdir(folder).catch(() => []);
+      for (const name of names) if (name.startsWith(COPY_PREFIX)) await rm(path.join(folder, name), { force: true });
     } },
   };
 

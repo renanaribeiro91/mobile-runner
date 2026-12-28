@@ -16,6 +16,7 @@ import { createDevicectlOps } from '../../../../contexts/devices/infrastructure/
 import { createSimctlOps } from '../../../../contexts/devices/infrastructure/ios/simulator/operations/ops-simctl.mjs';
 import { simctlRunner } from '../../../../contexts/devices/infrastructure/ios/simulator/window/simulator.mjs';
 import { captureRenderedScreen } from '../../../../contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
+import { createPageAttachment } from '../../../../contexts/devices/infrastructure/files/page-attachment.mjs';
 import { createCdpPage } from '../../../../contexts/devices/infrastructure/web/page/cdp-page.mjs';
 import { createWebOps } from '../../../../contexts/devices/infrastructure/web/operations/ops-web.mjs';
 import { RunnerError } from '../../../../shared/domain/errors/errors.mjs';
@@ -30,10 +31,12 @@ export function createControlAdapters(core) {
     return { web: createCdpPage({ command, live: true }), operations: createWebOps({ command }) };
   }
   /** The page of a native app's WebView, over the connection the session holds now. */
-  const appPage = sessionId => createCdpPage({ command: (method, params) => {
+  const pageCommand = sessionId => (method, params) => {
     const page = core.sessions.coordinator.pageOf(sessionId);
     return page ? page.command(method, params) : Promise.reject(new RunnerError('WEBVIEW_NOT_DEBUGGABLE'));
-  } });
+  };
+  const appPage = sessionId => createCdpPage({ command: pageCommand(sessionId) });
+  const attachTo = sessionId => createPageAttachment({ command: pageCommand(sessionId) });
   function androidAdapters(sessionId, device, appId) {
     const web = appPage(sessionId);
     const adb = adbRunner(device);
@@ -43,7 +46,7 @@ export function createControlAdapters(core) {
       report: reason => void core.notes.noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `Os toques seguem funcionando neste aparelho, só um pouco mais devagar, porque o toque rápido não ficou pronto. Motivo: ${reason}.`) });
     if (core.control.androidWantsTouch(sessionId)) void injector.warm();
     return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web, note: core.notes.unlockNote(sessionId),
-      capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId }), close: () => injector.stop(), warm: () => void injector.warm() };
+      capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId, attach: attachTo(sessionId) }), close: () => injector.stop(), warm: () => void injector.warm() };
   }
   // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
   function iosSimulatorAdapters(sessionId, device, appId) {
@@ -51,7 +54,7 @@ export function createControlAdapters(core) {
     if (core.control.engaged.has(sessionId)) wda.warm();
     const reader = appPage(sessionId);
     const native = createIosNative({ wda, web: reader, appId, hand: { touch: (...finger) => core.simulators.touch(device, ...finger), live: () => core.simulators.canTouch(device) }, note: core.notes.unlockNote(sessionId), capture: async () => (await captureRenderedScreen('ios', device)).toString('base64') });
-    return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
+    return { native, web: withNativeGestures(reader, native), operations: createSimctlOps({ simctl: simctlRunner(device), appId, attach: attachTo(sessionId) }), close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm() };
   }
   function physicalIosAdapters(sessionId, device, appId) {
     const wda = core.control.wdaOf(sessionId, () => core.iphoneAgent.physicalWda(sessionId, device));
@@ -60,7 +63,7 @@ export function createControlAdapters(core) {
     const native = createIosNative({ wda, web: reader, appId, physical: true, note: core.notes.unlockNote(sessionId), capture: async () => (await (await wda.ready()).screenshot()) });
     const pair = createIosDevice({ wda, native, web: withNativeGestures(reader, native), mirroring: mirrorOf(sessionId), ops: OPS });
     return { ...pair, close: () => wda.stop(), screen: () => wda.screen(), warm: () => wda.warm(),
-      operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };
+      operations: createDevicectlOps({ devicectl, deviceId: coreDeviceId(device), appId, attach: attachTo(sessionId), terminate: app => terminateApp('ios', device, app), running: app => stillRunning('ios', device, app) }) };
   }
 
   return { webAdapters, androidAdapters, physicalIosAdapters, iosSimulatorAdapters, mirrors };

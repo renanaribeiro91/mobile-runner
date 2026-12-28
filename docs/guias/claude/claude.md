@@ -114,7 +114,7 @@ No Mac, o agente controla também o Simulator do iPhone e o iPhone de verdade.
 - A árvore nativa vem do WebDriverAgent, e a página da WebView entra dentro do elemento `webview`, como no Android.
 - Texto com acento, ideograma e emoji entram inteiros pelo teclado. Um gesto num elemento da página é o toque nativo no lugar dele.
 - Em paisagem, as posições seguem a tela girada, não a captura do Simulador, que vem sem girar.
-- `device_app` instala um `.app` e não limpa dados (o Simulador não tem comando para isso). `device_environment` também muda o tamanho do texto e a barra de status.
+- `device_app` instala um `.app` e limpa os dados instalando o app de novo. `device_environment` também muda o tamanho do texto e a barra de status.
 - Localização, permissões, tamanho do texto, barra de status, notificação, biometria, endereço e ciclo do app usam o `simctl`; limpar dados instala o app de novo. Rede e tamanho da tela dizem que o Simulador não tem comando para isso.
 - Botão voltar, apps recentes e volume não existem no Simulador (o agente só aperta início).
 - O Runner compila uma vez, sem assinatura, o agente WebDriverAgent (fixado em um pacote npm conferido por SHA-512), guarda-o na pasta de dados do Runner, nunca no checkout do app, abre-o só em loopback com a sessão e o fecha cerca de 20 segundos depois que a última sessão naquele aparelho termina.

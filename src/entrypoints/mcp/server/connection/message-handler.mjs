@@ -1,5 +1,6 @@
 // @ts-check
 import { callTool, toolFailure } from '../calls/call-tool.mjs';
+import { traceCall } from '../calls/call-trace.mjs';
 import { formQuestion } from '../../request/question/form-question.mjs';
 import { FORM_CODES } from '../../request/question/form-question.constants.mjs';
 import { text } from '../kit/tool-kit.mjs';
@@ -15,6 +16,7 @@ export async function handleMessage(message, call, version, connection = {}) {
   const reply = (/** @type {object} */ body) => ({ jsonrpc: '2.0', id, ...body });
   if (id === undefined || id === null) return null;
   if (message.method === 'initialize') {
+    connection.client = message.params?.clientInfo?.name;
     // The Claude profile this connection runs in, so the Runner keeps its Copiloto and its MCP link current there too; the Runner may be closed, which is fine.
     void call('agents.profile', { configDir: process.env.CLAUDE_CONFIG_DIR ?? '' }).catch(() => {});
     return reply({ result: { protocolVersion: PROTOCOL_VERSION, capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'mobile-runner', version }, instructions: INSTRUCTIONS } });
@@ -24,8 +26,10 @@ export async function handleMessage(message, call, version, connection = {}) {
   if (message.method === 'tools/call') {
     const tool = findTool(message.params?.name);
     if (!tool) return reply({ error: { code: -32602, message: 'Ferramenta desconhecida.' } });
-    try { return reply({ result: (await callTool(tool, message.params.arguments ?? {}, call, version, connection)).result }); }
+    const trace = traceCall(message.params, tool, call, connection.client);
+    try { return reply({ result: (await callTool(tool, message.params.arguments ?? {}, trace.call, version, connection)).result }); }
     catch (error) { return reply({ result: FORM_CODES.has(/** @type {any} */ (error)?.code) ? text(await formQuestion(tool, error, call, message.params.arguments)) : toolFailure(error) }); }
+    finally { trace.tell(); }
   }
   return reply({ error: { code: -32601, message: 'Método não suportado.' } });
 }

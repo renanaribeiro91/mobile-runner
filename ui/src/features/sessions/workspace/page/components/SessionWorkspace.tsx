@@ -20,6 +20,8 @@ import { ShareDetails } from '../../../links/share/components/ShareDetails';
 import { SpaceBar } from '../../../list/space/components/SpaceBar';
 import { TicketNotice } from '../../ticket/components/TicketNotice';
 import { useTicket } from '../../ticket/hooks/use-ticket';
+import { useUsage } from '../../../usage/hooks/use-usage';
+import { wasUsed } from '../../../usage/model/usage-text';
 import { terminalStates } from '../../../shared/state/model/status';
 import { isRunning } from '../../../../../../../src/shared/domain/sessions/states/session-states.mjs';
 import type { WorkspaceProps } from '../types/session-workspace.types';
@@ -31,7 +33,9 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
   const ticket = useTicket(session.id);
   const [screenLive, setScreenLive] = useState(false);
   const running = isRunning(session);
-  const { observe, choose, picking, endPick } = useObserveTab(session.id, running);
+  const { observe: chosen, choose, picking, endPick } = useObserveTab(session.id, running);
+  const usage = useUsage(session.id, active && chosen === 'usage');
+  const observe = chosen === 'usage' && !wasUsed(usage) ? 'logs' : chosen;
   const [copied, setCopied] = useBrief<'idle' | 'ok' | 'failed'>('idle', 2500);
   const copy = (address: string) => { navigator.clipboard.writeText(address).then(() => setCopied('ok'), () => setCopied('failed')); };
   const identity = [spoken(row), when(row.createdAt) && `iniciada ${when(row.createdAt)}`].filter(Boolean).join(', ');
@@ -65,8 +69,8 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
           badge={false} picking={picking} onPickEnd={endPick}
           note={physicalIphone && liveState === 'ACTIVE' && !session.deviceRequests && <SessionNotice tone="info">Se o iPhone pedir “Permitir encontrar dispositivos na rede local”, toque em <strong>Permitir</strong>. Use o mesmo Wi-Fi do Mac.</SessionNotice>} />
       </div>}
-      <ObserveTabs session={session} running={running} active={active} observe={observe} onObserve={choose}>
-        <SessionLogs sessionId={session.id} fileName={`${fileBase}-logs`} visible={!running || observe === 'logs'} state={session.state} label={[label, stage].filter(Boolean).join(' · ')} active={active} errorsRequest={errorsRequest} onErrorsShown={onErrorsShown} about={sessionDetails(session, label, stage)} />
+      <ObserveTabs session={session} running={running} active={active} observe={observe} onObserve={choose} usage={wasUsed(usage) ? usage : null}>
+        <SessionLogs sessionId={session.id} fileName={`${fileBase}-logs`} visible={observe === 'logs'} state={session.state} label={[label, stage].filter(Boolean).join(' · ')} active={active} errorsRequest={errorsRequest} onErrorsShown={onErrorsShown} about={sessionDetails(session, label, stage)} />
       </ObserveTabs>
     </div>
   </div>;

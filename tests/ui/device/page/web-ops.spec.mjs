@@ -1,5 +1,6 @@
 import { test, expect, _electron as electron } from '@playwright/test';
 import http from 'node:http';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { granted } from '../../../support/core/approval.mjs';
 import { createDeviceControl } from '../../../../src/contexts/devices/application/session/control/device-control.mjs';
@@ -35,6 +36,30 @@ async function open() {
   return { tab, control, close };
 }
 const change = (control, kind, op, params) => control.operate(kind, op, { params });
+
+test('o arquivo entra no campo de anexo da tela, também dentro de um componente; com dois campos pergunta qual, e nunca usa o da página escondida', async () => {
+  const { tab, control, close } = await open();
+  const file = path.join(test.info().outputDir, 'Recibo é.pdf');
+  const bytes = Buffer.alloc(1_500_000, 'recibo ');
+  await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, bytes);
+  try {
+    await expect(change(control, 'system', 'add_file', { path: file })).rejects.toMatchObject({ code: 'DEVICE_OPERATION_FAILED' });
+    await tab.evaluate(() => {
+      document.body.innerHTML = '<div class="ion-page-hidden"><input type="file"></div><input type="file" accept="image/*" aria-label="Foto"><x-anexo></x-anexo>';
+      const root = document.querySelector('x-anexo').attachShadow({ mode: 'open' });
+      root.innerHTML = '<input type="file" accept=".pdf" aria-label="Recibo" style="display:none">';
+      root.querySelector('input').addEventListener('change', async event => { const [given] = event.target.files; globalThis.got = [given.name, given.type, given.size, (await given.text()).slice(0, 7)]; });
+    });
+    await change(control, 'system', 'add_file', { path: file });
+    await expect.poll(() => tab.evaluate(() => globalThis.got)).toEqual(['Recibo é.pdf', 'application/pdf', bytes.length, 'recibo ']);
+    expect(await tab.evaluate(() => [...document.querySelectorAll('input')].map(el => el.files.length))).toEqual([0, 0]);
+    await tab.evaluate(() => { document.body.innerHTML = '<label>Nota<input type="file"></label><label>Recibo<input type="file"></label>'; });
+    const asked = await change(control, 'system', 'add_file', { path: file }).catch(error => error);
+    expect(asked.details.reason).toContain('1 "Nota", 2 "Recibo"');
+    await change(control, 'system', 'add_file', { path: file, field: 2 });
+    expect(await tab.evaluate(() => [...document.querySelectorAll('input')].map(el => el.files.length))).toEqual([0, 1]);
+  } finally { await close(); }
+});
 
 test('o tamanho da tela muda o que a página enxerga, e volta', async () => {
   const { tab, control, close } = await open();

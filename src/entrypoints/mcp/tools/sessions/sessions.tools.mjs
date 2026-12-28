@@ -7,6 +7,7 @@ import { linkSource } from '../../run/choices/link-source.mjs';
 import { runSession } from '../../run/start/run-session.mjs';
 import { codeLines, sessionView, summaryText } from '../../presentation/session-view.mjs';
 import { LIVE_THEN_ENDED } from '../../presentation/session-view.constants.mjs';
+import { usageText } from '../../presentation/usage-text.mjs';
 import { isEnded, isLive } from '../../request/run/sessions.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, string, text } from '../../server/kit/tool-kit.mjs';
@@ -87,10 +88,10 @@ export const sessionsTools = [
   { name: 'session_summary', sessionPools: LIVE_THEN_ENDED, annotations: hints('Resumo da sessão', true), description: 'Resumo para decidir o próximo passo: estado e etapa da sessão, se o app está pronto (endereço), contagem de eventos por origem e nível, quantas vezes o app carregou uma página (recarga incluída) e a última, últimos erros do console e requisições com erro (com id para session_request). Aceita os mesmos filtros de session_logs; com since e until, compara dois momentos (resumo antes e depois de uma mudança). Termina com o último id, a marca para since.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), ...logFilters }, required: ['session'], additionalProperties: false },
     async run(args, call) {
-      const [sessions, summary] = await Promise.all([call('session.list', {}), call('logs.summary', { sessionId: args.session, ...filterPayload(args) })]);
+      const [sessions, summary, usage] = await Promise.all([call('session.list', {}), call('logs.summary', { sessionId: args.session, ...filterPayload(args) }), call('session.usage', { sessionId: args.session }).catch(() => null)]);
       const session = sessions.find((/** @type {any} */ item) => item.id === args.session);
       if (!session) throw new ToolError('SESSION_NOT_FOUND');
-      return text(summaryText(session, summary, await codeLines(session, sessions, call)));
+      return text([summaryText(session, summary, await codeLines(session, sessions, call)), usageText(usage)].filter(Boolean).join('\n'));
     } },
   { name: 'session_remove', annotations: hints('Excluir sessões paradas', false, true, true), description: 'Exclui da lista sessões que já pararam (STOPPED, FAILED ou NOT_RUN), com logs, capturas e gravações. Nunca exclui sessão em execução: pare antes com session_stop. Diga quais em sessions (id ou nome) ou stopped true para todas as paradas; sem nada, exclui a única parada ou pergunta qual. Com o sim da pessoa na janela: a primeira chamada devolve CONFIRMATION_REQUIRED; repita com confirm igual ao código.',
     inputSchema: { type: 'object', properties: { sessions: { type: 'array', maxItems: 100, items: { type: 'string' }, description: 'Ids ou nomes das sessões paradas a excluir.' }, stopped: { type: 'boolean', description: 'true: todas as sessões paradas.' }, confirm: string(CONFIRM) }, additionalProperties: false },

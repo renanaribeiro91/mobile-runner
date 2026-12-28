@@ -73,6 +73,19 @@ test('limpar dados instala de novo uma cópia do próprio app, e só o tira depo
   assert.ok(!lost.calls.some(([verb]) => verb === 'uninstall'), 'sem a cópia, o app fica');
 });
 
+test('arquivo para anexar: foto vai para a galeria, documento para o app Arquivos, e tirar só leva as cópias do Runner', async t => {
+  const place = await fixture(t), folder = path.join(place, 'grupo', 'File Provider Storage');
+  writeFileSync(path.join(place, 'Recibo ção.pdf'), 'pdf'); writeFileSync(path.join(place, 'foto.png'), 'png');
+  const { operations, calls } = sim({ root: place, outputs: { get_app_container: `group.com.apple.FileProvider.LocalStorage\t${path.join(place, 'grupo')}\n` } });
+  assert.equal((await operations['system.add_file'].run({ path: path.join(place, 'Recibo ção.pdf') })).name, 'mobile-runner-Recibo-cao.pdf');
+  writeFileSync(path.join(folder, 'da-pessoa.pdf'), 'dela');
+  await operations['system.add_file'].run({ path: path.join(place, 'foto.png') });
+  assert.equal(calls.at(-1)[0], 'addmedia');
+  await operations['system.remove_files'].run({});
+  assert.equal(existsSync(path.join(folder, 'mobile-runner-Recibo-cao.pdf')), false);
+  assert.ok(existsSync(path.join(folder, 'da-pessoa.pdf')));
+});
+
 test('biometria aceita ou negada, e a fonte do painel vira a categoria de texto mais próxima do iOS', async () => {
   const { control, calls } = sim();
   await control.operate('system', 'biometric', { params: { action: 'touch' } });
@@ -136,6 +149,6 @@ test('capacidades do Simulador: o que roda e o que não roda, cada um com motivo
   assert.deepEqual(Object.keys(operations).sort(), allOpKeys().sort());
   const running = Object.entries(operations).filter(([, info]) => info.via).map(([key]) => key).sort();
   assert.deepEqual(running, ['app.clear_data', 'app.install', 'app.launch', 'app.list', 'app.open_url', 'app.relaunch', 'app.state', 'app.terminate', 'app.uninstall', 'environment.content_size', 'environment.font_scale',
-    'location.clear', 'location.set', 'permissions.grant', 'permissions.reset', 'permissions.revoke', 'system.biometric', 'system.notification', 'system.status_bar', 'system.status_bar_clear']);
+    'location.clear', 'location.set', 'permissions.grant', 'permissions.reset', 'permissions.revoke', 'system.add_file', 'system.biometric', 'system.notification', 'system.remove_files', 'system.status_bar', 'system.status_bar_clear']);
   for (const [key, info] of Object.entries(operations)) if (!info.via) assert.ok(info.reason.length > 20, `${key} diz por quê`);
 });

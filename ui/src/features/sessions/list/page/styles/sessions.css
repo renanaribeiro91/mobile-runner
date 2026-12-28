@@ -10,6 +10,7 @@
 @import '../../../logs/table/list/styles/log-columns.css';
 @import '../../../environment/panel/styles/environment.css';
 @import '../../../inspector/performance/styles/performance.css';
+@import '../../../usage/styles/usage.css';
 @import '../../../logs/values/tree/styles/value-colors.css';
 @import '../../../logs/detail/flyout/styles/log-flyout.css';
 @import '../../../storage/edit/styles/storage-edit.css';

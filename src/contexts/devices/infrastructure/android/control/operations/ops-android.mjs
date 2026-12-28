@@ -1,7 +1,9 @@
 // @ts-check
 import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
-import { PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
+import { DOWNLOADS, PHYSICAL, NO_COMMAND, PROBLEM, ANDROID_DEPENDS } from './ops-android.constants.mjs';
+import { deviceFile } from '../../../files/device-file.mjs';
+import { COPY_PREFIX } from '../../../files/device-file.constants.mjs';
 import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
 
 /** One argument for the device's shell: adb joins its arguments into one command line, so anything the agent supplied goes in single quotes. */
@@ -11,9 +13,9 @@ export const quoted = (/** @type {unknown} */ value) => `'${String(value).replac
  * What changes an Android device's own state, over adb only (nothing is installed on the device). Every command comes from the Android sources;
  * one the device does not have answers "unsupported" with the reason, never a silent no-op.
  * `adb(args, timeoutMs)` runs adb on this device; `emulator` tells a virtual device (console commands) from a real one.
- * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: string }} deps
+ * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: string, attach?: (file: any, field?: number) => Promise<any> }} deps
  */
-export function createAndroidOps({ adb, emulator, appId }) {
+export function createAndroidOps({ adb, emulator, appId, attach = async () => undefined }) {
   async function call(/** @type {string[]} */ args, timeoutMs = 15000) {
     let output;
     try { output = String(await adb(args, timeoutMs) ?? ''); }
@@ -76,6 +78,16 @@ export function createAndroidOps({ adb, emulator, appId }) {
     'system.status_bar': { unsupported: 'O Android não tem uma barra de status que o Runner consiga fixar; isso existe no Simulador do iOS.' },
     'system.status_bar_clear': { unsupported: 'O Android não tem uma barra de status que o Runner consiga fixar; isso existe no Simulador do iOS.' },
     'system.biometric': onlyEmulator(async (/** @type {any} */ { action, id = 1 }) => { await console_(action === 'touch' ? ['finger', 'touch', String(id)] : ['finger', 'remove']); }),
+    'system.add_file': { run: async (/** @type {any} */ { path, field }) => {
+      const file = await deviceFile(path), target = `${DOWNLOADS}/${file.copy}`, attached = await attach(file, field);
+      if (attached) return attached;
+      await call(['push', file.path, target], 120000);
+      // The gallery and the file picker only list what the media index knows; older Androids learn it by broadcast.
+      await shell(['content', 'call', '--uri', 'content://media', '--method', 'scan_file', '--arg', target])
+        .catch(() => shell(['am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', `file://${target}`]));
+      return { name: file.copy, place: file.media ? 'Downloads e galeria' : 'Downloads' };
+    } },
+    'system.remove_files': { run: async () => { await shell(['rm', '-f', `${DOWNLOADS}/${COPY_PREFIX}*`]); } },
   };
   return operations;
 }

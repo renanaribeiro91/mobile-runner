@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { granted } from '../../../../../support/core/approval.mjs';
 import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
 import { DEVICE_OPS, allOpKeys, validateParams } from '../../../../../../src/contexts/devices/domain/control/environment/device-ops.mjs';
@@ -25,6 +27,21 @@ test('os parâmetros são validados por kind+op: faltando, sobrando, tipo e faix
     assert.throws(() => validateParams(kind, op, params), { code: 'ARGUMENT_INVALID' }, `${kind}.${op} ${JSON.stringify(params)}`);
   }
   assert.equal(allOpKeys().length, Object.values(DEVICE_OPS).reduce((sum, ops) => sum + Object.keys(ops).length, 0));
+});
+
+test('Android: o arquivo vai para Downloads e entra no índice da galeria; com campo de anexo na tela, vai direto para ele', async t => {
+  const place = await fixture(t), file = path.join(place, "nota d'água.png");
+  await writeFile(file, 'png');
+  const { ops, calls } = android();
+  assert.deepEqual(await ops['system.add_file'].run({ path: file }), { name: 'mobile-runner-nota-d-agua.png', place: 'Downloads e galeria' });
+  assert.deepEqual(calls[0].slice(0, 1).concat(calls[0].at(-1)), ['push', '/sdcard/Download/mobile-runner-nota-d-agua.png']);
+  assert.ok(calls[1].includes('scan_file'));
+  await ops['system.remove_files'].run({});
+  assert.deepEqual(calls.at(-1), ['shell', 'rm', '-f', '/sdcard/Download/mobile-runner-*']);
+  const field = android({ attach: async () => ({ place: 'campo' }) });
+  assert.deepEqual(await field.ops['system.add_file'].run({ path: file }), { place: 'campo' });
+  assert.deepEqual(field.calls, []);
+  await assert.rejects(ops['system.add_file'].run({ path: path.join(place, 'nada.pdf') }), { code: 'ARGUMENT_INVALID' });
 });
 
 test('Android: argv exato de cada comando, sem shell do computador e com o texto do agente entre aspas para o shell do aparelho', async () => {

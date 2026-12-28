@@ -7,7 +7,7 @@ O renderer da janela se comunica com o processo Electron por `window.runner.invo
 | Ferramentas do computador | `doctor.run`, `doctor.install`, `prerequisites.catalog` |
 | Projetos e inspeção | `catalog.list`, `catalog.add`, `catalog.remove`, `contract.read`, `contract.save`, `projects.inspect`, `projects.draft`, `git.branches` |
 | Sessões | `session.plan`, `session.match`, `session.start`, `session.stop`, `session.remove`, `session.verify`, `session.rerun`, `session.relink`, `session.share`, `session.list`, `session.linkable`, `session.options` |
-| Logs | `logs.query`, `session.request`, `session.requestSave` |
+| Logs | `logs.query`, `session.request`, `session.requestSave`, `session.usage` |
 | Dados e opções | `secrets.set`, `secrets.status`, `secrets.importEnv`, `secrets.exportEnv`, `secrets.reveal`, `settings.get`, `settings.set`, `cache.prune`, `cache.estimate`, `files.pick`, `files.reveal`, `process.stopPortOwner` |
 | Aparelho e artefatos | `devices.list`, `devices.pair`, `devices.nearby`, `devices.models`, `devices.create`, `devices.delete`, `device.openOutside`, `device.closeOutside`, `device.restartDevice`, `device.startOver`, `device.view`, `artifact.reveal`, `artifact.screenshot`, `mirror.phones`, `mirror.expect`, `task.done`, `device.stream`, `device.act`, `device.touch`, `device.capabilities`, `device.agentControl`, `device.approve`, `device.viewport`, `device.operate`, `inspector.open`, `inspector.close`, `inspector.pick`, `device.location`, `inspector.pause`, `inspector.performance`, `inspector.storage`, `inspector.store`, `session.page`, `session.navigate`, `device.powerOff`, `recording.check`, `recording.append`, `recording.save` |
 | Instalar sem sessão | `install.check`, `install.match`, `install.run`, `install.list`, `install.cancel`, `install.remove` |
@@ -81,6 +81,7 @@ Cada canal aceita só os campos abaixo; campo fora da lista é recusado. Os camp
 | `logs.query` | `sessionId`; e `channel`, `channels`, `severity`, `minSeverity`, `search`, `since`, `until`, `method`, `host`, `statusMin`, `statusMax`, `failed` e `limit`. |
 | `session.request` | `sessionId`, `id`. |
 | `session.requestSave` | `sessionId`, `id`, `part`. |
+| `session.usage` | `sessionId`. Devolve os tokens que os agentes gastaram na sessão, por ação, agente e skill, lidos do registro do Claude; `unmeasured` e `unknown` ficam fora das somas. A janela é avisada a cada uso por um agente. |
 | `secrets.set` | `scope`, `key`, `value`. |
 | `secrets.reveal` | `scope`, `key`. |
 | `secrets.importEnv` | `repositoryId`, `stage`, `sourceMode`, `path`; e `ref`. |

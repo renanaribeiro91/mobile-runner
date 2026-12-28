@@ -34,7 +34,7 @@ test('o que o iOS não oferece por comando diz o motivo, e capabilities mostra s
   const { control } = setup();
   const report = control.capabilities().operations;
   const offered = allOpKeys().filter(key => report[key].via);
-  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list', 'app.open_url']);
+  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list', 'app.open_url', 'system.add_file']);
   for (const key of allOpKeys().filter(item => !report[item].via)) assert.ok(report[key].reason.length > 20, key);
   await assert.rejects(control.operate('location', 'set', { params: { latitude: 1, longitude: 2 } }), error => error.code === 'OPERATION_UNSUPPORTED' && /Simulador/.test(error.details.reason));
   await assert.rejects(control.operate('app', 'clear_data', { }), { code: 'OPERATION_UNSUPPORTED' });

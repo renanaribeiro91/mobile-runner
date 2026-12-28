@@ -1,7 +1,8 @@
 // @ts-check
 import { interpretLogs } from '../../../../shared/domain/values/text/log-phrases.mjs';
 import { optionsText } from '../../../../shared/domain/values/text/phrases.mjs';
-import { filterPayload, logFilters, logsText, requestText } from '../../presentation/log-text.mjs';
+import { briefLogsText, filterPayload, logFilters, logsText, requestText } from '../../presentation/log-text.mjs';
+import { PRECISE } from '../../presentation/log-text.constants.mjs';
 import { LIVE_THEN_ENDED } from '../../presentation/session-view.constants.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, string, text } from '../../server/kit/tool-kit.mjs';
@@ -16,7 +17,9 @@ export const logsTools = [
       const heard = args.say === undefined ? { filters: {} } : interpretLogs(args.say);
       if ('options' in heard) return text(optionsText(args.say, heard.options));
       const events = await call('logs.query', { sessionId: args.session, ...filterPayload({ ...heard.filters, ...compact(args) }), limit: Math.min(args.limit ?? 50, 200) });
-      return text(logsText(events, { full: args.detail === true, forward: args.since !== undefined }));
+      const options = { full: args.detail === true, forward: args.since !== undefined };
+      const asked = { ...heard.filters, ...compact(args) };
+      return text(Object.keys(asked).some(key => PRECISE.has(key)) || args.limit === 1 ? logsText(events, options) : briefLogsText(events, options));
     } },
   { name: 'session_request', sessionPools: LIVE_THEN_ENDED, annotations: hints('Requisição HTTP', true), description: 'Uma requisição HTTP da sessão (navegador, Android ou iPhone), completa: método, endereço com parâmetros, status, duração, cabeçalhos de envio e de resposta e os corpos inteiros. Corpo binário vem só com tipo, tamanho e caminho do arquivo. Traz também quem fez a chamada (a pilha do iniciador, no código do app quando há source map). O id vem de session_logs.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), id: string('Id do evento http em session_logs.') }, required: ['session', 'id'], additionalProperties: false },

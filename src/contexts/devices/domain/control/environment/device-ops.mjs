@@ -57,6 +57,8 @@ export const DEVICE_OPS = {
       operatorName: { type: 'string', maxLength: 40 } }, { label: 'Fixou a barra de status' }),
     status_bar_clear: op({}, { label: 'Soltou a barra de status' }),
     biometric: op({ action: { enum: ['touch', 'remove'] }, id: { type: 'integer', minimum: 1, maximum: 10 } }, { required: ['action'], label: 'Simulou a biometria' }),
+    add_file: op({ path: { type: 'string', pattern: '^(/|[A-Za-z]:[\\\\/]).+$', maxLength: 1024, description: 'Caminho absoluto, neste computador, da foto, do vídeo ou do documento que o fluxo vai anexar.' }, field: { type: 'integer', minimum: 1, maximum: 20, description: 'Qual campo de anexo, quando a tela tem mais de um.' } }, { required: ['path'], label: 'Entregou um arquivo para anexar' }),
+    remove_files: op({}, { label: 'Tirou os arquivos que o Runner tinha posto no aparelho' }),
   },
 };
 

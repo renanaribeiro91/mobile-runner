@@ -2,7 +2,7 @@
 import { tidy } from '../../../contexts/observation/domain/report/session/report-values.mjs';
 import { bytesText } from '../../../shared/domain/values/size/bytes.mjs';
 import { compact, string } from '../server/kit/tool-kit.mjs';
-import { SOURCE_UNMAPPED, LOGS_CHARS, LOG_LINE_CHARS, LOG_DETAIL_CHARS } from './log-text.constants.mjs';
+import { APP_FILE, SOURCE_UNMAPPED, LOGS_CHARS, LOG_LINE_CHARS, LOG_DETAIL_CHARS } from './log-text.constants.mjs';
 
 /** The place in the code the person wrote when the app serves a source map for the file; otherwise the position in the served file. @param {any} frame */
 const frameAt = frame => frame.source ? `${tidy(frame.source.file)}:${frame.source.line}:${frame.source.column}` : `${frame.url}:${frame.line}:${frame.column}`;
@@ -50,6 +50,18 @@ export const requestText = detail => [`${detail.method} ${detail.url}`, detail.f
   ...(detail.initiator?.length ? ['Chamada por:', ...ownPlaces(detail.initiator).map(place => `  ${place}`), ...(detail.initiator.some((/** @type {any} */ frame) => frame.source) ? [] : [`  ${SOURCE_UNMAPPED}`])] : []), detail.bodiesNotStored ? `Corpos não guardados (${detail.bodiesNotStored}).` : '',
   '', 'Cabeçalhos da requisição', headerLines(detail.requestHeaders), '', 'Enviado', bodyText(detail.request),
   '', 'Cabeçalhos da resposta', headerLines(detail.responseHeaders), '', 'Resposta', bodyText(detail.response)].filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+/** A file of the app itself that loaded well: dozens on each page opened, and none says what happened. @param {any} event */
+const isAppFile = event => event.channel === 'http' && APP_FILE.test(event.message);
+/**
+ * What an agent reads when it did not ask for the requests: the files of the app that loaded well are counted, not listed.
+ * @param {any[]} events @param {{ full: boolean, forward: boolean }} options
+ */
+export function briefLogsText(events, options) {
+  const told = events.filter(event => !isAppFile(event)), files = events.length - told.length;
+  if (!files) return logsText(events, options);
+  const note = `(${files} ${files === 1 ? 'arquivo do app carregou' : 'arquivos do app carregaram'} sem erro; para listar, channel: ["http"])`;
+  return told.length ? `${logsText(told, options)}\n${note}` : `${note}\nÚltimo id: ${events[events.length - 1].id}`;
+}
 /**
  * The events within what an agent can read at once: a huge line is cut and a long answer stops, always with the id that brings the rest. One event asked for alone comes whole.
  * @param {any[]} events @param {{ full: boolean, forward: boolean }} options `forward` reads on from a mark, so what is left out is the newest; otherwise the oldest

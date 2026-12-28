@@ -21,7 +21,7 @@ A tela de uma sessão em andamento tem três áreas, e cada assunto fica numa s�
 
 1. Leia o cabeçalho, no topo. Resultado esperado: ele traz a sessão: projeto, código (branch e commit, ou a branch ou tag testada), o selo **Live Reload** (ou **Branch no Runner**, em Testar uma branch) quando existe e o botão **Parar**. **Abrir** e **Iniciar novamente** também ficam ali, conforme o estado.
 2. Olhe o aparelho, ao lado da tela dele. Resultado esperado: ficam o nome, o tipo (**Emulador**, **Simulador** ou **Aparelho físico**), a tela ao vivo e, na barra abaixo dela, as teclas do aparelho e, separados por um traço, os ícones **Capturar a tela** e **Gravar a tela**. Em uma sessão de navegador não há painel de aparelho: os mesmos ícones ficam na barra de endereço.
-3. Escolha uma aba de observação, abaixo do aparelho. Resultado esperado: **Logs** mostra tudo numa lista só; **Inspetor** lê elementos, armazenamento e store do app; **Aparelho e rede** muda rede, localização, tema, fonte e tamanho de tela; **Desempenho** mede memória e tempo de tela. As abas de observação só ficam ativas enquanto o app roda.
+3. Escolha uma aba de observação, abaixo do aparelho. Resultado esperado: **Logs** mostra tudo numa lista só; **Inspetor** lê elementos, armazenamento e store do app; **Aparelho e rede** muda rede, localização, tema, fonte e tamanho de tela; **Desempenho** mede memória e tempo de tela. As abas de observação só ficam ativas enquanto o app roda. Se um agente usou a sessão, aparece também **Tokens**, que fica depois que ela termina.
 
 ### Acompanhar uma sessão
 
@@ -78,6 +78,17 @@ Estas três abas só funcionam enquanto o app roda. Com a sessão parada, o Insp
 6. Abra **Desempenho**. Resultado esperado: a aba mede a página a cada 2 segundos e mostra **Memória em uso**, **Nós do DOM**, **Listeners**, o tempo em scripts e em layout, o carregamento da página, a primeira pintura, os recursos e os quadros por segundo, com uma curva da memória; o que o aparelho não informa aparece como —. **Coletar lixo** (onde o aparelho permite) libera a memória que o app não usa mais, para você ver o que ele realmente guarda.
 
 Exemplo: o app fica lento depois de abrir o carrinho dez vezes. Meça **Memória em uso** em **Desempenho**, abra e feche o carrinho dez vezes, clique em **Coletar lixo** e meça de novo. Se o número só sobe, o app guarda memória que não devolve, e vale anexar essas medidas ao ticket.
+
+### Ver quantos tokens o agente gastou na sessão
+
+A aba **Tokens** aparece quando o Claude usa a sessão pelo Runner e continua lá depois que ela termina.
+
+1. Abra **Tokens**. Resultado esperado: no topo, o que foi enviado ao Claude, o que veio do cache (custa uma fração do que é enviado), o que ele escreveu e quantos pedidos fez. Abaixo, o mesmo gasto por ação, por agente (se houve mais de um) e por skill (se alguma foi usada).
+2. Deixe a aba aberta enquanto o agente trabalha. Resultado esperado: os números sobem a cada pedido.
+
+Os valores são os que o Claude Code registra neste computador a cada pedido, também quando ele passa por um proxy da empresa. Nada é estimado: se o proxy não informa o gasto de um pedido, a aba diz quantos ficaram fora da soma. O Runner lê só os números, nunca a conversa.
+
+Entram na conta os pedidos que usaram a sessão e os que leram a resposta dela. O que o Claude fez fora do Runner, como ler código, não entra.
 
 <!--mac-->
 Num iPhone, o Inspetor lê elementos, armazenamento e store, mas não tem depurador: a aba diz isso. Os cookies HttpOnly aparecem em Armazenamento quando o Runner lê o Web Inspector do aparelho (no Simulador sempre; no iPhone, com o cabo); sem ele a aba lista só os que o JavaScript da página alcança e diz o que fazer.

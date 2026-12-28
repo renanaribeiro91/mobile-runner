@@ -7,6 +7,8 @@ import { devicePattern } from '../../validation/ipc-schemas.constants.mjs';
 import { validators as devices } from '../devices/devices.mjs';
 
 export const agentValidators = {
+  'agents.call': compile({ type: 'object', required: ['sessionId', 'action'], additionalProperties: false,
+    properties: { sessionId, action: { type: 'string', minLength: 1, maxLength: 80 }, call: { type: 'string', pattern: '^[A-Za-z0-9_.:-]{1,200}$' }, conversation: uuid, configDir: { type: 'string', maxLength: 4096 } } }),
   'agents.profile': compile({ type: 'object', required: ['configDir'], properties: { configDir: { type: 'string', maxLength: 4096 } }, additionalProperties: false }),
   'cache.prune': compile({ type: 'object', required: ['groups'], properties: { groups: { type: 'array', items: { enum: REMOVABLE_GROUPS }, uniqueItems: true, minItems: 1 }, confirm: uuid }, additionalProperties: false }),
   'session.remove': compile({ type: 'object', required: ['sessionIds'], properties: { sessionIds: { type: 'array', items: sessionId, minItems: 1, maxItems: 1000, uniqueItems: true }, confirm: uuid }, additionalProperties: false }),

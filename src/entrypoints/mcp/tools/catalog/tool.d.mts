@@ -2,7 +2,7 @@
 export type Call = (channel: string, payload: object) => Promise<any>;
 
 /** What lasts across the calls of one client: the question a router left open. */
-export interface Connection { memory?: any }
+export interface Connection { memory?: any; /** The program that connected, by the name it gives. */ client?: string }
 
 export interface Choice { id: string; name?: string }
 
