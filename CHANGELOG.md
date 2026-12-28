@@ -1,5 +1,10 @@
 # Novidades do Mobile Runner
 
+## v0.1.110 — 2026-12-28
+
+### Correções
+- Aba Tokens removida: o Claude registra o gasto do pedido inteiro, então o número incluía o que não era do Runner.
+
 ## v0.1.109 — 2026-12-28
 
 ### Novidades
