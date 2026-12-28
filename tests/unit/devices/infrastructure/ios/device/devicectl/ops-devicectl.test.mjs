@@ -25,6 +25,8 @@ test('abrir, instalar, desinstalar (com aprovação), estado e lista usam os sub
   assert.deepEqual(calls.at(-1), ['device', 'uninstall', 'app', '--device', ID, 'com.x.app']);
   assert.deepEqual((await control.operate('app', 'state', {})).resultado, { app: 'com.x.app', running: true });
   assert.deepEqual((await control.operate('app', 'list', {})).resultado, { apps: ['com.a.app', 'com.b.app'] });
+  await control.operate('app', 'open_url', { params: { url: 'https://example.com/a' } });
+  assert.deepEqual(calls.at(-1), ['device', 'process', 'launch', '--device', ID, '--payload-url', 'https://example.com/a', 'com.apple.mobilesafari']);
   await assert.rejects(control.operate('app', 'install', { params: { path: '/tmp/App.apk' } }), { code: 'ARGUMENT_INVALID' });
 });
 
@@ -32,7 +34,7 @@ test('o que o iOS não oferece por comando diz o motivo, e capabilities mostra s
   const { control } = setup();
   const report = control.capabilities().operations;
   const offered = allOpKeys().filter(key => report[key].via);
-  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list']);
+  assert.deepEqual(offered, ['app.launch', 'app.terminate', 'app.relaunch', 'app.install', 'app.uninstall', 'app.state', 'app.list', 'app.open_url']);
   for (const key of allOpKeys().filter(item => !report[item].via)) assert.ok(report[key].reason.length > 20, key);
   await assert.rejects(control.operate('location', 'set', { params: { latitude: 1, longitude: 2 } }), error => error.code === 'OPERATION_UNSUPPORTED' && /Simulador/.test(error.details.reason));
   await assert.rejects(control.operate('app', 'clear_data', { }), { code: 'OPERATION_UNSUPPORTED' });

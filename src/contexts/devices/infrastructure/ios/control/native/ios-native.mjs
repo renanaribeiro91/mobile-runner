@@ -55,7 +55,7 @@ export function createIosNative({ wda, web, capture, appId, physical = false, ha
   const typing = createIosTyping({ placeOf, sleep });
   const banner = createBannerGuard({ appId, placeOf, sleep, screenOf: known });
 
-  const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, covered: async () => wda.state() === 'ready' && Boolean(await readAlert(await wda.ready())), unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
+  const observeFused = createFusedObserver({ readNative: dump, web, calibrate: true, scoped: true, covered: async () => wda.state() === 'ready' && Boolean(await readAlert(await wda.ready())), unavailable: reason => new RunnerError('WDA_UNAVAILABLE', { reason }) });
 
   const native = {
     observesWeb: Boolean(web),
@@ -116,10 +116,10 @@ export function createIosNative({ wda, web, capture, appId, physical = false, ha
 
 /**
  * The page's adapter on iOS: it reads the page (observe, address, navigation) over the Web Inspector, but WebKit has no input domain, so every gesture
- * on a page element is the native gesture at the element's place on the screen (the element's rect is already in screen pixels in the fused tree).
+ * on a page element is the native gesture at the element's place on the screen (the element's rect is already in screen pixels in the fused tree): `onScreen` says so.
  * @param {any} page the page adapter (`createCdpPage`) @param {any} native the adapter of the device
  */
 export function withNativeGestures(page, native) {
   const { tap, long_press, type, clear, scroll, swipe, drag } = native;
-  return { ...page, tap, long_press, type, clear, scroll, swipe, drag };
+  return { ...page, onScreen: true, tap, long_press, type, clear, scroll, swipe, drag };
 }

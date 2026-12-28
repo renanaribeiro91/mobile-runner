@@ -857,7 +857,7 @@ test('code_find com follow conta o caminho até o servidor, e diz quando o códi
   const found = { projects: [{ project: 'loja', root: '/work/loja' }], results: [{ term: 'Cancelar', more: 0, path, places: [{ project: 'loja', file: 'a.html', line: 3, text: 'Cancelar', why: 'texto da tela' }] }] };
   const { seen, text } = await call('code_find', { session: SESSION, terms: ['Cancelar'], follow: true }, { 'code.find': found });
   assert.equal(seen.find(item => item.channel === 'code.find').payload.follow, true);
-  assert.match(text, /Caminho de DELETE \/pedidos\/:x:\n {4}tela loja a\.html:3\n {4}código loja a\.ts:7 cancelar\n {4}servidor: o código que responde não está nesta máquina/);
+  assert.match(text, /Caminho de DELETE \/pedidos\/:x:\n {4}tela loja a\.html:3\n {4}código loja a\.ts:7 cancelar\n {4}servidor: não está nesta máquina\n\nO código do servidor não está nesta máquina.*repita com server/);
 });
 
 test('device_flow com goTo e saveAs, e project_screens, falam com os canais e contam o resultado', async () => {

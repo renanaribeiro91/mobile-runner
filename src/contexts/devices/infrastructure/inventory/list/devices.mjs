@@ -9,7 +9,7 @@ import { installAndLaunch, launchApp, terminateApp } from '../../app/app-launch.
 import { deviceFacts, deviceIdentity, osVersion } from '../identity/device-identity.mjs';
 import { ensureTarget, reopenEmulatorWithWindow, restartEmulator, shutdownTarget } from '../virtual/device-power.mjs';
 import { devicePresent, chooseTarget, listTargets } from './device-targets.mjs';
-import { closeSimulatorWindow, openSimulatorWindow, simulatorBooted, simulatorWindowOpen } from '../../ios/simulator/simulator.mjs';
+import { closeSimulatorWindow, openSimulatorWindow, simulatorBooted, simulatorWindowOpen } from '../../ios/simulator/window/simulator.mjs';
 import { screenshot } from '../../screen/capture/screen-capture.mjs';
 
 /** Everything a session or an install asks of a device, in one place: tests hand in their own version of this same object. */

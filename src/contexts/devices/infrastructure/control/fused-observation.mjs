@@ -12,10 +12,10 @@ const reasonOf = (/** @type {any} */ error) => error?.details?.reason ?? error?.
  * is read again only when something says it changed: no earlier reading, another address in an app that draws its own bars around the page or whose page changed height, another orientation, the page not having the focus (a system alert or
  * dialog is over it), the page being behind another screen of the app, a text field focused that may have moved the screen (`heldStill`), the page unreadable, or the native screen asked for. Otherwise the native frame and the page's place
  * measured on the last full reading are reused. A frame read under a keyboard or a dialog is never kept.
- * @param {{ readNative: (options: any) => Promise<any>, web?: any, calibrate?: boolean, unavailable: (reason: string) => Error, extra?: (nativeSeen: any) => Promise<any>, covered?: () => Promise<boolean> }} deps
- *   `extra` adds what the native tree does not list (the Android keyboard window) after a full reading and while a field is focused; `covered` says a system alert or dialog is over the app, which a cached frame cannot show.
+ * @param {{ readNative: (options: any) => Promise<any>, web?: any, calibrate?: boolean, scoped?: boolean, unavailable: (reason: string) => Error, extra?: (nativeSeen: any) => Promise<any>, covered?: () => Promise<boolean> }} deps
+ *   `scoped` says the native reading brings more when what is out of view is asked for too: otherwise the same frame serves both. `extra` adds what the native tree does not list (the Android keyboard window) after a full reading and while a field is focused; `covered` says a system alert or dialog is over the app, which a cached frame cannot show.
  */
-export function createFusedObserver({ readNative, web, calibrate = false, unavailable, extra, covered }) {
+export function createFusedObserver({ readNative, web, calibrate = false, scoped = false, unavailable, extra, covered }) {
   /** @type {{ nativeSeen: any, origin: { x: number, y: number }, url: string, orientation: string, height: number, scope: string, bars: boolean, withKeyboard?: number } | undefined} */
   let frame;
 
@@ -39,7 +39,7 @@ export function createFusedObserver({ readNative, web, calibrate = false, unavai
     const heldStill = inFront && !calm && frame && extra && (!keyboard || first.screen?.h < frame.height);
     // The keyboard is still closing when the next page is read: a height seen under it is not another screen.
     if (heldStill && keyboard && frame) frame.withKeyboard = first.screen?.h;
-    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || first.url !== frame.url && (frame.bars || ![frame.height, frame.withKeyboard].includes(first.screen?.h)) || first.screen?.orientation !== frame.orientation || options.scope !== frame.scope) ? await full() : undefined);
+    const fresh = early ?? (readsNative && (!frame || !(calm || heldStill) || options.source?.includes('native') || first.url !== frame.url && (frame.bars || ![frame.height, frame.withKeyboard].includes(first.screen?.h)) || first.screen?.orientation !== frame.orientation || scoped && options.scope !== frame.scope) ? await full() : undefined);
     // A page behind a native screen still answers with what it had: when the native reading shows no page either, what it says is not on the screen.
     const webSeen = hidden && fresh && !fresh.nodes.some(holdsPage) ? undefined : first;
     const nativeSeen = fresh ?? (readsNative ? frame?.nativeSeen : undefined);

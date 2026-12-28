@@ -7,7 +7,7 @@ import { fixture as workspace } from '../../../../../support/core/helpers.mjs';
 import { createVirtualDevice, deleteVirtualDevice } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/virtual-devices.mjs';
 import { installedSystemImages } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/virtual-device-tools.mjs';
 import { virtualDeviceChoices } from '../../../../../../src/contexts/devices/infrastructure/inventory/virtual/virtual-device-choices.mjs';
-import { openSimulatorWindow, simulatorWindowOpen } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs';
+import { openSimulatorWindow, simulatorWindowOpen } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/window/simulator.mjs';
 import { updateStamp } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-install.mjs';
 import { avdHeadless, avdRunning } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';
 
@@ -207,7 +207,7 @@ test('abrir o Simulador fora do Runner: open -a Simulator no aparelho que já es
 });
 
 test('fechar o Simulador: o app sai, o aparelho fica ligado, e a configuração da pessoa volta ao que era', { skip: process.platform !== 'darwin' && 'só no macOS' }, async () => {
-  const closeSimulatorWindow = (await import('../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs')).closeSimulatorWindow;
+  const closeSimulatorWindow = (await import('../../../../../../src/contexts/devices/infrastructure/ios/simulator/window/simulator.mjs')).closeSimulatorWindow;
   for (const original of ['', '0']) {
     const calls = [];
     let running = true;
@@ -341,7 +341,7 @@ test('janela do Simulador: só conta aberta com uma janela de verdade; o app rod
   assert.equal(await ask(true, 2), true);
   assert.equal(await ask(true, new Error('osascript falhou')), true, 'sem poder contar, vale o que o app aberto diz');
   assert.equal(await simulatorWindowOpen({ platform: 'linux', exec: async () => '1' }), false);
-  const closeSimulatorWindow = (await import('../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs')).closeSimulatorWindow;
+  const closeSimulatorWindow = (await import('../../../../../../src/contexts/devices/infrastructure/ios/simulator/window/simulator.mjs')).closeSimulatorWindow;
   const scripts = [];
   let running = true;
   await closeSimulatorWindow({ platform: 'darwin', pollMs: 1, exec: async (file, args) => {

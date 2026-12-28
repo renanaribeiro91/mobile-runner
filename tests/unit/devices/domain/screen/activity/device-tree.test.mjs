@@ -62,6 +62,16 @@ test('mais de 20 irmãos parecidos viram um resumo com a contagem', () => {
   assert.equal(omitted, 7);
 });
 
+test('o corte de um calendário tira dias, não os botões que vêm depois deles', () => {
+  const row = (key, children) => web(key, 'generic', key, rect(0, 0), { actions: ['tap'], children });
+  const days = Array.from({ length: 18 }, (_, index) => web(`d${index}`, 'button', `Dia ${index + 1}`, rect(0, index), { actions: ['tap'] }));
+  const { nodes, omitted } = pruneTree(assignRefs(createRefTable(), [row('mês', days), row('rodapé', [web('c', 'button', 'Cancelar', rect(0, 0), { actions: ['tap'] }), web('o', 'button', 'Ok', rect(0, 0), { actions: ['tap'] })])]), { maxNodes: 12 });
+  const names = flatten(nodes).map(node => node.name);
+  assert.equal(names.length, 12);
+  assert.ok(names.includes('Cancelar') && names.includes('Ok') && names.includes('Dia 8'), names.join(', '));
+  assert.equal(omitted, 10);
+});
+
 test('o teto de nós corta por nível e diz quantos ficaram de fora', () => {
   const deep = web('0', 'list', 'Lista', rect(0, 0), { actions: ['scroll'], children: Array.from({ length: 5 }, (_, index) => web(String(index + 1), 'listitem', `L${index}`, rect(0, index), { actions: ['tap'], children: [web(`c${index}`, 'button', `B${index}`, rect(0, index), { actions: ['tap'] })] })) });
   const { nodes, omitted } = pruneTree(assignRefs(createRefTable(), [deep, web('z', 'button', 'Fora', rect(0, 900), { actions: ['tap'] })]), { maxNodes: 4 });

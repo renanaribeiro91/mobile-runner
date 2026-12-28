@@ -15,6 +15,8 @@ export const FIRST_LOOK_MS = 100;
 /** For this long after an action the next screen may still be opening: a name that is not there yet is looked for again, at most this many times. */
 export const OPENING_MS = 3000;
 export const OPENING_LOOKS = 20;
+/** Looks in a row at the same screen after which what is out of view is looked at too. */
+export const STILL_LOOKS = 3;
 /** Readings in a row a wait may lose before the control is told as failing. */
 export const LOST_READINGS = 3;
 export const INERT_ROLES = new Set(['img', 'heading', 'text']);
@@ -27,6 +29,10 @@ export const FRESH_MS = 4000;
 export const SETTLED_MS = 1000;
 /** A touch that seems to have changed nothing is looked at once more when the first look came sooner than this. */
 export const EARLY_LOOK_MS = 800;
+/** How long a wait lasts when nobody says, and at most; while the app itself shows it is working, it goes on up to the most, a little at a time. */
+export const WAIT_MS = 10000;
+export const LONGEST_WAIT_MS = 60000;
+export const WORKING_MS = 2000;
 /** How long an action waits for the text it expects. */
 export const EXPECT_MS = 8000;
 /** A dialog that asks for an answer and a screen that has stood still this long under it: what is waited for will not come by itself. */

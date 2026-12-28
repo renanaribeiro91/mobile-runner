@@ -12,7 +12,7 @@ CADA CRITÉRIO TEM PROVA GRAVADA, OU É DITO NÃO VERIFICADO
 - Use: spec, plano, história, lista de critérios; retomar trabalho longo (comece por `state.mjs status`).
 - Não use: defeito sem spec (`investigar`) ou fluxo avulso (`validar`).
 ## Passos
-1. **Ler** — a spec inteira, sem reescrevê-la. **Saída:** lista do que ela exige.
+1. **Ler** — a spec inteira, uma vez, sem reescrevê-la; o que ela deixa em aberto segue "Regra de negócio" do agente. **Saída:** lista do que ela exige.
 2. **Registrar** — critérios que um print, log, requisição ou ação do store prova, todos em um único comando, repetindo `--criterio`: `state.mjs registrar --plano "<nome>" --criterio "<texto>" --criterio "<texto>"`. **Saída:** plano ativo com ids c1, c2...
 3. **Executar** — mudança de código por `corrigir-codigo`; conferência por `validar`; rode com `session_run`, `device_observe`, `device_flow` com `check` igual ao texto curto do critério (o resultado e o print entram sozinhos no relatório), `device_act`. **Saída:** sessão e passos feitos.
 4. **Provar** — por critério: `state.mjs provar <id> --sessao <id> --tipo captura|log|requisição|store --id <id>` (`session_logs` dá o id do log e da requisição, `session_capture` o caminho do arquivo, `inspector_store` o número da ação). O script confirma no Runner antes de gravar. **Saída:** critério com prova.

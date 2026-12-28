@@ -48,13 +48,25 @@ function limitSimilar(/** @type {any[]} */ nodes, /** @type {{ omitted: number }
   return dropped ? [...kept, { note: `… +${dropped} itens parecidos (use scroll ou root)`, rect: { x: 0, y: 0, w: 0, h: 0 }, children: [] }] : kept;
 }
 
-/** Keeps the first `max` nodes level by level, so a cut never leaves a child without its parent. */
+/** Of each role, the first `few` of the siblings. */
+function firstFew(/** @type {any[]} */ nodes, /** @type {number} */ few) {
+  const counts = new Map();
+  return nodes.filter(node => { const count = (counts.get(node.role) ?? 0) + 1; counts.set(node.role, count); return count <= few; });
+}
+
+/**
+ * Keeps `max` nodes level by level, so a cut never leaves a child without its parent. A long row of look-alikes (the days of a calendar) gives only its first ones at first,
+ * so that the buttons after it ("Cancelar", "Ok") are not what the cut takes; what is left of the budget goes back to the row.
+ */
 function capNodes(/** @type {any[]} */ roots, /** @type {number} */ max, /** @type {{ omitted: number }} */ tally) {
   let budget = max;
   const keep = new Set();
-  for (let level = roots; level.length && budget > 0;) {
+  for (const few of [LIMITS.few, Infinity]) for (let level = firstFew(roots, few); level.length && budget > 0;) {
     const next = [];
-    for (const node of level) { if (budget <= 0) break; keep.add(node); budget--; next.push(...(node.children ?? [])); }
+    for (const node of level) {
+      if (!keep.has(node)) { if (budget <= 0) break; keep.add(node); budget--; }
+      next.push(...firstFew(node.children ?? [], few));
+    }
     level = next;
   }
   const rebuild = (/** @type {any[]} */ nodes) => nodes.filter(node => keep.has(node)).map(node => ({ ...node, children: rebuild(node.children ?? []) }));

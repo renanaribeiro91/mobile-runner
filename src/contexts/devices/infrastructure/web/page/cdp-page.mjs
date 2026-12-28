@@ -53,6 +53,8 @@ export function createCdpPage({ command, sleep = ms => new Promise(resolve => se
     observe,
     url: async () => (await command('Runtime.evaluate', { expression: 'location.href', returnByValue: true })).result.value,
     state: () => 'ready',
+    /** Brings an element of the page into view, or says why it cannot be touched there. */
+    reveal: prepare,
     /** Whether the focused element is a field that takes text, so typing with no element can go there. */
     editable: async () => (await callPage({ op: 'active' })).editable === true,
     degraded: { press: NOT_IN_A_BROWSER },

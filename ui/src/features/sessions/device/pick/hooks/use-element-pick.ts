@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ask, invoke } from '../../../../../shared/runner/model/runner';
-import type { Point } from '../types/device-input.types';
+import type { Point } from '../../touch/types/device-input.types';
 import type { Found } from '../types/element-outline.types';
 import type { Options } from '../types/use-element-pick.types';
-import { latestPerFrame } from '../model/latest-per-frame';
+import { latestPerFrame } from '../../touch/model/latest-per-frame';
 import { useElementOutline } from './use-element-outline';
 
 /** Points at an element of the app's page instead of touching the device. */

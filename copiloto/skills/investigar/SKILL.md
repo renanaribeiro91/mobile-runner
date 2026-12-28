@@ -20,7 +20,7 @@ NENHUMA CAUSA SEM REPRODUÇÃO E PROVA DO RUNNER
 ## Resposta
 Nesta ordem, uma linha cada; o que não houver, diga que não há:
 - **Causa:** uma frase que uma pessoa fora do código entende.
-- **Tipo:** defeito, comportamento proposital (há regra ou teste que o pede) ou ainda não construído (não há código para isso).
+- **Tipo:** defeito, comportamento proposital (há regra ou teste que o pede) ou ainda não construído (não há código para isso), com a fonte ("Regra de negócio" do agente).
 - **Onde no código:** arquivo:linha, ou por que não foi achado.
 - **Como reproduzir:** os passos, numerados.
 - **Prova:** sessão, captura e id do log ou da requisição.

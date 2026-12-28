@@ -19,6 +19,10 @@ const page = `<!doctype html><html><body style="margin:0;height:3200px">
     '<style>button{width:200px;height:40px;position:relative}</style><button><span><slot></slot></span></button>'; } });
   customElements.define('x-input', class extends HTMLElement { connectedCallback() { this.innerHTML = '<label><span>Usuário</span><input aria-label="Usuário"></label>';
     Object.defineProperty(this, 'childNodes', { get: () => [] }); Object.defineProperty(this, 'firstChild', { get: () => null }); Object.defineProperty(this, 'children', { get: () => [] }); } });
+  // An Ionic list: the button is see-through and clipped, and what is over it is the drawing in the same label.
+  customElements.define('x-select', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML =
+    '<style>label{display:block;width:240px;height:48px;position:relative}.inner{position:absolute;inset:0;z-index:2}button{position:absolute;inset:0;opacity:0;clip:rect(0 0 0 0)}</style><label><div class="inner"><span>Selecione</span><button aria-label="Tipo de documento"></button></div></label>';
+    this.shadowRoot.querySelector('button').onclick = event => log('lista', event); } });
 </script>
 <x-input></x-input><x-button onclick="log('continuar', event)">Continuar</x-button>
 <h1>Consulta</h1>
@@ -137,6 +141,28 @@ test('agir por ref gera eventos confiáveis: toque no shadow DOM, digitação no
     expect(find(after.nodes, 'button', 'Entrar')).toBeFalsy();
     await expect(control.send('tap', { ref: entrar.ref })).resolves.toMatchObject({ ok: false, ask: 'NOT_FOUND' });
     
+  } finally { await context.close(); }
+});
+
+test('lista do Ionic: o desenho dela por cima do botão é ela mesma, e o toque a abre; outro botão no mesmo rótulo não passa por ela', async () => {
+  const { control, tab, context } = await open();
+  try {
+    await tab.evaluate(() => document.body.prepend(document.createElement('x-select')));
+    expect(await control.send('tap', { target: 'Tipo de documento' })).toMatchObject({ ok: true });
+    expect((await tab.evaluate(() => window.events)).map(event => event.id)).toEqual(['lista']);
+    await tab.evaluate(() => { const other = document.createElement('button'); other.style.cssText = 'opacity:1;clip:auto;z-index:3'; other.textContent = 'Apagar'; document.querySelector('x-select').shadowRoot.querySelector('.inner').append(other); });
+    await expect(control.send('tap', { target: 'Tipo de documento' })).rejects.toMatchObject({ code: 'ELEMENT_NOT_ACTIONABLE' });
+  } finally { await context.close(); }
+});
+
+test('botão que se ativa logo depois de o campo ser preenchido recebe o toque; o que segue desativado é recusado', async () => {
+  const { control, tab, context } = await open();
+  try {
+    await tab.evaluate(() => { const go = document.querySelector('x-card').shadowRoot.getElementById('go'); go.disabled = true; setTimeout(() => { go.disabled = false; }, 400); });
+    expect(await control.send('tap', { target: 'Entrar' })).toMatchObject({ ok: true });
+    expect((await tab.evaluate(() => window.events)).map(event => event.id)).toEqual(['entrar']);
+    await tab.evaluate(() => { document.querySelector('x-card').shadowRoot.getElementById('go').disabled = true; });
+    await expect(control.send('tap', { target: 'Entrar' })).rejects.toMatchObject({ code: 'ELEMENT_NOT_ACTIONABLE', details: { reason: 'o elemento está desativado' } });
   } finally { await context.close(); }
 });
 

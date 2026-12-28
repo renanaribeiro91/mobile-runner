@@ -3,14 +3,14 @@ import { assignRefs, resolveRef } from '../../../domain/screen/tree/nodes/refs.m
 import { flatten } from '../../../domain/screen/tree/nodes/nodes.mjs';
 import { namedNodes, whereabouts } from '../../../domain/screen/tree/sources/named-nodes.mjs';
 import { centreOf, distance } from '../../../domain/screen/facts/screen-geometry.mjs';
-import { FIRST_LOOK_MS, OFFERED, OPENING_LOOKS, OPENING_MS } from '../../session/control/device-control.constants.mjs';
+import { FIRST_LOOK_MS, OFFERED, OPENING_LOOKS, OPENING_MS, STILL_LOOKS } from '../../session/control/device-control.constants.mjs';
 
 const labelled = (/** @type {any[]} */ nodes) => nodes.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value ?? ''}"` }));
 /** What can be acted on now, offered when what was asked is not there. */
 export const actionable = (/** @type {any[]} */ nodes) => labelled(nodes.filter(node => node.actions?.length).slice(0, OFFERED));
 
-/** Finds on the screen the element a ref or a text points to. @param {{ table: any, glance: () => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps */
-export function createElementFinder({ table, glance, now, sleep }) {
+/** Finds on the screen the element a ref or a text points to. @param {{ table: any, glance: () => Promise<any>, whole: () => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps */
+export function createElementFinder({ table, glance, whole, now, sleep }) {
   /**
    * The element a ref points to. A ref that is gone is found again on the current screen by what it was (key, else role and name, narrowed by test id, then by the nearest place):
    * one clear match is used and told (an action with an effect needs it to be the only one of that kind), otherwise the actionable elements there are now are offered. `view` carries the one reading the call makes.
@@ -41,15 +41,29 @@ export function createElementFinder({ table, glance, now, sleep }) {
     return { ask: 'AMBIGUOUS', options: chosen.map(node => ({ id: node.ref, name: `${node.role} "${node.name ?? node.value}" (${whereabouts(node, nodes)})` })) };
   }
 
-  /** The named element; right after an action the next screen may still be opening, so one that is not there yet is looked for a little longer before being told missing. */
+  /** The one element of the page with that name that is out of view; nothing when there is none or the name does not say which. */
+  async function furtherDown(/** @type {string} */ text, /** @type {{ near?: string, inside?: string }} */ where) {
+    const found = byName(await whole(), text, where);
+    return 'ask' in found || found.source !== 'web' ? undefined : found;
+  }
+
+  /**
+   * The named element; right after an action the next screen may still be opening, so one that is not there yet is looked for a little longer before being told missing.
+   * On a page that stands still, one further down is found too: the touch brings it into view. `view.seen` stays what is in view.
+   */
   async function namedSoon(/** @type {{ seen?: any }} */ view, /** @type {string} */ text, /** @type {{ near?: string, inside?: string }} */ where, /** @type {{ by: string, actedAt: number }} */ { by, actedAt }) {
     let found = byName(view.seen, text, where);
-    for (let looks = 0; by !== 'person' && 'ask' in found && found.ask === 'NOT_FOUND' && looks < OPENING_LOOKS && now() - actedAt < OPENING_MS; looks++) {
+    const missing = () => by !== 'person' && 'ask' in found && found.ask === 'NOT_FOUND';
+    let still = 0;
+    for (let looks = 0; missing() && looks < OPENING_LOOKS && now() - actedAt < OPENING_MS; looks++) {
+      const { signature } = view.seen;
       await sleep(FIRST_LOOK_MS);
       view.seen = await glance();
+      still = view.seen.signature === signature && !view.seen.loading ? still + 1 : 0;
       found = byName(view.seen, text, where);
+      if (still === STILL_LOOKS && missing()) { const below = await furtherDown(text, where); if (below) return below; still = -OPENING_LOOKS; }
     }
-    return found;
+    return missing() && still >= 0 ? await furtherDown(text, where) ?? found : found;
   }
 
   return { locate, namedSoon };

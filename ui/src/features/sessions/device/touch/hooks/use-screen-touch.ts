@@ -4,7 +4,7 @@ import { pointOn, sendInput } from '../model/device-input';
 import type { Input } from '../types/device-input.types';
 import { useDeviceKeys } from './use-device-keys';
 import { useDevicePress } from './use-device-press';
-import { useElementPick } from './use-element-pick';
+import { useElementPick } from '../../pick/hooks/use-element-pick';
 import { PREPARING_MS, PREPARING_TOUCH } from '../constants/use-screen-touch.constants.ts';
 import type { Options } from '../types/use-screen-touch.types';
 

@@ -46,7 +46,7 @@ export const controlTools = [
     } },
   { name: 'device_wait', annotations: hints('Esperar a tela', true), description: 'Espera a tela ficar como você precisa: um texto, papel ou nome aparecer (ou sumir com gone), um ref voltar a existir, a página chegar a uma url, ou a tela ficar parada (idle: duas leituras iguais e a página carregada). Com any, várias alternativas ao mesmo tempo. Se um diálogo pede resposta e a tela para nele, responde logo com DIALOG_OPEN; sem o resultado no tempo, TIMEOUT: os dois com o título, o diálogo aberto, o nome mais parecido e a última leitura.',
     inputSchema: { type: 'object', properties: { session: string('Id da sessão.'), for: waitFields,
-      timeoutMs: { type: 'integer', minimum: 1, maximum: 60000, description: 'Padrão 10000.' }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000, description: 'Padrão 500.' } }, required: ['session', 'for'], additionalProperties: false },
+      timeoutMs: { type: 'integer', minimum: 1, maximum: 60000, description: 'Padrão 10000; enquanto o app mostra que está processando, até 60000.' }, intervalMs: { type: 'integer', minimum: 100, maximum: 5000, description: 'Padrão 500.' } }, required: ['session', 'for'], additionalProperties: false },
     async run(args, call) {
       const { session, ...rest } = args;
       const done = await call('device.wait', { sessionId: session, ...compact(rest) });

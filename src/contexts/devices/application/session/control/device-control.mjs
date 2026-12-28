@@ -35,7 +35,7 @@ export function createDeviceControl({ native, web, operations, notices, log, ask
   const sources = createSessionSources({ native, web, operations, platform });
   const reader = createScreenReader({ sources, native, now });
   const { glance, unread } = reader;
-  const finder = createElementFinder({ table, glance, now, sleep });
+  const finder = createElementFinder({ table, glance, whole: () => reader.read({ scope: 'all' }), now, sleep });
   const look = createScreenWait({ glance, unread, table, now, sleep, ...(typeof web?.url === 'function' ? { url: () => web.url() } : {}) });
   const clearing = createKnownNotices({ notices, table, sources, reader, log, now, sleep });
   const gesture = createGesture({ clearing, sources, reader, finder, reachable: createReachableTarget({ reader, native, sleep }), look, table, native, web, log, now, sleep });

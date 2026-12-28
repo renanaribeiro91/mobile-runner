@@ -1,5 +1,6 @@
 // @ts-check
 import os from 'node:os';
+import path from 'node:path';
 import { intent } from '../../request/run/run-intent.mjs';
 import { runnablePlatforms } from '../../request/projects/project-platforms.mjs';
 import { ToolError } from '../../server/calls/tool-error.mjs';
@@ -12,21 +13,27 @@ const knownText = ({ paths, notices }) => [
   ...(notices.length ? ['Avisos conhecidos:', ...notices.map(notice => `- "${notice.see}", fecha em "${notice.tap}": ${notice.on ? 'ligado' : 'desligado'} (id ${notice.id})`)] : ['Nenhum aviso conhecido.'])].join('\n');
 
 /** The way from the place found to the server, a line per file, and what is not on this machine said as such. @param {{ calls: any[], steps: any[] }} way */
-const wayText = ({ calls, steps }) => {
-  const step = (/** @type {any} */ at) => `    ${at.kind} ${at.project} ${at.file}:${at.line}${at.name ? ` ${at.name}` : ''}`;
+const wayText = ({ calls, steps }, /** @type {(id: string) => string} */ named) => {
+  const step = (/** @type {any} */ at) => `    ${at.kind} ${named(at.project)} ${at.file}:${at.line}${at.name ? ` ${at.name}` : ''}`;
   if (!calls.length) return steps.length ? ['  Não achei chamada ao servidor a partir daqui. Fui até:', ...steps.map(step)] : ['  Daqui não consigo seguir pelo código: abra o arquivo.'];
-  return calls.flatMap(call => [`  Caminho de ${[call.verb, call.address ?? `(endereço montado em outro lugar: ${call.written})`].filter(Boolean).join(' ')}:`, ...call.steps.map(step),
-    ...(call.server ? [] : ['    servidor: o código que responde não está nesta máquina, ou não o reconheci. Prove pela requisição; se precisar do código, pergunte à pessoa em que pasta ele está e repita com server.'])]);
+  return calls.flatMap(call => [`  Caminho de ${[call.verb, call.address ?? `(endereço montado em outro lugar: ${call.written})`].filter(Boolean).join(' ')}:`, ...call.steps.map(step), ...(call.server ? [] : ['    servidor: não está nesta máquina'])]);
 };
 
-/** Where each term is, with each project's folder said once. @param {{ results: any[], projects: any[], unread?: string[] }} found */
-const codeText = ({ results, projects, unread }) => [
-  ...projects.map(place => `${place.project} = ${place.root}${place.sha ? ` (commit ${place.sha.slice(0, 7)}, pode ser diferente da pasta)` : ''}`),
-  ...results.flatMap(({ term, places, more, path }) => ['', `"${term}"${places.length ? '' : ': não achei. Tente um trecho menor, a rota ou o endereço da chamada.'}`,
-    ...places.map((/** @type {any} */ place) => `- ${place.project} ${place.file}:${place.line} · ${place.partial ? 'parecido, ' : ''}${place.why}${place.code ? ` · código em ${place.code}` : ''}\n  ${place.text}`),
-    ...(more ? [`  e mais ${more} ${more === 1 ? 'arquivo' : 'arquivos'}`] : []), ...(path ? wayText(path) : [])]),
-  ...(unread?.length ? ['', `Não consegui ler: ${unread.join(', ')}.`] : []),
-].join('\n').trim();
+/** Where each term is, with each project's folder and what to do about a server that is not here said once. @param {{ results: any[], projects: any[], unread?: string[] }} found */
+const codeText = ({ results, projects, unread }) => {
+  const folders = projects.map(place => path.basename(place.root));
+  // The id of a project is long and comes on every line: its folder says the same, unless two of them share the name.
+  const named = (/** @type {string} */ id) => { const folder = folders[projects.findIndex(place => place.project === id)]; return folder && folders.indexOf(folder) === folders.lastIndexOf(folder) ? folder : id; };
+  const away = results.some(({ path: way }) => way?.calls.some((/** @type {any} */ call) => !call.server));
+  return [
+    ...projects.map(place => `${named(place.project)} = ${place.root}${place.sha ? ` (commit ${place.sha.slice(0, 7)}, pode ser diferente da pasta)` : ''}`),
+    ...results.flatMap(({ term, places, more, path: way }) => ['', `"${term}"${places.length ? '' : ': não achei. Tente um trecho menor, a rota ou o endereço da chamada.'}`,
+      ...places.map((/** @type {any} */ place) => `- ${named(place.project)} ${place.file}:${place.line} · ${place.partial ? 'parecido, ' : ''}${place.why}${place.code ? ` · código em ${place.code}` : ''}\n  ${place.text}`),
+      ...(more ? [`  e mais ${more} ${more === 1 ? 'arquivo' : 'arquivos'}`] : []), ...(way ? wayText(way, named) : [])]),
+    ...(away ? ['', 'O código do servidor não está nesta máquina, ou não o reconheci: prove pela requisição; se precisar dele, pergunte à pessoa em que pasta está e repita com server.'] : []),
+    ...(unread?.length ? ['', `Não consegui ler: ${unread.join(', ')}.`] : []),
+  ].join('\n').trim();
+};
 
 /** The registered projects, their file and their code. @type {import('../catalog/tool.d.mts').ToolDefinition[]} */
 export const projectsTools = [

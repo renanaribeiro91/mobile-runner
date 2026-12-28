@@ -24,6 +24,8 @@ Para escolher você mesmo, digite `/` no Claude Code e o nome com o prefixo, com
 
 ### O que vale para todas
 
+- **Regra de negócio:** antes de corrigir ou reprovar, o agente diz qual é o comportamento certo e de onde tirou: o que você enviou, os documentos do projeto ou o lugar onde a sua empresa guarda as regras, seja qual for a ferramenta, desde que o Claude tenha acesso a ela. Sem acesso, cole o texto. O código mostra como o app faz hoje, não o que é certo. Se ninguém escreveu a regra, ou se duas fontes se contradizem, ele pergunta.
+- **Falha que não é do app:** servidor fora do ar, massa vencida ou código por SMS deixam o passo como não verificado, com a causa, e não como reprovado.
 - **Prova:** toda conclusão aponta para uma captura, uma linha de log, uma requisição ou uma ação do Store.
 - **Não verificado:** o que o agente não conferiu aparece com esse nome, em vez de ficar escondido.
 - **Seu código:** só `corrigir-codigo` muda arquivos do app, e só quando você pede. Commit e push também só a pedido.
@@ -95,6 +97,7 @@ Pedido: "O que tem no armazenamento depois de abrir o carrinho?"
 
 Pedido: "Corrige o total do carrinho e prova."
 
+> - **Regra:** o total é preço vezes quantidade (card LOJA-214, seção "Carrinho").
 > - **Mudança:** `src/app/carrinho/carrinho.service.ts:48`, a quantidade agora vai como número.
 > - **Antes:** `POST 500 /carrinho/total`, total parado em R$ 40,00 (requisição `0mxqh2k9a-3c`, captura das 14:02).
 > - **Depois:** `POST 200 /carrinho/total`, total de R$ 80,00 (requisição `0mxqj71fd-1b`, captura das 14:21).

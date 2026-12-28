@@ -13,8 +13,8 @@ import { createIosDevice } from '../../../../contexts/devices/infrastructure/ios
 import { createIosNative, withNativeGestures } from '../../../../contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
 import { createMirroring } from '../../../../contexts/devices/infrastructure/ios/mirroring/mirroring.mjs';
 import { createDevicectlOps } from '../../../../contexts/devices/infrastructure/ios/device/devicectl/ops-devicectl.mjs';
-import { createSimctlOps } from '../../../../contexts/devices/infrastructure/ios/simulator/ops-simctl.mjs';
-import { simctlRunner } from '../../../../contexts/devices/infrastructure/ios/simulator/simulator.mjs';
+import { createSimctlOps } from '../../../../contexts/devices/infrastructure/ios/simulator/operations/ops-simctl.mjs';
+import { simctlRunner } from '../../../../contexts/devices/infrastructure/ios/simulator/window/simulator.mjs';
 import { captureRenderedScreen } from '../../../../contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
 import { createCdpPage } from '../../../../contexts/devices/infrastructure/web/page/cdp-page.mjs';
 import { createWebOps } from '../../../../contexts/devices/infrastructure/web/operations/ops-web.mjs';

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fixture } from '../../../../../support/core/helpers.mjs';
 import { appPid } from '../../../../../../src/contexts/devices/infrastructure/android/app/android-app.mjs';
-import { simulatorAppRunning } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/simulator.mjs';
+import { simulatorAppRunning } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/window/simulator.mjs';
 import { avdImageSdk } from '../../../../../../src/contexts/devices/infrastructure/android/emulator/avd.mjs';
 
 const timeout = () => Object.assign(new Error('timed out'), { killed: true, code: null });

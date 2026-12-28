@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
-import { granted } from '../../../../../support/core/approval.mjs';
-import { createSimctlOps, simctlFailure, userApps } from '../../../../../../src/contexts/devices/infrastructure/ios/simulator/ops-simctl.mjs';
-import { createDeviceControl } from '../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
-import { allOpKeys } from '../../../../../../src/contexts/devices/domain/control/environment/device-ops.mjs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fixture } from '../../../../../../support/core/helpers.mjs';
+import { granted } from '../../../../../../support/core/approval.mjs';
+import { createSimctlOps, simctlFailure, userApps } from '../../../../../../../src/contexts/devices/infrastructure/ios/simulator/operations/ops-simctl.mjs';
+import { createDeviceControl } from '../../../../../../../src/contexts/devices/application/session/control/device-control.mjs';
+import { allOpKeys } from '../../../../../../../src/contexts/devices/domain/control/environment/device-ops.mjs';
 
-const listing = readFileSync(new URL('../../../../../fixtures/wda/apps/listapps.txt', import.meta.url), 'utf8');
+const listing = readFileSync(new URL('../../../../../../fixtures/wda/apps/listapps.txt', import.meta.url), 'utf8');
 // What `xcrun simctl` printed on this Mac when it refused (stderr of the real command).
 const REFUSALS = {
   launch: 'An error was encountered processing the command (domain=FBSOpenApplicationServiceErrorDomain, code=4):\nSimulator device failed to launch com.not.installed.\nUnderlying error (domain=FBSOpenApplicationServiceErrorDomain, code=4):\n\tThe request to open "com.not.installed" failed.\n',
@@ -14,7 +16,7 @@ const REFUSALS = {
   openurl: 'An error was encountered processing the command (domain=NSOSStatusErrorDomain, code=-50):\nSimulator device failed to open notaurl.\n',
 };
 
-function sim({ appId = 'com.example.app', failing = {}, outputs = {}, rotate } = {}) {
+function sim({ appId = 'com.example.app', failing = {}, outputs = {}, root } = {}) {
   const calls = [], files = [];
   const simctl = async (verb, args) => {
     calls.push([verb, ...args]);
@@ -22,7 +24,7 @@ function sim({ appId = 'com.example.app', failing = {}, outputs = {}, rotate } =
     if (failing[verb]) throw Object.assign(new Error(`Command failed: xcrun simctl ${verb}`), { stderr: failing[verb] });
     return outputs[verb] ?? '';
   };
-  const operations = createSimctlOps({ simctl, appId, rotate });
+  const operations = createSimctlOps({ simctl, appId, ...(root ? { root } : {}) });
   return { calls, files, operations, control: createDeviceControl({ operations, platform: 'ios' }) };
 }
 
@@ -49,11 +51,36 @@ test('app: abrir, fechar, instalar e desinstalar chamam o simctl certo; fechar a
   await assert.rejects(refused.control.operate('app', 'launch', { params: { app: 'com.not.installed' } }), error => error.code === 'DEVICE_OPERATION_FAILED' && /failed to launch com.not.installed/.test(error.details.reason));
 });
 
-test('desinstalar sem a aprovação da pessoa não chega ao simctl; limpar dados diz que o simctl não tem comando', async () => {
+test('desinstalar ou limpar dados sem a aprovação da pessoa não chega ao simctl', async () => {
   const { control, calls } = sim();
   await assert.rejects(control.operate('app', 'uninstall', {}), { code: 'CONFIRMATION_REQUIRED' });
   assert.deepEqual(calls, []);
-  await assert.rejects(control.operate('app', 'clear_data', {}), error => error.code === 'OPERATION_UNSUPPORTED' && /simctl não tem um comando/.test(error.details.reason));
+  await assert.rejects(control.operate('app', 'clear_data', {}), { code: 'CONFIRMATION_REQUIRED' });
+  assert.deepEqual(calls, []);
+});
+
+test('limpar dados instala de novo uma cópia do próprio app, e só o tira depois de ter a cópia', async t => {
+  const place = await fixture(t), bundle = path.join(place, 'Loja.app');
+  mkdirSync(bundle); writeFileSync(path.join(bundle, 'Info.plist'), 'app');
+  const { operations, calls } = sim({ root: place, outputs: { appinfo: 'ApplicationType = User;', get_app_container: `${bundle}\n` } });
+  await operations['app.clear_data'].run({ app: 'com.example.app' });
+  assert.deepEqual(calls.map(([verb]) => verb), ['appinfo', 'get_app_container', 'terminate', 'uninstall', 'install']);
+  assert.equal(path.basename(calls[4][1]), 'Loja.app');
+  assert.notEqual(calls[4][1], bundle);
+  assert.equal(existsSync(calls[4][1]), false, 'a cópia não fica no disco');
+  const lost = sim({ root: place, outputs: { appinfo: 'ApplicationType = User;', get_app_container: path.join(place, 'nada.app') } });
+  await assert.rejects(lost.operations['app.clear_data'].run({ app: 'com.example.app' }));
+  assert.ok(!lost.calls.some(([verb]) => verb === 'uninstall'), 'sem a cópia, o app fica');
+});
+
+test('biometria aceita ou negada, e a fonte do painel vira a categoria de texto mais próxima do iOS', async () => {
+  const { control, calls } = sim();
+  await control.operate('system', 'biometric', { params: { action: 'touch' } });
+  await control.operate('system', 'biometric', { params: { action: 'remove' } });
+  assert.deepEqual(calls.map(call => call.at(-1)), ['com.apple.BiometricKit.enrollmentChanged', 'com.apple.BiometricKit_Sim.pearl.match', 'com.apple.BiometricKit.enrollmentChanged', 'com.apple.BiometricKit_Sim.pearl.nomatch']);
+  calls.length = 0;
+  for (const scale of [0.9, 1, 1.3]) await control.operate('environment', 'font_scale', { params: { scale } });
+  assert.deepEqual(calls.map(call => call.at(-1)), ['small', 'large', 'extra-extra-extra-large']);
 });
 
 test('estado do app: roda quando o launchctl lista um pid; app que não está instalado é recusado antes', async () => {
@@ -108,7 +135,7 @@ test('capacidades do Simulador: o que roda e o que não roda, cada um com motivo
   const { operations } = sim().control.capabilities();
   assert.deepEqual(Object.keys(operations).sort(), allOpKeys().sort());
   const running = Object.entries(operations).filter(([, info]) => info.via).map(([key]) => key).sort();
-  assert.deepEqual(running, ['app.install', 'app.launch', 'app.list', 'app.open_url', 'app.relaunch', 'app.state', 'app.terminate', 'app.uninstall', 'environment.content_size',
-    'location.clear', 'location.set', 'permissions.grant', 'permissions.reset', 'permissions.revoke', 'system.notification', 'system.status_bar', 'system.status_bar_clear']);
+  assert.deepEqual(running, ['app.clear_data', 'app.install', 'app.launch', 'app.list', 'app.open_url', 'app.relaunch', 'app.state', 'app.terminate', 'app.uninstall', 'environment.content_size', 'environment.font_scale',
+    'location.clear', 'location.set', 'permissions.grant', 'permissions.reset', 'permissions.revoke', 'system.biometric', 'system.notification', 'system.status_bar', 'system.status_bar_clear']);
   for (const [key, info] of Object.entries(operations)) if (!info.via) assert.ok(info.reason.length > 20, `${key} diz por quê`);
 });

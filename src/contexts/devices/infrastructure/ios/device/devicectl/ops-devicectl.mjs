@@ -2,7 +2,7 @@
 import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { iosDeviceFailure } from '../../../connection/failures/device-failures.mjs';
-import { NO_SANDBOX, NETWORK } from './ops-devicectl.constants.mjs';
+import { NO_SANDBOX, NETWORK, SAFARI } from './ops-devicectl.constants.mjs';
 import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
 
 /** What `devicectl` printed that says what went wrong, as a code that names the action (locked, Developer Mode, trust) or the line it printed. @param {any} error */
@@ -16,7 +16,7 @@ export function devicectlFailure(error) {
 
 /**
  * What changes a real iPhone's own state, over `xcrun devicectl` (read from `xcrun devicectl help device <subcommand>` on this Mac): launch, terminate,
- * install, uninstall, state and the list of apps. iOS gives no command for location, permissions, network, the system theme, notifications or the app's data, so
+ * install, uninstall, state, the list of apps and an address, opened in Safari. iOS gives no command for location, permissions, network, the system theme, notifications or the app's data, so
  * those say why. `devicectl(args, timeoutMs)` returns the `result` of its JSON file; `terminate(app)` and `running(app)` are the Runner's own helpers.
  * @param {{ devicectl: (args: string[], timeoutMs?: number) => Promise<any>, deviceId: string, appId?: string, terminate: (app: string) => Promise<void>, running: (app: string) => Promise<boolean | undefined> }} deps
  */
@@ -46,7 +46,7 @@ export function createDevicectlOps({ devicectl, deviceId, appId, terminate, runn
       const { apps = [] } = await call(['device', 'info', 'apps', '--device', deviceId]);
       return { apps: apps.map((/** @type {any} */ item) => item.bundleIdentifier).filter(Boolean).sort().slice(0, 300) };
     } },
-    'app.open_url': no('O Runner não tem como abrir um endereço no iPhone de fora do app; abra o Safari com device_app launch e digite o endereço.'),
+    'app.open_url': { run: async (/** @type {any} */ { url }) => { await call(['device', 'process', 'launch', '--device', deviceId, '--payload-url', url, SAFARI], 60000); } },
 
     'location.set': no('O iPhone não aceita localização simulada por comando: só o Simulador aceita.'),
     'location.clear': no('O iPhone não aceita localização simulada por comando: só o Simulador aceita.'),

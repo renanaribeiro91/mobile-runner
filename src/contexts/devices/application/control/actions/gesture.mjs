@@ -45,8 +45,8 @@ export function createGesture({ clearing, sources, reader, finder, reachable, lo
 
   async function act(/** @type {string} */ op, /** @type {any} */ entry, /** @type {any} */ args, /** @type {{ view: { seen?: any }, toEntry: any, by: string, started: number, expect?: string, timeoutMs?: number, clear?: any }} */ { view, toEntry, by, started, expect, timeoutMs, clear }) {
     const adapter = sources.route(op, entry);
-    // A touch made inside the page does not go through the screen: the page scrolls an element into view itself, and nothing over the app gets in its way.
-    const onScreen = TOUCHES.has(op) && adapter !== web;
+    // A touch made inside the page does not go through the screen: the page scrolls an element into view itself, and nothing over the app gets in its way. On the iPhone the page's touches are made on the screen.
+    const onScreen = TOUCHES.has(op) && (adapter !== web || web.onScreen === true);
     const reach = entry && onScreen && !entry.state?.focused;
     // Typing always changes the field, so text ops skip the before/after readings that only say whether the screen changed.
     const watch = args.check !== false && !TEXT_OPS.has(op);
@@ -61,7 +61,7 @@ export function createGesture({ clearing, sources, reader, finder, reachable, lo
     const after = watch && before ? await afterwards(before, Boolean(expect)) : undefined;
     actedAt = now();
     await record(op, args, entry, { ok: true, started, by });
-    const met = expect ? await look({ text: expect }, { timeoutMs: timeoutMs ?? EXPECT_MS, seen: after, clear }) : undefined;
+    const met = expect ? await look({ text: expect }, { timeoutMs, usualMs: EXPECT_MS, seen: after, clear }) : undefined;
     const verified = readingsAgree(before, after), changed = verified && after.signature !== before.signature;
     return { ok: true, resumo: activityText(op, entry, wordsOf(args, entry)), ...(under ? { noPonto: `${under.role} "${under.name}"` } : {}),
       ...(verified ? { mudou: changed, ...(changed ? { ...screenDiff(before.nodes, after.nodes), ...screenHead(after.nodes) } : {}) } : watch || outcome?.confirmado === false ? { confirmado: false } : {}),

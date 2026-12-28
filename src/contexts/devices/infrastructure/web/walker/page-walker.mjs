@@ -197,9 +197,18 @@ function pageWalker(request) {
     for (let node = inner; node; node = node.assignedSlot || parentGetter.call(node) || node.host) if (node === outer) return true;
     return false;
   }
+  // Whether a point over `from` presses `el` because both are in its `<label>` (how lists, checkboxes and switches with a drawing of their own are made); another control on the way takes the press for itself.
+  function inLabelOf(el, from) {
+    for (let node = from; node; node = node.assignedSlot || parentGetter.call(node) || node.host) {
+      if (node.tagName === 'LABEL') return node.control === el;
+      if (/^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/.test(node.tagName)) return false;
+    }
+    return false;
+  }
   // The label of a button that is a component is text of the host, shown inside the button by a slot: the browser answers the host for a point over it, and nothing covers the button.
   function isOwnLabel(el, hit) {
-    return Boolean(hit.shadowRoot) && Array.from(childrenOf(hit)).some((child) => child.nodeType === 3 && child.assignedSlot && composedContains(el, child));
+    const slotted = hit.shadowRoot ? Array.from(childrenOf(hit)).filter((child) => child.nodeType === 3 && child.assignedSlot) : [];
+    return inLabelOf(el, hit) || slotted.some((child) => composedContains(el, child) || inLabelOf(el, child));
   }
   // The element really on top at a point, through every shadow root on the way down.
   function topmostAt(doc, x, y) {
@@ -243,12 +252,16 @@ function pageWalker(request) {
   async function prepare(key) {
     const el = element(key);
     if (!el) return { error: 'STALE' };
-    if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') return { error: 'DISABLED' };
     try { el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); } catch (_e) { el.scrollIntoView({ block: 'center', inline: 'center' }); }
     await settled(el);
-    // A loading or toast overlay goes away by itself: what covers the element is waited out for a moment before the tap is refused.
+    // A loading or toast overlay goes away by itself, and a form just filled takes a moment to turn its button on: both are waited for before the tap is refused.
     let rect, cx, cy;
-    for (const end = Date.now() + 3000; ;) {
+    for (const began = Date.now(), end = began + 3000; ;) {
+      if (el.disabled === true || el.getAttribute('aria-disabled') === 'true') {
+        if (Date.now() >= began + 1000) return { error: 'DISABLED' };
+        await new Promise(resolve => setTimeout(resolve, 100));
+        continue;
+      }
       rect = el.getBoundingClientRect();
       if (!rect.width || !rect.height || getComputedStyle(el).visibility === 'hidden') return { error: 'HIDDEN' };
       cx = rect.left + rect.width / 2; cy = rect.top + rect.height / 2;

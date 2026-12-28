@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fixture } from '../../support/core/helpers.mjs';
 import { createWdaManager } from '../../../src/contexts/devices/infrastructure/ios/agent/lifecycle/wda-manager.mjs';
 import { createIosNative, withNativeGestures } from '../../../src/contexts/devices/infrastructure/ios/control/native/ios-native.mjs';
-import { createSimctlOps } from '../../../src/contexts/devices/infrastructure/ios/simulator/ops-simctl.mjs';
+import { createSimctlOps } from '../../../src/contexts/devices/infrastructure/ios/simulator/operations/ops-simctl.mjs';
 import { createCdpPage } from '../../../src/contexts/devices/infrastructure/web/page/cdp-page.mjs';
 import { createDeviceControl } from '../../../src/contexts/devices/application/session/control/device-control.mjs';
 import { startIosObserver } from '../../../src/contexts/observation/infrastructure/capture/native/ios/ios-inspector.mjs';

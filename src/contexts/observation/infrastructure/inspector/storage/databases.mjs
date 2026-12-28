@@ -7,7 +7,7 @@ import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
 import { adbRunner } from '../../../../devices/infrastructure/android/adb/adb-devices.mjs';
 import { coreDeviceId, isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { devicectl } from '../../../../devices/infrastructure/ios/device/devicectl/devicectl.mjs';
-import { simctlRunner } from '../../../../devices/infrastructure/ios/simulator/simulator.mjs';
+import { simctlRunner } from '../../../../devices/infrastructure/ios/simulator/window/simulator.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { androidSource, iphoneSource, simulatorSource } from './sql-source.mjs';
 import { onDevice } from '../../../../devices/infrastructure/android/adb/adb-address.mjs';

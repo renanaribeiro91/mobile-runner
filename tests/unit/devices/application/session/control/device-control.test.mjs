@@ -444,6 +444,53 @@ test('agir pelo nome acha o elemento na leitura da própria ação; nome que nã
   assert.equal(web.calls.length, 2, 'nada foi tocado quando não deu para saber qual');
 });
 
+/** A page with "Avançar" out of view: `reveal` brings it in, as the real page does. */
+function longPage({ onScreen, buttons = ['9'] } = {}) {
+  let shown = false;
+  const below = () => buttons.map((key, index) => node(key, 'button', 'Avançar', rect(10, shown ? 700 : 1500 + index * 100)));
+  const web = fakeAdapter(login, { onScreen, observe: async ({ scope }) => ({ screen, nodes: [...login(), ...(shown || scope === 'all' ? below() : [])] }), reveal: async () => { shown = true; } });
+  web.tap = async entry => { web.calls.push(['tap', entry.key, entry.rect.y]); };
+  return web;
+}
+
+test('botão fora da tela é achado pelo nome; no iPhone, onde o toque é na tela, a página o traz antes e o toque vai para o lugar novo', async () => {
+  const inside = longPage();
+  assert.equal((await createDeviceControl({ web: inside, sleep: noSleep }).send('tap', { target: 'Avançar' })).ok, true);
+  assert.deepEqual(inside.calls, [['tap', '9', 1500]], 'a própria página rola até ele');
+  const phone = longPage({ onScreen: true });
+  assert.equal((await createDeviceControl({ web: phone, sleep: noSleep }).send('tap', { target: 'Avançar' })).ok, true);
+  assert.deepEqual(phone.calls, [['tap', '9', 700]]);
+  const two = longPage({ buttons: ['8', '9'] });
+  assert.equal((await createDeviceControl({ web: two, sleep: noSleep }).send('tap', { target: 'Avançar' })).ask, 'NOT_FOUND', 'dois iguais fora da tela: nenhum é tocado');
+  assert.deepEqual(two.calls, []);
+});
+
+test('elemento desativado da tela do sistema não recebe o toque; se ele se ativa logo, recebe', async () => {
+  let looks = 0, wakes = Infinity;
+  const native = fakeAdapter(() => [node(undefined, 'button', 'recibo.jpg', rect(10, 100), { source: 'native', state: ++looks > wakes ? {} : { disabled: true } })]);
+  const control = createDeviceControl({ native, sleep: noSleep });
+  await assert.rejects(control.send('tap', { target: 'recibo.jpg' }), { code: 'ELEMENT_NOT_ACTIONABLE' });
+  assert.deepEqual(native.calls, []);
+  wakes = looks + 1;
+  assert.equal((await control.send('tap', { target: 'recibo.jpg' })).ok, true);
+});
+
+test('esperar: enquanto o app mostra que está processando a espera continua, e "Processando" não passa pelo diálogo esperado', async () => {
+  let t = 0;
+  const working = { ...node('5', 'dialog', 'Processando...', rect(0, 0)), actions: [], children: [{ ...node('6', 'text', 'Processando...', rect(0, 0)), actions: [] }] };
+  const answer = { ...node('7', 'dialog', 'Enviado', rect(0, 0)), children: [node('8', 'button', 'Ok', rect(10, 10))] };
+  const make = until => createDeviceControl({ web: fakeAdapter(() => t < until ? [working] : [answer]), now: () => t, sleep: async ms => { t += ms; } });
+  assert.equal((await make(25000).wait({ for: { text: 'Processando', gone: true } })).ok, true);
+  t = 0;
+  const met = await make(25000).wait({ for: { role: 'dialog' } });
+  assert.deepEqual([met.ok, met.achado], [true, 'dialog "Enviado"']);
+  t = 0;
+  assert.equal((await make(25000).wait({ for: { text: 'Enviado' }, timeoutMs: 3000 })).ok, false, 'o tempo pedido vale');
+  t = 0;
+  assert.equal((await make(Infinity).wait({ for: { text: 'Enviado' } })).ok, false);
+  assert.ok(t <= 62000, `tem fim: ${t}`);
+});
+
 test('digitar e limpar não leem a tela antes e depois: o campo sempre muda e o resultado não depende disso', async () => {
   let reads = 0;
   const web = fakeAdapter(login, { clear: async () => {} });
@@ -573,7 +620,7 @@ test('depois de uma ação, o elemento da tela que ainda abre é esperado; sem a
   web.tap = async (entry, args) => { opened = true; looks = 0; web.calls.push(['tap', entry?.key, args]); };
   const control = createDeviceControl({ web, sleep: noSleep });
   assert.equal((await control.send('tap', { target: 'Pedido 03' })).ask, 'NOT_FOUND');
-  assert.equal(looks, 1);
+  assert.equal(looks, 2, 'o que se vê e, uma vez, o que está fora da tela');
   assert.equal((await control.send('tap', { target: 'Entrar' })).ok, true);
   assert.equal((await control.send('tap', { target: 'Pedido 03' })).ok, true);
   assert.deepEqual(web.calls.map(([, key]) => key), ['1', '9']);

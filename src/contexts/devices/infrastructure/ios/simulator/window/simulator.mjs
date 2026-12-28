@@ -1,11 +1,11 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
-import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
-import { toolFailure } from '../../../../../shared/process/failures/tool-failure.mjs';
-import { run } from '../../connection/command/device-command.mjs';
-import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { isPhysicalIos } from '../device/devicectl/physical-iphone.mjs';
-import { xcrun } from '../device/devicectl/devicectl.mjs';
+import { requireCondition } from '../../../../../../shared/domain/errors/errors.mjs';
+import { resolveBinary } from '../../../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { toolFailure } from '../../../../../../shared/process/failures/tool-failure.mjs';
+import { run } from '../../../connection/command/device-command.mjs';
+import { deviceId } from '../../../connection/command/device-command.constants.mjs';
+import { isPhysicalIos } from '../../device/devicectl/physical-iphone.mjs';
+import { xcrun } from '../../device/devicectl/devicectl.mjs';
 import { SIMULATOR_WINDOWS, QUIT_SIMULATOR } from './simulator.constants.mjs';
 
 /** Whether this Simulator is booted; `undefined` when `simctl` could not be asked. */

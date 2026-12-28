@@ -9,10 +9,10 @@ const native = () => ({ screen, nodes: [{ role: 'window', rect: { x: 0, y: 0, w:
   { role: 'button', name: 'Voltar', rect: { x: 0, y: 0, w: 80, h: 100 }, children: [] }] }] });
 const page = (extra = {}) => ({ screen, url: 'http://app/', focus: true, editing: false, nodes: [{ role: 'button', name: 'Entrar', rect: { x: 10, y: 20, w: 100, h: 40 }, children: [] }], ...extra });
 
-function setup() {
+function setup(deps = {}) {
   const calls = { native: 0 };
   let next = page();
-  const observe = createFusedObserver({ readNative: async () => { calls.native++; return native(); }, web: { observe: async () => next }, unavailable: reason => new Error(reason) });
+  const observe = createFusedObserver({ readNative: async () => { calls.native++; return native(); }, web: { observe: async () => next }, unavailable: reason => new Error(reason), ...deps });
   return { observe, calls, set: value => { next = value; } };
 }
 
@@ -54,9 +54,17 @@ test('trocar de tela com o teclado ainda fechando não relê o nativo: a altura 
   assert.equal(reads, 1);
 });
 
+test('onde a leitura nativa é a mesma para o visível e para tudo, pedir o que está fora da tela não a refaz', async () => {
+  const { observe, calls } = setup();
+  await observe({ scope: 'viewport' });
+  await observe({ scope: 'all' });
+  await observe({ scope: 'viewport' });
+  assert.equal(calls.native, 1);
+});
+
 test('campo em foco, página sem foco, outro endereço com barra do próprio app, outra orientação ou pedido do nativo leem o nativo de novo', async () => {
   for (const [change, options] of [[{ editing: true }, {}], [{ focus: false }, {}], [{ url: 'http://app/outra' }, {}], [{ screen: { ...screen, orientation: 'landscape' } }, {}], [{}, { source: ['native', 'web'] }], [{}, { scope: 'all' }]]) {
-    const { observe, calls, set } = setup();
+    const { observe, calls, set } = setup({ scoped: true });
     await observe({ scope: 'viewport' });
     set(page(change));
     await observe({ scope: 'viewport', ...options });

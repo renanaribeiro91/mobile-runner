@@ -7,7 +7,7 @@ import { compactText } from '../../../domain/screen/tree/nodes/text.mjs';
 import { flatten } from '../../../domain/screen/tree/nodes/nodes.mjs';
 import { pruneTree } from '../../../domain/screen/tree/pruning/prune.mjs';
 import { closestTo, screenDiff, screenHead } from '../../../domain/screen/facts/screen-facts.mjs';
-import { DIALOG_STILL_MS, FIRST_LOOK_MS, LOST_READINGS, TIMEOUT_NODES } from '../control/device-control.constants.mjs';
+import { DIALOG_STILL_MS, FIRST_LOOK_MS, LONGEST_WAIT_MS, LOST_READINGS, TIMEOUT_NODES, WAIT_MS, WORKING_MS } from '../control/device-control.constants.mjs';
 
 const selects = (/** @type {any} */ want) => Boolean(want.text || want.ref || want.role || want.name);
 const asked = (/** @type {any} */ want) => want.text ?? want.name ?? want.role ?? want.ref;
@@ -15,6 +15,9 @@ const labelOf = (/** @type {any} */ node) => `${node.role}${node.name ? ` "${nod
 
 /** A dialog with something to touch waits for the person; one with nothing ("Carregando") leaves by itself. */
 const asksAnswer = (/** @type {any[]} */ nodes) => flatten(nodes).some(node => node.role === 'dialog' && flatten(node.children ?? []).some(child => child.role === 'button' && child.actions?.includes('tap') && !child.state?.disabled));
+
+/** A dialog with nothing to touch in it is the app saying it is working ("Processando"). */
+const working = (/** @type {any} */ node) => node.role === 'dialog' && !flatten(node.children ?? []).some(child => child.actions?.length);
 
 /** Whether what was asked can be waited for. @param {any} want */
 export const waitable = want => want.any ? want.any.length > 0 && want.any.every(selects) : selects(want) || want.url !== undefined || Boolean(want.idle);
@@ -25,12 +28,19 @@ export const waitable = want => want.any ? want.any.length > 0 && want.any.every
  * @param {{ glance: () => Promise<any>, unread: (seen: any) => string | undefined, table: any, url?: () => Promise<any>, now: () => number, sleep: (ms: number) => Promise<void> }} deps
  */
 export function createScreenWait({ glance, unread, table, url, now, sleep }) {
-  /** @param {any} want @param {{ timeoutMs?: number, intervalMs?: number, entry?: any, seen?: any, clear?: (seen: any, wanted: (string | undefined)[]) => Promise<any> }} [options] `entry` is what `want.ref` points to; `seen` is a reading just made, looked at first; `clear` closes what is known to get in the way and answers the screen after it. @returns {Promise<any>} */
-  return async function wait(want, { timeoutMs = 10000, intervalMs = 500, entry, seen: given, clear } = {}) {
+  /** @param {any} want @param {{ timeoutMs?: number, usualMs?: number, intervalMs?: number, entry?: any, seen?: any, clear?: (seen: any, wanted: (string | undefined)[]) => Promise<any> }} [options] `entry` is what `want.ref` points to; `seen` is a reading just made, looked at first; `clear` closes what is known to get in the way and answers the screen after it. @returns {Promise<any>} */
+  return async function wait(want, { timeoutMs, usualMs = WAIT_MS, intervalMs = 500, entry, seen: given, clear } = {}) {
     if (!waitable(want)) throw new RunnerError('ARGUMENT_INVALID');
-    const limit = now() + Math.min(timeoutMs, 60000);
+    const began = now(), longest = began + LONGEST_WAIT_MS;
+    let limit = Math.min(began + (timeoutMs ?? usualMs), longest);
+    /** Nobody said how long, and the app shows it is still working: the answer is on its way. */
+    const goesOn = (/** @type {any} */ seen) => {
+      if (timeoutMs !== undefined || now() >= longest || !flatten(seen?.nodes ?? []).some(working)) return false;
+      limit = Math.min(now() + WORKING_MS, longest);
+      return true;
+    };
     const choices = want.any ?? [want];
-    const find = (/** @type {any} */ choice, /** @type {any[]} */ nodes) => flatten(nodes).find(node => (!choice.text || hasWords(`${node.name ?? ''}\n${node.value ?? ''}`, choice.text)) && (!choice.role || node.role === choice.role) &&
+    const find = (/** @type {any} */ choice, /** @type {any[]} */ nodes) => flatten(nodes).find(node => (!choice.text || hasWords(`${node.name ?? ''}\n${node.value ?? ''}`, choice.text)) && (!choice.role || node.role === choice.role && (want.gone || choice.text || choice.name || !working(node))) &&
       (!choice.name || hasWords(node.name ?? '', choice.name)) && (!choice.ref || !entry || (entry.key !== undefined ? node.key === entry.key : node.role === entry.role && node.name === entry.name)));
     /** @type {any} */ let last;
     /** @type {any} */ let before;
@@ -51,7 +61,7 @@ export function createScreenWait({ glance, unread, table, url, now, sleep }) {
       // The deadline holds even when one reading is slow: the wait answers on time and the queue moves on.
       /** @type {any} */ let timer;
       const seen = ready ?? await Promise.race([glance().catch(error => ({ error })), new Promise(resolve => { timer = setTimeout(resolve, Math.max(0, limit - now()), late); })]).finally(() => clearTimeout(timer));
-      if (seen === late) return timedOut();
+      if (seen === late) { if (goesOn(last)) continue; return timedOut(); }
       // One lost reading is not the answer: it is read again, and only a control that keeps failing is told.
       if (seen.error) {
         if (++failures >= LOST_READINGS || now() >= limit) throw seen.error;
@@ -71,7 +81,7 @@ export function createScreenWait({ glance, unread, table, url, now, sleep }) {
       if (free !== seen && now() < limit) { cleared = free; continue; }
       before = last;
       last = seen;
-      if (now() >= limit) return timedOut();
+      if (now() >= limit && !goesOn(seen)) return timedOut();
       // Looks again soon and slows down while nothing changes; a still screen is judged at the asked pace, or a pause in an animation would pass for it.
       const changed = seen.signature !== previousLook;
       if (changed) stillSince = now();

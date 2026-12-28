@@ -1,14 +1,15 @@
 // @ts-check
-import { rm, writeFile } from 'node:fs/promises';
+import { cp, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import path from 'node:path';
-import { needApp } from '../../../domain/control/environment/device-ops.mjs';
-import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { dataDir } from '../../../../../shared/files/paths/paths.mjs';
-import { scratchDirectory } from '../../../../../shared/files/paths/owned-paths.mjs';
-import { SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS } from './ops-simctl.constants.mjs';
-import { RUNNER_BUNDLE_ID } from '../agent/lifecycle/wda-manager.constants.mjs';
-import { simulatorAppRunning } from './simulator.mjs';
-import { WEB_WINDOW_ONLY } from '../../../domain/control/environment/device-answers.constants.mjs';
+import { needApp } from '../../../../domain/control/environment/device-ops.mjs';
+import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
+import { dataDir } from '../../../../../../shared/files/paths/paths.mjs';
+import { scratchDirectory } from '../../../../../../shared/files/paths/owned-paths.mjs';
+import { BIOMETRIC_ENROLLED, BIOMETRIC_SENSORS, SERVICES, NOTHING_TO_TERMINATE, NETWORK, STATUS_BAR_FLAGS, TEXT_SCALES } from './ops-simctl.constants.mjs';
+import { RUNNER_BUNDLE_ID } from '../../agent/lifecycle/wda-manager.constants.mjs';
+import { simulatorAppRunning } from '../window/simulator.mjs';
+import { WEB_WINDOW_ONLY } from '../../../../domain/control/environment/device-answers.constants.mjs';
 
 /** The first line simctl printed that says what went wrong; its own envelope lines ("An error was encountered...") say nothing. */
 export function simctlFailure(/** @type {any} */ error) {
@@ -43,6 +44,23 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
     if (!/ApplicationType/.test(await call('appinfo', [app]))) throw new RunnerError('DEVICE_OPERATION_FAILED', { reason: `O app ${app} não está instalado neste Simulador.` });
   };
   const no = (/** @type {string} */ reason) => ({ unsupported: reason });
+  const notify = (/** @type {string[]} */ args) => call('spawn', ['notifyutil', ...args], 15000);
+  const contentSize = (/** @type {string} */ size) => call('ui', ['content_size', size]);
+  const terminate = async (/** @type {string} */ app) => {
+    try { await simctl('terminate', [app], 30000); } catch (error) { if (!NOTHING_TO_TERMINATE.test(`${/** @type {any} */ (error)?.stderr ?? ''}${/** @type {any} */ (error)?.message ?? ''}`)) throw simctlFailure(error); }
+  };
+  /** The same app, installed again from a copy of itself: iOS throws the old data away with the old installation. */
+  async function reinstall(/** @type {string} */ app) {
+    await installed(app);
+    const bundle = (await call('get_app_container', [app, 'app'])).trim(), directory = await scratchDirectory(root, 'app-');
+    try {
+      const copy = path.join(directory, path.basename(bundle));
+      await cp(bundle, copy, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE });
+      await terminate(app);
+      await call('uninstall', [app]);
+      await call('install', [copy], 300000);
+    } finally { await rm(directory, { recursive: true, force: true }); }
+  }
   const service = (/** @type {string} */ name) => {
     if (!SERVICES.includes(name)) throw new RunnerError('ARGUMENT_INVALID', { reason: `Serviço desconhecido no iOS. Use ${SERVICES.join(', ')}.` });
     return name;
@@ -53,15 +71,13 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
     appId,
 
     'app.launch': { run: async (/** @type {any} */ { app }) => { await call('launch', [needApp(app)], 60000); } },
-    'app.terminate': { run: async (/** @type {any} */ { app }) => {
-      try { await simctl('terminate', [needApp(app)], 30000); } catch (error) { if (!NOTHING_TO_TERMINATE.test(`${/** @type {any} */ (error)?.stderr ?? ''}${/** @type {any} */ (error)?.message ?? ''}`)) throw simctlFailure(error); }
-    } },
+    'app.terminate': { run: async (/** @type {any} */ { app }) => { await terminate(needApp(app)); } },
     'app.install': { run: async (/** @type {any} */ { path: file }) => {
       if (!file.endsWith('.app')) throw new RunnerError('ARGUMENT_INVALID', { reason: 'No Simulador do iOS instale um .app (um .apk é do Android).' });
       await call('install', [file], 300000);
     } },
     'app.uninstall': { run: async (/** @type {any} */ { app }) => { await call('uninstall', [needApp(app)]); } },
-    'app.clear_data': no('O simctl não tem um comando que limpe os dados de um app: desinstale e instale de novo, ou apague o Simulador.'),
+    'app.clear_data': { run: async (/** @type {any} */ { app }) => { await reinstall(needApp(app)); }, degraded: 'O app é instalado de novo; o que ele guardou no Keychain do iOS continua.' },
     'app.state': { run: async (/** @type {any} */ { app }) => {
       await installed(needApp(app));
       const listing = await call('spawn', ['launchctl', 'list'], 15000);
@@ -79,8 +95,11 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
 
     'network.offline': no(NETWORK), 'network.wifi': no(NETWORK), 'network.data': no(NETWORK), 'network.throttle': no(NETWORK), 'network.reset': no(NETWORK),
 
-    'environment.font_scale': no('No iOS o tamanho do texto é uma categoria: use environment.content_size.'),
-    'environment.content_size': { run: async (/** @type {any} */ { size }) => { await call('ui', ['content_size', size]); } },
+    'environment.font_scale': { run: async (/** @type {any} */ { scale }) => {
+      const away = (/** @type {[string, number]} */ [, size]) => Math.abs(size - scale);
+      await contentSize(Object.entries(TEXT_SCALES).sort((a, b) => away(a) - away(b))[0][0]);
+    } },
+    'environment.content_size': { run: async (/** @type {any} */ { size }) => { await contentSize(size); } },
     'environment.display': no('O Simulador tem o tamanho do modelo que foi criado; crie outro Simulador para outro tamanho.'),
     'environment.display_reset': no('O Simulador tem o tamanho do modelo que foi criado; crie outro Simulador para outro tamanho.'),
     'environment.viewport': no(WEB_WINDOW_ONLY),
@@ -101,7 +120,10 @@ export function createSimctlOps({ simctl, appId, root = dataDir }) {
       await call('status_bar', ['override', ...flags]);
     } },
     'system.status_bar_clear': { run: async () => { await call('status_bar', ['clear']); } },
-    'system.biometric': no('O simctl não tem um comando de Face ID ou Touch ID.'),
+    'system.biometric': { run: async (/** @type {any} */ { action }) => {
+      await notify(['-s', BIOMETRIC_ENROLLED, '1', '-p', BIOMETRIC_ENROLLED]);
+      await notify(BIOMETRIC_SENSORS.flatMap(sensor => ['-p', `${sensor}.${action === 'touch' ? 'match' : 'nomatch'}`]));
+    } },
   };
 
 }

@@ -4,7 +4,7 @@ import { run } from '../connection/command/device-command.mjs';
 import { isPhysicalIos, physicalAppProcess } from '../ios/device/devicectl/physical-iphone.mjs';
 import { devicectl, xcrun } from '../ios/device/devicectl/devicectl.mjs';
 import { physicalAppStatus } from '../ios/device/app/iphone-app.mjs';
-import { simulatorAppRunning, simulatorBooted } from '../ios/simulator/simulator.mjs';
+import { simulatorAppRunning, simulatorBooted } from '../ios/simulator/window/simulator.mjs';
 import { adbPhones, reconnectWireless } from '../android/adb/adb-address.mjs';
 
 /** Whether the app runs: `true` or `false` when detected, `undefined` when the device could not be asked (an iPhone whose devicectl failed), which never counts as "closed". */

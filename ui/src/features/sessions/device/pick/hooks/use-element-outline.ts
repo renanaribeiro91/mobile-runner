@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { Size } from '../types/device-input.types';
+import type { Size } from '../../touch/types/device-input.types';
 import type { Found } from '../types/element-outline.types';
 
 /** The outline of the element under the pointer, moved straight on the page of the window: a render at every move would be late. */
