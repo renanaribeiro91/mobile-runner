@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useWindowVisible } from '../../../../shared/window/hooks/use-window-visible';
 import { errorOf, messageFor } from '../../../../shared/runner/model/runner-error';
 import type { MirrorIn } from '../types/screen-worker.types';
-import { STALE_MS } from '../constants/use-live-screen.constants.ts';
+import { AWAY_MS } from '../constants/use-live-screen.constants.ts';
 import type { ScreenTarget, ScreenEvent, Size, StreamState } from '../types/use-live-screen.types';
 import { useScreenPainter } from './use-screen-painter';
 import { validSize, endReason } from '../model/screen-event';
 import { useInView } from './use-in-view';
+import { useStaysOn } from './use-stays-on';
 
 /** The live picture of one device: every screen that shows a phone draws it through here. It streams only while it is on screen, or while `keep` (a recording, a request of the agent) holds it. */
 export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: boolean } = {}) {
@@ -20,9 +21,9 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
   const [attempt, setAttempt] = useState(0);
   const shown = useWindowVisible();
   const visible = useInView(holder);
-  // Hidden pages cost no device or CPU time, and a recording never freezes on the last frame.
-  const streaming = (visible && shown) || keep;
-  const { canvas, worker, picture, stale, status, setStatus, painted, shot } = useScreenPainter(id);
+  // Another tab, a minimized or covered window: a short leave keeps the picture running. Pages hidden for longer cost no device or CPU time, and a recording never freezes on the last frame.
+  const streaming = useStaysOn(visible && shown, AWAY_MS) || keep;
+  const { canvas, worker, picture, fade, status, setStatus, painted, shot } = useScreenPainter(id);
 
   // `attempt` re-opens the stream when the user clicks Reconectar.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs e setters são os mesmos em todo render.
@@ -38,26 +39,27 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
         const dimensions = { width: event.width, height: event.height }, interactive = event.interactive === true;
         meta.current = { ...dimensions, interactive };
         note({ dimensions, interactive });
-      } else if ((event.kind === 'h264' || event.kind === 'image') && event.data) {
-        const data = event.data;
-        painter.postMessage({ type: event.kind, data } satisfies MirrorIn, [data.buffer]);
+      } else if (event.kind === 'h264' && event.data) {
+        painter.postMessage({ type: 'h264', key: event.key === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
+      } else if (event.kind === 'image' && event.data) {
+        painter.postMessage({ type: 'image', data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'wait' && event.text) {
         note({ waiting: event.text }); setStatus(current => current === 'lost' ? 'connecting' : current);
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);
-        setStatus('lost'); note({ waiting: event.text ?? '' });
+        fade(event.text ? 0 : undefined); note({ waiting: event.text ?? '' });
       } else if (event.kind === 'end') {
         setStatus('ended'); note({ problem: endReason(event) });
       }
     });
     setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); note({ problem: '', waiting: '' });
-    stale.current = setTimeout(() => setStatus(current => current === 'live' ? 'lost' : current), STALE_MS);
+    fade();
     invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);
       setStatus('ended'); note({ problem: reason ?? messageFor(code) });
     });
     return () => {
-      clearTimeout(stale.current); unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
+      unsubscribe(); painter.postMessage({ type: 'stop' } satisfies MirrorIn);
       void invoke('device.stream', { [field]: id, action: 'stop' }).catch(() => {});
     };
   }, [field, id, streaming, attempt]);

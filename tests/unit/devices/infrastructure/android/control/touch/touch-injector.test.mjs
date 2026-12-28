@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTouchInjector } from '../../../../../../../src/contexts/devices/infrastructure/android/control/touch/touch-injector.mjs';
 import { encodeTouch } from '../../../../../../../src/contexts/devices/infrastructure/android/control/touch/touch-message.mjs';
-import { serverOptions, vendoredServer } from '../../../../../../../src/contexts/devices/infrastructure/android/control/touch/touch-server.mjs';
+import { TOUCH_OPTIONS } from '../../../../../../../src/contexts/devices/infrastructure/android/control/touch/touch-injector.constants.mjs';
+import { prepareServer, serverOptions, vendoredServer } from '../../../../../../../src/contexts/devices/infrastructure/android/server/phone-server.mjs';
 
 const hex = buffer => buffer.toString('hex');
 const SERVER = async () => ({ file: '/app/vendor/scrcpy-server-v5.0.1', version: '5.0.1' });
@@ -58,8 +59,8 @@ test('a pressão vai a 1.0 enquanto o dedo toca e a 0 ao levantar', () => {
 });
 
 test('o servidor sobe só para toque: sem vídeo, áudio, relógio, tela ligada nem cleanup', () => {
-  assert.deepEqual(serverOptions('0badf00d'), ['scid=0badf00d', 'log_level=error', 'tunnel_forward=true', 'video=false', 'audio=false', 'control=true',
-    'cleanup=false', 'clipboard_autosync=false', 'power_on=false', 'send_device_meta=false', 'send_dummy_byte=true']);
+  assert.deepEqual(serverOptions('0badf00d', TOUCH_OPTIONS), ['scid=0badf00d', 'log_level=error', 'tunnel_forward=true', 'audio=false', 'cleanup=false', 'power_on=false',
+    'send_device_meta=false', 'send_dummy_byte=true', 'video=false', 'control=true', 'clipboard_autosync=false']);
 });
 
 test('ciclo de vida: push, forward, servidor sem shell, conexão que espera o servidor escutar e uma conexão para todos os gestos', async () => {
@@ -70,7 +71,7 @@ test('ciclo de vida: push, forward, servidor sem shell, conexão que espera o se
   assert.deepEqual(calls, [['push', '/app/vendor/scrcpy-server-v5.0.1', '/data/local/tmp/mobile-runner-scrcpy.jar'], ['forward', 'tcp:0', 'localabstract:scrcpy_0badf00d']]);
   assert.equal(spawned.length, 1);
   assert.equal(spawned[0].file, '/sdk/platform-tools/adb');
-  assert.deepEqual(spawned[0].args, ['-s', 'emulator-5554', 'shell', 'CLASSPATH=/data/local/tmp/mobile-runner-scrcpy.jar', 'app_process', '/', 'com.genymobile.scrcpy.Server', '5.0.1', ...serverOptions('0badf00d')]);
+  assert.deepEqual(spawned[0].args, ['-s', 'emulator-5554', 'shell', 'CLASSPATH=/data/local/tmp/mobile-runner-scrcpy.jar', 'app_process', '/', 'com.genymobile.scrcpy.Server', '5.0.1', ...serverOptions('0badf00d', TOUCH_OPTIONS)]);
   assert.equal(spawned[0].options.shell, false);
   assert.equal(sockets.length, 3, 'duas tentativas recusadas (o servidor ainda subia) e a terceira conectou');
   assert.deepEqual(sockets.map(socket => socket.port), [41234, 41234, 41234]);
@@ -137,4 +138,17 @@ test('o servidor embutido só vale com o SHA-256 fixado; um arquivo trocado é r
     await writeFile(path.join(directory, 'scrcpy-server-v5.0.1'), 'outro conteúdo');
     await assert.rejects(vendoredServer(new URL(`file://${directory}/`)), /SHA-256/);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('o celular da lista fica pronto uma vez só: o arquivo que ele já tem não é enviado de novo, e quem falhou tenta outra vez', async () => {
+  const calls = []; let has = false, works = false;
+  const exec = async args => { calls.push(args.slice(0, 2).join(' ')); if (args[1] === 'sha256sum') return has ? 'abc  arquivo' : ''; if (args[0] === 'push' && !works) throw new Error('caiu'); return ''; };
+  const server = async () => ({ ...await SERVER(), sha256: 'abc' });
+  await prepareServer('pronto1', exec, server);
+  works = true;
+  await prepareServer('pronto1', exec, server); await prepareServer('pronto1', exec, server);
+  assert.equal(calls.filter(call => call.startsWith('push')).length, 2);
+  has = true; calls.length = 0;
+  await prepareServer('pronto2', exec, server);
+  assert.deepEqual(calls, ['shell sha256sum', 'shell CLASSPATH=/data/local/tmp/mobile-runner-scrcpy.jar']);
 });

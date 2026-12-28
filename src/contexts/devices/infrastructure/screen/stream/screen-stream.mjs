@@ -1,78 +1,98 @@
+// @ts-check
+import net from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
 import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { spawn } from '../../../../../shared/process/execution/child/child.mjs';
 import { androidTool } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
-import { adbPhones, onDevice } from '../../android/adb/adb-address.mjs';
-import { LONGEST } from './screen-stream.constants.mjs';
+import { adbPhones, onDevice, reconnectWireless, wirelessSerial } from '../../android/adb/adb-address.mjs';
+import { startPhoneServer, vendoredServer } from '../../android/server/phone-server.mjs';
+import { createVideoPackets } from './video-packets.mjs';
+import { QUALITIES, KEY_SECONDS, LATE_MS, LATE_FOR_MS, SILENT_MS, ANSWER_MS, WORKED_MS, TRIES, AGAIN_MS } from './screen-stream.constants.mjs';
 
 /** Physical screen size in pixels; an override (`wm size 720x1600`) wins because it is what input uses. */
-export function parseWmSize(output) {
+export function parseWmSize(/** @type {string} */ output) {
   const sizes = [...output.matchAll(/(Physical|Override) size:\s*(\d+)x(\d+)/g)].map(([, kind, width, height]) => ({ kind, width: Number(width), height: Number(height) }));
   const size = sizes.find(item => item.kind === 'Override') ?? sizes[0];
   requireCondition(size, 'SCREENSHOT_FAILED');
   return { width: size.width, height: size.height };
 }
 
-/** @type {Map<string, number>} The step a phone accepted, so its next picture does not try the refused ones again. */
-const accepted = new Map();
-/** @type {Map<string, { width: number, height: number }>} The size each phone last had: its video is asked for at once, while the size is asked again. */
-const sizes = new Map();
-/** Encoders reject odd sizes; above 1080 px wide the stream costs more than the panel shows. */
-export function videoSize({ width, height }, longest = Infinity) {
-  const scale = Math.min(1, 1080 / Math.min(width, height), longest / Math.max(width, height));
-  const even = value => Math.max(2, Math.floor(value * scale / 2) * 2);
-  return { width: even(width), height: even(height) };
-}
+/** @typedef {{ width: number, height: number }} Size */
+const videoOptions = (/** @type {typeof QUALITIES[number]} */ { size, bits, fps }) => ['video=true', 'control=false', `max_size=${size}`, `video_bit_rate=${bits}`, `max_fps=${fps}`, `video_codec_options=i-frame-interval=${KEY_SECONDS}`];
+/** The screen's size in the position the video shows it: `wm size` always answers standing up. @param {Size} screen @param {Size} video */
+const turned = (screen, video) => (screen.width > screen.height) === (video.width > video.height) ? screen : { width: screen.height, height: screen.width };
 
 /**
- * Live Android screen for the Runner window: H.264 (Annex B) from `screenrecord`, which only sends frames
- * when the screen changes; it is restarted when its 3-minute limit ends. iPhone and Simulator stream through WebDriverAgent.
+ * Live Android screen for the Runner window: H.264 from the server the Runner puts on the phone for touch (scrcpy's), one whole picture at a time. It is the only home of keeping that video alive:
+ * a connection that drops is opened again and the video goes on, one that fell behind starts again lighter, and a phone that went silent is asked whether it is still there. iPhone and Simulator have their own sources.
  * `emit` receives { kind: 'meta'|'h264'|'end', ... }; the returned stop() is idempotent.
+ * @param {string} platform @param {string} device @param {(frame: any) => void} emit
+ * @param {{ exec?: typeof run, start?: typeof spawn, tool?: typeof androidTool, connect?: typeof net.connect, server?: typeof vendoredServer, now?: () => number }} [deps]
  */
-export async function startScreenStream(platform, device, emit, { exec = run, start = spawn, tool = androidTool } = {}) {
+export async function startScreenStream(platform, device, emit, { exec = run, start = spawn, tool = androidTool, connect = net.connect, server = vendoredServer, now = Date.now } = {}) {
   requireCondition(platform === 'android' && deviceId.test(device), 'SCREENSHOT_FAILED');
-  let stopped = false; let child = null;
   const adb = await tool('adb');
-  const asked = exec(adb, [...onDevice(device), 'shell', 'wm', 'size'], 5000).then(output => { const now = parseWmSize(output); sizes.set(device, now); return now; });
-  const last = sizes.get(device);
-  let size = last ?? await asked;
-  let step = accepted.get(device) ?? 0;
-  let video;
-  const announce = () => { video = videoSize(size, LONGEST[step]); emit({ kind: 'meta', width: size.width, height: size.height, video, codec: 'h264', interactive: true }); };
-  announce();
-  let failures = 0;
-  const spawnRecorder = () => {
-    if (stopped) return;
-    const started = Date.now();
-    child = start(adb, [...onDevice(device), 'exec-out', 'screenrecord', '--output-format=h264', '--bit-rate', '4000000',
-      '--size', `${video.width}x${video.height}`, '-'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
-    // A refused size comes as text in the place of the video.
-    let refused;
-    child.stdout.on('data', data => {
-      refused ??= data[0] !== 0;
-      if (refused) return;
-      accepted.set(device, step);
-      emit({ kind: 'h264', data });
+  const ask = (/** @type {string[]} */ args, timeoutMs = 10000) => exec(adb, [...onDevice(device), ...args], timeoutMs);
+  let stopped = false, quality = 0, way = '', end = () => {};
+
+  /** Shows the phone until its video ends; how long it was seen. */
+  async function show() {
+    // Another way to the phone (the cable, the Wi-Fi) starts from its own best quality.
+    if (way !== onDevice(device)[1]) { way = onDevice(device)[1]; quality = wirelessSerial(way) ? 1 : 0; }
+    let first = 0, heardAt = now(), quickest = Infinity, lateSince = 0;
+    /** @type {Size | undefined} */
+    let video;
+    const size = ask(['shell', 'wm', 'size'], 5000).then(parseWmSize);
+    size.catch(() => {});
+    const over = new Promise(resolve => { end = () => resolve(undefined); });
+    const read = createVideoPackets({
+      onSize: found => {
+        video = found;
+        void size.then(screen => { if (!stopped && video === found) emit({ kind: 'meta', ...turned(screen, found), video: found, codec: 'h264', interactive: true }); }, () => end());
+      },
+      onPicture: ({ key, at, data }) => {
+        if (stopped) return;
+        first ||= now();
+        emit({ kind: 'h264', key, data });
+        const took = now() - at;
+        quickest = Math.min(quickest, took);
+        lateSince = took - quickest > LATE_MS ? lateSince || now() : 0;
+        if (lateSince && now() - lateSince > LATE_FOR_MS) { quality = Math.min(quality + 1, QUALITIES.length - 1); end(); }
+      },
     });
-    child.once('error', () => {});
-    child.once('close', () => {
+    let ended = false;
+    const held = await startPhoneServer({ options: videoOptions(QUALITIES[quality]), adb: async () => adb, exec: ask, device, server, spawnProcess: start, connect, sleep: delay,
+      onData: data => { heardAt = now(); try { read(data); } catch { end(); } }, closed: () => stopped, onHeld: () => {}, onGone: () => { ended = true; end(); } });
+    void (async () => {
+      while (!ended && !stopped) {
+        await delay(SILENT_MS, undefined, { ref: false });
+        if (ended || stopped || now() - heardAt < SILENT_MS) continue;
+        if (await ask(['shell', 'true'], ANSWER_MS).then(() => true, () => false)) continue;
+        // adb still believes in a connection that no longer answers: only a new one brings the phone back.
+        if (!ended && !stopped && now() - heardAt > SILENT_MS) { await ask(['reconnect'], ANSWER_MS).catch(() => {}); end(); }
+      }
+    })();
+    if (stopped || ended) end();
+    await over;
+    ended = true;
+    held.socket.destroy(); held.child.kill();
+    void ask(['forward', '--remove', `tcp:${held.port}`], 5000).catch(() => {});
+    return first ? now() - first : 0;
+  }
+
+  void (async () => {
+    for (let failures = 0; !stopped;) {
+      const seen = await show().catch(() => 0);
       if (stopped) return;
-      if (refused && step < LONGEST.length - 1) { step++; announce(); spawnRecorder(); return; }
-      // A recorder that dies at once (device gone, encoder busy) must not respawn forever.
-      failures = Date.now() - started < 3000 ? failures + 1 : 0;
-      if (failures >= 3) { stopped = true; emit({ kind: 'end', reason: 'SCREEN_STREAM_FAILED' }); return; }
-      // The cable was pulled or plugged: the recorder goes on by the way the phone answers now.
-      void adbPhones(adb).catch(() => {}).then(() => setTimeout(spawnRecorder, 50));
-    });
-  };
-  spawnRecorder();
-  // Without an answer the recorder itself says whether the phone is there.
-  if (last) void asked.then(now => {
-    if (stopped || (now.width === last.width && now.height === last.height)) return;
-    size = now;
-    announce();
-    child?.kill();
-  }, () => {});
-  return { stop() { stopped = true; child?.kill(); } };
+      failures = seen >= WORKED_MS ? 0 : failures + 1;
+      if (failures >= TRIES) { stopped = true; emit({ kind: 'end', reason: 'SCREEN_STREAM_FAILED' }); return; }
+      // The cable was pulled or plugged, or the Wi-Fi dropped: the video goes on by the way the phone answers now.
+      const phones = await adbPhones(adb, exec).catch(() => []);
+      if (!phones.some(phone => phone.id === device && phone.attached)) await reconnectWireless(adb, device, exec).catch(() => false);
+      await delay(AGAIN_MS, undefined, { ref: false });
+    }
+  })();
+  return { stop() { stopped = true; end(); } };
 }

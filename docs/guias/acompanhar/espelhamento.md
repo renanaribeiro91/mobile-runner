@@ -17,14 +17,14 @@ No Espelhamento você só vê: os toques são feitos no próprio celular. Emulad
 
 - Na primeira vez, o celular precisa liberar este computador. Estar no mesmo Wi-Fi não basta. Depois de liberado, se ele não aparecer pelo Wi-Fi, desbloqueie a tela: bloqueado, ele pode não responder. Em **Preparar um Android**, a própria página mostra os passos: uma vez com cabo, marcando **Sempre permitir**; depois ele funciona também pelo Wi-Fi ([Executar no Android](../rodar/android.md)).
 - Funciona pelo cabo ou pelo Wi-Fi, na mesma rede do computador.
-- Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
+- Pode ligar ou tirar o cabo no meio: a imagem troca de caminho sozinha, no mesmo lugar da tela. Minimizar a janela, ir para outro programa ou para outra aba do Runner por até um minuto não interrompe a imagem. No Android, isso vale com a **Depuração por Wi-Fi** também ligada e autorizada; sem ela, a imagem volta quando o cabo voltar.
 <!--mac-->
 - No iPhone, siga **Preparar um iPhone** na primeira vez. O jeito de ver depende de como ele está ligado, e o Runner escolhe sozinho:
 
 | iPhone | Como a tela aparece | Quantos juntos |
 | --- | --- | --- |
 | No cabo | Direto pelo macOS, sem instalar nada. É o mais fluido. | Até dois |
-| No Wi-Fi | Sozinha, com o iPhone no mesmo Wi-Fi do Mac. São as fotos da tela que o próprio iPhone tira, de uma a quatro por segundo conforme a velocidade do Wi-Fi; para vídeo fluido, use o cabo. Nenhum app é aberto, nem no Mac nem no iPhone, e a chave de **Agentes** não interfere. Pede iOS 17 ou mais novo; antes disso, só pelo cabo. | Até dois |
+| No Wi-Fi | Sozinha, com o iPhone no mesmo Wi-Fi do Mac. São as fotos da tela que o próprio iPhone tira, inteiras, então a velocidade é a do Wi-Fi: até quatro por segundo numa rede rápida (5 GHz) e uma a cada poucos segundos numa lenta (2,4 GHz); para vídeo fluido, use o cabo. Nenhum app é aberto, nem no Mac nem no iPhone, e a chave de **Agentes** não interfere. Pede iOS 17 ou mais novo; antes disso, só pelo cabo. | Até dois |
 
 - Na primeira vez pelo cabo, o macOS pede a permissão de **Câmera**. É o nome que a Apple dá a ver a tela do iPhone; a câmera do Mac não é usada.
 - Na primeira vez pelo Wi-Fi em cada versão do Runner, preparar a imagem leva alguns segundos a mais.
@@ -87,7 +87,7 @@ Abra **Ajustes do Sistema**, **Privacidade e Segurança**, **Câmera** e ligue *
 O macOS só informa o nome. Mude o nome de um deles em **Ajustes**, **Geral**, **Sobre**, ou deixe só um no cabo.
 <!--/mac-->
 
-### “Abrindo a tela do celular…” não sai da tela
+### “Reconectando ao celular…” não sai da tela
 
 O cabo soltou, o Wi-Fi caiu, o celular saiu da rede ou está bloqueado. O lugar dele continua guardado e o Runner tenta de novo sozinho. O outro celular não é afetado.
 

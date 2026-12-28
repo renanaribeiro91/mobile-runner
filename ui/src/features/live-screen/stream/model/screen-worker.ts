@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { createAnnexBParser } from './annexb';
+import { codecFromSps } from './annexb';
 import type { MirrorIn, MirrorOut } from '../types/screen-worker.types';
 
 let target: OffscreenCanvas | null = null;
@@ -8,7 +8,6 @@ let decoder: VideoDecoder | null = null;
 let configured = '';
 let waitingKey = true;
 let announced = false;
-let idle: ReturnType<typeof setTimeout> | undefined;
 let decoding = false;
 
 const tell = (message: MirrorOut) => postMessage(message);
@@ -23,23 +22,25 @@ function draw(image: VideoFrame | ImageBitmap) {
   if (!announced || turned) { announced = true; tell({ type: 'frame', width, height }); }
 }
 
-const parser = createAnnexBParser(unit => {
-  if (decoder?.state !== 'configured' || (waitingKey && !unit.key)) return;
-  // A decoder that falls behind drops to the next key frame instead of queueing pictures nobody will see.
-  if (!unit.key && decoder.decodeQueueSize > 3) { waitingKey = true; return; }
-  waitingKey = false;
-  decoder.decode(new EncodedVideoChunk({ type: unit.key ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data: unit.data }));
-}, codec => {
-  if (codec === configured) return;
+function configure(codec: string | null) {
+  if (!codec || codec === configured) return;
   if (typeof VideoDecoder === 'undefined') { tell({ type: 'unsupported' }); return; }
-  decoder?.close();
-  decoder = new VideoDecoder({ output: frame => { draw(frame); frame.close(); }, error: () => { waitingKey = true; } });
+  if (decoder && decoder.state !== 'closed') decoder.close();
+  // A decoder that failed is closed for good: the next complete picture opens another.
+  decoder = new VideoDecoder({ output: frame => { draw(frame); frame.close(); }, error: () => { configured = ''; waitingKey = true; } });
   decoder.configure({ codec, optimizeForLatency: true });
   configured = codec; waitingKey = true;
-});
+}
+
+/** Every picture is decoded, even when many arrive together: each one is drawn over the one before, and skipping one would break all that follow until the next complete picture. */
+function decode(key: boolean, data: Uint8Array) {
+  if (key) configure(codecFromSps(data));
+  if (decoder?.state !== 'configured' || (waitingKey && !key)) return;
+  waitingKey = false;
+  decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data }));
+}
 
 function stop() {
-  clearTimeout(idle);
   if (decoder && decoder.state !== 'closed') decoder.close();
   decoder = null; configured = ''; waitingKey = true;
 }
@@ -48,10 +49,8 @@ self.onmessage = async ({ data: message }: MessageEvent<MirrorIn>) => {
   if (message.type === 'canvas') { target = message.canvas; context = target.getContext('2d'); }
   else if (message.type === 'start') { stop(); announced = false; }
   else if (message.type === 'stop') stop();
-  else if (message.type === 'h264') {
-    parser.push(message.data);
-    clearTimeout(idle); idle = setTimeout(() => parser.flush(), 40);
-  } else if (message.type === 'image') {
+  else if (message.type === 'h264') decode(message.key, message.data);
+  else if (message.type === 'image') {
     // A frame that arrives while the previous one is still being decoded is dropped: the screen shows the newest picture.
     if (decoding) return;
     decoding = true;

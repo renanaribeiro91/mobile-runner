@@ -4,24 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { androidInputText } from '../../../../../../src/contexts/devices/infrastructure/android/adb/adb-input.mjs';
 import { isBlankPng } from '../../../../../../src/contexts/devices/infrastructure/screen/capture/screen-capture.mjs';
 import { parseWmSize } from '../../../../../../src/contexts/devices/infrastructure/screen/stream/screen-stream.mjs';
-import { codecFromSps, createAnnexBParser } from '../../../../../../ui/src/features/live-screen/stream/model/annexb.ts';
+import { codecFromSps } from '../../../../../../ui/src/features/live-screen/stream/model/annexb.ts';
 
 const nal = (type, ...body) => [0, 0, 0, 1, type, ...body];
-
-test('parser agrupa SPS/PPS com o IDR, emite P-frames e libera o último quadro no flush', () => {
-  const units = []; const codecs = [];
-  const parser = createAnnexBParser(unit => units.push(unit), codec => codecs.push(codec));
-  const stream = Uint8Array.from([...nal(0x67, 0x42, 0xc0, 0x29, 9), ...nal(0x68, 1), ...nal(0x65, 2, 2), ...nal(0x41, 3), ...nal(0x41, 4)]);
-  // Arbitrary chunk boundaries, including inside a start code.
-  for (const [from, to] of [[0, 7], [7, 15], [15, 27], [27, stream.length]]) parser.push(stream.subarray(from, to));
-  assert.deepEqual(codecs, ['avc1.42c029']);
-  assert.equal(units.length, 2);
-  assert.equal(units[0].key, true);
-  assert.deepEqual([...units[0].data], [...nal(0x67, 0x42, 0xc0, 0x29, 9), ...nal(0x68, 1), ...nal(0x65, 2, 2)]);
-  assert.deepEqual([...units[1].data], nal(0x41, 3));
-  parser.flush();
-  assert.deepEqual([...units[2].data], nal(0x41, 4));
-});
 
 test('codecFromSps ignora NAL que não é SPS', () => {
   assert.equal(codecFromSps(Uint8Array.from(nal(0x65, 1, 2, 3))), null);

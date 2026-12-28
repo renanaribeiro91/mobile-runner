@@ -26,6 +26,8 @@ export function createPortForward({ open }) {
       remote.once('close', () => { live.delete(remote); local.destroy(); });
       local.once('close', () => remote.destroy());
       remote.on('error', () => local.destroy()); local.on('error', () => remote.destroy());
+      // adb confirms every piece it receives with a tiny message: held back, each one delays the next picture.
+      local.setNoDelay(true); remote.setNoDelay(true);
       local.pipe(remote); remote.pipe(local);
       local.resume();
     }, error => { lastFailure = error; local.destroy(); });

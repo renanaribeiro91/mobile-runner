@@ -23,12 +23,15 @@ export function handleLanConnect(message, { core, hear = hearPhones }) {
   remote.once('connect', () => {
     clearTimeout(timer);
     remote.removeAllListeners('error');
+    remote.on('error', () => {});
+    remote.setNoDelay(true);
     remote.pause();
     const server = net.createServer(local => {
       clearTimeout(unclaimed);
       server.close();
       local.on('error', () => remote.destroy()); remote.on('error', () => local.destroy());
       local.once('close', () => remote.destroy()); remote.once('close', () => local.destroy());
+      local.setNoDelay(true);
       local.pipe(remote); remote.pipe(local);
     });
     server.maxConnections = 1;

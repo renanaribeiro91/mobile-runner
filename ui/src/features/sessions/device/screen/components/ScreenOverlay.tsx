@@ -5,7 +5,7 @@ import type { Props } from '../types/screen-overlay.types';
 export function ScreenOverlay({ status, waiting, problem, onReconnect }: Props) {
   if (status === 'live') return null;
   return <div className="device-overlay">
-    {(status === 'connecting' || status === 'lost') && <><p>Abrindo a tela do aparelho…</p>{waiting && <p>{asSentence(waiting)}</p>}</>}
+    {(status === 'connecting' || status === 'lost') && <><p>{status === 'lost' ? 'Reconectando ao aparelho…' : 'Abrindo a tela do aparelho…'}</p>{waiting && <p>{asSentence(waiting)}</p>}</>}
     {status === 'unsupported' && <p>Não foi possível mostrar a tela aqui. O app continua rodando no aparelho.</p>}
     {status === 'ended' && <><p>{problem}</p><button type="button" onClick={onReconnect}>Reconectar</button></>}
   </div>;

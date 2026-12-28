@@ -8,7 +8,7 @@ import { NO_ROUTE } from './device-network.constants.mjs';
 
 const ipv4 = (/** @type {string} */ address) => address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
 /** @param {string} address @param {{ address: string, netmask: string }} lan */
-const sameNetwork = (address, lan) => { const mask = ipv4(lan.netmask); return (ipv4(address) & mask) === (ipv4(lan.address) & mask); };
+export const sameNetwork = (address, lan) => { const mask = ipv4(lan.netmask); return (ipv4(address) & mask) === (ipv4(lan.address) & mask); };
 
 /**
  * The Mac's address a connection to the phone leaves from: the LAN one for an IPv4 there, the Mac's end of the tunnel for the phone's address in it. With a VPN on, macOS

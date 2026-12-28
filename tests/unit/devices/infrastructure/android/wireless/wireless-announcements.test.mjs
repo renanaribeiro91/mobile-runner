@@ -35,3 +35,25 @@ test('pergunta de novo a quem não respondeu à primeira e entrega sem esperar o
   assert.deepEqual(heard.connect, [{ name: 'adb-A', address: '127.0.0.1:41000' }]);
   assert.ok(Date.now() - started < 1500);
 });
+
+test('celular que ignora a pergunta à rede toda responde à pergunta feita direto a ele', async t => {
+  const phone = createSocket('udp4');
+  phone.on('message', (_packet, from) => phone.send(answer('_adb-tls-connect', 'adb-A', 41000), from.port, from.address));
+  await new Promise(resolve => phone.bind(0, '127.0.0.1', resolve));
+  t.after(() => phone.close());
+  // Nobody listens at the address that stands for the whole network.
+  const heard = await hearPhones({ from: '127.0.0.1', to: { host: '127.0.0.2', port: phone.address().port }, known: async () => ['127.0.0.1'] });
+  assert.deepEqual(heard.connect.map(item => item.name), ['adb-A']);
+});
+
+test('procurar de novo usa a mesma escuta, e um endereço novo do computador abre outra', async t => {
+  const phone = createSocket('udp4'), askers = new Set();
+  phone.on('message', (_packet, from) => { askers.add(from.port); phone.send(answer('_adb-tls-connect', 'adb-A', 41000), from.port, from.address); });
+  await new Promise(resolve => phone.bind(0, '0.0.0.0', resolve));
+  t.after(() => phone.close());
+  const to = { host: '127.0.0.1', port: phone.address().port };
+  for (let look = 0; look < 3; look++) assert.equal((await hearPhones({ from: '127.0.0.1', to })).connect.length, 1);
+  assert.equal(askers.size, 1);
+  assert.equal((await hearPhones({ from: '0.0.0.0', to })).connect.length, 1);
+  assert.equal(askers.size, 2);
+});

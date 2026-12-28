@@ -24,7 +24,7 @@ export function PhoneTile({ phone, keep, onTile, onRemove }: { phone: Phone; kee
       <canvas ref={canvas} role="img" aria-label={`Tela de ${phone.name}`} />
       {status !== 'live' && <div className="device-overlay" role="status">
         {(status === 'connecting' || status === 'lost') && <LoaderCircle className="spin" size={24} aria-hidden="true" />}
-        {(status === 'connecting' || status === 'lost') && <><p>Abrindo a tela do celular…</p>{waiting && <p>{asSentence(waiting)}</p>}</>}
+        {(status === 'connecting' || status === 'lost') && <><p>{status === 'lost' ? 'Reconectando ao celular…' : 'Abrindo a tela do celular…'}</p>{waiting && <p>{asSentence(waiting)}</p>}</>}
         {status === 'unsupported' && <p>Este computador não conseguiu mostrar o vídeo do celular.</p>}
         {status === 'ended' && <><p>{problem}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar de novo</button></>}
       </div>}

@@ -112,6 +112,7 @@ Task {
     let context = CIContext(), space = CGColorSpaceCreateDeviceRGB(), quality = [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.7]
     var id: UInt32 = 3, last = Data(), shown = Data()
     while true {
+      let asked = Date()
       try channel.send(id, channel: 1, "takeScreenshot")
       let reply = try channel.answer(to: id); id += 1
       guard let picture = try NSKeyedUnarchiver.unarchivedObject(ofClass: NSData.self, from: reply) as Data? else { fail("picture") }
@@ -124,6 +125,9 @@ Task {
         }
         guard let jpeg = context.jpegRepresentation(of: image, colorSpace: space, options: quality) else { fail("picture") }
         (last, shown) = (picture, jpeg)
+      } else {
+        // Each picture is whole, even of a screen that did not move: asking without a rest would take the Wi-Fi from the other phones.
+        try await Task.sleep(nanoseconds: UInt64(min(0.5, Date().timeIntervalSince(asked)) * 1_000_000_000))
       }
       FileHandle.standardOutput.write(shown)
     }

@@ -1,11 +1,10 @@
 // @ts-check
-import { randomInt } from 'node:crypto';
 import net from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from '../../../../../../shared/process/execution/child/child.mjs';
 import { encodeTouch } from './touch-message.mjs';
-import { startTouchServer, vendoredServer } from './touch-server.mjs';
-import { REMOTE_JAR } from './touch-injector.constants.mjs';
+import { removeServer, startPhoneServer, vendoredServer } from '../../server/phone-server.mjs';
+import { TOUCH_OPTIONS } from './touch-injector.constants.mjs';
 import { createWorkQueue } from '../../../../../../shared/process/execution/child/work-queue.mjs';
 
 /**
@@ -16,7 +15,7 @@ import { createWorkQueue } from '../../../../../../shared/process/execution/chil
  * @param {{ adb: () => Promise<string>, exec: (args: string[], timeoutMs?: number) => Promise<string>, device: string, server?: () => Promise<{ file: string, version: string }>,
  *   spawnProcess?: typeof spawn, connect?: typeof net.connect, newScid?: () => string, sleep?: (ms: number) => Promise<unknown> }} deps
  */
-export function createTouchInjector({ adb, exec, device, server = vendoredServer, spawnProcess = spawn, connect = net.connect, newScid = () => randomInt(2 ** 31).toString(16).padStart(8, '0'), sleep = delay }) {
+export function createTouchInjector({ adb, exec, device, server = vendoredServer, spawnProcess = spawn, connect = net.connect, newScid, sleep = delay }) {
   /** @type {{ socket: import('node:net').Socket, child: import('node:child_process').ChildProcess, port: number } | null} */
   let current = null;
   /** @type {Promise<NonNullable<typeof current>> | null} */
@@ -24,7 +23,7 @@ export function createTouchInjector({ adb, exec, device, server = vendoredServer
   let closed = false;
   const touches = createWorkQueue();
 
-  const start = () => startTouchServer({ adb, exec, device, server, spawnProcess, connect, newScid, sleep, closed: () => closed,
+  const start = () => startPhoneServer({ options: TOUCH_OPTIONS, adb, exec, device, server, spawnProcess, connect, newScid, sleep, closed: () => closed,
     onHeld: held => { current = held; }, onGone: held => { if (current === held) current = null; } });
 
   const ready = () => {
@@ -73,7 +72,7 @@ export function createTouchInjector({ adb, exec, device, server = vendoredServer
       closed = true;
       await starting?.catch(() => {});
       await release();
-      await exec(['shell', 'rm', '-f', REMOTE_JAR], 5000).catch(() => {});
+      await removeServer(device, exec);
     },
   };
 }
