@@ -4,6 +4,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../../support/page/renderer.mjs';
+import { airplaySteps } from '../../../../src/contexts/devices/domain/identity/iphone/airplay-steps.mjs';
 
 /** A picture of one color: what the screen shows tells which phone it is. */
 function png(width, height, [r, g, b]) {
@@ -28,6 +29,8 @@ setInterval(() => {
   if (order.lost) send(order.lost, { kind: 'lost', text: order.text });
   if (order.end) send(order.end, { kind: 'end', reason: 'DEVICE_STREAM_ENDED' });
   if (order.picture) picture(order.picture, order.turned);
+  if (order.guide !== undefined) send(order.on, { kind: 'hint', guide: order.guide });
+  if (order.video) { for (const { key, past, data } of order.video) send(order.on, { kind: 'h264', key, past, data: new Uint8Array(Buffer.from(data, 'base64')) }); }
   if (order.nearby) nearby = order.nearby;
   if (order.task) event('window.task', order.task);
 }, 50);
@@ -265,5 +268,42 @@ test('o agente abre a página e faz o mesmo que os botões', async () => {
     await expect(runner.tile('Galaxy S23')).toBeHidden();
     expect(await ask(ids[5], { action: 'hide', device: 'galaxy' })).toMatchObject({ ok: true, result: { showing: [] } });
     await expect(page.getByRole('heading', { name: 'Escolha um celular' })).toBeVisible();
+  } finally { await runner.close(); }
+});
+
+/** Six pictures as a phone sends them, three red and three blue, that do not say they come in order. */
+async function redToBlue() {
+  const bytes = await readFile('tests/fixtures/screen/vermelho-azul.h264'), marks = [];
+  for (let at = 0; at < bytes.length - 4; at++) if (!bytes[at] && !bytes[at + 1] && !bytes[at + 2] && bytes[at + 3] === 1) marks.push(at);
+  const units = marks.map((from, at) => bytes.subarray(from, marks[at + 1])), pictures = [];
+  let before = [];
+  for (const unit of units) {
+    const type = unit[4] & 31;
+    if (type === 5 || type === 1) { pictures.push({ key: type === 5, data: Buffer.concat([...before, unit]).toString('base64') }); before = []; } else before.push(unit);
+  }
+  return pictures;
+}
+
+/** The color in the middle of what the screen shows. */
+const middle = canvas => canvas.evaluate(node => { const at = new OffscreenCanvas(1, 1).getContext('2d'); at.drawImage(node, node.width / 2, node.height / 2, 1, 1, 0, 0, 1, 1); const [red, , blue] = at.getImageData(0, 0, 1, 1).data; return red > blue ? 'vermelho' : 'azul'; });
+
+test('sem cabo, o iPhone diz como ver ao vivo; escolhido nele, o vídeo entra e a última imagem de uma tela que parou aparece', async () => {
+  test.setTimeout(90000);
+  const runner = await start([{ ...IPHONE, id: 'segundo' }]);
+  const { page } = runner;
+  try {
+    await runner.open();
+    await page.getByRole('button', { name: /iPhone de Bia/ }).first().click();
+    const tile = runner.tile('iPhone de Bia'), guide = tile.getByTestId('live-guide');
+    await expect(tile).toContainText('Ao vivo');
+    await runner.order({ on: 'segundo', guide: airplaySteps('Mobile Runner (mac)') });
+    await expect(guide.getByRole('listitem')).toHaveText(['No iPhone, abra a Central de Controle.', 'Toque em Espelhar Tela.', 'Escolha Mobile Runner (mac).']);
+    await expect(tile).toContainText('Imagem lenta');
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
+    const pictures = await redToBlue();
+    await runner.order({ on: 'segundo', guide: null, video: pictures.map((picture, at) => ({ ...picture, past: at < pictures.length - 1 })) });
+    await expect(guide).toHaveCount(0);
+    await expect(tile).toContainText('Ao vivo');
+    await expect.poll(() => middle(tile.locator('canvas'))).toEqual('azul');
   } finally { await runner.close(); }
 });

@@ -1,0 +1,10 @@
+{
+  "source": "https://github.com/FDH2/UxPlay",
+  "commit": "026f9ba0a59d41002958e32f594c50d4be12c687",
+  "license": "GPL-3.0",
+  "build": "zig 0.17.1: zig cc -target wasm32-wasi -mexec-model=reactor -Os -s -w -fwrapv -fno-strict-aliasing -fno-sanitize=undefined source/*.c -o playfair.wasm",
+  "sha256": {
+    "playfair.wasm": "a7aae459088bdf5c095d71e964997dfb4cbd51ebe6cc36e13126b413e677df39",
+    "setup-replies.bin": "164a1017a444ec37c1c43e369eb1ae3ad1db4b4b065ed75b8662abccee171b23"
+  }
+}

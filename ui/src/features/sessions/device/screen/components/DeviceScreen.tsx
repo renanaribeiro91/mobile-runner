@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { Hint } from '../../../../../shared/text/components/Hint';
+import { LiveGuide } from '../../../../live-screen/stream/components/LiveGuide';
+import { RESERVE_LABEL } from '../../../../live-screen/stream/constants/reserve.constants';
 import { useLiveScreen } from '../../../../live-screen/stream/hooks/use-live-screen';
 import { SavedNotice } from '../../../../../shared/saved-file/components/SavedNotice';
 import { AgentMark } from '../../../agent/mark/components/AgentMark';
@@ -20,7 +22,7 @@ import { pictureLabels } from '../constants/picture-labels.constants';
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: Props) {
   const [keep, setKeep] = useState(false);
-  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
+  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, guide, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
   const [notice, setNotice] = useState('');
@@ -46,7 +48,8 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   return <div className="device-panel" ref={holder}>
     <DeviceHead name={deviceName ?? 'Aparelho'} kind={[kind, deviceOs].filter(Boolean).join(' · ')}
       hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
-      badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{pictureLabels[status] ?? 'Sem imagem'}</span></>} />
+      badge={<>{badge}<span className="badge" data-tone={status === 'live' && !guide ? 'ok' : undefined} title="Imagem do aparelho">{status === 'live' && guide ? RESERVE_LABEL : pictureLabels[status] ?? 'Sem imagem'}</span></>} />
+    <LiveGuide guide={guide} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
       <AgentMark mark={mark} aspect={dimensions ? dimensions.width / dimensions.height : undefined} />

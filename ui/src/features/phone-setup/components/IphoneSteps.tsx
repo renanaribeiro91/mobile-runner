@@ -11,7 +11,7 @@ export function IphoneSteps() {
       <dt>Com cabo</dt>
       <dd>A tela aparece direto.</dd>
       <dt>Sem cabo</dt>
-      <dd>Basta o iPhone estar no mesmo Wi-Fi do Mac: a tela aparece sozinha. Nenhum app precisa ser aberto, nem no Mac nem no iPhone.</dd>
+      <dd>No mesmo Wi-Fi do Mac, clique no iPhone aqui. Depois, como se faz com uma TV: no iPhone, abra a <b>Central de Controle</b>, toque em <b>Espelhar Tela</b> e escolha <b>Mobile Runner</b>. Não precisa instalar nada.</dd>
     </dl>
   </>;
 }

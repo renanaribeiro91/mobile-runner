@@ -16,7 +16,7 @@ function mirror({ phones = [android('a'), android('b')], reach, windowAnswer = a
   const subject = createPhoneMirror({
     list: async () => { state.looks++; return state.phones; },
     androidStream: async (id, emit) => stream(id, emit),
-    wifiStream: (id, emit) => stream(`wifi:${id}`, emit),
+    wifiStream: ({ id }, emit) => stream(`wifi:${id}`, emit),
     cableStream: (name, emit) => stream(`cabo:${name}`, emit), reach,
     post: (id, frame) => posted.push({ id, ...frame }), askWindow: async request => { asked.push(request); return windowAnswer(request); }, wait,
   });

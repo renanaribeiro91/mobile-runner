@@ -20,6 +20,7 @@ Inviolável. Vale para qualquer código do Runner. As decisões por trás dela e
 | Cobrir dado pessoal em arquivo que sai do computador | `src/contexts/observation/domain/logs/privacy/private-text.mjs` |
 | Tirar segredo de uma linha de log | `src/shared/text/secrets/sanitize.mjs` |
 | Pedir algo a outro processo e esperar a resposta | `src/shared/process/calls/pending-calls.mjs` |
+| Ouvir ou anunciar um serviço na rede local (mDNS) | `src/contexts/devices/infrastructure/connection/network/` (`mdns-ears.mjs`, `mdns-announcer.mjs`) |
 | Avisar quem acompanha uma mudança | `src/shared/domain/events/listeners.mjs` |
 | Frase de uma instalação que mudou o que estava no aparelho | `src/contexts/installs/domain/install-notes.constants.mjs` |
 | Saber se uma requisição falhou | `failedRequest`, em `src/contexts/observation/application/logs/log-query.mjs` |

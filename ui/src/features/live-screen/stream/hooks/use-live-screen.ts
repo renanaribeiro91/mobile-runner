@@ -16,7 +16,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
   const id = 'sessionId' in target ? target.sessionId : target.deviceId;
   const holder = useRef<HTMLDivElement>(null);
   const meta = useRef<(Size & { interactive: boolean }) | null>(null);
-  const [stream, setStream] = useState<StreamState>({ problem: '', waiting: '', interactive: false, dimensions: null });
+  const [stream, setStream] = useState<StreamState>({ problem: '', waiting: '', guide: null, interactive: false, dimensions: null });
   const note = (found: Partial<StreamState>) => setStream(current => ({ ...current, ...found }));
   const [attempt, setAttempt] = useState(0);
   const shown = useWindowVisible();
@@ -40,11 +40,13 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
         meta.current = { ...dimensions, interactive };
         note({ dimensions, interactive });
       } else if (event.kind === 'h264' && event.data) {
-        painter.postMessage({ type: 'h264', key: event.key === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
+        painter.postMessage({ type: 'h264', key: event.key === true, past: event.past === true, data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'image' && event.data) {
         painter.postMessage({ type: 'image', data: event.data } satisfies MirrorIn, [event.data.buffer]);
       } else if (event.kind === 'wait' && event.text) {
         note({ waiting: event.text }); setStatus(current => current === 'lost' ? 'connecting' : current);
+      } else if (event.kind === 'hint') {
+        note({ guide: event.guide ?? null });
       } else if (event.kind === 'lost') {
         painter.postMessage({ type: 'start' } satisfies MirrorIn);
         fade(event.text ? 0 : undefined); note({ waiting: event.text ?? '' });
@@ -52,7 +54,7 @@ export function useLiveScreen(target: ScreenTarget, { keep = false }: { keep?: b
         setStatus('ended'); note({ problem: endReason(event) });
       }
     });
-    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); note({ problem: '', waiting: '' });
+    setStatus(current => current === 'live' && picture.current && attempt === 0 ? current : 'connecting'); note({ problem: '', waiting: '', guide: null });
     fade();
     invoke('device.stream', { [field]: id, action: 'start', ...(attempt > 0 ? { retry: true } : {}) }).catch(error => {
       const { code, reason } = errorOf(error);

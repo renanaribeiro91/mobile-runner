@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { codecFromSps } from './annexb';
+import { inOrder } from './picture-order';
 import type { MirrorIn, MirrorOut } from '../types/screen-worker.types';
 
 let target: OffscreenCanvas | null = null;
@@ -9,6 +10,9 @@ let configured = '';
 let waitingKey = true;
 let announced = false;
 let decoding = false;
+/** The newest picture that came already replaced: the ones before it are decoded and not drawn, so a screen opened late does not play what it missed. */
+let missed = -1;
+let clock = 0;
 
 const tell = (message: MirrorOut) => postMessage(message);
 
@@ -27,17 +31,19 @@ function configure(codec: string | null) {
   if (typeof VideoDecoder === 'undefined') { tell({ type: 'unsupported' }); return; }
   if (decoder && decoder.state !== 'closed') decoder.close();
   // A decoder that failed is closed for good: the next complete picture opens another.
-  decoder = new VideoDecoder({ output: frame => { draw(frame); frame.close(); }, error: () => { configured = ''; waitingKey = true; } });
+  decoder = new VideoDecoder({ output: frame => { if (frame.timestamp > missed) draw(frame); frame.close(); }, error: () => { configured = ''; waitingKey = true; } });
   decoder.configure({ codec, optimizeForLatency: true });
   configured = codec; waitingKey = true;
 }
 
 /** Every picture is decoded, even when many arrive together: each one is drawn over the one before, and skipping one would break all that follow until the next complete picture. */
-function decode(key: boolean, data: Uint8Array) {
+function decode(key: boolean, past: boolean, data: Uint8Array) {
   if (key) configure(codecFromSps(data));
   if (decoder?.state !== 'configured' || (waitingKey && !key)) return;
   waitingKey = false;
-  decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(performance.now() * 1000), data }));
+  const timestamp = clock = Math.max(clock + 1, Math.round(performance.now() * 1000));
+  if (past) missed = timestamp;
+  decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp, data: key ? inOrder(data) : data }));
 }
 
 function stop() {
@@ -49,7 +55,7 @@ self.onmessage = async ({ data: message }: MessageEvent<MirrorIn>) => {
   if (message.type === 'canvas') { target = message.canvas; context = target.getContext('2d'); }
   else if (message.type === 'start') { stop(); announced = false; }
   else if (message.type === 'stop') stop();
-  else if (message.type === 'h264') decode(message.key, message.data);
+  else if (message.type === 'h264') decode(message.key, message.past, message.data);
   else if (message.type === 'image') {
     // A frame that arrives while the previous one is still being decoded is dropped: the screen shows the newest picture.
     if (decoding) return;

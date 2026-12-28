@@ -1,5 +1,5 @@
 /* The device area: the picture keeps the device's proportions and takes the height it is given. */
-.device-panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "head" "frame" "tools" "note"; min-width: 0; min-height: 0; height: 100%; }
+.device-panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "head" "guide" "frame" "tools" "note"; min-width: 0; min-height: 0; height: 100%; }
 .device-head { grid-area: head; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 var(--space-2); min-width: 0; margin-bottom: var(--space-1); line-height: 1.3; }
 /* One thin bar: the name, what kind of device it is (each cut with an ellipsis) and the connection chip at the end. */
 .device-name { grid-column: 1; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-md); font-weight: 600; }
@@ -10,6 +10,7 @@
 .device-head-end .badge { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .device-head-end .hint-trigger { margin-left: 0; }
 .device-panel > p { grid-area: note; margin-top: var(--space-2); }
+.device-panel > .live-guide { grid-area: guide; }
 /* The bezel sits outside the aspect ratio, so the picture fills the screen without black bands. */
 .device-frame { --bezel: var(--space-2); grid-area: frame; justify-self: center; position: relative; box-sizing: content-box; height: calc(100% - 2 * var(--bezel)); max-width: calc(100% - 2 * var(--bezel)); aspect-ratio: 9 / 19.5; background: var(--device-screen); border-radius: var(--radius-device); border: var(--bezel) solid var(--device-bezel); outline: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; min-height: 0; }
 .recording-indicator { position: absolute; z-index: 1; top: var(--space-2); left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--rec-bg); color: var(--rec-text); font-size: var(--font-sm); font-weight: 600; }

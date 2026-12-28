@@ -42,6 +42,7 @@ export function createCoreLife(core) {
       async () => { await agentSocket?.close(); agentSocket = null; },
       () => core.recordings.evidence.stopAll(),
       () => core.mirror.phoneMirror.stopAll(),
+      () => core.mirror.receiver.stop(),
       () => { for (const sessionId of [...core.screens.screens.keys()]) core.screens.stopScreen(sessionId); },
       () => { for (const controller of core.sessions.starts.values()) controller.abort(); },
       () => core.sessions.shares.stopAll(),

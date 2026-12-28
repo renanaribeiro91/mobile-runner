@@ -10,7 +10,7 @@ import { latestImageFirst } from '../session/control/control-screen.mjs';
 /** @param {Mirror} mirror @param {Shown} entry @param {(frame: any) => void} emit @returns {Promise<Stream>} */
 async function openPicture(mirror, { phone: { id, platform, name, connection } }, emit) {
   if (platform === 'android') return mirror.androidStream(id, emit);
-  return iphoneView({ connection }) === 'cable' ? mirror.cableStream(name, emit) : mirror.wifiStream(id, emit);
+  return iphoneView({ connection }) === 'cable' ? mirror.cableStream(name, emit) : mirror.wifiStream({ id, name }, emit);
 }
 
 /** Shows the phone until its picture ends. @param {Mirror} mirror @param {Shown} entry @returns {Promise<Ending>} */

@@ -53,7 +53,7 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 
 ### O que você vê
 
-- No simulador e no iPhone, a tela aparece sozinha no painel da sessão, e você clica e digita por ela. No Wi-Fi ela abre em alguns segundos; só a primeira vez neste Mac leva alguns minutos.
+- No simulador e no iPhone, a tela aparece sozinha no painel da sessão, e você clica e digita por ela. Num iPhone sem cabo, escolha **Mobile Runner** em **Espelhar Tela**, no próprio iPhone, para vê-la ao vivo ([passos](../acompanhar/espelhamento.md#ver-um-iphone-sem-cabo)). O toque leva alguns minutos para ficar pronto só na primeira vez neste Mac.
 - Num iPhone de verdade com **Desenvolver**, o selo começa em **Live Reload · aguardando** e passa a **Live Reload · conectado** quando o app faz a primeira requisição ao Mac. Com **Testar uma branch** é igual, com o selo **Branch no Runner**: o app carrega as telas pelo Mac e o Runner precisa estar aberto.
 - Num iPhone de verdade, **Desenvolver** e **Testar uma branch** usam a rede local até o Mac, e o iPhone pode pedir para permitir a rede local: aceite. Se ela não chega ao Mac, o Runner abre o automatizador só para levar os pedidos do app. **Instalar o app** não usa nenhum dos dois.
 - O simulador roda dentro do Mac e usa a mesma rede; não precisa de caminho especial para o servidor.

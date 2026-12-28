@@ -48,7 +48,11 @@ Cada ação de `device_act`, `device_app` e `device_environment` grava uma linha
 
 ## Controle do iPhone de verdade (só no macOS)
 
-Pelo cabo, o Runner vê a tela do iPhone pela captura do próprio macOS, que pede a permissão de Câmera do Mac. A imagem fica no computador. Para tocar e digitar num iPhone de verdade, e para ver a tela dele pelo Wi-Fi, o Runner compila o WebDriverAgent assinado com a equipe de desenvolvimento da sua conta Apple, escolhida entre os certificados do chaveiro (**Ajustes** mostra a equipe quando há mais de uma). Isso tem efeitos fora do Runner, na sua conta e no aparelho:
+Pelo cabo, o Runner vê a tela do iPhone pela captura do próprio macOS, que pede a permissão de Câmera do Mac. A imagem fica no computador.
+
+Sem cabo, a tela chega pelo Espelhar Tela do iPhone. Enquanto um iPhone está aberto numa sessão ou no Espelhamento, e por até cinco minutos depois, o Runner aparece na lista de telas da rede local e escuta numa porta. Ele só aceita o iPhone com o nome do que foi aberto; o nome não é uma senha, então use uma rede de confiança. O vídeo vem cifrado, direto do iPhone para o computador, e o som é descartado. A peça que abre essa cifra é de terceiros, com licença GPL-3.0, e vai com o código-fonte em `vendor/airplay/`.
+
+Para tocar e digitar num iPhone de verdade, o Runner compila o WebDriverAgent assinado com a equipe de desenvolvimento da sua conta Apple, escolhida entre os certificados do chaveiro (**Ajustes** mostra a equipe quando há mais de uma). Isso tem efeitos fora do Runner, na sua conta e no aparelho:
 
 - **Na conta da equipe:** o Xcode registra, com a assinatura automática, um identificador de app (App ID) `dev.mobilerunner.wda.<equipe>` e o iPhone na sua equipe de desenvolvimento Apple, e cria o perfil de provisionamento. Eles aparecem no portal de desenvolvedor da Apple e contam nos limites da conta.
 - **No iPhone:** o Runner instala um app auxiliar (o agente), que o iPhone só abre depois de **Confiar** no desenvolvedor. Ele fica no aparelho depois da sessão; remova-o como qualquer app.

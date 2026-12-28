@@ -58,7 +58,7 @@ test('a tela da sessão segue o cabo: some, diz por quê e volta sozinha; no Wi-
   let phone = { name: 'iPhone', connection: 'usb' };
   const opened = [], frames = [];
   const open = kind => emit => { const item = { kind, emit, stopped: false, stop() { item.stopped = true; } }; opened.push(item); return item; };
-  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), wifi: open('fotos'), emit: frame => frames.push(frame), wait: turn });
+  const watch = watchIphone({ look: async () => phone, cable: (name, emit) => open('cabo')(emit), wifi: (name, emit) => open('fotos')(emit), emit: frame => frames.push(frame), wait: turn });
   await until(() => opened.length === 1);
   phone = undefined; opened[0].emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' });
   await until(() => frames.some(frame => frame.kind === 'lost'));
@@ -77,7 +77,7 @@ test('a imagem que cai na sessão volta em meio segundo sem alarme; a causa só 
   const frames = [], waits = [];
   let opened = 0;
   const wifi = emit => { opened++; setImmediate(() => { if (opened === 1) emit({ kind: 'image' }); emit({ kind: 'end', reason: 'DEVICE_UNREACHABLE' }); }); return { stop() {} }; };
-  const watch = watchIphone({ look: async () => ({ name: 'iPhone', connection: 'wifi' }), cable: wifi, wifi, emit: frame => frames.push(frame), wait: ms => { if (ms !== 5000) waits.push(ms); return turn(); } });
+  const watch = watchIphone({ look: async () => ({ name: 'iPhone', connection: 'wifi' }), cable: (name, emit) => wifi(emit), wifi: (name, emit) => wifi(emit), emit: frame => frames.push(frame), wait: ms => { if (ms !== 5000) waits.push(ms); return turn(); } });
   await until(() => waits.length >= 4);
   watch.stop();
   const lost = frames.filter(frame => frame.kind === 'lost');

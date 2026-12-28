@@ -39,8 +39,8 @@ export function createDeviceScreens(core) {
     try { opened = await openScreen(sessionId, live, emit); }
     catch (error) { if (current()) comeBack(sessionId, { reason: error?.code, detail: error?.details?.reason }); }
     if (!opened || !current()) { opened?.stream.stop(); emit.stop(); return; }
-    const { stream, byControl } = opened;
-    const shown = { wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); }, ...(byControl ? {} : { pictureSize: () => size }) };
+    const { stream, byControl, mixed } = opened;
+    const shown = { wake: () => stream.wake?.(), stop() { stream.stop(); emit.stop(); }, ...(byControl && !mixed ? {} : { pictureSize: () => size }) };
     screens.set(sessionId, shown);
     if (live.platform === 'ios' && !byControl) void upgradeWhenReady(sessionId, live, current);
   }

@@ -18,7 +18,8 @@ export function decodeBinary(buffer) {
     if (marker === 0x08) return false;
     if (marker === 0x09) return true;
     if (marker === 0x00) return null;
-    if (type === 1) return uint(at + 1, 1 << nibble);
+    // An id that does not fit a number comes whole, as a bigint.
+    if (type === 1) { const value = uint(at + 1, 1 << nibble); return Number.isSafeInteger(value) ? value : BigInt(`0x${buffer.toString('hex', at + 1, at + 1 + (1 << nibble))}`); }
     if (type === 2) return nibble === 3 ? buffer.readDoubleBE(at + 1) : buffer.readFloatBE(at + 1);
     if (type === 4) { const { length, start } = lengthAt(at, nibble); return Buffer.from(buffer.subarray(start, start + length)); }
     if (type === 5) { const { length, start } = lengthAt(at, nibble); return buffer.toString('latin1', start, start + length); }

@@ -16,6 +16,7 @@
 @import '../../../features/new-session/choice/styles/new-session-choices.css';
 @import '../../../features/sessions/list/history/styles/session-list.css';
 @import '../../../features/sessions/workspace/page/styles/session-workspace.css';
+@import '../../../features/live-screen/stream/styles/live-guide.css';
 @import '../../../features/sessions/device/screen/styles/device-panel.css';
 @import '../../styles/layout/sidebar-footer.css';
 @import '../../styles/feedback/loading.css';
