@@ -76,7 +76,7 @@ const access = [
 ];
 
 const base = {
-  phones, access, agents: [{ agent: 'claude', state: 'connected' }], copiloto: { available: true, state: 'installed' },
+  phones, guide: airplaySteps('Mobile Runner (Mac de Bia)'), access, agents: [{ agent: 'claude', state: 'connected' }], copiloto: { available: true, state: 'installed' },
   catalog: [repository], refs, options, devices, usage, contract, prerequisites, sessions: [android, web], installs: [], logs: {},
   inspector: { 'inspector.storage': { origin: 'http://x', kind: 'local', databases: [], items: [{ key: 'chave', value: 'valor' }] }, 'inspector.performance': metrics, 'inspector.store': { fail: 'INSPECTOR_UNAVAILABLE', reason: 'Este app foi instalado sem Live Reload.' } },
   update: { current: '0.1.21', latest: '0.1.21', notes: '', available: false, previous: null },
@@ -128,7 +128,7 @@ function stubInit(initial) {
         case 'agents.activity': return { active: false, sessions: [] };
         case 'agents.access': return { groups: s.access };
         case 'copiloto.status': return s.copiloto;
-        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, guide: airplaySteps('Mobile Runner (Mac de Bia)') };
+        case 'mirror.phones': if (s.phones === 'procurando') return new Promise(() => {}); return { limit: 2, phones: s.phones, guide: s.guide };
         case 'secrets.status': return { keys: ['API_URL'] };
         case 'device.capabilities': return { available: true, actions: [] };
         case 'devices.watch': case 'inspector.close': return { closed: true };
