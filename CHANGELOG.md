@@ -1,5 +1,11 @@
 # Novidades do Mobile Runner
 
+## v0.1.104 — 2026-12-28
+
+### Correções
+- O Android no Wi-Fi aparece na lista também depois que o Runner se atualiza; antes, no Mac, ele ficava sem ouvir a rede.
+- A tela do iPhone no Wi-Fi não recomeça mais do zero no meio de uma foto lenta.
+
 ## v0.1.103 — 2026-12-28
 
 ### Correções
