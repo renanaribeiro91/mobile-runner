@@ -4,16 +4,16 @@ import { pairAndroid } from '../../../../../../src/contexts/devices/infrastructu
 import { findWireless, wirelessStep } from '../../../../../../src/contexts/devices/infrastructure/android/wireless/adb-wireless.mjs';
 
 const wait = async () => {};
-const way = async address => address;
+const way = async (address, attempt) => { const result = await attempt(address); return result === 'done' ? { result, at: address } : { result }; };
 const at = (address, name = 'adb-R58A-x1') => ({ name, address });
 
 /** The network and the phone answer as told; `paired` changes as the phone accepts the code. */
-function phone({ hears = () => [], accepts = () => true, connects = true, listed = '' }) {
+function phone({ hears = () => [], accepts = () => true, connects = true, blocked = false, listed = '' }) {
   const calls = [], state = { paired: false };
   const exec = async (_adb, args) => {
     calls.push(args.join(' '));
     if (args[0] === 'pair') { if (!accepts(args[1], args[2])) throw new Error('Failed: Wrong password'); state.paired = true; return 'Successfully paired'; }
-    if (args[0] === 'connect') return connects ? `connected to ${args[1]}` : `failed to connect to ${args[1]}`;
+    if (args[0] === 'connect') return connects ? `connected to ${args[1]}` : blocked ? `failed to connect to '${args[1]}': No route to host` : `failed to authenticate to ${args[1]}`;
     return args[0] === 'devices' ? `List of devices attached\n${listed}` : '';
   };
   let asked = 0;
@@ -57,6 +57,9 @@ test('o celular que ainda não liberou este computador não fica pendurado na li
 test('a tela sabe até onde o celular chegou: sem sinal, falta liberar ou mostrando o código', async () => {
   const seen = async (hears, connects, now) => { const near = phone({ hears, connects }); await near.find(now); return near.step(now); };
   assert.equal(await seen(() => [], true, 300000), 'none');
+  const cut = phone({ hears: service => service === 'connect' ? [at('10.0.0.5:9')] : [], connects: false, blocked: true });
+  await cut.find(350000);
+  assert.equal(cut.step(350000), 'blocked', 'anunciado na rede e fora do alcance não é falta de liberar');
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [], false, 400000), 'allow');
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [at('10.0.0.5:8')], false, 500000), 'code');
   assert.equal(await seen(service => service === 'connect' ? [at('10.0.0.5:9')] : [], true, 600000), 'none', 'quem entrou aparece na lista, não aqui');

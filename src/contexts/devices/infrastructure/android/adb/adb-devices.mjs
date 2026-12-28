@@ -24,6 +24,8 @@ export function androidAdbTargets(devices) {
     const physical = !device.id.startsWith('emulator-');
     const connection = wirelessSerial(device.serial ?? device.id) ? 'wifi' : 'usb';
     if (device.attached) return [{ id: device.id, name: physical ? device.model ?? device.id : device.id, state: 'ATTACHED', ...(physical ? { physical, connection } : {}) }];
+    // A bridge a closed Runner left behind (wifi-way.mjs), never a phone.
+    if (device.state === 'offline' && /^127\./.test(device.serial ?? device.id)) return [];
     return physical && ADB_PROBLEM_STATES[device.state] ? [{ id: device.id, name: device.model ?? device.id, state: ADB_PROBLEM_STATES[device.state], physical, connection }] : [];
   });
 }

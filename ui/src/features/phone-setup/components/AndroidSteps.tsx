@@ -1,10 +1,13 @@
 import { devicePaths } from '../../../../../src/shared/domain/devices/device-paths.mjs';
+import { phoneOutOfReach } from '../../../../../src/shared/domain/devices/phone-out-of-reach.mjs';
+import { hostIsMac } from '../../../shared/platforms/model/platform-labels';
 import { useAndroidStep } from '../hooks/use-android-step';
 import { AllowSteps } from './AllowSteps';
 
 /** Only what is missing: the Runner looks at how far the phone got and the steps already done are not repeated. */
 export function AndroidSteps() {
   const step = useAndroidStep();
+  if (step === 'blocked') return <p role="status"><strong>Achei um Android na rede, mas este computador não consegue falar com ele.</strong> {phoneOutOfReach(hostIsMac)}</p>;
   if (step !== 'none') return <><p role="status"><strong>Achei um Android com a Depuração por Wi-Fi ligada.</strong> Só falta liberar este computador, uma vez, pelo cabo.</p>
     <ol><AllowSteps /><li>Tire o cabo. Ele aparece aqui pelo Wi-Fi sozinho, em alguns segundos.</li></ol></>;
   return <>

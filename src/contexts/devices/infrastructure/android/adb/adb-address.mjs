@@ -2,6 +2,7 @@
 import { run } from '../../connection/command/device-command.mjs';
 import { deviceId } from '../../connection/command/device-command.constants.mjs';
 import { parseAdbDevices } from './android.mjs';
+import { connectPhone } from '../wireless/adb-wireless.mjs';
 import { SHARED_SERIAL } from './adb-address.constants.mjs';
 
 /**
@@ -49,7 +50,7 @@ export async function adbPhones(adb, exec = run) {
 export async function reconnectWireless(adb, id, exec = run) {
   const address = lastWifi.get(id) ?? id;
   if (!/^[\w.-]+:\d+$/.test(address)) return false;
-  if (!/\bconnected to\b/.test(await exec(adb, ['connect', address], 8000).catch(() => ''))) return false;
+  if (await connectPhone(adb, address, exec) !== 'done') return false;
   // The network may have given that address to another phone.
   if (address !== id && await phoneOf(adb, address, exec) !== id) return false;
   ways.set(id, address);

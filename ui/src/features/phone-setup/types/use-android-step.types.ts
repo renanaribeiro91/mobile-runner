@@ -1,1 +1,1 @@
-export type Step = 'code' | 'allow' | 'none';
+export type Step = 'code' | 'allow' | 'blocked' | 'none';

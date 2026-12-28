@@ -555,5 +555,6 @@ test('celular que não aparece: a pessoa fala do jeito dela e a resposta traz o 
   assert.match(await answer('none'), /Na primeira vez, o celular precisa liberar este computador/);
   assert.match(await answer('allow'), /ainda não liberou/);
   assert.match(await answer('code'), /Sempre permitir/);
+  assert.match(await answer('blocked'), /não consegue falar com ele/);
   assert.doesNotMatch(await answer('none', [{ platform: 'android' }]), /androidMissing/);
 });

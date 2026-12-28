@@ -1,7 +1,7 @@
 // @ts-check
 import { setTimeout as delay } from 'node:timers/promises';
 import { run } from '../../connection/command/device-command.mjs';
-import { phonesHeard, wifiWay } from './wifi-way.mjs';
+import { dropBrokenWays, overWifi, phonesHeard, reachedNow } from './wifi-way.mjs';
 import { ASK_MS, LOOK_TRIES, AGAIN_MS } from './adb-wireless.constants.mjs';
 
 /** @typedef {import('./wireless-announcements.mjs').Heard} Heard */
@@ -22,24 +22,25 @@ export function listenWireless(use) {
 let looking;
 let lookedAt = Number.NEGATIVE_INFINITY;
 /** What the last look found of phones this computer cannot use yet. */
-let nearby = { asking: false, refused: false };
+let nearby = { asking: false, refused: false, blocked: false };
 
 /**
- * How far an Android phone on the Wi-Fi got: showing its code now (`code`), with Wi-Fi debugging on and this computer not let in (`allow`), or no sign of one (`none`). It answers at once and keeps looking.
- * @param {string} adb @param {Parameters<typeof findWireless>[1]} [deps] @returns {'code' | 'allow' | 'none'}
+ * How far an Android phone on the Wi-Fi got: showing its code now (`code`), with Wi-Fi debugging on and this computer not let in (`allow`), announced there and out of this computer's reach (`blocked`), or no sign of one (`none`). It answers at once and keeps looking.
+ * @param {string} adb @param {Parameters<typeof findWireless>[1]} [deps] @returns {'code' | 'allow' | 'blocked' | 'none'}
  */
 export function wirelessStep(adb, deps) {
   void findWireless(adb, deps);
-  return nearby.asking ? 'code' : nearby.refused ? 'allow' : 'none';
+  return nearby.asking ? 'code' : nearby.refused ? 'allow' : nearby.blocked ? 'blocked' : 'none';
 }
 
-/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number, way?: typeof wifiWay }} [deps] */
-export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = wifiWay } = {}) {
+/** Connects adb to every phone on the Wi-Fi that already let this computer in; one that did not refuses by itself and shows nothing. @param {string} adb @param {{ exec?: typeof run, listen?: typeof listenWireless, wait?: (ms: number) => Promise<unknown>, now?: () => number, way?: typeof overWifi }} [deps] */
+export function findWireless(adb, { exec = run, listen = listenWireless, wait = delay, now = Date.now, way = overWifi } = {}) {
   if (looking) return looking;
   if (now() - lookedAt < AGAIN_MS) return Promise.resolve();
   looking = listen(async heard => {
     const asked = new Set();
-    const seen = { asking: false, refused: false };
+    const seen = { asking: false, refused: false, blocked: false };
+    await dropBrokenWays(() => exec(adb, ['devices'], 5000).catch(() => ''), at => disconnect(adb, at, exec));
     for (let tries = 0; tries < LOOK_TRIES; tries++) {
       if (tries) await wait(ASK_MS);
       const [open, asking] = await Promise.all([heard('connect'), heard('pairing')]);
@@ -49,9 +50,11 @@ export function findWireless(adb, { exec = run, listen = listenWireless, wait = 
       const known = await exec(adb, ['devices'], 5000).catch(() => '');
       await Promise.all(fresh.map(async ({ name, address }) => {
         asked.add(address);
-        const here = await way(address);
-        if (known.includes(`${here}\tdevice`) || new RegExp(`^${name}\\..*\\tdevice$`, 'm').test(known) || await connectPhone(adb, here, exec)) return;
-        seen.refused = true; nearby = { ...nearby, refused: true };
+        if (reachedNow(known, address) || new RegExp(`^${name}\\..*\\tdevice$`, 'm').test(known)) return;
+        const { result } = await way(address, at => connectPhone(adb, at, exec));
+        if (result === 'done') return;
+        const lack = result === 'refused' ? 'refused' : 'blocked';
+        seen[lack] = true; nearby = { ...nearby, [lack]: true };
       }));
     }
     nearby = seen;
@@ -59,9 +62,15 @@ export function findWireless(adb, { exec = run, listen = listenWireless, wait = 
   return looking;
 }
 
-/** Whether the phone at this address let this computer in; a refused one is not left in adb's list. @param {string} adb @param {string} address @param {typeof run} [exec] */
+const disconnect = (/** @type {string} */ adb, /** @type {string} */ address, /** @type {typeof run} */ exec) => exec(adb, ['disconnect', address], 5000).catch(() => {});
+
+/**
+ * Connects adb to the phone at this address. One that did not let this computer in or did not answer is not left in adb's list. adb quotes the address only when nothing answered there.
+ * @param {string} adb @param {string} address @param {typeof run} [exec] @returns {Promise<import('./wifi-way.mjs').Answer>}
+ */
 export async function connectPhone(adb, address, exec = run) {
-  if (/\bconnected to\b/.test(await exec(adb, ['connect', address], 8000).catch(() => ''))) return true;
-  await exec(adb, ['disconnect', address], 5000).catch(() => {});
-  return false;
+  const said = await exec(adb, ['connect', address], 8000).catch(() => '');
+  if (/\bconnected to\b/.test(said)) return 'done';
+  await disconnect(adb, address, exec);
+  return /failed to (?:authenticate|connect) to [^']/.test(said) ? 'refused' : 'unreachable';
 }

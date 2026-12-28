@@ -82,5 +82,5 @@ test('só o Android ligado por endereço é chamado de novo', async () => {
   assert.equal(await reconnectWireless('adb', '192.168.0.9:5555', exec('connected to 192.168.0.9:5555')), true);
   assert.equal(await reconnectWireless('adb', '192.168.0.9:5555', exec("failed to connect to '192.168.0.9:5555'")), false);
   assert.equal(await reconnectWireless('adb', 'R58N123', exec('')), false);
-  assert.deepEqual(asked, [['connect', '192.168.0.9:5555'], ['connect', '192.168.0.9:5555']]);
+  assert.deepEqual(asked, [['connect', '192.168.0.9:5555'], ['connect', '192.168.0.9:5555'], ['disconnect', '192.168.0.9:5555']], 'quem não respondeu não fica na lista do adb');
 });

@@ -44,3 +44,8 @@ test('o celular do Wi-Fi que o adb largou é chamado pelo último endereço, e s
   assert.equal(await reconnectWireless('adb', 'R58C', adb([], { '192.168.0.9:5555': 'R58C' }).exec), true);
   assert.equal(await reconnectWireless('adb', 'R58D', adb([], {}).exec), false, 'um celular só de cabo não tem endereço');
 });
+
+test('a ponte que um Runner fechado deixou no adb não aparece como celular; um celular sem resposta aparece', async () => {
+  const { exec } = adb(['127.0.0.1:65466 offline', 'R58E offline usb:1-1 model:Pixel_9'], {});
+  assert.deepEqual(androidAdbTargets(await adbPhones('adb', exec)).map(phone => [phone.id, phone.state]), [['R58E', 'OFFLINE']]);
+});
