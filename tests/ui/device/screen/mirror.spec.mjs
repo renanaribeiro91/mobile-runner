@@ -207,7 +207,30 @@ test('Capturar e Gravar salvam um arquivo só com os dois; Apresentar deixa só 
   } finally { await runner.close(); }
 });
 
-test('sair da página pausa a imagem e voltar mostra de novo; o agente abre a página e faz o mesmo que os botões', async () => {
+test('trocar de aba por pouco tempo não para a imagem; depois de um minuto ela para, e voltar mostra de novo', async () => {
+  const runner = await start([GALAXY]);
+  const { page } = runner;
+  const last = async () => (await runner.calls('device.stream')).at(-1).action;
+  try {
+    await page.getByRole('button', { name: 'Espelhamento', exact: true }).click();
+    await page.getByRole('button', { name: 'Espelhar Galaxy S23' }).click();
+    await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
+    await page.clock.install();
+    await page.getByRole('button', { name: 'Projetos', exact: true }).click();
+    await expect(runner.tile('Galaxy S23')).toBeHidden();
+    // The page notices that the phone left its view on the next painted frame, and only then the minute starts.
+    await page.waitForTimeout(300);
+    await page.clock.fastForward(50_000);
+    expect(await last()).toBe('start');
+    await page.clock.fastForward(11_000);
+    await expect.poll(last).toBe('stop');
+    await page.getByRole('button', { name: 'Espelhamento', exact: true }).click();
+    await expect.poll(last).toBe('start');
+    await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
+  } finally { await runner.close(); }
+});
+
+test('o agente abre a página e faz o mesmo que os botões', async () => {
   test.setTimeout(90000);
   const runner = await start([GALAXY, PIXEL]);
   const { page } = runner;
@@ -219,7 +242,6 @@ test('sair da página pausa a imagem e voltar mostra de novo; o agente abre a p�
     await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
     expect(await ask(ids[1], { action: 'show', device: 'nenhum' })).toMatchObject({ ok: false, code: 'DEVICE_UNREACHABLE' });
     await page.getByRole('button', { name: 'Projetos', exact: true }).click();
-    await expect.poll(async () => (await runner.calls('device.stream')).at(-1).action).toBe('stop');
     expect(await ask(ids[2], { action: 'capture' })).toMatchObject({ ok: true, result: { name: 'espelhamento-captura.png' } });
     await expect(runner.tile('Galaxy S23')).toContainText('Ao vivo');
     await runner.order({ task: { id: ids[3], task: 'mirror', payload: { action: 'record_start' } } }); await page.waitForTimeout(120);
