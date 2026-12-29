@@ -16,7 +16,7 @@ const SESSION = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const APP = 'br.com.exemplo.loja';
 /** An adb that records the argument lists it was given and answers like the device does; `answer(args)` can return text or throw. */
 const recorder = (answer = () => '') => { const calls = []; return { calls, adb: async (args, timeout) => { calls.push(args); return answer(args, timeout); } }; };
-const android = (options = {}, answer) => { const fake = recorder(answer); return { ...fake, ops: createAndroidOps({ adb: fake.adb, emulator: true, appId: APP, ...options }) }; };
+const android = (options = {}, answer) => { const fake = recorder(answer); return { ...fake, ops: createAndroidOps({ adb: fake.adb, emulator: true, appId: () => APP, ...options }) }; };
 const deviceControl = (ops, extra = {}) => createDeviceControl({ operations: ops, platform: 'android', ...extra });
 
 test('os parâmetros são validados por kind+op: faltando, sobrando, tipo e faixa', () => {

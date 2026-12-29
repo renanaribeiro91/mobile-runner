@@ -48,7 +48,7 @@ export function SessionWorkspace({ row, choices, pick, showAll, session, label, 
   return <div className="session-space" data-testid="session-space">
     <SpaceBar choices={choices} id={session.id} pick={pick} showAll={showAll} actionsLabel="Ações da sessão" identity={<SessionFacts row={row} />}
       facts={[status && <li key="state"><span data-testid="session-state">{status}</span></li>, needs && <li key="note"><span className="session-note" data-testid="session-source-note">{needs}</span></li>, liveBadge && <li key="live">{liveBadge}</li>].filter(Boolean)}
-      actions={<SessionActionsBar session={session} identity={identity} running={running} stopping={stopping} rerunning={rerunning} revealing={revealing} powerOff={controls?.powerOff} gathering={ticket.busy} onTicket={() => { void ticket.gather(); }}
+      actions={<SessionActionsBar session={session} identity={identity} running={running} stopping={stopping} rerunning={rerunning} revealing={revealing} powerOff={running ? controls?.powerOff : undefined} gathering={ticket.busy} onTicket={() => { void ticket.gather(); }}
         onStop={askStop} onRetryStop={onRetryStop} onRerun={onRerun} onReveal={onReveal} onCopy={copy} />} />
     <SessionProgress session={session} />
     <div className="session-messages">

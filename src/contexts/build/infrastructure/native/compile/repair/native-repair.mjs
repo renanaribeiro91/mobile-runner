@@ -23,7 +23,7 @@ async function redoPod(detected, { work, execute }) {
 }
 
 async function finishPodDownload(detected, { work, childEnv }) {
-  if (!detected.url) return { action: `download de ${detected.pod} repetido` };
+  if (!detected.url) return { action: detected.pod ? `download de ${detected.pod} repetido` : 'lista de pods pedida de novo ao site do CocoaPods' };
   const saved = await recoverPodDownload({ ...detected, directory: path.join(work, '.runner-pod-download'), env: childEnv });
   return saved ? { action: `o download de ${detected.pod} parou no servidor e foi retomado até completar` } : null;
 }

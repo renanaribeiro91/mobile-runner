@@ -1,6 +1,7 @@
 import { createPageHand } from '../../../../../contexts/devices/infrastructure/web/hand/page-hand.mjs';
 import { RunnerError } from '../../../../../shared/domain/errors/errors.mjs';
-import { HAND_WAIT_MS, HOME_STEPS, HOME_STEP_MS, NO_HAND } from './person-hand.constants.mjs';
+import { isRunning } from '../../../../../shared/domain/sessions/states/session-states.mjs';
+import { HAND_WAIT_MS, HOME_STEPS, HOME_STEP_MS, NO_APP_YET, NO_HAND } from './person-hand.constants.mjs';
 
 /** The person's hand on an iPhone or Simulator: it never opens the automator nor waits for it. A Simulator and an iPhone shown by this computer take the finger from it; the rest is played by the app's own page. */
 export function createPersonHand(core) {
@@ -10,7 +11,7 @@ export function createPersonHand(core) {
   async function pageOf(sessionId) {
     const { coordinator } = core.sessions, agent = coordinator.agentOf(sessionId);
     const link = agent?.link() ?? coordinator.pageOf(sessionId) ?? (agent?.listening() ? await agent.want(HAND_WAIT_MS) : undefined);
-    if (!link) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: NO_HAND });
+    if (!link) throw new RunnerError('OPERATION_UNSUPPORTED', { reason: isRunning(coordinator.get(sessionId)) ? NO_HAND : NO_APP_YET });
     return link;
   }
   function pageHand(sessionId) {
@@ -19,7 +20,7 @@ export function createPersonHand(core) {
   }
   /** Where the finger goes straight to the device's screen. */
   function screenOf(sessionId) {
-    const id = core.sessions.coordinator.get(sessionId)?.device?.id, shown = id && [core.simulators, core.iphones].find(screens => screens.canTouch(id));
+    const session = core.sessions.coordinator.get(sessionId), id = (session?.device ?? session?.readyDevice)?.id, shown = id && [core.simulators, core.iphones].find(screens => screens.canTouch(id));
     return shown && ((...finger) => shown.touch(id, ...finger));
   }
   /** Up from the bottom edge, as on the phone. */

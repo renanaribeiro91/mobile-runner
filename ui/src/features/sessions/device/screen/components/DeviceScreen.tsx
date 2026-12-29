@@ -20,9 +20,7 @@ import { pictureLabels } from '../constants/picture-labels.constants';
 /** Live screen of the session's device (Android emulator or phone, iPhone or Simulator), with touch, keys and recording. */
 export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kind, emulator, simulator, canStartOver = false, badge, note, preview = false, onControls, onLive, picking = false, onPickEnd, fileName = 'aparelho' }: Props) {
   const [keep, setKeep] = useState(false);
-  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, guide, interactive: takesTouch, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
-  // While the app is made the device is only looked at.
-  const interactive = takesTouch && !preview;
+  const { canvas, holder, meta, status, setStatus, problem, setProblem, waiting, guide, interactive, dimensions, setAttempt, shot } = useLiveScreen({ sessionId }, { keep });
   useEffect(() => { onLive?.(status === 'live'); }, [status, onLive]);
   useEffect(() => () => onLive?.(false), [onLive]);
   const [notice, setNotice] = useState('');
@@ -47,7 +45,7 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
   const label = deviceName ? `Tela de ${deviceName}` : 'Tela do aparelho';
   return <div className="device-panel" ref={holder}>
     <DeviceHead name={deviceName ?? 'Aparelho'} kind={[kind, deviceOs].filter(Boolean).join(' · ')}
-      hint={status === 'live' && !preview && <Hint label="a tela do aparelho" text={ios ? 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
+      hint={status === 'live' && <Hint label="a tela do aparelho" text={ios ? preview ? 'Clique para tocar e arraste para deslizar. O teclado funciona quando o app abrir.' : 'Clique para tocar, arraste para deslizar e digite no teclado.' : 'Clique para tocar, arraste para deslizar, digite no teclado (Esc volta).'} />}
       badge={<>{badge}<span className="badge" data-tone={status === 'live' ? 'ok' : undefined} title="Imagem do aparelho">{guide ? pictureLabels.waiting : pictureLabels[status] ?? 'Sem imagem'}</span></>} />
     <div className="device-frame" data-state={status} style={dimensions ? { aspectRatio: `${dimensions.width} / ${dimensions.height}` } : undefined}>
       {recording && <span className="recording-indicator" role="status"><span aria-hidden="true" />Gravando {clock(elapsed)}</span>}
@@ -59,9 +57,9 @@ export function DeviceScreen({ sessionId, deviceName, deviceOs, ios = false, kin
       {notice && <p className="device-notice" aria-live="polite">{notice}</p>}
       <ScreenOverlay guide={guide} status={status} waiting={waiting} problem={problem} onReconnect={reconnect} />
     </div>
-    {!preview && (interactive || status === 'live' || recording) && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Ações do aparelho">
-      {interactive && <DeviceButtons ios={ios} emulator={emulator} canOpenOutside={canOpenOutside} canStartOver={canStartOver} device={device} send={send} />}
-      <MediaTools canCapture={status === 'live'} onCapture={capture} canRecord={status === 'live' || recording} recording={recording} elapsed={elapsed} onToggle={toggleRecording} />
+    {(interactive || status === 'live' || recording) && <Tooltip.Provider><div className="device-tools" role="toolbar" aria-label="Ações do aparelho">
+      {interactive && <DeviceButtons ios={ios} emulator={emulator} canOpenOutside={canOpenOutside && !preview} canStartOver={canStartOver && !preview} device={device} send={send} />}
+      {!preview && <MediaTools canCapture={status === 'live'} onCapture={capture} canRecord={status === 'live' || recording} recording={recording} elapsed={elapsed} onToggle={toggleRecording} />}
     </div></Tooltip.Provider>}
     {note}
     <DeviceDialogs emulator={emulator} device={device} />

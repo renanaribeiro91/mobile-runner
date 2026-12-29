@@ -26,7 +26,7 @@ const fakeCore = [
   '});',
 ].join('\n');
 
-for (const platform of ['ios', 'android']) test(`${platform}: o aparelho aparece com o app ainda sendo gerado, só para ver, e passa a aceitar o toque quando o app abre, sem reabrir a tela`, async () => {
+for (const platform of ['ios', 'android']) test(`${platform}: o aparelho aparece com o app ainda sendo gerado e já aceita o toque; captura chega quando o app abre, sem reabrir a tela`, async () => {
   const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-early-')));
   const calls = path.join(dataDir, 'calls.jsonl');
   await writeFile(path.join(dataDir, 'fake-core.mjs'), fakeCore);
@@ -46,15 +46,16 @@ for (const platform of ['ios', 'android']) test(`${platform}: o aparelho aparece
     await expect(screen).toBeVisible();
     await expect(page.locator('.device-frame')).toHaveAttribute('data-state', 'live');
     await expect(page.getByRole('list', { name: 'Etapas da sessão' })).toBeVisible();
-    await expect(page.getByRole('toolbar', { name: 'Ações do aparelho' })).toBeHidden();
-    await screen.click();
-    await page.waitForTimeout(300);
-    expect(await touches()).toBe(0);
-
-    await writeFile(`${calls}.ready`, '');
-    await expect(page.getByRole('toolbar', { name: 'Ações do aparelho' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Início' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Capturar a tela' })).toBeHidden();
     await screen.click();
     await expect.poll(touches).toBeGreaterThan(0);
+    const before = await touches();
+
+    await writeFile(`${calls}.ready`, '');
+    await expect(page.getByRole('button', { name: 'Capturar a tela' })).toBeVisible({ timeout: 15000 });
+    await screen.click();
+    await expect.poll(touches).toBeGreaterThan(before);
     expect((await received()).filter(call => call.channel === 'device.stream' && call.payload.action === 'start')).toHaveLength(1);
   } finally { await app.close(); await server.close(); await rm(dataDir, { recursive: true, force: true }); }
 });

@@ -14,6 +14,7 @@ Inviolável. Toda mudança tem efeito em outro lugar, seja uma linha do Runner, 
 | Mudou | Pode afetar |
 |---|---|
 | Versão do Xcode | termos e primeira preparação, Git do Mac, simuladores, lista de aparelhos, tela do iPhone, CocoaPods, compilação e assinatura |
+| Xcode mais novo que o macOS, ou o contrário | o que é compilado com o SDK, simuladores disponíveis; por isso nenhuma ferramenta do Runner depende do Ruby do Mac nem é compilada na instalação |
 | Versão do iOS ou do iPhone | tela e toque, componentes de desenvolvedor da Apple, automatizador, instalação do app |
 | SDK, emulador ou `adb` do Android | lista de aparelhos, criar e ligar emulador, tela, compilação, versão mostrada em Ajustes |
 | Java ou Node | compilação do Android, instalação das dependências, scripts do projeto |

@@ -37,7 +37,7 @@ export function createControlAdapters(core) {
   };
   const appPage = sessionId => createCdpPage({ command: pageCommand(sessionId) });
   const attachTo = sessionId => createPageAttachment({ command: pageCommand(sessionId) });
-  function androidAdapters(sessionId, device, appId) {
+  function androidAdapters(sessionId, device) {
     const web = appPage(sessionId);
     const adb = adbRunner(device);
     // Gestures ride on a server kept running on the device; when it cannot be had the plain `adb shell input` takes over and the session's log says why, once.
@@ -46,7 +46,7 @@ export function createControlAdapters(core) {
       report: reason => void core.notes.noticeInSession(sessionId, 'TOUCH_INJECTOR_UNAVAILABLE', `Os toques seguem funcionando neste aparelho, só um pouco mais devagar, porque o toque rápido não ficou pronto. Motivo: ${reason}.`) });
     if (core.control.androidWantsTouch(sessionId)) void injector.warm();
     return { native: createAndroidNative({ adb, input: input.input, touch: input.touch, liveTouch: input.live, web, note: core.notes.unlockNote(sessionId),
-      capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId, attach: attachTo(sessionId) }), close: () => injector.stop(), warm: () => void injector.warm() };
+      capture: async () => (await captureRenderedScreen('android', device)).toString('base64') }), web, operations: createAndroidOps({ adb, emulator: device.startsWith('emulator-'), appId: () => core.sessions.coordinator.get(sessionId)?.artifact?.appId, attach: attachTo(sessionId) }), close: () => injector.stop(), warm: () => void injector.warm() };
   }
   // A Simulator is driven by WebDriverAgent (built once, started with the session) and changed with simctl; the app's WebView rides on the recorder's Web Inspector page.
   function iosSimulatorAdapters(sessionId, device, appId) {

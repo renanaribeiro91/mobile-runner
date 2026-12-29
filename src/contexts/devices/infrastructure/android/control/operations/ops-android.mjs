@@ -13,9 +13,9 @@ export const quoted = (/** @type {unknown} */ value) => `'${String(value).replac
  * What changes an Android device's own state, over adb only (nothing is installed on the device). Every command comes from the Android sources;
  * one the device does not have answers "unsupported" with the reason, never a silent no-op.
  * `adb(args, timeoutMs)` runs adb on this device; `emulator` tells a virtual device (console commands) from a real one.
- * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: string, attach?: (file: any, field?: number) => Promise<any> }} deps
+ * @param {{ adb: (args: string[], timeoutMs?: number) => Promise<string>, emulator: boolean, appId?: () => string | undefined, attach?: (file: any, field?: number) => Promise<any> }} deps
  */
-export function createAndroidOps({ adb, emulator, appId, attach = async () => undefined }) {
+export function createAndroidOps({ adb, emulator, appId = () => undefined, attach = async () => undefined }) {
   async function call(/** @type {string[]} */ args, timeoutMs = 15000) {
     let output;
     try { output = String(await adb(args, timeoutMs) ?? ''); }
@@ -29,7 +29,8 @@ export function createAndroidOps({ adb, emulator, appId, attach = async () => un
 
   const operations = {
     via: 'android',
-    appId,
+    /** Read each time: the person touches the device while the app is still made. */
+    get appId() { return appId(); },
 
     'app.launch': { run: async (/** @type {any} */ { app }) => { await shell(['monkey', '-p', needApp(app), '-c', 'android.intent.category.LAUNCHER', '1']); } },
     'app.terminate': { run: async (/** @type {any} */ { app }) => { await shell(['am', 'force-stop', needApp(app)]); } },

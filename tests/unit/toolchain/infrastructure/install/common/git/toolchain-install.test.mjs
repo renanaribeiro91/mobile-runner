@@ -13,6 +13,7 @@ import { fixture } from '../../../../../../support/core/helpers.mjs';
 import { androidAbi, installAndroidEmulator } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-emulator.mjs';
 import { installAndroidSdk, updateCommandLineTools } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installCocoaPods } from '../../../../../../../src/contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.mjs';
+import { RUBY_VERSION } from '../../../../../../../src/contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.constants.mjs';
 import { installGit } from '../../../../../../../src/contexts/toolchain/infrastructure/install/common/git/install-git.mjs';
 import { installIosSimulatorRuntime } from '../../../../../../../src/contexts/toolchain/infrastructure/install/apple/simulator/install-ios-simulator.mjs';
 import { installJdk } from '../../../../../../../src/contexts/toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
@@ -167,50 +168,55 @@ test('Android SDK: o sdkmanager numerado do Android Studio é usado e as Command
   assert.match(await readFile(path.join(sdk, 'numbered-calls'), 'utf8'), /platform-tools/);
 });
 
-async function fakeBundle(root, body) {
-  const bundle = path.join(root, 'bundle');
-  await writeFile(bundle, script(body), { mode: 0o755 });
-  return bundle;
+/** The package with a Ruby that is only a shell: `gem` runs `body` and `pod` answers. */
+async function cocoaPodsRoute(t, root, body) {
+  const at = name => `portable-ruby/${RUBY_VERSION}/bin/${name}`;
+  const archive = await pack(root, `ruby-${body.length}`, { [at('ruby')]: script('case "$1" in -r*) exit 0;; esac\nexec /bin/sh "$@"'), [at('gem')]: body, [at('pod')]: 'echo "$1 home=$GEM_HOME opt=$RUBYOPT"' });
+  const requested = serve(t, { '/ruby.tar.gz': archive });
+  return { requested, options: { root: path.join(root, 'toolchains'), home: path.join(root, 'toolchains/coco pods'), platform: 'darwin', allowLoopbackHttp: true, retryDelayMs: 1, env: {}, url: 'http://127.0.0.1/ruby.tar.gz', sha256: sha('sha256', archive) } };
 }
 
-test('CocoaPods: instala com Ruby e Bundler do Mac em dataDir e o pod carrega o próprio bundle', async t => {
-  const root = await fixture(t), home = path.join(root, 'cocoapods');
-  const bundle = await fakeBundle(root, [
-    'while [ $# -gt 0 ]; do case "$1" in --binstubs) bin="$2"; shift;; esac; shift; done',
-    'mkdir -p "$bin"; cp "$BUNDLE_GEMFILE" "$bin/gemfile-seen"',
-    'printf \'echo "bundle=$BUNDLE_PATH gemfile=$BUNDLE_GEMFILE"\\n\' > "$bin/pod"',
-  ].join('\n'));
-  const steps = [];
-  const result = await installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle, platform: 'darwin', onProgress: event => steps.push(event.step), env: {} });
-  assert.equal(result.home, home);
-  assert.match(await readFile(path.join(home, 'Gemfile'), 'utf8'), /gem 'cocoapods', '1\.16\.2'/);
-  assert.equal((await promisify(execFile)(path.join(home, 'bin/pod'), [])).stdout.trim(), `bundle=${path.join(home, 'vendor')} gemfile=${path.join(home, 'Gemfile')}`);
-  assert.deepEqual([...new Set(steps)], ['gems', 'verify', 'done']);
-  await assert.rejects(installCocoaPods({ home, platform: 'linux' }), { code: 'TOOLCHAIN_UNSUPPORTED' });
-  await assert.rejects(installCocoaPods({ home, version: '1.x; rm', platform: 'darwin' }), { code: 'CONFIG_INVALID' });
+test('CocoaPods: instala com Ruby próprio, sem o do Mac nem os gems de quem chama; repetir não baixa de novo', async t => {
+  const root = await fixture(t), steps = [];
+  const { requested, options } = await cocoaPodsRoute(t, root, 'echo "$*" > "$(dirname "$0")/asked"');
+  const { home } = await installCocoaPods({ ...options, onProgress: event => steps.push(event.step) });
+  assert.equal((await readFile(path.join(home, 'ruby/bin/asked'), 'utf8')).trim(), 'install cocoapods -v 1.16.2 --no-document --norc');
+  const asked = await promisify(execFile)(path.join(home, 'bin/pod'), ['install'], { env: { PATH: '/usr/bin:/bin', GEM_HOME: '/outro', RUBYOPT: '-rnada' } });
+  assert.equal(asked.stdout.trim(), 'install home= opt=');
+  assert.deepEqual([...new Set(steps)], ['download', 'verify', 'extract', 'gems', 'done']);
+  await installCocoaPods(options);
+  assert.equal(requested.length, 1);
+  await assert.rejects(installCocoaPods({ ...options, platform: 'linux' }), { code: 'TOOLCHAIN_UNSUPPORTED' });
+  await assert.rejects(installCocoaPods({ ...options, version: '1.x; rm' }), { code: 'CONFIG_INVALID' });
 });
 
-test('CocoaPods: o bundle que continua escrevendo passa do prazo de silêncio; o que cala é interrompido e não deixa instalação pela metade', async t => {
-  const root = await fixture(t), home = path.join(root, 'cocoapods');
-  const slow = await fakeBundle(root, [
-    'while [ $# -gt 0 ]; do case "$1" in --binstubs) bin="$2"; shift;; esac; shift; done',
-    'for i in 1 2 3 4 5 6 7 8; do echo "Fetching gem $i" >&2; sleep 0.3; done',
-    'mkdir -p "$bin"; printf \'echo ok\\n\' > "$bin/pod"',
-  ].join('\n'));
-  await installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle: slow, platform: 'darwin', env: {}, idleMs: 1500 });
-  const quiet = await fakeBundle(root, 'sleep 5');
-  const stuck = path.join(root, 'cocoapods-stuck');
-  await assert.rejects(installCocoaPods({ home: stuck, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle: quiet, platform: 'darwin', env: {}, idleMs: 800 }), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
-  assert.equal(await exists(stuck), false);
+test('CocoaPods: o RubyGems que continua escrevendo passa do prazo de silêncio', async t => {
+  const root = await fixture(t);
+  const slow = await cocoaPodsRoute(t, root, 'for i in 1 2 3 4 5 6 7 8; do echo "Fetching gem $i" >&2; sleep 0.3; done');
+  await installCocoaPods({ ...slow.options, idleMs: 1500 });
 });
 
-test('CocoaPods: o bundle que falha não deixa instalação pela metade e a rede vira a frase certa', async t => {
-  const root = await fixture(t), home = path.join(root, 'cocoapods');
-  const bundle = await fakeBundle(root, 'echo "Could not fetch specs from https://rubygems.org/" >&2; exit 1');
-  await assert.rejects(installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle, platform: 'darwin', env: {} }), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
-  assert.equal(await exists(home), false);
-  for (const [said, code] of [['Errno::ENOSPC: No space left on device', 'TOOLCHAIN_INSTALL_FAILED'], ['certificate verify failed (unable to get local issuer certificate)', 'TOOLCHAIN_DOWNLOAD_CERTIFICATE']])
-    await assert.rejects(installCocoaPods({ home, root: path.join(root, 'toolchains'), ruby: '/bin/sh', bundle: await fakeBundle(root, `echo "${said}" >&2; exit 1`), platform: 'darwin', env: {} }), { code });
+test('CocoaPods: o RubyGems que cala é interrompido e não deixa instalação pela metade', async t => {
+  const { options } = await cocoaPodsRoute(t, await fixture(t), 'sleep 5');
+  await assert.rejects(installCocoaPods({ ...options, idleMs: 800 }), { code: 'TOOLCHAIN_DOWNLOAD_INTERRUPTED' });
+  assert.equal(await exists(options.home), false);
+});
+
+for (const [name, said, code] of [
+  ['a rede', "Unable to download data from https://rubygems.org/ - Errno::ECONNREFUSED: Failed to open TCP connection to 127.0.0.1:9 (Connection refused - connect(2) for 127.0.0.1 port 9)", 'TOOLCHAIN_DOWNLOAD_INTERRUPTED'],
+  ['o certificado', 'ERROR:  SSL verification error at depth 0: self-signed certificate (18)', 'TOOLCHAIN_DOWNLOAD_CERTIFICATE'],
+  ['o disco cheio', 'Errno::ENOSPC: No space left on device', 'TOOLCHAIN_INSTALL_FAILED'],
+]) test(`CocoaPods: ${name} que falha vira a frase certa e não deixa instalação pela metade`, async t => {
+  const { options } = await cocoaPodsRoute(t, await fixture(t), `echo "${said}" >&2; exit 1`);
+  await assert.rejects(installCocoaPods(options), { code });
+  assert.equal(await exists(options.home), false);
+});
+
+test('CocoaPods: o pacote que não confere não tira o que havia', async t => {
+  const { options } = await cocoaPodsRoute(t, await fixture(t), 'exit 0');
+  await mkdir(options.home, { recursive: true });
+  await assert.rejects(installCocoaPods({ ...options, sha256: '0'.repeat(64) }), { code: 'TOOLCHAIN_CHECKSUM_MISMATCH' });
+  assert.equal(await exists(options.home), true);
 });
 
 test('Emulador: a imagem usa a ABI do processador', () => {

@@ -186,6 +186,22 @@ test('download de pod que falha: detecta a URL, retoma por Range até completar 
   assert.deepEqual(primed, [['FullStory', detected.url, 20, 'x.tar.gz']]);
   assert.equal(await recoverPodDownload({ pod: 'X', url: detected.url, directory: path.join(directory, 'w2'), download: async () => null, prime: async () => true }), false);
   assert.equal((await repairNativeCause({ cause: 'pods-download', pod: 'X' }, {})).action, 'download de X repetido');
+  const list = detectNativeCause("[!] CDN: trunk Repo update failed - 1 error(s):\nCDN: trunk URL couldn't be downloaded: https://cdn.cocoapods.org/all_pods_versions_4_7_f.txt Response: Timeout was reached", {});
+  assert.deepEqual(list, { cause: 'pods-download' });
+  assert.equal((await repairNativeCause(list, {})).action, 'lista de pods pedida de novo ao site do CocoaPods');
+});
+
+test('o Ruby que roda o CocoaPods é achado no script de cada instalação: a do Homebrew, a de uma gem e a do Runner, com espaço na pasta', async t => {
+  const { cocoaPodsRuby } = await import('../../../../../../../src/contexts/build/infrastructure/native/compile/repair/pod-download.mjs');
+  const directory = await mkdtemp(path.join(tmpdir(), 'pod ruby-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const pod = path.join(directory, 'pod'), inner = path.join(directory, 'inner'), ruby = path.join(directory, 'ruby');
+  await writeFile(ruby, Buffer.from([0xcf, 0xfa, 0xed, 0xfe]));
+  await writeFile(inner, '#!/opt/ruby/bin/ruby\n');
+  const found = async text => { await writeFile(pod, text); return (await cocoaPodsRuby(pod, {})); };
+  assert.deepEqual(await found(`#!/bin/bash\nGEM_HOME="/opt/gems" exec "${inner}" "$@"\n`), { ruby: '/opt/ruby/bin/ruby', env: { GEM_HOME: '/opt/gems' } });
+  assert.equal((await found('#!/opt/ruby/bin/ruby\n')).ruby, '/opt/ruby/bin/ruby');
+  assert.equal((await found(`#!/bin/sh\nexec '${ruby}' '${inner}' "$@"\n`)).ruby, ruby);
 });
 
 test('pod sem binário: detecta pelo log real, recusa nome fora do padrão e refaz só a pasta daquele pod', async t => {

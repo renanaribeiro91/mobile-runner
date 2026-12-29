@@ -120,7 +120,7 @@ O Runner lê nos arquivos do projeto qual Java ele pede. Se um projeto pede o 21
 No Mac é o instalador da Apple, que também traz as ferramentas de linha de comando. Conclua lá e volte ao Runner, que confere sozinho.
 <!--/mac-->
 <!--mac-->
-No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). A Apple só entrega o Xcode pela sua conta: **Instalar Xcode** abre a página dele na App Store e **Aceitar os termos do Xcode** mostra o contrato da Apple e registra o seu aceite, e **Abrir Xcode** abre o que já está no Mac, para a conta. O Runner nunca vê a sua senha.
+No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que traz tudo o que ele usa, não depende do Ruby nem do Xcode do Mac e não pede senha). A Apple só entrega o Xcode pela sua conta: **Instalar Xcode** abre a página dele na App Store e **Aceitar os termos do Xcode** mostra o contrato da Apple e registra o seu aceite, e **Abrir Xcode** abre o que já está no Mac, para a conta. O Runner nunca vê a sua senha.
 <!--/mac-->
 
 ### Informar o token

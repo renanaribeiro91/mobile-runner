@@ -23,8 +23,11 @@ export const deviceControlCommands = core => ({
     // `retry` starts the control again from nothing (the build the device agent needs is kept), so a stuck or refused control never needs the session to be rerun.
     if (payload.retry) { core.control.assertControllable(payload.sessionId); core.control.startAgain(payload.sessionId); }
     const refused = by === 'agent' && !core.control.mayAct(payload.sessionId);
-    let result = !refused && (by === 'agent' || payload.open || payload.retry) ? core.control.controlOf(payload.sessionId, by, { start: Boolean(payload.retry) }).capabilities() : core.control.controls.peek(payload.sessionId)?.capabilities() ?? { state: 'idle' };
-    const unlit = ['android', 'ios'].includes(core.sessions.coordinator.get(payload.sessionId)?.platform) && !core.control.engaged.has(payload.sessionId);
+    const { platform, device } = core.sessions.coordinator.get(payload.sessionId) ?? {};
+    // An iPhone or Simulator still waiting for its app is touched by the person's hand alone: there is no control to open yet.
+    const early = platform === 'ios' && !device?.id && by === 'person' && !payload.retry;
+    let result = !refused && !early && (by === 'agent' || payload.open || payload.retry) ? core.control.controlOf(payload.sessionId, by, { start: Boolean(payload.retry) }).capabilities() : core.control.controls.peek(payload.sessionId)?.capabilities() ?? { platform, state: 'idle' };
+    const unlit = ['android', 'ios'].includes(platform) && !core.control.engaged.has(payload.sessionId);
     if (refused) result = { ...result, state: 'off', reason: 'A pessoa não deu permissão para o agente tocar e digitar nesta sessão: peça para ligar "Agente pode tocar e digitar". Ver a sessão, os logs, a rede e os prints continua liberado.' };
     else if (unlit && result.state !== 'idle') result = { ...result, state: by === 'agent' ? 'off' : 'idle', reason: 'O controle do aparelho ainda não foi usado nesta sessão: a primeira ação em device_observe ou device_act abre sozinha.' };
     if (payload.open && by === 'person') core.control.hand.warm(payload.sessionId);

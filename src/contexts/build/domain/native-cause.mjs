@@ -8,6 +8,8 @@ export function detectNativeCause(output, step = {}) {
     const url = /curl\b[^\n]*?\s(https:\/\/[^\s'"]+)/.exec(output.slice(download.index))?.[1];
     return { cause: 'pods-download', pod: download[1], ...(url ? { url } : {}) };
   }
+  // The list of pods did not come: its site stalled, and asking again is all there is to do.
+  if (/CDN: trunk (?:Repo update failed|URL couldn't be downloaded)/.test(output)) return { cause: 'pods-download' };
   if (step.xcode || step.podInstall) {
     if (/xcodebuild -runFirstLaunch|Install(?:ing)? (?:the )?(?:required|additional) components|plug-?in.*failed to load/i.test(output)) return { cause: 'xcode-first-launch' };
     if (/The sandbox is not in sync with the Podfile\.lock|Pods\/Manifest\.lock: No such file|run 'pod install'/i.test(output)) return { cause: 'pods-out-of-sync' };

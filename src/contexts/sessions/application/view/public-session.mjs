@@ -2,7 +2,7 @@ import path from 'node:path';
 import { isPhysicalIos } from '../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { liveReloadOf } from '../../../source/domain/live-reload/live-reload.mjs';
 
-/** Every device is seen inside the window: from the moment it is on, only to look at while the app is made (`preview`), and touched there once the app is on it. */
+/** Every device is seen inside the window: seen and touched from the moment it is on, with the app still being made (`preview`) or already on it. */
 function shownDevice(session) {
   const { device = session.readyDevice } = session;
   if (!device?.id) return {};

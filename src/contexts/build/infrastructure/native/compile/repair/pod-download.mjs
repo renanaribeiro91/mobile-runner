@@ -46,14 +46,14 @@ Dir.mktmpdir do |dir|
   cache.send(:write_spec, spec, cache.send(:path_for_spec, request, **opts))
 end`;
 
-/** The Ruby that runs CocoaPods: a gem binstub's own interpreter, or the one a wrapper script (Homebrew) execs with its GEM_HOME. */
-async function cocoaPodsRuby(podFile, env) {
+/** The Ruby that runs CocoaPods: a gem binstub's own interpreter, the one a wrapper script (Homebrew) execs with its GEM_HOME, or the Ruby itself where the wrapper execs it (the Runner's). */
+export async function cocoaPodsRuby(podFile, env) {
   const text = await readFile(podFile, 'utf8').catch(() => '');
   const gemHome = /GEM_HOME="([^"]+)"/.exec(text)?.[1];
-  const exec = /exec "([^"]+)"/.exec(text)?.[1];
+  const exec = /exec (["'])(.+?)\1/.exec(text)?.[2];
   const script = exec ? await readFile(exec, 'utf8').catch(() => '') : text;
   const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(script);
-  const ruby = shebang ? (shebang[1].endsWith('/env') ? shebang[2] ?? 'ruby' : shebang[1]) : 'ruby';
+  const ruby = shebang ? (shebang[1].endsWith('/env') ? shebang[2] ?? 'ruby' : shebang[1]) : exec ?? 'ruby';
   return { ruby: ruby.startsWith('/') ? ruby : await resolveBinary(ruby, { env }).catch(() => ruby), env: gemHome ? { ...env, GEM_HOME: gemHome } : env };
 }
 
