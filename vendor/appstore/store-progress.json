@@ -1,0 +1,5 @@
+{
+  "build": "em source/: xcrun clang -fobjc-arc -Os -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework Foundation store-progress.m; depois strip e codesign -s -",
+  "file": "store-progress",
+  "sha256": "ccfb81172bd3fa9dbcba9f50e8b6c07cb59d1d87fa0287d6e07003c3d29877da"
+}

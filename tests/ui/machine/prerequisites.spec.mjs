@@ -270,7 +270,7 @@ test('verificação pedida durante outra roda uma só vez, logo depois da primei
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test('durante a verificação, o botão de instalar diz Verificando… e fica desabilitado', async () => {
+test('uma verificação que roda sozinha não mexe na tela: o botão de instalar continua o mesmo e clicável', async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-checking-ui-')));
   const core = path.join(directory, 'core.mjs');
   const gate = path.join(directory, 'gate');
@@ -281,7 +281,8 @@ test('durante a verificação, o botão de instalar diz Verificando… e fica de
       'catalog.list': [], 'settings.get': { corporateCaFile: null }, 'prerequisites.catalog': { prerequisites: [] } };
     if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
     const answer = () => process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
-    if (channel !== 'doctor.run' || ++runs === 1) return answer();
+    if (channel === 'doctor.run') fs.writeFileSync(${JSON.stringify(gate + '.runs')}, String(++runs));
+    if (channel !== 'doctor.run' || runs === 1) return answer();
     const wait = setInterval(() => { if (fs.existsSync(${JSON.stringify(gate)})) { clearInterval(wait); answer(); } }, 20);
   });`);
   const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: core } });
@@ -290,11 +291,16 @@ test('durante a verificação, o botão de instalar diz Verificando… e fica de
     await page.getByRole('button', { name: /^Ajustes/ }).click();
     const install = page.locator('.install-tool button').first();
     // Opening Ajustes checks again; that second check waits for the gate.
-    await expect(install).toHaveText('Verificando…');
-    await expect(install).toBeDisabled();
-    await writeFile(gate, '');
+    await expect.poll(async () => Number(await readFile(gate + '.runs', 'utf8').catch(() => '0'))).toBeGreaterThan(1);
+    await expect(install).toHaveText('Instalar Java');
     await expect(install).toBeEnabled();
-    await expect(install).not.toHaveText('Verificando…');
+    await expect(page.getByText('Verificando…')).toHaveCount(0);
+    // Only the check the person asks for says it is running, on its own button.
+    await page.getByRole('button', { name: 'Verificar de novo' }).click();
+    await expect(page.getByRole('button', { name: 'Verificando…' })).toBeDisabled();
+    await expect(install).toBeEnabled();
+    await writeFile(gate, '');
+    await expect(page.getByRole('button', { name: 'Verificar de novo' })).toBeEnabled();
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

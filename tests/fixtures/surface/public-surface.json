@@ -1534,6 +1534,7 @@
       "android-cmdline-tools",
       "android-emulator",
       "android-sdk-update",
+      "android-emulator-update",
       "android-studio-update",
       "xcode-update",
       "cocoapods",
@@ -1582,6 +1583,7 @@
        "android-sdk",
        "android-emulator",
        "android-sdk-update",
+       "android-emulator-update",
        "android-studio-update",
        "android-studio"
       ]
@@ -3960,6 +3962,7 @@
       "android-cmdline-tools",
       "android-emulator",
       "android-sdk-update",
+      "android-emulator-update",
       "android-studio-update",
       "xcode-update",
       "cocoapods",
@@ -7953,7 +7956,7 @@
     "idempotentHint": false,
     "openWorldHint": false
    },
-   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um e, sem Android, até onde ele chegou e o próximo passo da pessoa (\"meu celular não aparece\"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. iPhone sem cabo: a tela só chega quando a pessoa, no iPhone, abre a Central de Controle, toca em Espelhar Tela e escolhe Mobile Runner; peça isso a ela, e a tela entra sozinha. Nada é instalado. Só mostra e grava: para tocar no app, use uma sessão.",
+   "description": "A página Espelhamento do Runner: mostra celulares de verdade (Android e iPhone, por cabo ou Wi-Fi) lado a lado, sem projeto nem sessão. list diz os celulares achados e o que falta em cada um e, sem Android, até onde ele chegou e o próximo passo da pessoa (\"meu celular não aparece\"); show coloca um na tela (sem device, os que estiverem prontos, até o limite) e, em opening, diz os que ainda estão abrindo, sem imagem; hide tira; capture salva uma imagem só com todos; record_start e record_stop gravam um vídeo só com todos e devolvem o arquivo. iPhone com iOS 27 ou mais novo abre com show, com ou sem cabo. Mais antigo e sem cabo: a tela só chega quando a pessoa, no iPhone, abre a Central de Controle, toca em Espelhar Tela e escolhe Mobile Runner; peça isso a ela, e a tela entra sozinha. Nenhum app é instalado. Só mostra e grava: para tocar no app, use uma sessão.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -8021,7 +8024,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple); e atualiza, só a pedido da pessoa, o que o prerequisites_check trouxe em updates: xcode-update (abre a App Store), android-sdk-update, android-studio-update. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles, o android-studio, o android-sdk-update e o android-studio-update precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
+   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple); e atualiza, só a pedido da pessoa, o que o prerequisites_check trouxe em updates: xcode-update (abre a App Store), android-sdk-update (conexão com o aparelho), android-emulator-update, android-studio-update. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles, o android-studio e as atualizações do Android precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -8035,6 +8038,7 @@
        "android-cmdline-tools",
        "android-emulator",
        "android-sdk-update",
+       "android-emulator-update",
        "android-studio-update",
        "xcode-update",
        "cocoapods",

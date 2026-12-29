@@ -1,5 +1,5 @@
 import { installAndroidEmulator } from '../../../contexts/toolchain/infrastructure/install/android/install-android-emulator.mjs';
-import { installAndroidSdk, updateAndroidSdk, updateCommandLineTools } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { installAndroidSdk, updateCommandLineTools, updateSdkPackage } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installAndroidStudio } from '../../../contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
 import { installStatus } from '../../../contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs';
 import { installCocoaPods } from '../../../contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.mjs';
@@ -8,17 +8,20 @@ import { installIosSimulatorRuntime } from '../../../contexts/toolchain/infrastr
 import { installJdk } from '../../../contexts/toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { installSystemPackage } from '../../../contexts/toolchain/infrastructure/install/common/package/install-system-package.mjs';
 import { openXcode } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/install-xcode.mjs';
+import { createStoreWatch } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/store-watch.mjs';
 import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/download/node-install.mjs';
 import { createToolUpdates } from '../../../contexts/prerequisites/application/updates/tool-updates.mjs';
 import { RunnerError, requireCondition } from '../../../shared/domain/errors/errors.mjs';
 import { hasEnded } from '../../../shared/domain/sessions/states/session-states.mjs';
 import { INSTALLABLE_TOOLS } from '../../../shared/domain/devices/installable-tools.mjs';
-import { INSTALL_WAIT_MS, INSTALL_LIMIT_MS, LIMITS_MS } from './tool-installs.constants.mjs';
+import { INSTALL_WAIT_MS, INSTALL_LIMIT_MS, LIMITS_MS, STORE_TOOLS } from './tool-installs.constants.mjs';
 
-/** The tools the Runner installs, one at a time. */
-export function createToolInstalls(core) {
+/** The tools the Runner installs. Each one runs apart from the others; only those that change the same thing take turns. */
+export function createToolInstalls(core, { storeWatch = createStoreWatch, toolUpdates = createToolUpdates() } = {}) {
   const installations = new Map();
-  const updates = createToolUpdates();
+  const tell = (identity, event) => core.window.emit('doctor.install', { ...identity, ...event });
+  // Xcode comes by the App Store, started from here or by the person there: its line follows it either way, and is read again when the App Store leaves it.
+  const store = storeWatch({ tell: percent => { for (const id of STORE_TOOLS) tell({ id }, percent === null ? { status: 'installed' } : { status: 'started', step: 'store', percent }); } });
   /** What an agent gets back: the end of the install, or `started` when it is still running after the wait (ask again to keep waiting). */
   async function installOutcome(key, identity) {
     const { outcome } = installations.get(key);
@@ -41,7 +44,8 @@ export function createToolInstalls(core) {
     xcode: () => openXcode(),
     'xcode-open': () => openXcode(),
     'xcode-update': () => openXcode({ store: true }),
-    'android-sdk-update': ({ acceptLicenses }, options) => updateAndroidSdk({ acceptLicenses, ...options }),
+    'android-sdk-update': ({ acceptLicenses }, options) => updateSdkPackage('platform-tools', { acceptLicenses, ...options }),
+    'android-emulator-update': ({ acceptLicenses }, options) => updateSdkPackage('emulator', { acceptLicenses, ...options }),
     'android-studio-update': (_payload, options) => installAndroidStudio({ ...options, update: true }),
   };
 
@@ -50,9 +54,11 @@ export function createToolInstalls(core) {
     if (by === 'agent') core.window.actionApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' });
     else if (payload.acceptLicenses !== true) throw new RunnerError('ANDROID_LICENSE_NOT_ACCEPTED');
   }
-  /** One install of the same thing at a time, and one sdkmanager at a time on the managed SDK (Android Studio does not touch it). */
   const usesSdk = id => id.startsWith('android-') && !id.startsWith('android-studio');
-  const isBusy = (id, key) => installations.has(key) || (usesSdk(id) && [...installations.keys()].some(running => usesSdk(running.split(':')[0])));
+  /** What has to end before this one starts: sdkmanager runs one at a time on the SDK, and what runs on Java waits for a Java that is arriving. */
+  const ahead = id => [...installations.values()].filter(running => (usesSdk(id) && usesSdk(running.id)) || (INSTALLABLE_TOOLS[id].needsJava && running.id === 'jdk')).map(running => running.outcome);
+  /** The device tool and the emulator are what an Android session runs on: they are not changed under it. */
+  const assertFree = id => { if (['android-sdk-update', 'android-emulator-update'].includes(id)) requireCondition(core.sessions.coordinator.states().every(session => session.platform !== 'android' || hasEnded(session)), 'ANDROID_SESSION_RUNNING'); };
 
   /** Installs, waits for or cancels a tool: it runs in the background and its progress arrives as doctor.install events. */
   async function install(payload, by) {
@@ -63,23 +69,31 @@ export function createToolInstalls(core) {
       running?.controller.abort();
       return { ...identity, status: running ? 'cancelling' : 'not-running' };
     }
-    if (payload.wait && installations.has(key)) return installOutcome(key, identity);
+    // Asked again while it runs, by the person or the agent, it is the same install.
+    if (installations.has(key)) return payload.wait ? installOutcome(key, identity) : { ...identity, status: 'started' };
     const needsLicenses = Boolean(INSTALLABLE_TOOLS[id].licensed);
     if (needsLicenses) assertLicenses(payload, by);
-    requireCondition(!isBusy(id, key), 'RUNNER_BUSY');
-    // The device tool and the emulator are what an Android session runs on: they are not changed under it.
-    if (id === 'android-sdk-update') requireCondition(core.sessions.coordinator.states().every(session => session.platform !== 'android' || hasEnded(session)), 'ANDROID_SESSION_RUNNING');
+    assertFree(id);
     const controller = new AbortController();
-    const emit = event => core.window.emit('doctor.install', { ...identity, ...event });
+    const emit = event => tell(identity, event);
     // Progress keeps status 'started'; step and byte counts (or percent) let the window show how far it is.
     const onProgress = ({ step, receivedBytes, totalBytes, percent, detail }) => emit({ status: 'started', step, receivedBytes, totalBytes, percent, detail });
-    const outcome = installers[id]({ ...payload, acceptLicenses: needsLicenses || payload.acceptLicenses === true }, { onProgress, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(LIMITS_MS[id] ?? INSTALL_LIMIT_MS)]) }).then(
+    const before = ahead(id);
+    const work = async () => {
+      if (before.length) {
+        onProgress({ step: 'queued' });
+        await Promise.race([Promise.all(before), new Promise((_resolve, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true }))]);
+        assertFree(id);
+      }
+      return installers[id]({ ...payload, acceptLicenses: needsLicenses || payload.acceptLicenses === true }, { onProgress, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(LIMITS_MS[id] ?? INSTALL_LIMIT_MS)]) });
+    };
+    const outcome = work().then(
       done => ({ status: installStatus(done) }),
       error => ({ status: controller.signal.aborted ? 'cancelled' : 'failed', code: error.code ?? 'TOOLCHAIN_INSTALL_FAILED' }),
-    ).then(done => { updates.forget(); emit(done); return done; }).finally(() => installations.delete(key));
-    installations.set(key, { controller, outcome });
+    ).then(done => { emit(done); if (STORE_TOOLS.includes(id)) store.follow(); return done; }).finally(() => installations.delete(key));
+    installations.set(key, { id, controller, outcome });
     return payload.wait ? installOutcome(key, identity) : { ...identity, status: 'started' };
   }
 
-  return { installations, install, installers, updates: updates.list };
+  return { installations, install, installers, updates: options => { store.follow(); return toolUpdates.list(options); } };
 }

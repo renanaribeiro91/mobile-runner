@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { androidSdkUpdates, createToolUpdates, studioUpdate, xcodeUpdate } from '../../../../../src/contexts/prerequisites/application/updates/tool-updates.mjs';
-import { updateAndroidSdk } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { updateSdkPackage } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installAndroidStudio } from '../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
 import { createToolInstalls } from '../../../../../src/entrypoints/core/machine/tool-installs.mjs';
 
@@ -57,31 +57,52 @@ test('Android SDK: só o que está instalado é comparado, e com o canal estáve
   assert.deepEqual(await androidSdkUpdates({ sdk, fetch: async () => manifest }), [{ id: 'adb', current: '37.0.1', latest: '37.0.3', installId: 'android-sdk-update' }]);
   await writeFile(path.join(sdk, 'platform-tools', 'source.properties'), 'Pkg.Revision=37.0.3\n');
   assert.deepEqual(await androidSdkUpdates({ sdk, fetch: async () => manifest }), []);
-  await assert.rejects(updateAndroidSdk({ sdk, javaHome: '/java' }), { code: 'ANDROID_LICENSE_NOT_ACCEPTED' });
+  await assert.rejects(updateSdkPackage('platform-tools', { sdk, javaHome: '/java' }), { code: 'ANDROID_LICENSE_NOT_ACCEPTED' });
 });
 
-test('uma fonte fora do ar só cala a sua ferramenta e é perguntada de novo; a resposta completa vale por horas, até instalar algo ou pedir de novo', async () => {
-  let asked = 0, down = true, clock = 0;
-  const ok = async () => { asked++; return [{ id: 'xcode', current: '1', latest: '2' }]; };
-  const flaky = async () => { if (down) throw new Error('sem rede'); return []; };
-  const updates = createToolUpdates({ sources: [ok, flaky], now: () => clock });
-  assert.deepEqual((await updates.list()).map(item => item.id), ['xcode']);
+test('o que está instalado é lido a cada vez e só a resposta das fontes é guardada; fonte fora do ar não faz a novidade sumir', async () => {
+  let asked = 0, down = false, clock = 0, current = '1';
+  const fetch = async () => { asked++; if (down) throw new Error('sem rede'); return '2'; };
+  const tool = async ({ fetch: read }) => { const latest = await read('https://exemplo.com/versao'); return latest === current ? [] : [{ id: 'xcode', current, latest }]; };
+  const broken = async () => { throw new Error('sem resposta'); };
+  const updates = createToolUpdates({ fetch, sources: [tool, broken], now: () => clock });
+  const ids = async options => (await updates.list(options)).map(item => item.id);
+  down = true;
+  assert.deepEqual(await ids(), []);
   down = false;
-  await updates.list(); await updates.list();
+  assert.deepEqual(await ids(), ['xcode']);
+  assert.deepEqual(await ids(), ['xcode']);
   assert.equal(asked, 2);
-  await updates.list({ fresh: true });
-  assert.equal(asked, 3);
-  updates.forget(); await updates.list();
+  down = true;
+  assert.deepEqual(await ids({ fresh: true }), ['xcode']);
+  clock += 7 * 60 * 60 * 1000;
+  assert.deepEqual(await ids(), ['xcode']);
   assert.equal(asked, 4);
-  clock += 7 * 60 * 60 * 1000; await updates.list();
-  assert.equal(asked, 5);
+  current = '2';
+  assert.deepEqual(await ids(), []);
 });
 
 test('a conexão Android e o emulador não são trocados debaixo de uma sessão Android em andamento', async () => {
   let sessions = [{ platform: 'android', state: 'APP_READY' }];
   const { install, installers } = createToolInstalls({ window: { emit() {} }, sessions: { coordinator: { states: () => sessions } } });
-  installers['android-sdk-update'] = async () => ({ id: 'android-sdk-update' });
-  await assert.rejects(install({ id: 'android-sdk-update', acceptLicenses: true }), { code: 'ANDROID_SESSION_RUNNING' });
+  for (const id of ['android-sdk-update', 'android-emulator-update']) {
+    installers[id] = async () => ({ id });
+    await assert.rejects(install({ id, acceptLicenses: true }), { code: 'ANDROID_SESSION_RUNNING' });
+  }
   sessions = [{ platform: 'ios', state: 'APP_READY' }, { platform: 'android', state: 'STOPPED' }];
   assert.equal((await install({ id: 'android-sdk-update', acceptLicenses: true, wait: true })).status, 'installed');
+});
+
+test('Xcode pela App Store: o andamento aparece nas linhas dele, comece quem começar, e o fim manda conferir de novo', async () => {
+  const events = [];
+  let say;
+  const { installers, install, updates } = createToolInstalls({ window: { emit: (_channel, event) => events.push(event) } },
+    { storeWatch: ({ tell }) => { say = tell; return { follow() {} }; }, toolUpdates: { list: async () => [] } });
+  installers['xcode-update'] = async () => ({ pending: true });
+  assert.equal((await install({ id: 'xcode-update', wait: true })).status, 'waiting');
+  await updates();
+  say(17); say(null);
+  assert.deepEqual(events.filter(event => event.id === 'xcode-update'), [{ id: 'xcode-update', status: 'waiting' },
+    { id: 'xcode-update', status: 'started', step: 'store', percent: 17 }, { id: 'xcode-update', status: 'installed' }]);
+  assert.equal(events.filter(event => event.id === 'xcode').length, 2);
 });

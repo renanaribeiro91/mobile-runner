@@ -35,16 +35,15 @@ export async function updateCommandLineTools(options = {}) {
   return { id: 'android-cmdline-tools', home: sdk };
 }
 
-/** Brings the device tool and, when it is here, the emulator to their newest version, with the platforms and virtual devices left as they are. */
-export async function updateAndroidSdk({ acceptLicenses, ...options } = {}) {
+/** Brings one package that is already in the SDK (the device tool or the emulator) to its newest version, with everything else left as it is. @param {'platform-tools' | 'emulator'} name */
+export async function updateSdkPackage(name, { acceptLicenses, ...options } = {}) {
   requireCondition(acceptLicenses === true, 'ANDROID_LICENSE_NOT_ACCEPTED');
   const sdk = options.sdk ?? await installTargetSdk(), javaHome = options.javaHome ?? await sdkJavaHome();
-  const packages = ['platform-tools', ...await access(path.join(sdk, 'emulator')).then(() => ['emulator'], () => [])];
   const sdkmanager = await sdkManagerFor(sdk, options);
   try { options.onProgress?.({ step: 'packages' }); } catch {}
-  await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, ...packages], { sdk, javaHome, signal: options.signal, onProgress: options.onProgress, step: 'packages', acceptPrompts: true, idle: true, idleMs: options.idleMs });
+  await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, name], { sdk, javaHome, signal: options.signal, onProgress: options.onProgress, step: 'packages', acceptPrompts: true, idle: true, idleMs: options.idleMs });
   done(options);
-  return { id: 'android-sdk-update', home: sdk };
+  return { id: name, home: sdk };
 }
 
 /**

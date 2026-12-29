@@ -21,13 +21,15 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 
 Quando sai uma versão nova de algo que você já tem, a linha continua em **Pronto** e mostra a sua versão, a nova e o botão **Atualizar**. É opcional: nada é atualizado sem o seu clique e isso não conta como pendência.
 
-O Runner confere o Android Studio, a conexão com o aparelho Android e o emulador na página oficial da Google. Sem internet, a tela só não mostra novidades. Java e Node.js ficam de fora: a versão certa é a que cada projeto pede.
+O Runner confere o Android Studio, a conexão com o aparelho Android e o emulador na página oficial da Google. Sem internet, a tela mostra o que já sabia. Java e Node.js ficam de fora: a versão certa é a que cada projeto pede.
 
 - **Android Studio:** feche o programa antes. As suas configurações e projetos ficam.
-- **Conexão e emulador Android:** são atualizados juntos e pedem que nenhuma sessão Android esteja rodando. Os aparelhos virtuais ficam.
+- **Conexão e emulador Android:** cada um tem o seu botão e pede que nenhuma sessão Android esteja rodando. Os aparelhos virtuais ficam.
 <!--mac-->
-- **Xcode:** a versão nova é conferida na App Store e o botão abre a página dele lá. Se a versão nova pede um macOS mais novo que o seu, a linha diz qual.
+- **Xcode:** a versão nova é conferida na App Store e o botão abre a página dele lá. Quando o download começa, a linha mostra **Baixando na App Store…** com a porcentagem, mesmo que você tenha começado direto na App Store; para pausar ou cancelar, use a App Store. Se a versão nova pede um macOS mais novo que o seu, a linha diz qual.
 <!--/mac-->
+
+Cada ferramenta anda sozinha: enquanto uma instala ou atualiza, os botões das outras continuam valendo. Duas que mexem no mesmo Android SDK não rodam ao mesmo tempo: a segunda mostra **Na fila…** e começa quando a primeira termina.
 
 ### O que cada item é
 

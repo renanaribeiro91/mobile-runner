@@ -39,32 +39,36 @@ export async function xcodeUpdate({ fetch, probe = probeXcode, macos = macVersio
 
 /** @param {{ fetch: typeof download, sdk?: string }} deps @returns {Promise<ToolUpdate[]>} */
 export async function androidSdkUpdates({ fetch, sdk = androidSdkPath() }) {
-  const installed = await Promise.all([['adb', 'platform-tools'], ['emulator', 'emulator']].map(async ([id, folder]) =>
-    ({ id, folder, current: /^Pkg\.Revision=([\d.]+)/m.exec(await readFile(path.join(sdk, folder, 'source.properties'), 'utf8').catch(() => ''))?.[1] })));
+  const installed = await Promise.all([['adb', 'platform-tools', 'android-sdk-update'], ['emulator', 'emulator', 'android-emulator-update']].map(async ([id, folder, installId]) =>
+    ({ id, folder, installId, current: /^Pkg\.Revision=([\d.]+)/m.exec(await readFile(path.join(sdk, folder, 'source.properties'), 'utf8').catch(() => ''))?.[1] })));
   if (!installed.some(item => item.current)) return [];
   const manifest = await fetch(new URL(ANDROID_MANIFEST, ANDROID_REPOSITORY).href);
-  return installed.flatMap(({ id, folder, current }) => {
+  return installed.flatMap(({ id, folder, installId, current }) => {
     const latest = current && stableRevision(manifest, folder);
-    return latest && isNewer(latest, current) ? [{ id, current, latest, installId: 'android-sdk-update' }] : [];
+    return latest && isNewer(latest, current) ? [{ id, current, latest, installId }] : [];
   });
 }
 
-/** The new versions of what this computer already has. One source out of reach only leaves its own tool without news. */
+/**
+ * The new versions of what this computer already has. What is installed is read each time, so a tool just updated, here or outside, is never offered again; only what the makers publish is kept.
+ * A source out of reach answers with what it last said, and without that only leaves its own tool without news.
+ */
 export function createToolUpdates({ fetch = download, sources = [studioUpdate, xcodeUpdate, androidSdkUpdates], now = Date.now } = {}) {
-  /** @type {{ at: number, found: Promise<ToolUpdate[]> } | null} */
-  let last = null;
+  /** @type {Map<string, { at: number, text: Promise<string> }>} */
+  const pages = new Map();
+  const read = (/** @type {string} */ url, /** @type {boolean} */ fresh) => {
+    const kept = pages.get(url);
+    if (kept && !fresh && now() - kept.at < FRESH_MS) return kept.text;
+    const text = Promise.resolve(fetch(url)).catch(error => {
+      if (kept) { pages.set(url, kept); return kept.text; }
+      pages.delete(url);
+      throw error;
+    });
+    pages.set(url, { at: now(), text });
+    return text;
+  };
   return {
     /** @param {{ fresh?: boolean }} [options] */
-    list({ fresh = false } = {}) {
-      if (last && !fresh && now() - last.at < FRESH_MS) return last.found;
-      let complete = true;
-      const found = Promise.all(sources.map(source => source({ fetch }).catch(() => { complete = false; return /** @type {ToolUpdate[]} */ ([]); }))).then(lists => lists.flat());
-      const mine = last = { at: now(), found };
-      // An answer with a source missing is not kept: the next look asks again.
-      void found.then(() => { if (!complete && last === mine) last = null; });
-      return found;
-    },
-    /** What was installed changed. */
-    forget() { last = null; },
+    list: async ({ fresh = false } = {}) => (await Promise.all(sources.map(source => source({ fetch: url => read(url, fresh) }).catch(() => /** @type {ToolUpdate[]} */ ([]))))).flat(),
   };
 }

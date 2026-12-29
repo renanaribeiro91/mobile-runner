@@ -175,15 +175,34 @@ test('Android Studio: no Windows vem do winget; o que já existe não é tocado;
   assert.deepEqual(await installAndroidStudio({ ...options, pageUrl: 'http://127.0.0.1:1/' }), { id: 'android-studio' });
 });
 
-test('baixar o Android Studio não impede instalar o Android SDK ao mesmo tempo; dois do SDK continuam um de cada vez', async () => {
-  const { installers, install } = createToolInstalls({ window: { emit() {} } });
-  let finish; const pending = new Promise(resolve => { finish = resolve; });
-  for (const id of ['android-studio', 'android-sdk', 'android-emulator']) installers[id] = () => pending;
+test('uma ferramenta não impede a outra: o que mexe no mesmo SDK espera a vez, o resto anda junto e pedir de novo não é erro', async () => {
+  const events = [], ran = [], ends = {};
+  const { installers, install } = createToolInstalls({ window: { emit: (_channel, event) => events.push(event) } });
+  for (const id of ['android-studio', 'android-sdk', 'android-emulator', 'jdk']) installers[id] = () => { ran.push(id); return new Promise((resolve, reject) => { ends[id] = { resolve, reject }; }); };
+  const last = id => events.findLast(event => event.id === id);
   assert.equal((await install({ id: 'android-studio', acceptLicenses: true })).status, 'started');
   assert.equal((await install({ id: 'android-sdk', acceptLicenses: true })).status, 'started');
-  await assert.rejects(install({ id: 'android-emulator', acceptLicenses: true }), { code: 'RUNNER_BUSY' });
-  await assert.rejects(install({ id: 'android-studio', acceptLicenses: true }), { code: 'RUNNER_BUSY' });
-  finish({});
+  assert.equal((await install({ id: 'android-studio', acceptLicenses: true })).status, 'started');
+  assert.equal((await install({ id: 'android-emulator', acceptLicenses: true })).status, 'started');
+  assert.deepEqual(ran, ['android-studio', 'android-sdk']);
+  assert.equal(last('android-emulator').step, 'queued');
+  await install({ id: 'android-emulator', action: 'cancel' });
+  await new Promise(setImmediate);
+  assert.equal(last('android-emulator').status, 'cancelled');
+  const emulator = install({ id: 'android-emulator', acceptLicenses: true, wait: true });
+  ends['android-sdk'].reject(new Error('sem rede'));
+  await new Promise(setImmediate);
+  assert.equal(last('android-sdk').status, 'failed');
+  assert.deepEqual(ran, ['android-studio', 'android-sdk', 'android-emulator']);
+  ends['android-emulator'].resolve({});
+  assert.equal((await emulator).status, 'installed');
+  await install({ id: 'jdk' });
+  await install({ id: 'android-sdk', acceptLicenses: true });
+  assert.equal(ran.at(-1), 'jdk');
+  ends.jdk.resolve({});
+  await new Promise(setImmediate);
+  assert.equal(ran.at(-1), 'android-sdk');
+  for (const end of Object.values(ends)) end.resolve({});
 });
 
 test('download: rede que cai várias vezes é retomada do ponto em que parou; página de bloqueio no lugar do arquivo é dita como bloqueio, sem insistir minutos', async t => {
