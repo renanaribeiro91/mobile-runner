@@ -4,11 +4,11 @@ import { access, chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile, unlink
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { findSdkManager } from '../../../../../../src/contexts/toolchain/infrastructure/android/sdkmanager.mjs';
-import { detectNativeCause } from '../../../../../../src/contexts/build/domain/native-cause.mjs';
+import { detectNativeCause } from '../../../../../../src/contexts/build/domain/repair/native-cause.mjs';
 import { repairNativeCause } from '../../../../../../src/contexts/build/infrastructure/native/compile/repair/native-repair.mjs';
 import { runNativeBuild } from '../../../../../../src/contexts/build/infrastructure/native/compile/build/native-build.mjs';
-import { buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../../../../../src/contexts/build/domain/native-repair.mjs';
-import { NATIVE_CAUSES } from '../../../../../../src/contexts/build/domain/native-repair.constants.mjs';
+import { buildFailureCause, createRepairPolicy, nativeFailureCode } from '../../../../../../src/contexts/build/domain/repair/native-repair.mjs';
+import { NATIVE_CAUSES } from '../../../../../../src/contexts/build/domain/repair/native-repair.constants.mjs';
 import { errorMessages } from '../../../../../../src/shared/domain/errors/error-messages.mjs';
 import { presentItem } from '../../../../../../src/contexts/prerequisites/application/checks/doctor.mjs';
 import { sdkItem } from '../../../../../../src/contexts/prerequisites/application/tools/check-native-tools.mjs';

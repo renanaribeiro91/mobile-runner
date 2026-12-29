@@ -50,8 +50,10 @@ export function createSessionSource({ catalog, inspectSource, phase, root, runPr
     const workspace = await ownedPath(root, `sessions/${entry.id}/workspace`);
     const staged = await stageSource({ root: sourceRoot, sha: proof.commitSha, destination: workspace });
     requireCondition(staged.sha === proof.commitSha && staged.destination === workspace, 'PREFLIGHT_STALE');
-    const { packageRoot } = repository.manifest;
-    return packageRoot && packageRoot !== '.' ? ownedPath(workspace, packageRoot, { existing: true }) : workspace;
+    const { packageRoot } = repository.manifest, inPackage = packageRoot && packageRoot !== '.';
+    const prefix = inPackage ? `${path.posix.normalize(packageRoot).replace(/\/$/, '')}/` : '';
+    entry.versionedFiles = (staged.files ?? []).filter(file => file.startsWith(prefix)).map(file => file.slice(prefix.length));
+    return inPackage ? ownedPath(workspace, packageRoot, { existing: true }) : workspace;
   }
 
   return { readProject, copyCode };

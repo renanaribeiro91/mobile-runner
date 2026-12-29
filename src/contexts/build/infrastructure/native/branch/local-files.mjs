@@ -1,8 +1,8 @@
 // @ts-check
-import { access, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { access, constants, copyFile, cp, lstat, mkdir, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { inside } from '../../../../../shared/files/paths/owned-paths.mjs';
-import { MAX_BYTES, LOCAL_NAMES, FOLDERS, KEY_PROPERTIES, STORE_BASES, REGENERATED } from './local-files.constants.mjs';
+import { MAX_BYTES, NATIVE_MAX_BYTES, LOCAL_NAMES, FOLDERS, KEY_PROPERTIES, STORE_BASES, REGENERATED, BUILT } from './local-files.constants.mjs';
 
 const exists = (/** @type {string} */ file) => access(file).then(() => true, () => false);
 
@@ -80,7 +80,7 @@ export async function adoptSdkDir({ work, fallback }) {
 /**
  * A native project the repository keeps out of Git (`ios` or `android`, often with only a few files committed) and the person has in their own folder is the one
  * their IDE builds, so the session starts from it: what the version does not have is copied to the workspace before the project's own steps, which run on top of it
- * as in their terminal. A file the version has stays. Regenerated folders, links and files over the size limit are not carried; the person's folder is only read.
+ * as in their terminal. A file the version has stays. Regenerated folders, built apps, links and files over the size limit are not carried; the person's folder is only read.
  * Returns how many files it carried.
  * @param {{ from: string, to: string, platform: string, onSkip?: (relative: string, bytes: number) => void }} folders
  */
@@ -90,14 +90,28 @@ export async function carryNativeProject({ from, to, platform, onSkip }) {
   const source = origin && path.join(origin, platform);
   if (!source || !(await lstat(source).catch(() => null))?.isDirectory()) return 0;
   let carried = 0;
-  await cp(source, path.join(to, platform), { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true, filter: async file => {
+  await cp(source, path.join(to, platform), { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE, filter: async file => {
     const info = await lstat(file).catch(() => null);
-    if (!info || info.isSymbolicLink() || REGENERATED.has(path.basename(file))) return false;
+    if (!info || info.isSymbolicLink() || REGENERATED.has(path.basename(file)) || BUILT.test(file)) return false;
     if (!info.isFile()) return true;
     if (await exists(path.join(to, path.relative(origin, file)))) return false;
-    if (info.size > MAX_BYTES) { onSkip?.(path.relative(origin, file), info.size); return false; }
+    if (info.size > NATIVE_MAX_BYTES) { onSkip?.(path.relative(origin, file), info.size); return false; }
     carried++;
     return true;
   } });
   return carried;
+}
+
+/**
+ * The same, telling the session what came from the person's folder and what did not fit. It runs before anything compares or adapts the native project: an app is only
+ * the same as the last one when the project it is compiled from is.
+ * @param {{ work: string, platform: string, localSource?: string, tell: (severity: 'info' | 'warn', code: string, message: string) => unknown }} options
+ */
+export async function bringNativeProject({ work, platform, localSource, tell }) {
+  if (!localSource) return;
+  /** @type {string[]} */
+  const skipped = [];
+  const carried = await carryNativeProject({ from: localSource, to: work, platform, onSkip: relative => skipped.push(relative) });
+  if (carried) await tell('info', 'NATIVE_PROJECT_LOCAL', `O projeto nativo ${platform === 'ios' ? 'do iPhone' : 'do Android'} da sua pasta foi usado como ponto de partida, como no ${platform === 'ios' ? 'Xcode' : 'Android Studio'}.`);
+  if (skipped.length) await tell('warn', 'NATIVE_FILES_SKIPPED', `Arquivos nativos com mais de ${NATIVE_MAX_BYTES / MAX_BYTES} MB ficaram fora desta sessão: ${skipped.join(', ')}. Se o app precisa deles, coloque-os no Git do projeto.`);
 }

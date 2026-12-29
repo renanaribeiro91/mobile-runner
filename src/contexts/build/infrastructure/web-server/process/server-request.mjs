@@ -8,7 +8,7 @@ import { windowsChildEnv } from '../../../../../shared/process/execution/binary/
 import { angularCliPath } from '../../../../toolchain/infrastructure/web/angular-cli.mjs';
 import { resolveCommand } from '../../../../toolchain/infrastructure/environment/login/project-command.mjs';
 import { GUI_PATH_DIRS } from '../../../../toolchain/infrastructure/environment/tools/tool-search.mjs';
-import { argumentVariables, serverVariables } from '../../../domain/server-variables.mjs';
+import { argumentVariables, serverVariables } from '../../../domain/steps/server-variables.mjs';
 import { ANGULAR_NAME, CONFIGURATION_NAME } from '../../../../projects/domain/layout/angular-names.constants.mjs';
 import { VARIABLE_NAME, TARGET_NAME, STAGE_NAME, READY_PATH, REMOTE_NAME, REMOTE_ENTRIES, PACKAGE_VERSION, OUTPUT_PATH, PROTECTED_ENV } from './server-request.constants.mjs';
 

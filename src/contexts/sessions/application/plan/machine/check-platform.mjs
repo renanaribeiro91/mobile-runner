@@ -6,6 +6,7 @@ import { readRevisionFile } from '../../../../projects/application/contract/read
 import { requiredFields } from '../../../../projects/infrastructure/contracts/config-contracts.mjs';
 import { issue, pending } from '../report/plan-report.mjs';
 import { checkTools } from './check-tools.mjs';
+import { deviceNotices } from '../../../../build/domain/versions/version-cases.mjs';
 import { checkDevice } from './check-device.mjs';
 
 /** The flavor or scheme to build, when the project has more than one and the environment does not say which. */
@@ -21,6 +22,13 @@ async function accountNotes({ chosenDevice, toolProbes, repository }, teams) {
   if (!chosenDevice?.physical || !teams || !toolProbes.signing) return [];
   const { ok, message } = appleAccountVerdict({ ...await toolProbes.signing(), projects: [{ name: repository.manifest.displayName ?? 'Este projeto', teams }] });
   return ok ? [] : [{ code: 'APPLE_ACCOUNT_MISSING', message }];
+}
+
+/** An older device refuses the app only after the whole build: it is said before. A running Android is the only one asked; the others came with their system in the list. */
+async function systemNotices({ chosenDevice, selection: { platform }, deviceFacts }, app) {
+  if (!chosenDevice || !(app?.minSdk || app?.minIos)) return [];
+  const asked = platform === 'android' && !chosenDevice.sdk && chosenDevice.state === 'ATTACHED' ? await deviceFacts(platform, chosenDevice.id) : {};
+  return deviceNotices(app, { ...chosenDevice, ...asked });
 }
 
 /** android/ is often gitignored: only the project's own scripts (cap add android, a generator script) can create it. */
@@ -48,5 +56,7 @@ export async function checkPlatform(plan) {
   const problem = tools.problem ?? await nativeProjectProblem(plan);
   if (problem) return problem;
   const result = await checkDevice(plan);
-  return withNotes(result, [...(tools.notes ?? []), ...await accountNotes(plan, tools.teams)]);
+  const noted = withNotes(result, [...(tools.notes ?? []), ...await accountNotes(plan, tools.teams)]);
+  const notices = [...(result.status === 'blocked' ? [] : await systemNotices(plan, tools.app)), ...(tools.notices ?? [])];
+  return notices.length ? { ...noted, notices } : noted;
 }

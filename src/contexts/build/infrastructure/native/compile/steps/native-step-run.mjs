@@ -5,9 +5,9 @@ import { ownedPath } from '../../../../../../shared/files/paths/owned-paths.mjs'
 import { childRegistry } from '../../../../../../shared/process/execution/child/child-registry.mjs';
 import { redactValues } from '../../../../../../shared/text/secrets/sanitize.mjs';
 import { resolveCommand, sessionWorkspace } from '../../../../../toolchain/infrastructure/environment/login/project-command.mjs';
-import { detectNativeCause } from '../../../../domain/native-cause.mjs';
-import { buildFailureCause, nativeFailureCode } from '../../../../domain/native-repair.mjs';
-import { NATIVE_CAUSES } from '../../../../domain/native-repair.constants.mjs';
+import { detectNativeCause } from '../../../../domain/repair/native-cause.mjs';
+import { buildFailureCause, nativeFailureCode } from '../../../../domain/repair/native-repair.mjs';
+import { NATIVE_CAUSES } from '../../../../domain/repair/native-repair.constants.mjs';
 import { freeOrUnknown } from '../build/native-compile.mjs';
 import { withoutCi } from '../build/native-env.mjs';
 import { repairNativeCause } from '../repair/native-repair.mjs';

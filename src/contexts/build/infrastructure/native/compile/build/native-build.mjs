@@ -7,14 +7,13 @@ import { sessionLogStore } from '../../../../../observation/infrastructure/logs/
 import { angularCliPath } from '../../../../../toolchain/infrastructure/web/angular-cli.mjs';
 import { installMissingJdk } from '../../../../../toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { withLoginEnv } from '../../../../../toolchain/infrastructure/environment/login/login-env.mjs';
-import { createRepairPolicy } from '../../../../domain/native-repair.mjs';
+import { createRepairPolicy } from '../../../../domain/repair/native-repair.mjs';
 import { chooseJdk } from '../../projects/java-requirement.mjs';
 import { freeOrUnknown, gradleCommand, podStep, prepareCompile, xcodeCommand } from './native-compile.mjs';
 import { nativeEnv } from './native-env.mjs';
 import { runNativeStep } from '../steps/native-step-run.mjs';
 import { nativeSteps } from '../steps/native-steps.mjs';
 import { createXcodeFit } from '../../xcode/fit-to-xcode.mjs';
-import { carryNativeProject } from '../../branch/local-files.mjs';
 import { curlStallGuard } from '../repair/pod-download.mjs';
 import { CREDENTIAL_FILES } from './native-build.constants.mjs';
 
@@ -57,7 +56,6 @@ export async function runNativeBuild({ freeBytes = freeOrUnknown, sessionRoot, s
   const job = { work, platform, stage, flavorByStage, profile, physicalDevice, signingTeam, localSource, env, childEnv, freeBytes, beforeCompile, learnSecrets: secrets.learn, sessionRoot, nodePath, npmCliPath,
     cliPath: () => angularCliPath(work, sessionRoot), ciGiven: source.CI !== undefined || env.CI !== undefined, secretValues: secrets.values, logStore, log, signal, idleMs, beautifier: () => beautifier, policy: createRepairPolicy(), repairs, fitToXcode: fitToXcode ?? createXcodeFit({ work, tell: log }) };
   try {
-    if (localSource && await carryNativeProject({ from: localSource, to: work, platform }).catch(() => 0)) await log('info', 'NATIVE_PROJECT_LOCAL', `O projeto nativo ${platform === 'ios' ? 'do iPhone' : 'do Android'} da sua pasta foi usado como ponto de partida, como no ${platform === 'ios' ? 'Xcode' : 'Android Studio'}.`);
     for (const [index, declared] of steps.entries()) {
       signal?.throwIfAborted();
       const step = declared.podInstall ? await podStep(work) : declared;

@@ -72,7 +72,7 @@ test('main rejects pending work on exit, limits restarts and restricts security 
     createSecretStore: () => ({}), handleCoreSecrets: () => false, handleLanConnect: () => false,
     handleWebCommand: (message, options) => { if (message.channel !== 'web.command') return false; webCommands.push([message, options]); return true; },
     runtimeOptions: () => ({ coreEntry: '/fake/core' }), APP_CSP: "default-src 'self'", createAppProtocolHandler() {},
-    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, createWebRecorder: () => ({ stopAll: async () => {} }), process, URL, setTimeout, clearTimeout, console,
+    prerequisiteCatalog: [], agentInstallUrls: {}, accessUrls: {}, VERSION_GUIDES: {}, createWebRecorder: () => ({ stopAll: async () => {} }), process, URL, setTimeout, clearTimeout, console,
     screen: { getAllDisplays: () => [] }, installAppMenu() {}, minSize: {}, restoreWindowState: () => ({ width: 1280, height: 800 }),
     trackWindowState() {}, windowStateFile: () => '/fake/window.json',
     createWakeLock: () => ({ note() {}, clear() {}, count: () => running }), powerSaveBlocker: { start: () => 1, stop() {}, isStarted: () => false },

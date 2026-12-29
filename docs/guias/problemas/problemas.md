@@ -146,6 +146,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
 | "O Xcode ainda não terminou a primeira preparação neste Mac." | Faltam os termos ou a primeira preparação do Xcode. | Em **Ajustes**, use **Aceitar os termos do Xcode**. |
+| "Este projeto ainda não está pronto para o iOS 27." | O projeto não adota cenas (UIScene), que o iOS 27 exige de apps gerados pelo Xcode 27. | Nada, para rodar: o Runner adapta a cópia da sessão. Para resolver de vez, siga **Como resolver no projeto**. |
 | "O Xcode não conseguiu listar os iPhones conectados." | O Xcode não enxerga o aparelho. | Confira o iPhone em Dispositivos e Simuladores no Xcode e tente de novo. |
 | "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**. |
 | "O iPhone não confia neste computador." | A conexão não foi autorizada. | Desbloqueie o aparelho e toque em **Confiar**. |

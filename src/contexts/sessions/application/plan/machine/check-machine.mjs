@@ -1,6 +1,6 @@
 import { hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { portReleased } from '../../../../../shared/process/ports/port-wait.mjs';
-import { argumentVariables } from '../../../../build/domain/server-variables.mjs';
+import { argumentVariables } from '../../../../build/domain/steps/server-variables.mjs';
 import { diskVerdict, gibText } from '../../../../toolchain/domain/check-copy.mjs';
 import { GIB } from '../../../../toolchain/domain/check-copy.constants.mjs';
 import { issue, pending } from '../report/plan-report.mjs';

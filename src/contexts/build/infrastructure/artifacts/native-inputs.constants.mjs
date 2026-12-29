@@ -5,3 +5,5 @@ export const ROOT_FILES = /^(?:package\.json|package-lock\.json|npm-shrinkwrap\.
 export const GENERATED_DIRS = new Set(['build', 'Pods', 'DerivedData', 'xcuserdata', '.gradle', '.cxx', 'node_modules', '.git', '.runner-derived']);
 export const WEB_BUNDLES = new Set(['ios/App/App/public', 'ios/www', 'android/app/src/main/assets/public', 'android/app/src/main/assets/www']);
 export const CONCURRENCY = 16;
+/** Folders of the version that hold no native input: the web code, its output, tests and texts. A hidden folder is a tool's. */
+export const NOT_NATIVE = /^(?:\..+|src|www|dist|node_modules|docs?|wiki|tests?|e2e|cypress|__\w+__)$/;

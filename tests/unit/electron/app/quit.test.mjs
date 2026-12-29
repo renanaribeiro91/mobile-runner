@@ -19,7 +19,7 @@ test('sair de novo enquanto as sessões param espera a parada, em vez de fechar 
   vm.runInNewContext(source, { ...constants, app, path, fileURLToPath, URL, process, console, setTimeout,
     dataDir: '/fake/data', userDataDir: '/fake/data', prepareDataFolder: dir => ({ electronData: `${dir}/electron`, sessionData: `${dir}/electron/sessions` }), createAppReadyCheck: () => ({ note() {}, clear() {} }),
     createStrayErrorLog: () => () => {}, onStrayError() {}, protocol: { registerSchemesAsPrivileged() {} }, ipcMain: { handle() {} }, channels: [],
-    BrowserWindow: { getAllWindows: () => [] }, prerequisiteCatalog: [], startedByRunner: () => false, agentInstallUrls: {}, accessUrls: {}, runtimeOptions: nothing,
+    BrowserWindow: { getAllWindows: () => [] }, prerequisiteCatalog: [], startedByRunner: () => false, agentInstallUrls: {}, accessUrls: {}, VERSION_GUIDES: {}, runtimeOptions: nothing,
     powerSaveBlocker: {}, safeStorage: {}, session: {}, shell: {}, systemPreferences: {}, utilityProcess: {}, dialog: {}, screen: {}, timeouts: {}, createWakeLock: () => ({ count: () => 0 }), createActiveShares: nothing, createWebRecorder: () => ({ stopAll: async () => {} }),
     createCoreProcess: () => core, createWebSessions: nothing, createAgentServices: nothing, createPageGuard: nothing,
     createSecretStore: nothing, createWindowCalls: nothing, createCoreCalls: nothing });

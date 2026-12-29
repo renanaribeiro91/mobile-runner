@@ -12,6 +12,9 @@ import { ToolError } from '../../server/calls/tool-error.mjs';
 import { compact, hints, string, text } from '../../server/kit/tool-kit.mjs';
 import { CONFIRM } from '../../server/kit/tool-kit.constants.mjs';
 
+/** Where the project, the tools and the device differ in version, and what the Runner does about it: it does not stop the session. @param {any} report */
+const noticesOf = report => { const notices = report.items.flatMap((/** @type {any} */ item) => item.notices ?? []); return notices.length ? notices : undefined; };
+
 /** The sessions: run, followed, linked and stopped. @type {import('../catalog/tool.d.mts').ToolDefinition[]} */
 export const sessionsTools = [
   { name: 'session_run', annotations: hints('Rodar app', false), description: 'Roda um app cadastrado do começo ao fim com as palavras da pessoa (say, ou os campos): acha o projeto e os ligados pelo nome, escolhe ambiente e aparelho, instala o que falta, planeja, inicia e espera o app ficar pronto. Diz o que escolheu e por quê. Para e diz o que fazer quando algo é da pessoa (valores, aprovação na janela do Runner, aparelho a conectar ou desbloquear) ou quando há mais de uma opção. Sem ref, roda a pasta do projeto com Live Reload. Se ainda estiver subindo, chame de novo com session para continuar esperando.',
@@ -26,12 +29,13 @@ export const sessionsTools = [
       const answer = await runSession(args, call, { buildIntent, onAsk: found => { ask = found; } });
       return { ...text(answer), ...(ask ? { ask } : {}) };
     } },
-  { name: 'session_plan', annotations: hints('Planejar sessão', true), description: 'Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível: action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão. pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.',
+  { name: 'session_plan', annotations: hints('Planejar sessão', true), description: 'Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível (notices são avisos de versão: conte à pessoa, não impedem a sessão): action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão. pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.',
     inputSchema: { type: 'object', properties: intent, required: ['project', 'environment', 'platform'], additionalProperties: false },
     async run(args, call) {
       const report = await call('session.plan', buildIntent(args));
       return text(compact({ status: report.status, planDigest: report.planDigest,
         pending: report.items.filter((/** @type {any} */ item) => item.status !== 'ok').map((/** @type {any} */ item) => compact({ id: item.id, status: item.status, code: item.code, message: item.message, what: item.what, action: item.action })),
+        notices: noticesOf(report),
         pipeline: report.pipeline ?? undefined }));
     } },
   { name: 'session_start', annotations: hints('Iniciar sessão', false, false, false), description: 'Inicia a sessão que session_plan liberou: leve project, environment e platform iguais aos do plano e o planDigest que ele devolveu. Para rodar de uma vez, do pedido da pessoa até o app pronto, prefira session_run.',

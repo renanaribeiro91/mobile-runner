@@ -8,7 +8,8 @@ import { probeXcode } from '../../../toolchain/infrastructure/apple/xcode.mjs';
 import { stableRevision } from '../../../toolchain/infrastructure/install/android/command-line-tools.mjs';
 import { ANDROID_MANIFEST, ANDROID_REPOSITORY } from '../../../toolchain/infrastructure/install/android/install-android-sdk.constants.mjs';
 import { fetchText, requestContext } from '../../../toolchain/infrastructure/install/common/archive/download.mjs';
-import { isNewer, studioVersion } from '../../domain/tool-versions.mjs';
+import { isNewer } from '../../../../shared/domain/values/order/version-order.mjs';
+import { studioVersion } from '../../domain/tool-versions.mjs';
 import { FRESH_MS, LOOKUP_MS, STUDIO_FEED, XCODE_LISTING } from './tool-updates.constants.mjs';
 
 /** `id` is the line of Ajustes it belongs to; `installId` is what brings the new version, absent when it cannot be done from here (`note` says why). @typedef {{ id: string, current: string, latest: string, installId?: string, note?: string }} ToolUpdate */

@@ -4,6 +4,7 @@ import { CheckRow } from '../../../../shared/text/components/CheckRow';
 import { InstallTool } from '../../../requirements/tools/components/InstallTool';
 import { LongText } from '../../../../shared/text/components/LongText';
 import { PlanAction } from '../../../requirements/plan/components/PlanAction';
+import { VersionNotices } from '../../../requirements/plan/components/VersionNotices';
 import { planActionsOf } from '../../../requirements/plan/model/plan-actions';
 import { useCatalog } from '../../../requirements/tools/hooks/use-catalog';
 import { checkOf, installTarget, opensSettings } from '../model/plan-report';
@@ -11,7 +12,7 @@ import type { Check } from '../types/plan-report.types';
 import type { Props } from '../types/plan-results.types';
 
 /** What the plan found: what is missing, each with its way out, and what is already fine, folded. */
-export function PlanResults({ preflight, installer, onFixed, onStartProject, onSettings }: Props) {
+export function PlanResults({ preflight, notices, installer, onFixed, onStartProject, onSettings }: Props) {
   const catalog = useCatalog();
   const checks = preflight.items.map(checkOf).filter(check => check.state !== 'pending');
   const fine = (check: Check) => check.state === 'ok' || check.state === 'ready';
@@ -34,6 +35,7 @@ export function PlanResults({ preflight, installer, onFixed, onStartProject, onS
   return <div className="results" aria-live="polite" aria-atomic="true">
     {preflight.status === 'ERROR' && <p role="alert"><LongText text={preflight.message ?? messageFor('CORE_FAILURE')} /></p>}
     {(preflight.status === 'BLOCKED' || preflight.status === 'INCOMPLETE') && missing > 0 && <p className="summary">{missing === 1 ? 'Falta 1 item' : `Faltam ${missing} itens`}</p>}
+    <VersionNotices notices={notices} />
     {open.length > 0 && <ul className="checks" aria-label="Verificações">{open.map(row)}</ul>}
     {done.length > 0 && preflight.status !== 'READY' && <details className="ok-checks"><summary>{done.length === 1 ? '1 verificação ok' : `${done.length} verificações ok`}</summary>
       <ul className="checks" aria-label="Verificações ok">{done.map(row)}</ul></details>}

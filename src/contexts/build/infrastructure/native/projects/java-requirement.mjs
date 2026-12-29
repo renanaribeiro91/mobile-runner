@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { javaRequirement } from '../../../domain/java-requirement.mjs';
-import { JAVA_FILES } from '../../../domain/java-requirement.constants.mjs';
+import { javaRequirement } from '../../../domain/versions/java-requirement.mjs';
+import { JAVA_FILES } from '../../../domain/versions/java-requirement.constants.mjs';
 import { androidSdkPath } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { installMissingJdk } from '../../../../toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { jdkFor } from '../../../../toolchain/infrastructure/java/jdk.mjs';

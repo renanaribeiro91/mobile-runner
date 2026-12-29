@@ -1,4 +1,5 @@
 import { intentOf } from '../../choice/model/session-choice';
+import { useVersionNotices } from '../../plan/hooks/use-version-notices';
 import type { StartState } from '../types/start-button.types';
 import { useMatchingInstall } from './use-matching-install';
 import { useMatchingSession } from './use-matching-session';
@@ -19,6 +20,9 @@ export function useStartAction({ active, choice, projects, version, linked, targ
     : installFile.file && installFile.device && !installFile.problem ? { path: installFile.file, device: installFile.device } : null, active);
   const runningSession = useMatchingSession(!installing && canCheck && selected ? request : null, active, run.starting);
 
+  // Only an app built here can differ in version from its device; what is already open has nothing left to say.
+  const notices = useVersionNotices(active && canCheck && !installing && selection.platform !== 'web' && !runningSession && !run.starting ? request : null);
+
   const installRunning = installing && install.running !== null;
   const opensRunning = runningSession !== '';
   const state: StartState = run.starting ? 'starting' : checking && !opensRunning ? 'checking' : installRunning ? 'installing'
@@ -30,6 +34,6 @@ export function useStartAction({ active, choice, projects, version, linked, targ
     else if (installing) void run.installBranch();
     else { choice.pressed.current = true; void run.check(); }
   }
-  return { state, refused, busy: run.starting || checking || installRunning, press, install, run };
+  return { state, refused, busy: run.starting || checking || installRunning, press, install, run, notices };
 }
 export type StartAction = ReturnType<typeof useStartAction>;

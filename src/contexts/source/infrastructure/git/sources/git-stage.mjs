@@ -20,6 +20,8 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
   // Ref archives consist only of normal files and links inside the project, and must fit the
   // logical quota and the physical disk BEFORE extracting any file.
   let bytes = 0;
+  /** @type {string[]} */
+  const files = [];
   for (const record of tracked.split('\0')) {
     if (!record) continue;
     const info = /^(100644|100755|120000) blob ([a-f0-9]{40,64})\s+(\d+)\t/.exec(record);
@@ -34,6 +36,7 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
       links.add(location);
     }
     bytes += Number(info[3]);
+    files.push(record.slice(info[0].length));
     requireCondition(Number.isSafeInteger(bytes) && bytes <= quotaBytes, 'DISK_BUDGET_INSUFFICIENT');
   }
   requireCondition(bytes + 2 * 1024 ** 3 <= await freeBytesOf(path.dirname(destination)), 'DISK_BUDGET_INSUFFICIENT');
@@ -55,5 +58,5 @@ export async function stageGitSource({ root: gitRoot, sha, destination, quotaByt
     }
   }
   await guard(destination);
-  return { destination, sha, bytes };
+  return { destination, sha, bytes, files };
 }

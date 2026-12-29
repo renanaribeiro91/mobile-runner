@@ -7,6 +7,7 @@ import { validators } from '../../../../../electron/ipc/validation/ipc-schemas.m
 import { appleAccountItem } from '../../../../../src/contexts/prerequisites/application/apple/check-apple-account.mjs';
 import { absentJavas, detectJava, javaItem } from '../../../../../src/contexts/prerequisites/application/tools/check-java.mjs';
 import { prerequisiteCatalog, prerequisiteLink } from '../../../../../src/contexts/prerequisites/application/catalog/prerequisite-catalog.mjs';
+import { detectXcode } from '../../../../../src/contexts/prerequisites/application/tools/check-xcode.mjs';
 import { folderNeeds } from '../../../../../src/contexts/build/application/native-needs.mjs';
 import { projectNeeds } from '../../../../../src/contexts/prerequisites/application/checks/project-needs.mjs';
 import { androidStudioItem, cocoapodsItem } from '../../../../../src/contexts/prerequisites/application/tools/check-native-tools.mjs';
@@ -238,4 +239,16 @@ test('instalar tudo: o Android Studio, opcional e grande, fica por último e nã
   const byOrder = [...installableIds].sort((a, b) => INSTALLABLE_TOOLS[a].order - INSTALLABLE_TOOLS[b].order);
   assert.deepEqual(byOrder.slice(-3), ['xcode', 'xcode-open', 'android-studio']);
   assert.equal(new Set(byOrder.map(id => INSTALLABLE_TOOLS[id].order)).size, byOrder.length);
+});
+
+test('Ajustes diz em uma linha quantos projetos não estão prontos para o iOS 27, por mais que sejam, sem virar Atenção; com o Xcode 26 não diz nada', async () => {
+  const many = Array.from({ length: 20 }, (_, index) => ({ name: `App ${String(index).padStart(2, '0')}`, scenes: 'adoptable' })), probe = version => async () => ({ ok: true, version });
+  const item = await detectXcode(probe('27.3'), { ios: [...many, { name: 'Caixa', scenes: 'own-window' }, { name: 'Pronto', scenes: null }] });
+  assert.deepEqual([item.status, item.projects.summary, item.projects.groups.map(group => group.names.length)], ['ok', '21 projetos ainda não estão prontos para o iOS 27', [20, 1]]);
+  assert.doesNotMatch(item.message, /App 0/);
+  assert.equal((await detectXcode(probe('27.3'), { ios: [many[0]] })).projects.summary, '1 projeto ainda não está pronto para o iOS 27');
+  assert.equal((await detectXcode(probe('26.2'), { ios: many })).projects, undefined);
+  assert.equal((await detectXcode(probe('27.3'), { ios: [{ name: 'Pronto', scenes: null }] })).projects, undefined);
+  const old = await detectXcode(probe('16.4'), { ios: many.map(project => ({ ...project, xcode: { xcode: 26 } })) });
+  assert.match(old.message, /tem o Xcode 16.4, e 20 projetos pedem o 26 ou mais novo/);
 });

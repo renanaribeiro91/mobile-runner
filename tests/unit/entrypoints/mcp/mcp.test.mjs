@@ -388,6 +388,15 @@ test('session_plan mostra a ação de cada pendência e os passos que a sessão 
   assert.deepEqual(JSON.parse(text), { status: 'BLOCKED', pending: [{ id: 'node', status: 'blocked', code: 'NODE_RUNTIME_MISSING', message: 'Node 20.11.1 não instalado', action }], pipeline: { steps: ['npm ci'], start: 'npm run start' } });
 });
 
+test('o agente recebe os avisos de versão que a tela mostra, sem que virem pendência', async () => {
+  const notices = [{ code: 'IOS_SCENES_ADOPTED', severity: 'info', message: 'Este projeto ainda não está pronto para o iOS 27.', guide: 'https://example.com/guia' }];
+  const plan = await call('session_plan', { project: 'p', environment: 'dev', platform: 'ios' }, { 'session.plan': { status: 'READY', planDigest: 'a'.repeat(64), items: [{ id: 'platform', status: 'ok', message: 'ok', notices }] } });
+  assert.deepEqual(JSON.parse(plan.text), { status: 'READY', planDigest: 'a'.repeat(64), pending: [], notices });
+  const projects = { summary: '2 projetos ainda não estão prontos para o iOS 27', groups: [] };
+  const checked = await call('prerequisites_check', {}, { 'doctor.run': { prerequisites: [{ id: 'xcode', status: 'ok', message: 'ok', projects }] } });
+  assert.deepEqual(JSON.parse(checked.text), { ready: true, pending: [], projects: [projects] });
+});
+
 test('o MCP diz em uma linha o que é cada pendência, com o nome e o host do download das dependências', async () => {
   const what = 'O Runner baixa as dependências do projeto do registro npm configurado (registry.example.invalid).';
   const plan = await call('session_plan', { project: 'p', environment: 'dev', platform: 'web' }, { 'session.plan': { status: 'BLOCKED', planDigest: null, items: [{ id: 'registry', status: 'blocked', code: 'REGISTRY_UNREACHABLE', message: 'registry.example.invalid não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.', what }] } });

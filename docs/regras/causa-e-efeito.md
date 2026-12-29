@@ -17,7 +17,9 @@ Inviolável. Toda mudança tem efeito em outro lugar, seja uma linha do Runner, 
 4. **Não dá? Avise antes de acontecer**, com a causa e quem resolve, e siga: só para quando é impossível rodar.
 5. **Não foi possível ler? Não afirme.** Sem leitura não há aviso, nem falta, nem pronto.
 
-A referência é `src/contexts/build/infrastructure/native/xcode/fit-to-xcode.mjs`.
+6. **Prove também o caminho de reaproveitar.** O app guardado de antes da correção precisa ser descartado: compilar certo não prova que a sessão usou o app novo.
+
+Os casos conhecidos ficam em `src/contexts/build/domain/versions/version-cases.constants.mjs`; caso novo entra lá, com a solução.
 
 ## Se mudar isto, confira aquilo
 

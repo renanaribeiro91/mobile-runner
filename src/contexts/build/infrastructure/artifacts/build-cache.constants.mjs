@@ -1,4 +1,4 @@
 // @ts-check
-// Bump when the config the Runner injects into the app changes, so builds made with the old injection are not reused.
-export const INJECTION_VERSION = 5;
+// Bump when what the Runner puts in the app's copy, or what tells two apps apart, changes: an app built before is not reused.
+export const INJECTION_VERSION = 6;
 export const KEPT_PER_SCOPE = 3;

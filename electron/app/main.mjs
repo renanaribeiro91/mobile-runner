@@ -38,9 +38,10 @@ import { minSize, restoreWindowState, trackWindowState, windowStateFile } from '
 import { isRunning } from '../../src/shared/domain/sessions/states/session-states.mjs';
 import { UPDATED_NOTICE_MS } from './main.constants.mjs';
 import { ANDROID_TERMS_URL } from '../../src/shared/domain/devices/android-terms.constants.mjs';
+import { VERSION_GUIDES } from '../../src/contexts/build/domain/versions/version-cases.constants.mjs';
 import { PROBE_PARTITION } from '../web-sessions/probe/app-ready.constants.mjs';
 
-const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_TERMS_URL]);
+const curatedLinks = new Set([...prerequisiteCatalog.flatMap(item => [item.installUrl, item.configureUrl]).filter(Boolean), ...Object.values(agentInstallUrls), ...Object.values(accessUrls), ANDROID_TERMS_URL, ...Object.values(VERSION_GUIDES)]);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 /** @type {any} */
 let window;

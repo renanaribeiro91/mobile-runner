@@ -3,6 +3,7 @@ import { nativeBuildKey } from '../../../../../build/infrastructure/artifacts/bu
 import { nativeInputsDigest, xcodeToolchain } from '../../../../../build/infrastructure/artifacts/native-inputs.mjs';
 import { createXcodeFit } from '../../../../../build/infrastructure/native/xcode/fit-to-xcode.mjs';
 import { androidToolchain } from '../../../../../build/infrastructure/native/projects/java-requirement.mjs';
+import { bringNativeProject } from '../../../../../build/infrastructure/native/branch/local-files.mjs';
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
 import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { buildSigningTeam } from '../../../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
@@ -16,11 +17,16 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
   // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
   function trackInputs({ entry, intent, signal, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
     const inputs = {};
-    // Before the first reading: what the copy gets for Xcode is part of what is compiled, and an app compiled without it is not reused.
-    entry.fitToXcode = intent.platform === 'ios' ? createXcodeFit({ work: workspace, tell: (...note) => runnerNote(entry, ...note) }) : undefined;
-    const ready = Promise.resolve(entry.fitToXcode?.());
+    const tell = (...note) => runnerNote(entry, ...note);
+    entry.fitToXcode = intent.platform === 'ios' ? createXcodeFit({ work: workspace, tell }) : undefined;
+    // Before the first reading: the person's native folder and what the copy gets for Xcode are part of what is compiled, and an app compiled without them is not reused.
+    const ready = (async () => {
+      await bringNativeProject({ work: workspace, platform: intent.platform, localSource: repository?.checkoutPath, tell })
+        .catch(error => tell('warn', 'NATIVE_PROJECT_PARTIAL', `Parte do projeto nativo da sua pasta não foi copiada para a sessão (${error?.code ?? 'erro de leitura'}). O build segue com o que a versão tem.`));
+      await entry.fitToXcode?.();
+    })();
     ready.catch(() => {});
-    entry.nativeInputsFor = live => inputs[live] ??= ready.then(() => nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
+    entry.nativeInputsFor = live => inputs[live] ??= ready.then(() => nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest, versioned: entry.versionedFiles,
       steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
       extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv, { install: async major => {

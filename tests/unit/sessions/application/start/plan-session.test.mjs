@@ -766,9 +766,10 @@ test('o plano avisa, sem bloquear, o Java que será instalado e a conta Apple qu
   const probes = { java: async () => ({ home: '/j', major: 17 }), xcode: async () => ({ ok: true, version: '26.1' }), jdk: async () => null, signing: async () => ({ signedIn: false, teams: [] }) };
   const android = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: probes }), 'platform');
   assert.notEqual(android.status, 'blocked', JSON.stringify(android));
-  assert.match(android.message, /O Java 21, que este projeto pede, será instalado ao iniciar/);
+  assert.deepEqual([android.status, android.notices.map(notice => [notice.code, notice.severity])], ['ok', [['JAVA_PROJECT_VERSION', 'info']]]);
+  assert.match(android.notices[0].message, /O Java 21, que este projeto pede, será instalado ao iniciar/);
   const ready = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: { ...probes, jdk: async () => ({ home: '/j', major: 21 }) } }), 'platform');
-  assert.doesNotMatch(ready.message, /será instalado/);
+  assert.equal(ready.notices, undefined, 'sem nada a dizer, nada aparece');
 });
 
 test('app empacotado sem pasta profiles confere o próprio código pela proveniência', async t => {

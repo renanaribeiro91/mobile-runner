@@ -32,7 +32,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
   const linked = useLinkedProjects({ active, choice, allowed: Boolean(selection.repositoryId) && !installing, refsTick: version.refsTick });
   const target = useTargetDevices({ active, choice });
   const action = useStartAction({ active, choice, projects, version, linked, target, installFile, onOpen, onStarted });
-  const { install, run } = action;
+  const { install, run, notices } = action;
 
   const nothingYet = repositories.length === 0;
   if (nothingYet && projects.loading) return <section aria-label="Nova sessão" className="new-session"><Skeleton label="Carregando seus projetos…" rows={8} /></section>;
@@ -57,7 +57,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
         <SessionSummary choice={choice} version={version} target={target} installFile={installFile} linked={linked} action={action} />
         <div className="ns-status">
           {installing && install.shown && <InstallResult operation={install.shown} app={fromFile ? installFile.appName : selected?.manifest.displayName ?? 'O app'} waiting={install.waitingBehind} onOpen={onOpen} />}
-          <PlanResults preflight={preflight} {...(installer ? { installer } : {})} onFixed={() => void run.check()} onSettings={() => onPrerequisites?.()}
+          <PlanResults preflight={preflight} notices={notices} {...(installer ? { installer } : {})} onFixed={() => void run.check()} onSettings={() => onPrerequisites?.()}
             onStartProject={id => choice.changeProject(repositories.find(repo => repo.id === id))} />
           {run.message && <p role="alert"><LongText text={run.message} /></p>}
         </div>

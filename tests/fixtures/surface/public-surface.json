@@ -8661,7 +8661,7 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível: action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão. pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.",
+   "description": "Verifica o que falta para rodar o projeto e devolve o planDigest exigido por session_start. Mostra só as pendências, cada uma com a ação possível (notices são avisos de versão: conte à pessoa, não impedem a sessão): action.kind install-tool pede prerequisite_install (installId e version); stop-session pede session_stop da outra sessão. pipeline traz os passos e o comando de início que a sessão executa. Depois de resolver, chame de novo.",
    "inputSchema": {
     "type": "object",
     "properties": {

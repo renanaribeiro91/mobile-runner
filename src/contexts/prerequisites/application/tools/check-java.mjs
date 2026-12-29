@@ -6,13 +6,14 @@ import { javaHomeMajor } from '../../../toolchain/infrastructure/java/jdk-discov
 import { forgetToolProbes, javaProbe } from '../../../toolchain/infrastructure/environment/tools/tool-probes.mjs';
 import { javaBinary } from '../../../toolchain/infrastructure/environment/tools/toolchains.mjs';
 import { JDK_MAJORS } from '../../../toolchain/infrastructure/environment/tools/toolchains.constants.mjs';
+import { namedProjects } from '../../domain/named-projects.mjs';
 import { macFix } from '../../domain/prerequisite-fixes.mjs';
 
 /** One criterion on every platform: the JDK the build would use (JAVA_HOME, else an installed or Runner-installed one, else `java` on PATH), checked by running it. */
 export function javaItem({ javaHome, javaHomeMajor: homeMajor, installed, onPath, tooOld = 0, slow = false, absent = [] }) {
   if (slow) { const again = 'Use Verificar de novo em instantes.'; return { id: 'jdk', status: 'warn', code: 'JAVA_SLOW', message: errorMessages.JAVA_SLOW, fix: { darwin: again, win32: again, linux: again } }; }
   // A project whose Java is not here still runs: the build installs it. Said before that, with the button, so the first session does not wait for the download.
-  if (absent.length && (javaHome || installed.length || onPath)) return { id: 'jdk', status: 'warn', code: 'JAVA_PROJECT_VERSION', version: String(absent[0].version), message: `${absent.map(({ version, names }) => `Falta o Java ${version}, que ${names.join(', ')} ${names.length > 1 ? 'pedem' : 'pede'}`).join('. ')}. Ele é instalado ao lado dos que você já tem: cada projeto usa o seu e nenhum outro muda.`, fix: macFix('jdk') };
+  if (absent.length && (javaHome || installed.length || onPath)) return { id: 'jdk', status: 'warn', code: 'JAVA_PROJECT_VERSION', version: String(absent[0].version), message: `${absent.map(({ version, names }) => `Falta o Java ${version}, que ${namedProjects(names)} ${names.length > 1 ? 'pedem' : 'pede'}`).join('. ')}. Ele é instalado ao lado dos que você já tem: cada projeto usa o seu e nenhum outro muda.`, fix: macFix('jdk') };
   // Older projects still build with 8 or 11: it is a warning, with the install of a recent Java offered, not a missing piece.
   if (tooOld) return { id: 'jdk', status: 'warn', message: `O Java encontrado é a versão ${tooOld}. O instalador do Android SDK e os projetos recentes precisam da 17 ou mais; projetos antigos ainda rodam com ele. Instale o Java 17 ou mais novo pelo botão desta linha.`, fix: macFix('jdk') };
   const list = installed.length ? ` Versões instaladas: ${installed.join(', ')}.` : '';

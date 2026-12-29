@@ -8,8 +8,10 @@ import type { RequirementsFocus } from '../../tools/types/prerequisites.types';
 import type { Repository, Row, ConfigureTarget } from '../types/project-requirements.types';
 import { requirementsTarget } from '../model/requirements-target';
 import { ConfigureActions } from '../../plan/components/ConfigureActions';
+import { noticesOf } from '../../plan/model/version-notices';
 import { planRows } from '../../plan/model/plan-rows';
 import { RowFixButton } from '../../plan/components/RowFixButton';
+import { VersionNotices } from '../../plan/components/VersionNotices';
 import { useCatalog } from '../../tools/hooks/use-catalog';
 import { RequirementRow } from './RequirementRow';
 import { useFocusedHeading } from '../hooks/use-focused-heading';
@@ -29,8 +31,9 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
   const unverified = items?.filter(item => item.status === 'pending').length ?? 0;
 
   const pending = rows?.filter(row => row.status !== 'ok') ?? [], completed = rows?.filter(row => row.status === 'ok' && !row.quiet) ?? [];
-  const summary = summaryOf(failure, rows, pending, unverified);
-  const tone = failure ? 'blocked' : rows === null || unverified ? 'warn' : pending.length === 0 ? 'ok' : pending.some(row => row.status === 'missing') ? 'blocked' : 'warn';
+  const notices = noticesOf(items ?? []), warned = notices.filter(notice => notice.severity === 'warn').length;
+  const summary = summaryOf(failure, rows, pending, unverified, warned);
+  const tone = failure ? 'blocked' : rows === null || unverified || (warned && !pending.length) ? 'warn' : pending.length === 0 ? 'ok' : pending.some(row => row.status === 'missing') ? 'blocked' : 'warn';
   const renderRow = (row: Row) => <RequirementRow key={row.key} row={row} item={row.status !== 'ok' ? link(row.code) : null} installer={installer}
     action={row.fix && <RowFixButton fix={row.fix} stage={stage} actions={actions} />} />;
   if (nothingRuns) return <section aria-labelledby="project-requirements-title" className="requirements">
@@ -43,6 +46,7 @@ export function ProjectRequirements({ focus, installer, onConfigure, onOpenSetti
     <p className="hint">Para {stageLabel(repository.manifest.stages, stage)} no {platformLabels[platform] ?? platform}<Hint text="Esta verificação vale para o ambiente e a plataforma mostrados. Para outra combinação, use Nova sessão." label="esta verificação" /></p>
     {failure && <div role="alert" className="notice"><span>{failure}</span><button type="button" onClick={() => { void verify(true); }}>Tentar de novo</button></div>}
     <div aria-live="polite">{pending.length > 0 && <ul className="checks">{pending.map(renderRow)}</ul>}</div>
+    <VersionNotices notices={notices} />
     {completed.length > 0 && <details><summary>Itens verificados ({completed.length})</summary><ul className="checks">{completed.map(renderRow)}</ul></details>}
   </section>;
 }

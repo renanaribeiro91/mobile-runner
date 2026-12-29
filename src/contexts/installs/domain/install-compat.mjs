@@ -1,16 +1,10 @@
 // @ts-check
 import { RunnerError } from '../../../shared/domain/errors/errors.mjs';
+import { isNewer } from '../../../shared/domain/values/order/version-order.mjs';
 import { KIND_PLATFORM } from './install-compat.constants.mjs';
 
 /** The platform an installable file is for, or null when the Runner cannot install it (an .aab is a store bundle, not an app). */
 export const platformOfFile = extension => KIND_PLATFORM[String(extension).replace(/^\./, '').toLowerCase()] ?? null;
-
-const versionParts = value => String(value ?? '').split('.').map(part => Number.parseInt(part, 10) || 0);
-const olderThan = (have, need) => {
-  const [a, b] = [versionParts(have), versionParts(need)];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
-  return false;
-};
 
 /**
  * What can be known about installing `app` on `device` before trying, from the file and the device alone. A fact that cannot be read is skipped, never guessed:
@@ -28,7 +22,7 @@ export function installProblem(app, device) {
   if (app.kind === 'ipa' && !device.physical) return 'INSTALL_IPA_ON_SIMULATOR';
   if (app.simulatorBuild === true && device.physical) return 'INSTALL_SIMULATOR_BUILD_ON_DEVICE';
   if (app.simulatorBuild === false && !device.physical) return 'INSTALL_DEVICE_BUILD_ON_SIMULATOR';
-  if (app.minOs && device.osVersion && olderThan(device.osVersion, app.minOs)) return 'INSTALL_OS_TOO_OLD';
+  if (app.minOs && device.osVersion && isNewer(app.minOs, device.osVersion)) return 'INSTALL_OS_TOO_OLD';
   if (device.physical && app.provisionedDevices?.length && device.udid && !app.provisionedDevices.includes(device.udid)) return 'INSTALL_DEVICE_NOT_IN_PROFILE';
   return null;
 }

@@ -27,7 +27,8 @@ button.project-open:hover:not(:disabled) { background: var(--surface-hover); bor
 .more-menu-list button { display: inline-flex; align-items: center; gap: var(--space-2); justify-content: flex-start; width: 100%; }
 .requirements h2 { margin: 0; }
 .requirements h2 .state { font-size: var(--font-lg); }
-.requirements > p { display: flex; align-items: center; margin: var(--space-1) 0 var(--space-3); }
+.requirements > p[role="status"] { margin: var(--space-3) 0; }
+.requirements > h2 + p { display: flex; align-items: center; margin: var(--space-1) 0 var(--space-3); }
 .folder-name { color: var(--text); font-weight: 600; }
 .facts dd { align-items: center; }
 .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }

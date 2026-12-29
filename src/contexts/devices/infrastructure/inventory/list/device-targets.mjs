@@ -16,6 +16,9 @@ import { iosDeviceFailure } from '../../connection/failures/device-failures.mjs'
 import { physicalIosTargets } from '../../ios/device/devicectl/physical-iphone.mjs';
 import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 
+/** The iOS of a simulator, from the runtime it is listed under (`...SimRuntime.iOS-26-5`). */
+export const simulatorSystem = runtime => /iOS-(\d+(?:-\d+){0,2})$/.exec(runtime ?? '')?.[1].replace(/-/g, '.');
+
 /** The target a person or an agent means: the exact id, or else the device by its name ("mobile-runner-36", "iPhone 16"), ignoring case. A name several devices share picks the running one, and stays undefined when that does not settle it. */
 export function findTarget(targets, requested) {
   if (!requested) return undefined;
@@ -80,7 +83,7 @@ export async function listTargets(platform, { strict = false } = {}) {
   const physical = await physicalIosTargets({ strict });
   return [...physical, ...Object.entries(parsed.devices ?? {}).filter(([runtime]) => /iOS/.test(runtime)).flatMap(([runtime, devices]) => devices
     .filter(device => device.isAvailable !== false && /^[A-F0-9-]{36}$/i.test(device.udid))
-    .map(device => ({ id: device.udid, name: `${device.name} (${runtime.split('.').pop().replace('-', ' ').replace(/-/g, '.')})`, state: device.state === 'Booted' ? 'ATTACHED' : 'BOOTABLE', ...(isCreatedSimulator(device.name) ? { created: true } : {}) })))
+    .map(device => ({ id: device.udid, name: `${device.name} (${runtime.split('.').pop().replace('-', ' ').replace(/-/g, '.')})`, state: device.state === 'Booted' ? 'ATTACHED' : 'BOOTABLE', ...(simulatorSystem(runtime) ? { osVersion: simulatorSystem(runtime) } : {}), ...(isCreatedSimulator(device.name) ? { created: true } : {}) })))
     .sort((a, b) => (a.state === 'ATTACHED' ? -1 : 0) - (b.state === 'ATTACHED' ? -1 : 0))];
 }
 

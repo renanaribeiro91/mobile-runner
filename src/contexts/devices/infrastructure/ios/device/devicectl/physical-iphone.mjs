@@ -25,7 +25,7 @@ export async function physicalIosTargets({ strict = false, ctl = devicectl } = {
   return devices.filter(device => isRealIphone(device) &&
     device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier))
     .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
-      state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true, ios: iosOf(device) }));
+      state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true, ios: iosOf(device), ...(device.deviceProperties.osVersionNumber ? { osVersion: device.deviceProperties.osVersionNumber } : {}) }));
 }
 
 /** The hardware UDID of a physical iPhone, which usbmuxd knows it by (CoreDevice names it with its own identifier). */

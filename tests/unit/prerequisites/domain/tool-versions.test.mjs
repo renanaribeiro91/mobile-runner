@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isNewer, studioVersion } from '../../../../src/contexts/prerequisites/domain/tool-versions.mjs';
+import { studioVersion } from '../../../../src/contexts/prerequisites/domain/tool-versions.mjs';
+import { isNewer } from '../../../../src/shared/domain/values/order/version-order.mjs';
 
 test('uma versão é mais nova número a número, não letra a letra', () => {
   for (const [candidate, current] of [['27.3', '26.5'], ['37.0.10', '37.0.9'], ['20', '12'], ['1.0.1', '1.0']]) {

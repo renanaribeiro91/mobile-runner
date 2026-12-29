@@ -1,6 +1,6 @@
  // session-scoped Xcode derived data inside the workspace
 
-/** Detects a known native cause (domain/native-repair.mjs) from the tool's own output; null when unknown. */
+/** Detects a known native cause (domain/repair/native-repair.mjs) from the tool's own output; null when unknown. */
 export function detectNativeCause(output, step = {}) {
   // CocoaPods gave up on a download (any step that runs `pod install`, even through a project script): the same step runs again.
   const download = /\[!\] Failed to download '([\w.-]+)'/.exec(output);

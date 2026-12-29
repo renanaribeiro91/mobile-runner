@@ -3,8 +3,10 @@ import { freeBytesOf } from '../../../../shared/files/disk/disk-free.mjs';
 import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { detectSystemProxy } from '../../../../shared/network/system-proxy.mjs';
 import { portFree } from '../../../../shared/process/ports/ports.mjs';
+import { oldestTarget } from '../../../build/infrastructure/native/xcode/ios-target.mjs';
 import { chooseDeviceHost } from '../../../device-route/infrastructure/host/device-host.mjs';
 import { macSigning } from '../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { deviceFacts } from '../../../devices/infrastructure/inventory/identity/device-identity.mjs';
 import { listTargets } from '../../../devices/infrastructure/inventory/list/device-targets.mjs';
 import { resolveRunProfile } from '../../../projects/application/execution/run-profile.mjs';
 import { resolveProjectRun } from '../../../projects/domain/run/project-run.mjs';
@@ -73,7 +75,7 @@ export async function planSession(input, options = {}) {
     root = dataDir, env = process.env, secretBridge, platform = process.platform,
     portProbe = portFree, portConflict = fixedPortConflict, runtimeResolver = resolveNode,
     stageSource = stageGitSource, fingerprintDependencies = dependencyKey,
-    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe(), jdk: servingJdk, signing: () => macSigning() }, deviceList = listTargets,
+    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe(), oldestIos: oldestTarget, jdk: servingJdk, signing: () => macSigning() }, deviceList = listTargets, factsOf = deviceFacts,
     registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = null, deviceHost = chooseDeviceHost, install = input?.install === true,
   } = options;
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.
@@ -86,7 +88,7 @@ export async function planSession(input, options = {}) {
   if (shownPlan && Date.now() - shownPlan.at < SHOWN_PLAN_MS) return shownPlan.report;
   // A native session loads the project's dev server through the Runner (Desenvolver: the folder, Testar uma branch: a fixed branch); installing leaves a complete app that does not.
   const served = selection.platform !== 'web' && !install;
-  const plan = createPlan({ root, env, secretBridge, platform, portProbe, portConflict, runtimeResolver, stageSource, fingerprintDependencies, toolProbes, deviceList, registryPing, diskStat, pruneSafe,
+  const plan = createPlan({ root, env, secretBridge, platform, portProbe, portConflict, runtimeResolver, stageSource, fingerprintDependencies, toolProbes, deviceList, deviceFacts: factsOf, registryPing, diskStat, pruneSafe,
     deviceHost, install, selection, served, planLinked: intent => planSession(intent, options) });
   for (const [id, action] of IN_ORDER) await runCheck(plan, id, action);
   await Promise.all(TOGETHER.map(([id, action]) => runCheck(plan, id, action)));

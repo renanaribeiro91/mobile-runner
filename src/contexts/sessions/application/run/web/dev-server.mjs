@@ -2,7 +2,7 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { commandText, expandArguments, expandForSpawn, hasFixedPort } from '../../../../../shared/domain/sessions/pipeline/command-arguments.mjs';
 import { processIdentity } from '../../../../../shared/files/locks/process-identity.mjs';
 import { portReleased } from '../../../../../shared/process/ports/port-wait.mjs';
-import { argumentVariables, serverVariables } from '../../../../build/domain/server-variables.mjs';
+import { argumentVariables, serverVariables } from '../../../../build/domain/steps/server-variables.mjs';
 import { isPhysicalIos } from '../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { providedOutput } from '../../../../projects/application/contract/reading/contract-fields.mjs';
 import { runProjectSteps } from '../../../../projects/application/execution/project-steps.mjs';
