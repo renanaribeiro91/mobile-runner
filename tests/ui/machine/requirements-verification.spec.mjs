@@ -14,7 +14,7 @@ const what = {
 const offline = { items: [
   { id: 'branch', status: 'ok', quiet: true, message: 'Código encontrado.', what: what.branch },
   { id: 'node', status: 'ok', message: 'Node 20.11.1 pronto para este projeto.', what: what.node },
-  { id: 'registry', status: 'blocked', code: 'REGISTRY_UNREACHABLE', message: 'registry.example.invalid não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet. As dependências deste commit ainda não foram baixadas.', what: what.registry },
+  { id: 'registry', status: 'blocked', code: 'REGISTRY_UNREACHABLE', message: 'registry.example.invalid não está acessível agora. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet. As dependências deste commit ainda não foram baixadas.', what: what.registry },
   { id: 'workspace', status: 'pending', message: 'As dependências deste commit são conferidas quando registry.example.invalid responder.', what: what.workspace },
   { id: 'disk', status: 'warn', code: 'DISK_LOW', message: '12 GB livres; recomendado 15 GB. Em Ajustes, Liberar espaço remove o que pode ser refeito.', what: what.disk },
 ] };
@@ -70,7 +70,7 @@ test('verificação do projeto: uma causa, um item; ação da rede; nome e "o qu
 
     const registry = rows.filter({ hasText: 'Download das dependências (npm)' });
     await expect(registry).toHaveCount(1);
-    await expect(registry).toContainText('registry.example.invalid não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet. As dependências deste commit ainda não foram baixadas.');
+    await expect(registry).toContainText('registry.example.invalid não está acessível agora. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet. As dependências deste commit ainda não foram baixadas.');
     await expect(registry).toContainText('O Runner baixa as dependências do projeto do registro npm configurado (registry.example.invalid).');
     await expect(registry).toContainText('Confira a conexão com a internet. Se o registro npm do projeto fica numa rede privada');
     await expect(registry).not.toContainText(/token/i);

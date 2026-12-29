@@ -4,7 +4,7 @@ import { RunnerError, requireCondition } from '../../../../../shared/domain/erro
 import { inside } from '../../../../../shared/files/paths/owned-paths.mjs';
 import { resolveBinary } from '../../../../../shared/process/execution/binary/resolve-binary.mjs';
 import { GUI_PATH_DIRS } from '../tools/tool-search.mjs';
-import { managedBinDirs } from '../tools/toolchains.mjs';
+import { managedBinDirs, managedCocoaPodsBin } from '../tools/toolchains.mjs';
 
 // Custom run profiles never go through a shell: known launchers use the project's
 // resolved Node; anything else must be a script file inside the staged workspace.
@@ -20,7 +20,7 @@ export async function resolveCommand(command, { work, nodePath, npmCliPath, cliP
   }
   requireCondition(!path.isAbsolute(head) && !head.split(/[\\/]/).includes('..'), 'COMMAND_INVALID');
   // A bare program name (python3, bash, make, yarn...) comes from PATH, then from what the Runner installed; a path is a project file.
-  if (!/[\\/]/.test(head)) return { file: await resolveBinary(head, { extraDirs: GUI_PATH_DIRS }).catch(() => resolveBinary(head, { extraDirs: managedBinDirs })), args: rest };
+  if (!/[\\/]/.test(head)) return { file: await resolveBinary(head, { extraDirs: [managedCocoaPodsBin, ...GUI_PATH_DIRS] }).catch(() => resolveBinary(head, { extraDirs: managedBinDirs })), args: rest };
   const script = await realpath(path.join(work, head)).catch(() => { throw new RunnerError('COMMAND_INVALID'); });
   requireCondition(inside(work, script), 'COMMAND_INVALID');
   return { file: script, args: rest };

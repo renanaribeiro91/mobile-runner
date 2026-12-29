@@ -18,7 +18,7 @@ export async function detectAcceleration(sdks, { check = checkAcceleration, reso
   if (answer === 'UNKNOWN' && platform === 'linux') answer = await Promise.resolve(kvm()).then(() => 'READY', () => 'MISSING');
   if (answer === 'READY') return { id: 'acceleration', status: 'ok', message: 'Aceleração do emulador disponível.', fix };
   const how = platform === 'linux' ? 'Habilite KVM e conceda acesso ao dispositivo /dev/kvm.' : 'Ative a Plataforma de Hipervisor do Windows (ou instale o Android Emulator Hypervisor Driver) e a virtualização na BIOS.';
-  return { id: 'acceleration', status: 'missing', code: 'PREREQ_MISSING', message: answer === 'MISSING' ? 'Aceleração do emulador indisponível: o emulador fica lento ou não abre.' : 'A aceleração do emulador ainda não pôde ser verificada: o emulador não foi encontrado.', fix: { ...fix, linux: how, win32: how } };
+  return { id: 'acceleration', status: 'missing', code: 'PREREQ_MISSING', message: answer === 'MISSING' ? 'Aceleração do emulador indisponível: o emulador fica lento ou não abre.' : emulator ? 'O emulador está instalado, mas não abriu para conferir a aceleração.' : 'A aceleração é conferida pelo próprio emulador, que ainda não está instalado.', fix: { ...fix, linux: how, win32: how } };
 }
 
 /** Acceleration only matters to the emulator: until it is installed (ready), a lack of it is a warning, not a missing piece. */

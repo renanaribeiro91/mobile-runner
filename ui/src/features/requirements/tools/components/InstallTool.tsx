@@ -23,6 +23,6 @@ export function InstallTool({ target, installer, help }: { target: InstallTarget
     {status === 'waiting' && <span role="status">{STORE_WAIT[target.id] ?? WAIT}</span>}
     {status === 'failed' && <><span role="alert">{state?.message}</span>{help && <a href={help} target="_blank" rel="noreferrer">Ver como instalar</a>}</>}
     {status === 'cancelled' && <span className="hint" role="status">Instalação cancelada.</span>}
-    {target.needsLicense && <LicenseDialog open={asking} onCancel={() => setAsking(false)} onAccept={() => { setAsking(false); installer.start(target); }} />}
+    {target.needsLicense && <LicenseDialog terms={target.needsLicense} open={asking} onCancel={() => setAsking(false)} onAccept={() => { setAsking(false); installer.start(target); }} />}
   </span>;
 }

@@ -20,7 +20,7 @@ export function registryNetworkItem({ pings, vpn, authority = null }) {
         : item('warn', `${target} usa um certificado que este computador não reconhece.`, 'Instale neste computador o certificado usado por esse servidor (numa empresa, quem fornece é a TI) e verifique de novo.', 'corporate-ca');
     }
     if (isPublicRegistryHost(target) || failed.result.httpStatus) { const { message, action } = registryFailure(target, failed.result); return item('warn', message, action); }
-    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não respondeu com a VPN ativa.`, 'Confira se essa VPN dá acesso a esse servidor e se o proxy do sistema está certo, e verifique de novo.');
+    if (vpn?.tunnelDefaultRoute === true) return item('warn', `${target} não está acessível com a VPN ativa.`, 'Confira se essa VPN dá acesso a esse servidor e se o proxy do sistema está certo, e verifique de novo.');
     const { message, action } = registryFailure(target);
     return item('warn', message, action);
   }

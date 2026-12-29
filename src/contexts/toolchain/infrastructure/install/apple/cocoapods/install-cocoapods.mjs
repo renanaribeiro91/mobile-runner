@@ -22,7 +22,9 @@ export async function installCocoaPods({ version = COCOAPODS_VERSION, ...options
   requireCondition((options.platform ?? process.platform) === 'darwin', 'TOOLCHAIN_UNSUPPORTED');
   requireCondition(/^\d+\.\d+\.\d+$/.test(version), 'CONFIG_INVALID');
   const home = options.home ?? managedCocoaPodsDir, root = options.root ?? toolchainRoot, pod = path.join(home, 'bin/pod'), libexec = path.join(home, 'libexec');
-  const works = () => exec(pod, ['--version'], { timeout: 60000, signal: options.signal, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', LANG: 'en_US.UTF-8' } }).then(() => true, () => false);
+  // The Xcode the Runner chose is the one its tools are built and run with.
+  const chosen = process.env.DEVELOPER_DIR ? { DEVELOPER_DIR: process.env.DEVELOPER_DIR } : {};
+  const works = () => exec(pod, ['--version'], { timeout: 60000, signal: options.signal, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', LANG: 'en_US.UTF-8', ...chosen } }).then(() => true, () => false);
   if (await works()) { done(options); return { id: 'cocoapods', home }; }
   const [ruby, bundle] = await Promise.all(['ruby', 'bundle'].map(name => options[name] ?? resolveBinary(name, { extraDirs: MAC_RUBY_DIRS, env: { PATH: '' } })));
   await ownedRoot(root);
@@ -30,9 +32,9 @@ export async function installCocoaPods({ version = COCOAPODS_VERSION, ...options
   await mkdir(path.join(home, 'bin'), { recursive: true, mode: 0o700 });
   const { corporateCaFile } = await requestContext(options);
   const bundleEnv = { BUNDLE_GEMFILE: path.join(home, 'Gemfile'), BUNDLE_PATH: path.join(home, 'vendor'), LANG: 'en_US.UTF-8' };
-  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...bundleEnv, ...(corporateCaFile ? { SSL_CERT_FILE: corporateCaFile } : {}) };
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...chosen, ...bundleEnv, ...(corporateCaFile ? { SSL_CERT_FILE: corporateCaFile } : {}) };
   for (const name of ['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']) if (process.env[name]) env[name] = process.env[name];
-  try { options.onProgress?.({ step: 'install' }); } catch {}
+  try { options.onProgress?.({ step: 'gems' }); } catch {}
   try {
     await writeFile(path.join(home, 'Gemfile'), `source 'https://rubygems.org'\ngem 'cocoapods', '${version}'\ngem 'ffi', '< 1.17'\ngem 'nap', '< 1.2'\ngem 'concurrent-ruby', '< 1.3.5'\n`, { mode: 0o600 });
     // No total limit: bundler writes a line for every gem it fetches or builds; only silence for `idleMs` means it is stuck.

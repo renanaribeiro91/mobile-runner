@@ -10,6 +10,7 @@ import { hostAvdArchitecture, runnerAvdName } from '../../android/android-sdk.mj
 import { androidHomes, runSdkTool } from './sdk-tool.mjs';
 import { downloadTotal, sdkManagerFor } from './command-line-tools.mjs';
 import { installAndroidSdk, installTargetSdk, sdkJavaHome } from './install-android-sdk.mjs';
+import { settleSdkPackage } from './sdk-package.mjs';
 import { cancelledOr } from '../common/archive/download.mjs';
 import { done } from '../common/archive/install-archive.mjs';
 import { ANDROID_ABIS } from './install-android-emulator.constants.mjs';
@@ -56,6 +57,7 @@ export async function installAndroidEmulator({ acceptLicenses, apiLevel = 36, ..
   const sized = async packages => ({ totalBytes: await downloadTotal(packages, { ...options, platform, arch: options.arch }, sdk) });
   // The small emulator package comes first: with no acceleration the large system image is never downloaded.
   await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, 'emulator'], { ...tool, step: 'emulator', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized(['emulator']) });
+  await settleSdkPackage(sdk, 'emulator');
   await assertEmulatorAcceleration({ platform, emulator, env: emulatorEnv(sdk, platform), signal: options.signal, probe: options.accelerationProbe, kvm: options.kvm });
   try { options.onProgress?.({ step: 'system-image' }); } catch {}
   await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, image], { ...tool, step: 'system-image', acceptPrompts: true, idle: true, idleMs: options.idleMs, ...await sized([image]) });

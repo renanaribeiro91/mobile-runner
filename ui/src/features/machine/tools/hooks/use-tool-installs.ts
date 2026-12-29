@@ -16,7 +16,7 @@ export function useToolInstalls({ check, look }: { check: () => Promise<void>; l
   const [chains, setChains] = useState<Record<string, InstallTarget>>({});
   const chain = (next: Record<string, InstallTarget>) => { chainsRef.current = next; setChains(next); };
   const unchain = (id: string) => chain(Object.fromEntries(Object.entries(chainsRef.current).filter(([key]) => key !== id)));
-  // "Instalar tudo que falta": one tool at a time. One that fails says so on its own line and the next goes on; Cancelar stops the rest.
+  // "Instalar o que falta": one tool at a time. One that fails says so on its own line and the next goes on; Cancelar stops the rest.
   const queueRef = useRef<InstallTarget[]>([]), activeRef = useRef('');
   const [queue, setQueue] = useState<Installer['queue']>(null);
   function advance() {

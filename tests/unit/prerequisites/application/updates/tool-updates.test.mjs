@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -105,4 +105,28 @@ test('Xcode pela App Store: o andamento aparece nas linhas dele, comece quem com
   assert.deepEqual(events.filter(event => event.id === 'xcode-update'), [{ id: 'xcode-update', status: 'waiting' },
     { id: 'xcode-update', status: 'started', step: 'store', percent: 17 }, { id: 'xcode-update', status: 'installed' }]);
   assert.equal(events.filter(event => event.id === 'xcode').length, 2);
+});
+
+test('Atualizar o emulador troca o que está em uso, mesmo quando o sdkmanager instala em outra pasta', { skip: process.platform === 'win32' }, async t => {
+  const sdk = await folderFor(t), record = version => `<localPackage path="emulator" obsolete="false"><revision>${version.split('.').map((part, index) => `<${['major', 'minor', 'micro'][index]}>${part}</${['major', 'minor', 'micro'][index]}>`).join('')}</revision></localPackage>`;
+  const put = async (folder, version, recorded = true) => {
+    await mkdir(path.join(sdk, folder), { recursive: true });
+    await writeFile(path.join(sdk, folder, 'source.properties'), `Pkg.Revision=${version}\n`);
+    if (recorded) await writeFile(path.join(sdk, folder, 'package.xml'), record(version));
+  };
+  const update = async script => {
+    await mkdir(path.join(sdk, 'cmdline-tools/latest/bin'), { recursive: true });
+    await writeFile(path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+    return updateSdkPackage('emulator', { sdk, javaHome: sdk, acceptLicenses: true });
+  };
+  const offered = () => androidSdkUpdates({ sdk, fetch: async () => manifest });
+  await put('emulator', '37.1.8', false);
+  assert.equal((await offered())[0].current, '37.1.8');
+  await assert.rejects(update('exit 0'), { code: 'TOOLCHAIN_INSTALL_FAILED' }, 'nada foi instalado: não pode dizer que foi');
+  assert.equal((await offered())[0].current, '37.1.8', 'a falha não tira o que a pessoa tinha');
+  await put('emulator-antigo', '36.9.10');
+  await put('emulator-copia', '37.3.10');
+  await update('exit 0');
+  assert.deepEqual(await offered(), [], 'a linha deixa de oferecer a versão que acabou de entrar');
+  assert.deepEqual((await readdir(sdk)).sort(), ['cmdline-tools', 'emulator', 'emulator-antigo']);
 });

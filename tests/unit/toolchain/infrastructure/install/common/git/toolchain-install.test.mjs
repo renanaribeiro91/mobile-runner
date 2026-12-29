@@ -185,7 +185,7 @@ test('CocoaPods: instala com Ruby e Bundler do Mac em dataDir e o pod carrega o 
   assert.equal(result.home, home);
   assert.match(await readFile(path.join(home, 'Gemfile'), 'utf8'), /gem 'cocoapods', '1\.16\.2'/);
   assert.equal((await promisify(execFile)(path.join(home, 'bin/pod'), [])).stdout.trim(), `bundle=${path.join(home, 'vendor')} gemfile=${path.join(home, 'Gemfile')}`);
-  assert.deepEqual([...new Set(steps)], ['install', 'verify', 'done']);
+  assert.deepEqual([...new Set(steps)], ['gems', 'verify', 'done']);
   await assert.rejects(installCocoaPods({ home, platform: 'linux' }), { code: 'TOOLCHAIN_UNSUPPORTED' });
   await assert.rejects(installCocoaPods({ home, version: '1.x; rm', platform: 'darwin' }), { code: 'CONFIG_INVALID' });
 });
@@ -221,6 +221,7 @@ test('Emulador: a imagem usa a ABI do processador', () => {
 
 const fakeAvdTools = async sdk => {
   await mkdir(path.join(sdk, 'emulator'), { recursive: true });
+  await writeFile(path.join(sdk, 'emulator/package.xml'), '<localPackage path="emulator" obsolete="false">');
   await writeFile(path.join(sdk, 'cmdline-tools/latest/bin/avdmanager'), script('echo "$*" >> "$ANDROID_SDK_ROOT/avdmanager-calls"; cat > "$ANDROID_SDK_ROOT/avdmanager-answers"; while [ $# -gt 0 ]; do [ "$1" = --name ] && echo "$2" >> "$ANDROID_SDK_ROOT/avds"; shift; done'), { mode: 0o755 });
   await writeFile(path.join(sdk, 'emulator/emulator'), script('[ "$1" = -list-avds ] && cat "$ANDROID_SDK_ROOT/avds" 2>/dev/null; exit 0'), { mode: 0o755 });
 };
@@ -278,7 +279,7 @@ test('Runtime do iOS: baixa a plataforma iOS com progresso e confere o runtime p
   const result = await installIosSimulatorRuntime({ ...tools, platform: 'darwin', onProgress: event => events.push(event) });
   assert.deepEqual(result, { id: 'ios-simulator-runtime' });
   assert.equal((await readFile(path.join(root, 'xcodebuild-args'), 'utf8')).trim(), '-downloadPlatform iOS');
-  assert.ok(events.some(event => event.step === 'download' && event.percent === 40));
+  assert.ok(events.some(event => event.step === 'platform' && event.percent === 40));
   assert.equal(events.at(-1).step, 'done');
 });
 
@@ -334,6 +335,7 @@ const downloadingSdkmanager = (bytes, { lines = '', after = '' } = {}) => script
   after,
   'rm -f "$sdk/.sdk/part" "$sdk/go"',
   'mkdir -p "$sdk/emulator" "$sdk/system-images/android-36/google_apis/arm64-v8a"',
+  'case "$*" in *" emulator") echo \'<localPackage path="emulator" obsolete="false">\' > "$sdk/emulator/package.xml";; esac',
 ].filter(Boolean).join('\n'));
 const release = sdk => writeFileSync(path.join(sdk, 'go'), '');
 
@@ -371,6 +373,7 @@ async function totalsFixture(t, { withSysImg = true, bytes = 2500 } = {}) {
   serve(t, { ...routes, '/repo/repository2-3.xml': main, ...(withSysImg ? { '/repo/sys-img/google_apis/sys-img2-3.xml': image } : {}) });
   await installAndroidSdk(sdkOptions(root));
   await fakeAvdTools(sdk);
+  await rm(path.join(sdk, 'emulator/package.xml'));
   await writeFile(path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager'), downloadingSdkmanager(bytes), { mode: 0o755 });
   return { root, sdk };
 }

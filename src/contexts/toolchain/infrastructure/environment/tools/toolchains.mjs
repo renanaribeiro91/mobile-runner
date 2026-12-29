@@ -15,5 +15,7 @@ export const managedJdkDir = (/** @type {number} */ major, base = toolchainRoot)
 export const managedJdkHome = (/** @type {number} */ major, platform = process.platform, base = toolchainRoot) => platform === 'darwin' ? path.join(managedJdkDir(major, base), 'Contents/Home') : managedJdkDir(major, base);
 export const javaBinary = (/** @type {string} */ home, platform = process.platform) => path.join(home, 'bin', platform === 'win32' ? 'java.exe' : 'java');
 
-/** Where programs installed by the Runner live; searched after the user's own PATH. */
-export const managedBinDirs = [path.join(managedCocoaPodsDir, 'bin'), ...JDK_MAJORS.map(major => path.join(managedJdkHome(major), 'bin'))];
+/** The CocoaPods the Runner installs, only when the computer has none that works: searched before the computer's own, or a broken one would stay in use. */
+export const managedCocoaPodsBin = path.join(managedCocoaPodsDir, 'bin');
+/** Where the other programs installed by the Runner live; searched after the user's own PATH. */
+export const managedBinDirs = [...JDK_MAJORS.map(major => path.join(managedJdkHome(major), 'bin'))];

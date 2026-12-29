@@ -15,9 +15,18 @@ test('Xcode: pronto, termos pendentes, instalado e não selecionado, ou ausente,
   assert.deepEqual(await probeXcode({ resolve: async () => { throw new Error('sem binário'); }, apps: async () => [] }), { ok: false, reason: 'MISSING' });
 });
 
+test('Xcode recém-atualizado diz a versão, mas os termos novos ainda não foram aceitos: ele não está pronto', async () => {
+  const asked = [];
+  const exec = async (_file, args) => { asked.push(args.join(' ')); if (args[0] === '-version') return { stdout: 'Xcode 27.3\n' }; throw Object.assign(new Error('falhou'), { stderr: 'You have not agreed to the Xcode license agreements.' }); };
+  assert.deepEqual(await probeXcode({ resolve: found, exec, apps: async () => ['Xcode.app'] }), { ok: false, reason: 'LICENSE' });
+  assert.deepEqual(asked, ['-version', '-license check']);
+  const other = async (_file, args) => { if (args[0] === '-version') return { stdout: 'Xcode 27.3\n' }; throw new Error('outra falha'); };
+  assert.deepEqual(await probeXcode({ resolve: found, exec: other, apps: async () => [] }), { ok: true, version: '27.3' });
+});
+
 test('o doctor diz exatamente o que falta no Xcode', async () => {
   assert.equal((await detectXcode(async () => ({ ok: true, version: '16.2' }))).status, 'ok');
-  assert.match((await detectXcode(async () => ({ ok: false, reason: 'LICENSE' }))).message, /aceite os termos|termos aceitos/);
+  assert.match((await detectXcode(async () => ({ ok: false, reason: 'LICENSE' }))).message, /aceitar os termos/);
   assert.match((await detectXcode(async () => ({ ok: false, reason: 'NOT_SELECTED' }))).message, /não está selecionado/);
   assert.match((await detectXcode(async () => ({ ok: false, reason: 'MISSING' }))).message, /App Store/);
 });

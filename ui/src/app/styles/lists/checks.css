@@ -13,6 +13,9 @@ ul.checks > li { overflow-wrap: anywhere; }
 .check-body .inline { margin-top: var(--space-1); }
 .check-action { align-self: center; }
 .install-tool { display: inline-grid; justify-items: start; gap: var(--space-2); max-width: 46ch; }
+.install-choice { margin: var(--space-3) 0; padding: 0; list-style: none; }
+.install-choice .check-line { margin: 0; }
+.install-choice .hint { margin: 0; font-weight: 400; }
 .install-tool > [role="alert"] { margin: 0; }
 .check-action .install-tool { justify-items: end; }
 .check-group + .check-group { margin-top: var(--space-4); }

@@ -22,6 +22,7 @@ export const macFixes = {
   'android-studio': 'Use o botão desta linha: o Runner instala o Android Studio.',
   emulator: 'Use o botão desta linha: o Runner instala o emulador e cria o aparelho virtual.',
   xcode: 'Use o botão desta linha: o Runner abre a App Store ou o Xcode. Conclua lá e volte; ele confere sozinho.',
+  'xcode-terms': 'Use o botão desta linha: você lê e aceita os termos aqui, e o Mac pede a senha de um administrador.',
   'apple-account': 'Use o botão desta linha: o Runner abre o Xcode. Entre com a sua conta Apple em Settings > Accounts e volte; ele confere sozinho.',
   cocoapods: 'Use o botão desta linha: o Runner instala o CocoaPods.',
   simctl: 'Use o botão desta linha para instalar o runtime do simulador.',

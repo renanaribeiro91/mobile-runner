@@ -16,8 +16,8 @@ export const isPublicRegistryHost = host => PUBLIC_REGISTRY_HOSTS.has(host.toLow
  */
 export function registryFailure(host, { httpStatus } = {}) {
   if (httpStatus) return { message: `${host ?? 'O registro npm'} respondeu com erro (${httpStatus}).`, action: 'O problema está no servidor, não neste computador: verifique de novo em alguns minutos.' };
-  if (host && isPublicRegistryHost(host)) return { message: `Sem resposta de ${host}. Confira a conexão com a internet (e o proxy, se houver).`, action: 'Confira a conexão com a internet (e o proxy, se houver) e verifique de novo.' };
-  return { message: `${host ?? 'O registro npm'} não respondeu. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.`, action: 'Conecte-se à rede privada (por VPN, se for o caso), ou confira a internet, e verifique de novo.' };
+  if (host && isPublicRegistryHost(host)) return { message: `${host} não está acessível agora. Confira a conexão com a internet (e o proxy, se houver).`, action: 'Confira a conexão com a internet (e o proxy, se houver) e verifique de novo.' };
+  return { message: `${host ?? 'O registro npm'} não está acessível agora. Se ele fica numa rede privada (da empresa, por VPN), conecte-se a ela; senão confira a internet.`, action: 'Conecte-se à rede privada (por VPN, se for o caso), ou confira a internet, e verifique de novo.' };
 }
 
 /** @param {string} id @param {string | undefined} [registryHost] */

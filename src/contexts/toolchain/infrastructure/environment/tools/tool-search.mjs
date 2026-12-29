@@ -2,7 +2,7 @@
 import { exec } from '../../../../../shared/process/execution/child/child.mjs';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { managedBinDirs } from './toolchains.mjs';
+import { managedBinDirs, managedCocoaPodsBin } from './toolchains.mjs';
 
 /** An app opened from the Dock has a minimal PATH: Homebrew and IT installers put their tools here. */
 export const GUI_PATH_DIRS = process.platform === 'win32' ? [] : ['/opt/homebrew/bin', '/usr/local/bin'];
@@ -36,4 +36,4 @@ export async function refreshToolSearchDirs({ platform = process.platform, env =
 }
 
 /** Where doctor and plan look for a tool beyond PATH: one list, so both say the same thing. */
-export const toolSearchDirs = (/** @type {string[]} */ first = []) => [...first, ...GUI_PATH_DIRS, ...windowsToolDirs(), ...registryDirs, ...managedBinDirs];
+export const toolSearchDirs = (/** @type {string[]} */ first = []) => [...first, managedCocoaPodsBin, ...GUI_PATH_DIRS, ...windowsToolDirs(), ...registryDirs, ...managedBinDirs];

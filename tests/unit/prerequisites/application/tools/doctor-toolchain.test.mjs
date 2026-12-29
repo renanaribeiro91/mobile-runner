@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { javaItem } from '../../../../../src/contexts/prerequisites/application/tools/check-java.mjs';
 import { nodeItem } from '../../../../../src/contexts/prerequisites/application/tools/check-node.mjs';
 import { toolSearchDirs, GUI_PATH_DIRS } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/tool-search.mjs';
-import { managedBinDirs } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
+import { managedBinDirs, managedCocoaPodsBin } from '../../../../../src/contexts/toolchain/infrastructure/environment/tools/toolchains.mjs';
 
 test('Java: critério único conferido de verdade, JAVA_HOME inválido não vira "ok"', () => {
   assert.equal(javaItem({ javaHome: '/x', javaHomeMajor: undefined, installed: [21], onPath: true }).status, 'missing');
@@ -22,7 +22,7 @@ test('Node: mostra o que o Runner usa nos projetos, não o Node do app', () => {
 });
 
 test('doctor e plano procuram ferramentas na mesma lista de diretórios', () => {
-  assert.deepEqual(toolSearchDirs(['/a']), ['/a', ...GUI_PATH_DIRS, ...managedBinDirs]);
+  assert.deepEqual(toolSearchDirs(['/a']), ['/a', managedCocoaPodsBin, ...GUI_PATH_DIRS, ...managedBinDirs], 'o CocoaPods que o Runner instalou vem antes do que não funcionava');
 });
 
 test('emulador só conta com um aparelho virtual compatível e com a imagem no disco', async () => {
@@ -49,7 +49,7 @@ test('doctor: a aceleração é a resposta do emulador; sem emulador, o Linux ol
   assert.match((await detectAcceleration(['/sdk'], { resolve: found, check: async () => 'MISSING', platform: 'win32' })).message, /indisponível/);
   const absent = async () => { throw new Error('sem emulador'); };
   assert.equal((await detectAcceleration(['/sdk'], { resolve: absent, platform: 'linux', kvm: async () => {} })).status, 'ok');
-  assert.match((await detectAcceleration(['/sdk'], { resolve: absent, platform: 'win32' })).message, /não pôde ser verificada/);
+  assert.match((await detectAcceleration(['/sdk'], { resolve: absent, platform: 'win32' })).message, /ainda não está instalado/);
 });
 
 test('o doctor pergunta o Java uma vez só, refazendo o que se sabia, e o resultado diz a versão', async () => {

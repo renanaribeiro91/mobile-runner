@@ -12,11 +12,11 @@ test('rede do projeto interpreta o registro npm e usa a VPN somente como pista',
 
   const disconnected = registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE')], vpn: { running: false, tunnelDefaultRoute: false } });
   assert.equal(disconnected.status, 'warn');
-  assert.match(disconnected.message, /não respondeu\. Se ele fica numa rede privada/, 'sem prova de que a VPN é a causa');
+  assert.match(disconnected.message, /não está acessível agora\. Se ele fica numa rede privada/, 'sem prova de que a VPN é a causa');
   assert.match(registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE', { httpStatus: '503' })], vpn: { running: true, tunnelDefaultRoute: true } }).message, /respondeu com erro \(503\)/);
 
   const tunnel = registryNetworkItem({ pings: [ping('blocked', 'REGISTRY_UNREACHABLE')], vpn: { running: true, tunnelDefaultRoute: true } });
-  assert.match(tunnel.message, /não respondeu com a VPN ativa/);
+  assert.match(tunnel.message, /não está acessível com a VPN ativa/);
   assert.match(tunnel.fix.darwin, /proxy do sistema/);
   assert.doesNotMatch(JSON.stringify(tunnel), /Ajustes/);
   assert.doesNotMatch(tunnel.fix.darwin, /Conecte a VPN/);
@@ -32,7 +32,7 @@ test('rede do projeto interpreta o registro npm e usa a VPN somente como pista',
 test('registro público que não responde é problema de internet ou proxy: a VPN não é mencionada, com ou sem túnel', () => {
   for (const host of ['registry.npmjs.org', 'registry.yarnpkg.com', 'registry.npmmirror.com']) for (const vpn of [{ running: false, tunnelDefaultRoute: false }, { running: null, tunnelDefaultRoute: null }]) {
     const item = registryNetworkItem({ pings: [{ url: `https://${host}/`, result: { status: 'blocked', code: 'REGISTRY_UNREACHABLE' } }], vpn });
-    assert.equal(item.message, `Sem resposta de ${host}. Confira a conexão com a internet (e o proxy, se houver).`);
+    assert.equal(item.message, `${host} não está acessível agora. Confira a conexão com a internet (e o proxy, se houver).`);
     assert.doesNotMatch(JSON.stringify(item), /VPN/);
   }
 });

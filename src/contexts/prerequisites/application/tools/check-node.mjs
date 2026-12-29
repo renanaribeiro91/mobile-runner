@@ -21,7 +21,7 @@ export function nodeItem({ runtimes, system, mirror = null, mirrorRejected = fal
 export async function detectNode() {
   const [runtimes, system] = await Promise.all([
     readdir(path.join(dataDir, 'runtimes')).then(names => names.filter(name => /^v\d+\.\d+\.\d+$/.test(name)).sort((a, b) => b.localeCompare(a, undefined, { numeric: true })), () => /** @type {string[]} */ ([])),
-    resolveBinary('node', { extraDirs: toolSearchDirs() }).then(file => exec(file, ['--version'], { timeout: 4500 }).then(result => result.stdout.trim(), () => null), () => null),
+    resolveBinary('node', { extraDirs: toolSearchDirs() }).then(file => exec(file, ['--version'], { timeout: 20000 }).then(result => result.stdout.trim(), () => null), () => null),
   ]);
   try { return nodeItem({ runtimes, system, mirror: nodeMirror() }); }
   catch { return nodeItem({ runtimes, system, mirrorRejected: true }); }

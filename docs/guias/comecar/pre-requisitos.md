@@ -26,7 +26,7 @@ O Runner confere o Android Studio, a conexão com o aparelho Android e o emulado
 - **Android Studio:** feche o programa antes. As suas configurações e projetos ficam.
 - **Conexão e emulador Android:** cada um tem o seu botão e pede que nenhuma sessão Android esteja rodando. Os aparelhos virtuais ficam.
 <!--mac-->
-- **Xcode:** a versão nova é conferida na App Store e o botão abre a página dele lá. Quando o download começa, a linha mostra **Baixando na App Store…** com a porcentagem, mesmo que você tenha começado direto na App Store; para pausar ou cancelar, use a App Store. Se a versão nova pede um macOS mais novo que o seu, a linha diz qual.
+- **Xcode:** a versão nova é conferida na App Store e o botão abre a página dele lá. Quando o download começa, a linha mostra **Baixando na App Store…** com a porcentagem, mesmo que você tenha começado direto na App Store; para pausar ou cancelar, use a App Store. Se a versão nova pede um macOS mais novo que o seu, a linha diz qual. Depois de uma versão nova, a Apple pode pedir para aceitar os termos de novo: a linha do Xcode fica em **Falta** com **Aceitar os termos do Xcode**. Você aceita ali mesmo e o Mac pede a senha; o CocoaPods e os simuladores que você já tinha continuam instalados.
 <!--/mac-->
 
 Cada ferramenta anda sozinha: enquanto uma instala ou atualiza, os botões das outras continuam valendo. Duas que mexem no mesmo Android SDK não rodam ao mesmo tempo: a segunda mostra **Na fila…** e começa quando a primeira termina.
@@ -95,11 +95,11 @@ Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectad
 ### Preparar um computador novo
 
 1. Em **Projetos**, adicione os projetos em que você vai trabalhar. Resultado esperado: **Ajustes** passa a conferir o que cada um pede, como a versão do Java.
-2. Em **Ajustes**, clique em **Instalar tudo que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam. O Android Studio entra junto e fica por último, porque o download é grande (cerca de 1,5 GB): em uma internet lenta pode passar de meia hora, e você já pode usar o Runner enquanto isso.
+2. Em **Ajustes**, clique em **Instalar o que falta**. O botão aparece quando faltam dois itens ou mais, com a quantidade ao lado. Marque só o que você quer e confirme. O que é opcional, como o Android Studio, começa desmarcado; o Java fica marcado enquanto algo do Android precisar dele. Para um item só, use o botão da linha dele. Resultado esperado: o Runner instala um item de cada vez, na ordem certa, e mostra "Instalando 1 de 4". Se um falhar, a linha dele diz o motivo e os outros continuam. O Android Studio, se você marcar, fica por último, porque o download é grande (cerca de 1,5 GB): em uma internet lenta pode passar de meia hora, e você já pode usar o Runner enquanto isso.
    - Para o Android, os termos do Google aparecem uma vez, antes de começar.
    - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git e o Android Studio.
 <!--mac-->
-3. Para o iPhone, o Runner abre o Xcode na App Store. Instale, abra uma vez e aceite os termos. Resultado esperado: ao voltar, o Runner confere sozinho e oferece o simulador.
+3. Para o iPhone, o Runner abre o Xcode na App Store. Instale, volte ao Runner e use **Aceitar os termos do Xcode**: você lê e aceita ali mesmo, e o Mac pede a senha de um administrador (o Runner não a vê). Resultado esperado: a linha do Xcode fica em **Pronto** e o Runner oferece o CocoaPods e o simulador.
 4. Para um iPhone de verdade, use **Abrir Xcode** na linha **Conta Apple no Xcode** e entre com a sua conta em **Settings > Accounts** (**Ajustes > Contas**). Resultado esperado: a linha fica em **Pronto**. Se um projeto assina com a equipe de uma empresa, a linha diz qual é: entre com uma conta que faz parte dela.
 <!--/mac-->
 
@@ -120,7 +120,7 @@ O Runner lê nos arquivos do projeto qual Java ele pede. Se um projeto pede o 21
 No Mac é o instalador da Apple, que também traz as ferramentas de linha de comando. Conclua lá e volte ao Runner, que confere sozinho.
 <!--/mac-->
 <!--mac-->
-No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). A Apple só entrega o Xcode pela sua conta: **Instalar Xcode** abre a página dele na App Store e **Abrir Xcode** abre o que já está no Mac, para os termos ou a conta. O Runner nunca vê a sua senha.
+No Mac, o Runner também instala o simulador (**Instalar simulador do iPhone**, que baixa o iOS pelo Xcode que você já tem) e o CocoaPods (**Instalar CocoaPods**, que usa o Ruby do próprio Mac e não pede senha). A Apple só entrega o Xcode pela sua conta: **Instalar Xcode** abre a página dele na App Store e **Aceitar os termos do Xcode** mostra o contrato da Apple e registra o seu aceite, e **Abrir Xcode** abre o que já está no Mac, para a conta. O Runner nunca vê a sua senha.
 <!--/mac-->
 
 ### Informar o token
@@ -173,7 +173,7 @@ As sobras que uma atualização deixa em `previous/` (`.discard-*`, `.swap`) o m
 Um Mac novo, sem nada instalado, para rodar a Loja no navegador e no Android:
 
 - Em **Ajustes**, o contador mostra "2 de 7 prontos". Em **Para rodar no navegador**, o **Node.js** está em **Falta**.
-- Você clica em **Instalar tudo que falta**, lê os termos em **Termos do Android SDK** e clica em **Aceitar e instalar**.
+- Você clica em **Instalar o que falta**, confere o que está marcado, lê os termos do Android e clica em **Aceitar e instalar**.
 - O Runner instala o Node, o Java que a Loja pede, o Android SDK e o emulador, um depois do outro. O contador sobe e os itens saem das pendências.
 
 ## Se der errado

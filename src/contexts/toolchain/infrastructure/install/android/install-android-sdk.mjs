@@ -7,6 +7,7 @@ import { resolveJava } from '../../java/java-runtime.mjs';
 import { managedAndroidSdk, toolchainRoot } from '../../environment/tools/toolchains.mjs';
 import { done } from '../common/archive/install-archive.mjs';
 import { downloadTotal, installCommandLineTools, sdkManagerFor } from './command-line-tools.mjs';
+import { settleSdkPackage } from './sdk-package.mjs';
 import { runSdkTool } from './sdk-tool.mjs';
 
 /**
@@ -42,6 +43,7 @@ export async function updateSdkPackage(name, { acceptLicenses, ...options } = {}
   const sdkmanager = await sdkManagerFor(sdk, options);
   try { options.onProgress?.({ step: 'packages' }); } catch {}
   await runSdkTool(sdkmanager, [`--sdk_root=${sdk}`, name], { sdk, javaHome, signal: options.signal, onProgress: options.onProgress, step: 'packages', acceptPrompts: true, idle: true, idleMs: options.idleMs });
+  await settleSdkPackage(sdk, name);
   done(options);
   return { id: name, home: sdk };
 }

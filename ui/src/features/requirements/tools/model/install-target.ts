@@ -6,6 +6,6 @@ export function targetFor(installId?: string | null, version?: string, jdkMissin
   const tool = installId ? INSTALLABLE_TOOLS[installId] : undefined;
   if (!installId || !tool || (installId === 'node' && !version)) return null;
   const target: InstallTarget = { id: installId, label: tool.versioned && version ? `${tool.label} ${version.split('.')[0]}` : tool.label,
-    payload: { id: installId, ...(tool.versioned && version ? { version } : {}), ...(tool.licensed ? { acceptLicenses: true } : {}) }, ...(tool.licensed ? { needsLicense: true } : {}) };
+    payload: { id: installId, ...(tool.versioned && version ? { version } : {}), ...(tool.licensed ? { acceptLicenses: true } : {}) }, ...(tool.licensed ? { needsLicense: tool.licensed } : {}) };
   return tool.needsJava && jdkMissing ? { ...target, label: target.label.replace('Instalar ', 'Instalar Java e '), before: targetFor('jdk') ?? undefined } : target;
 }

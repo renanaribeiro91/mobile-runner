@@ -71,7 +71,7 @@ async function projectNetworkCheck(signal) {
     while (next < urls.length && !signal.aborted) {
       const index = next++;
       let result;
-      try { result = await pingRegistry({ registryUrl: urls[index], node, npmrc, env, timeoutMs: 2500, signal }); }
+      try { result = await pingRegistry({ registryUrl: urls[index], node, npmrc, env, signal }); }
       catch (error) { result = { status: 'blocked', code: error.code === 'PREFLIGHT_CANCELLED' ? 'PREFLIGHT_CANCELLED' : 'PROBE_UNAVAILABLE' }; }
       pings[index] = { url: urls[index], result };
     }
@@ -86,7 +86,7 @@ export async function projectNetworkCheckBounded() {
   const controller = new AbortController();
   let timeout;
   const fallback = new Promise(resolve => {
-    timeout = setTimeout(() => { controller.abort(); resolve({ id: 'project-network', status: 'warn', message: 'O diagnóstico de rede excedeu o tempo limite.', fix: { darwin: 'Verifique a rede e execute o diagnóstico novamente.', linux: 'Verifique a rede e execute o diagnóstico novamente.', win32: 'Verifique a rede e execute o diagnóstico novamente.' } }); }, 5300);
+    timeout = setTimeout(() => { controller.abort(); resolve({ id: 'project-network', status: 'warn', message: 'O diagnóstico de rede excedeu o tempo limite.', fix: { darwin: 'Verifique a rede e execute o diagnóstico novamente.', linux: 'Verifique a rede e execute o diagnóstico novamente.', win32: 'Verifique a rede e execute o diagnóstico novamente.' } }); }, 12000);
   });
   try { return await Promise.race([projectNetworkCheck(controller.signal), fallback]); }
   catch { return { id: 'project-network', status: 'warn', message: 'Não foi possível verificar o acesso ao registro npm dos projetos.', what: registryWhat(), fix: { darwin: 'Confira o registro npm e execute o diagnóstico novamente.', linux: 'Confira o registro npm e execute o diagnóstico novamente.', win32: 'Confira o registro npm e execute o diagnóstico novamente.' } }; }

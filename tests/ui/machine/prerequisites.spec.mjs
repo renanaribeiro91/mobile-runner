@@ -90,7 +90,7 @@ test('sem o Java, um clique instala Java e depois o Android SDK, só após aceit
     await expect(page.getByRole('status').filter({ hasText: 'Instalando' })).toHaveCount(0);
     await button.click();
     await dialog.getByRole('button', { name: 'Aceitar e instalar' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /^\s*Instalando… 40%/ }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /^\s*Baixando e instalando… 40%/ }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancelar' }).first()).toBeVisible();
   } finally { await close(); }
 });
@@ -100,7 +100,7 @@ test('cancelar durante a etapa do Java interrompe a sequência', async () => {
   try {
     await page.getByRole('button', { name: 'Instalar Java e Android SDK' }).click();
     await page.getByRole('dialog', { name: 'Termos do Android SDK' }).getByRole('button', { name: 'Aceitar e instalar' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Etapa 1 de 2, Java: Instalando… 40%' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Etapa 1 de 2, Java: Baixando e instalando… 40%' }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).first().click();
     await expect(page.getByText('Instalação cancelada.').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Instalar Java e Android SDK' })).toBeEnabled();
@@ -226,11 +226,11 @@ async function emulatorProgress(event, expected) {
 }
 
 test('emulador: a etapa longa mostra o que já foi baixado, o total e a porcentagem', async () => {
-  expect(await emulatorProgress({ receivedBytes: 327155712, totalBytes: 1805000000, percent: 18 }, 'Instalando o emulador… 312 MB de 1,7 GB (18%)')).toContain('312 MB de 1,7 GB (18%)');
+  expect(await emulatorProgress({ receivedBytes: 327155712, totalBytes: 1805000000, percent: 18 }, 'Baixando o emulador… 312 MB de 1,7 GB (18%)')).toContain('312 MB de 1,7 GB (18%)');
 });
 
 test('emulador: sem o total, a etapa mostra só o que já foi baixado', async () => {
-  expect(await emulatorProgress({ receivedBytes: 327155712 }, 'Instalando o emulador… 312 MB')).not.toContain(' de ');
+  expect(await emulatorProgress({ receivedBytes: 327155712 }, 'Baixando o emulador… 312 MB')).not.toContain(' de ');
 });
 
 test('emulador: a etapa da imagem do sistema tem nome próprio em português', async () => {
@@ -381,7 +381,7 @@ test('Android SDK sem as ferramentas de linha de comando: aviso com o botão Atu
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
-test('computador novo: um clique instala tudo que falta na ordem certa, aceita os termos uma vez e uma falha não para o resto', async () => {
+test('computador novo: a pessoa escolhe o que instalar, na ordem certa, aceita os termos uma vez e uma falha não para o resto', async () => {
   const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-all-ui-')));
   const core = path.join(directory, 'core.mjs'), calls = path.join(directory, 'calls.txt');
   await writeFile(core, `import { appendFileSync } from 'node:fs';
@@ -405,16 +405,108 @@ test('computador novo: um clique instala tudo que falta na ordem certa, aceita o
     await expect(page.getByText('1 de 5 prontos')).toBeVisible();
     await expect(page.getByRole('listitem').filter({ hasText: 'Android Studio' }).getByText('Opcional', { exact: true })).toBeVisible();
     if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT.replace('.png', '-antes.png'), fullPage: true });
-    await page.getByRole('button', { name: 'Instalar tudo que falta (5)' }).click();
-    await page.getByRole('dialog', { name: 'Termos do Android SDK' }).getByRole('button', { name: 'Aceitar e instalar' }).click();
-    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 5/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Instalar o que falta (5)' }).click();
+    const dialog = page.getByRole('dialog', { name: 'O que instalar?' }), box = name => dialog.getByRole('checkbox', { name });
+    // What is owed comes marked, what is optional does not, and Java stays while something of Android goes in.
+    await expect(box('Git')).toBeChecked();
+    await expect(box(/Android Studio/)).not.toBeChecked();
+    await expect(box(/Java 17/)).toBeDisabled();
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT.replace('.png', '-escolha.png') });
+    await box('Emulador Android').uncheck();
+    await box('Android SDK').uncheck();
+    await expect(box('Java 17')).toBeEnabled();
+    await expect(dialog.getByText('Contrato de Licença', { exact: false })).toHaveCount(0);
+    await box('Git').uncheck();
+    await box('Java 17').uncheck();
+    await expect(dialog.getByRole('button', { name: 'Instalar', exact: true })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await page.getByRole('button', { name: 'Instalar o que falta (5)' }).click();
+    await box('Emulador Android').uncheck();
+    await dialog.getByRole('button', { name: 'Aceitar e instalar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 3/ })).toBeVisible();
+    await expect(page.getByText('3 de 5 prontos')).toBeVisible();
+    await page.getByRole('button', { name: 'Instalar o que falta (3)' }).click();
+    await box('Git').uncheck();
+    await box(/Android Studio/).check();
+    await dialog.getByRole('button', { name: 'Aceitar e instalar' }).click();
     await expect(page.getByText('5 de 6 prontos')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Instalar tudo que falta/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Instalar o que falta/ })).toHaveCount(0);
     await expect(page.getByText(/Este sistema não tem um instalador/).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver como instalar' })).toHaveAttribute('href', 'https://example.com/git');
     expect((await page.getByText('git ausente.').boundingBox()).height).toBeLessThan(40);
     const asked = (await readFile(calls, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
     expect(asked).toEqual([{ id: 'git' }, { id: 'jdk', version: '17' }, { id: 'android-sdk', acceptLicenses: true }, { id: 'android-emulator', acceptLicenses: true }, { id: 'android-studio', acceptLicenses: true }]);
     if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('Instalar o que falta: sair de Ajustes não interrompe, cancelar para a fila e cada linha mostra o que aconteceu com ela', async () => {
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-fila-ui-')));
+  const core = path.join(directory, 'core.mjs'), calls = path.join(directory, 'calls.txt');
+  await writeFile(core, `import { appendFileSync } from 'node:fs';
+  const done = new Set();
+  const item = (id, installId) => done.has(installId) ? { id, status: 'ok', message: id + ' pronto.' } : { id, status: 'missing', message: id + ' ausente.', prerequisite: { code: 'X', title: id, url: 'https://example.com/' + id, instructions: [], installId } };
+  process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
+    const answers = { 'doctor.run': { prerequisites: [item('git', 'git'), item('jdk', 'jdk'), item('sdk', 'android-sdk')] }, 'catalog.list': [], 'settings.get': { corporateCaFile: null }, 'prerequisites.catalog': { prerequisites: [] }, 'doctor.updates': { updates: [] }, 'doctor.install': { id: payload?.id, status: 'started' } };
+    if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
+    process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
+    if (channel !== 'doctor.install') return;
+    appendFileSync(${JSON.stringify(calls)}, payload.id + ' ' + (payload.action ?? 'install') + '\\n');
+    const tell = status => process.parentPort.postMessage({ event: 'doctor.install', payload: { id: payload.id, status } });
+    if (payload.action === 'cancel') return tell('cancelled');
+    if (payload.id === 'git') setTimeout(() => { done.add('git'); tell('installed'); }, 1200);
+  });`);
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: core } });
+  try {
+    const page = await app.firstWindow(), settings = page.getByRole('button', { name: /^Ajustes/ });
+    await settings.click();
+    await page.getByRole('button', { name: 'Instalar o que falta (3)' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Aceitar e instalar' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Instalando 1 de 3' })).toBeVisible();
+    await page.getByRole('button', { name: /^Projetos/ }).first().click();
+    await expect.poll(async () => readFile(calls, 'utf8')).toContain('jdk install');
+    await settings.click();
+    await expect(page.getByRole('status').filter({ hasText: 'Instalando 2 de 3' })).toBeVisible();
+    await expect(page.getByText('1 de 3 prontos')).toBeVisible();
+    await page.getByRole('button', { name: /^Cancelar/ }).first().click();
+    await expect(page.getByRole('status').filter({ hasText: /Instalando \d de 3/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Instalar o que falta (2)' })).toBeVisible();
+    expect(await readFile(calls, 'utf8')).toBe('git install\njdk install\njdk cancel\n');
+  } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('Termos do Xcode: a pessoa lê e aceita no Runner, e a linha diz que o Mac pede a senha', async () => {
+  test.skip(process.platform !== 'darwin', 'o Xcode só existe no macOS');
+  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'runner-termos-ui-')));
+  const core = path.join(directory, 'core.mjs'), calls = path.join(directory, 'calls.txt');
+  await writeFile(core, `import { writeFileSync } from 'node:fs';
+  let accepted = false;
+  process.parentPort.on('message', ({ data: { id, channel, payload } }) => {
+    const xcode = accepted ? { id: 'xcode', status: 'ok', message: 'Xcode disponível.' } : { id: 'xcode', status: 'missing', code: 'XCODE_LICENSE_REQUIRED', message: 'A Apple pede para aceitar os termos.', prerequisite: { code: 'XCODE_REQUIRED', title: 'Xcode', url: 'https://example.com', instructions: [], installId: 'xcode-terms' } };
+    const answers = { 'doctor.run': { prerequisites: [xcode] }, 'catalog.list': [], 'settings.get': { corporateCaFile: null }, 'prerequisites.catalog': { prerequisites: [] }, 'doctor.updates': { updates: [] }, 'doctor.install': { id: payload?.id, status: 'started' } };
+    if (!Object.hasOwn(answers, channel)) return process.parentPort.postMessage({ id, ok: false, error: { code: 'COMMAND_INVALID' } });
+    process.parentPort.postMessage({ id, ok: true, result: answers[channel] });
+    if (channel !== 'doctor.install') return;
+    writeFileSync(${JSON.stringify(calls)}, JSON.stringify(payload));
+    const tell = event => process.parentPort.postMessage({ event: 'doctor.install', payload: { id: payload.id, ...event } });
+    tell({ status: 'started', step: 'password' });
+    setTimeout(() => { accepted = true; tell({ status: 'installed' }); }, 1500);
+  });`);
+  const app = await electron.launch({ args: ['.'], env: { ...process.env, MR_DATA_DIR: directory, MR_CORE_ENTRY: core } });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole('button', { name: /^Ajustes/ }).click();
+    const button = page.getByRole('button', { name: 'Aceitar os termos do Xcode' }), dialog = page.getByRole('dialog', { name: 'Termos do Xcode' });
+    await button.click();
+    await expect(dialog.getByRole('link', { name: 'Ler os termos do Xcode' })).toHaveAttribute('href', 'https://www.apple.com/legal/sla/docs/xcode.pdf');
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    expect(await readFile(calls, 'utf8').catch(() => 'nada')).toBe('nada');
+    await button.click();
+    await dialog.getByRole('button', { name: 'Aceitar', exact: true }).click();
+    await expect(page.getByText('Confirme a senha na janela do Mac', { exact: false })).toBeVisible();
+    await expect(page.getByText('1 de 1 prontos')).toBeVisible();
+    await expect(button).toHaveCount(0);
+    expect(JSON.parse(await readFile(calls, 'utf8'))).toEqual({ id: 'xcode-terms', acceptLicenses: true });
   } finally { await app.close(); await rm(directory, { recursive: true, force: true }); }
 });

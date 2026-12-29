@@ -187,7 +187,7 @@ test('registro inalcançável é um item só, com o estado real das dependência
   assert.deepEqual(causes.map(item => item.id), ['registry'], 'uma causa, um item: a preparação do app não repete');
   const registry = group(unreachable, 'registry');
   assert.equal(registry.status, 'blocked');
-  assert.match(registry.message, /registry\.example\.invalid não respondeu\. Se ele fica numa rede privada \(da empresa, por VPN\), conecte-se a ela; senão confira a internet\. As dependências deste commit ainda não foram baixadas\./);
+  assert.match(registry.message, /registry\.example\.invalid não está acessível agora\. Se ele fica numa rede privada \(da empresa, por VPN\), conecte-se a ela; senão confira a internet\. As dependências deste commit ainda não foram baixadas\./);
   assert.doesNotMatch(registry.message, /token|Se as dependências já/i);
   assert.notEqual(group(unreachable, 'workspace').status, 'blocked');
   assert.equal(group(unreachable, 'workspace').code, undefined);
@@ -718,7 +718,7 @@ test('iPhone físico desconectado ou inalcançável bloqueia o plano como o Andr
   const { intent, options } = await setup(t, { contract });
   for (const state of ['DISCONNECTED', 'UNAVAILABLE']) {
     const phone = { id: 'iphone:00008110-001A2B3C4D5E', name: 'iPhone', state, physical: true };
-    const platform = group(await planSession({ ...intent, platform: 'ios', device: phone.id }, { ...options, deviceList: async () => [phone] }), 'platform');
+    const platform = group(await planSession({ ...intent, platform: 'ios', device: phone.id }, { ...options, toolProbes: { java: async () => ({ home: '/j', major: 21 }), xcode: async () => ({ ok: true, version: '26.1' }) }, deviceList: async () => [phone] }), 'platform');
     assert.equal(platform.code, 'DEVICE_UNREACHABLE');
   }
 });

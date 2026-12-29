@@ -146,7 +146,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente." | O Xcode ainda não terminou a primeira execução. | Abra o Xcode, aceite os termos e verifique de novo. |
+| "O Xcode ainda não terminou a primeira preparação neste Mac." | Faltam os termos ou a primeira preparação do Xcode. | Em **Ajustes**, use **Aceitar os termos do Xcode**. |
 | "O Xcode não conseguiu listar os iPhones conectados." | O Xcode não enxerga o aparelho. | Confira o iPhone em Dispositivos e Simuladores no Xcode e tente de novo. |
 | "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**. |
 | "O iPhone não confia neste computador." | A conexão não foi autorizada. | Desbloqueie o aparelho e toque em **Confiar**. |

@@ -51,7 +51,7 @@ Saiba onde a sessão vai rodar: no navegador, num aparelho virtual (emulador ou 
 O Git guarda as versões do código, e o registro npm entrega as dependências.
 
 1. Se a verificação avisar que não foi possível atualizar a branch do servidor, leia qual versão vai rodar (commit, data e hora) e inicie assim mesmo, se ela serve. Resultado esperado: o Runner usa a última versão baixada da branch, sem bloquear. Se a branch nunca foi baixada, a verificação bloqueia com “Não foi possível buscar esta versão no servidor do repositório.”; confira a internet e, se o repositório só abre na rede da empresa, a VPN, e clique em **Verificar**. Se o aviso disser que o servidor recusou o acesso, o problema é o login ou a permissão do Git deste computador, não a rede.
-2. Se as dependências desta versão já foram baixadas, o item **Download das dependências (npm)** diz que elas já estão baixadas e que o Runner não precisa acessar o registro para rodar. Resultado esperado: a sessão roda sem baixar nada. Sem as dependências baixadas, o item bloqueia e diz que o registro não respondeu: ligue a VPN ou confira a rede.
+2. Se as dependências desta versão já foram baixadas, o item **Download das dependências (npm)** diz que elas já estão baixadas e que o Runner não precisa acessar o registro para rodar. Resultado esperado: a sessão roda sem baixar nada. Sem as dependências baixadas, o item bloqueia e diz que o registro não está acessível: ligue a VPN ou confira a rede.
 
 ### 3. Rodar num aparelho de verdade com Live Reload
 
@@ -140,4 +140,4 @@ Projeto `loja-web`, celular Android por cabo USB, VPN ligada no computador, Live
 | O app no aparelho abre em branco, e o Endereço do aparelho é um nome sslip.io | A rede do aparelho não resolve nomes públicos. O Runner muda o iPhone para o túnel sozinho. Se o túnel não abrir, use outra rede. |
 <!--/mac-->
 | O app no aparelho não consegue chamar as APIs internas | O aparelho usa a rede dele, não a do computador. Ligue-o a uma rede que alcance o ambiente. |
-| O item **Download das dependências (npm)** diz que o registro não respondeu e que as dependências deste commit ainda não foram baixadas | Confira a internet (e o proxy, se houver) e, se o registro fica numa rede privada, conecte-se a ela (VPN); depois verifique de novo. Se o registro recusar o acesso, informe o token em **Ajustes**, em **Download das dependências (npm)**. |
+| O item **Download das dependências (npm)** diz que o registro não está acessível e que as dependências deste commit ainda não foram baixadas | Confira a internet (e o proxy, se houver) e, se o registro fica numa rede privada, conecte-se a ela (VPN); depois verifique de novo. Se o registro recusar o acesso, informe o token em **Ajustes**, em **Download das dependências (npm)**. |

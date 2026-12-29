@@ -24,7 +24,7 @@ Um **scheme** é o nome do alvo que o Xcode compila. O projeto declara qual usar
 
 ## Antes de começar
 
-- Um Mac com o Xcode instalado, aberto ao menos uma vez, com os termos aceitos. O Runner não instala o Xcode.
+- Um Mac com o Xcode instalado e com os termos aceitos, o que você faz em **Ajustes**. O Xcode em si vem da App Store.
 - Projeto cadastrado com **iPhone** configurado para o ambiente ([Configurar o projeto](../projetos/arquivo-do-projeto.md)).
 - Em **Ajustes**, o grupo **Para rodar no iPhone** em ordem. O Runner instala o simulador com **Instalar simulador do iPhone** e o CocoaPods com **Instalar CocoaPods** ([Ferramentas deste computador](../comecar/pre-requisitos.md)).
 - Os valores das variáveis do ambiente ([Escolher ambiente](../projetos/ambientes.md)).
@@ -62,7 +62,7 @@ Projeto `loja-app`, ambiente `homologacao`, plataforma **iPhone**, simulador:
 
 | O que aparece | Causa | O que fazer |
 | --- | --- | --- |
-| "Abra o Xcode, conclua a primeira execução e aceite os termos antes de tentar novamente." | O Xcode ainda não terminou a primeira execução. | Abra o Xcode, aceite os termos e verifique de novo em **Ajustes**. |
+| "O Xcode ainda não terminou a primeira preparação neste Mac." | Faltam os termos ou a primeira preparação do Xcode. | Em **Ajustes**, use **Aceitar os termos do Xcode**. |
 | "Não foi possível preparar as dependências do iOS; confira os logs da sessão." | O CocoaPods não instalou as dependências. | Selecione a sessão e procure a falha na etapa **Build**. Confira a VPN. |
 | "Não foi possível gerar o app para iOS; confira os logs da sessão." | O Xcode não compilou o projeto. | Leia a primeira falha nos logs de **Build**; a causa que o Xcode deu vem junto da mensagem. |
 | "O iPhone só aceita apps assinados por uma equipe de desenvolvimento Apple, e este Mac não tem nenhuma." | Nenhuma equipe nem certificado de desenvolvimento neste Mac. | Abra o Xcode, entre com o Apple ID em **Ajustes > Contas** e crie o certificado em **Gerenciar Certificados**. |

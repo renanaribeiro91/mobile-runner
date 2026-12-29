@@ -18,6 +18,8 @@ import { accelerationItem, androidStudioItem, cocoapodsItem, detectAcceleration,
 import { detectXcode } from '../tools/check-xcode.mjs';
 import { detectNode } from '../tools/check-node.mjs';
 import { executable } from '../tools/check-program.mjs';
+import { cocoapodsAnswer, gitAnswer, simulatorItem } from '../tools/check-xcode-tools.mjs';
+import { OWN_ANSWER } from './doctor.constants.mjs';
 import { corporateProxyItem } from '../network/corporate-proxy.mjs';
 import { projectNetworkCheckBounded } from '../network/check-project-network.mjs';
 import { projectNeeds } from './project-needs.mjs';
@@ -31,15 +33,17 @@ export function diskItem(freeBytes) {
 
 /** What the screen shows for one check: its install link (none for a Java that is only slow) and the action text of this system. */
 export function presentItem(item) {
-    // A Java that is only slow to answer is not missing: no install is offered for it, only checking again.
-    const link = item.code === 'JAVA_SLOW' ? null : prerequisiteLink(prerequisiteFor(item.code === 'SDK_TOOLS_OUTDATED' ? 'sdk-tools' : item.id));
-    // An Xcode that is already here only waits for its first opening: that is what the button does.
-    if (link && ['XCODE_LICENSE_REQUIRED', 'XCODE_NOT_SELECTED'].includes(item.code)) link.installId = 'xcode-open';
+    // A Java that is only slow, or a simulator that comes after Xcode, has nothing to install yet.
+    const link = OWN_ANSWER.includes(item.code) ? null : prerequisiteLink(prerequisiteFor(item.code === 'SDK_TOOLS_OUTDATED' ? 'sdk-tools' : item.id));
+    // An Xcode that is already here only waits for its terms and its first preparation, which the Runner does with the person's yes.
+    const terms = ['XCODE_LICENSE_REQUIRED', 'NATIVE_XCODE_FIRST_LAUNCH'].includes(item.code);
+    if (link && terms) link.installId = 'xcode-terms';
+    if (link && item.code === 'XCODE_NOT_SELECTED') link.installId = 'xcode-open';
     if (link && item.code === 'XCODE_PROJECT_VERSION') link.installId = 'xcode-update';
     const withLink = link ? { ...item, prerequisite: link } : item;
     if (process.platform !== 'darwin') return { ...withLink, action: item.fix?.[process.platform] ?? '' };
-    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy', 'corporate-ca'].includes(item.id) || ['JAVA_SLOW', 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
-    return { ...adjusted, action: adjusted.fix.darwin };
+    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy', 'corporate-ca'].includes(item.id) || [...OWN_ANSWER, 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
+    return { ...adjusted, action: terms ? macFixes['xcode-terms'] : adjusted.fix.darwin };
 }
 
 /** @param {{ secretBridge?: { get(scope: string, key: string): Promise<string | undefined> } }} [options] The Runner's vault, where the token saved in Ajustes lives. */
@@ -50,11 +54,14 @@ export async function doctorHost({ secretBridge } = {}) {
   const proxy = await detectSystemProxy().then(found => corporateProxyItem(found), () => null); // before the registry check reads the proxy variables
   const network = projectNetworkCheckBounded();
   const emulator = executable('emulator', 'Emulador Android', 'emulator', ['-list-avds'], { extraDirs: sdks.map(sdk => path.join(sdk, 'emulator')), accept: emulatorVerdict, fix: process.platform === 'darwin' ? macFix('emulator') : undefined });
+  // Xcode first: when it is there but not selected, asking for it is what points the Runner's programs at it.
+  const xcode = process.platform === 'darwin' ? detectXcode(undefined, needs) : null;
+  const git = executable('git', 'Git', 'git', ['--version'], { fix: process.platform === 'darwin' ? macFix('git') : undefined });
   const checks = [
-    executable('git', 'Git', 'git', ['--version'], { fix: process.platform === 'darwin' ? macFix('git') : undefined }),
+    xcode ? Promise.all([git, xcode]).then(([item, found]) => gitAnswer(item, found)) : git,
     detectJava(undefined, needs),
     detectNode(),
-    executable('adb', 'Ferramenta de aparelhos Android', 'adb', ['version'], { extraDirs: sdks.map(sdk => path.join(sdk, 'platform-tools')), fix: process.platform === 'darwin' ? macFix('adb') : undefined }),
+    executable('adb', 'Programa de conexão com o Android', 'adb', ['version'], { extraDirs: sdks.map(sdk => path.join(sdk, 'platform-tools')), fix: process.platform === 'darwin' ? macFix('adb') : undefined }),
     emulator,
     androidStudioItem(),
     (async () => {
@@ -77,13 +84,12 @@ export async function doctorHost({ secretBridge } = {}) {
       return { id: 'registry', status: 'warn', ...(optional ? { optional: true } : {}), message: 'Nenhum token salvo. Só é necessário se as dependências do projeto vêm de um endereço privado.', what, fix: { darwin: 'Se precisar, informe o token aqui.', win32: 'Se precisar, informe o token aqui.', linux: 'Se precisar, informe o token aqui.' } };
     })(),
   ];
-  // Xcode first: when it is there but not selected, asking for it is what points the Runner's programs at it.
-  const xcode = process.platform === 'darwin' ? detectXcode(undefined, needs) : null;
   if (xcode) checks.push(
     macSdk(), macFirewall(),
     xcode, appleAccountItem(xcode, needs),
-    Promise.all([executable('cocoapods', 'CocoaPods', 'pod', ['--version'], { fix: macFix('cocoapods'), timeout: 20000 }), needs]).then(([item, { ios }]) => cocoapodsItem(item, ios)),
-    xcode.then(() => executable('simctl', 'Simulador do iPhone', 'xcrun', ['simctl', 'list', 'runtimes'], { accept: hasIosRuntime, fix: macFix('simctl') })),
+    Promise.all([executable('cocoapods', 'CocoaPods', 'pod', ['--version'], { fix: macFix('cocoapods'), timeout: 20000 }), needs, xcode]).then(([item, { ios }, found]) => cocoapodsItem(cocoapodsAnswer(item, found), ios)),
+    // The first answer after a new Xcode takes long: it prepares the simulators.
+    xcode.then(async found => simulatorItem(await executable('simctl', 'Simulador do iPhone', 'xcrun', ['simctl', 'list', 'runtimes'], { accept: hasIosRuntime, refused: 'NO_IOS_RUNTIME', fix: macFix('simctl'), timeout: 20000 }), found)),
   );
   if (process.platform === 'linux') {
     checks.push(linuxFirewall());

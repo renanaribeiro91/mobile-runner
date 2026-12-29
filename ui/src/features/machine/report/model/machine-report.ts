@@ -33,14 +33,14 @@ export function machineReport(items: Prerequisite[]) {
   return { groups, total: shown.filter(item => !item.optional).length, ready: shown.filter(item => item.status === 'ok').length };
 }
 /**
- * Everything that is missing for the person's projects (or, with none yet, for this computer), in the order it has to be installed: what "Instalar tudo que falta" runs.
+ * Everything that is missing for the person's projects (or, with none yet, for this computer), in the order it has to be installed: what "Instalar o que falta" offers.
  * What only the person can finish comes after what the Runner does alone, and what depends on it waits for it to be there.
  */
 export function missingTools({ groups }: ReturnType<typeof machineReport>, usedPlatforms: string[]): InstallTarget[] {
   const items = groups.filter(group => !usedPlatforms.length || group.id === 'web' || group.id === 'other' || usedPlatforms.includes(group.id)).flatMap(group => group.items)
     .filter(item => isPending(item) || item.optional || item.code === 'JAVA_PROJECT_VERSION');
-  const targets = new Map(items.flatMap(item => { const target = targetFor(item.prerequisite?.installId, item.version); return target ? [[target.id, target] as const] : []; }));
-  if (['xcode', 'xcode-open'].some(id => targets.has(id))) targets.delete('ios-simulator-runtime');
+  const targets = new Map<string, InstallTarget>(items.flatMap(item => { const target = targetFor(item.prerequisite?.installId, item.version); return target ? [[target.id, { ...target, optional: item.optional === true }] as const] : []; }));
+  if (['xcode', 'xcode-open', 'xcode-terms'].some(id => targets.has(id))) targets.delete('ios-simulator-runtime');
   if (items.some(item => idOf(item) !== 'jdk' && INSTALLABLE_TOOLS[item.prerequisite?.installId ?? '']?.needsJava) && items.some(item => idOf(item) === 'jdk' && item.code !== 'JAVA_SLOW')) targets.set('jdk', targets.get('jdk') ?? targetFor('jdk') as InstallTarget);
   return [...targets.values()].sort((a, b) => (INSTALLABLE_TOOLS[a.id]?.order ?? 0) - (INSTALLABLE_TOOLS[b.id]?.order ?? 0));
 }

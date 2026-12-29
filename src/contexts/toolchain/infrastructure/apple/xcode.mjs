@@ -17,15 +17,19 @@ export async function probeXcode({ env = process.env, exec = (file, args, childE
   try {
     const { stdout } = await exec(binary, ['-version'], xcodeEnv(env));
     const version = /^Xcode\s+(\S+)/m.exec(stdout)?.[1];
-    return version ? { ok: true, version } : { ok: false, reason: 'MISSING' };
+    return version ? await accepted({ version, env, exec, binary }) : { ok: false, reason: 'MISSING' };
   } catch (error) {
     const own = adopt && await adoptXcode({ env, exec, binary, names: await apps() });
-    if (own) return own;
-    const text = `${/** @type {any} */ (error)?.stderr ?? ''}${/** @type {any} */ (error)?.stdout ?? ''}`;
-    if (/license|agreed to/i.test(text)) return { ok: false, reason: 'LICENSE' };
+    if (own) return accepted({ version: own.version, env, exec, binary });
+    if (asksForTerms(error)) return { ok: false, reason: 'LICENSE' };
     return { ok: false, reason: await installed() ? 'NOT_SELECTED' : 'MISSING' };
   }
 }
+
+const asksForTerms = (/** @type {any} */ error) => /license|agreed to/i.test(`${error?.stderr ?? ''}${error?.stdout ?? ''}`);
+
+/** Xcode tells its version even with the terms pending, as after each new major version, and then refuses everything else (the simulator, git, the builds): the terms are asked apart. @param {{ version: string, env: NodeJS.ProcessEnv, exec: (file: string, args: string[], env: NodeJS.ProcessEnv) => Promise<{ stdout: string }>, binary: string }} found @returns {Promise<{ ok: true, version: string } | { ok: false, reason: 'LICENSE' }>} */
+const accepted = ({ version, env, exec, binary }) => exec(binary, ['-license', 'check'], xcodeEnv(env)).then(() => ({ ok: true, version }), error => asksForTerms(error) ? { ok: false, reason: 'LICENSE' } : { ok: true, version });
 
 /** An Xcode that is on the Mac but not selected works by naming it: the Runner points its own programs at it, and the Mac's selection (which asks for an administrator) stays as it is. @param {{ env: NodeJS.ProcessEnv, exec: (file: string, args: string[], env: NodeJS.ProcessEnv) => Promise<{ stdout: string }>, binary: string, names: string[] }} options */
 async function adoptXcode({ env, exec, binary, names }) {

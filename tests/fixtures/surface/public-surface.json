@@ -1526,6 +1526,7 @@
    "properties": {
     "id": {
      "enum": [
+      "xcode-terms",
       "git",
       "unzip",
       "node",
@@ -1580,6 +1581,7 @@
     "properties": {
      "id": {
       "enum": [
+       "xcode-terms",
        "android-sdk",
        "android-emulator",
        "android-sdk-update",
@@ -3954,6 +3956,7 @@
    "properties": {
     "id": {
      "enum": [
+      "xcode-terms",
       "git",
       "unzip",
       "node",
@@ -8024,12 +8027,13 @@
     "idempotentHint": true,
     "openWorldHint": false
    },
-   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-open (abre o Xcode para os termos ou a conta Apple); e atualiza, só a pedido da pessoa, o que o prerequisites_check trouxe em updates: xcode-update (abre a App Store), android-sdk-update (conexão com o aparelho), android-emulator-update, android-studio-update. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles, o android-studio e as atualizações do Android precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
+   "description": "Instala ou conserta uma ferramenta que o Runner sabe instalar: node (com version, a do session_plan), jdk (com version, a do prerequisites_check; cada projeto usa o seu e os outros não mudam), android-sdk, android-emulator (cria o aparelho virtual), android-studio (opcional, para abrir o código Android), cocoapods, ios-simulator-runtime, git, unzip, xcode (abre a App Store), xcode-terms (aceita os termos do Xcode, da Apple: https://www.apple.com/legal/sla/docs/xcode.pdf, e termina a primeira preparação dele; como nos termos do Android, só com o sim da pessoa na janela, e o Mac pede a senha dela), xcode-open (abre o Xcode para a conta Apple); e atualiza, só a pedido da pessoa, o que o prerequisites_check trouxe em updates: xcode-update (abre a App Store), android-sdk-update (conexão com o aparelho), android-emulator-update, android-studio-update. Espera terminar (até 4 minutos): se ainda estiver instalando, devolve started e a mesma chamada continua esperando. android-sdk e android-emulator precisam de Java; eles, o android-studio e as atualizações do Android precisam de os termos do Android SDK serem aceitos pela pessoa (https://developer.android.com/studio/terms, da Google): a primeira chamada devolve CONFIRMATION_REQUIRED com um código e o Runner pergunta à pessoa na janela; só depois do sim dela, repita a chamada com confirm igual ao código. O Git no Mac e o Xcode abrem uma janela que só a pessoa conclui; no Linux o sistema pede a senha dela. Depois confira com prerequisites_check ou session_plan.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "id": {
       "enum": [
+       "xcode-terms",
        "git",
        "unzip",
        "node",
@@ -8054,7 +8058,7 @@
      },
      "confirm": {
       "type": "string",
-      "description": "Código que a pessoa aprovou na janela para aceitar os termos do Android SDK (android-sdk, android-emulator e android-studio)."
+      "description": "Código que a pessoa aprovou na janela para aceitar os termos (android-sdk, android-emulator, android-studio e xcode-terms)."
      },
      "cancel": {
       "type": "boolean",

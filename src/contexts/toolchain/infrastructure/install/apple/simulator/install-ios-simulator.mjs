@@ -25,9 +25,9 @@ export async function installIosSimulatorRuntime(options = {}) {
   }
   // `xcodebuild -downloadPlatform` came with Xcode 15.
   requireCondition(!version || Number(version) >= 15, 'XCODE_TOO_OLD');
-  try { options.onProgress?.({ step: 'download' }); } catch {}
+  try { options.onProgress?.({ step: 'platform' }); } catch {}
   // Apple's download shows neither output nor a folder that grows: no idle limit applies to it.
-  await runInstaller(xcodebuild, ['-downloadPlatform', 'iOS'], { env, signal: options.signal, onProgress: options.onProgress, step: 'download', idleMs: options.idleMs });
+  await runInstaller(xcodebuild, ['-downloadPlatform', 'iOS'], { env, signal: options.signal, onProgress: options.onProgress, step: 'platform', idleMs: options.idleMs });
   requireCondition(await hasRuntime(), 'TOOLCHAIN_INSTALL_FAILED');
   done(options);
   return { id: 'ios-simulator-runtime' };

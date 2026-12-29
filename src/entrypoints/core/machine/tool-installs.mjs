@@ -7,6 +7,7 @@ import { installGit } from '../../../contexts/toolchain/infrastructure/install/c
 import { installIosSimulatorRuntime } from '../../../contexts/toolchain/infrastructure/install/apple/simulator/install-ios-simulator.mjs';
 import { installJdk } from '../../../contexts/toolchain/infrastructure/install/common/jdk/install-jdk.mjs';
 import { installSystemPackage } from '../../../contexts/toolchain/infrastructure/install/common/package/install-system-package.mjs';
+import { acceptXcodeTerms } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/accept-xcode-terms.mjs';
 import { openXcode } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/install-xcode.mjs';
 import { createStoreWatch } from '../../../contexts/toolchain/infrastructure/install/apple/xcode/store-watch.mjs';
 import { installNodeRuntime } from '../../../contexts/toolchain/infrastructure/node/download/node-install.mjs';
@@ -41,6 +42,7 @@ export function createToolInstalls(core, { storeWatch = createStoreWatch, toolUp
     'ios-simulator-runtime': (_payload, options) => installIosSimulatorRuntime(options),
     git: (_payload, options) => process.platform === 'darwin' ? installGit(options) : installSystemPackage('git', options),
     unzip: (_payload, options) => installSystemPackage('unzip', options),
+    'xcode-terms': (_payload, options) => acceptXcodeTerms({ acceptLicenses: true, ...options }),
     xcode: () => openXcode(),
     'xcode-open': () => openXcode(),
     'xcode-update': () => openXcode({ store: true }),
@@ -49,10 +51,11 @@ export function createToolInstalls(core, { storeWatch = createStoreWatch, toolUp
     'android-studio-update': (_payload, options) => installAndroidStudio({ ...options, update: true }),
   };
 
-  /** The Android terms are the person's to accept: an agent gets there only with the code they granted in the window. */
+  /** The terms are the person's to accept: an agent gets there only with the code they granted in the window. */
   function assertLicenses(payload, by) {
-    if (by === 'agent') core.window.actionApprovals.require('accept_android_licenses', payload.confirm, { op: 'accept_licenses' });
-    else if (payload.acceptLicenses !== true) throw new RunnerError('ANDROID_LICENSE_NOT_ACCEPTED');
+    const xcode = INSTALLABLE_TOOLS[payload.id].licensed === 'xcode';
+    if (by === 'agent') core.window.actionApprovals.require(xcode ? 'accept_xcode_terms' : 'accept_android_licenses', payload.confirm, { op: xcode ? 'accept_xcode_terms' : 'accept_licenses' });
+    else if (payload.acceptLicenses !== true) throw new RunnerError(xcode ? 'XCODE_TERMS_NOT_ACCEPTED' : 'ANDROID_LICENSE_NOT_ACCEPTED');
   }
   const usesSdk = id => id.startsWith('android-') && !id.startsWith('android-studio');
   /** What has to end before this one starts: sdkmanager runs one at a time on the SDK, and what runs on Java waits for a Java that is arriving. */
