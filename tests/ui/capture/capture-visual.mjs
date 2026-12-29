@@ -1,15 +1,15 @@
 // Visual pass: every main screen and state, light and dark, wide and narrow, with the core stubbed.
 // Usage: npm run screens -- <output folder> [scene filter]; it prints each layout problem found and leaves with an error when there is one.
 import { mkdir } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { airplaySteps } from '../../../src/contexts/devices/domain/identity/iphone/airplay-steps.mjs';
+import { lastingFolder } from '../support/core/run-folder.mjs';
 import { electron } from '../support/windows/hidden-electron.mjs';
 import { layoutProblems } from '../support/page/layout-health.mjs';
 import { createServer } from '../support/page/renderer.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../../..');
-const out = path.resolve(process.argv[2] ?? path.join(os.tmpdir(), 'mobile-runner-telas'));
+const out = path.resolve(process.argv[2] ?? path.join(lastingFolder, 'mobile-runner-telas'));
 const only = process.argv[3];
 await mkdir(out, { recursive: true });
 

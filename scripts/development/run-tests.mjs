@@ -34,13 +34,16 @@ try {
   }
   files.sort();
   if (!files.length) throw new Error('Nenhum arquivo .test.mjs encontrado');
-  const temporaryDataDir = process.env.MR_DATA_DIR ? null : await realpath(await mkdtemp(path.join(os.tmpdir(), 'mobile-runner-tests-')));
+  // Everything the tests create goes in one folder that leaves with the run. Its name is short because socket paths have a limit.
+  const temporary = await mkdtemp(path.join(os.tmpdir(), 'mrt-'));
+  const dataDir = process.env.MR_DATA_DIR ?? await realpath(await mkdtemp(path.join(temporary, 'data-')));
   // Git/TypeScript fixtures spawn real processes. Bound file concurrency to avoid CPU contention
   // turning the existing preflight latency gate into a machine-load lottery.
   const concurrency = serial ? 1 : Math.min(4, os.availableParallelism());
-  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, MR_DATA_DIR: process.env.MR_DATA_DIR ?? temporaryDataDir, ...fixtureGit, PATH: await pathWithGit(), SHELL: '/bin/sh', MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
+  const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, ...files], { shell: false, stdio: 'inherit', env: { ...process.env, TMPDIR: temporary, TMP: temporary, TEMP: temporary, MR_DATA_DIR: dataDir, ...fixtureGit, PATH: await pathWithGit(), SHELL: '/bin/sh', MR_TEST_FREE_BYTES: process.env.MR_TEST_FREE_BYTES ?? String(1024 ** 4) } });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
   child.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
-  child.on('close', async (code, signal) => { if (temporaryDataDir) await rm(temporaryDataDir, { recursive: true, force: true }); process.exitCode = signal ? 1 : code ?? 1; });
+  child.on('close', async (code, signal) => { await rm(temporary, { recursive: true, force: true, maxRetries: 5 }); process.exitCode = signal ? 1 : code ?? 1; });
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
