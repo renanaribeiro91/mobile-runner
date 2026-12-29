@@ -7,7 +7,6 @@ import { checkAcceleration } from '../../../toolchain/infrastructure/android/acc
 import { findAndroidStudio } from '../../../toolchain/infrastructure/android/android-studio.mjs';
 import { androidSdks, hostAvdArchitecture } from '../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { withLoginEnv } from '../../../toolchain/infrastructure/environment/login/login-env.mjs';
-import { findSdkManager } from '../../../toolchain/infrastructure/android/sdkmanager.mjs';
 import { toolSearchDirs } from '../../../toolchain/infrastructure/environment/tools/tool-search.mjs';
 import { fix, fixes, macFix } from '../../domain/prerequisite-fixes.mjs';
 
@@ -38,13 +37,12 @@ export async function emulatorVerdict(listing, { architecture = hostAvdArchitect
 }
 
 /**
- * The Android SDK check from what each SDK the Runner uses (the person's own and the one it installs) has: adb and an sdkmanager of any kind. An SDK with adb
- * and no Command-line Tools (Android Studio does not always install them) is usable: it only gets a notice and an update, never a block.
- * @param {{ adb: boolean, manager: boolean, home: boolean }[]} sdks
+ * The Android SDK check from what each SDK the Runner uses (the person's own and the one it installs) has. One with adb serves: the Command-line Tools, which Android Studio
+ * does not always bring, are fetched by the Runner itself when a build needs them, so their absence is nothing the person owes.
+ * @param {{ adb: boolean, home: boolean }[]} sdks
  */
 export function sdkItem(sdks) {
-  if (sdks.some(sdk => sdk.adb && sdk.manager)) return { id: 'sdk', status: 'ok', message: 'Android SDK encontrado.', fix: macFix('sdk') };
-  if (sdks.some(sdk => sdk.adb)) return { id: 'sdk', status: 'warn', code: 'SDK_TOOLS_OUTDATED', message: 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.', fix: macFix('sdk-tools') };
+  if (sdks.some(sdk => sdk.adb)) return { id: 'sdk', status: 'ok', message: 'Android SDK encontrado.', fix: macFix('sdk') };
   return { id: 'sdk', status: 'missing', code: 'PREREQ_MISSING', message: sdks.some(sdk => sdk.home) ? 'O Android SDK está incompleto.' : 'O Android SDK não foi encontrado.', fix: macFix('sdk') };
 }
 
@@ -62,5 +60,5 @@ export async function androidStudioItem(find = findAndroidStudio, { platform = p
 
 export async function macSdk() {
   const has = file => access(file).then(() => true, () => false);
-  return sdkItem(await Promise.all(androidSdks(await withLoginEnv()).map(async home => ({ home: await has(home), adb: await has(path.join(home, 'platform-tools/adb')), manager: Boolean(await findSdkManager(home)) }))));
+  return sdkItem(await Promise.all(androidSdks(await withLoginEnv()).map(async home => ({ home: await has(home), adb: await has(path.join(home, 'platform-tools/adb')) }))));
 }

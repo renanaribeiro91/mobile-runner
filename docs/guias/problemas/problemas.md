@@ -82,7 +82,6 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "Para instalar o Android SDK é preciso aceitar os termos de licença do Android." | Os termos do Google não foram aceitos. | Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos. |
 | "O Android SDK precisa do Java. Instale o Java primeiro." | Falta o Java. | Clique em **Instalar Java** em **Ajustes**. |
 | "Componentes do Android SDK que o projeto pede não puderam ser instalados. Confira a conexão e o espaço em disco e rode de novo." | O Gradle pediu uma plataforma ou build-tools que o seu SDK não tem e o Runner não conseguiu instalá-los (sem rede, sem espaço ou pasta do SDK sem permissão de escrita). | Confira a conexão, o espaço em disco e a permissão da pasta do SDK, e rode de novo. |
-| "Android SDK encontrado. Falta atualizar as ferramentas de linha de comando." | O seu Android SDK (o do Android Studio, por exemplo) não tem as Command-line Tools, que o Runner usa para instalar o que o projeto pede. Não é um bloqueio. | Em **Ajustes**, clique em **Atualizar**. O Runner adiciona só essas ferramentas ao seu SDK, sem mexer no resto. Se preferir, instale **Android SDK Command-line Tools (latest)** pelo Android Studio. |
 | "O Android SDK não foi encontrado neste computador." (durante a compilação) | O projeto não achou nenhum Android SDK. | Em **Ajustes**, clique em **Instalar Android SDK** e aceite os termos. |
 | "Não foi possível gerar o aplicativo para o aparelho." seguido de **Causa:** | A compilação falhou por um motivo que o Runner não sabe consertar sozinho. Depois de **Causa:** vem a primeira razão que a própria ferramenta de compilação deu. | Corrija o que a causa diz no projeto. O restante da saída está nos registros da sessão. |
 | "O aparelho virtual não tem o sistema instalado." | O emulador foi criado sem imagem. | Clique em **Instalar emulador Android** em **Ajustes**. |
@@ -110,7 +109,7 @@ Você inicia `loja-web` no navegador e a sessão vai a **Falhou**, com "Não foi
 | "O aparelho recusou a instalação do app." | O aparelho está bloqueado, desconectado ou a política não deixa instalar. | Desbloqueie, confira o cabo e tente de novo. |
 | "O Android não aprovou o app na verificação de segurança" | O Android não concluiu ou recusou a verificação do app. | Desligue a verificação de apps por USB nas **Opções do desenvolvedor** e tente de novo. Se o aparelho é gerenciado pela empresa, peça a liberação à TI. |
 | "O app foi instalado, mas não abriu no aparelho." | O app foi instalado e não abriu. | Desbloqueie o aparelho, abra o app uma vez pela mão e tente de novo. |
-| "O app fechou logo depois de abrir no aparelho." | O app caiu logo na abertura. | Abra o app pelo aparelho para ver o erro e confira os logs da sessão. |
+| "O app fechou logo depois de abrir." | O app caiu logo na abertura. | A causa que o sistema do aparelho registrou vem junto da mensagem. Sem ela, abra o app pelo aparelho e confira os logs da sessão. |
 | "A sessão parou antes de o app ficar pronto." | Uma etapa falhou antes da primeira tela. | Leia as linhas anteriores do log para ver em que etapa ela parou. |
 
 ### Espelhamento

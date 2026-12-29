@@ -763,7 +763,7 @@ test('o plano avisa, sem bloquear, o Java que será instalado e a conta Apple qu
   const contract = { ...CONTRACT, environments: { dev: { web: { scripts: ['runner:start'] }, android: { scripts: ['runner:start'] }, ios: { scripts: ['runner:start'] } } }, variables: [] };
   const { intent, options: base } = await setup(t, { contract });
   const options = { ...base, deviceList: async () => [{ id: 'avd:Example', name: 'Example', state: 'STOPPED', physical: false }] };
-  const probes = { java: async () => ({ home: '/j', major: 17 }), xcode: async () => ({ ok: true, version: '26.1' }), jdk: async () => null, teams: async () => [] };
+  const probes = { java: async () => ({ home: '/j', major: 17 }), xcode: async () => ({ ok: true, version: '26.1' }), jdk: async () => null, signing: async () => ({ signedIn: false, teams: [] }) };
   const android = group(await planSession({ ...intent, platform: 'android' }, { ...options, toolProbes: probes }), 'platform');
   assert.notEqual(android.status, 'blocked', JSON.stringify(android));
   assert.match(android.message, /O Java 21, que este projeto pede, será instalado ao iniciar/);

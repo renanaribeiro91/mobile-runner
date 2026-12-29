@@ -1,5 +1,5 @@
 import { installAndroidEmulator } from '../../../contexts/toolchain/infrastructure/install/android/install-android-emulator.mjs';
-import { installAndroidSdk, updateCommandLineTools, updateSdkPackage } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { installAndroidSdk, updateSdkPackage } from '../../../contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installAndroidStudio } from '../../../contexts/toolchain/infrastructure/install/android/install-android-studio.mjs';
 import { installStatus } from '../../../contexts/toolchain/infrastructure/install/common/archive/install-archive.mjs';
 import { installCocoaPods } from '../../../contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.mjs';
@@ -34,7 +34,6 @@ export function createToolInstalls(core, { storeWatch = createStoreWatch, toolUp
   const installers = {
     node: ({ version }, options) => installNodeRuntime(version, options),
     jdk: ({ version }, options) => installJdk(Number(version ?? 21), options),
-    'android-cmdline-tools': (_payload, options) => updateCommandLineTools(options),
     'android-sdk': ({ acceptLicenses, apiLevel, buildTools }, options) => installAndroidSdk({ acceptLicenses, apiLevel, buildTools, ...options }),
     'android-emulator': ({ acceptLicenses, apiLevel }, options) => installAndroidEmulator({ acceptLicenses, apiLevel, ...options }),
     'android-studio': (_payload, options) => installAndroidStudio(options),

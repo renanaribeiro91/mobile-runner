@@ -28,14 +28,6 @@ export async function sdkJavaHome() {
   return java.home;
 }
 
-/** Adds the Command-line Tools to the SDK the person already has, and touches nothing else of it. */
-export async function updateCommandLineTools(options = {}) {
-  const sdk = options.sdk ?? await installTargetSdk();
-  await installCommandLineTools({ sdk, ...options });
-  done(options);
-  return { id: 'android-cmdline-tools', home: sdk };
-}
-
 /** Brings one package that is already in the SDK (the device tool or the emulator) to its newest version, with everything else left as it is. @param {'platform-tools' | 'emulator'} name */
 export async function updateSdkPackage(name, { acceptLicenses, ...options } = {}) {
   requireCondition(acceptLicenses === true, 'ANDROID_LICENSE_NOT_ACCEPTED');

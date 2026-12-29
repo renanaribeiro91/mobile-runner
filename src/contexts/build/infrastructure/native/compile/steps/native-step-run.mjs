@@ -10,6 +10,7 @@ import { buildFailureCause, nativeFailureCode } from '../../../../domain/native-
 import { NATIVE_CAUSES } from '../../../../domain/native-repair.constants.mjs';
 import { freeOrUnknown } from '../build/native-compile.mjs';
 import { withoutCi } from '../build/native-env.mjs';
+import { fitToXcode } from '../../xcode/fit-to-xcode.mjs';
 import { repairNativeCause } from '../repair/native-repair.mjs';
 import { gradleDaemonPids } from '../../gradle/gradle-daemons.mjs';
 import { runStep } from '../../../steps/run-step.mjs';
@@ -64,6 +65,8 @@ export async function runNativeStep(argv, job) {
     await log(applied ? 'warn' : 'error', repairCode, applied ? `O passo ${number} parou por uma falha conhecida e o Runner já corrigiu: ${applied.action}. Os erros acima foram tratados; repetindo o passo.` : 'Reparo automático indisponível nesta máquina.');
     if (!applied) throw new RunnerError(nativeFailureCode(detected.cause), { step: number, exitCode: result.code, repairs });
     signal?.throwIfAborted();
+    // A repair that installs the pods again writes their project again.
+    if (step.xcode) await fitToXcode(work);
     result = await execute(applied.argv ?? argv);
   }
 }

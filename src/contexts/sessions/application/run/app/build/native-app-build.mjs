@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { nativeBuildKey } from '../../../../../build/infrastructure/artifacts/build-cache.mjs';
 import { nativeInputsDigest, xcodeToolchain } from '../../../../../build/infrastructure/artifacts/native-inputs.mjs';
+import { fitToXcode } from '../../../../../build/infrastructure/native/xcode/fit-to-xcode.mjs';
 import { androidToolchain } from '../../../../../build/infrastructure/native/projects/java-requirement.mjs';
 import { embedObserver } from '../../../../../build/infrastructure/native/branch/branch-observer.mjs';
 import { isPhysicalIos } from '../../../../../devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
@@ -15,13 +16,16 @@ export function createNativeAppBuild({ artifactCollector, buildCache, nativeBuil
   // Equality of the native compile is proven from the native project, not from the code's version, only for Live Reload: a packaged app also carries the web bundle.
   function trackInputs({ entry, intent, signal, context: { workspace, env: profileEnv, repository }, runProfile, liveTarget }) {
     const inputs = {};
-    entry.nativeInputsFor = live => inputs[live] ??= nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
+    // Before the first reading: what the copy gets for Xcode is part of what is compiled, and an app compiled without it is not reused.
+    const ready = intent.platform === 'ios' ? fitToXcode(workspace) : Promise.resolve();
+    ready.catch(() => {});
+    entry.nativeInputsFor = live => inputs[live] ??= ready.then(() => nativeInputsDigest({ work: workspace, platform: intent.platform, live, version: entry.state.planDigest,
       steps: runProfile ?? null, env: profileEnv, volatileEnv: ['MR_SESSION_ID', 'CI_BUILD_ID', 'MR_GIT_SHA', 'CI_GIT_COMMIT_SHA', 'MR_GIT_REF', 'CI_GIT_REF'],
       extra: { stage: intent.stage, variant: intent.variant ?? '', flavors: repository?.manifest?.platforms?.android?.flavorByStage ?? {}, physical: isPhysicalIos(liveTarget?.id ?? intent.device) },
       toolchain: intent.platform === 'ios' ? xcodeToolchain : () => androidToolchain(workspace, profileEnv, { install: async major => {
         await phase(entry, 'PHASE_JDK_INSTALL', `Instalando o Java ${major} que o projeto pede. Os outros projetos continuam com o deles.`);
         return installMissingJdk(major, { signal });
-      } }) });
+      } }) }));
   }
 
   /** Compiles the project's copy and keeps the file it produced, with where it came from. */

@@ -4,7 +4,7 @@ import { dataDir } from '../../../../shared/files/paths/paths.mjs';
 import { detectSystemProxy } from '../../../../shared/network/system-proxy.mjs';
 import { portFree } from '../../../../shared/process/ports/ports.mjs';
 import { chooseDeviceHost } from '../../../device-route/infrastructure/host/device-host.mjs';
-import { macTeams } from '../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { macSigning } from '../../../devices/infrastructure/ios/device/signing/signing-team.mjs';
 import { listTargets } from '../../../devices/infrastructure/inventory/list/device-targets.mjs';
 import { resolveRunProfile } from '../../../projects/application/execution/run-profile.mjs';
 import { resolveProjectRun } from '../../../projects/domain/run/project-run.mjs';
@@ -73,7 +73,7 @@ export async function planSession(input, options = {}) {
     root = dataDir, env = process.env, secretBridge, platform = process.platform,
     portProbe = portFree, portConflict = fixedPortConflict, runtimeResolver = resolveNode,
     stageSource = stageGitSource, fingerprintDependencies = dependencyKey,
-    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe(), jdk: servingJdk, teams: () => macTeams() }, deviceList = listTargets,
+    toolProbes = { java: () => javaProbe(), xcode: () => xcodeProbe(), jdk: servingJdk, signing: () => macSigning() }, deviceList = listTargets,
     registryPing = pingRegistry, diskStat = async directory => ({ bavail: await freeBytesOf(directory), bsize: 1 }), pruneSafe = null, deviceHost = chooseDeviceHost, install = input?.install === true,
   } = options;
   // "Verificar de novo" and a window coming back to focus ask for fresh probes: an Xcode updated meanwhile, a switched selection, a Java installed by hand.

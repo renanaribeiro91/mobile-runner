@@ -10,6 +10,8 @@ O Runner prepara o código, instala as bibliotecas nativas com o CocoaPods, comp
 
 Num iPhone de verdade, a Apple só abre o app assinado por uma equipe de desenvolvimento. O Runner resolve isso sozinho com a equipe, o certificado e os perfis que já estão no Xcode deste Mac (a equipe do projeto, o perfil que cobre o app ou o certificado de desenvolvimento do Mac) e deixa o Xcode registrar o aparelho. Só pede conta se o Mac não tiver nenhuma equipe. No Simulador, no Android e no navegador não há assinatura a resolver.
 
+Se o seu Xcode é o 27 ou mais novo, ele tem duas exigências que muitos projetos ainda não cumprem: o iOS 27 só abre apps que adotam **cenas** (UIScene), e o Xcode só compila para iOS 15 ou mais novo. O Runner ajusta isso sozinho, só na cópia da sessão, e avisa nos logs; o seu projeto não muda. O app que já tem cenas, ou que cria a própria janela, fica como está. Para a loja, o projeto precisa da mudança dele: no Capacitor, o caminho é o [guia oficial de atualização para o 8.5](https://capacitorjs.com/docs/updating/8-5).
+
 ### Simulador ou iPhone de verdade
 
 | | Simulador | iPhone de verdade |

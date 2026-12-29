@@ -34,7 +34,7 @@ export function diskItem(freeBytes) {
 /** What the screen shows for one check: its install link (none for a Java that is only slow) and the action text of this system. */
 export function presentItem(item) {
     // A Java that is only slow, or a simulator that comes after Xcode, has nothing to install yet.
-    const link = OWN_ANSWER.includes(item.code) ? null : prerequisiteLink(prerequisiteFor(item.code === 'SDK_TOOLS_OUTDATED' ? 'sdk-tools' : item.id));
+    const link = OWN_ANSWER.includes(item.code) ? null : prerequisiteLink(prerequisiteFor(item.id));
     // An Xcode that is already here only waits for its terms and its first preparation, which the Runner does with the person's yes.
     const terms = ['XCODE_LICENSE_REQUIRED', 'NATIVE_XCODE_FIRST_LAUNCH'].includes(item.code);
     if (link && terms) link.installId = 'xcode-terms';
@@ -42,7 +42,7 @@ export function presentItem(item) {
     if (link && item.code === 'XCODE_PROJECT_VERSION') link.installId = 'xcode-update';
     const withLink = link ? { ...item, prerequisite: link } : item;
     if (process.platform !== 'darwin') return { ...withLink, action: item.fix?.[process.platform] ?? '' };
-    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy', 'corporate-ca'].includes(item.id) || [...OWN_ANSWER, 'SDK_TOOLS_OUTDATED'].includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
+    const adjusted = { ...withLink, fix: (['registry', 'project-network', 'proxy', 'corporate-ca'].includes(item.id) || OWN_ANSWER.includes(item.code)) && item.fix ? item.fix : macFix(item.id) };
     return { ...adjusted, action: terms ? macFixes['xcode-terms'] : adjusted.fix.darwin };
 }
 

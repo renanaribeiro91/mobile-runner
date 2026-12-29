@@ -17,7 +17,6 @@ export const macFixes = {
   git: 'Use o botão desta linha: o Mac abre o instalador da Apple e o Runner confere de novo ao terminar.',
   jdk: 'Use o botão desta linha: o Runner instala o Java que o projeto pede.',
   sdk: 'Use o botão desta linha: o Runner instala o Android SDK.',
-  'sdk-tools': 'Use o botão Atualizar: o Runner adiciona as ferramentas de linha de comando ao seu Android SDK, sem mexer no resto.',
   adb: 'Use o botão desta linha: o Runner instala o Android SDK com a ferramenta de aparelhos.',
   'android-studio': 'Use o botão desta linha: o Runner instala o Android Studio.',
   emulator: 'Use o botão desta linha: o Runner instala o emulador e cria o aparelho virtual.',
@@ -34,7 +33,7 @@ export const macFixes = {
 };
 
 /** What the Runner does the same way on every system: one text for all of them. */
-const SAME_EVERYWHERE = ['sdk', 'sdk-tools', 'node', 'registry', 'corporate-ca', 'disk'];
+const SAME_EVERYWHERE = ['sdk', 'node', 'registry', 'corporate-ca', 'disk'];
 const elsewhere = id => SAME_EVERYWHERE.includes(id) ? { win32: macFixes[id], linux: macFixes[id] } : fix;
 
 export const macFix = id => ({ ...(fixes[id] ?? elsewhere(id)), darwin: macFixes[id] ?? fix.darwin });

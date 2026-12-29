@@ -13,7 +13,7 @@ export function createAppOnDevice({ devices, endPhase, firstScreenMs, installOpt
     let crash;
     const warning = await devices.launchApp(intent.platform, target.id, receipt.appId, { signal, androidUser: intent.androidUser, onLocked }).then(() => undefined, error => { crash = error?.details?.cause; return signal.aborted ? 'INSTALL_OPEN_CANCELLED' : openWarning(error?.code); });
     await endPhase(entry);
-    if (warning === 'INSTALL_OPENED_AND_CLOSED') await phase(entry, warning, crash ? `O app abriu e fechou logo em seguida. Causa: ${crash}` : 'O app abriu e fechou logo em seguida, e o aparelho não registrou a causa.', 'warn');
+    if (warning === 'INSTALL_OPENED_AND_CLOSED') await phase(entry, warning, crash ? `O app abriu e fechou logo em seguida. Causa: ${crash}` : 'O app abriu e fechou logo em seguida, e o Runner não encontrou no aparelho o registro da causa.', 'warn');
     const os = await devices.osVersion?.(intent.platform, target.id);
     return { installed: { at: new Date().toISOString(), appId: receipt.appId, sha256: receipt.sha256, device: { id: target.id, name: target.name, ...(os ? { os } : {}) }, ...(warning ? { warning } : {}) } };
   }

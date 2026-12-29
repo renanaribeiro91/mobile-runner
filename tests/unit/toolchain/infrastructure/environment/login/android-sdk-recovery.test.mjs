@@ -123,18 +123,12 @@ test('falha que o Runner não sabe reparar traz a causa que o Gradle deu, curta,
     error => error.code === 'NATIVE_BUILD_FAILED' && error.details.cause === 'Duplicate class com.acme.Foo found');
 });
 
-test('Ajustes: SDK com adb e sem Command-line Tools é um aviso com Atualizar, nunca falta nem bloqueio', () => {
-  assert.deepEqual(sdkItem([{ home: true, adb: true, manager: true }]).status, 'ok');
-  const warn = sdkItem([{ home: true, adb: true, manager: false }]);
-  assert.deepEqual([warn.status, warn.code, warn.message], ['warn', 'SDK_TOOLS_OUTDATED', 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.']);
-  const shown = presentItem(warn);
-  assert.equal(shown.prerequisite.installId, 'android-cmdline-tools');
-  assert.match(shown.action, /Atualizar/);
-  assert.doesNotMatch(shown.action, /instala o Android SDK/);
-  assert.equal(sdkItem([{ home: true, adb: false, manager: false }]).message, 'O Android SDK está incompleto.');
-  assert.equal(sdkItem([{ home: false, adb: false, manager: false }]).message, 'O Android SDK não foi encontrado.');
-  assert.equal(sdkItem([{ home: true, adb: false, manager: true }, { home: true, adb: true, manager: false }]).status, 'warn');
-  assert.equal(presentItem(sdkItem([{ home: false, adb: false, manager: false }])).prerequisite.installId, 'android-sdk');
+test('Ajustes: SDK com adb está pronto, com ou sem Command-line Tools (o Runner as busca quando o build precisa)', () => {
+  assert.deepEqual([sdkItem([{ home: true, adb: true }]).status, sdkItem([{ home: true, adb: true }]).code], ['ok', undefined]);
+  assert.equal(sdkItem([{ home: true, adb: false }, { home: true, adb: true }]).status, 'ok');
+  assert.equal(sdkItem([{ home: true, adb: false }]).message, 'O Android SDK está incompleto.');
+  assert.equal(sdkItem([{ home: false, adb: false }]).message, 'O Android SDK não foi encontrado.');
+  assert.equal(presentItem(sdkItem([{ home: false, adb: false }])).prerequisite.installId, 'android-sdk');
 });
 
 test('o id do app vem do APK que o Gradle gerou: com flavor e sufixo, e pelo output-metadata.json quando o aapt2 não lê', async t => {
@@ -147,25 +141,6 @@ test('o id do app vem do APK que o Gradle gerou: com flavor e sufixo, e pelo out
   assert.equal(receipt.appId, 'br.acme.loja.dsv');
   await writeFile(path.join(dir, 'output-metadata.json'), JSON.stringify({ applicationId: 'br.acme.outro', elements: [{ outputFile: 'app-hml-debug.apk' }, { outputFile: 'app-prd-debug.apk' }] }));
   assert.equal((await collectArtifact({ root, sessionId: 'flavor-other', work, platform: 'android', since: 0, prefer: '.apk', provenance: {} })).appId, null, 'metadados de outro arquivo não valem: não se adivinha');
-});
-
-test('MCP: o aviso das ferramentas de linha de comando não bloqueia e Atualizar roda sem pedir os termos do Android SDK', async () => {
-  const seen = [];
-  const call = async (channel, payload) => {
-    seen.push([channel, payload]);
-    if (channel === 'doctor.run') return { prerequisites: [{ id: 'sdk', status: 'warn', code: 'SDK_TOOLS_OUTDATED', message: 'Android SDK encontrado. Falta atualizar as ferramentas de linha de comando.', prerequisite: { installId: 'android-cmdline-tools' } }] };
-    return { id: 'android-cmdline-tools', status: 'installed' };
-  };
-  const use = async (name, args) => JSON.parse((await handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, call, '1')).result.content[0].text.replace(/^[^{]*(?={)/, '') || '{}');
-  const check = await use('prerequisites_check', {});
-  assert.equal(check.ready, true);
-  assert.equal(check.pending[0].install, 'android-cmdline-tools');
-  const reply = await handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'prerequisite_install', arguments: { id: 'android-cmdline-tools' } } }, call, '1');
-  assert.equal(reply.result.isError, undefined);
-  assert.deepEqual(seen.at(-1), ['doctor.install', { id: 'android-cmdline-tools', wait: true }]);
-  assert.equal(agentValidators['doctor.install']({ id: 'android-cmdline-tools', wait: true }), true);
-  assert.equal(validators['doctor.install']({ id: 'android-cmdline-tools' }), true, 'sem acceptLicenses: não há termos a aceitar nesta atualização');
-  assert.equal(validators['doctor.install']({ id: 'android-sdk' }), false, 'o SDK inteiro continua pedindo o aceite');
 });
 
 test('terminal da pessoa: ANDROID_HOME, JAVA_HOME e PATH do perfil completam o app aberto pelo Dock, sem trocar o que o app já tem', async () => {

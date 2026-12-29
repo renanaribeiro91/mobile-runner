@@ -18,8 +18,8 @@ function choiceProblem({ selection: { platform, stage }, nativeFacts, runProfile
 
 /** Only an app built for a real iPhone is signed: the account matters there and nowhere else. */
 async function accountNotes({ chosenDevice, toolProbes, repository }, teams) {
-  if (!chosenDevice?.physical || !teams || !toolProbes.teams) return [];
-  const { ok, message } = appleAccountVerdict({ teams: await toolProbes.teams(), projects: [{ name: repository.manifest.displayName ?? 'Este projeto', teams }] });
+  if (!chosenDevice?.physical || !teams || !toolProbes.signing) return [];
+  const { ok, message } = appleAccountVerdict({ ...await toolProbes.signing(), projects: [{ name: repository.manifest.displayName ?? 'Este projeto', teams }] });
   return ok ? [] : [{ code: 'APPLE_ACCOUNT_MISSING', message }];
 }
 

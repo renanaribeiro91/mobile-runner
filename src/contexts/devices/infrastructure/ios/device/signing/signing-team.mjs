@@ -1,7 +1,7 @@
 // @ts-check
 import { RunnerError } from '../../../../../../shared/domain/errors/errors.mjs';
 import { runPlain, signingTeams } from './team-certificates.mjs';
-import { accountTeams } from './xcode-accounts.mjs';
+import { xcodeAccounts } from './xcode-accounts.mjs';
 
 /** The id of the team to sign with: the only one, or, with several, the one the person chose. No team at all is `WDA_NO_SIGNING_TEAM`. @param {{ id: string }[]} teams @param {string} [preferred] */
 export function chooseTeam(teams, preferred) {
@@ -10,12 +10,13 @@ export function chooseTeam(teams, preferred) {
   return teams[0].id;
 }
 
-/** Every team this Mac can sign for: the ones with a development certificate here and the ones of the accounts in Xcode (which creates the certificate). @param {{ run?: typeof runPlain }} [deps] */
-export async function macTeams(deps) {
-  const [certified, accounts] = await Promise.all([signingTeams(deps).catch(() => []), accountTeams(deps)]);
+/** Every team this Mac can sign for: the ones with a development certificate here and the ones of the accounts in Xcode (which creates the certificate), and whether Xcode has an account at all. @param {{ run?: typeof runPlain }} [deps] */
+export async function macSigning(deps) {
+  const [certified, { signedIn, teams: accounts }] = await Promise.all([signingTeams(deps).catch(() => []), xcodeAccounts(deps)]);
   const known = new Map(accounts.map(team => [team.id, team]));
-  return [...certified.map(team => ({ ...team, name: team.name ?? known.get(team.id)?.name, free: known.get(team.id)?.free ?? false, certified: true })),
+  const teams = [...certified.map(team => ({ ...team, name: team.name ?? known.get(team.id)?.name, free: known.get(team.id)?.free ?? false, certified: true })),
     ...accounts.filter(team => !certified.some(item => item.id === team.id)).map(team => ({ ...team, certified: false }))];
+  return { signedIn, teams };
 }
 
 /**
@@ -24,7 +25,7 @@ export async function macTeams(deps) {
  * @param {string} [preferred] @param {{ run?: typeof runPlain }} [deps]
  */
 export async function buildSigningTeam(preferred, deps) {
-  const all = await macTeams(deps);
+  const { teams: all } = await macSigning(deps);
   const rank = team => (team.free ? 2 : 0) + (team.certified ? 0 : 1);
   return all.find(team => team.id === preferred) ?? [...all].sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }

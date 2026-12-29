@@ -58,7 +58,7 @@ export const failureHints = {
   IOS_DEVICE_NOT_TRUSTED: () => `O iPhone não confia neste computador. ${devicePaths.iphoneTrustComputer}; depois tente de novo.`,
   IOS_INSTALL_SIGNATURE_REFUSED: () => errorMessages.IOS_INSTALL_SIGNATURE_REFUSED,
   IOS_INSTALL_BLOCKED_MDM: () => errorMessages.IOS_INSTALL_BLOCKED_MDM,
-  APP_CRASHED: d => d.cause ? `O app fechou logo depois de abrir. Causa: ${d.cause}` : 'O app fechou logo depois de abrir e o aparelho não registrou a causa. Abra o app pelo aparelho para ver o erro.',
+  APP_CRASHED: d => d.cause ? `O app fechou logo depois de abrir. Causa: ${d.cause}` : 'O app fechou logo depois de abrir, e o Runner não encontrou no aparelho o registro da causa. Abra o app pelo aparelho para ver o erro.',
   NATIVE_PROJECT_MISSING: d => `A pasta ${d.platform === 'ios' ? 'ios/' : 'android/'} não existe nesta versão do código. Escolha uma versão que tenha o projeto nativo ou configure no .mobile-runner.json um script que o gere.`,
   STAGE_UNSUPPORTED: () => 'Nenhuma variante do Android corresponde a este ambiente. Escolha o flavor deste ambiente no .mobile-runner.json.',
   PROJECT_CONTRACT_INVALID: d => `O arquivo do projeto (.mobile-runner.json) é inválido${Number.isInteger(d.line) ? ` na linha ${d.line}` : ''}${/^[\w.[\]-]{1,120}$/.test(d.field) ? ` (${d.field})` : ''}. Corrija-o no repositório do app.`,

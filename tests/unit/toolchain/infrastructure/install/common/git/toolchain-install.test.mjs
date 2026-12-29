@@ -11,7 +11,8 @@ import { access, chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path';
 import { fixture } from '../../../../../../support/core/helpers.mjs';
 import { androidAbi, installAndroidEmulator } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-emulator.mjs';
-import { installAndroidSdk, updateCommandLineTools } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
+import { installCommandLineTools } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/command-line-tools.mjs';
+import { installAndroidSdk } from '../../../../../../../src/contexts/toolchain/infrastructure/install/android/install-android-sdk.mjs';
 import { installCocoaPods } from '../../../../../../../src/contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.mjs';
 import { RUBY_VERSION } from '../../../../../../../src/contexts/toolchain/infrastructure/install/apple/cocoapods/install-cocoapods.constants.mjs';
 import { installGit } from '../../../../../../../src/contexts/toolchain/infrastructure/install/common/git/install-git.mjs';
@@ -141,14 +142,13 @@ test('Android SDK: cmdline-tools já instaladas não baixam de novo; parâmetros
   await assert.rejects(installAndroidSdk(sdkOptions(root, { apiLevel: '36' })), { code: 'CONFIG_INVALID' });
 });
 
-test('Atualizar as ferramentas de linha de comando: só elas entram no SDK da pessoa, sem termos, sem pacotes, e as que ela já tem em pasta numerada bastam para o resto', async t => {
+test('ferramentas de linha de comando que faltam: só elas entram no SDK da pessoa, sem termos, sem pacotes, e as que ela já tem em pasta numerada bastam para o resto', async t => {
   const root = await fixture(t);
   const requested = serve(t, await sdkRoutes(root));
   const sdk = path.join(root, 'sdk');
   await mkdir(path.join(sdk, 'platform-tools'), { recursive: true });
   await writeFile(path.join(sdk, 'platform-tools/adb'), 'adb');
-  const result = await updateCommandLineTools(sdkOptions(root, { acceptLicenses: undefined, sdk }));
-  assert.deepEqual(result, { id: 'android-cmdline-tools', home: sdk });
+  await installCommandLineTools(sdkOptions(root, { acceptLicenses: undefined, sdk }));
   assert.ok(await exists(path.join(sdk, 'cmdline-tools/latest/bin/sdkmanager')));
   assert.equal(await exists(path.join(sdk, 'sdkmanager-calls')), false, 'nenhum pacote foi pedido nem licença aceita');
   assert.equal(await readFile(path.join(sdk, 'platform-tools/adb'), 'utf8'), 'adb', 'o resto do SDK fica como estava');

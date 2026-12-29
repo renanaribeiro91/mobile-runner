@@ -6,6 +6,8 @@ import { fileHash } from '../../../../shared/files/content/file-hash.mjs';
 import { inside } from '../../../../shared/files/paths/owned-paths.mjs';
 import { exec } from '../../../../shared/process/execution/child/child.mjs';
 import { resolveBinary } from '../../../../shared/process/execution/binary/resolve-binary.mjs';
+import { remember } from '../../../toolchain/infrastructure/environment/tools/tool-probes.mjs';
+import { FOUND_TTL_MS } from '../../../toolchain/infrastructure/environment/tools/tool-probes.constants.mjs';
 import { NATIVE_DIR, ROOT_FILES, GENERATED_DIRS, WEB_BUNDLES, CONCURRENCY } from './native-inputs.constants.mjs';
 
 /** What a link stands for: a file or folder of the project (packages are answered by the lockfile), or only the address it names. */
@@ -52,9 +54,8 @@ async function hashAll(work, files) {
   return hashes;
 }
 
-let xcodeVersion;
-/** Xcode's own version and build: a different one compiles the same code into a different binary. */
-export const xcodeToolchain = () => xcodeVersion ??= resolveBinary('xcodebuild').then(binary => exec(binary, ['-version'], { timeout: 30000 })).then(({ stdout }) => stdout.trim(), () => null);
+/** Xcode's own version and build: a different one compiles the same code into a different binary. Kept only for minutes: it may be updated while the Runner is open. */
+export const xcodeToolchain = () => remember('xcode-build', () => resolveBinary('xcodebuild').then(binary => exec(binary, ['-version'], { timeout: 30000 })).then(({ stdout }) => stdout.trim(), () => null), version => version ? FOUND_TTL_MS : 0);
 
 /**
  * Digest of everything the native compile reads: the native project, lockfile, Capacitor/Cordova config, the steps and the variables the build sees, the toolchain.

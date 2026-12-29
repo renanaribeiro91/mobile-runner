@@ -18,7 +18,6 @@ export const INSTALLABLE_TOOLS = Object.freeze({
   node: { order: 3, label: 'Instalar Node', hostOS: HOST_SYSTEMS, versioned: true },
   jdk: { order: 4, label: 'Instalar Java', hostOS: HOST_SYSTEMS, versioned: true },
   'android-sdk': { order: 5, label: 'Instalar Android SDK', hostOS: HOST_SYSTEMS, licensed: 'android', needsJava: true },
-  'android-cmdline-tools': { order: 6, label: 'Atualizar', hostOS: HOST_SYSTEMS },
   'android-emulator': { order: 7, label: 'Instalar emulador Android', hostOS: HOST_SYSTEMS, licensed: 'android', needsJava: true },
   'android-sdk-update': { order: 8, label: 'Atualizar', hostOS: HOST_SYSTEMS, licensed: 'android', needsJava: true },
   'android-emulator-update': { order: 9, label: 'Atualizar', hostOS: HOST_SYSTEMS, licensed: 'android', needsJava: true },

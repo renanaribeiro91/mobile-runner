@@ -48,15 +48,17 @@ test('Ajustes diz qual Java falta e para qual projeto, com a versão no botão; 
 });
 
 test('conta Apple: sem conta, ou de outra equipe, é aviso e nunca falta; sem Xcode não se fala dela', async () => {
-  const ok = Promise.resolve({ status: 'ok' }), needs = ios => Promise.resolve({ android: [], ios });
-  assert.equal(await appleAccountItem(Promise.resolve({ status: 'missing' }), needs([]), async () => []), null);
-  assert.equal((await appleAccountItem(ok, needs([]), async () => [])).status, 'warn');
-  assert.equal((await appleAccountItem(ok, needs([{ name: 'Loja', teams: [] }]), async () => [{ id: 'AAAAAAAAAA' }])).status, 'ok', 'projeto sem equipe escrita usa a do Mac');
-  assert.equal((await appleAccountItem(ok, needs([{ name: 'Loja', teams: ['AAAAAAAAAA', 'BBBBBBBBBB'] }]), async () => [{ id: 'BBBBBBBBBB' }])).status, 'ok');
-  const other = await appleAccountItem(ok, needs([{ name: 'Loja', teams: ['CCCCCCCCCC'] }, { name: 'Caixa', teams: ['AAAAAAAAAA'] }]), async () => [{ id: 'AAAAAAAAAA' }]);
+  const ok = Promise.resolve({ status: 'ok' }), needs = ios => Promise.resolve({ android: [], ios }), has = (teams, signedIn = teams.length > 0) => async () => ({ teams, signedIn });
+  assert.equal(await appleAccountItem(Promise.resolve({ status: 'missing' }), needs([]), has([])), null);
+  assert.equal((await appleAccountItem(ok, needs([]), has([]))).status, 'warn');
+  assert.equal((await appleAccountItem(ok, needs([{ name: 'Loja', teams: [] }]), has([{ id: 'AAAAAAAAAA' }]))).status, 'ok', 'projeto sem equipe escrita usa a do Mac');
+  assert.equal((await appleAccountItem(ok, needs([{ name: 'Loja', teams: ['AAAAAAAAAA', 'BBBBBBBBBB'] }]), has([{ id: 'BBBBBBBBBB' }]))).status, 'ok');
+  const other = await appleAccountItem(ok, needs([{ name: 'Loja', teams: ['CCCCCCCCCC'] }, { name: 'Caixa', teams: ['AAAAAAAAAA'] }]), has([{ id: 'AAAAAAAAAA' }]));
   assert.equal(other.status, 'warn');
   assert.match(other.message, /Loja assina com a equipe Apple CCCCCCCCCC/);
   assert.doesNotMatch(other.message, /Caixa/);
+  assert.deepEqual([(await appleAccountItem(ok, needs([{ name: 'Loja', teams: ['CCCCCCCCCC'] }]), has([], true))).status], ['ok'], 'conta conectada sem a lista de equipes ainda não é falta de conta');
+  assert.equal(await appleAccountItem(ok, needs([]), async () => ({ teams: [], signedIn: undefined })), null, 'o que não foi lido não é afirmado');
 });
 
 test('CocoaPods só é pedido a quem usa: projeto com Swift Package Manager roda sem ele', async t => {

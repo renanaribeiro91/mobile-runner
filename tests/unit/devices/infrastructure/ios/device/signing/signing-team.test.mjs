@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSigningTeam, chooseTeam } from '../../../../../../../src/contexts/devices/infrastructure/ios/device/signing/signing-team.mjs';
+import { xcodeAccounts } from '../../../../../../../src/contexts/devices/infrastructure/ios/device/signing/xcode-accounts.mjs';
 import { parseIdentities, signingTeams, teamNameOfSubject, teamOfSubject } from '../../../../../../../src/contexts/devices/infrastructure/ios/device/signing/team-certificates.mjs';
 
 const LISTING = `  1) 4755D8FB79F970072708A220F631C598BF5A3493 "Apple Development: Pessoa Exemplo (ABCD123456)"
@@ -65,4 +66,18 @@ test('a equipe do build é o Team ID: a escolhida, senão paga com certificado, 
   assert.equal((await buildSigningTeam(undefined, { run: stub({ certified: null, teams: both }) }))?.id, 'PAGATEAM01');
   assert.equal((await buildSigningTeam(undefined, { run: stub({ certified: null, teams: [['PERSONAL01', true]] }) }))?.id, 'PERSONAL01');
   assert.equal((await buildSigningTeam('PERSONAL01', { run: stub({ certified: 'PAGATEAM01', teams: both }) }))?.id, 'PERSONAL01');
+});
+
+test('contas do Xcode: conectada, com equipes no formato novo ou antigo, sem conta e ilegível são respostas diferentes', async () => {
+  const mac = records => ({ run: async (file, args) => {
+    if (file === '/usr/bin/defaults') { if (!records) throw new Error('negado'); return '<plist/>'; }
+    if (!(args[1] in records)) throw new Error('sem a chave');
+    return JSON.stringify(records[args[1]]);
+  } });
+  const team = [{ teamID: 'PAGATEAM01', teamName: 'Empresa', isFreeProvisioningTeam: false }], read = { id: 'PAGATEAM01', name: 'Empresa', free: false };
+  assert.deepEqual(await xcodeAccounts(mac({ IDEProvisioningTeamByIdentifier: { a: team } })), { signedIn: true, teams: [read] });
+  assert.deepEqual(await xcodeAccounts(mac({ IDEProvisioningTeams: { 'pessoa@exemplo.com': team } })), { signedIn: true, teams: [read] });
+  assert.deepEqual(await xcodeAccounts(mac({ DVTDeveloperAccountManagerAppleIDLists: { 'IDE.Identifiers.Prod': [{ identifier: 'pessoa@exemplo.com' }] } })), { signedIn: true, teams: [] });
+  assert.deepEqual(await xcodeAccounts(mac({ DVTDeveloperAccountManagerAppleIDLists: { 'IDE.Identifiers.Prod': [] } })), { signedIn: false, teams: [] });
+  assert.deepEqual(await xcodeAccounts(mac(null)), { signedIn: undefined, teams: [] });
 });

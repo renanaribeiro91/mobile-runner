@@ -33,7 +33,7 @@ test('Ajustes mostra a versão nova do que está pronto, sem virar pendência, e
     await expect(studio).toContainText('Versão 2025.1.2 · nova versão 2026.2.3 Patch 1');
     await expect(studio).toContainText('Pronto');
     await expect(page.getByText('3 de 4 prontos')).toBeVisible();
-    await expect(page.getByText('nova versão 37.0.3. Atualize pelo programa que o instalou neste computador.')).toBeVisible();
+    await expect(page.getByText('nova versão 37.0.3 (opcional). Atualize pelo programa que o instalou neste computador.')).toBeVisible();
     await expect(page.getByText('nova versão 2.', { exact: false }).filter({ hasText: 'Versão 1' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Atualizar', exact: true })).toHaveCount(1);
     expect(await readFile(calls, 'utf8')).toBe('');

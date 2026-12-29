@@ -19,7 +19,7 @@ As ferramentas ficam em grupos, um por plataforma. O menu lateral mostra um núm
 
 ### Versão nova de uma ferramenta
 
-Quando sai uma versão nova de algo que você já tem, a linha continua em **Pronto** e mostra a sua versão, a nova e o botão **Atualizar**. É opcional: nada é atualizado sem o seu clique e isso não conta como pendência.
+Quando sai uma versão nova de algo que você já tem, a linha continua em **Pronto** e mostra a sua versão, a nova, a palavra **opcional** e o botão **Atualizar**. Você pode ficar na versão que tem: nada é atualizado sem o seu clique e isso não conta como pendência.
 
 O Runner confere o Android Studio, a conexão com o aparelho Android e o emulador na página oficial da Google. Sem internet, a tela mostra o que já sabia. Java e Node.js ficam de fora: a versão certa é a que cada projeto pede.
 
@@ -100,7 +100,7 @@ Para iPhone, use um Mac com Xcode instalado e um simulador ou um iPhone conectad
    - No Linux, o sistema pede a sua senha para o Git e o unzip. No Windows, ele pode pedir permissão para o Git e o Android Studio.
 <!--mac-->
 3. Para o iPhone, o Runner abre o Xcode na App Store. Instale, volte ao Runner e use **Aceitar os termos do Xcode**: você lê e aceita ali mesmo, e o Mac pede a senha de um administrador (o Runner não a vê). Resultado esperado: a linha do Xcode fica em **Pronto** e o Runner oferece o CocoaPods e o simulador.
-4. Para um iPhone de verdade, use **Abrir Xcode** na linha **Conta Apple no Xcode** e entre com a sua conta em **Settings > Accounts** (**Ajustes > Contas**). Resultado esperado: a linha fica em **Pronto**. Se um projeto assina com a equipe de uma empresa, a linha diz qual é: entre com uma conta que faz parte dela.
+4. Para um iPhone de verdade, use **Abrir Xcode** na linha **Conta Apple no Xcode** e entre com a sua conta em **Settings > Accounts** (**Ajustes > Contas**). Resultado esperado: a linha fica em **Pronto**. Se um projeto assina com a equipe de uma empresa, a linha diz qual é: entre com uma conta que faz parte dela. A conta que já está no Xcode é reconhecida, sem entrar de novo.
 <!--/mac-->
 
 ### Cada projeto com o seu Java
