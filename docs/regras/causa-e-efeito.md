@@ -1,0 +1,30 @@
+# Regra: causa e efeito
+
+Inviolável. Toda mudança tem efeito em outro lugar, seja uma linha do Runner, seja uma versão nova de ferramenta ou de sistema. Antes de mudar, diga o que ela afeta; antes de entregar, confira esses pontos. Não é varrer o código todo: é seguir a ligação.
+
+1. **Quem usa.** Procure quem chama a função, lê o campo ou mostra o texto que muda. A lista de quem usa é a lista do que conferir.
+2. **O mesmo assunto em outra tela.** Um estado aparece em mais de um lugar. Mudou em um, confira os outros: a mesma situação tem a mesma causa e o mesmo caminho em todos.
+3. **O depois.** Confira o que a pessoa vê em seguida: ao tentar de novo, ao voltar para a tela, ao fechar e abrir. O que se resolveu some sozinho.
+4. **O erro diz a causa.** Falha de ferramenta chega à tela com o motivo e com o lugar onde se resolve. Mensagem genérica esconde o efeito colateral.
+5. **Resposta de fora pode mudar.** Campo que falta não quer dizer "não". Trate como desconhecido e recuse só o que a ferramenta afirma.
+6. **Um teste por efeito encontrado.** O efeito que escapou vira teste no lugar onde nasceu.
+
+## Se mudar isto, confira aquilo
+
+| Mudou | Pode afetar |
+|---|---|
+| Versão do Xcode | termos e primeira preparação, Git do Mac, simuladores, lista de aparelhos, tela do iPhone, CocoaPods, compilação e assinatura |
+| Versão do iOS ou do iPhone | tela e toque, componentes de desenvolvedor da Apple, automatizador, instalação do app |
+| SDK, emulador ou `adb` do Android | lista de aparelhos, criar e ligar emulador, tela, compilação, versão mostrada em Ajustes |
+| Java ou Node | compilação do Android, instalação das dependências, scripts do projeto |
+| VPN, Wi-Fi ou cabo | lista de aparelhos, recarga ao salvar, tela ao vivo, download de dependências |
+| Detecção de uma ferramenta | linha em Ajustes, "Instalar o que falta", requisitos do projeto, plano da sessão, resposta ao agente |
+| Lista ou estado de um aparelho | Nova sessão, Instalar arquivo, Espelhamento, Agentes, escolha automática, agente |
+| Canal ou resposta do motor | validação, telas que chamam, MCP, CLI |
+| Texto ou código de erro | todas as telas que o mostram, resposta ao agente, largura onde aparece |
+| Contrato do projeto | schema, editor, plano, projetos ligados, guias |
+| Limpeza ou pasta de dados | sessões abertas, o que acelera a próxima execução, evidências salvas |
+
+Descobriu uma ligação que falta? Ela entra na tabela na mesma mudança.
+
+**Exemplo.** O Xcode atualizado deixa os termos pendentes. Ajustes mostrava isso, mas Nova sessão dizia só "não conseguiu listar os aparelhos". Depois do aceite, a Apple listava o iPhone sem dizer que ele é físico, e o Runner o descartava. Uma causa, dois efeitos: o motivo passou a sair de `src/contexts/devices/infrastructure/inventory/list/device-targets.mjs`, e a regra do que é um iPhone ficou só em `src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs`.

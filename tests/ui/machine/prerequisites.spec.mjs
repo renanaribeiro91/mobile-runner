@@ -504,7 +504,10 @@ test('Termos do Xcode: a pessoa lê e aceita no Runner, e a linha diz que o Mac 
     expect(await readFile(calls, 'utf8').catch(() => 'nada')).toBe('nada');
     await button.click();
     await dialog.getByRole('button', { name: 'Aceitar', exact: true }).click();
-    await expect(page.getByText('Confirme a senha na janela do Mac', { exact: false })).toBeVisible();
+    const waiting = page.getByRole('status').filter({ hasText: 'Aguardando a senha do Mac…' });
+    await expect(waiting).toBeVisible();
+    expect((await waiting.boundingBox()).height).toBeLessThan(40);
+    if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
     await expect(page.getByText('1 de 1 prontos')).toBeVisible();
     await expect(button).toHaveCount(0);
     expect(JSON.parse(await readFile(calls, 'utf8'))).toEqual({ id: 'xcode-terms', acceptLicenses: true });

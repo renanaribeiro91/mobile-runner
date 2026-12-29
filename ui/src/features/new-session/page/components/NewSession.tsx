@@ -51,7 +51,7 @@ export function NewSession({ active = true, choose, onStarted, onOpen, onPrerequ
           {installing && <Segmented name="new-session-origin" label="Origem" value={origin} onChange={value => choice.setOrigin(value as Origin)}
             options={[{ value: 'branch', label: 'De uma branch' }, { value: 'file', label: 'De um arquivo' }]} />}
         </div>}
-        {selected && <SessionDetails choice={choice} version={version} target={target} linked={linked} installFile={installFile} {...(installer ? { installer } : {})} />}
+        {selected && <SessionDetails choice={choice} version={version} target={target} linked={linked} installFile={installFile} onSettings={() => onPrerequisites?.()} {...(installer ? { installer } : {})} />}
       </div>
       <div className="ns-side">
         <SessionSummary choice={choice} version={version} target={target} installFile={installFile} linked={linked} action={action} />

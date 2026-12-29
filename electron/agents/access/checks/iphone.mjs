@@ -1,5 +1,5 @@
 // @ts-check
-import { iphoneReachable } from '../../../../src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
+import { iphoneReachable, isRealIphone } from '../../../../src/contexts/devices/infrastructure/ios/device/devicectl/physical-iphone.mjs';
 import { devicePaths } from '../../../../src/shared/domain/devices/device-paths.mjs';
 import { IPHONE_DEVELOPER_MODE, IPHONE_UI_AUTOMATION, DEVICECTL, DETAILS_TIMEOUT_MS, RETRY_BASE_MS, RETRY_MAX_MS } from '../report/agent-access.constants.mjs';
 import { run } from './run-text.mjs';
@@ -12,7 +12,7 @@ const hhmm = (/** @type {number} */ at) => new Date(at).toLocaleTimeString('pt-B
 /** Physical iPhones from `devicectl list devices` JSON: what the phone itself reports about each one. @param {string | null} json */
 export function readIphones(json) {
   try {
-    return JSON.parse(json ?? '').result.devices.filter((/** @type {any} */ device) => device.hardwareProperties?.reality === 'physical' && device.hardwareProperties?.platform === 'iOS')
+    return JSON.parse(json ?? '').result.devices.filter(isRealIphone)
       .map((/** @type {any} */ device) => ({ id: device.identifier, udid: device.hardwareProperties.udid, name: device.deviceProperties?.name ?? 'iPhone', os: device.deviceProperties?.osVersionNumber ?? '',
         developerMode: device.deviceProperties?.developerModeStatus ?? 'unknown', paired: device.connectionProperties?.pairingState !== 'unpaired', connection: device.connectionProperties?.transportType ?? '', connected: iphoneReachable(device) }));
   } catch { return null; }

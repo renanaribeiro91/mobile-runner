@@ -38,3 +38,10 @@ test('túnel inalcançável vira UNAVAILABLE, sem transporte é DISCONNECTED e i
   assert.equal((await physicalIosTargets({ ctl: async () => ({ devices: [wired('disconnected')] }) }))[0].state, 'ATTACHED');
   assert.equal((await physicalIosTargets({ ctl: async () => ({ devices: [wired('unavailable')] }) }))[0].state, 'UNAVAILABLE');
 });
+
+test('iPhone que a Apple lista sem dizer que é físico (Xcode recém-atualizado, antes da primeira conexão) aparece; simulador não', async () => {
+  const fresh = { ...phone, hardwareProperties: { platform: 'iOS' }, connectionProperties: { pairingState: 'paired', transportType: 'localNetwork', tunnelState: 'disconnected' } };
+  const simulator = { ...fresh, hardwareProperties: { platform: 'iOS', reality: 'simulated' } };
+  const listed = await physicalIosTargets({ strict: true, ctl: async () => ({ devices: [simulator, fresh] }) });
+  assert.deepEqual(listed.map(item => [item.name, item.state, item.connection]), [['iPhone de teste', 'ATTACHED', 'wifi']]);
+});

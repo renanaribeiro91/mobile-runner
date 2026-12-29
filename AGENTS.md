@@ -41,6 +41,7 @@ Valem para toda mudança, inclusive correção urgente, sem exceção. Mudança 
 | Contexto | Leia quando a mudança tocar em | Em uma frase |
 |---|---|---|
 | [Arquitetura](docs/regras/arquitetura.md) | qualquer código | cada coisa no contexto dono, nada duplicado, sem gambiarra |
+| [Causa e efeito](docs/regras/causa-e-efeito.md) | qualquer código, ferramenta ou versão | saiba o que a mudança afeta e confira esses pontos antes de entregar |
 | [Desempenho](docs/regras/desempenho.md) | espera, processo, rede, tela, imagem, lista ou log | rápido e fluido é requisito: demora sem motivo é defeito, corrigido na hora |
 | [Conexão com aparelhos](docs/regras/conexao-com-aparelhos.md) | Android, iPhone, navegador, Espelhamento, VPN ou Wi-Fi | funciona com ou sem VPN, por cabo ou Wi-Fi, e se recupera sozinho |
 

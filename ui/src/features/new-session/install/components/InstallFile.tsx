@@ -3,6 +3,7 @@ import { iconSize } from '../../../../shared/icons/constants/icons.constants';
 import type { Installer } from '../../../requirements/tools/types/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/MissingPhone';
 import { DeviceOptions } from '../../devices/components/DeviceOptions';
+import { DevicesUnread } from '../../devices/components/DevicesUnread';
 import { DeviceTools } from '../../devices/components/DeviceTools';
 import { useFileDrop } from '../hooks/use-file-drop';
 import type { InstallFileState } from '../hooks/use-install-file';
@@ -10,7 +11,7 @@ import { accepted } from '../model/package-file';
 import { noDevice } from '../model/device-label';
 
 /** The file and device pickers of the install from a file; the button that installs and the result are the summary's. */
-export function InstallFile({ state, installer }: { state: InstallFileState; installer?: Installer }) {
+export function InstallFile({ state, installer, onSettings }: { state: InstallFileState; installer?: Installer; onSettings: () => void }) {
   const { platform, file, name, devices, device, problem, listFailed, choose, pick, selectDevice, readDevices } = state;
   const { over, handlers } = useFileDrop(path => { void choose(path); });
   const chosen = devices?.find(item => item.id === device);
@@ -20,7 +21,7 @@ export function InstallFile({ state, installer }: { state: InstallFileState; ins
     <p className="hint">Escolha ou arraste {accepted[platform]} já gerado.</p>
     <div className="actions"><button type="button" onClick={() => { void pick(); }}><Upload size={iconSize.md} aria-hidden="true" />Escolher arquivo…</button>
       {file && <span className="install-file-name" title={file}>{name}</span>}</div>
-    {file && listFailed && <div className="notice" data-tone="warn" role="alert">O Runner não conseguiu listar os aparelhos. <button type="button" className="link" onClick={() => { void readDevices(); }}>Tentar de novo</button></div>}
+    {file && listFailed && <DevicesUnread error={state.listError} onSettings={onSettings} onRetry={() => { void readDevices(); }} />}
     {file && devices !== null && !listFailed && (devices.length === 0
       ? <p className="hint">{noDevice[platform]} {tools}</p>
       : <div className="field"><label htmlFor="install-file-device">Aparelho</label>

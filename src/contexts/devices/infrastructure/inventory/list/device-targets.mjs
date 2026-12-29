@@ -1,15 +1,18 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
+import { RunnerError, requireCondition } from '../../../../../shared/domain/errors/errors.mjs';
 import { androidSdks, androidTool, hostAvdArchitecture } from '../../../../toolchain/infrastructure/android/android-sdk.mjs';
 import { isCreatedAvd } from '../../../domain/identity/virtual/android-models.mjs';
 import { automaticDevice } from '../../../domain/identity/virtual/automatic-device.mjs';
+import { probeXcode } from '../../../../toolchain/infrastructure/apple/xcode.mjs';
+import { XCODE_PROBLEMS } from '../../../../toolchain/infrastructure/apple/xcode.constants.mjs';
 import { isCreatedSimulator } from '../../../domain/identity/virtual/simulator-models.mjs';
 import { adbPhones, reconnectWireless } from '../../android/adb/adb-address.mjs';
 import { findWireless } from '../../android/wireless/adb-wireless.mjs';
 import { androidAdbTargets, cachedProfiles, profileCache } from '../../android/adb/adb-devices.mjs';
 import { avdImageSdk, compatibleAvd } from '../../android/emulator/avd.mjs';
 import { run } from '../../connection/command/device-command.mjs';
+import { iosDeviceFailure } from '../../connection/failures/device-failures.mjs';
 import { physicalIosTargets } from '../../ios/device/devicectl/physical-iphone.mjs';
 import { xcrun } from '../../ios/device/devicectl/devicectl.mjs';
 
@@ -42,6 +45,12 @@ export async function devicePresent(platform, id) {
   return platform === 'android' && reconnectWireless(await androidTool('adb'), id);
 }
 
+/** Why Apple's tools did not list the simulators: nearly always Xcode itself (absent, not selected, or its terms pending after a new version). */
+export async function simulatorsUnread(error, probe = probeXcode) {
+  const xcode = await probe();
+  return xcode.ok ? iosDeviceFailure(error, 'IOS_DEVICES_UNREADABLE') : new RunnerError(XCODE_PROBLEMS[xcode.reason]);
+}
+
 /** Running devices plus bootable virtual ones, so the user can pick before building. */
 export async function listTargets(platform, { strict = false } = {}) {
   if (platform === 'android') {
@@ -67,7 +76,7 @@ export async function listTargets(platform, { strict = false } = {}) {
     return [...attached, ...avds];
   }
   requireCondition(platform === 'ios', 'UNSUPPORTED_PROFILE');
-  const parsed = JSON.parse(await run(await xcrun(), ['simctl', 'list', 'devices', 'available', '--json']));
+  const parsed = await xcrun().then(binary => run(binary, ['simctl', 'list', 'devices', 'available', '--json'])).then(JSON.parse).catch(async error => { throw await simulatorsUnread(error); });
   const physical = await physicalIosTargets({ strict });
   return [...physical, ...Object.entries(parsed.devices ?? {}).filter(([runtime]) => /iOS/.test(runtime)).flatMap(([runtime, devices]) => devices
     .filter(device => device.isAvailable !== false && /^[A-F0-9-]{36}$/i.test(device.udid))

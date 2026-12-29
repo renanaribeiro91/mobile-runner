@@ -23,12 +23,12 @@ export function useTargetDevices({ active, choice: { selection: { repositoryId, 
     let live = true;
     invoke('devices.list', { platform }).then(
       list => { if (live) setRead({ platform, devices: Array.isArray(list) ? list as Device[] : [], failed: false }); },
-      () => { if (live) setRead({ platform, devices: [], failed: true }); });
+      error => { if (live) setRead({ platform, devices: [], failed: true, error }); });
     return () => { live = false; };
   }, [platform, active, tick]);
 
   // The list belongs to one platform: another one starts empty.
-  const { devices, failed } = read?.platform === platform ? read : { devices: null, failed: false };
+  const { devices, failed, error }: Omit<DeviceReading, 'platform' | 'devices'> & { devices: Device[] | null } = read?.platform === platform ? read : { devices: null, failed: false };
   const native = isNative(platform);
   const last = native && !chosen ? lastChoice(repositoryId).devices?.[platform] ?? '' : '';
   const lastThere = Boolean(last && devices?.some(device => device.id === last));
@@ -38,10 +38,12 @@ export function useTargetDevices({ active, choice: { selection: { repositoryId, 
   const listed = devices?.find(device => device.id === chosen);
   const used = native ? listed ?? (chosen ? undefined : automaticDevice(devices ?? [])) : undefined;
   const hasWorkProfile = platform === 'android' && Boolean(used?.profiles?.some(profile => profile.kind === 'work'));
-  return { devices, failed, native,
+  return { devices, failed, error, native,
     /** The device of last time is still being looked for: starting now would go to another one. */
     settling: Boolean(last) && !failed && (devices === null || lastThere),
     used, listed, none: native && !failed && devices?.length === 0, hasWorkProfile,
-    androidUser: hasWorkProfile ? androidUser || 'personal' : '', reread: () => setTick(value => value + 1) };
+    androidUser: hasWorkProfile ? androidUser || 'personal' : '', 
+    /** After a failure the list goes back to being looked for: the person sees that it was tried again. */
+    reread: () => { setRead(current => current?.failed ? null : current); setTick(value => value + 1); } };
 }
 export type TargetDevices = ReturnType<typeof useTargetDevices>;

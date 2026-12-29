@@ -19,7 +19,7 @@ export function useInstallFile(platform: Platform, onPlatform: (platform: Platfo
   const answer = (asked: number, found: Partial<FileChoice>) => setChoice(current => current.asked === asked ? { ...current, ...found } : current);
 
   const readDevices = useCallback(async (of: Platform = platform) => {
-    const found = await ask<Device[]>('devices.list', { platform: of }).then(list => ({ devices: list.filter(item => item.state !== 'IMAGE_MISSING'), listFailed: false }), () => ({ devices: [], listFailed: true }));
+    const found = await ask<Device[]>('devices.list', { platform: of }).then(list => ({ devices: list.filter(item => item.state !== 'IMAGE_MISSING'), listFailed: false }), listError => ({ devices: [], listFailed: true, listError }));
     setChoice(current => current.platform === of ? { ...current, ...found } : current);
     return found.devices;
   }, [platform]);

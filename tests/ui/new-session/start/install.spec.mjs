@@ -32,7 +32,7 @@ async function open(url, { repo = repository, check = { platform: 'android', kin
         if (channel === 'catalog.list') return [repository];
         if (channel === 'git.branches') return payload.resolve ? { resolved: refs.branches[0] } : refs;
         if (channel === 'session.options') return { stages: { dsv: {} }, platforms: repository.manifest.platforms, variants: [], contract: { names: { environments: {}, variants: {} }, availability: { '': { dsv: Object.fromEntries(Object.keys(repository.manifest.platforms).map(name => [name, { available: true }])) } }, requires: [{ name: 'api' }] } };
-        if (channel === 'devices.list') { if (window.__listFails) throw new Error('falhou'); return devices; }
+        if (channel === 'devices.list') { if (window.__listFails) throw new Error(typeof window.__listFails === 'string' ? JSON.stringify({ code: window.__listFails, prerequisites: [] }) : 'falhou'); return devices; }
         if (channel === 'files.pick') return { paths: [picked] };
         if (channel === 'devices.models') return { models: [{ id: 'pixel_9', name: 'Pixel 9', family: 'Pixel', systems: ['img'] }], systems: [{ id: 'img', name: 'Android 15 (API 35) · Google APIs' }] };
         if (channel === 'devices.create') { devices.push({ id: 'avd:criado', name: 'criado', state: 'BOOTABLE', created: true }); return { id: 'avd:criado', name: 'criado' }; }
@@ -686,6 +686,30 @@ test('trocar de aparelho enquanto o arquivo é conferido: Instalar espera a conf
       await page.waitForTimeout(1200);
       await expect(section.getByRole('alert').filter({ hasText: 'processador' })).toHaveCount(0);
       await expect(section.getByRole('button', { name: 'Instalar no aparelho' })).toBeEnabled();
+    } finally { await app.close(); }
+  });
+});
+
+test('termos do Xcode pendentes: a lista de aparelhos diz a causa, leva a Ajustes e na volta se lê de novo sozinha', async () => {
+  test.skip(process.platform !== 'darwin', 'o Xcode só existe no macOS');
+  await withServer(async url => {
+    const ios = { ...repository, manifest: { ...repository.manifest, platforms: { web: {}, android: {}, ios: {} } } };
+    const { app, page, section } = await open(url, { repo: ios, listFails: 'XCODE_LICENSE_REQUIRED', devices: [{ id: 'sim', name: 'iPhone 17', state: 'BOOTABLE' }] });
+    try {
+      await section.getByRole('radio', { name: 'iPhone' }).check();
+      const notice = section.getByRole('alert').filter({ hasText: 'a Apple pede para aceitar os termos' });
+      await expect(notice).toBeVisible();
+      const asked = () => page.evaluate(() => window.__calls.filter(call => call.channel === 'devices.list').length), before = await asked();
+      await notice.getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect.poll(asked).toBeGreaterThan(before);
+      if (process.env.MR_SHOT) await page.screenshot({ path: process.env.MR_SHOT });
+      await expect(notice.getByRole('button', { name: 'Aceitar os termos do Xcode' })).toHaveCount(0);
+      await notice.getByRole('button', { name: 'Abrir Ajustes' }).click();
+      await expect(page.getByRole('heading', { name: 'Ajustes', level: 1 }).or(page.getByRole('heading', { name: 'Ajustes', level: 2 }))).toBeVisible();
+      await page.evaluate(() => { window.__listFails = false; });
+      await page.getByRole('button', { name: 'Nova sessão' }).click();
+      await expect(section.getByLabel('Aparelho')).toContainText('iPhone 17');
+      await expect(notice).toHaveCount(0);
     } finally { await app.close(); }
   });
 });

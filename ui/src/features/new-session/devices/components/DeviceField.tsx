@@ -3,6 +3,7 @@ import { targetFor } from '../../../requirements/tools/model/install-target';
 import type { Installer } from '../../../requirements/tools/types/install-tool.types';
 import { MissingPhone } from '../../../phone-setup/components/MissingPhone';
 import { DeviceOptions } from './DeviceOptions';
+import { DevicesUnread } from './DevicesUnread';
 import { DeviceTools } from './DeviceTools';
 import { Segmented } from '../../choice/components/Segmented';
 import type { SessionChoice } from '../../choice/hooks/use-session-choice';
@@ -10,15 +11,14 @@ import type { TargetDevices } from '../hooks/use-target-devices';
 import { nothingListed } from '../model/device-text';
 
 /** The device the app goes to: the list, what to do when it is empty or could not be read, and the Android profile when there is a choice. */
-export function DeviceField({ platform, target, choice: { selection, objective, changeField }, installer }: { platform: 'android' | 'ios'; target: TargetDevices; choice: SessionChoice; installer?: Installer }) {
+export function DeviceField({ platform, target, choice: { selection, objective, changeField }, installer, onSettings }: { platform: 'android' | 'ios'; target: TargetDevices; choice: SessionChoice; installer?: Installer; onSettings: () => void }) {
   const { devices, used, listed, reread } = target;
   const chosen = selection.device;
   const emulator = platform === 'android' && devices?.some(device => device.state === 'IMAGE_MISSING') ? targetFor('android-emulator') : null;
   const tools = <DeviceTools platform={platform} {...(installer ? { installer } : {})} onCreated={(device, { select }) => { if (select) changeField('device', device.id); reread(); }}
     deletable={listed?.created ? listed : undefined} onDeleted={() => { changeField('device', ''); reread(); }} />;
   return <>
-    {target.failed ? <div className="notice" data-tone="warn" role="alert">O Runner não conseguiu listar os aparelhos.{' '}
-      <button type="button" className="link" onClick={reread}>Tentar de novo</button></div>
+    {target.failed ? <DevicesUnread error={target.error} onSettings={onSettings} onRetry={reread} />
       : devices?.length === 0 ? <p className="hint">{nothingListed(objective, platform)}{' '}{tools}</p>
       : <div className="field"><label htmlFor="new-session-device">Aparelho</label>
         <select id="new-session-device" value={chosen} disabled={devices === null} onChange={event => changeField('device', event.target.value)}>

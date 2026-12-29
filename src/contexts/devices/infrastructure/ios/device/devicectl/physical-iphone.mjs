@@ -8,6 +8,9 @@ import { devicectl } from './devicectl.mjs';
 /** Physical iPhones are told apart from Simulators by id, because both use UUIDs. */
 export const isPhysicalIos = id => typeof id === 'string' && id.startsWith(PHYSICAL_IOS_PREFIX);
 
+/** Whether an entry of `devicectl list devices` is a real iPhone. CoreDevice names the reality of every simulator, but leaves it out of a phone it has not connected to since Xcode was updated. */
+export const isRealIphone = (/** @type {any} */ device) => device.hardwareProperties?.platform === 'iOS' && (device.hardwareProperties.reality ?? 'physical') === 'physical';
+
 export const coreDeviceId = id => id.slice(PHYSICAL_IOS_PREFIX.length);
 
 /** Whether a paired iPhone can be reached now: CoreDevice names a transport (cable or Wi-Fi) only while the phone answers, and calls an idle tunnel `disconnected` and an unreachable phone `unavailable`. */
@@ -19,7 +22,7 @@ export async function physicalIosTargets({ strict = false, ctl = devicectl } = {
     if (!strict) return null;
     throw error instanceof RunnerError ? error : iosDeviceFailure(error, 'IOS_DEVICES_UNREADABLE');
   })) ?? {};
-  return devices.filter(device => device.hardwareProperties?.platform === 'iOS' && device.hardwareProperties?.reality === 'physical' &&
+  return devices.filter(device => isRealIphone(device) &&
     device.connectionProperties?.pairingState === 'paired' && deviceId.test(device.identifier))
     .map(device => ({ id: PHYSICAL_IOS_PREFIX + device.identifier, name: device.deviceProperties.name, ...(IPHONE_CONNECTION[device.connectionProperties.transportType] ? { connection: IPHONE_CONNECTION[device.connectionProperties.transportType] } : {}),
       state: iphoneReachable(device) ? 'ATTACHED' : device.connectionProperties.tunnelState === 'unavailable' ? 'UNAVAILABLE' : 'DISCONNECTED', physical: true, ios: iosOf(device) }));

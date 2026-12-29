@@ -11,9 +11,9 @@ import { LinkedProjectRows } from '../../linked/components/LinkedProjectRows';
 import { VersionFields } from '../../version/components/VersionFields';
 
 /** "Detalhes": only what the choice leaves to say, the file to install or the version, the device and the linked projects. */
-export function SessionDetails({ choice, version, target, linked, installFile, installer }: {
+export function SessionDetails({ choice, version, target, linked, installFile, installer, onSettings }: {
   choice: SessionChoice; version: ReturnType<typeof useProjectOptions>; target: ReturnType<typeof useTargetDevices>;
-  linked: ReturnType<typeof useLinkedProjects>; installFile: ReturnType<typeof useInstallFile>; installer?: Installer;
+  linked: ReturnType<typeof useLinkedProjects>; installFile: ReturnType<typeof useInstallFile>; installer?: Installer; onSettings: () => void;
 }) {
   const { selection, objective, origin } = choice;
   const { options } = version;
@@ -24,9 +24,9 @@ export function SessionDetails({ choice, version, target, linked, installFile, i
   if (!detailed) return null;
   return <div className="ns-section">
     <h3 className="ns-title">Detalhes</h3>
-    {fromFile ? <InstallFile state={installFile} {...(installer ? { installer } : {})} /> : <>
+    {fromFile ? <InstallFile state={installFile} onSettings={onSettings} {...(installer ? { installer } : {})} /> : <>
       <VersionFields choice={choice} version={version} stageShown={stageShown} configured={configured} />
-      {isNative(selection.platform) && <DeviceField platform={selection.platform} target={target} choice={choice} {...(installer ? { installer } : {})} />}
+      {isNative(selection.platform) && <DeviceField onSettings={onSettings} platform={selection.platform} target={target} choice={choice} {...(installer ? { installer } : {})} />}
       {linked.rows.length > 0 && <LinkedProjectRows linked={linked} onReread={version.rereadRefs} />}
     </>}
   </div>;
